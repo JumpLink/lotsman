@@ -42,6 +42,13 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Agents and updates.** Preferences → Agent → *Agents and updates* lists each agent and its adapter with
+  the installed version, who installed it, the newer version and how the last update went; `lotsman agents`
+  prints the same. *Update…* and `lotsman agents --update <id>` now update Claude Code, OpenCode and Pi
+  themselves, not only their adapters, with the tool that installed them, and never to an older version.
+  Afterwards Lotsman checks that the agent answers and offers the way back when it does not
+  ([ADR 0054](docs/adr/0054-updating-the-agents.md)).
+
 - **Choose which MCP servers new sessions start with.** Each server in Preferences → MCP servers has a switch
   "on in new sessions"; one tap leaves only Lotsman's own on ([ADR
   0052](docs/adr/0052-which-mcp-servers-a-session-starts-with.md)). Servers you already have stay on; one you
@@ -106,6 +113,12 @@ and also records changes that are not a release of their own.
   you can open or whose idle agent you can end, the programs with their number of processes, and the last ten times
   memory ran low. Agents read the same with `lotsman_memory`. Only program names are kept, never a command line or a
   path ([ADR 0053](docs/adr/0053-finding-what-uses-the-memory.md)).
+- **An agent can look for the cause of low memory.** *Memory Use* offers *Find the Cause*: a session of its own that
+  gets the report, explains it and asks before every act; Auto and stored grants never answer in it. In Preferences it
+  can start by itself, once per time and twice a day at most, or be switched off. Only Claude Code can do it today.
+- **End what ended agents left behind.** *Memory Use* lists the processes that agents of this Lotsman started and that
+  outlived them, and ends them after a confirmation. Other programs are never in that list
+  ([ADR 0053](docs/adr/0053-finding-what-uses-the-memory.md)).
 - **Going back to an earlier message, the mechanism.** `AgentSession.rewind` drops a message and everything
   after it from the agent's conversation and from the stored transcript, and takes back a model fallback the
   agent made by itself. A running turn and background work of that session are stopped; other sessions keep
@@ -171,6 +184,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **Reading a long line aloud no longer holds up the window.** Many links that never end on one line took four
+  times as long for twice the text (0.4 s for 96,000 characters); now it is a few milliseconds.
 - **Auto and "Always in this chat" no longer answer for an OpenCode subagent.** Its question came under the chat's own
   session, so both could allow its edit without saying whose it was. It is now asked, with the subagent's name on the card. This also holds for one
   that was announced while another conversation was open.

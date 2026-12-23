@@ -47,7 +47,8 @@ export interface DeskWindow {
   mcpServers(): readonly McpOffer[];
   /** The servers this window's chat on `id` has on (`null`: the main session's); `null` without a chat. */
   mcpOfChat?(id: string | null): readonly string[] | null;
-  ownMcpNames?: SessionHost['ownMcpNames'];
+  ownMcp?: SessionHost['ownMcp'];
+  canHoldOwnMcp?: SessionHost['canHoldOwnMcp'];
   switchOn?: SessionHost['switchOn'];
   shows?: SessionHost['shows'];
   start: SessionHost['start'];
@@ -113,7 +114,8 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
       mcpServers: window.mcpServers(),
     }),
     mcpOf: (id) => mcpOf(window, id),
-    ...(window.ownMcpNames ? { ownMcpNames: window.ownMcpNames } : {}),
+    ...(window.ownMcp ? { ownMcp: window.ownMcp } : {}),
+    ...(window.canHoldOwnMcp ? { canHoldOwnMcp: window.canHoldOwnMcp } : {}),
     ...(window.switchOn ? { switchOn: window.switchOn } : {}),
     ...(window.shows ? { shows: window.shows } : {}),
     start: (spec, prompt, ask, parent, root, asksFor) =>

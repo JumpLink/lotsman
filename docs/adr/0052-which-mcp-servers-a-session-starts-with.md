@@ -100,8 +100,13 @@ Lotsman's own server is the only one on by default, and each session can still b
    for them, *Start Over* and a move carry it, and an agent can ask for it.
 
    **A child gets them without a question only when its starter has them:** the same agent, switched on
-   there, and the files of the child's folder name nothing that the starter's files do not. Otherwise it
-   starts without them and the answer says so, or the card asks, as in point 6.
+   there, and the child's folder brings nothing that the starter's does not. The same name in another file
+   counts as another server, since it may be another program. Otherwise it starts without them and the answer
+   says so, or the card asks, as in point 6. Pi without Lotsman's extension starts its own servers whatever it
+   is told: then the person is always asked, and the chat shows no switch that would do nothing.
+
+   **A supervised session (ADR 0053) never has them.** It gets the servers its host names, and its strict
+   settings and the ones above are merged, never replaced.
 
    How each agent is told, measured with `scripts/probes/acp-mcp-own-files.mjs` by counting the processes that
    start, never by what an adapter says it accepts:

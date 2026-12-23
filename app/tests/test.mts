@@ -63,6 +63,9 @@ import cliClaude from './unit/core/cli-claude.test.ts';
 import sandbox from './unit/core/sandbox.test.ts';
 import scope from './unit/core/scope.test.ts';
 import memoryCause from './unit/core/memory-cause.test.ts';
+import leftOvers from './unit/core/leftovers.test.ts';
+import memoryAgent from './unit/core/memory-agent.test.ts';
+import supervised from './unit/core/supervised.test.ts';
 import memoryWatch from './unit/core/memory-watch.test.ts';
 import shellPath from './unit/core/shell-path.test.ts';
 import catalog from './unit/core/catalog.test.ts';
@@ -70,6 +73,7 @@ import flatpakModule from './unit/core/flatpak-module.test.ts';
 import detect from './unit/core/detect.test.ts';
 import adapterSetup from './unit/core/adapter-setup.test.ts';
 import adapterUpdate from './unit/core/adapter-update.test.ts';
+import programUpdates from './unit/core/program-updates.test.ts';
 import staleAdapter from './unit/core/stale-adapter.test.ts';
 import newChat from './unit/core/new-chat.test.ts';
 import newSession from './unit/core/new-session.test.ts';
@@ -273,6 +277,9 @@ run({
   sandbox,
   scope,
   memoryCause,
+  leftOvers,
+  memoryAgent,
+  supervised,
   memoryWatch,
   shellPath,
   catalog,
@@ -280,6 +287,7 @@ run({
   detect,
   adapterSetup,
   adapterUpdate,
+  programUpdates,
   staleAdapter,
   newChat,
   newSession,

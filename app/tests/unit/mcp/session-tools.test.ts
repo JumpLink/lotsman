@@ -1403,7 +1403,7 @@ export default async () => {
     await it('the servers of an agent’s own files follow the same rule (ADR 0052 point 8)', async () => {
       const at = (id: string, agent: string, cwd: string) =>
         newSession({ id, agent, cwd, title: 'T', at: AT });
-      const own = (has: readonly string[], agent = 'beta') => {
+      const own = (has: readonly string[], agent = 'beta', held = true) => {
         const r = rig({
           mcpServers: [...SERVERS, { name: '@alpha', on: true }, { name: '@beta', on: true }],
           mainId: () => 'ses_main',
@@ -1412,8 +1412,13 @@ export default async () => {
         const host = r.host as SessionHost;
         host.mcpOf = (id) => (id === 'ses_main' ? has : null);
         // `mail` is Lotsman's to decide, so a file that names it too is no reason.
-        host.ownMcpNames = (_agent, cwd) =>
-          cwd === `${ROOT}/two` ? ['files', 'extra', 'mail'] : ['files', 'mail'];
+        host.ownMcp = (_agent, cwd) => {
+          const names = cwd === `${ROOT}/two` ? ['files', 'extra', 'mail'] : ['files', 'mail'];
+          // `three` names the same servers as `one`, in a file of its own.
+          const source = cwd === `${ROOT}/three` ? `${cwd}/.mcp.json` : `${ROOT}/.mcp.json`;
+          return names.map((name) => ({ name, source }));
+        };
+        host.canHoldOwnMcp = () => held;
         const start = (folder: string, mcp?: Record<string, boolean>) =>
           r.call(
             'session_start',
@@ -1432,6 +1437,18 @@ export default async () => {
       const asked = own(all);
       expect((await asked.start('two', { '@beta': true })).data?.['asksFor']).toStrictEqual(['@beta']);
       asked.r.host.asked.pop()!.decline();
+      // The same name in another file may be another program.
+      const elsewhere = await own(all).start('three');
+      expect(elsewhere.data?.['mcp']).toStrictEqual(['lotsman', 'notes']);
+      expect(elsewhere.text).toContain('(files)');
+      // An agent that starts them whatever it is told: never without the person, and never said to be off.
+      const unheld = own(['lotsman'], 'beta', false);
+      expect((await unheld.start('one')).data?.['asksFor']).toStrictEqual(['@beta']);
+      unheld.r.host.asked.pop()!.decline();
+      const no = await unheld.start('one', { '@beta': false });
+      expect(no.ok).toBe(false);
+      expect(no.text).toContain('(files, mail)');
+      expect((await own(all, 'beta', false).start('one')).data?.['mcp']).toStrictEqual(all);
       // Off in the starter, or another agent: off in the child.
       expect((await own(['lotsman']).start('one')).data?.['mcp']).toStrictEqual(['lotsman']);
       const other = await own(['lotsman', '@alpha'], 'alpha').start('one');

@@ -131,6 +131,20 @@ interface Pending {
 
 const DEFAULT_INITIALIZE_TIMEOUT_MS = 30_000;
 
+type Fields = Readonly<Record<string, unknown>>;
+
+/** `below` with `over` on top, object by object: what a caller wrote itself is never lost to an option. */
+function joined(below: Fields, over: Fields): Fields {
+  const out: Record<string, unknown> = { ...below };
+  for (const [key, value] of Object.entries(over))
+    out[key] = isObject(out[key]) && isObject(value) ? joined(out[key], value) : value;
+  return out;
+}
+
+function isObject(value: unknown): value is Fields {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export class AcpClient {
   readonly transport: Transport;
   readonly #gate: ClientGate;
@@ -270,7 +284,12 @@ export class AcpClient {
    */
   reattach(
     sessionId: SessionId,
-    options: { cwd: string; mcpServers?: McpServer[]; additionalDirectories?: string[] },
+    options: {
+      cwd: string;
+      mcpServers?: McpServer[];
+      additionalDirectories?: string[];
+      _meta?: Record<string, unknown>;
+    },
   ): Promise<LoadSessionResponse | ResumeSessionResponse> {
     if (this.supportsLoadSession) {
       const params: LoadSessionRequest = {
@@ -278,6 +297,7 @@ export class AcpClient {
         cwd: options.cwd,
         mcpServers: options.mcpServers ?? [],
         ...(options.additionalDirectories ? { additionalDirectories: options.additionalDirectories } : {}),
+        ...(options._meta ? { _meta: options._meta } : {}),
       };
       return this.loadSession(params) as Promise<LoadSessionResponse | ResumeSessionResponse>;
     }
@@ -287,6 +307,7 @@ export class AcpClient {
         cwd: options.cwd,
         ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
         ...(options.additionalDirectories ? { additionalDirectories: options.additionalDirectories } : {}),
+        ...(options._meta ? { _meta: options._meta } : {}),
       };
       return this.resumeSession(params) as Promise<LoadSessionResponse | ResumeSessionResponse>;
     }
@@ -319,7 +340,7 @@ export class AcpClient {
 
   #withMeta<T extends { _meta?: Meta }>(params: T, sessionId: SessionId | null): T {
     const meta = this.#sessionMeta(sessionId);
-    return meta === undefined ? params : { ...params, _meta: { ...params._meta, ...meta } };
+    return !meta ? params : { ...params, _meta: joined(meta, params._meta ?? {}) };
   }
 
   async loadSession(params: LoadSessionRequest): Promise<LoadSessionResponse> {

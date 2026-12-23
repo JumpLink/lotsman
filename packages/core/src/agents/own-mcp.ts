@@ -28,7 +28,7 @@ import type { Meta } from '@lotsman/acp';
 
 import { CLAUDE_COMMAND } from './claude.ts';
 import { OPENCODE_COMMAND } from './opencode.ts';
-import { ownMcpServers, parseJsonc } from './own-mcp-files.ts';
+import { ownMcpServers, parseJsonc, piHasExtension } from './own-mcp-files.ts';
 import { PI_COMMAND } from './pi.ts';
 import type { AgentCommand } from './stdio.ts';
 
@@ -54,6 +54,11 @@ export const OWN_MCP_AGENTS: readonly string[] = [CLAUDE_COMMAND.id, OPENCODE_CO
 
 export function holdsOwnMcp(agentId: string): boolean {
   return OWN_MCP_AGENTS.includes(agentId);
+}
+
+/** Whether the agent here keeps to it: Pi does only through Lotsman's extension. */
+export function canHoldOwnMcp(agentId: string): boolean {
+  return holdsOwnMcp(agentId) && (agentId !== PI_COMMAND.id || piHasExtension());
 }
 
 const MARK = '@';

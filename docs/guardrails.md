@@ -17,6 +17,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   deleted ([ADR 0044](adr/0044-rewind-the-transcript.md)).
 - **Words typed or queued and not sent** are in `<state dir>/unsent.json`, `0600`, per session id, until
   they are sent or deleted from the entry; the file is removed when nothing is unsent. Backup tier: `state`.
+- **What newer versions are asked of**: the person's npm registry by package name, and `downloads.claude.ai`,
+  `opencode.ai` and `pi.dev` for an agent of theirs, at most once a day; the installed version is not sent.
+  `<state dir>/agent-updates.json` (`0600`) holds how the last update went ([ADR 0054](adr/0054-updating-the-agents.md)).
 - **What was unfinished** is in `<state dir>/interrupted.json`, `0600` ([ADR 0045](adr/0045-interrupted-sessions-go-on.md)):
   session ids and times, notices not delivered yet, and messages of other sessions that waited in a queue.
   Never the person's words, never a grant; `ranAuto` only makes the window ask. Gone when nothing runs.
@@ -75,6 +78,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    rule** ([ADR 0013](adr/0013-permission-mode-per-chat.md)): only because the person chose it, only
    `allow_once` for read/search/fetch/think/edit/move, never an `*_always`, every answer visible in the
    transcript; execute, delete and unknown kinds are still asked. The mode is never in a session record.
+   **A session Lotsman may start by itself is always asked ([ADR 0053](adr/0053-finding-what-uses-the-memory.md)):**
+   no Auto, no stored grant, no `*_always`, and only on an agent that can be held in a mode that asks. The mark
+   `supervised` on its record only takes away.
    **Subagents ([ADR 0016](adr/0016-agent-tasks-and-air-extensions.md)):** a request from a subagent's
    child session is asked in the parent's chat, labelled with the subagent's name, also outside a turn
    and never by Auto; one from a session the chat does not hold is answered `cancelled`. An AIR request

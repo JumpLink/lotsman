@@ -21,6 +21,7 @@ import { realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 
 import {
+  canHoldOwnMcp,
   ownMcpServers,
   boundSession,
   listFolders,
@@ -202,6 +203,7 @@ export function hostSessionOptions(
       mcpDefaults: spec.mcpDefaults ?? mcpSwitches(paths.settingsFile).defaults,
       mcpKnown: () => mcpSwitches(paths.settingsFile).known,
       ownMcpServers,
+      canHoldOwnMcp,
       inlinePermissions: true,
       configCache,
       limitMemory,

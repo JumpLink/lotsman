@@ -139,6 +139,8 @@ interface HarnessOptions extends FixtureAgentOptions {
   mcpKnown?: KnownMcp[];
   /** What the agent's own files name, for every agent and folder (ADR 0052 point 8). */
   ownNames?: string[];
+  /** An agent that starts those whatever it is told. */
+  unheld?: boolean;
   /** Leave `append` out, like a host that configured no `appendTurns`. */
   noAppend?: boolean;
   /**
@@ -239,6 +241,7 @@ function harness(options: HarnessOptions = {}): Harness {
             options.ownNames!.map((name) => ({ agent: command.id, name, where: 'x', enabled: true })),
         }
       : {}),
+    ...(options.unheld ? { canHoldOwnMcp: () => false } : {}),
     saveMcp: (id, names) => void savedMcp.push({ id, names }),
     // Spread, like every other optional: `modelPolicy: undefined` and an absent `modelPolicy` mean
     // the same thing to the controller, and only one of them is what a host that set nothing passes.
@@ -1168,6 +1171,18 @@ export default async () => {
       expect(h.agents[1]!.calls('session/new').length).toBe(0);
       await h.session.prompt('three');
       expect(h.opened.length).toBe(2);
+    });
+
+    await it('no switch for an agent that starts its own servers whatever it is told', async () => {
+      const of = (unheld: boolean) => {
+        const h = harness({ bind: false, command: PI_COMMAND, ownNames: ['files'], mcpDefaults: [], unheld });
+        h.session.startConversation('/synthetic/project');
+        return h.session.mcpToggles;
+      };
+      expect(of(false).toggles.map(({ name, on }) => [name, on])).toStrictEqual([['@pi', false]]);
+      expect(of(true).toggles.length).toBe(0);
+      // It has them all the same, and a session that takes over is told so.
+      expect(of(true).alsoOn).toStrictEqual(['@pi']);
     });
 
     await it('Claude is told which servers of its files stay off, in every session call', async () => {

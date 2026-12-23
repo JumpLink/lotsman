@@ -101,7 +101,6 @@ import {
   windowCanSignIn,
   parseConfigOptionSpec,
   type AdapterOffer,
-  type AdapterUpdate,
   type AgentCommand,
   type ConfirmationAction,
   type EmptyStateView,
@@ -176,6 +175,7 @@ import {
 import type { AppDictation } from './dictation-hook.ts';
 import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
+import { MemoryAgent, type MemoryAgentPorts } from '../../core/memory-agent.ts';
 import { memoryNotice, type TitleOf } from '../../core/memory-notice.ts';
 import { roomForSession } from '../../core/memory-watch.ts';
 import type { McpRequest } from '../../core/mcp-inbox.ts';
@@ -228,6 +228,7 @@ import {
 } from '../../core/session-desk.ts';
 import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
+import type { ProgramUpdates } from './program-updates.ts';
 import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
 import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.ts';
@@ -372,6 +373,10 @@ export interface MainWindowOptions {
   readonly memoryState?: () => MemoryWatchState | Promise<MemoryWatchState>;
   /** What uses the memory (ADR 0053), for *Memory Use*. Absent: no entry, and the banner only closes. */
   readonly memoryUse?: MemoryUseHost;
+  /** The agent that looks for the cause (ADR 0053); the window adds the start. */
+  readonly memoryAgent?: Omit<MemoryAgentPorts, 'start'>;
+  /** What a session gets that must ask before every act, instead of `mcpServers`. */
+  readonly supervisedMcpServers?: () => readonly McpServer[];
   /** Cancel a turn the host runs for a session no chat here holds (`listen`'s, over the link). */
   readonly hostCancel?: (id: string) => void;
   /** Which session on `listen`'s host filed a control request, by its proof (#353); see `SessionHost.vouch`. */
@@ -412,6 +417,8 @@ export interface MainWindowOptions {
   readonly newChatAgents?: readonly NewChatAgent[];
   /** An agent's adapter was just installed or updated from this window. */
   readonly onAdapterChanged?: (agentId: string) => void;
+  /** The agents' versions and updates (ADR 0054), shown on the new chat card. Absent: none are offered. */
+  readonly updates?: ProgramUpdates;
   /** Agents installed without their adapter; see `LotsmanChatOptions.adapterOffers`. */
   readonly adapterOffers?: readonly AdapterOffer[];
   /** Called with the folder a new conversation was made in, so the host can remember it. */
@@ -482,6 +489,7 @@ export interface MainWindowOptions {
   /** Every server name Lotsman decides about, and what an agent's own files name (ADR 0052 point 8). */
   readonly mcpKnown?: AgentSessionOptions['mcpKnown'];
   readonly ownMcpServers?: AgentSessionOptions['ownMcpServers'];
+  readonly canHoldOwnMcp?: AgentSessionOptions['canHoldOwnMcp'];
   /**
    * The main session (ADR 0021): where its pin is kept, the data directory its own folder goes under,
    * and its settings, read on every request. Absent: no main session, and every session request is
@@ -704,6 +712,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   });
   readonly #memoryBanner = new Adw.Banner({ revealed: false, useMarkup: false });
   #memoryText: string | null = null;
+  readonly #memoryAgent: MemoryAgent | null;
   /**
    * The session on screen, or `null` while none is. The window's own copy, because what it needs is
    * the *record* (`labelOf` for the content page's title), while the widget exposes the id.
@@ -754,8 +763,6 @@ export class MainWindow extends Adw.ApplicationWindow {
   #selfControlSource: number | null = null;
   /** "Restart now" after an adapter install; set once self-control is served, else the dialog has no button. */
   #restartApp: (() => void) | null = null;
-  /** The adapters the registry is ahead of (issue #433); see `setAdapterUpdates`. */
-  #adapterUpdates: readonly AdapterUpdate[] = [];
   /** When each agent's adapter last changed while this window ran; see `adapterChanged`. */
   readonly #adapterChanges = new Map<string, string>();
   #selfControl: SelfControlHost | null = null;
@@ -825,9 +832,23 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     this.#loadSessions = options.loadSessions;
     this.#options = options;
+    const { updates } = options;
+    if (updates) {
+      updates.listen(() => {
+        for (const chat of this.#pool.all) chat.setUpdates(updates.offers);
+      });
+      updates.changed = (agentId) => this.adapterChanged(agentId);
+      this.connect('destroy', () => updates.dispose());
+    }
     this.#drafts = new UnsentDrafts(options.unsentDir);
     this.#permissionMode = options.permissionMode;
     this.#newSessionMemory = options.newSessionMemory ?? EMPTY_NEW_SESSION_MEMORY;
+    this.#memoryAgent = options.memoryAgent
+      ? new MemoryAgent({
+          ...options.memoryAgent,
+          start: (spec, prompt) => this.#startMemorySearch(spec, prompt),
+        })
+      : null;
     this.#readAloud = options.readAloud;
     this.#dictationAutoSend = options.dictationAutoSend;
     if (options.mainSession) {
@@ -1186,9 +1207,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         options.onPermissionMode?.(mode);
       },
       ...(mcpServers ? { mcpServers } : {}),
+      ...(options.supervisedMcpServers ? { supervisedMcpServers: options.supervisedMcpServers() } : {}),
       ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults() } : {}),
       ...(options.mcpKnown ? { mcpKnown: options.mcpKnown } : {}),
       ...(options.ownMcpServers ? { ownMcpServers: options.ownMcpServers } : {}),
+      ...(options.canHoldOwnMcp ? { canHoldOwnMcp: options.canHoldOwnMcp } : {}),
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
       ...(options.configCache ? { configCache: options.configCache } : {}),
       limitMemory: this.#limitMemory,
@@ -1246,10 +1269,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         if (chat) this.#settleReset(chat, record.id);
       },
       onActivity: () => this.#onActivity(),
-      onAdapterUpdated: (agentId) => {
-        this.setAdapterUpdates(this.#adapterUpdates.filter((update) => update.id !== agentId));
-        this.adapterChanged(agentId);
-      },
+      ...(options.updates ? { onUpdate: (state) => options.updates!.ask(this, state) } : {}),
       onAdapterInstalled: (agentId) => this.adapterChanged(agentId),
     });
     chat = built;
@@ -1258,7 +1278,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (token !== null) this.#tokens.set(built, token);
     if (main) this.#mainChats.add(built);
     built.setForeground(false);
-    built.setAdapterUpdates(this.#adapterUpdates);
+    if (options.updates) built.setUpdates(options.updates.offers);
     for (const [agentId, at] of this.#adapterChanges) built.markAdapterChanged(agentId, at);
     this.#stack.add_child(built);
     this.#pool.add(built);
@@ -1275,15 +1295,6 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#adapterChanges.set(agentId, at);
     for (const chat of this.#pool.all) chat.markAdapterChanged(agentId, at);
     this.#options.onAdapterChanged?.(agentId);
-  }
-
-  /**
-   * The adapters the registry is ahead of (issue #433), from the host's check after startup. Given to every
-   * chat's new-chat card now, and to each chat built later.
-   */
-  setAdapterUpdates(updates: readonly AdapterUpdate[]): void {
-    this.#adapterUpdates = updates;
-    for (const chat of this.#pool.all) chat.setAdapterUpdates(updates);
   }
 
   /** Put `chat` on screen; the one it replaces goes quiet and keeps running. */
@@ -1621,13 +1632,14 @@ export class MainWindow extends Adw.ApplicationWindow {
               ],
         defaultCwd: () => this.#lastCwd ?? this.#options.newChat?.cwd ?? GLib.get_home_dir(),
         mcpServers: () => this.#mcpOffers(),
-        ownMcpNames: (agentId, cwd) =>
+        canHoldOwnMcp: (agentId) => this.#options.canHoldOwnMcp?.(agentId) ?? true,
+        ownMcp: (agentId, cwd) =>
           (
             this.#options.ownMcpServers?.({ id: agentId, title: agentId, program: agentId, args: [] }, cwd) ??
             []
           )
             .filter((entry) => entry.enabled)
-            .map((entry) => entry.name),
+            .map(({ name, source = '' }) => ({ name, source })),
         mcpOfChat: (id) => (id === null ? this.#freshMain() : this.#liveChat(id))?.mcpServersOn ?? null,
         switchOn: (id, server) => {
           const chat = this.#liveChat(id);
@@ -1704,12 +1716,21 @@ export class MainWindow extends Adw.ApplicationWindow {
     // The tree (ADR 0023): `#onConversation` writes the parent in the same step that files the record,
     // so the row never shows up as a session of its own first.
     if (parent !== null) this.#newChatParent.set(chat, parent);
-    if (!chat.proposeNewChat(spec, prompt, !ask, asksFor)) {
+    const discard = (): void => {
       this.#newChatParent.delete(chat);
       this.#settleProposal(chat, null);
       this.#revokeToken(chat);
       this.#pool.remove(chat);
       this.#stack.remove(chat);
+    };
+    if (spec.supervised) {
+      void chat.startSupervised(spec, prompt).then((sent) => {
+        if (!sent) discard();
+      });
+      return settled;
+    }
+    if (!chat.proposeNewChat(spec, prompt, !ask, asksFor)) {
+      discard();
       return settled;
     }
     if (ask) {
@@ -1966,6 +1987,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       showMemoryUse(this, {
         host: { ...host, report: () => host.report(this.#records.map(({ id }) => id)) },
         titleOf: this.#titleOf,
+        search: this.#memoryAgent,
         open: (id) => {
           const record = this.#sessions.select(id);
           if (record) this.#open(record);
@@ -1973,6 +1995,13 @@ export class MainWindow extends Adw.ApplicationWindow {
       }),
     );
     this.add_action(action);
+  }
+
+  /** The search as a session of its own in the list, named, and never on screen by itself. */
+  async #startMemorySearch(spec: NewSessionSpec, prompt: string): Promise<string | null> {
+    const id = await this.#proposeStart(spec, prompt, false, null);
+    if (id !== null && spec.title !== undefined) this.#applyTitle(id, spec.title);
+    return id;
   }
 
   /** The *Device* row's entries: this device, then the online devices the window lists. */
@@ -2075,6 +2104,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** One quiet line while memory is short. Dismissed, it comes back only when it has something else to say. */
   #showMemory(state: MemoryWatchState): void {
     if (this.#closing) return;
+    this.#memoryAgent?.follow(state);
     const text = memoryNotice(state, this.#titleOf);
     if (text === this.#memoryText) return;
     this.#memoryText = text;

@@ -2,7 +2,6 @@ packages/core/src/acp-trace.ts
 packages/core/src/agents/adapter-run.ts
 packages/core/src/agents/adapter-setup.ts
 packages/core/src/agents/adapter-update.ts
-packages/core/src/agents/adapter-versions.ts
 packages/core/src/agents/agent-group.ts
 packages/core/src/agents/agent-version.ts
 packages/core/src/agents/catalog.ts
@@ -16,6 +15,7 @@ packages/core/src/agents/flatpak-module.ts
 packages/core/src/agents/host-agents.ts
 packages/core/src/agents/install.ts
 packages/core/src/agents/isolation.ts
+packages/core/src/agents/latest-versions.ts
 packages/core/src/agents/launcher.ts
 packages/core/src/agents/new-chat.ts
 packages/core/src/agents/opencode.ts
@@ -23,6 +23,11 @@ packages/core/src/agents/own-mcp-files.ts
 packages/core/src/agents/own-mcp.ts
 packages/core/src/agents/pi.ts
 packages/core/src/agents/probe.ts
+packages/core/src/agents/program-install.ts
+packages/core/src/agents/program-probe.ts
+packages/core/src/agents/program-updater.ts
+packages/core/src/agents/program-update.ts
+packages/core/src/agents/program-view.ts
 packages/core/src/agents/resolve.ts
 packages/core/src/agents/sandbox.ts
 packages/core/src/agents/scope.ts
@@ -32,6 +37,7 @@ packages/core/src/agents/shell-path.ts
 packages/core/src/agents/sign-in.ts
 packages/core/src/agents/stdio.ts
 packages/core/src/agent-state.ts
+packages/core/src/agents/update-run.ts
 packages/core/src/agent-tasks.ts
 packages/core/src/auth.ts
 packages/core/src/barge-in.ts
@@ -97,6 +103,7 @@ packages/core/src/mcp/connect-server.ts
 packages/core/src/mcp/session-info.ts
 packages/core/src/mcp-toggles.ts
 packages/core/src/memory/cause.ts
+packages/core/src/memory/leftovers.ts
 packages/core/src/memory/look.ts
 packages/core/src/memory/stages.ts
 packages/core/src/memory/watchdog.ts
@@ -162,6 +169,7 @@ packages/core/src/speakable.ts
 packages/core/src/spoken-messages.ts
 packages/core/src/spoken-reply.ts
 packages/core/src/steering.ts
+packages/core/src/supervised.ts
 packages/core/src/take-over.ts
 packages/core/src/task/deps.ts
 packages/core/src/task/gate.ts

@@ -45,6 +45,7 @@ import {
   TOOL_SCREENSHOT,
   TOOL_STATUS,
   TOOL_TASKS,
+  readOnlyTools,
 } from '../../../src/frontends/cli/tools.ts';
 
 const ID = '123e4567-e89b-12d3-a456-426614174000';
@@ -127,6 +128,18 @@ export default async () => {
           expect(/key|press|click|type_|action|approve|allow|answer|widget|activate/.test(tool.name)).toBe(
             false,
           );
+      });
+    });
+
+    await it('a supervised session has only those that read (ADR 0053)', async () => {
+      await temp((dir) => {
+        const all = lotsmanTools(listenIn(dir), undefined, controlInbox(join(dir, 'state')), {}, 'token');
+        expect(readOnlyTools(all).map((tool) => tool.name)).toStrictEqual([
+          TOOL_STATUS,
+          TOOL_TASKS,
+          TOOL_QUOTA,
+          TOOL_MEMORY,
+        ]);
       });
     });
 

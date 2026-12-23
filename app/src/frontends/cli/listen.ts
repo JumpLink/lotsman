@@ -62,6 +62,7 @@ import { hostSessionOptions, startSessionHost, type RunningHost } from '../../co
 import { serversWithoutWindow, withOwnToken } from '../../core/listen-mcp.ts';
 import { LeftTurns, TurnJournal, WINDOW_WAIT_MS, takeTurns } from '../../core/host-turns.ts';
 import { continuationText, relativesOf } from '../../core/continuation-text.ts';
+import { keepEndedAgents } from '../../core/ended-agents.ts';
 import { memoryNotice } from '../../core/memory-notice.ts';
 import { memoryReport, roomForSession, startMemoryWatch } from '../../core/memory-watch.ts';
 import { restartNeedsConfirmation } from '../../core/self-control.ts';
@@ -364,6 +365,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     let journal: TurnJournal | null = null;
     let leftTurns: LeftTurns | null = null;
     // Before anything can start an agent, a turn that is continued included.
+    keepEndedAgents(listen.stateDir, (line) => err(fmt(_('  memory: {line}'), { line })));
     memoryWatch = startMemoryWatch({
       service: {
         restIdle: async () => (await sessionHost?.service.restIdle()) ?? 0,

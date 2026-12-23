@@ -18,6 +18,7 @@ app/src/core/device-choice.ts
 app/src/core/devices-state.ts
 app/src/core/died-at-work.ts
 app/src/core/end-agent.ts
+app/src/core/ended-agents.ts
 app/src/core/file-inbox.ts
 app/src/core/global-mcp.ts
 app/src/core/host-turns.ts
@@ -30,6 +31,7 @@ app/src/core/mcp-inbox.ts
 app/src/core/mcp-oauth.ts
 app/src/core/mcp-reach.ts
 app/src/core/mcp-switches.ts
+app/src/core/memory-agent.ts
 app/src/core/memory-cause.ts
 app/src/core/memory-notice.ts
 app/src/core/memory-watch.ts
@@ -63,6 +65,7 @@ app/src/core/take-over-source.ts
 app/src/core/take-over-target.ts
 app/src/core/tree-collapse.ts
 app/src/core/unsent-store.ts
+app/src/core/update-records.ts
 app/src/core/window-node.ts
 app/src/frontends/cli/agents.ts
 app/src/frontends/cli/answer.ts
@@ -114,6 +117,7 @@ app/src/frontends/gui/model-policy-hook.ts
 app/src/frontends/gui/preferences.ts
 app/src/frontends/gui/priel-prefix.ts
 app/src/frontends/gui/priel.ts
+app/src/frontends/gui/program-updates.ts
 app/src/frontends/gui/qr-scanner.ts
 app/src/frontends/gui/received-files.ts
 app/src/frontends/gui/remote-questions.ts
@@ -130,6 +134,7 @@ app/src/frontends/gui/speech-engine.ts
 app/src/frontends/gui/speech-hook.ts
 app/src/frontends/gui/speech-keyring.ts
 app/src/frontends/gui/take-over-dialogs.ts
+app/src/frontends/gui/updates-page.ts
 app/src/frontends/gui/window.blp
 app/src/frontends/gui/window.ts
 app/src/i18n-gettext.ts

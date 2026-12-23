@@ -21,6 +21,12 @@ export default async () => {
       });
     });
 
+    await it('an agent that is its own adapter, or has two programs, is named without one', async () => {
+      const changes = new Map([['opencode', '2026-01-02T10:00:00.000Z']]);
+      const view = staleAdapterNotice({ agentId: 'opencode', since: '2026-01-02T09:00:00.000Z' }, changes);
+      expect(view?.heading).toBe('Another version of OpenCode is installed');
+    });
+
     await it('with background work it says that this ends too, instead of waiting for it', async () => {
       const view = staleAdapterNotice(before, CHANGES, true);
       expect(view?.body.endsWith('but ends its background scripts and watchers.')).toBe(true);

@@ -40,8 +40,7 @@ export type AdapterInstallResult =
   | { readonly ok: true }
   | {
       readonly ok: false;
-      /** `elsewhere`: npm succeeded, but the adapter lotsman starts is not the one it changed (update only). */
-      readonly kind: 'failed' | 'no-npm' | 'unknown' | 'elsewhere';
+      readonly kind: 'failed' | 'no-npm' | 'unknown';
       readonly code: number | null;
     };
 
@@ -66,18 +65,7 @@ export async function installAdapter(
 ): Promise<AdapterInstallResult> {
   const setup = adapterSetupFor(agentId);
   if (setup === null) return { ok: false, kind: 'unknown', code: null };
-  return runNpmInstall(setup.packages, options);
-}
-
-/**
- * `npm install --global <specs>`, classified by exit code and spawn error code. Shared by the install and
- * the update (issue #433), so both succeed and fail the same way.
- */
-export async function runNpmInstall(
-  specs: readonly string[],
-  options: AdapterInstallOptions,
-): Promise<AdapterInstallResult> {
-  const npm = npmArgv(specs);
+  const npm = npmArgv(setup.packages);
   const argv = options.wrap
     ? options.wrap(npm)
     : options.sandboxed

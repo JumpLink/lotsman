@@ -3,7 +3,7 @@
  * (ADR 0053), and what was done about it. A stopped session says so itself, in its chat.
  */
 
-import { memoryText, STAGE, type MemoryCause, type MemoryWatchState } from '@lotsman/core';
+import { memoryText, STAGE, type LeftOver, type MemoryCause, type MemoryWatchState } from '@lotsman/core';
 
 import { _, fmt, _n } from '../i18n.ts';
 import type { MemoryReport } from './memory-cause.ts';
@@ -112,6 +112,30 @@ export function stagedReport(name: string | undefined, ids: readonly string[]): 
       },
     ],
   };
+}
+
+/** The left-over processes behind the same hook. Nothing real, so nothing there can be ended. */
+export function stagedLeftOvers(name: string | undefined): readonly LeftOver[] | null {
+  if (name !== 'cause') return null;
+  return Array.from({ length: 169 }, (_one, at) => ({
+    pid: '0',
+    start: String(at),
+    group: '',
+    name: at < 160 ? 'example-launcher' : 'example-server',
+    bytes: 120 * 1024 ** 2,
+  }));
+}
+
+/** How many of each program, the largest first. */
+export function leftOverPrograms(
+  leftOvers: readonly LeftOver[],
+): readonly { readonly name: string; readonly count: number; readonly bytes: number }[] {
+  const programs = new Map<string, { name: string; count: number; bytes: number }>();
+  for (const { name, bytes } of leftOvers) {
+    const one = programs.get(name) ?? { name, count: 0, bytes: 0 };
+    programs.set(name, { name, count: one.count + 1, bytes: one.bytes + bytes });
+  }
+  return [...programs.values()].sort((a, b) => b.bytes - a.bytes);
 }
 
 /** The report for an agent, in English: its reader is a model. */

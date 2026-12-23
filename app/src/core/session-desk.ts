@@ -220,7 +220,9 @@ export interface SessionHost {
    */
   mcpOf?(id: string | null): readonly string[] | null;
   /** The servers `agentId`'s own files name for a session in `cwd` (ADR 0052 point 8). Absent: not known. */
-  ownMcpNames?(agentId: string, cwd: string): readonly string[];
+  ownMcp?(agentId: string, cwd: string): readonly { readonly name: string; readonly source: string }[];
+  /** False when `agentId` starts those whatever Lotsman says. Absent: it keeps to the switch. */
+  canHoldOwnMcp?(agentId: string): boolean;
   /**
    * Switch a server on for session `id`, from its next message. Only ever called after the person's yes.
    */
@@ -1194,16 +1196,20 @@ export class SessionDesk {
     caller: Caller,
     spec: NewSessionSpec,
     offers: readonly McpOffer[],
-  ): { readonly had: boolean; readonly missing: readonly string[] } {
+  ): { readonly had: boolean; readonly missing: readonly string[]; readonly held: boolean } {
     const agentId = spec.agent.id;
     const from = this.#host.records().find((record) => record.id === caller.id);
     const same = this.#mcpOf(caller).includes(ownMcpMark(agentId)) && (!from || from.agent === agentId);
-    const named = (cwd: string): readonly string[] => this.#host.ownMcpNames?.(agentId, cwd) ?? [];
+    const held = this.#host.canHoldOwnMcp?.(agentId) ?? true;
+    const named = (cwd: string) => this.#host.ownMcp?.(agentId, cwd) ?? [];
     const has = same && from ? named(from.cwd) : [];
-    const missing = named(spec.cwd).filter(
-      (name) => !has.includes(name) && !offers.some((offer) => offer.name === name),
-    );
-    return { had: same && missing.length === 0, missing };
+    // The same name in another file may be another program, and an agent can write a file. A name Lotsman
+    // decides about is no reason, unless the agent does not keep to that.
+    const missing = named(spec.cwd)
+      .filter(({ name, source }) => !has.some((entry) => entry.name === name && entry.source === source))
+      .filter(({ name }) => !held || !offers.some((offer) => offer.name === name))
+      .map(({ name }) => name);
+    return { had: same && missing.length === 0, missing, held };
   }
 
   /**
@@ -1344,9 +1350,18 @@ export class SessionDesk {
     const offers = context.mcpServers ?? [];
     const own = this.#ownServers(caller, checked.spec, offers);
     const has = this.#mcpOf(caller).filter((name) => own.had || markedAgent(name) === null);
+    // They would start whatever is said here, so the person is asked as if they had been named.
+    const mark = ownMcpMark(checked.spec.agent.id);
+    const unheld = !own.held && own.missing.length > 0;
+    if (unheld && wanted[mark] === false)
+      return refused(
+        `Refused: ${checked.spec.agent.id} would start the servers of its own files all the same ` +
+          `(${own.missing.join(', ')}), because Lotsman's extension for it is not installed. Leave "${mark}" out and ` +
+          'the person is asked, or take another agent.',
+      );
     const servers = startServers(
       offers.filter(({ name }) => namesFor(checked.spec.agent.id, [name]).length > 0),
-      wanted,
+      unheld ? { ...wanted, [mark]: true } : wanted,
       has,
     );
     const spec = context.mcpServers ? { ...matched, mcp: servers.names } : matched;

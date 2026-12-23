@@ -47,6 +47,7 @@ import {
 } from '@lotsman/core';
 
 import { writePrivateFile } from './private-file.ts';
+import { DEFAULT_MEMORY_AGENT, parseMemoryAgent, type MemoryAgentSetting } from './memory-agent.ts';
 import { parseGlobalMcp, type GlobalMcpEntry } from './global-mcp.ts';
 
 /**
@@ -132,6 +133,8 @@ export interface Settings {
   readonly agentCalls?: Partial<AgentCallLimits>;
   /** Which agent names a session its own agent did not name (ADR 0039). Absent: `DEFAULT_NAMING`. */
   readonly naming?: NamingSetting;
+  /** The agent that looks for the cause of low memory (ADR 0053). Absent: `DEFAULT_MEMORY_AGENT`. */
+  readonly memoryAgent?: MemoryAgentSetting;
   /**
    * Which sessions get the session tools (ADR 0023): `all` (every session, each with its own token),
    * `main` (only the main session, as ADR 0021 had it) or `off`. Absent: `all`.
@@ -227,7 +230,8 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'mainSession' &&
       key !== 'agentCalls' &&
       key !== 'sessionTools' &&
-      key !== 'naming'
+      key !== 'naming' &&
+      key !== 'memoryAgent'
     )
       return { problem: unknownField('', key), kind };
   }
@@ -280,6 +284,8 @@ export function parseSettings(raw: string): ParsedSettings {
   if (typeof agentCalls === 'string') return { problem: agentCalls, kind };
   const naming = value['naming'] === undefined ? undefined : parseNamingSetting(value['naming']);
   if (typeof naming === 'string') return { problem: naming, kind };
+  const memoryAgent = value['memoryAgent'] === undefined ? undefined : parseMemoryAgent(value['memoryAgent']);
+  if (typeof memoryAgent === 'string') return { problem: memoryAgent, kind };
   const sessionTools = value['sessionTools'];
   if (
     sessionTools !== undefined &&
@@ -314,6 +320,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(agentCalls ? { agentCalls } : {}),
       ...(sessionTools !== undefined ? { sessionTools } : {}),
       ...(naming ? { naming } : {}),
+      ...(memoryAgent ? { memoryAgent } : {}),
     },
   });
   const agent = value['agent'];
@@ -579,6 +586,16 @@ export function withSpeech(settings: Settings, speech: SpeechProviderSettings): 
   const { speech: _old, ...others } = settings;
   const plain = speech.provider === 'local' && !speech.url && !speech.voice && !speech.model;
   return plain ? others : { ...others, speech };
+}
+
+/** Who looks for the cause of low memory (ADR 0053), and when. */
+export function memoryAgentSetting(settings: Settings): MemoryAgentSetting {
+  return settings.memoryAgent ?? DEFAULT_MEMORY_AGENT;
+}
+
+/** `settings` with that choice. */
+export function withMemoryAgent(settings: Settings, memoryAgent: MemoryAgentSetting): Settings {
+  return { ...settings, memoryAgent };
 }
 
 /** Who names a session its agent did not name (ADR 0039); the session's own agent when none is saved. */

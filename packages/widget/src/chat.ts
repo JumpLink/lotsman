@@ -146,7 +146,7 @@ import {
   unsentImagesLine,
   type McpServer,
   type AdapterOffer,
-  type AdapterUpdate,
+  type ProgramState,
   type NewChatAgent,
   type NewSessionMemory,
   type NewSessionSpec,
@@ -271,10 +271,11 @@ export interface LotsmanChatOptions {
    */
   readonly restartApp?: () => (() => void) | null;
   /**
-   * An adapter update offered through `setAdapterUpdates` succeeded (issue #433). The host drops it from
-   * every chat's card; without this hook only a restart would stop the offer.
+   * Update… on the new chat card, for one of the programs given to `setUpdates` (ADR 0054). The host asks
+   * and runs it (`AdapterDialog.askUpdate`), because one update at a time holds for the whole window, not
+   * for a chat. Without it no update is offered.
    */
-  readonly onAdapterUpdated?: (agentId: string) => void;
+  readonly onUpdate?: (state: ProgramState) => void;
   /** An adapter install offered through `adapterOffers` succeeded. */
   readonly onAdapterInstalled?: (agentId: string) => void;
   /**
@@ -342,11 +343,14 @@ export interface LotsmanChatOptions {
    * without a line of widget-specific code.
    */
   readonly mcpServers?: readonly McpServer[];
+  /** What a supervised chat gets instead; see `AgentSessionOptions`. */
+  readonly supervisedMcpServers?: readonly McpServer[];
   /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
   readonly mcpDefaults?: readonly string[];
   /** Every server name the host decides about, and the agents' own servers: see `AgentSessionOptions`. */
   readonly mcpKnown?: AgentSessionOptions['mcpKnown'];
   readonly ownMcpServers?: AgentSessionOptions['ownMcpServers'];
+  readonly canHoldOwnMcp?: AgentSessionOptions['canHoldOwnMcp'];
   /**
    * The host's own instruction in front of every turn, read at send time and never recorded as the
    * person's words: a role (ADR 0021's main session). The voice instruction of a conversation follows it.
@@ -883,8 +887,7 @@ export class LotsmanChat extends Adw.Bin {
           installed: () => options.onAdapterInstalled?.(offer.id),
         });
       },
-      onUpdateAdapter: (update) =>
-        this.#adapterDialog.askUpdate(this, update, () => options.onAdapterUpdated?.(update.id)),
+      ...(options.onUpdate ? { onUpdate: options.onUpdate } : {}),
     });
     this._newChatCardHost.child = this.#card.widget;
     this.#adapterOffers = options.adapterOffers ?? [];
@@ -966,12 +969,14 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.inheritedEnv ? { inheritedEnv: options.inheritedEnv } : {}),
       // Forwarded as the host gave them. `@lotsman/core` passes them to `session/new` and never reads
       // past `type`, so a host wires its own servers in without a line of widget-specific code.
+      ...(options.supervisedMcpServers ? { supervisedMcpServers: options.supervisedMcpServers } : {}),
       ...(options.mcpServers || options.profile
         ? { mcpServers: options.mcpServers ?? options.profile?.mcpServers ?? [] }
         : {}),
       ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults } : {}),
       ...(options.mcpKnown ? { mcpKnown: options.mcpKnown } : {}),
       ...(options.ownMcpServers ? { ownMcpServers: options.ownMcpServers } : {}),
+      ...(options.canHoldOwnMcp ? { canHoldOwnMcp: options.canHoldOwnMcp } : {}),
       // **The host's model rule, to the one place that sends a prompt.** The widget keeps no copy: the
       // controller filters the row, computes the composer's block and refuses in front of the wire, so
       // the policy is asked once per question rather than once per surface.
@@ -1484,6 +1489,23 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
+   * Start `spec` as a supervised chat (ADR 0053) with `prompt` as its first message. `false` when it could not be
+   * filled in, or the host behind it knows no supervised chat; then nothing was sent.
+   */
+  async startSupervised(spec: NewSessionSpec, prompt: string): Promise<boolean> {
+    if (!this.proposeNewChat(spec, '', false)) return false;
+    this.#card.setProposal(null);
+    try {
+      await (this.#agent.superviseNewChat() as void | Promise<void>);
+    } catch (error) {
+      this.#onNotice(error instanceof Error ? error.message : String(error));
+      return false;
+    }
+    this.prompt(prompt);
+    return true;
+  }
+
+  /**
    * A new chat that takes a session's place (the host's "Start Over"): the card filled from `spec` like
    * a proposal, without the proposal's line, because the person or the session itself asked for it.
    * `false` when `proposeNewChat` would be.
@@ -1565,11 +1587,11 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * The adapters the registry is ahead of (issue #433), offered on the new-chat card with Update…. Set by
-   * the host whenever its check answers, which is after the window is drawn: the check may go to the network.
+   * The agents and adapters with a newer version (ADR 0054), offered on the new-chat card with Update…. Set
+   * by the host whenever its check answers, which is after the window is drawn: it may go to the network.
    */
-  setAdapterUpdates(updates: readonly AdapterUpdate[]): void {
-    this.#card.setAdapterUpdates(updates);
+  setUpdates(updates: readonly ProgramState[]): void {
+    this.#card.setUpdates(updates);
   }
 
   /** Redraw the card from the composer's sheet as it stands. Only while a new chat is waiting. */
@@ -1978,7 +2000,7 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * The adapter of `agentId` changed at `at` (ISO): installed, updated here, or found changed on disk. A
+   * A program of `agentId` changed at `at` (ISO): installed, updated here, or found changed on disk. A
    * chat whose agent process is older says so (`staleAdapterNotice`) until its agent restarts.
    */
   markAdapterChanged(agentId: string, at: string): void {
@@ -2099,6 +2121,12 @@ export class LotsmanChat extends Adw.Bin {
     if (current) this.#openRecord = record;
     this.#hostConversation?.(record, current);
     if (!current) return;
+    // Nothing of a session Lotsman filled in is what the person wants next time.
+    if (record.supervised) {
+      this.#waitingCwd = null;
+      this._stack.visibleChildName = 'open';
+      return;
+    }
     this.#lastCwd = record.cwd;
     this.#waitingCwd = null;
     this.#onFolderUsed?.(record.cwd);

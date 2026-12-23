@@ -51,6 +51,8 @@ export interface NewSessionSpec {
    * ones that are on in new sessions.
    */
   readonly mcp?: readonly string[];
+  /** Every act needs a person (`supervised.ts`). Set by Lotsman only; no agent's request can name it. */
+  readonly supervised?: true;
 }
 
 /** The two agent options a spec names. Either may be absent: then the agent's default stands. */

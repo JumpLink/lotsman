@@ -47,10 +47,9 @@ import {
 } from '@lotsman/session';
 
 import {
+  canHoldOwnMcp,
   holdsOwnMcp,
   ownMcpServers,
-  PI_COMMAND,
-  piHasExtension,
   BUNDLED_AGENTS,
   linkedDevices,
   DEVTOOLS_DENY_ENV,
@@ -59,8 +58,11 @@ import {
   currentSandboxFacts,
   devtoolsDenyValue,
   adaptersToInstall,
-  gatherAdapterUpdates,
-  adapterStamps,
+  effectiveCatalog,
+  gatherPrograms,
+  lastChecked,
+  programStamps,
+  programUpdater,
   compareAdapterStamps,
   emptyStateView,
   gatherCwdFacts,
@@ -79,7 +81,6 @@ import {
   resolveRecorded,
   type AdapterOffer,
   type AdapterStamp,
-  type AgentDetection,
   type NewChatAgent,
   type NewSessionMemory,
   type PermissionMode,
@@ -90,7 +91,9 @@ import {
   remoteBackends,
   callHost,
   parseLiveEntries,
+  endLeftOvers,
   parseMemoryState,
+  readLeftOvers,
   MEMORY_FINE,
   type MemoryWatchState,
   relayTunnel,
@@ -107,9 +110,18 @@ import { askToStart } from './ask-start.ts';
 import { offerNeedsYes } from '../../core/session-offer.ts';
 import { remoteSource } from '../../core/remote-source.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
-import { parseMemoryReport } from '../../core/memory-cause.ts';
-import { stagedMemory, stagedReport } from '../../core/memory-notice.ts';
-import { memoryReport, startMemoryWatch } from '../../core/memory-watch.ts';
+import { incidentStore, parseMemoryReport } from '../../core/memory-cause.ts';
+import { stagedLeftOvers, stagedMemory, stagedReport } from '../../core/memory-notice.ts';
+import {
+  memoryReport,
+  memoryTooTight,
+  readMemory,
+  sessionRoom,
+  startMemoryWatch,
+} from '../../core/memory-watch.ts';
+import { memoryAgents, memorySearchStore, type MemoryAgentChoice } from '../../core/memory-agent.ts';
+import { keepEndedAgents, readEndedAgents } from '../../core/ended-agents.ts';
+import { ensureDir } from '../../core/private-file.ts';
 import { migratedPaths } from '../../core/migrate.ts';
 import { markSeen, readNotices, writeNotices } from '../../core/notices.ts';
 import {
@@ -130,7 +142,9 @@ import {
   withConversationPatience,
   speechSetting,
   withSpeech,
+  memoryAgentSetting,
   namingSetting,
+  withMemoryAgent,
   withNamingSetting,
   withMainSession,
   withAgentMcp,
@@ -154,7 +168,7 @@ import { realSpeech, withHostedSpeech } from './speech-engine.ts';
 import { cachedKeyring } from './speech-keyring.ts';
 import { loadPriel } from './priel.ts';
 import { MainWindow } from './window.ts';
-import { mcpServersFor } from '../../core/own-mcp.ts';
+import { mcpServersFor, readOnlyMcpServers } from '../../core/own-mcp.ts';
 import {
   mergeGlobalMcp,
   readSystemMcp,
@@ -171,6 +185,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answerInbox } from '../../core/answer-inbox.ts';
+import { ProgramUpdates } from './program-updates.ts';
+import { readUpdateRecords, saveUpdateRecord, updateRecordsFile } from '../../core/update-records.ts';
 import { adapterVersionsFile, configCacheFile, listenPaths, optionsProbeDir } from '../../core/paths.ts';
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { installSessionScopes } from '../../core/session-scopes.ts';
@@ -236,14 +252,12 @@ let nothingFound = false;
 let startupChoices: NewChatAgent[] = [];
 /** What each agent offered when it last answered: New chat's card and the naming row read it. */
 const configCache = fileConfigCache(configCacheFile());
-/** How often a window coming to the front looks whether an adapter changed on disk (issue #433). */
+/** How often a window coming to the front looks whether an agent changed on disk (issue #433). */
 const ADAPTER_LOOK_MS = 60_000;
-/** The host adapters' versions as last seen, for the look above; refreshed by a change made in the window. */
+/** The programs' versions as last seen, for the look above; refreshed by a change made in the window. */
 let seenAdapters: Map<string, AdapterStamp> = new Map();
 /** Agents installed without their adapter (ADR 0038), from the same probe: offered on the card and the no-agent page. */
 let startupAdapters: AdapterOffer[] = [];
-/** The same probe's detections, kept for the adapter update check that runs once the window is up (issue #433). */
-let startupDetections: readonly AgentDetection[] = [];
 const agent = chooseAgent(hooks.agent, () => {
   const { settings, problem } = readSettings(paths.settingsFile);
   if (problem) settingsNotes.push(problem);
@@ -252,7 +266,6 @@ const agent = chooseAgent(hooks.agent, () => {
   const context = gatherResolveContext(paths, false);
   startupChoices = newChatAgents(context, settings.agent);
   startupAdapters = adaptersToInstall(context.detections);
-  startupDetections = context.detections;
   const { agent: found, note } = resolveDefaultWithNote(context, settings.agent);
   if (note) settingsNotes.push(note);
   if (!found || hooks.noAgent) {
@@ -358,10 +371,7 @@ async function readOwnServers(): Promise<OwnServersOfAgent[]> {
       id,
       label,
       on: agentMcp?.[id] !== false,
-      why:
-        id === PI_COMMAND.id && !piHasExtension()
-          ? _('Can be switched only with Lotsman’s Pi extension')
-          : null,
+      why: !canHoldOwnMcp(id) ? _('Can be switched only with Lotsman’s Pi extension') : null,
       servers: ownMcpServers({ id }, lastCwd),
     }));
 }
@@ -592,6 +602,19 @@ const memoryState = async (): Promise<MemoryWatchState> => {
   if (remoteHost) return parseMemoryState(await remoteHost.call('memory'));
   return memoryWatch?.state() ?? MEMORY_FINE;
 };
+/** The agents a new chat offers, with what each said it has; in a dev run the stand-in. */
+const memoryAgentChoices = (): readonly MemoryAgentChoice[] =>
+  (!hooks.agent
+    ? startupChoices
+    : hooks.agentChoices
+      ? STAND_IN_CHOICES
+      : [{ id: agent.command.id, source: 'host' as const, label: agent.command.title }]
+  ).map(({ id, source, label }) => ({
+    id,
+    source,
+    label,
+    options: configCache.read(id),
+  }));
 const memoryUse: MemoryUseHost = {
   report: async (ids) => {
     const staged = stagedReport(hooks.memory, ids);
@@ -604,7 +627,12 @@ const memoryUse: MemoryUseHost = {
     remoteHost
       ? (await remoteHost.call('memory.rest', { id })) === true
       : (await sessionService.restIdle(id)) > 0,
+  leftOvers: async () => stagedLeftOvers(hooks.memory) ?? readLeftOvers(endedAgents()),
+  endLeftOvers: async (chosen) => (stagedLeftOvers(hooks.memory) ? 0 : endLeftOvers(chosen, endedAgents())),
 };
+// Read each time: whoever runs the sessions, `listen` or this window, writes it.
+const endedAgents = (): ReadonlySet<string> => new Set(readEndedAgents(listenPaths().stateDir));
+keepEndedAgents(listenPaths().stateDir, (line) => console.log(`lotsman: ${line}`));
 if (remoteHost) console.log('lotsman: sessions run in lotsman listen');
 // Where an agent's `lotsman_screenshot` / `lotsman_restart` land, and the restart this copy resumes from.
 const selfControl = selfControlHost(
@@ -706,6 +734,21 @@ function reprobeAgent(id: string): void {
   void prober.probe([{ id, source: 'host', label: agentLabel(id) }], { force: true });
 }
 
+const updateRecords = updateRecordsFile(listenPaths().stateDir);
+/** The agents' versions and updates (ADR 0054), one for the window: its cards and its preferences. */
+const updates = new ProgramUpdates({
+  gather: (force) =>
+    gatherPrograms({
+      cacheFile: adapterVersionsFile(),
+      bundled: effectiveCatalog(paths.dataDir),
+      ...(force ? { force: true } : {}),
+    }),
+  updater: programUpdater({ cwd: optionsProbeDir() }),
+  records: () => readUpdateRecords(updateRecords),
+  saveRecord: (key, record) => saveUpdateRecord(updateRecords, key, record),
+  checkedAt: () => lastChecked(adapterVersionsFile()),
+});
+
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
   onStartup: (app) => {
@@ -755,6 +798,23 @@ const status = await runAdwaitaApp({
           },
       memoryState,
       memoryUse,
+      supervisedMcpServers: () => readOnlyMcpServers(paths.settingsFile),
+      memoryAgent: {
+        setting: () => memoryAgentSetting(readSettings(paths.settingsFile).settings),
+        agents: memoryAgentChoices,
+        incidents: () => incidentStore(listenPaths().stateDir).read(),
+        searches: memorySearchStore(listenPaths().stateDir),
+        report: () => memoryUse.report([]),
+        leftOvers: () => memoryUse.leftOvers(),
+        folder: () => {
+          const folder = join(listenPaths().stateDir, 'memory-search');
+          ensureDir(folder);
+          return folder;
+        },
+        room: (state) => sessionRoom(readMemory(), state).enough,
+        tooTight: () => memoryTooTight(),
+        log: (line) => console.log(`lotsman: ${line}`),
+      },
       ...(remoteHost ? { remoteBackend: remoteBackends(remoteHost) } : {}),
       agent: agent.command,
       agentSource: agent.source,
@@ -811,8 +871,9 @@ const status = await runAdwaitaApp({
       },
       ...(modelPolicy ? { modelPolicy } : {}),
       configCache,
+      ...(hooks.agent ? {} : { updates }),
       onAdapterChanged: (agentId: string) => {
-        seenAdapters = compareAdapterStamps(seenAdapters, adapterStamps(startupDetections)).seen;
+        seenAdapters = compareAdapterStamps(seenAdapters, programStamps(updates.states ?? [])).seen;
         reprobeAgent(agentId);
       },
       ...(speech.engine ? { speech: speech.engine } : {}),
@@ -860,6 +921,7 @@ const status = await runAdwaitaApp({
       mcpDefaults,
       mcpKnown: () => switches().known,
       ownMcpServers,
+      canHoldOwnMcp,
       ...(runRequests ? { runRequests } : {}),
       remoteQuestions,
       // The inbox `listen` or this window's node writes to: one per profile, under its state directory.
@@ -924,6 +986,7 @@ const status = await runAdwaitaApp({
             },
           }),
       preferences: {
+        ...(hooks.agent ? {} : { updates }),
         // The file is read afresh on every open and after every choice, so the rows show the file, not a
         // memory of it. Never a blocking child: with no host answer yet (`detected` null) the PATH walk
         // is all that runs, and inside a Flatpak the host rows say "Checking…" until `detect` answers.
@@ -986,6 +1049,10 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withNamingSetting(readSettings(paths.settingsFile).settings, next),
           ),
+        loadMemoryAgent: () => memoryAgentSetting(readSettings(paths.settingsFile).settings),
+        saveMemoryAgent: (next) =>
+          saveSettings(paths.settingsFile, withMemoryAgent(readSettings(paths.settingsFile).settings, next)),
+        memoryAgents: () => memoryAgents(memoryAgentChoices()),
         // The list New chat shows, with what each agent offered when it last answered.
         namingAgents: () =>
           startupChoices.map((agent) => ({
@@ -1125,24 +1192,24 @@ const status = await runAdwaitaApp({
         return GLib.SOURCE_REMOVE;
       });
     });
-    // After the window exists and off its first frame: the check may ask the npm registry (at most once a
-    // day). A pinned stand-in agent has no adapter of the person's to compare.
+    // After the window exists and off its first frame: the look runs `--version` of a few programs and may
+    // ask for newer ones (at most once a day). A pinned stand-in agent has nothing of the person's to compare.
     if (!hooks.agent) {
-      void gatherAdapterUpdates(startupDetections, adapterVersionsFile()).then((updates) => {
-        if (updates.length > 0) win.setAdapterUpdates(updates);
+      void updates.refresh().then(() => {
+        // A program changed outside this window (npm in a terminal, `lotsman agents --update`, an agent's own
+        // updater): looked for when the window comes to the front, at most once a minute, by reading the
+        // files. A change made in this window refreshes what was seen first (`onAdapterChanged`), so it is
+        // not reported a second time.
+        seenAdapters = programStamps(updates.states ?? []);
       });
-      // An adapter changed outside this window (npm in a terminal, `lotsman agents --update`): looked for
-      // when the window comes to the front, at most once a minute, by reading the adapters' package.json.
-      // A change made in this window refreshes what was seen first (`onAdapterChanged`), so it is not
-      // reported a second time.
-      seenAdapters = adapterStamps(startupDetections);
       let lastLook = Date.now();
       win.connect('notify::is-active', () => {
         if (!win.isActive || Date.now() - lastLook < ADAPTER_LOOK_MS) return;
         lastLook = Date.now();
-        const { changed, seen } = compareAdapterStamps(seenAdapters, adapterStamps(startupDetections));
+        const { changed, seen } = compareAdapterStamps(seenAdapters, programStamps(updates.states ?? []));
         seenAdapters = seen;
         for (const { agentId, at } of changed) win.adapterChanged(agentId, at);
+        if (changed.length > 0) void updates.refresh();
       });
     }
     const mine = () => win.sessionsMoved();

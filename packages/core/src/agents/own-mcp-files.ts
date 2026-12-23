@@ -21,6 +21,8 @@ export interface AgentMcpEntry {
   readonly enabled: boolean;
   /** The folder whose file names it; absent: every session of the agent has it. */
   readonly folder?: string;
+  /** The file, and the part of it where one file has several lists. Two entries with a name are one server only here. */
+  readonly source?: string;
 }
 
 /** JSON with comments and trailing commas, as opencode writes it (`opencode.jsonc`). */
@@ -168,33 +170,45 @@ export function ownMcpServers(
       return null;
     }
   };
+  const from = (source: string, entries: readonly AgentMcpEntry[]): AgentMcpEntry[] =>
+    entries.map((entry) => ({ ...entry, source }));
   const folders = cwd === null ? [] : upwards(cwd);
   let found: AgentMcpEntry[] = [];
   if (agent.id === 'claude') {
-    const person = json(env['CLAUDE_CONFIG_DIR'] || home, '.claude.json');
+    const file = join(env['CLAUDE_CONFIG_DIR'] || home, '.claude.json');
+    const person = json(file);
     const [everywhere, here] = [claudeMcp(person), claudeMcp(person, cwd)];
     found = [
-      ...here.slice(everywhere.length),
-      ...folders.flatMap((folder) => claudeFolderMcp(json(folder, '.mcp.json'), folder)),
-      ...everywhere,
+      ...from(`${file}#${cwd}`, here.slice(everywhere.length)),
+      ...folders.flatMap((folder) =>
+        from(join(folder, '.mcp.json'), claudeFolderMcp(json(folder, '.mcp.json'), folder)),
+      ),
+      ...from(file, everywhere),
     ];
   } else if (agent.id === 'opencode') {
     const both = (dir: string, folder: string | null): AgentMcpEntry[] =>
-      ['opencode.jsonc', 'opencode.json'].flatMap((name) => opencodeMcp(json(dir, name), folder));
+      ['opencode.jsonc', 'opencode.json'].flatMap((name) =>
+        from(join(dir, name), opencodeMcp(json(dir, name), folder)),
+      );
     const config = join(env['XDG_CONFIG_HOME'] || join(home, '.config'), 'opencode');
     const named = env['OPENCODE_CONFIG'];
     found = [
       ...folders.flatMap((folder) => both(join(folder, '.opencode'), folder)),
       ...folders.flatMap((folder) => both(folder, folder)),
-      ...(named ? opencodeMcp(json(named)) : []),
+      ...(named ? from(named, opencodeMcp(json(named))) : []),
       ...both(config, null),
     ];
   } else if (agent.id === 'pi') {
     const dir = env['PI_CODING_AGENT_DIR'] || join(home, '.pi', 'agent');
     const project = cwd !== null && piTrusts(json(dir, 'trust.json'), cwd) ? cwd : null;
     found = [
-      ...(project === null ? [] : inFolder(serverEntries('pi', json(project, '.pi', 'mcp.json')), project)),
-      ...serverEntries('pi', json(dir, 'mcp.json')),
+      ...(project === null
+        ? []
+        : from(
+            join(project, '.pi', 'mcp.json'),
+            inFolder(serverEntries('pi', json(project, '.pi', 'mcp.json')), project),
+          )),
+      ...from(join(dir, 'mcp.json'), serverEntries('pi', json(dir, 'mcp.json'))),
     ];
   }
   const names = new Set<string>();

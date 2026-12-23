@@ -167,15 +167,16 @@ async function holdOwnServers(pi: PiMcpApi, rule: OwnRule): Promise<void> {
 }
 
 export default async function lotsman(pi: PiMcpApi): Promise<void> {
+  // Both are gone before anything can wait or fail: the list carries a token.
   const rule = ownRule();
+  const list = process.env[VARIABLE];
+  delete process.env[VARIABLE];
+  // A failure is not caught: Pi ends when an extension does not load, and so starts none of the servers.
   if (rule !== null) await holdOwnServers(pi, rule);
-  registerServers(pi);
+  if (list !== undefined) registerServers(pi, list);
 }
 
-function registerServers(pi: PiMcpApi): void {
-  const raw = process.env[VARIABLE];
-  if (raw === undefined) return;
-  delete process.env[VARIABLE];
+function registerServers(pi: PiMcpApi, raw: string): void {
   let servers: unknown;
   try {
     servers = JSON.parse(raw);

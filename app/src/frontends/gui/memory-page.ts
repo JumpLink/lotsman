@@ -1,16 +1,24 @@
 /**
  * "Memory Use" (ADR 0053): what holds the device's memory, by session and by program, and the last times it ran
- * low. It opens a session and ends the agent of one that does nothing; it ends no other program.
+ * low. It opens a session, ends the agent of one that does nothing, and ends processes that ended agents left
+ * behind. It ends no other program.
  */
 
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { mainCause, memoryText, type MemorySnapshot, type ProgramMemory } from '@lotsman/core';
+import {
+  mainCause,
+  memoryText,
+  type LeftOver,
+  type MemoryCause,
+  type MemorySnapshot,
+  type ProgramMemory,
+} from '@lotsman/core';
 
 import type { MemoryIncident, MemoryReport } from '../../core/memory-cause.ts';
-import { causeText, type TitleOf } from '../../core/memory-notice.ts';
+import { causeText, leftOverPrograms, type TitleOf } from '../../core/memory-notice.ts';
 import { _, _n, fmt } from '../../i18n.ts';
 
 export interface MemoryUseHost {
@@ -18,10 +26,22 @@ export interface MemoryUseHost {
   report(ids: readonly string[]): Promise<MemoryReport>;
   /** End the agent of a session that does nothing; its conversation stays. Whether it did. */
   endIdle(id: string): Promise<boolean>;
+  /** What ended agents left behind, and the end of those a person said yes to. How many ended. */
+  leftOvers(): Promise<readonly LeftOver[]>;
+  endLeftOvers(chosen: readonly LeftOver[]): Promise<number>;
+}
+
+/** The agent that looks for the cause. */
+export interface MemorySearchHost {
+  readonly offered: boolean;
+  sessionFor(incident: string): string | null;
+  /** The session's id, or `null` when it did not start. Rejects with what to tell the person. */
+  find(incident: string | null, cause: MemoryCause): Promise<string | null>;
 }
 
 export interface MemoryUseOptions {
-  readonly host: { report(): Promise<MemoryReport> } & Pick<MemoryUseHost, 'endIdle'>;
+  readonly host: { report(): Promise<MemoryReport> } & Omit<MemoryUseHost, 'report'>;
+  readonly search: MemorySearchHost | null;
   readonly titleOf: TitleOf;
   readonly open: (id: string) => void;
 }
@@ -51,6 +71,34 @@ function programText({ count, fromAgents, loose }: ProgramMemory): string {
 const programRows = ({ programs }: MemorySnapshot): Adw.ActionRow[] =>
   programs.map((program) => plainRow(program.name, programText(program), program.bytes));
 
+const pillButton = (label: string, style: string): Gtk.Button =>
+  new Gtk.Button({ label, halign: Gtk.Align.CENTER, marginTop: 12, cssClasses: ['pill', style] });
+
+const processCount = (count: number): string =>
+  fmt(_n('{count} process', '{count} processes', count), { count: String(count) });
+
+/** Names and numbers first: what is ended is what is written here. */
+function confirmEnd(parent: Gtk.Widget, leftOvers: readonly LeftOver[]): Promise<boolean> {
+  const programs = leftOverPrograms(leftOvers).map(({ name, count }) => `${name}: ${processCount(count)}`);
+  const dialog = new Adw.AlertDialog({
+    heading: _('End left-over processes?'),
+    body: [
+      _('Agents that have ended started them. Save your work first if you still use one of them.'),
+      '',
+      ...programs,
+    ].join('\n'),
+  });
+  dialog.add_response('cancel', _('Cancel'));
+  dialog.add_response('end', _('End Processes'));
+  dialog.set_response_appearance('end', Adw.ResponseAppearance.DESTRUCTIVE);
+  dialog.set_default_response('cancel');
+  dialog.set_close_response('cancel');
+  return new Promise((resolve) => {
+    dialog.connect('response', (_dialog: Adw.AlertDialog, response: string) => resolve(response === 'end'));
+    dialog.present(parent);
+  });
+}
+
 export function showMemoryUse(parent: Gtk.Widget, options: MemoryUseOptions): Adw.Dialog {
   const dialog = new Adw.Dialog({ title: _('Memory Use'), contentWidth: 520, contentHeight: 600 });
   const toasts = new Adw.ToastOverlay();
@@ -64,6 +112,11 @@ export function showMemoryUse(parent: Gtk.Widget, options: MemoryUseOptions): Ad
   dialog.set_child(toasts);
   let closed = false;
   dialog.connect('closed', () => (closed = true));
+
+  const openSession = (id: string): void => {
+    dialog.close();
+    options.open(id);
+  };
 
   const sessionRow = (
     { session, agent, bytes, idle }: MemorySnapshot['sessions'][number],
@@ -103,12 +156,56 @@ export function showMemoryUse(parent: Gtk.Widget, options: MemoryUseOptions): Ad
       row.add_suffix(end);
     }
     row.activatable = true;
-    row.connect('activated', () => {
-      dialog.close();
-      options.open(session);
-    });
+    row.connect('activated', () => openSession(session));
     row.add_suffix(new Gtk.Image({ iconName: 'go-next-symbolic' }));
     return row;
+  };
+
+  const find = (button: Gtk.Widget, incident: string | null, cause: MemoryCause): void => {
+    button.sensitive = false;
+    options.search
+      ?.find(incident, cause)
+      .then(
+        (id) => {
+          if (closed) return;
+          if (id !== null) openSession(id);
+          else toasts.add_toast(new Adw.Toast({ title: _('The agent did not start') }));
+        },
+        (error: unknown) => {
+          if (closed) return;
+          const title = error instanceof Error ? error.message : String(error);
+          toasts.add_toast(new Adw.Toast({ title, useMarkup: false }));
+        },
+      )
+      .finally(() => {
+        if (!closed) button.sensitive = true;
+      });
+  };
+
+  const searchRow = (incident: string, cause: MemoryCause): Adw.ActionRow | null => {
+    const session = options.search?.sessionFor(incident) ?? null;
+    const known = session !== null && options.titleOf(session) !== null;
+    if (!known && !options.search?.offered) return null;
+    const row = new Adw.ActionRow({
+      title: known ? _('Open What an Agent Found') : _('Find the Cause'),
+      activatable: true,
+    });
+    row.add_suffix(new Gtk.Image({ iconName: 'go-next-symbolic' }));
+    row.connect('activated', () => (known ? openSession(session) : find(row, incident, cause)));
+    return row;
+  };
+
+  const endLeftOvers = async (button: Gtk.Button, leftOvers: readonly LeftOver[]): Promise<void> => {
+    if (!(await confirmEnd(dialog, leftOvers))) return;
+    button.sensitive = false;
+    const count = await options.host.endLeftOvers(leftOvers).catch(() => 0);
+    if (closed) return;
+    const title =
+      count > 0
+        ? fmt(_n('{count} process ended', '{count} processes ended', count), { count: String(count) })
+        : _('No process was ended');
+    toasts.add_toast(new Adw.Toast({ title }));
+    load();
   };
 
   const incidentRow = ({ at, until, idleEnded, snapshot }: MemoryIncident): Adw.ExpanderRow => {
@@ -130,15 +227,28 @@ export function showMemoryUse(parent: Gtk.Widget, options: MemoryUseOptions): Ad
       enableExpansion: snapshot !== null,
     });
     if (snapshot) {
+      const search = cause && searchRow(at, cause);
+      if (search) row.add_row(search);
       for (const session of snapshot.sessions) row.add_row(sessionRow(session, false));
       for (const program of programRows(snapshot)) row.add_row(program);
     }
     return row;
   };
 
-  const draw = ({ now, incidents }: MemoryReport): void => {
+  const searchButton = (cause: MemoryCause): Gtk.Button => {
+    const button = pillButton(_('Find the Cause'), 'suggested-action');
+    button.connect('clicked', () => find(button, null, cause));
+    return button;
+  };
+
+  const draw = ({ now, incidents }: MemoryReport, leftOvers: readonly LeftOver[]): void => {
     const page = new Adw.PreferencesPage();
-    const group = (title: string, rows: readonly Gtk.Widget[], description = ''): void => {
+    const group = (
+      title: string,
+      rows: readonly Gtk.Widget[],
+      description = '',
+      button: Gtk.Button | null = null,
+    ): void => {
       if (rows.length === 0) return;
       // A description is markup, and a session's title can stand in it.
       const made = new Adw.PreferencesGroup({
@@ -146,6 +256,7 @@ export function showMemoryUse(parent: Gtk.Widget, options: MemoryUseOptions): Ad
         description: GLib.markup_escape_text(description, -1),
       });
       for (const row of rows) made.add(row);
+      if (button) made.add(button);
       page.add(made);
     };
     if (now) {
@@ -168,7 +279,20 @@ export function showMemoryUse(parent: Gtk.Widget, options: MemoryUseOptions): Ad
           ),
         ],
         cause ? `${free} ${causeText(cause, options.titleOf)}` : free,
+        cause && options.search?.offered ? searchButton(cause) : null,
       );
+      if (leftOvers.length > 0) {
+        const end = pillButton(_('End Left-Over Processes…'), 'destructive-action');
+        end.connect('clicked', () => void endLeftOvers(end, leftOvers));
+        group(
+          _('Left Over'),
+          leftOverPrograms(leftOvers).map(({ name, count, bytes }) =>
+            plainRow(name, processCount(count), bytes),
+          ),
+          _('Agents that have ended started these processes, and they still run.'),
+          end,
+        );
+      }
       group(
         _('Sessions'),
         now.sessions.map((session) => sessionRow(session, true)),
@@ -195,10 +319,9 @@ export function showMemoryUse(parent: Gtk.Widget, options: MemoryUseOptions): Ad
 
   const load = (): void => {
     again.sensitive = false;
-    options.host
-      .report()
-      .then((report) => {
-        if (!closed) draw(report);
+    Promise.all([options.host.report(), options.host.leftOvers().catch(() => [])])
+      .then(([report, leftOvers]) => {
+        if (!closed) draw(report, leftOvers);
       })
       .catch((error: unknown) => {
         if (closed) return;
