@@ -251,6 +251,7 @@ export async function startSessionHost(options: {
   readonly agentReach?: HostServerOptions['agentReach'];
   readonly deviceName?: HostServerOptions['deviceName'];
   readonly memory?: HostServerOptions['memory'];
+  readonly turns?: HostServerOptions['turns'];
 }): Promise<{ host: RunningHost } | { heldBy: { pid: number; kind: NodeKind } }> {
   const files = hostFiles(options.stateDir);
   const lock = new NodeLock({ file: files.lock });
@@ -272,6 +273,7 @@ export async function startSessionHost(options: {
         ...(options.agentReach ? { agentReach: options.agentReach } : {}),
         ...(options.deviceName ? { deviceName: options.deviceName } : {}),
         ...(options.memory ? { memory: options.memory } : {}),
+        ...(options.turns ? { turns: options.turns } : {}),
         vouch: vouchFor,
       }),
     );

@@ -285,19 +285,37 @@ export default async () => {
     const hosted = (dir: string) =>
       new InterruptedJournal(dir, 'v1', true).sync([live('a'), live('b')], undefined, null, 1000);
 
-    await it('what listen runs is left to listen while it hosts', async () => {
+    await it('what listen ran and did not hand over is not continued here', async () => {
       withDir((dir) => {
         hosted(dir);
-        expect(readInterruption(dir, { now: 1000, inListen: true }).go.length).toBe(0);
+        expect(readInterruption(dir, { now: 1000 }).go.length).toBe(0);
+        expect(readInterruption(dir, { now: 1000, turns: [] }).go.length).toBe(0);
       });
     });
 
-    await it('without listen, only what its own journal still holds', async () => {
+    await it('what it handed over is, and is this window’s from then on', async () => {
       withDir((dir) => {
         hosted(dir);
-        const left = readInterruption(dir, { now: 1000, claim: (all) => all.filter((id) => id === 'b') });
-        expect(ids(left.go)).toStrictEqual(['b']);
-        expect(readInterruption(dir, { now: 1000 }).go.length).toBe(0);
+        const left = readInterruption(dir, { now: 1000, turns: [{ id: 'b', at: 900, ranAuto: true }] });
+        expect(left.go).toStrictEqual([{ id: 'b', at: 1000, work: ['turn'], ranAuto: true }]);
+        // Waiting on this copy's record, it is found by the next one although `listen` offers nothing then.
+        new InterruptedJournal(dir, 'v1', true).carry(left.go, 1000);
+        expect(ids(readInterruption(dir, { now: 1000 }).go)).toStrictEqual(['b']);
+      });
+    });
+
+    await it('a session no chat of the last window held is handed over as well', async () => {
+      withDir((dir) => {
+        const left = readInterruption(dir, { now: 1000, turns: [{ id: 'hidden', at: 900, ranAuto: true }] });
+        expect(left.go).toStrictEqual([{ id: 'hidden', at: 900, work: ['turn'], ranAuto: true }]);
+      });
+    });
+
+    await it('one that listen went on with already is not continued a second time', async () => {
+      withDir((dir) => {
+        const left = readInterruption(dir, { now: 1000, turns: [{ id: 'a', at: 900, continued: true }] });
+        expect(left.go.length).toBe(0);
+        expect(left.skipped).toStrictEqual([{ id: 'a', why: 'twice' }]);
       });
     });
   });

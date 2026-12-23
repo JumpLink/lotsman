@@ -115,6 +115,7 @@ import diedAtWork from './unit/core/died-at-work.test.ts';
 import interrupted from './unit/core/interrupted.test.ts';
 import continueSessions from './unit/core/continue-sessions.test.ts';
 import hostTurns from './unit/core/host-turns.test.ts';
+import listenMcp from './unit/core/listen-mcp.test.ts';
 import sessionHost from './unit/core/session-host.test.ts';
 import agentTasks from './unit/core/agent-tasks.test.ts';
 import cwd from './unit/core/cwd.test.ts';
@@ -320,6 +321,7 @@ run({
   interrupted,
   continueSessions,
   hostTurns,
+  listenMcp,
   sessionHost,
   agentTasks,
   mcpToggles,

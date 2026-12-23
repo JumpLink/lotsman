@@ -57,7 +57,7 @@ export interface InterruptedEntry {
   readonly ranAuto?: true;
   /** The work was itself an automatic continuation. */
   readonly continued?: true;
-  /** `lotsman listen` ran it, so `listen` continues it (`host-turns.ts`). */
+  /** `lotsman listen` ran it, so its own journal says whether it was cut off (`host-turns.ts`). */
   readonly inListen?: true;
   /** Not continued without a tap: the person quit while it ran. */
   readonly asks?: true;
@@ -201,13 +201,11 @@ const NOTHING: Interruption = {
 
 export interface TakeOptions {
   readonly now?: number;
-  /** This window's chats run in `lotsman listen`. */
-  readonly inListen?: boolean;
   /**
-   * Take the turns `listen` left from *its* journal, so it cannot continue them as well. Returns those that
-   * were there to continue; one that was not has ended, or was continued by `listen`.
+   * The turns `listen` left, now this window's: `listen` offered them, or does not run and they came out of
+   * its journal. One that is not here has ended, is still running, or was continued by `listen`.
    */
-  readonly claim?: (ids: readonly string[]) => readonly string[];
+  readonly turns?: readonly Omit<InterruptedEntry, 'work'>[];
 }
 
 /**
@@ -219,15 +217,18 @@ export function readInterruption(stateDir: string, options: TakeOptions = {}): I
   const legacy = takeLegacyMarker(stateDir);
   const text = readText(interruptedFile(stateDir));
   const file = text === null ? null : parseFile(text);
-  if (!file && !legacy) return NOTHING;
+  const turns = new Map((options.turns ?? []).map((turn) => [turn.id, turn]));
+  if (!file && !legacy && turns.size === 0) return NOTHING;
 
   const sessions = new Map((file?.sessions ?? []).map((entry) => [entry.id, entry]));
   if (legacy && !sessions.has(legacy.id)) sessions.set(legacy.id, legacy);
 
-  const hosted = [...sessions.values()].filter((entry) => entry.inListen && !entry.asks);
-  const claimed = new Set(
-    options.inListen || hosted.length === 0 ? [] : (options.claim?.(hosted.map(({ id }) => id)) ?? []),
-  );
+  for (const [id, turn] of turns) {
+    // From here on it is this window's, wherever it runs: a next copy must not take it for `listen`'s.
+    const { inListen: _was, ...known } = sessions.get(id) ?? { ...turn, work: [] };
+    const work = WORK.filter((kind) => kind === 'turn' || known.work.includes(kind));
+    sessions.set(id, { ...known, work, ...(turn.ranAuto ? { ranAuto: true as const } : {}) });
+  }
   const ended = file?.ended ?? 'died';
   const go: InterruptedEntry[] = [];
   const offer: InterruptedEntry[] = [];
@@ -237,9 +238,9 @@ export function readInterruption(stateDir: string, options: TakeOptions = {}): I
       skipped.push({ id: entry.id, why: 'old' });
       continue;
     }
-    // What `listen` ran is still running, has ended, or is `listen`'s to continue. Only messages that waited
-    // in this window's queue are left to deliver.
-    if (entry.inListen && !claimed.has(entry.id)) {
+    // What `listen` ran and did not hand over is still running or has ended. Only messages that waited in
+    // this window's queue are left to deliver.
+    if (entry.inListen) {
       if (entry.messages) go.push({ ...entry, work: ['messages'] });
       continue;
     }

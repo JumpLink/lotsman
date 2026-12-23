@@ -67,7 +67,7 @@ A relaunch that fails leaves the old copy running and removes the record.
 **Replaced by [ADR 0045](0045-interrupted-sessions-go-on.md).** A marker, `turn-running.json`, named the one
 turn that was running, and a crash continued it: at once in the development profile, after a card in the
 default one. Quitting mid-turn continued nothing. What stayed from here: a day, at most once, and turns
-that run in `lotsman listen` are `listen`'s to continue (`hosted-turns.json`; a turn whose agent died in the
+that run in `lotsman listen` are on `listen`'s own record (`hosted-turns.json`; a turn whose agent died in the
 last 5 seconds still counts as cut off, because systemd stops the whole control group).
 
 ### The last open conversation (development profile)

@@ -48,7 +48,9 @@ and also records changes that are not a release of their own.
   related sessions go on too, and the end of a sub-session still reaches the one that started it. All of
   them start in Manual; one question asks whether those that ran in Auto may again. *Stop All* ends it
   ([ADR 0045](docs/adr/0045-interrupted-sessions-go-on.md)). For the first restart from an older copy, name
-  the sessions with `scripts/continue-after-restart.mjs`.
+  the sessions with `scripts/continue-after-restart.mjs`. Where `lotsman listen` runs the chats and was
+  restarted too, the window goes on with them the same way; `listen` does so alone, in Manual, only when no
+  window comes within 30 seconds.
 - **"Send now" sends Claude's running script to the background.** The script goes on, Claude reads the message
   at once, and the transcript says so. It works for one command at a time, once that has really started (after
   about 3 seconds); otherwise the message waits as with every other agent. `LOTSMAN_CLAUDE_BACKGROUND=0` turns it off
@@ -146,6 +148,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **A message to a session at work in `lotsman listen` is no longer lost** when the window has no chat open
+  for it: it waits until the session is free, like in any other chat.
 - **The model and effort you pick in a chat stay.** Lotsman ends the agent of a hidden, idle chat, and the
   next one started on the agent's own defaults, so *High* was *Medium* again after a while, after a restart
   and after an adapter update. The pick now belongs to the session and is set again before your next message
