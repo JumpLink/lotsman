@@ -1,6 +1,6 @@
 # 50. Reacting when memory runs low
 
-- Status: **Proposed**
+- Status: **Accepted**
 - Date: 2026-12-23
 - Deciders: Pascal Garber
 - Related: [ADR 0047](0047-a-memory-limit-per-session.md) (the limit per session),
