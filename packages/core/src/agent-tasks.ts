@@ -187,14 +187,18 @@ function inBackground(rawInput: unknown): boolean {
 export interface CallFacts {
   readonly kind: unknown;
   readonly rawInput: unknown;
+  /** The call's title as last sent. */
+  readonly title?: string;
 }
 
 /** `prev` with the fields `update` carries laid over it; `null` for an update that is not a tool call. */
 export function mergeCallFacts(prev: CallFacts | undefined, update: SessionUpdate): CallFacts | null {
   if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return null;
+  const title = update.title || prev?.title;
   return {
     kind: update.kind ?? prev?.kind,
     rawInput: update.rawInput ?? prev?.rawInput,
+    ...(title ? { title } : {}),
   };
 }
 

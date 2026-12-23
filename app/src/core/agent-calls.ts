@@ -83,7 +83,7 @@ export class AgentCallBook {
   }
 
   /** `from`'s message reached `to`: it went out, waits behind a turn, or cancels one. */
-  sent(from: string, to: string, _how: 'sent' | 'queued' | 'interrupting'): void {
+  sent(from: string, to: string, _how: 'sent' | 'queued' | 'steering' | 'interrupting'): void {
     this.#sends.set(from, [...this.#recent(from), this.#now()]);
     this.#chains.set(to, [...(this.#chains.get(from) ?? []), from]);
   }

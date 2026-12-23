@@ -19,3 +19,4 @@ export * from './jsonrpc.ts';
 export * from './transport.ts';
 export * from './gate.ts';
 export * from './client.ts';
+export * from './steering.ts';

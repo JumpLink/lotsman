@@ -320,6 +320,42 @@ template $LotsmanChat: Adw.Bin {
         }
       }
 
+      // A message added to the running turn that waits for a tool to end (ADR 0037): without it the message
+      // looks lost. The button is the second choice, so it is flat.
+      Adw.Clamp {
+        maximum-size: 720;
+        tightening-threshold: 720;
+
+        Gtk.Box steerNotice {
+          visible: false;
+          spacing: 6;
+          margin-start: 18;
+          margin-end: 12;
+          margin-top: 6;
+
+          Gtk.Label steerLabel {
+            use-markup: false;
+            wrap: true;
+            wrap-mode: word_char;
+            xalign: 0;
+            hexpand: true;
+
+            styles [
+              "caption",
+            ]
+          }
+
+          Gtk.Button steerStop {
+            valign: center;
+
+            styles [
+              "flat",
+              "caption",
+            ]
+          }
+        }
+      }
+
       // A compaction of the history, running or failed (`core/compaction.ts`): without it a long
       // silent compaction reads as a hang, and Stop abandons it.
       Adw.Clamp {
