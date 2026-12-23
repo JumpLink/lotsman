@@ -93,6 +93,8 @@ export function adoptedRecord(record: SessionRecord, cwd: string, mcp: readonly 
     const value = record[key];
     if (typeof value === 'string') base[key] = value;
   }
+  // The one mark that comes along: it only takes away, so any value of it counts (ADR 0053).
+  if ('supervised' in record) base.supervised = true;
   // The model and the effort only: a permission mode another device wrote there is dropped (ADR 0049).
   return withMcp(withWanted(base, cleanWanted(record.wanted) ?? {}), mcp);
 }

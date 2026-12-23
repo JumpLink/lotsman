@@ -31,6 +31,21 @@
       "recreate": "The last ten times memory ran low, with program names, numbers and session ids (ADR 0053). Lost, the page and lotsman_memory show none until the next time. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
     },
     {
+      "path": "memory-searches.json",
+      "class": "derived",
+      "recreate": "Which times of low memory an agent looked at, with the main cause and the session id (ADR 0053). Lost, a cause may be looked at once more. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
+    },
+    {
+      "path": "ended-agents.json",
+      "class": "derived",
+      "recreate": "Random ids of the agents Lotsman saw end, 2000 at most (ADR 0053). Lost, processes they left behind can no longer be ended from the page. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
+    },
+    {
+      "path": "memory-search",
+      "class": "derived",
+      "recreate": "The empty working folder of the sessions that look for the cause of low memory (ADR 0053). Made again at the next one. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
+    },
+    {
       "path": "quota",
       "class": "derived",
       "recreate": "Percentages, reset times and provider names as the agents last reported them (ADR 0046). Written again by the next report; until then lotsman_quota says unknown. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."

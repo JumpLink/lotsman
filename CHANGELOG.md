@@ -107,6 +107,12 @@ and also records changes that are not a release of their own.
   you can open or whose idle agent you can end, the programs with their number of processes, and the last ten times
   memory ran low. Agents read the same with `lotsman_memory`. Only program names are kept, never a command line or a
   path ([ADR 0053](docs/adr/0053-finding-what-uses-the-memory.md)).
+- **An agent can look for the cause of low memory.** *Memory Use* offers *Find the Cause*: a session of its own that
+  gets the report, explains it and asks before every act; Auto and stored grants never answer in it. In Preferences it
+  can start by itself, once per time and twice a day at most, or be switched off. Only Claude Code can do it today.
+- **End what ended agents left behind.** *Memory Use* lists the processes that agents of this Lotsman started and that
+  outlived them, and ends them after a confirmation. Other programs are never in that list
+  ([ADR 0053](docs/adr/0053-finding-what-uses-the-memory.md)).
 - **Going back to an earlier message, the mechanism.** `AgentSession.rewind` drops a message and everything
   after it from the agent's conversation and from the stored transcript, and takes back a model fallback the
   agent made by itself. A running turn and background work of that session are stopped; other sessions keep

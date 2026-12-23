@@ -128,6 +128,9 @@ export default async () => {
         ['notes'],
       ) as unknown as Record<string, unknown>;
       expect(alien['agentSource']).toBe(undefined);
+      expect('supervised' in alien).toBe(false);
+      const strict = { ...payload().record, supervised: false } as unknown as SessionRecord;
+      expect(adoptedRecord(strict, '/syn/phone', []).supervised).toBe(true);
       expect(alien['extra']).toBe(undefined);
       // The person's effort comes along; an agent mode is a permission and does not.
       expect(alien['wanted']).toStrictEqual({ effort: 'high' });

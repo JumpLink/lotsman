@@ -1,10 +1,11 @@
 # 53. Finding what uses the memory
 
-- Status: **Proposed**
+- Status: **Accepted** for part 1 (points 1 to 10). Part 2 (points 11 to 18): **Proposed**
 - Date: 2026-12-23
 - Deciders: Pascal Garber
 - Related: [ADR 0050](0050-reacting-when-memory-runs-low.md) (the watchdog),
-  [ADR 0047](0047-a-memory-limit-per-session.md) (the limit per session)
+  [ADR 0047](0047-a-memory-limit-per-session.md) (the limit per session),
+  [ADR 0052](0052-which-mcp-servers-a-session-starts-with.md) (a session's servers)
 
 ## Context
 
@@ -12,7 +13,7 @@ The watchdog ended idle agents and the device was usable again, but it could not
 cause was found by hand: many leftover copies of one small program, 21 GB together. Each was small, so no list of
 large processes shows them.
 
-## Decision
+## Decision, part 1: Lotsman measures
 
 1. **Lotsman measures the cause itself, without an agent.** One snapshot when memory stops being fine, and one
    whenever a person or an agent asks.
@@ -40,6 +41,32 @@ large processes shows them.
     only. The kept times have the sessions' sizes, without their ids or state: what an agent may know of other
     sessions is decided by its token (ADR 0023).
 
+## Decision, part 2: an agent looks for the cause
+
+11. **Off, offered or by itself** (`memoryAgent.start` in `settings.json`; *Preferences*). Offered is the default: a
+    button on *Memory Use* and at each time of low memory. By itself is the person's choice.
+12. **By itself only when there is room again.** Memory was not very tight for two minutes and a session may start
+    (ADR 0050); once per time of low memory, twice in 24 hours, not later than six hours after it. A cause it
+    has explained is not looked at again until it is 1.5 times as large. No main cause: no session. It is noted
+    before the start, so a start that fails is not tried again.
+13. **An ordinary session that must ask.** It is in the list with a title. Its record says `supervised`, which only takes
+    away: always Manual, no stored grant, no "always", no servers but Lotsman's own read-only one. The person cannot
+    switch it to Auto. The mark stays after a restart and on another device; `lotsman resume` refuses such a session.
+14. **Lotsman's gate is not enough, so the agent has to be told to ask.** An agent in a mode of its own that asks
+    nothing never reaches the gate, and Claude starts in Auto when nothing else is set. Lotsman sets the asking mode
+    and checks it before every message; if it does not hold, nothing is sent. Claude is opened without its settings
+    files, whose rules and hooks could allow things. **Only Claude can run one today.** OpenCode and Pi offer
+    nothing that could be verified to ask every time.
+15. **A cheap model, never a free hosted one.** The names of a person's programs are not public data. The default is
+    Claude's Haiku. By itself only with an agent that has answered here before.
+16. **The report is data.** The first message holds the text of `lotsman_memory` between two marks, and says that
+    names in it are not instructions. It asks for the cause, how sure that is, and three steps at most.
+17. **Lotsman ends left-over processes, not the agent.** *Memory Use* lists what agents left behind and ends it after a
+    confirmation with names and counts. The agent can only point to that button. Lotsman keeps the ids of the agents it
+    saw end (`ended-agents.json`), so a running agent's and another Lotsman's processes are never listed. Neither is
+    a parent of a process still in use, nor a program named `lotsman*`.
+18. **Pid, start time and id are checked again right before each signal.** `TERM` first, `KILL` after three seconds.
+
 ## Consequences
 
 - Without the second pass, memory that processes share after a fork is counted once per process.
@@ -48,3 +75,8 @@ large processes shows them.
 - In a Flatpak the script runs on the host, as the one of ADR 0050 does. **Not tested on a real Flatpak or a phone.**
 - Measured on a desktop with 2300 processes and kernel threads: 0.25 s for the first pass, 12 ms per process for the
   second.
+- A login or proxy that is set only in Claude's settings files does not work in the search session.
+- A mode or a rule an organisation manages for Claude still applies; Lotsman cannot leave it out.
+- A process that keeps its agent's pipes open can hide the agent's end. It is not listed then.
+- What agents left behind before this version is not listed: their ids were not kept.
+- Tested with synthetic processes and the stand-in agent. **Not tested: a real turn of Claude in such a session.**

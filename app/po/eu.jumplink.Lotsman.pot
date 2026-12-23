@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 13:41+0100\n"
+"POT-Creation-Date: 2026-12-23 13:42+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -592,23 +592,23 @@ msgstr ""
 msgid "The session moved, but its agent here did not stop: {reason}"
 msgstr ""
 
-#: app/src/core/take-over-target.ts:141
+#: app/src/core/take-over-target.ts:143
 msgid "The transfer is not for the agent that was asked for."
 msgstr ""
 
-#: app/src/core/take-over-target.ts:143
+#: app/src/core/take-over-target.ts:145
 msgid "The agent file does not belong to the agent of the session."
 msgstr ""
 
-#: app/src/core/take-over-target.ts:148
+#: app/src/core/take-over-target.ts:150
 msgid "This device already has a session with that id."
 msgstr ""
 
-#: app/src/core/take-over-target.ts:155
+#: app/src/core/take-over-target.ts:157
 msgid "The folder {cwd} is not on this device."
 msgstr ""
 
-#: app/src/core/take-over-target.ts:161
+#: app/src/core/take-over-target.ts:163
 msgid "The folder {cwd} was not allowed."
 msgstr ""
 
@@ -783,7 +783,7 @@ msgid ""
 msgstr ""
 
 #: app/src/frontends/cli/auth.ts:88 app/src/frontends/cli/cancel.ts:66
-#: app/src/frontends/cli/listen-deps.ts:142 app/src/frontends/cli/resume.ts:100
+#: app/src/frontends/cli/listen-deps.ts:142 app/src/frontends/cli/resume.ts:107
 #: app/src/frontends/cli/start.ts:91
 msgid "  [agent] {line}"
 msgstr ""
@@ -1304,7 +1304,13 @@ msgstr ""
 msgid "no session with id {id} — `lotsman sessions` lists what lotsman has"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:157 app/src/frontends/cli/start.ts:147
+#: app/src/frontends/cli/resume.ts:72
+msgid ""
+"Lotsman may have started this session by itself, so it goes on only in the "
+"window."
+msgstr ""
+
+#: app/src/frontends/cli/resume.ts:164 app/src/frontends/cli/start.ts:147
 msgid "— {stopReason} —"
 msgstr ""
 
