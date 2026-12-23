@@ -61,16 +61,25 @@ export const LOTSMAN_CLIENT_CAPABILITIES: ClientCapabilities = {
 };
 
 /**
- * The capabilities one client announces: lotsman's own, plus the AIR advertisement when `air` is set.
+ * The capabilities one client announces: lotsman's own, plus the AIR advertisement and `session.notices`
+ * (ADR 0043) when `air` is set.
  *
  * **Only the chat window sets it** (`AgentSession`). It maps a subagent's child session to its parent
  * chat and listens for the connection's lifetime; `lotsman start` and `listen` do neither, and with
  * `backgroundSubagents` the turn they wait for would end while a subagent still works.
  */
 export function clientCapabilities(air: boolean): ClientCapabilities {
-  return air && LOTSMAN_AIR_META
-    ? { ...LOTSMAN_CLIENT_CAPABILITIES, _meta: LOTSMAN_AIR_META }
-    : LOTSMAN_CLIENT_CAPABILITIES;
+  if (!air) return LOTSMAN_CLIENT_CAPABILITIES;
+  return {
+    ...LOTSMAN_CLIENT_CAPABILITIES,
+    session: {
+      ...LOTSMAN_CLIENT_CAPABILITIES.session,
+      notices: {},
+      // Cursors and the rewind they name (ADR 0044): only for the chat, which has a transcript to cut.
+      ...(LOTSMAN_AIR_META ? { cursors: {}, rewind: {} } : {}),
+    },
+    ...(LOTSMAN_AIR_META ? { _meta: LOTSMAN_AIR_META } : {}),
+  };
 }
 
 /**

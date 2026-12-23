@@ -46,7 +46,25 @@ by its **type and the turn state** (`RpcError` -32000, `UnsupportedCapabilityErr
 and `unsupported` and **`null` for `start`**; `model` and `rate-limit` ask for no decision and become
 one banner per session over the composer (`limit-notice.ts`), gone on a model change, an answered turn
 or the end of the named limit — a bad command or a handshake timeout is already the
-composer's caption. No failure is written to the transcript: no turn ran, so nothing to record.
+composer's caption. A failure before the prompt went out is not written to the transcript: no turn ran,
+so nothing to record.
+
+**A failed turn is on record, a banner is not** (`turn-failure.ts`). A refusal of a *sent* prompt, and a turn
+that ended with nothing in it, write one `system` line with a `failure` field: what happened, the agent's own
+reason, when a limit ends. The chat draws it in the person's language with **Send again** under it while it is
+the newest thing said, and the session list marks the row (`lastTurnFailed`). The incident: a provider's usage
+limit was refused in a chat the person had just left. Hidden and idle, the chat was retired (ADR 0015) and its
+banner with it, because `failureUnseen` counted dialogs only; they came back to their own message and nothing
+else. The chat is still retired, for a limit can last for weeks and its agent process with it. Opening the
+conversation builds the banner again from the record (`noticeOnRecord`), unless the person closed it or picked
+another model (`LimitMemory.settled`, the window's). Its button then loads the session first, for the model list.
+A turn is **silent** (`isSilentTurn`) only if it brought no text, thought, tool call, plan or compaction, was
+not stopped, has no background work running, and was not a slash command, which may have nothing to say.
+
+**A model that declines, and a model the agent moves to** ([ADR 0043](adr/0043-session-notices.md)).
+`stopReason: 'refusal'` is a failed turn with a banner that offers another model. Its explanation is told by
+`messageId`, not by its words, and sits behind a disclosure with its ids. "Now running on X" is written when a
+`config_option_update` during a turn changes the model; the notice right before it is folded into that row.
 
 **`'auth'` and `'model'` are told apart structurally, because the wire cannot** ([issue
 #2](https://github.com/JumpLink/lotsman/issues/2), measured in
@@ -164,7 +182,8 @@ entire point of the `packages/acp` ↔ `app` split.
   which changes once a second. A turn runs most of the time the app is in use, so it may cost no more
   than a still window plus one frame a second; the probe fails above 2 frames a second.
 - Every built row costs every changed frame, on screen or not, so the transcript builds a window: the
-  newest 150 items on open, 50 older ones per step when the reader rests near the top or presses "Show
+  newest 150 items on open (40 in the first frame, the rest a few per frame, never while the view moves:
+  `fillStep`), 50 older ones per step when the reader rests near the top or presses "Show
   earlier messages", and a following view drops its oldest rows again once it holds 200
   (`core/transcript-window.ts`). Nothing is filtered: every item is reachable by scrolling. At 5,000
   entries this took a streamed chunk's frame from 63 to 9 ms and the open from 0.9 s + a 4 s first

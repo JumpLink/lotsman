@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 23:17+0100\n"
+"POT-Creation-Date: 2026-12-22 23:36+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -77,6 +77,43 @@ msgstr "{os} {arch} · kein Agent"
 msgid "{os} {arch} · {agents}"
 msgstr "{os} {arch} · {agents}"
 
+#: app/src/core/end-agent.ts:11
+msgid "“{title}”"
+msgstr "„{title}“"
+
+#: app/src/core/end-agent.ts:12
+msgid "and more"
+msgstr "und weitere"
+
+#: app/src/core/end-agent.ts:14
+msgid "End the Agent?"
+msgstr "Agenten beenden?"
+
+#: app/src/core/end-agent.ts:16
+msgid "This stops what it runs in the background: {tasks}."
+msgstr "Damit endet, was er im Hintergrund ausführt: {tasks}."
+
+#: app/src/core/end-agent.ts:17
+msgid "The conversation stays. Your next message starts the agent again."
+msgstr ""
+"Das Gespräch bleibt. Deine nächste Nachricht startet den Agenten wieder."
+
+#: app/src/core/end-agent.ts:19
+msgid "End Agent"
+msgstr "Agent beenden"
+
+#: app/src/core/end-agent.ts:20 app/src/core/session-reset.ts:130
+#: app/src/frontends/gui/devices-page.ts:203
+#: app/src/frontends/gui/devices-page.ts:325
+#: app/src/frontends/gui/devices-page.ts:375
+#: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
+#: app/src/frontends/gui/received-files.ts:153
+#: app/src/frontends/gui/rename-dialog.ts:39
+#: app/src/frontends/gui/take-over-dialogs.ts:129
+#: app/src/frontends/gui/take-over-dialogs.ts:225
+msgid "Cancel"
+msgstr "Abbrechen"
+
 #: app/src/core/question-actions.ts:56 app/src/frontends/gui/ask-start.ts:33
 msgid "Allow once"
 msgstr "Einmal erlauben"
@@ -130,123 +167,58 @@ msgstr "Lotsman neu starten. Das Gespräch geht danach weiter."
 msgid "A screenshot of the Lotsman window."
 msgstr "Ein Bildschirmfoto des Lotsman-Fensters."
 
-#: app/src/core/session-groups.ts:44
+#: app/src/core/session-groups.ts:45
 msgid "Today"
 msgstr "Heute"
 
-#: app/src/core/session-groups.ts:45
+#: app/src/core/session-groups.ts:46
 msgid "Yesterday"
 msgstr "Gestern"
 
-#: app/src/core/session-groups.ts:46
+#: app/src/core/session-groups.ts:47
 msgid "This week"
 msgstr "Diese Woche"
 
-#: app/src/core/session-groups.ts:47
+#: app/src/core/session-groups.ts:48
 msgid "Earlier"
 msgstr "Früher"
 
-#: app/src/core/session-groups.ts:59
+#: app/src/core/session-groups.ts:60
 msgctxt "weekday"
 msgid "Sun"
 msgstr "So"
 
-#: app/src/core/session-groups.ts:60
+#: app/src/core/session-groups.ts:61
 msgctxt "weekday"
 msgid "Mon"
 msgstr "Mo"
 
-#: app/src/core/session-groups.ts:61
+#: app/src/core/session-groups.ts:62
 msgctxt "weekday"
 msgid "Tue"
 msgstr "Di"
 
-#: app/src/core/session-groups.ts:62
+#: app/src/core/session-groups.ts:63
 msgctxt "weekday"
 msgid "Wed"
 msgstr "Mi"
 
-#: app/src/core/session-groups.ts:63
+#: app/src/core/session-groups.ts:64
 msgctxt "weekday"
 msgid "Thu"
 msgstr "Do"
 
-#: app/src/core/session-groups.ts:64
+#: app/src/core/session-groups.ts:65
 msgctxt "weekday"
 msgid "Fri"
 msgstr "Fr"
 
-#: app/src/core/session-groups.ts:65
+#: app/src/core/session-groups.ts:66
 msgctxt "weekday"
 msgid "Sat"
 msgstr "Sa"
 
-#: app/src/core/session-groups.ts:70
-msgctxt "month"
-msgid "Jan"
-msgstr "Jan."
-
-#: app/src/core/session-groups.ts:71
-msgctxt "month"
-msgid "Feb"
-msgstr "Feb."
-
-#: app/src/core/session-groups.ts:72
-msgctxt "month"
-msgid "Mar"
-msgstr "März"
-
-#: app/src/core/session-groups.ts:73
-msgctxt "month"
-msgid "Apr"
-msgstr "Apr."
-
-#: app/src/core/session-groups.ts:74
-msgctxt "month"
-msgid "May"
-msgstr "Mai"
-
-#: app/src/core/session-groups.ts:75
-msgctxt "month"
-msgid "Jun"
-msgstr "Jun"
-
-#: app/src/core/session-groups.ts:76
-msgctxt "month"
-msgid "Jul"
-msgstr "Juli"
-
-#: app/src/core/session-groups.ts:77
-msgctxt "month"
-msgid "Aug"
-msgstr "Aug."
-
-#: app/src/core/session-groups.ts:78
-msgctxt "month"
-msgid "Sep"
-msgstr "Sep."
-
-#: app/src/core/session-groups.ts:79
-msgctxt "month"
-msgid "Oct"
-msgstr "Okt."
-
-#: app/src/core/session-groups.ts:80
-msgctxt "month"
-msgid "Nov"
-msgstr "Nov"
-
-#: app/src/core/session-groups.ts:81
-msgctxt "month"
-msgid "Dec"
-msgstr "Dez"
-
-#: app/src/core/session-groups.ts:172
-msgctxt "date"
-msgid "{day} {month}"
-msgstr "{day}. {month}"
-
-#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2538
+#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2586
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
 
@@ -335,17 +307,6 @@ msgstr "Neu beginnen?"
 #: app/src/core/session-reset.ts:129
 msgid "Start Over"
 msgstr "Neu beginnen"
-
-#: app/src/core/session-reset.ts:130 app/src/frontends/gui/devices-page.ts:203
-#: app/src/frontends/gui/devices-page.ts:325
-#: app/src/frontends/gui/devices-page.ts:375
-#: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
-#: app/src/frontends/gui/received-files.ts:153
-#: app/src/frontends/gui/rename-dialog.ts:39
-#: app/src/frontends/gui/take-over-dialogs.ts:129
-#: app/src/frontends/gui/take-over-dialogs.ts:225
-msgid "Cancel"
-msgstr "Abbrechen"
 
 #: app/src/core/settings-view.ts:96
 msgid "Your own {name} (global configuration)"
@@ -2261,9 +2222,9 @@ msgstr ""
 "benennt nie eine Sitzung."
 
 #: app/src/frontends/gui/preferences.ts:698
-#: app/src/frontends/gui/session-list.ts:137
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1865
-#: app/src/frontends/gui/window.ts:2133
+#: app/src/frontends/gui/session-list.ts:150
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1899
+#: app/src/frontends/gui/window.ts:2181
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2412,7 +2373,7 @@ msgid "From {device} · {size} · {when}"
 msgstr "Von {device} · {size} · {when}"
 
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:652
+#: app/src/frontends/gui/window.ts:673
 msgid "Open"
 msgstr "Öffnen"
 
@@ -2511,7 +2472,7 @@ msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1306
+#: app/src/frontends/gui/window.ts:1331
 msgid "Start"
 msgstr "Starten"
 
@@ -2553,109 +2514,113 @@ msgstr "Leer lassen, um wieder „{title}“ zu verwenden."
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: app/src/frontends/gui/session-list.ts:96
+#: app/src/frontends/gui/session-list.ts:98
 msgid "The session you are looking at."
 msgstr "Die Sitzung, die du gerade ansiehst."
 
-#: app/src/frontends/gui/session-list.ts:99
+#: app/src/frontends/gui/session-list.ts:102
 msgid "Running"
 msgstr "Läuft"
 
-#: app/src/frontends/gui/session-list.ts:99
+#: app/src/frontends/gui/session-list.ts:104
 msgid "Waiting for you"
 msgstr "Wartet auf dich"
 
-#: app/src/frontends/gui/session-list.ts:101
+#: app/src/frontends/gui/session-list.ts:106
+msgid "Working in the background"
+msgstr "Arbeitet im Hintergrund"
+
+#: app/src/frontends/gui/session-list.ts:107
+msgid "The last message was not answered"
+msgstr "Die letzte Nachricht wurde nicht beantwortet"
+
+#: app/src/frontends/gui/session-list.ts:109
 #: app/src/frontends/gui/window.blp:322
 msgid "Rename…"
 msgstr "Umbenennen…"
 
-#: app/src/frontends/gui/session-list.ts:103
+#: app/src/frontends/gui/session-list.ts:111
 #: app/src/frontends/gui/window.blp:328
 msgid "Start Over…"
 msgstr "Neu beginnen…"
 
-#: app/src/frontends/gui/session-list.ts:104
+#: app/src/frontends/gui/session-list.ts:112
 msgid "New Sub-Session"
 msgstr "Neue Untersitzung"
 
-#: app/src/frontends/gui/session-list.ts:105
+#: app/src/frontends/gui/session-list.ts:113
 msgid "Hand over to the main session"
 msgstr "An die Hauptsitzung übergeben"
 
-#: app/src/frontends/gui/session-list.ts:106
+#: app/src/frontends/gui/session-list.ts:114
 msgid "Tell the main session when it is done"
 msgstr "Der Hauptsitzung Bescheid geben, wenn sie fertig ist"
 
-#: app/src/frontends/gui/session-list.ts:107
+#: app/src/frontends/gui/session-list.ts:115
 msgid "Move to Device…"
 msgstr "Auf ein Gerät verschieben …"
 
-#: app/src/frontends/gui/session-list.ts:108
+#: app/src/frontends/gui/session-list.ts:117
+msgid "End Agent and Its Background Work…"
+msgstr "Agent und Hintergrundarbeit beenden …"
+
+#: app/src/frontends/gui/session-list.ts:118
 #: app/src/frontends/gui/window.blp:336
 msgid "Continue on this device"
 msgstr "Auf diesem Gerät fortsetzen"
 
-#: app/src/frontends/gui/session-list.ts:109
+#: app/src/frontends/gui/session-list.ts:119
 #: app/src/frontends/gui/window.blp:341
 msgid "Continue on this device without hand-over"
 msgstr "Auf diesem Gerät ohne Übergabe fortsetzen"
 
-#: app/src/frontends/gui/session-list.ts:235
+#: app/src/frontends/gui/session-list.ts:252
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:248
+#: app/src/frontends/gui/session-list.ts:265
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
-#: app/src/frontends/gui/session-list.ts:249
+#: app/src/frontends/gui/session-list.ts:266
 msgid "Start a chat with the + button above. Your sessions are listed here."
 msgstr ""
 "Beginne mit dem +-Knopf oben einen Chat. Deine Sitzungen stehen dann hier."
 
-#: app/src/frontends/gui/session-list.ts:564
-#: app/src/frontends/gui/session-list.ts:796
+#: app/src/frontends/gui/session-list.ts:599
+#: app/src/frontends/gui/session-list.ts:842
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
 msgstr[0] "{count} Untersitzung"
 msgstr[1] "{count} Untersitzungen"
 
-#: app/src/frontends/gui/session-list.ts:566
+#: app/src/frontends/gui/session-list.ts:601
 msgid "Hide sub-sessions"
 msgstr "Untersitzungen ausblenden"
 
-#: app/src/frontends/gui/session-list.ts:566
+#: app/src/frontends/gui/session-list.ts:601
 msgid "Show sub-sessions"
 msgstr "Untersitzungen einblenden"
 
-#: app/src/frontends/gui/session-list.ts:593
+#: app/src/frontends/gui/session-list.ts:628
 msgid "{count} sub-session waits for you"
 msgid_plural "{count} sub-sessions wait for you"
 msgstr[0] "{count} Untersitzung wartet auf dich"
 msgstr[1] "{count} Untersitzungen warten auf dich"
 
-#: app/src/frontends/gui/session-list.ts:739
-msgid "waits for you"
-msgstr "wartet auf dich"
-
-#: app/src/frontends/gui/session-list.ts:819
-msgid "Started by an agent"
-msgstr "Von einem Agenten gestartet"
-
-#: app/src/frontends/gui/session-list.ts:868
+#: app/src/frontends/gui/session-list.ts:906
 msgid "Sub-session of {parent}"
 msgstr "Untersitzung von {parent}"
 
-#: app/src/frontends/gui/session-list.ts:876
+#: app/src/frontends/gui/session-list.ts:914
 msgid "On {device}"
 msgstr "Auf {device}"
 
-#: app/src/frontends/gui/session-list.ts:877
+#: app/src/frontends/gui/session-list.ts:915
 msgid "On {device}, offline"
 msgstr "Auf {device}, offline"
 
-#: app/src/frontends/gui/session-list.ts:886
+#: app/src/frontends/gui/session-list.ts:924
 msgid "{device} (offline)"
 msgstr "{device} (offline)"
 
@@ -2819,27 +2784,27 @@ msgstr "Kopieren"
 msgid "Only this device"
 msgstr "Nur dieses Gerät"
 
-#: app/src/frontends/gui/window.ts:651
+#: app/src/frontends/gui/window.ts:672
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:981
+#: app/src/frontends/gui/window.ts:1006
 msgid "Install the {agent} adapter…"
 msgstr "Adapter für {agent} installieren…"
 
-#: app/src/frontends/gui/window.ts:2398
+#: app/src/frontends/gui/window.ts:2446
 msgid "The session moved"
 msgstr "Die Sitzung ist umgezogen"
 
-#: app/src/frontends/gui/window.ts:2405 app/src/frontends/gui/window.ts:2477
+#: app/src/frontends/gui/window.ts:2453 app/src/frontends/gui/window.ts:2525
 msgid "This session cannot move now"
 msgstr "Diese Sitzung kann jetzt nicht umziehen"
 
-#: app/src/frontends/gui/window.ts:2408 app/src/frontends/gui/window.ts:2491
+#: app/src/frontends/gui/window.ts:2456 app/src/frontends/gui/window.ts:2539
 msgid "Did the session move?"
 msgstr "Ist die Sitzung umgezogen?"
 
-#: app/src/frontends/gui/window.ts:2411
+#: app/src/frontends/gui/window.ts:2459
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
@@ -2847,27 +2812,85 @@ msgstr ""
 "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht "
 "dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
 
-#: app/src/frontends/gui/window.ts:2420 app/src/frontends/gui/window.ts:2461
+#: app/src/frontends/gui/window.ts:2468 app/src/frontends/gui/window.ts:2509
 msgid "The session did not move"
 msgstr "Die Sitzung ist nicht umgezogen"
 
-#: app/src/frontends/gui/window.ts:2492
+#: app/src/frontends/gui/window.ts:2540
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 "Dieses Fenster hat den Umzug aus den Augen verloren. Sieh auf {device} nach. "
 "{reason}"
 
-#: app/src/frontends/gui/window.ts:2515
+#: app/src/frontends/gui/window.ts:2563
 msgid "OK"
 msgstr "OK"
 
-#: app/src/index.ts:70
+#: app/src/index.ts:71
 msgid ""
 "use the directories of this build profile (development: the window of "
 "build:app:dev)"
 msgstr ""
 "die Verzeichnisse dieses Build-Profils verwenden (development: das Fenster "
 "von build:app:dev)"
+
+#~ msgctxt "month"
+#~ msgid "Jan"
+#~ msgstr "Jan."
+
+#~ msgctxt "month"
+#~ msgid "Feb"
+#~ msgstr "Feb."
+
+#~ msgctxt "month"
+#~ msgid "Mar"
+#~ msgstr "März"
+
+#~ msgctxt "month"
+#~ msgid "Apr"
+#~ msgstr "Apr."
+
+#~ msgctxt "month"
+#~ msgid "May"
+#~ msgstr "Mai"
+
+#~ msgctxt "month"
+#~ msgid "Jun"
+#~ msgstr "Jun"
+
+#~ msgctxt "month"
+#~ msgid "Jul"
+#~ msgstr "Juli"
+
+#~ msgctxt "month"
+#~ msgid "Aug"
+#~ msgstr "Aug."
+
+#~ msgctxt "month"
+#~ msgid "Sep"
+#~ msgstr "Sep."
+
+#~ msgctxt "month"
+#~ msgid "Oct"
+#~ msgstr "Okt."
+
+#~ msgctxt "month"
+#~ msgid "Nov"
+#~ msgstr "Nov"
+
+#~ msgctxt "month"
+#~ msgid "Dec"
+#~ msgstr "Dez"
+
+#~ msgctxt "date"
+#~ msgid "{day} {month}"
+#~ msgstr "{day}. {month}"
+
+#~ msgid "waits for you"
+#~ msgstr "wartet auf dich"
+
+#~ msgid "Started by an agent"
+#~ msgstr "Von einem Agenten gestartet"
 
 #~ msgid "chat requests not started: {problem}"
 #~ msgstr "Chat-Anfragen nicht gestartet: {problem}"

@@ -19,10 +19,12 @@ import {
   cardAnswer,
   denyRights,
   parseQuestionCard,
+  parseWireTranscript,
   permissionCard,
   readTranscript,
   targetOf,
   toWireEntry,
+  transcriptEntryOf,
   type Question,
   type QuestionBook,
   type SessionFetcher,
@@ -148,6 +150,24 @@ export default async () => {
       expect(line.tool).toStrictEqual({ kind: 'execute', title: 'Run', status: 'completed' });
     });
 
+    await it('carries which line was sent, how many pictures it had, and why the turn failed', async () => {
+      const image = { mimeType: 'image/png', data: 'AAAA', width: 1, height: 1 };
+      const failure = { kind: 'usage-limit', reason: 'Used up.', until: '2026-12-29T10:00:00.000Z' };
+      const turns = [
+        entry(1, { kind: 'user', text: '', prompt: true, images: [image] }),
+        entry(2, { kind: 'system', failure }),
+      ];
+      const wire = JSON.parse(JSON.stringify(readTranscript(record('ses_f', turns)))) as WireTranscript;
+      const back = parseWireTranscript(wire)?.entries.map(transcriptEntryOf);
+      expect(back?.[0]?.prompt).toBe(true);
+      expect(back?.[0]?.picturesLeft).toBe(1);
+      expect(back?.[1]?.failure).toStrictEqual(failure);
+      const forged = { ...wire, entries: [{ ...wire.entries[1], failure: { kind: 7 }, prompt: true }] };
+      const kept = parseWireTranscript(forged)?.entries[0];
+      expect(kept?.failure).toBe(undefined);
+      expect(kept?.prompt).toBe(undefined);
+    });
+
     await it('reads the newest window, then on from an index', async () => {
       const long = record(
         'ses_long',
@@ -180,6 +200,32 @@ export default async () => {
       turns = [entry(9)];
       await remote.follow('dev', 'ses_1');
       expect(remote.transcript('dev', 'ses_1').map((e) => e.text)).toStrictEqual(['synthetic line 9']);
+    });
+  });
+
+  await describe('remote sessions: a transcript that was cut (ADR 0044)', async () => {
+    await it('shows what is there when it was cut and has grown past the viewer since', async () => {
+      let served = record(
+        'ses_1',
+        Array.from({ length: 10 }, (_u, i) => entry(i)),
+      );
+      const asked: (number | undefined)[] = [];
+      const remote = new RemoteSessions({
+        listSessions: async () => [],
+        readSession: async (_d, _id, after) => {
+          asked.push(after);
+          return parseWireTranscript(JSON.parse(JSON.stringify(readTranscript(served, after))))!;
+        },
+      });
+      await remote.follow('dev', 'ses_1');
+      const turns = [...served.turns.slice(0, 4), ...Array.from({ length: 8 }, (_u, i) => entry(i + 20))];
+      served = { ...served, turns, revision: 1 };
+      expect(await remote.follow('dev', 'ses_1')).toBe(true);
+      expect(remote.transcript('dev', 'ses_1').map((e) => e.text)).toStrictEqual(turns.map((e) => e.text));
+      expect(asked).toStrictEqual([undefined, 10, undefined]);
+      // Once taken, the new transcript is followed line by line again.
+      expect(await remote.follow('dev', 'ses_1')).toBe(false);
+      expect(asked.length).toBe(4);
     });
   });
 

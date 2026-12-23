@@ -1001,6 +1001,11 @@ const status = await runAdwaitaApp({
         turnWriter.flush();
         return forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL);
       },
+      loadSession: (id) => {
+        turnWriter.flush();
+        const record = sessionStore.get(id);
+        return record && forPrincipal([record], LOCAL_PRINCIPAL)[0];
+      },
       appendTurns: (sessionId, entries) => turnWriter.append(sessionId, entries),
       // ADR 0040: "Continue on this device" in the rows of another device's sessions.
       takeOver: {

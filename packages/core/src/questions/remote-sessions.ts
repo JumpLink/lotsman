@@ -4,7 +4,8 @@
  * **On the wire.** `s.list` answers the origin's sessions as `WireSession`s: id, agent, the working
  * folder's last segment (never the full path), label, `updatedAt`, `parent` and `activity`. `s.read`
  * answers a window of the transcript as `WireEntry`s: kind, text, time and a tool line's kind, title and
- * status. **No tool input, no images, no host payload** cross. Both need `view`, checked when a call
+ * status, plus which line is a sent message (and how many pictures it had) and why a turn failed, so the
+ * viewer can say it and offer the message again. **No tool input, no images, no host payload** cross. Both need `view`, checked when a call
  * arrives (`DeviceNode`).
  *
  * **In memory.** `RemoteSessions` keeps what a viewer was told, per device, and nothing else: no file,
@@ -15,7 +16,14 @@
  * Pure: no `gi://`, no timer. The window drives the polls.
  */
 
-import { labelOf, type EntryKind, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
+import {
+  labelOf,
+  type EntryKind,
+  type EntryNotice,
+  type SessionRecord,
+  type TranscriptEntry,
+  type TurnFailure,
+} from '@lotsman/session';
 
 import { isAvatarGlyph } from '../naming.ts';
 
@@ -25,6 +33,7 @@ export const METHOD_READ = 's.read';
 export const READ_WINDOW = 150;
 const TEXT_MAX = 20_000;
 const LIST_MAX = 500;
+const REASON_MAX = TEXT_MAX;
 
 export type RemoteActivity = 'waiting' | 'running';
 
@@ -59,6 +68,11 @@ export interface WireEntry {
   readonly text: string;
   readonly at: string;
   readonly tool?: { readonly kind?: string; readonly title?: string; readonly status?: string };
+  readonly prompt?: true;
+  /** How many pictures the message had; they stay on the origin. */
+  readonly pictures?: number;
+  readonly failure?: TurnFailure;
+  readonly notice?: EntryNotice;
 }
 
 export interface WireTranscript {
@@ -68,6 +82,8 @@ export interface WireTranscript {
   /** The index of `entries[0]`. */
   readonly from: number;
   readonly entries: readonly WireEntry[];
+  /** `SessionRecord.revision`. Absent: never cut, or a device from before the field. */
+  readonly revision?: number;
 }
 
 const cap = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}…` : text);
@@ -115,7 +131,8 @@ export function toWireSession(
 
 /** One line of a record as it may cross: the line's own text and a tool line's head, nothing else. */
 export function toWireEntry(entry: TranscriptEntry): WireEntry {
-  const tool = entry.tool;
+  const { tool, failure, notice } = entry;
+  const pictures = entry.images?.length ?? entry.picturesLeft ?? 0;
   return {
     kind: entry.kind,
     text: cap(entry.text, TEXT_MAX),
@@ -126,6 +143,27 @@ export function toWireEntry(entry: TranscriptEntry): WireEntry {
             ...(tool.kind !== undefined ? { kind: cap(tool.kind, 40) } : {}),
             ...(tool.title !== undefined ? { title: cap(tool.title, 500) } : {}),
             ...(tool.status !== undefined ? { status: cap(tool.status, 40) } : {}),
+          },
+        }
+      : {}),
+    ...(entry.prompt ? { prompt: true as const } : {}),
+    ...(entry.kind === 'user' && pictures > 0 ? { pictures } : {}),
+    ...(failure
+      ? {
+          failure: {
+            kind: cap(failure.kind, 40),
+            ...(failure.reason !== undefined ? { reason: cap(failure.reason, REASON_MAX) } : {}),
+            ...(failure.until !== undefined ? { until: failure.until } : {}),
+          },
+        }
+      : {}),
+    ...(notice
+      ? {
+          notice: {
+            title: cap(notice.title, 500),
+            ...(notice.detail !== undefined ? { detail: cap(notice.detail, TEXT_MAX) } : {}),
+            ...(notice.severity !== undefined ? { severity: cap(notice.severity, 40) } : {}),
+            ...(notice.model !== undefined ? { model: cap(notice.model, 200) } : {}),
           },
         }
       : {}),
@@ -142,7 +180,13 @@ export function readTranscript(record: SessionRecord, after?: number): WireTrans
     after === undefined || after > total || total - after > READ_WINDOW
       ? Math.max(0, total - READ_WINDOW)
       : after;
-  return { id: record.id, total, from: start, entries: record.turns.slice(start).map(toWireEntry) };
+  return {
+    id: record.id,
+    total,
+    from: start,
+    entries: record.turns.slice(start).map(toWireEntry),
+    ...(record.revision !== undefined ? { revision: record.revision } : {}),
+  };
 }
 
 /** A line of the wire as a transcript draws it. A host line lost its payload on the way: it is a note. */
@@ -152,6 +196,10 @@ export function transcriptEntryOf(entry: WireEntry): TranscriptEntry {
     text: entry.text,
     at: entry.at,
     ...(entry.tool ? { tool: { ...entry.tool } } : {}),
+    ...(entry.prompt ? { prompt: true as const } : {}),
+    ...(entry.pictures ? { picturesLeft: entry.pictures } : {}),
+    ...(entry.failure ? { failure: { ...entry.failure } } : {}),
+    ...(entry.notice ? { notice: { ...entry.notice } } : {}),
   };
 }
 
@@ -167,6 +215,39 @@ function wireMovedTo(value: unknown): { movedTo?: WireSession['movedTo'] } {
   const v = value as Record<string, unknown>;
   if (!isText(v['device'], 200) || !isText(v['name'], 101) || !isDate(v['at'])) return {};
   return { movedTo: { device: v['device'], name: v['name'], at: v['at'] } };
+}
+
+/** A line's extras from a peer, each one whole or dropped: the line itself is still worth showing. */
+function wireExtras(
+  e: Record<string, unknown>,
+): Pick<WireEntry, 'prompt' | 'pictures' | 'failure' | 'notice'> {
+  const { prompt, pictures } = e;
+  const failure = e['failure'] as Record<string, unknown> | null | undefined;
+  const notice = e['notice'] as Record<string, unknown> | null | undefined;
+  const count = Number.isInteger(pictures) && (pictures as number) > 0 ? (pictures as number) : 0;
+  return {
+    ...(e['kind'] === 'user' && prompt === true ? { prompt: true as const } : {}),
+    ...(e['kind'] === 'user' && count > 0 ? { pictures: count } : {}),
+    ...(e['kind'] === 'system' && typeof failure === 'object' && failure && isText(failure['kind'], 41)
+      ? {
+          failure: {
+            kind: failure['kind'],
+            ...(isText(failure['reason'], REASON_MAX) ? { reason: failure['reason'] } : {}),
+            ...(isDate(failure['until']) ? { until: failure['until'] } : {}),
+          },
+        }
+      : {}),
+    ...(e['kind'] === 'system' && typeof notice === 'object' && notice && isText(notice['title'], 501)
+      ? {
+          notice: {
+            title: notice['title'],
+            ...(isText(notice['detail'], TEXT_MAX) ? { detail: notice['detail'] } : {}),
+            ...(isText(notice['severity'], 41) ? { severity: notice['severity'] } : {}),
+            ...(isText(notice['model'], 201) ? { model: notice['model'] } : {}),
+          },
+        }
+      : {}),
+  };
 }
 
 export function parseWireSessions(value: unknown): WireSession[] | null {
@@ -224,9 +305,17 @@ export function parseWireTranscript(value: unknown): WireTranscript | null {
             },
           }
         : {}),
+      ...wireExtras(e),
     });
   }
-  return { id: v['id'], total: total as number, from: from as number, entries: out };
+  const revision = v['revision'];
+  return {
+    id: v['id'],
+    total: total as number,
+    from: from as number,
+    entries: out,
+    ...(Number.isInteger(revision) ? { revision: revision as number } : {}),
+  };
 }
 
 /**
@@ -256,6 +345,7 @@ interface Followed {
   /** The index of `entries[0]` on the origin. */
   from: number;
   total: number;
+  revision: number;
 }
 
 /**
@@ -323,16 +413,25 @@ export class RemoteSessions {
 
   /**
    * Read on from where the viewer is: a snapshot the first time, then only new entries. A shorter
-   * `total` means the session started over, and the viewer takes a new snapshot. Returns whether the
-   * transcript changed.
+   * `total` means the session started over, and the viewer takes a new snapshot. So does another
+   * `revision`: the transcript was cut, and may have grown past the viewer's position since. Returns
+   * whether the transcript changed.
    */
   async follow(device: string, sessionId: string): Promise<boolean> {
     const key = keyOf(device, sessionId);
     const known = this.#followed.get(key);
     const after = known ? known.from + known.entries.length : undefined;
-    const answer = await this.#fetcher.readSession(device, sessionId, after);
-    if (!known || answer.total < known.total || answer.from !== after) {
-      this.#followed.set(key, { entries: [...answer.entries], from: answer.from, total: answer.total });
+    let answer = await this.#fetcher.readSession(device, sessionId, after);
+    const cut = known !== undefined && (answer.revision ?? 0) !== known.revision;
+    // What came is only the lines after a position that means nothing any more.
+    if (cut) answer = await this.#fetcher.readSession(device, sessionId);
+    if (!known || cut || answer.total < known.total || answer.from !== after) {
+      this.#followed.set(key, {
+        entries: [...answer.entries],
+        from: answer.from,
+        total: answer.total,
+        revision: answer.revision ?? 0,
+      });
       return true;
     }
     known.total = answer.total;

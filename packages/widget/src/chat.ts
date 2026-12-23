@@ -57,9 +57,19 @@ import {
   agentStatus,
   displayCwd,
   failureAction,
+  _n,
   failureToShow,
+  modelInUse,
+  type LimitNotice,
+  type SentMessage,
   FREE_MODEL_WARNING,
   freeModelWarningDue,
+  endsInFailure,
+  noticeOnRecord,
+  pictureCount,
+  picturesToResend,
+  sentAfter,
+  startsTurn,
   limitNoticeDue,
   compactionLine,
   type Compaction,
@@ -199,6 +209,9 @@ import Template from './chat.blp';
  * (`docs/adr/0002-assistant-in-continuous-operation.md`) is written to the same shape.
  */
 export type HostGateAnswer = 'ask' | 'decline';
+
+/** Past the opening animation of the options sheet, which the voice check would stall. */
+const VOICE_CHECK_DELAY_MS = 400;
 
 /**
  * What `LotsmanChat` needs from the host around it.
@@ -591,6 +604,8 @@ export class LotsmanChat extends Adw.Bin {
    * text arrived, the turn ended, the person stopped it, the toggle moved — and nothing else.
    */
   readonly #readAloud: ReadAloud | null;
+  /** The voice was looked for, or is about to be (`#checkVoiceSoon`). */
+  #voiceChecked = false;
   /** Decides whether the toggle may go on: the voice must exist, after one explained download. */
   readonly #voice: VoiceGate | null;
   readonly #voiceDialogs = new VoiceDialogs();
@@ -739,9 +754,16 @@ export class LotsmanChat extends Adw.Bin {
   #freeModelDismissed: string | null = null;
   /**
    * The `at` of every limit banner the person closed, across sessions: switching back keeps it
-   * closed, and a repeat refusal has a new `at` and shows again.
+   * closed, and a repeat refusal has a new `at` and shows again. The host's, so that it outlives this chat.
    */
-  readonly #limitDismissed = new Set<string>();
+  readonly #limitDismissed: Set<string>;
+  /** The banner of the opened record's failed last turn (`noticeOnRecord`), for a controller that never saw it. */
+  #recordedNotice: LimitNotice | null = null;
+  /** The person's last message as recorded, and what this chat last sent itself, for "Send again". */
+  #lastPrompt: TranscriptEntry | null = null;
+  #lastSent: SentMessage<PromptImage> | null = null;
+  #turnFailed = false;
+  #runningTasks: readonly string[] = [];
   /** Takes the limit banner down when the limit the provider named is over. */
   #limitTimer = 0;
   /** How long the running turn has said nothing (`core/turn-silence.ts`); its note replaces "Working". */
@@ -804,6 +826,7 @@ export class LotsmanChat extends Adw.Bin {
     installWidgetCss();
     this.#login = new LoginDialog(options.scrollArea);
 
+    this.#limitDismissed = options.limitMemory?.settled ?? new Set();
     this.#unavailable = options.noAgent?.sendReason;
     this.#newChat = options.newChat;
     this.#onFolderUsed = options.onFolderUsed;
@@ -858,7 +881,9 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.toolPresenter ? { toolPresenter: options.toolPresenter } : {}),
       ...(options.scroller ? { scroller: options.scroller } : {}),
       ...(options.textGuard ? { textGuard: options.textGuard } : {}),
+      onSendAgain: () => this.#sendAgain(),
     });
+    this.#transcript.setCanSendAgain(this.#unavailable === undefined);
     // **Named now rather than at `open()`.** A first prompt creates its session inside the
     // controller, so that path never calls `open()` — and a caption only `open()` filled would leave
     // the *first* answer of a new chat with a bare timestamp and no speaker. `open()` still overrides
@@ -875,7 +900,7 @@ export class LotsmanChat extends Adw.Bin {
       // look the control up, and does not decide whether this is a change — the controller does all
       // of that (`setConfigOption`), and a widget-level check would be a second opinion with no tests.
       onSelect: (controlId, value) => {
-        void this.#agent.setConfigOption(controlId, value);
+        void this.#pickOption(controlId, value);
       },
       onPermissionMode: (mode) => this.#agent.setPermissionMode(mode),
       onSwitch: (controlId, on) => {
@@ -959,7 +984,9 @@ export class LotsmanChat extends Adw.Bin {
         // turn has answered, so the snapshot cannot carry it (ADR 0016).
         // Also an activity: a chat whose work still runs is not retired, and one whose work ended may be.
         onTasks: (view) => {
+          this.#runningTasks = view.running.map((task) => task.title);
           this.#composer?.setTasks(view);
+          this.#renderAdapterNotice();
           this.#hostActivity?.();
         },
         onUsage: (view) => this.#usage.setView(view),
@@ -973,6 +1000,8 @@ export class LotsmanChat extends Adw.Bin {
           this.#config.setView(view);
           this.#composer.setInput(composerInput(this.#agent.snapshot, this.#unavailable));
           this.#renderFreeModelNotice();
+          // Its button needs the model list, which arrives on this clock.
+          this.#renderLimitNotice();
         },
       },
     });
@@ -1130,7 +1159,12 @@ export class LotsmanChat extends Adw.Bin {
       },
       // **Only when there is something to toggle.** `Composer` reads an absent callback as "do not
       // build the control", which is why the gate is checked once, above, rather than in two files.
-      ...(this.#readAloud ? { onReadAloud: (on: boolean) => void this.#voice?.request(on) } : {}),
+      ...(this.#readAloud
+        ? {
+            onReadAloud: (on: boolean) => void this.#voice?.request(on),
+            onReadAloudShown: () => this.#checkVoiceSoon(),
+          }
+        : {}),
       ...(speechUnavailable ? { readAloudUnavailable: speechUnavailable } : {}),
       // Two independent gates, not one: a host can offer push to talk without hands-free, or
       // hands-free without push to talk, and the voice button offers only what has a callback.
@@ -1164,7 +1198,8 @@ export class LotsmanChat extends Adw.Bin {
     // Esc silences it. On `this` rather than on the composer, so it works wherever the focus is in
     // the conversation — see `#escapeToStop`.
     this.add_controller(this.#escapeToStop());
-    if (this.#voice) void this.#restoreReadAloud(options.readAloud === true);
+    // Off, the check waits for the row: it loads the speech engine, about 0.35 s in a run's first chat.
+    if (options.readAloud === true) void this.#restoreReadAloud(true);
     // The two TypeScript-built widgets into the template's hosts, and the host's two pages into its
     // slots. Each `Adw.Bin` is a placeholder with exactly one child, so this is a substitution
     // rather than a nesting — the tree that renders is the tree `chat.blp` draws.
@@ -1179,7 +1214,7 @@ export class LotsmanChat extends Adw.Bin {
       this.#renderFreeModelNotice();
     });
     this.#renderFreeModelNotice();
-    this._limitChooseModel.connect('clicked', () => this.openModelDropdown());
+    this._limitChooseModel.connect('clicked', () => void this.#chooseModel());
     this._steerStop.connect('clicked', () => this.#stopAndSend());
     this._adapterRestart.connect('clicked', () => {
       // Between turns only: `restartAgent` leaves a running turn alone and answers false.
@@ -1193,7 +1228,7 @@ export class LotsmanChat extends Adw.Bin {
         );
     });
     this._limitDismiss.connect('clicked', () => {
-      const at = this.#agent.snapshot.limitNotice?.at;
+      const at = this.#limitNow?.at;
       if (at) this.#limitDismissed.add(at);
       this.#renderLimitNotice();
     });
@@ -1256,6 +1291,12 @@ export class LotsmanChat extends Adw.Bin {
     this.#permissions.close();
     this.#asks.close('the chat moved to another session');
     this.#transcript.setAgentName(record.agent);
+    this.#lastPrompt = [...record.turns].reverse().find(startsTurn) ?? null;
+    this.#turnFailed = endsInFailure(record.turns);
+    // A picture belongs to the session it was sent in.
+    this.#lastSent = null;
+    this.#recordedNotice = noticeOnRecord(record.turns, Date.now());
+    this.#renderLimitNotice();
     this.#transcript.setEntries(record.turns);
     this.#silence.seed(record.turns);
     // Named, not indexed: `'empty'`/`'open'` read at the assignment and a `Gtk.Stack` is a map, so
@@ -1307,6 +1348,11 @@ export class LotsmanChat extends Adw.Bin {
     this.refreshNewChatDevices();
     this.#permissions.close();
     this.#asks.close('the chat started a new session');
+    this.#lastPrompt = null;
+    this.#lastSent = null;
+    this.#turnFailed = false;
+    this.#recordedNotice = null;
+    this.#renderLimitNotice();
     this.#transcript.setEntries([]);
     this.#silence.reset();
     this._stack.visibleChildName = this.#unavailable ? 'no-agent' : this.#newPage();
@@ -1536,6 +1582,7 @@ export class LotsmanChat extends Adw.Bin {
     // read-only chat starts no turn.
     if (this.#unavailable !== undefined) return;
     if (!queued) this.#readAloud?.stop();
+    this.#lastSent = { text, images };
     this.#steered = [];
     void this.#agent.prompt(text, images, this.#dictatedNote(dictated), again);
   }
@@ -1585,6 +1632,29 @@ export class LotsmanChat extends Adw.Bin {
     }
     this.#cancelTurn();
     this.#handsFree?.interruptSpeech();
+  }
+
+  /**
+   * The message of the failed turn, once more. A picture is kept only while this chat lives (the record
+   * holds a preview), so after that the words go back to the entry for the person to attach it again.
+   */
+  #sendAgain(): void {
+    const prompt = this.#lastPrompt;
+    if (prompt === null || this.#unavailable !== undefined || this.turnRunning) return;
+    const pictures = picturesToResend(prompt, this.#lastSent);
+    if (pictures === null) {
+      if (prompt.text !== '') this.#composer.insertAtCursor(prompt.text);
+      const count = pictureCount(prompt);
+      this.#briefHint(_n('Attach the picture again.', 'Attach the pictures again.', count));
+      return;
+    }
+    this.#transcript.followEnd();
+    this.#queue.submit(prompt.text, this.#agent.snapshot.state, pictures);
+  }
+
+  /** Whether the last turn brought no answer and nobody has spoken since. */
+  get lastTurnFailed(): boolean {
+    return this.#turnFailed;
   }
 
   /**
@@ -1705,13 +1775,14 @@ export class LotsmanChat extends Adw.Bin {
   #renderLimitNotice(): void {
     if (this.#limitTimer) GLib.source_remove(this.#limitTimer);
     this.#limitTimer = 0;
-    const notice = this.#agent.snapshot.limitNotice ?? null;
+    const notice = this.#limitNow;
     const due = !this.#unavailable && limitNoticeDue(notice, this.#limitDismissed, Date.now());
     this._limitNotice.visible = due;
     if (!due || notice === null) return;
     this._limitHeading.label = notice.heading;
     this._limitBody.label = notice.body;
-    this._limitChooseModel.visible = this.#config.hasModelControl();
+    // Without a running agent there is no model list yet: the button loads the session first.
+    this._limitChooseModel.visible = this.#config.hasModelControl() || !this.#agent.agentRunning;
     if (notice.until !== null) {
       // At least a second, at most a day: GLib takes a 32-bit interval, and a stale wake-up only re-checks.
       const ms = Math.min(Math.max(Date.parse(notice.until) - Date.now(), 1000), 86_400_000);
@@ -1721,6 +1792,39 @@ export class LotsmanChat extends Adw.Bin {
         return GLib.SOURCE_REMOVE;
       });
     }
+  }
+
+  /** The banner this conversation is due: the controller's, or the one its record ends in. */
+  get #limitNow(): LimitNotice | null {
+    return this.#agent.snapshot.limitNotice ?? (this.#turnFailed ? this.#recordedNotice : null);
+  }
+
+  /** The person picked an option. Another model settles the banner, which was about the one they left. */
+  async #pickOption(controlId: string, value: string): Promise<void> {
+    const notice = this.#limitNow;
+    const model = (): string | null => modelInUse(this.#agent.configOptions);
+    const before = model();
+    await this.#agent.setConfigOption(controlId, value);
+    if (notice === null || model() === before) return;
+    this.#limitDismissed.add(notice.at);
+    this.#renderLimitNotice();
+  }
+
+  /** The banner's way on. An opened conversation has no agent until its first message, so it is loaded now. */
+  async #chooseModel(): Promise<void> {
+    if (!this.#config.hasModelControl() && !this.#agent.agentRunning) {
+      this._limitChooseModel.sensitive = false;
+      try {
+        await this.#agent.restartAgent({ reattach: true });
+      } catch (error) {
+        this.#onNotice(
+          `could not load the session: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      } finally {
+        this._limitChooseModel.sensitive = true;
+      }
+    }
+    this.openModelDropdown();
   }
 
   /**
@@ -1734,16 +1838,17 @@ export class LotsmanChat extends Adw.Bin {
 
   #renderAdapterNotice(): void {
     const snapshot = this.#agent.snapshot;
-    const view = this.#unavailable ? null : staleAdapterNotice(snapshot.agentProcess, this.#adapterChanges);
+    const view = this.#unavailable
+      ? null
+      : staleAdapterNotice(snapshot.agentProcess, this.#adapterChanges, this.#agent.tasksRunning);
     this._adapterNotice.visible = view !== null;
     if (view === null) return;
     this._adapterHeading.label = view.heading;
     this._adapterBody.label = view.body;
     this._adapterRestart.label = view.button;
-    // A running turn would be left alone by `restartAgent`, and background jobs or subagents would end with
-    // the process: the button waits for both.
-    this._adapterRestart.sensitive =
-      snapshot.state !== 'thinking' && snapshot.state !== 'waiting-for-you' && !this.#agent.tasksRunning;
+    // A running turn would be left alone by `restartAgent`, so the button waits for it. Background work is
+    // not waited for, a watcher may run for ever: the text says that it ends.
+    this._adapterRestart.sensitive = snapshot.state !== 'thinking' && snapshot.state !== 'waiting-for-you';
   }
 
   #renderFreeModelNotice(): void {
@@ -1801,6 +1906,12 @@ export class LotsmanChat extends Adw.Bin {
    * transcript rather than the one being streamed.
    */
   #onEntries(entries: TranscriptEntry[]): void {
+    for (const entry of entries) {
+      if (!startsTurn(entry)) continue;
+      this.#lastPrompt = entry;
+      this.#lastSent = sentAfter(this.#lastSent, entry);
+    }
+    this.#turnFailed = endsInFailure(entries, this.#turnFailed);
     this.#transcript.appendEntries(entries);
     this.#silence.heard(entries);
     if (this.#silenceShown) this.#renderTurnNote();
@@ -2344,13 +2455,24 @@ export class LotsmanChat extends Adw.Bin {
     if (changed) this.#onReadAloudChanged?.(on);
   }
 
+  /** Once per chat, after the options sheet has opened: the check would hold up its first frames. */
+  #checkVoiceSoon(): void {
+    if (this.#voiceChecked) return;
+    this.#voiceChecked = true;
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, VOICE_CHECK_DELAY_MS, () => {
+      void this.#restoreReadAloud(false);
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
   /**
-   * At start: say whether the voice is usable (an insensitive toggle with the reason otherwise) and
-   * restore the remembered choice — **only when the voice is already there**; a start never downloads.
+   * Say whether the voice is usable (an insensitive toggle with the reason otherwise) and restore the
+   * remembered choice — **only when the voice is already there**; a start never downloads.
    */
   async #restoreReadAloud(wanted: boolean): Promise<void> {
     const gate = this.#voice;
     if (!gate) return;
+    this.#voiceChecked = true;
     const availability = await gate.refresh();
     this.#composer.setReadAloudUnavailable(
       availability.kind === 'unavailable' && availability.reason !== '' ? availability.reason : null,
@@ -2702,8 +2824,10 @@ export class LotsmanChat extends Adw.Bin {
   setForeground(on: boolean): void {
     if (this.#background === !on) return;
     this.#background = !on;
+    this.#transcript.setShown(on);
     if (on) {
       this.#showFailure(this.#agent.snapshot);
+      this.#renderLimitNotice();
       return;
     }
     this.#readAloud?.stop();
@@ -2713,8 +2837,8 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * A failure this chat held back while hidden: it is shown on `setForeground(true)`, so a host must
-   * not drop the chat before then.
+   * A failure dialog this chat held back while hidden: it is shown on `setForeground(true)`, so a host must
+   * not drop the chat before then. A banner is no reason: the record holds it (`noticeOnRecord`).
    */
   get failureUnseen(): boolean {
     return this.#background && failureToShow(this.#agent.snapshot.attachment, this.#shownFailure) !== null;
@@ -2735,6 +2859,16 @@ export class LotsmanChat extends Adw.Bin {
       this.#agent.confirmations.pending().length > 0 ||
       this.#asks.open > 0
     );
+  }
+
+  /** End the agent and what it runs in the background; the conversation stays, the next message starts one. */
+  endAgent(): Promise<boolean> {
+    return this.#agent.restartAgent();
+  }
+
+  /** What still runs in the background, as the strip names it. */
+  get runningTasks(): readonly string[] {
+    return this.#runningTasks;
   }
 
   /** Background jobs or subagents of this chat's agent still run; see `AgentSession.tasksRunning`. */
@@ -2796,6 +2930,7 @@ export class LotsmanChat extends Adw.Bin {
   setSendReason(reason: string | undefined): void {
     if (this.#unavailable === reason) return;
     this.#unavailable = reason;
+    this.#transcript.setCanSendAgain(reason === undefined);
     // What waited to be sent was meant for a session that is no longer this chat's to speak to.
     if (reason !== undefined) this.#queue.clear();
     this.#onSnapshot(this.#agent.snapshot);

@@ -11,6 +11,7 @@ import opencodeShape from './unit/acp/opencode-shape.test.ts';
 import configOptions from './unit/acp/config-options.test.ts';
 import transport from './unit/acp/transport.test.ts';
 import air from './unit/acp/air.test.ts';
+import cursors from './unit/acp/cursors.test.ts';
 import receivedCalls from './unit/acp/received-calls.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
@@ -42,6 +43,8 @@ import piMcp from './unit/core/pi-mcp.test.ts';
 import subagents from './unit/mcp/subagents.test.ts';
 import failure from './unit/core/failure.test.ts';
 import limitNotice from './unit/core/limit-notice.test.ts';
+import turnFailure from './unit/core/turn-failure.test.ts';
+import refusalAndFallback from './unit/core/refusal-and-fallback.test.ts';
 import freeModels from './unit/core/free-models.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
 import job from './unit/core/job.test.ts';
@@ -95,6 +98,7 @@ import permissionMode from './unit/core/permission-mode.test.ts';
 import permission from './unit/core/permission.test.ts';
 import confirmation from './unit/core/confirmation.test.ts';
 import hostTools from './unit/core/host-tools.test.ts';
+import rewind from './unit/core/rewind.test.ts';
 import agentSession from './unit/core/agent-session.test.ts';
 import hostedSession from './unit/host/hosted-session.test.ts';
 import hostCalls from './unit/host/host-calls.test.ts';
@@ -222,6 +226,8 @@ run({
   configOptions,
   transport,
   air,
+  cursors,
+  rewind,
   receivedCalls,
   sessionModel,
   sessionStore,
@@ -235,6 +241,8 @@ run({
   configRow,
   failure,
   limitNotice,
+  turnFailure,
+  refusalAndFallback,
   freeModels,
   modelPolicy,
   job,

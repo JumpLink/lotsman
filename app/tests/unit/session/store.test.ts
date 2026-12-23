@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@gjsify/unit';
 
+import { spawn } from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
@@ -21,6 +22,8 @@ import {
   withUserTitle,
   type TranscriptEntry,
 } from '@lotsman/session';
+
+import { STORE_WRITER_ENV, WRITES_PER_PROCESS } from './store-writer.ts';
 
 const AT = '2026-09-30T10:00:00.000Z';
 
@@ -635,6 +638,29 @@ export default async () => {
       });
     });
 
+    await it('loses no write when several processes write at once', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        seed(file);
+        // The test bundle again, as a writer (`test.mts`): on GJS it is `gjs -m <bundle>`.
+        const bundle = process.argv[1]!;
+        const [command, args] =
+          'imports' in globalThis ? ['gjs', ['-m', bundle]] : [process.execPath, [bundle]];
+        const writer = (): Promise<number | null> =>
+          new Promise((done, fail) => {
+            const child = spawn(command as string, args as string[], {
+              env: { ...process.env, [STORE_WRITER_ENV]: file },
+              stdio: 'ignore',
+            });
+            child.on('error', fail);
+            child.on('close', done);
+          });
+        expect(await Promise.all([writer(), writer(), writer()])).toStrictEqual([0, 0, 0]);
+        expect(createSessionStore(file).get('a')?.userTitle).toBe(String(3 * WRITES_PER_PROCESS));
+        expect(readdirSync(dir).sort()).toStrictEqual(['sessions.d', 'sessions.json']);
+      });
+    }, 60_000);
+
     await it("keeps a rename another store wrote between this store's writes", async () => {
       await withTempDir(async (dir) => {
         const file = join(dir, 'sessions.json');
@@ -646,6 +672,113 @@ export default async () => {
         const reread = createSessionStore(file).get('a');
         expect(reread?.userTitle).toBe('Lotsman');
         expect(reread?.turns.length).toBe(2);
+      });
+    });
+  });
+
+  await describe('createSessionStore — cutting a transcript (ADR 0044)', async () => {
+    const line = (text: string): TranscriptEntry => ({ kind: 'agent', text, at: AT });
+    const later = '2026-10-01T00:00:00.000Z';
+    const seeded = (dir: string) => {
+      const store = createSessionStore(join(dir, 'sessions.json'));
+      store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+      store.append('a', ['1', '2', '3', '4'].map(line));
+      return store;
+    };
+    const linesOf = (path: string): string[] =>
+      readFileSync(path, 'utf8')
+        .split('\n')
+        .filter((text) => text !== '')
+        .map((text) => (JSON.parse(text) as TranscriptEntry).text);
+
+    await it('keeps the lines before the cut and puts the rest aside, over several cuts', async () => {
+      await withTempDir(async (dir) => {
+        const store = seeded(dir);
+        store.truncate('a', { keep: 2, first: line('3'), at: later });
+        store.append('a', [line('5')]);
+        store.truncate('a', { keep: 1, first: line('2'), at: later });
+        expect(
+          createSessionStore(join(dir, 'sessions.json'))
+            .get('a')
+            ?.turns.map((t) => t.text),
+        ).toStrictEqual(['1']);
+        expect(store.get('a')?.updatedAt).toBe(later);
+        // One per cut, on the record: a reader by position learns that its lines are gone.
+        expect(store.get('a')?.revision).toBe(2);
+        const aside = join(dir, 'sessions.d', 'a.rewound.jsonl');
+        expect(linesOf(aside)).toStrictEqual(['3', '4', '2', '5']);
+        expect(statSync(aside).mode & 0o777).toBe(0o600);
+        // It is no session of its own.
+        expect(store.all().length).toBe(1);
+      });
+    });
+
+    await it('says how what is left ended: a cut takes a failed turn with it, or lays one bare', async () => {
+      await withTempDir(async (dir) => {
+        const store = seeded(dir);
+        const failed: TranscriptEntry = {
+          kind: 'system',
+          text: 'no answer',
+          at: AT,
+          failure: { kind: 'empty' },
+        };
+        store.append('a', [failed]);
+        expect(store.get('a')?.lastTurnFailed).toBe(true);
+        store.truncate('a', { keep: 2, first: line('3'), at: later });
+        expect('lastTurnFailed' in store.get('a')!).toBe(false);
+        store.append('a', [failed]);
+        store.append('a', [line('5')]);
+        expect('lastTurnFailed' in store.get('a')!).toBe(false);
+        store.truncate('a', { keep: 3, first: line('5'), at: later });
+        expect(store.get('a')?.lastTurnFailed).toBe(true);
+      });
+    });
+
+    await it('changes nothing when the transcript is not the one the caller read', async () => {
+      await withTempDir(async (dir) => {
+        const store = seeded(dir);
+        for (const cut of [
+          { keep: 2, first: line('4'), at: later },
+          { keep: 9, first: line('3'), at: later },
+        ]) {
+          expect(() => store.truncate('a', cut)).toThrow();
+        }
+        expect(store.get('a')?.turns.length).toBe(4);
+        expect(existsSync(join(dir, 'sessions.d', 'a.rewound.jsonl'))).toBe(false);
+      });
+    });
+
+    await it('survives a crash between putting the lines aside and the cut', async () => {
+      await withTempDir(async (dir) => {
+        const store = seeded(dir);
+        const sessions = join(dir, 'sessions.d');
+        // What such a crash leaves: the lines in both files, and a temp file never renamed.
+        writeFileSync(join(sessions, 'a.rewound.jsonl'), `${JSON.stringify(line('3'))}\n{"kind":"ag`);
+        writeFileSync(join(sessions, '.1-1-1.tmp'), '{"kind"');
+        expect(store.get('a')?.turns.length).toBe(4);
+        store.truncate('a', { keep: 2, first: line('3'), at: later });
+        expect(store.get('a')?.turns.map((t) => t.text)).toStrictEqual(['1', '2']);
+        expect(readFileSync(join(sessions, 'a.rewound.jsonl'), 'utf8').endsWith('"}\n')).toBe(true);
+      });
+    });
+
+    await it('deletes the dropped lines with the session: deleting means the text is gone', async () => {
+      await withTempDir(async (dir) => {
+        const store = seeded(dir);
+        store.truncate('a', { keep: 1, first: line('2'), at: later });
+        store.remove('a');
+        expect(readdirSync(join(dir, 'sessions.d'))).toStrictEqual([]);
+      });
+    });
+
+    await it('drops a promptRef that is not one, and keeps the line', async () => {
+      await withTempDir(async (dir) => {
+        const store = seeded(dir);
+        store.append('a', [{ ...line('5'), promptRef: { cursor: 7 } } as unknown as TranscriptEntry]);
+        store.append('a', [{ ...line('6'), promptRef: { cursor: 'c', model: 'm' } }]);
+        const turns = store.get('a')!.turns;
+        expect('promptRef' in turns[4]!).toBe(false);
+        expect(turns[5]?.promptRef).toStrictEqual({ cursor: 'c', model: 'm' });
       });
     });
   });

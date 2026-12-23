@@ -22,12 +22,13 @@
  */
 
 import {
+  accessSync,
   chmodSync,
   closeSync,
+  constants,
   copyFileSync,
   existsSync,
   fsyncSync,
-  linkSync,
   mkdirSync,
   openSync,
   readdirSync,
@@ -45,6 +46,7 @@ import { basename, dirname, join } from 'node:path';
 import { assertScopeIsNotAuthority } from '@lotsman/acp/gate';
 
 import {
+  endsInFailure,
   appendTurns,
   byRecency,
   type HostRecord,
@@ -66,7 +68,22 @@ export interface SessionStore {
    * cost another its lines.
    */
   appendMany(batches: ReadonlyMap<string, readonly TranscriptEntry[]>): string[];
+  /**
+   * Drop the end of a transcript (a rewind, ADR 0044). The dropped lines are kept in `<id>.rewound.jsonl`
+   * until the session is removed. Throws, changing nothing, when the first line to drop is not `first`.
+   */
+  truncate(id: string, cut: TranscriptCut): SessionRecord;
   remove(id: string): boolean;
+}
+
+/** Where to cut a transcript. */
+export interface TranscriptCut {
+  /** How many lines stay. */
+  readonly keep: number;
+  /** The first line to go, as the caller saw it. */
+  readonly first: Pick<TranscriptEntry, 'text' | 'at'>;
+  /** When, ISO 8601. */
+  readonly at: string;
 }
 
 interface StoreFile {
@@ -86,7 +103,7 @@ export const LOCK_WAIT_MS = 30_000;
  * after the writer died, or the holder runs in another pid namespace and cannot be probed.
  */
 export const LOCK_STALE_MS = 10 * 60_000;
-/** A lock that does not name a holder (written by hand, or mid-create without `link`) is left alone this long. */
+/** A lock that does not name a holder (written by hand, or read between its create and its write) is left alone this long. */
 const LOCK_UNREADABLE_GRACE_MS = 2_000;
 /** Breaking a stale lock takes microseconds; a breaker older than this was left by a crash. */
 const BREAKER_STALE_MS = 5_000;
@@ -173,32 +190,46 @@ function ageOf(path: string, now: () => number): number | null {
   }
 }
 
-/** Errors that mean "this filesystem has no hard links", not "somebody holds it". */
-const NO_LINKS = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'ENOSYS', 'EMLINK']);
+/**
+ * Whether a failed exclusive create means "somebody holds it".
+ *
+ * On GJS the open reports no errno, and gjsify works it out from what is there afterwards. A lock let go
+ * in between leaves nothing to see, and the answer is `EACCES`. In a directory this process may write to,
+ * that is a lock that was just released, not a refusal.
+ */
+function isTaken(path: string, error: unknown): boolean {
+  const { code } = error as NodeJS.ErrnoException;
+  if (code === 'EEXIST') return true;
+  if (code !== 'EACCES') return false;
+  try {
+    accessSync(dirname(path), constants.W_OK | constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
- * Create `path` holding `content`, exclusively: `true` if this call made it. A `link` of the finished
- * temp file, so it never exists half-written; where the filesystem has no hard links, `wx` and a write
- * (a reader may then see it blank for a moment, which the unreadable grace covers).
+ * Create `path` holding `content`, exclusively (`O_EXCL`): `true` if this call made it. A reader may see
+ * it blank for a moment, which the unreadable grace covers.
+ *
+ * **Not a `link` of a finished file**, which would never be blank: GJS has no hard-link call, so there
+ * `linkSync` starts an `ln` process, on the main loop, for every write of a streaming turn.
  */
-function createExclusive(temp: string, path: string, content: string): boolean {
-  try {
-    linkSync(temp, path);
-    return true;
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code ?? '';
-    if (code === 'EEXIST') return false;
-    if (!NO_LINKS.has(code)) throw error;
-  }
+function createExclusive(path: string, content: string): boolean {
   let handle: number;
   try {
     handle = openSync(path, 'wx', 0o600);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    if (isTaken(path, error)) return false;
     throw error;
   }
   try {
     writeFileSync(handle, content);
+  } catch (error) {
+    // Nobody could tell whose it is; do not leave it for the others to wait out.
+    rmSync(path, { force: true });
+    throw error;
   } finally {
     closeSync(handle);
   }
@@ -224,28 +255,28 @@ function withFileLock<T>(file: string, options: SessionStoreLockOptions, body: (
   const alive = options.alive ?? processExists;
   const sleep = options.sleep ?? sleepSync;
   const now = options.now ?? Date.now;
-  const dir = dirname(file);
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const mine = `${process.pid} ${PROCESS_TOKEN} ${PID_NAMESPACE}\n`;
-  const temp = join(dir, `.lock-${PROCESS_TOKEN}.tmp`);
   const started = now();
-  try {
-    writeFileSync(temp, mine, { mode: 0o600 });
-    for (;;) {
-      if (createExclusive(temp, lock, mine)) break;
-      const held = readLock(lock);
-      const age = ageOf(lock, now);
-      if (!held || age === null) continue; // let go between our create and our read
-      if (isStale(held, age, staleMs, alive)) {
-        breakStale(temp, lock, breaker, held.text, mine, now);
-        continue;
-      }
-      if (now() - started >= waitMs)
-        throw new Error(`${file} is being written by process ${held.pid}; try again`);
-      sleep(LOCK_POLL_MS);
+  for (;;) {
+    // Read back: stopped for longer than the grace between the create and the write, this process may
+    // have had its still blank lock broken, and the file is somebody else's.
+    if (createExclusive(lock, mine) && readLock(lock)?.token === PROCESS_TOKEN) break;
+    const held = readLock(lock);
+    const age = ageOf(lock, now);
+    if (!held || age === null) {
+      // Let go between our create and our read. Bounded, for a directory that only looks writable.
+      if (now() - started >= waitMs) throw new Error(`${file} cannot be locked; try again`);
+      sleep(1);
+      continue;
     }
-  } finally {
-    rmSync(temp, { force: true });
+    if (isStale(held, age, staleMs, alive)) {
+      breakStale(lock, breaker, held.text, mine, now);
+      continue;
+    }
+    if (now() - started >= waitMs)
+      throw new Error(`${file} is being written by process ${held.pid}; try again`);
+    sleep(LOCK_POLL_MS);
   }
   try {
     return body();
@@ -265,15 +296,8 @@ function isStale(held: LockHolder, age: number, staleMs: number, alive: (pid: nu
 }
 
 /** Remove the lock judged stale (`judged` is its text), holding `<lock>.break`; see `withFileLock`. */
-function breakStale(
-  temp: string,
-  lock: string,
-  breaker: string,
-  judged: string,
-  mine: string,
-  now: () => number,
-): void {
-  if (!createExclusive(temp, breaker, mine)) {
+function breakStale(lock: string, breaker: string, judged: string, mine: string, now: () => number): void {
+  if (!createExclusive(breaker, mine)) {
     // Somebody else is breaking it; a breaker left by a crash is cleared after a while.
     const age = ageOf(breaker, now);
     if (age !== null && age > BREAKER_STALE_MS) rmSync(breaker, { force: true });
@@ -378,6 +402,8 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
   const dir = sessionsDirOf(file);
   const recordPath = (id: string): string => join(dir, `${fileKey(id)}.json`);
   const turnsPath = (id: string): string => join(dir, `${fileKey(id)}.jsonl`);
+  /** The lines rewinds dropped. No session's own file: `fileKey` encodes every `.` of an id. */
+  const rewoundPath = (id: string): string => join(dir, `${fileKey(id)}.rewound.jsonl`);
 
   /** `sessions.json` as it is: missing, the old store holding every session, or the marker. */
   const readTop = (): { kind: 'none' } | { kind: 'v1'; state: StoreFile } | { kind: 'split' } => {
@@ -552,10 +578,9 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     return head === undefined ? undefined : readRecordAt(fileKey(id), head, held);
   };
 
-  /** Add lines to the transcript. Starts a new line first when a torn append left the last one open. */
-  const appendLines = (id: string, entries: readonly TranscriptEntry[]): void => {
+  /** Add lines to a transcript file. Starts a new line first when a torn append left the last one open. */
+  const appendLines = (path: string, entries: readonly TranscriptEntry[]): void => {
     if (entries.length === 0) return;
-    const path = turnsPath(id);
     let prefix = '';
     try {
       const size = statSync(path).size;
@@ -633,7 +658,8 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
       // out, not only on the way in.
       assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
       if (next.turns !== current.turns) {
-        if (isAppend(current.turns, next.turns)) appendLines(id, next.turns.slice(current.turns.length));
+        if (isAppend(current.turns, next.turns))
+          appendLines(turnsPath(id), next.turns.slice(current.turns.length));
         else writeAtomic(turnsPath(id), transcriptText(next.turns));
       }
       writeHead(next);
@@ -657,10 +683,36 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
         }
         const next = appendTurns({ ...head, turns: [] } as SessionRecord, [...entries]);
         assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
-        appendLines(id, entries);
+        appendLines(turnsPath(id), entries);
         writeHead(next);
       }
       return missing;
+    });
+
+  const truncate = (id: string, cut: TranscriptCut): SessionRecord =>
+    locked(() => {
+      prepareWrite();
+      const current = readRecord(id, true);
+      if (!current) throw new Error(`no session with id ${id}`);
+      const first = current.turns[cut.keep];
+      if (first === undefined || first.text !== cut.first.text || first.at !== cut.first.at)
+        throw new Error(`the transcript of session ${id} changed, so it was not cut`);
+      // The dropped lines are on disk before the transcript loses them; the rename then swaps the short
+      // transcript in whole. A crash leaves the old transcript or the new one, never a part.
+      appendLines(rewoundPath(id), current.turns.slice(cut.keep));
+      fsyncDir(dir);
+      const next: SessionRecord = {
+        ...current,
+        turns: current.turns.slice(0, cut.keep),
+        updatedAt: cut.at,
+        revision: (current.revision ?? 0) + 1,
+      };
+      if (endsInFailure(next.turns)) next.lastTurnFailed = true;
+      else delete next.lastTurnFailed;
+      writeAtomic(turnsPath(id), transcriptText(next.turns));
+      writeHead(next);
+      fsyncDir(dir);
+      return next;
     });
 
   const remove = (id: string): boolean =>
@@ -669,10 +721,11 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
       if (!readHead(id)) return false;
       rmSync(recordPath(id), { force: true });
       rmSync(turnsPath(id), { force: true });
+      rmSync(rewoundPath(id), { force: true });
       return true;
     });
 
-  return { all, get, create, update, append, appendMany, remove };
+  return { all, get, create, update, append, appendMany, truncate, remove };
 }
 
 /**
@@ -701,6 +754,33 @@ function sanitizeEntry(entry: TranscriptEntry): void {
   if ('agentTitle' in entry && typeof entry.agentTitle !== 'string') delete entry.agentTitle;
   if ('images' in entry && !(Array.isArray(entry.images) && entry.images.every(isEntryImage)))
     delete entry.images;
+  if ('promptRef' in entry && !isPromptRef(entry.promptRef)) delete entry.promptRef;
+  if ('failure' in entry && !isTurnFailure(entry.failure)) delete entry.failure;
+  if ('picturesLeft' in entry && typeof entry.picturesLeft !== 'number') delete entry.picturesLeft;
+  if ('notice' in entry && !isEntryNotice(entry.notice)) delete entry.notice;
+}
+
+function isPromptRef(value: unknown): boolean {
+  return isObject(value) && typeof value.cursor === 'string' && isOptionalString(value.model);
+}
+
+function isEntryNotice(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    typeof value.title === 'string' &&
+    isOptionalString(value.detail) &&
+    isOptionalString(value.severity) &&
+    isOptionalString(value.model)
+  );
+}
+
+function isTurnFailure(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    typeof value.kind === 'string' &&
+    isOptionalString(value.reason) &&
+    isOptionalString(value.until)
+  );
 }
 
 function isEntryImage(value: unknown): boolean {
@@ -721,6 +801,7 @@ function isEntryImage(value: unknown): boolean {
  */
 function sanitizeTitles(record: SessionRecord): void {
   if (!record || typeof record !== 'object') return;
+  if ('lastTurnFailed' in record && record.lastTurnFailed !== true) delete record.lastTurnFailed;
   if ('parent' in record && (typeof record.parent !== 'string' || record.parent === '')) delete record.parent;
   if (
     'parentDevice' in record &&

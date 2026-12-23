@@ -276,11 +276,13 @@ export interface StaleAdapterView {
  * The notice for a chat whose running agent process started before that agent's adapter last changed
  * (`changes`: ISO time by agent id), else `null`. Every chat spawns its own adapter, so a running chat
  * keeps the old one, and with it the old model list, until its agent restarts (issue #433). The process's
- * own agent id is compared, not the one picked for the next chat.
+ * own agent id is compared, not the one picked for the next chat. `tasksRunning`: background work ends with
+ * the process. It is said, not waited for: a watcher may never end, and the button would stay dead.
  */
 export function staleAdapterNotice(
   process: AgentProcess | null | undefined,
   changes: ReadonlyMap<string, string>,
+  tasksRunning = false,
 ): StaleAdapterView | null {
   if (!process) return null;
   const changedAt = changes.get(process.agentId);
@@ -293,10 +295,15 @@ export function staleAdapterNotice(
     heading: fmt(_('Another version of the adapter for {agent} is installed'), {
       agent: agentLabel(process.agentId),
     }),
-    body: _(
-      'This chat still runs the one it started with, so new models may be missing. Restarting the agent ' +
-        'keeps the conversation.',
-    ),
+    body: tasksRunning
+      ? _(
+          'This chat still runs the one it started with, so new models may be missing. Restarting the agent ' +
+            'keeps the conversation, but ends its background scripts and watchers.',
+        )
+      : _(
+          'This chat still runs the one it started with, so new models may be missing. Restarting the agent ' +
+            'keeps the conversation.',
+        ),
     button: _('Restart agent'),
   };
 }

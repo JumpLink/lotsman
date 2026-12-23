@@ -190,6 +190,16 @@ LOTSMAN_STANDIN_AUTH=1
 # trap 2: neither loadSession nor resume → the refusal dialog, not an empty transcript
 LOTSMAN_STANDIN_NO_RESUME=1
 
+# a turn that brings no answer, after LOTSMAN_STANDIN_DELAY_MS: `limit` (opencode's used-up usage limit),
+# `model` (one the account's settings do not allow), `empty` (`end_turn` with nothing said)
+LOTSMAN_STANDIN_PROMPT_ERROR=limit
+
+# with LOTSMAN_STANDIN_CONFIG=1: the first model declines (`stopReason: 'refusal'`), the others answer
+LOTSMAN_STANDIN_REFUSAL=1
+
+# with LOTSMAN_STANDIN_CONFIG=1: another model answers, for good (`persistent`) or this once (`once`)
+LOTSMAN_STANDIN_FALLBACK=persistent
+
 # issue #2: session/prompt answers the *same* -32000 → the model dialog, not the auth one
 LOTSMAN_STANDIN_PROMPT_AUTH=1
 
@@ -655,3 +665,20 @@ question. Both runtimes, as in curlew and beifahrer:
 
 If a change makes the Node run impossible, the change is in the wrong file — that dual run is the
 entire point of the `packages/acp` ↔ `app` split.
+
+## Rewind against the real adapter
+
+`app/tests/probes/rewind-real-agent.ts` runs `AgentSession.rewind` against the installed
+`claude-agent-acp` ([ADR 0044](adr/0044-rewind-the-transcript.md)): it stops a running turn and one
+that waits for a permission, asks the agent what it still knows, and loads the exported session file from
+another folder, as the target of a take-over does. A real fallback cannot be provoked; the fixture agent
+stands in for that. It costs a few short
+turns on the person's own login and uses a temp directory for the store. It deletes its session at the end,
+but the adapter keeps Claude Code's transcript file: remove `~/.claude/projects/-tmp-lotsman-rewind-real-*`
+by hand.
+
+```bash
+cd app
+gjsify build tests/probes/rewind-real-agent.ts --app gjs --outfile dist/rewind-real.gjs.mjs
+gjsify run dist/rewind-real.gjs.mjs
+```

@@ -25,6 +25,7 @@ import {
   agentStateDir,
   exportAgentState,
   importAgentState,
+  parseRewindMark,
   type StateAgent,
   type StateResult,
 } from '@lotsman/core';
@@ -70,7 +71,13 @@ export function readAgentState(
     // The size first: a file over the cap is never read into memory.
     if (statSync(file).size > maxBytes)
       return { ok: false, reason: 'the agent’s session file is too large to move' };
-    return exportAgentState(agent, readFileSync(file, 'utf8'));
+    const rewind = join(dir, sessionId, 'rewind.json');
+    if (agent !== 'claude' || !existsSync(rewind)) return exportAgentState(agent, readFileSync(file, 'utf8'));
+    const mark = parseRewindMark(readFileSync(rewind, 'utf8'));
+    // Without it the messages the person took back would be back on the other device.
+    if (!mark)
+      return { ok: false, reason: 'the chat was reset, and what was dropped then could not be read' };
+    return exportAgentState(agent, readFileSync(file, 'utf8'), mark);
   } catch (error) {
     return { ok: false, reason: `the agent’s session file could not be read: ${reasonOf(error)}` };
   }

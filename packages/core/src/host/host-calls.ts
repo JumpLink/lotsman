@@ -16,6 +16,7 @@
  */
 
 import type { DeviceRight } from '../devices.ts';
+import { RewindInProgressError } from '../rewind.ts';
 import type { HostedSession } from './hosted-session.ts';
 import { statusOf, type LiveStatus, type SessionService } from './session-service.ts';
 
@@ -159,6 +160,7 @@ function prompt(
   const text = args['text'];
   if (typeof text !== 'string' || text.trim() === '') return fail('no text');
   if (hosted.controller.turnRunning) return fail('a turn is running; cancel it or wait');
+  if (hosted.controller.snapshot.rewinding) return fail(new RewindInProgressError().message);
   // Not awaited: the turn's progress reaches every viewer as events; the call only says it went out.
   void hosted.controller.prompt(text);
   return done('sent');

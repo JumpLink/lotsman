@@ -28,6 +28,8 @@ export interface ChatFacts {
   readonly started: boolean;
   /** A failure the chat held back while hidden; it is shown when the chat is shown. */
   readonly unseenFailure: boolean;
+  /** Its last turn brought no answer (`endsInFailure`). Only a mark: what keeps a chat is `unseenFailure`. */
+  readonly failed?: boolean;
   /**
    * Background jobs or subagents still run (ADR 0016). A background subagent outlives its turn and may
    * still ask the person; retiring the chat would end its agent and the work with it.
@@ -48,12 +50,25 @@ export interface ChatFacts {
   readonly startPending?: boolean;
 }
 
-/** The sidebar's mark for one conversation. `waiting` wins: a question is what needs the person. */
-export type RowActivity = 'running' | 'waiting';
+/**
+ * The sidebar's mark for one conversation. `waiting` wins: a question is what needs the person.
+ * `background`: no turn, but a script or watcher holds the agent, and with it the memory.
+ */
+export type RowActivity = 'running' | 'waiting' | 'failed' | 'background';
 
 export function rowActivity(facts: ChatFacts): RowActivity | null {
   if (facts.waiting) return 'waiting';
-  return facts.running ? 'running' : null;
+  if (facts.running) return 'running';
+  if (facts.failed) return 'failed';
+  return facts.tasks ? 'background' : null;
+}
+
+/**
+ * Whether the row offers to end the agent: background work keeps it alive and no turn is under way. A
+ * watcher can run for ever, and without this only quitting would end it.
+ */
+export function endable(facts: ChatFacts): boolean {
+  return facts.tasks && facts.sessionId !== null && !facts.running && !facts.waiting && facts.queued === 0;
 }
 
 /**
@@ -186,6 +201,16 @@ export class ChatPool<T> {
       if (facts.sessionId !== null && mark !== null) marks.set(facts.sessionId, mark);
     }
     return marks;
+  }
+
+  /** The conversations whose row offers to end the agent; see `endable`. */
+  endable(): Set<string> {
+    return new Set(
+      this.#chats
+        .map((chat) => this.#facts(chat))
+        .filter(endable)
+        .flatMap(({ sessionId }) => sessionId ?? []),
+    );
   }
 
   /**

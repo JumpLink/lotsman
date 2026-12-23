@@ -521,7 +521,6 @@ export {
 // ── What a turn is doing, and what went wrong ────────────────────────────────────────────────────
 export {
   agentExitedEntry,
-  agentRefusedEntry,
   AGENT_REFUSED_PREFIX,
   AGENT_EXITED_PREFIX,
   agentName,
@@ -547,6 +546,8 @@ export {
   failureNotice,
   failureToShow,
   isQuotaExhausted,
+  rateLimitOf,
+  rateLimitSentence,
   staleDialog,
   type FailureAction,
   type FailureActionContext,
@@ -554,6 +555,25 @@ export {
   type FailureKind,
   type FailureNotice,
 } from './failure.ts';
+export { dayAndMonth } from './day.ts';
+export {
+  agentReason,
+  DECLINED_TURN_TEXT,
+  EMPTY_TURN_TEXT,
+  failureText,
+  foldLastMessage,
+  isSilentTurn,
+  noticeOnRecord,
+  pictureCount,
+  linksIn,
+  picturesToResend,
+  sentAfter,
+  startsTurn,
+  turnFailureEntry,
+  type SentMessage,
+  type LastMessage,
+} from './turn-failure.ts';
+export { endsInFailure } from '@lotsman/session';
 export {
   isLimitNoticeKind,
   limitNotice,
@@ -809,6 +829,7 @@ export {
   agentStateName,
   exportAgentState,
   importAgentState,
+  parseRewindMark,
   stateAgentOf,
   type StateAgent,
   type StateResult,
@@ -844,7 +865,7 @@ export {
   type ModelDecision,
   type ModelPolicy,
 } from './model-policy.ts';
-export { fitsInputCap, mcpCallsOf, toTranscript } from './transcript.ts';
+export { fitsInputCap, mcpCallsOf, modelSwapEntry, noticeEntry, toTranscript } from './transcript.ts';
 export {
   FINISHED_TASKS_KEPT,
   NO_TASKS,
@@ -868,6 +889,7 @@ export {
   type AgentTaskState,
   type CallFacts,
   type AgentTasksView,
+  type TaskOwner,
 } from './agent-tasks.ts';
 export type { HostRecord, McpCall, ToolCallRecord } from '@lotsman/session';
 export {
@@ -951,12 +973,16 @@ export {
 export {
   anchoredValue,
   earlierWindowStart,
+  fillStep,
   openWindowStart,
   trimmedWindowStart,
   wantsEarlier,
+  TRANSCRIPT_FILL_MS,
+  TRANSCRIPT_FIRST_ROWS,
   TRANSCRIPT_PAGE_SIZE,
   TRANSCRIPT_TRIM_SLACK,
   TRANSCRIPT_WINDOW_SIZE,
+  type FillState,
 } from './transcript-window.ts';
 export { createThrottle, REDRAW_INTERVAL_MS, type Throttle, type ThrottleSchedule } from './throttle.ts';
 
@@ -1412,6 +1438,7 @@ export {
   sendQueue,
   turnRunning,
   type QueuedMessage,
+  type QueueSender,
   type SendQueueOptions,
 } from './send-queue.ts';
 export {
@@ -1502,6 +1529,15 @@ export {
   type ToolServer,
   type ToolServerOptions,
 } from './tool-server.ts';
+export {
+  RewindInProgressError,
+  RewindRefusedError,
+  rewindPoints,
+  transcriptHistory,
+  type RewindPoint,
+  type RewindResult,
+  type TranscriptHistory,
+} from './rewind.ts';
 export { originLine, parseOrigin, type MessageOrigin } from './origin-line.ts';
 export { FILE_MAX_BYTES, FILE_RETENTION_MS, INBOX_MAX_BYTES, displayName, promptOf } from './files.ts';
 export {

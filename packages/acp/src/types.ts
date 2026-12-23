@@ -91,6 +91,12 @@ export interface SessionConfigOptionsCapabilities extends Extensible {
 
 export interface ClientSessionCapabilities extends Extensible {
   configOptions?: SessionConfigOptionsCapabilities | null;
+  /** Not in the v1 schema: the agent may announce session cursors (`cursors.ts`, ADR 0044). */
+  cursors?: Record<string, never>;
+  /** Not in the v1 schema: this client can call `session/rewind` (`cursors.ts`, ADR 0044). */
+  rewind?: Record<string, never>;
+  /** The client shows session notices (`notice.ts`). In ACP v1 since after the pinned schema. */
+  notices?: Extensible | null;
 }
 
 export interface ElicitationCapabilities extends Extensible {}
@@ -560,6 +566,8 @@ export interface ToolCallUpdate extends Extensible {
 }
 
 export interface ContentChunk extends Extensible {
+  /** Chunks of one message share it. Optional: not every agent sends it. */
+  messageId?: string | null;
   content: ContentBlock;
 }
 
