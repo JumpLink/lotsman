@@ -8,6 +8,7 @@ import {
   createSessionStore,
   createTurnWriter,
   deferrable,
+  MAX_TRIES,
   newSession,
   type Schedule,
   type TranscriptEntry,
@@ -34,12 +35,20 @@ async function withStore(
 }
 
 /** A schedule the test fires by hand, counting what was armed. */
-function manualSchedule(): { schedule: Schedule; fire: () => void; armed: () => number } {
+function manualSchedule(): {
+  schedule: Schedule;
+  fire: () => void;
+  armed: () => number;
+  delay: () => number;
+} {
   let pending: (() => void) | null = null;
   let armed = 0;
+  let delay = 0;
   return {
-    schedule: (run) => {
+    delay: () => delay,
+    schedule: (run, delayMs) => {
       armed++;
+      delay = delayMs;
       pending = run;
       return () => {
         pending = null;
@@ -152,8 +161,75 @@ export default async () => {
       );
       writer.append('a', [agent('x')]);
       clock.fire();
-      expect(errors).toStrictEqual(['disk full']);
-      expect(writer.pending).toBe(0);
+      expect(errors).toStrictEqual(['disk full (will try again)']);
+      expect(writer.pending).toBe(1);
+    });
+
+    /** A store whose writes fail while `broken` says so: wholly (`*`) or for one conversation. */
+    const flaky = (store: ReturnType<typeof createSessionStore>) => {
+      const state: { broken: string | null } = { broken: '*' };
+      return {
+        state,
+        appendMany: (batches: ReadonlyMap<string, readonly TranscriptEntry[]>) => {
+          if (state.broken === '*') throw new Error('disk full');
+          const bad = [...batches.keys()].filter((id) => id === state.broken);
+          const result = store.appendMany(new Map([...batches].filter(([id]) => id !== state.broken)));
+          return { ...result, failed: new Map(bad.map((id) => [id, new Error('broken file')])) };
+        },
+      };
+    };
+
+    await it('a deferred write that failed is tried again, later each time, with what came since', async () => {
+      await withStore((store) => {
+        const clock = manualSchedule();
+        const disk = flaky(store);
+        const writer = createTurnWriter(disk, { schedule: clock.schedule, delayMs: 100, onError: () => {} });
+        writer.append('a', [agent('1')]);
+        clock.fire();
+        expect(clock.delay()).toBe(200);
+        writer.append('a', [agent('2')]);
+        clock.fire();
+        expect(clock.delay()).toBe(400);
+        disk.state.broken = null;
+        clock.fire();
+        expect(store.get('a')?.turns.map((t) => t.text)).toStrictEqual(['1', '2']);
+        expect(writer.pending).toBe(0);
+        writer.append('a', [agent('3')]);
+        expect(clock.delay()).toBe(100);
+      });
+    });
+
+    await it('a prompt that failed leaves the queue, the output before it stays', async () => {
+      await withStore((store) => {
+        const clock = manualSchedule();
+        const disk = flaky(store);
+        const writer = createTurnWriter(disk, { schedule: clock.schedule, onError: () => {} });
+        writer.append('a', [agent('before')]);
+        expect(() => writer.append('a', [user('next')])).toThrow();
+        expect(writer.pending).toBe(1);
+        disk.state.broken = null;
+        writer.append('a', [user('next')]);
+        expect(store.get('a')?.turns.map((t) => t.text)).toStrictEqual(['before', 'next']);
+      });
+    });
+
+    await it('one broken conversation costs no other its lines, and is given up in the end', async () => {
+      await withStore((store) => {
+        const clock = manualSchedule();
+        const errors: string[] = [];
+        const disk = flaky(store);
+        disk.state.broken = 'a';
+        const writer = createTurnWriter(disk, { schedule: clock.schedule, onError: (m) => errors.push(m) });
+        writer.append('a', [agent('x')]);
+        // Another chat's prompt is written and does not fail for it.
+        writer.append('b', [user('fine')]);
+        expect(store.get('b')?.turns.map((t) => t.text)).toStrictEqual(['fine']);
+        expect(() => writer.flush()).toThrow();
+        for (let n = 0; n < MAX_TRIES; n += 1) clock.fire();
+        expect(errors.at(-1)).toBe('broken file (gave up, 1 lines lost)');
+        expect(writer.pending).toBe(0);
+        writer.flush();
+      });
     });
 
     await it('a conversation the store lost costs only its own lines', async () => {
