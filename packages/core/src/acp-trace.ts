@@ -1,9 +1,10 @@
 /**
  * `LOTSMAN_ACP_TRACE`: the ACP wire of every agent lotsman starts, one JSON line per message, in
  * `<state dir>/acp-trace.jsonl`. Off by default. The file holds session text, so it is `0600` in a
- * `0700` directory, like the session records, and never leaves the machine.
+ * `0700` directory, like the session records, and never leaves the machine. It keeps the last
+ * `ACP_TRACE_MAX_BYTES` at least and twice that at most: a full file becomes `acp-trace.1.jsonl`.
  */
-import { appendFileSync, chmodSync, mkdirSync } from 'node:fs';
+import { appendFileSync, chmodSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import type { TraceEntry } from '@lotsman/acp';
@@ -11,6 +12,10 @@ import type { TraceEntry } from '@lotsman/acp';
 import { envKnob } from './env.ts';
 
 export const ACP_TRACE_FILE = 'acp-trace.jsonl';
+const ACP_TRACE_OLDER = 'acp-trace.1.jsonl';
+
+/** The size at which the trace starts over: hours of several busy agents, still quick to search. */
+export const ACP_TRACE_MAX_BYTES = 64 * 1024 * 1024;
 
 /** The trace file, or `null` when the knob is off (unset, `0`, `false`). */
 export function acpTraceFile(env: Record<string, string | undefined>, stateDir: string): string | null {
@@ -19,8 +24,27 @@ export function acpTraceFile(env: Record<string, string | undefined>, stateDir: 
   return join(stateDir, ACP_TRACE_FILE);
 }
 
+/**
+ * Make room: a full `file` becomes the older one. One that is far over the limit was written before
+ * there was a limit, and is dropped instead of being kept for another round.
+ */
+function rotate(file: string, maxBytes: number): void {
+  // Asked each time, not counted: the window and `lotsman listen` append to the same file.
+  const size = statSync(file, { throwIfNoEntry: false })?.size ?? 0;
+  if (size < maxBytes) return;
+  if (size > 2 * maxBytes) return rmSync(file, { force: true });
+  try {
+    renameSync(file, join(dirname(file), ACP_TRACE_OLDER));
+  } catch {
+    // The other process moved it first; the line still goes into the new file.
+  }
+}
+
 /** A sink appending to `file`; creates the directory `0700` and the file `0600`. */
-export function fileTraceSink(file: string): (entry: TraceEntry) => void {
+export function fileTraceSink(
+  file: string,
+  maxBytes: number = ACP_TRACE_MAX_BYTES,
+): (entry: TraceEntry) => void {
   let ready = false;
   return (entry) => {
     if (!ready) {
@@ -29,8 +53,21 @@ export function fileTraceSink(file: string): (entry: TraceEntry) => void {
       chmodSync(file, 0o600);
       ready = true;
     }
-    appendFileSync(file, `${JSON.stringify(entry)}\n`);
+    rotate(file, maxBytes);
+    appendFileSync(file, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
   };
+}
+
+/** The trace kept in `stateDir`, the older file first; `null` when there is none. */
+export function readAcpTrace(stateDir: string): string | null {
+  const parts = [ACP_TRACE_OLDER, ACP_TRACE_FILE].flatMap((name) => {
+    try {
+      return [readFileSync(join(stateDir, name), 'utf8')];
+    } catch {
+      return [];
+    }
+  });
+  return parts.length > 0 ? parts.join('') : null;
 }
 
 let defaultSink: ((entry: TraceEntry) => void) | null = null;

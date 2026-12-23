@@ -36,13 +36,14 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   window and provider names, never a session, an account or an amount of money
   ([ADR 0046](adr/0046-asking-for-the-allowance.md)). Lotsman asks the agent, never the provider, and
   never reads the agent's credential for it. Backup tier: `derived`.
-- **`LOTSMAN_ACP_TRACE=1`** writes the ACP wire of every agent this process starts (each line out,
-  each line in, the close) to `<state dir>/acp-trace.jsonl`, `0600` in a `0700` directory. Off by
-  default, and it holds session text, so it never goes into an issue or a commit: quote the few
-  lines that matter, by hand. It exists to tell "the agent never answered" from "lotsman lost the
-  answer" (a turn shown running after the agent ended it). An agent reads it with
-  `lotsman_session_read {id, trace: n}`, under the same reach and free-model rule as the answer.
-  Backup tier: `derived` (a debug log).
+- **`LOTSMAN_ACP_TRACE=1`** writes the ACP wire of every agent this process starts (each line out, each
+  line in, the close) to `<state dir>/acp-trace.jsonl`, `0600` in a `0700` directory. At 64 MB the file
+  becomes `acp-trace.1.jsonl` and replaces the one before, so 128 MB is the most there is; the handshake
+  of an agent that has run for long can be gone. Off by default, and it holds session text, so it never
+  goes into an issue or a commit: quote the few lines that matter, by hand. It exists to tell "the agent
+  never answered" from "lotsman lost the answer" (a turn shown running after the agent ended it). An
+  agent reads it with `lotsman_session_read {id, trace: n}`, under the same reach and free-model rule as
+  the answer. Backup tier: `derived` (a debug log).
 - There is **no `secret` tier, and adding one needs a reason.** The one exception is a hosted speech
   provider's API key, kept in the desktop keyring and never in a file ([ADR 0022](adr/0022-speaking-through-a-server.md)).
   Otherwise lotsman stores no credential:
