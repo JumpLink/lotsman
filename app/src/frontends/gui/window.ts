@@ -1794,6 +1794,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (!chat) {
       if ([...this.#retiring.keys()].some((retiring) => retiring.openSessionId === id))
         throw new Error('Refused: that session is still shutting down. Try again in a moment.');
+      // It works in `listen` and no chat here holds it: a prompt would be dropped there, so it waits.
+      if (this.#hostActivity.has(id)) {
+        this.#desk.holdMessage(id, text);
+        return 'queued';
+      }
       const record = this.#sessionHost()
         .records()
         .find((candidate) => candidate.id === id);
@@ -1988,6 +1993,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       const chat = id === null ? this.#freshMain() : this.#liveChat(id);
       if (id === null && !chat) continue;
       if (noticeDelivery(chat ? liveOf(chat) : null) === 'wait') continue;
+      if (id !== null && !chat && this.#hostActivity.has(id)) continue;
       const text = this.#desk.takeNotices(holder);
       if (text === null) continue;
       try {
@@ -3495,7 +3501,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #takeInterruption(host: SelfControlHost): void {
     const taken = host.takeInterruption();
     if (!taken) return;
-    const { left, unsent } = taken;
+    const { left, unsent, recorded } = taken;
     for (const { id, messages } of [...left.go, ...left.offer])
       if (messages) this.#drafts.without(id, messages);
     const byId = (id: string | null) =>
@@ -3518,6 +3524,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#continue = new ContinueSessions(this.#continuePorts(host));
     // Held back by `holds` from here on, so restoring them wakes nobody before its turn.
     this.#continue.take(left, () => this.#desk.restoreNotices(left.notices));
+    recorded();
   }
 
   #continuePorts(host: SelfControlHost): ContinuePorts {

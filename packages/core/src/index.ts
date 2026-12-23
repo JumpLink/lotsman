@@ -1171,6 +1171,7 @@ export {
   type CardOption,
   type QuestionCard,
 } from './questions/question-card.ts';
+export { parseLeftTurns, type LeftTurn, type TurnOffer } from './host/left-turns.ts';
 export { UnwatchedCards, type CardSource, type UnwatchedCardsOptions } from './host/unwatched-cards.ts';
 export {
   METHOD_READ,

@@ -22,7 +22,8 @@ import {
   type ControlRequest,
   type ControlResponse,
 } from '../../core/control-inbox.ts';
-import { claimTurns } from '../../core/host-turns.ts';
+import type { LeftTurn } from '@lotsman/core';
+import { takeTurns } from '../../core/host-turns.ts';
 import {
   InterruptedJournal,
   readInterruption,
@@ -53,7 +54,12 @@ export interface SelfControlHost {
    * window may call it**: a second launch hands over to the running instance and exits, and it must not
    * take the records of turns still running in the first. The first call only; later ones find nothing.
    */
-  readonly takeInterruption: () => { readonly left: Interruption; readonly unsent: string | null } | null;
+  readonly takeInterruption: () => {
+    readonly left: Interruption;
+    readonly unsent: string | null;
+    /** Everything in `left` is on this copy's record: whoever handed some of it over may forget it. */
+    readonly recorded: () => void;
+  } | null;
   /** The record of what is unfinished now (ADR 0045). */
   readonly journal: InterruptedJournal;
   /** Note the conversation just opened; the development copy reopens it on a plain start. */
@@ -85,8 +91,15 @@ export interface SelfControlSurface {
   readonly sessions?: (request: ControlRequest) => Promise<ControlResponse>;
 }
 
-/** `inListen`: the window's chats run in `lotsman listen`, which continues its own turns after a restart. */
-export function selfControlHost(listen: ListenPaths, inListen: boolean): SelfControlHost {
+/** What `lotsman listen` handed to this window when it hosts the chats. */
+export interface HandedOver {
+  readonly turns: readonly LeftTurn[];
+  /** Tell it that they are on this window's record now. */
+  readonly taken: () => void;
+}
+
+/** `listens`: the window's chats run in `lotsman listen`; `null` when they run in this process. */
+export function selfControlHost(listen: ListenPaths, listens: HandedOver | null): SelfControlHost {
   let taken = false;
   return {
     inbox: controlInbox(listen.stateDir),
@@ -96,12 +109,15 @@ export function selfControlHost(listen: ListenPaths, inListen: boolean): SelfCon
       taken = true;
       const restart = takeResume(listen.stateDir);
       const left = readInterruption(listen.stateDir, {
-        inListen,
-        claim: (ids) => claimTurns(listen.stateDir, ids),
+        turns: listens ? listens.turns : takeTurns(listen.stateDir),
       });
-      return { left: withRestarted(left, restart?.sessionId ?? null), unsent: restart?.unsent ?? null };
+      return {
+        left: withRestarted(left, restart?.sessionId ?? null),
+        unsent: restart?.unsent ?? null,
+        recorded: () => listens?.taken(),
+      };
     },
-    journal: new InterruptedJournal(listen.stateDir, APP_VERSION, inListen),
+    journal: new InterruptedJournal(listen.stateDir, APP_VERSION, listens !== null),
     noteOpen: (sessionId) => {
       if (!reopensLastConversation(buildProfile)) return;
       try {
