@@ -192,6 +192,8 @@ export interface FixtureAgentOptions {
   stopReason?: StopReason;
   /** Emit this many agent message chunks per turn. Defaults to one. */
   chunks?: string[];
+  /** Sent as they are after the chunks: kinds and fields the typed updates do not have. */
+  rawUpdates?: Record<string, unknown>[];
   /** Send a `tool_call` update after this many chunks, as an agent does between narration and answer. */
   toolCallAfterChunks?: number;
   /**
@@ -681,6 +683,9 @@ export class FixtureAgent {
             },
           });
         }
+      }
+      for (const update of this.#options.rawUpdates ?? []) {
+        this.#update({ sessionId, update: update as unknown as SessionUpdate });
       }
       if (this.#options.holdTurn) {
         // Park here until a cancel arrives or a test releases it. Nothing before this point awaits, so a

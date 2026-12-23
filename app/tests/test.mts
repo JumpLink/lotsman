@@ -15,6 +15,7 @@ import receivedCalls from './unit/acp/received-calls.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
+import { STORE_WRITER_ENV, writeAsSecondProcess } from './unit/session/store-writer.ts';
 import turnWriter from './unit/session/turn-writer.test.ts';
 
 import auth from './unit/core/auth.test.ts';
@@ -42,6 +43,8 @@ import piMcp from './unit/core/pi-mcp.test.ts';
 import subagents from './unit/mcp/subagents.test.ts';
 import failure from './unit/core/failure.test.ts';
 import limitNotice from './unit/core/limit-notice.test.ts';
+import turnFailure from './unit/core/turn-failure.test.ts';
+import refusalAndFallback from './unit/core/refusal-and-fallback.test.ts';
 import freeModels from './unit/core/free-models.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
 import job from './unit/core/job.test.ts';
@@ -199,6 +202,13 @@ import echoCancel from './unit/gui/echo-cancel.test.ts';
 import i18n from './unit/i18n.test.ts';
 import smoke from './unit/smoke.test.ts';
 
+const writeTo = process.env[STORE_WRITER_ENV];
+if (writeTo) {
+  // A second process of the store's lock test, not a test run.
+  writeAsSecondProcess(writeTo);
+  process.exit(0);
+}
+
 run({
   naming,
   sessionNaming,
@@ -233,6 +243,8 @@ run({
   configRow,
   failure,
   limitNotice,
+  turnFailure,
+  refusalAndFallback,
   freeModels,
   modelPolicy,
   job,

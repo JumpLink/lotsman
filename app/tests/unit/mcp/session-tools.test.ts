@@ -687,6 +687,26 @@ export default async () => {
       expect(stopped.text).not.toContain('Refused');
     });
 
+    await it('a desk given the records at startup does not read the store again', async () => {
+      const child = { ...ownSession('ses_child', 'child words'), parent: 'ses_main' };
+      let reads = 0;
+      const host = new (class extends TestSessionHost {
+        override records() {
+          reads++;
+          return super.records();
+        }
+      })({ launchers: { alpha: ALPHA }, open: fixtureOpen([]), defaultCwd: ROOT });
+      const desk = new SessionDesk({
+        host,
+        token: TOKEN,
+        startRecords: [ownSession('ses_main', 'main words'), child],
+        limits: { roots: [ROOT], maxChildren: DEFAULT_MAX_CHILDREN, askBeforeStart: false },
+        mainId: () => 'ses_main',
+      });
+      expect(reads).toBe(0);
+      expect(desk.holds('ses_child')).toBe(true);
+    });
+
     await it('a token an earlier window minted is served when the session host vouches for it (#353)', async () => {
       const main = ownSession('ses_main', 'main words');
       const child = { ...ownSession('ses_child', 'child words'), parent: 'ses_main' };
@@ -1161,6 +1181,36 @@ export default async () => {
       expect((await r.call('session_read', { id: 'ses_own_1' })).ok).toBe(true);
       const all = await r.call('sessions_list');
       expect(all.text).toContain('under ses_beta_1');
+    });
+
+    await it('tells the caller that a child was refused or limited, and which', async () => {
+      const refused = rig({ mainModel: 'paid-model', fixture: { stopReason: 'refusal' } });
+      await refused.call('session_start', START);
+      await refused.host.settle('ses_beta_1');
+      expect(refused.desk.takeNotices()).toContain(': failed: refusal.');
+      const read = await refused.call('session_read', { id: 'ses_beta_1' });
+      expect(read.data?.['status']).toBe('failed');
+      expect(read.data?.['failure']).toBe('refusal');
+      expect(read.text).toContain('failed (refusal)');
+      const asked = await refused.call('session_ask', { id: 'ses_beta_1', question: 'Again?' });
+      expect(asked.data?.['status']).toBe('failed');
+
+      const promptError = {
+        code: -32_603,
+        message: 'Internal error: Synthetic words of the provider.',
+        data: { errorName: 'provider.go-limit', status: 429, retryAfterMs: 1_291_403_000 },
+      };
+      const limited = rig({ mainModel: 'paid-model', fixture: { promptError } });
+      await limited.call('session_start', START);
+      await limited.host.settle('ses_beta_1');
+      const notice = limited.desk.takeNotices();
+      expect(notice).toContain(': failed: usage-limit.');
+      expect(notice).not.toContain('Synthetic words');
+      const status = await limited.call('session_read', { id: 'ses_beta_1' });
+      expect(status.data?.['failure']).toBe('usage-limit');
+      expect(typeof status.data?.['until']).toBe('string');
+      const list = await limited.call('sessions_list');
+      expect(list.text).toContain('failed');
     });
 
     await it("a child's notice goes to its parent, not to the main session", async () => {

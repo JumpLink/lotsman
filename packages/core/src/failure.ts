@@ -62,13 +62,13 @@
  * `lotsman auth`, and a person whose free model is blocked from their country is told to pick another
  * one, and neither is told something false.
  *
- * **A refusal is not written to the transcript.** The transcript is a record of what happened, and no
- * turn ran: an entry here would be a fabricated event, the same rule that keeps `LOTSMAN_APP_PERMISSION`'s
- * staged request out of the history (`AgentSession.stagePermissionRequest`). Both refusals are
- * therefore *shown* — a dialog, and the caption under the entry — and neither is recorded.
+ * **A refusal before the prompt went out is not written to the transcript**: no turn ran, so an entry would
+ * be a fabricated event. **A refusal of a sent prompt is** (`turn-failure.ts`): the agent answered, with an
+ * error, and a banner alone was lost with the hidden chat that held it.
  */
 
-import { _, fmt } from './i18n.ts';
+import { dayAndMonth } from './day.ts';
+import { _, _n, fmt } from './i18n.ts';
 import { isAuthRequired, RpcError, UnsupportedCapabilityError } from '@lotsman/acp';
 
 import { AgentExitError } from './agents/stdio.ts';
@@ -120,7 +120,7 @@ export interface FailureContext {
 }
 
 /** The error and its `cause` chain, outermost first. `AcpClient` wraps a process end as "did not finish". */
-function causeChain(error: unknown): unknown[] {
+export function causeChain(error: unknown): unknown[] {
   const chain: unknown[] = [];
   for (let next = error; next !== undefined && next !== null && chain.length < 6;) {
     chain.push(next);
@@ -190,6 +190,18 @@ export function isQuotaExhausted(error: unknown): boolean {
 /** Wire types a provider sets on a rate limit. Matched like codes, never like sentences. */
 const RATE_LIMIT_TYPES = new Set(['rate_limit_error', 'rate_limit', 'provider.rate_limit']);
 
+/** Names for a plan's allowance being used up, as opposed to too many requests at once (opencode, measured). */
+const USAGE_LIMIT_NAMES = new Set(['provider.go-limit']);
+
+/** From here on a wait is an allowance that has to renew, not a burst that has to pass. */
+const USAGE_LIMIT_SECONDS = 3600;
+
+export interface RateLimit {
+  readonly retryAfterSeconds: number | null;
+  /** The plan's allowance is used up, rather than a short limit on requests. */
+  readonly usage: boolean;
+}
+
 /** The record `data` is, one level into `error` too (the shape `{type:'error', error:{type}}` nests it). */
 function dataRecords(error: RpcError): Record<string, unknown>[] {
   const data = error.data;
@@ -202,31 +214,34 @@ function dataRecords(error: RpcError): Record<string, unknown>[] {
 
 /**
  * A provider rate limit, by the type the provider set (`rate_limit_error`) or HTTP status 429.
- * `retryAfterSeconds` is the provider's `retry_after`, for display only: lotsman never schedules
+ * `retryAfterSeconds` is the provider's `retry_after` or opencode's `retryAfterMs`, for display only: lotsman never schedules
  * anything from it. `null` when the provider gave none. Returns `null` for anything else.
  */
-export function rateLimitOf(error: unknown): { readonly retryAfterSeconds: number | null } | null {
+export function rateLimitOf(error: unknown): RateLimit | null {
   for (const link of causeChain(error)) {
     if (!(link instanceof RpcError)) continue;
     const records = dataRecords(link);
-    const limited = records.some(
-      (data) =>
-        (typeof data['type'] === 'string' && RATE_LIMIT_TYPES.has(data['type'])) ||
-        (typeof data['errorName'] === 'string' && RATE_LIMIT_TYPES.has(data['errorName'])) ||
-        data['status'] === 429 ||
-        data['statusCode'] === 429,
-    );
+    const named = (names: ReadonlySet<string>) =>
+      records.some((data) => names.has(String(data['type'])) || names.has(String(data['errorName'])));
+    const usage = named(USAGE_LIMIT_NAMES);
+    const limited =
+      usage ||
+      named(RATE_LIMIT_TYPES) ||
+      records.some((data) => data['status'] === 429 || data['statusCode'] === 429);
     if (!limited) continue;
-    for (const data of records) {
-      const after = data['retry_after'] ?? data['retryAfter'];
-      if (typeof after === 'number' && Number.isFinite(after) && after > 0) {
-        return { retryAfterSeconds: after };
-      }
-    }
-    return { retryAfterSeconds: null };
+    const after = records.map(retryAfterOf).find((seconds) => seconds !== null) ?? null;
+    return { retryAfterSeconds: after, usage: usage || (after ?? 0) >= USAGE_LIMIT_SECONDS };
   }
   return null;
 }
+
+function retryAfterOf(data: Record<string, unknown>): number | null {
+  const ms = data['retryAfterMs'];
+  const after = typeof ms === 'number' ? ms / 1000 : (data['retry_after'] ?? data['retryAfter']);
+  return typeof after === 'number' && Number.isFinite(after) && after > 0 ? after : null;
+}
+
+const DAY_SECONDS = 86_400;
 
 /** "3 h 42 min", "12 min", "under a minute": a duration to read, rounded up to the minute. */
 function durationText(seconds: number): string {
@@ -247,6 +262,17 @@ export function rateLimitSentence(retryAfterSeconds: number | null, nowMs: numbe
     return _('The provider did not say when the limit ends.');
   }
   const end = new Date(nowMs + retryAfterSeconds * 1000);
+  // Two days on, hours are arithmetic for the reader: "in about 15 days", and which day that is.
+  if (retryAfterSeconds >= 2 * DAY_SECONDS) {
+    const days = Math.round(retryAfterSeconds / DAY_SECONDS);
+    return fmt(
+      _n('The limit ends in {days} day ({date}).', 'The limit ends in {days} days ({date}).', days),
+      {
+        days,
+        date: dayAndMonth(end),
+      },
+    );
+  }
   const clock = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`;
   return fmt(_('The limit ends in about {duration} (around {time}).'), {
     duration: durationText(retryAfterSeconds),

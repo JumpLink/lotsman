@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@gjsify/unit';
 
+import { spawn } from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
@@ -21,6 +22,8 @@ import {
   withUserTitle,
   type TranscriptEntry,
 } from '@lotsman/session';
+
+import { STORE_WRITER_ENV, WRITES_PER_PROCESS } from './store-writer.ts';
 
 const AT = '2026-09-30T10:00:00.000Z';
 
@@ -634,6 +637,29 @@ export default async () => {
         expect(createSessionStore(file).get('a')?.userTitle).toBe('Lotsman');
       });
     });
+
+    await it('loses no write when several processes write at once', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        seed(file);
+        // The test bundle again, as a writer (`test.mts`): on GJS it is `gjs -m <bundle>`.
+        const bundle = process.argv[1]!;
+        const [command, args] =
+          'imports' in globalThis ? ['gjs', ['-m', bundle]] : [process.execPath, [bundle]];
+        const writer = (): Promise<number | null> =>
+          new Promise((done, fail) => {
+            const child = spawn(command as string, args as string[], {
+              env: { ...process.env, [STORE_WRITER_ENV]: file },
+              stdio: 'ignore',
+            });
+            child.on('error', fail);
+            child.on('close', done);
+          });
+        expect(await Promise.all([writer(), writer(), writer()])).toStrictEqual([0, 0, 0]);
+        expect(createSessionStore(file).get('a')?.userTitle).toBe(String(3 * WRITES_PER_PROCESS));
+        expect(readdirSync(dir).sort()).toStrictEqual(['sessions.d', 'sessions.json']);
+      });
+    }, 60_000);
 
     await it("keeps a rename another store wrote between this store's writes", async () => {
       await withTempDir(async (dir) => {

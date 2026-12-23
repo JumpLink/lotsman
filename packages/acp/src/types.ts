@@ -91,6 +91,8 @@ export interface SessionConfigOptionsCapabilities extends Extensible {
 
 export interface ClientSessionCapabilities extends Extensible {
   configOptions?: SessionConfigOptionsCapabilities | null;
+  /** The client shows session notices (`notice.ts`). In ACP v1 since after the pinned schema. */
+  notices?: Extensible | null;
 }
 
 export interface ElicitationCapabilities extends Extensible {}
@@ -560,6 +562,8 @@ export interface ToolCallUpdate extends Extensible {
 }
 
 export interface ContentChunk extends Extensible {
+  /** Chunks of one message share it. Optional: not every agent sends it. */
+  messageId?: string | null;
   content: ContentBlock;
 }
 

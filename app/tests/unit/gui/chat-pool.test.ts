@@ -41,6 +41,11 @@ export default async () => {
     await it('marks a running turn', async () => {
       expect(rowActivity({ ...idle, running: true })).toBe('running');
     });
+    await it('marks a failed last turn, below running and waiting', async () => {
+      expect(rowActivity({ ...idle, failed: true })).toBe('failed');
+      expect(rowActivity({ ...idle, failed: true, running: true })).toBe('running');
+      expect(rowActivity({ ...idle, failed: true, waiting: true })).toBe('waiting');
+    });
     await it('prefers waiting over running', async () => {
       expect(rowActivity({ ...idle, running: true, waiting: true })).toBe('waiting');
     });
