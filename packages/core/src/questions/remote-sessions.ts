@@ -20,6 +20,7 @@ import {
   byRecency,
   isAgentChild,
   labelOf,
+  type Delivery,
   type EntryKind,
   type EntryNotice,
   type SessionRecord,
@@ -36,6 +37,8 @@ export const READ_WINDOW = 150;
 const TEXT_MAX = 20_000;
 const LIST_MAX = 500;
 const REASON_MAX = TEXT_MAX;
+/** How many messages one line may speak of. */
+const DELIVERY_MAX = 100;
 
 export type RemoteActivity = 'waiting' | 'running';
 
@@ -77,6 +80,7 @@ export interface WireEntry {
   readonly pictures?: number;
   readonly failure?: TurnFailure;
   readonly notice?: EntryNotice;
+  readonly delivery?: Delivery;
 }
 
 export interface WireTranscript {
@@ -143,7 +147,7 @@ export function wireListed(records: readonly SessionRecord[]): SessionRecord[] {
 
 /** One line of a record as it may cross: the line's own text and a tool line's head, nothing else. */
 export function toWireEntry(entry: TranscriptEntry): WireEntry {
-  const { tool, failure, notice } = entry;
+  const { tool, failure, notice, delivery } = entry;
   const pictures = entry.images?.length ?? entry.picturesLeft ?? 0;
   return {
     kind: entry.kind,
@@ -182,6 +186,9 @@ export function toWireEntry(entry: TranscriptEntry): WireEntry {
           },
         }
       : {}),
+    ...(delivery
+      ? { delivery: { of: delivery.of.slice(0, DELIVERY_MAX), state: cap(delivery.state, 40) } }
+      : {}),
   };
 }
 
@@ -215,6 +222,7 @@ export function transcriptEntryOf(entry: WireEntry): TranscriptEntry {
     ...(entry.pictures ? { picturesLeft: entry.pictures } : {}),
     ...(entry.failure ? { failure: { ...entry.failure } } : {}),
     ...(entry.notice ? { notice: { ...entry.notice } } : {}),
+    ...(entry.delivery ? { delivery: { ...entry.delivery } } : {}),
   };
 }
 
@@ -235,10 +243,12 @@ function wireMovedTo(value: unknown): { movedTo?: WireSession['movedTo'] } {
 /** A line's extras from a peer, each one whole or dropped: the line itself is still worth showing. */
 function wireExtras(
   e: Record<string, unknown>,
-): Pick<WireEntry, 'prompt' | 'pictures' | 'failure' | 'notice'> {
+): Pick<WireEntry, 'prompt' | 'pictures' | 'failure' | 'notice' | 'delivery'> {
   const { prompt, pictures } = e;
   const failure = e['failure'] as Record<string, unknown> | null | undefined;
   const notice = e['notice'] as Record<string, unknown> | null | undefined;
+  const delivery = e['delivery'] as Record<string, unknown> | null | undefined;
+  const of = delivery?.['of'];
   const count = Number.isInteger(pictures) && (pictures as number) > 0 ? (pictures as number) : 0;
   return {
     ...(e['kind'] === 'user' && prompt === true ? { prompt: true as const } : {}),
@@ -262,6 +272,13 @@ function wireExtras(
             ...(isText(notice['model'], 201) ? { model: notice['model'] } : {}),
           },
         }
+      : {}),
+    ...(e['kind'] === 'system' &&
+    isText(delivery?.['state'], 41) &&
+    Array.isArray(of) &&
+    of.length <= DELIVERY_MAX &&
+    of.every(isDate)
+      ? { delivery: { of, state: delivery['state'] } }
       : {}),
   };
 }

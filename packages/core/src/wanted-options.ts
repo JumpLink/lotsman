@@ -14,6 +14,7 @@ import type { SessionConfigOption } from '@lotsman/acp/types';
 import { cleanMcp, cleanWanted, isAgentChild, type SessionRecord } from '@lotsman/session';
 
 import type { BoundSession } from './agent-session.ts';
+import { unansweredAtEnd } from './delivery.ts';
 import { withChoices } from './config-cache.ts';
 import { projectConfigOptions } from './config.ts';
 import { _, fmt } from './i18n.ts';
@@ -97,6 +98,7 @@ export function boundSession(record: SessionRecord): BoundSession {
   const wanted = cleanWanted(record.wanted);
   const reported = cleanWanted(record.reported);
   const mcp = cleanMcp(record.mcp);
+  const unanswered = unansweredAtEnd(record.turns);
   return {
     id: record.id,
     cwd: record.cwd,
@@ -106,6 +108,7 @@ export function boundSession(record: SessionRecord): BoundSession {
     ...(isAgentChild(record) ? { agentChild: true as const } : {}),
     ...(record.supervised ? { supervised: true } : {}),
     ...(mcp ? { mcp } : {}),
+    ...(unanswered.length > 0 ? { unanswered } : {}),
   };
 }
 

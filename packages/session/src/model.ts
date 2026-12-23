@@ -145,6 +145,24 @@ export interface TranscriptEntry {
   picturesLeft?: number;
   /** Something the agent said beside its answer, or a model change it made; on a `system` line. */
   notice?: EntryNotice;
+  /** What became of earlier messages of the person; on a `system` line. The transcript is only appended to. */
+  delivery?: Delivery;
+}
+
+/** Whether messages reached the agent, on a line after them. The newest line about a message counts. */
+export interface Delivery {
+  /** The messages, by the `at` of their own lines. */
+  of: string[];
+  /**
+   * - `missed`: no prompt was sent, for a reason that is not the person's.
+   * - `stopped`: the person stopped the turn before the prompt was sent.
+   * - `returned`: refused before it was sent, and the words went back to the entry.
+   * - `unanswered`: nothing came after it, and nobody knows whether the agent had it.
+   * - `sent`: they went out with a later turn.
+   *
+   * A reader leaves an unknown one alone.
+   */
+  state: string;
 }
 
 /** What the agent said about a prompt once it took it in. An address and a label, never a permission. */
@@ -400,6 +418,23 @@ export function endsInFailure(
   return before;
 }
 
+/** The same for a last message without an answer, whether its turn failed or none was started for it. */
+export function endsUnanswered(
+  turns: readonly {
+    readonly kind: EntryKind;
+    readonly failure?: TurnFailure;
+    readonly delivery?: Delivery;
+  }[],
+  before = false,
+): boolean {
+  for (let index = turns.length - 1; index >= 0; index--) {
+    const entry = turns[index]!;
+    if (entry.failure !== undefined || entry.delivery?.state === 'missed') return true;
+    if (speaks(entry) || entry.delivery?.state === 'sent') return false;
+  }
+  return before;
+}
+
 /** The failure a conversation ends in (`endsInFailure`), or `null`. */
 export function failureAtEnd(turns: readonly TranscriptEntry[]): TurnFailure | null {
   if (!endsInFailure(turns)) return null;
@@ -424,7 +459,7 @@ export function appendTurns(record: SessionRecord, entries: TranscriptEntry[]): 
     if (typeof entry.agentTitle === 'string' && entry.agentTitle.trim() !== '')
       next.agentTitle = entry.agentTitle;
   }
-  if (endsInFailure(entries, record.lastTurnFailed)) next.lastTurnFailed = true;
+  if (endsUnanswered(entries, record.lastTurnFailed)) next.lastTurnFailed = true;
   else delete next.lastTurnFailed;
   return next;
 }

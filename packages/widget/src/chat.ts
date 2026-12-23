@@ -67,6 +67,12 @@ import {
   FREE_MODEL_WARNING,
   freeModelWarningDue,
   endsInFailure,
+  endsUnanswered,
+  goesAlong,
+  IMAGE_MAX_COUNT,
+  isCommandText,
+  sentTogether,
+  type Undelivered,
   noticeOnRecord,
   pictureCount,
   picturesToResend,
@@ -222,6 +228,12 @@ export type HostGateAnswer = 'ask' | 'decline';
 
 /** Past the opening animation of the options sheet, which the voice check would stall. */
 const VOICE_CHECK_DELAY_MS = 400;
+
+/** Undelivered messages as `ChatBackend.prompt` takes them: their names, and their pictures in that order. */
+interface EarlierMessages {
+  readonly ats: readonly string[];
+  readonly images: readonly PromptImage[];
+}
 
 /**
  * What `LotsmanChat` needs from the host around it.
@@ -674,7 +686,16 @@ export class LotsmanChat extends Adw.Bin {
   readonly #handsFree: HandsFree | null;
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
   readonly #queue: SendQueue = sendQueue({
-    send: (text, queued, images, dictated, again) => this.#startTurn(text, queued, images, dictated, again),
+    send: (text, queued, images, dictated, again, person) =>
+      this.#startTurn(
+        text,
+        queued,
+        images,
+        dictated,
+        again,
+        // Only an act of the person's takes along what they wrote before.
+        person ? this.#transcript.undelivered.filter(goesAlong) : [],
+      ),
     onChange: (items) => {
       this.#composer?.setQueue(items, this.#spoken.graceEnds);
       this.#sendNow.queueChanged();
@@ -809,6 +830,10 @@ export class LotsmanChat extends Adw.Bin {
   /** The person's last message as recorded, and what this chat last sent itself, for "Send again". */
   #lastPrompt: TranscriptEntry | null = null;
   #lastSent: SentMessage<PromptImage> | null = null;
+  /** The pictures of messages that may still have to go out again, by the `at` of their lines. */
+  readonly #heldPictures = new Map<string, readonly PromptImage[]>();
+  /** The earlier messages the last turn took along: "Send again" repeats them too. */
+  #lastEarlier: readonly string[] = [];
   #turnFailed = false;
   #runningTasks: readonly string[] = [];
   #runningSubagents: readonly string[] = [];
@@ -945,6 +970,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.scroller ? { scroller: options.scroller } : {}),
       ...(options.textGuard ? { textGuard: options.textGuard } : {}),
       onSendAgain: (goOn) => (goOn ? this.#goOn() : this.#sendAgain()),
+      onSendEarlier: (at) => this.#sendEarlier(at),
     });
     this.#transcript.setCanSendAgain(this.#unavailable === undefined);
     // **Named now rather than at `open()`.** A first prompt creates its session inside the
@@ -1020,6 +1046,7 @@ export class LotsmanChat extends Adw.Bin {
         onSnapshot: (snapshot) => this.#onSnapshot(snapshot),
         onEntries: (entries) => this.#onEntries(entries),
         onImagesRefused: (text) => this.#composer.insertAtCursor(text),
+        onNotStarted: (text) => this.#onNotStarted(text),
         onConversation: (record, current) => this.#onConversation(record, current),
         onNotice: (message) => this.#onNotice(message),
         onRewound: (sessionId, result) => this.#onRewound(sessionId, result),
@@ -1406,9 +1433,10 @@ export class LotsmanChat extends Adw.Bin {
     this.#asks.close('the chat moved to another session');
     this.#transcript.setAgentName(record.agent);
     this.#lastPrompt = [...record.turns].reverse().find(startsTurn) ?? null;
-    this.#turnFailed = endsInFailure(record.turns);
+    this.#turnFailed = endsUnanswered(record.turns);
     // A picture belongs to the session it was sent in.
     this.#lastSent = null;
+    this.#lastEarlier = [];
     this.#recordedNotice = noticeOnRecord(record.turns, Date.now());
     this.#renderLimitNotice();
     this.#transcript.setEntries(record.turns);
@@ -1743,6 +1771,7 @@ export class LotsmanChat extends Adw.Bin {
     images: readonly PromptImage[] = [],
     dictated = false,
     again: readonly string[] = [],
+    along: readonly Undelivered[] = [],
   ): void {
     // Whatever reached the queue by another road (a spoken line, a message queued before the lock): a
     // read-only chat starts no turn.
@@ -1756,12 +1785,76 @@ export class LotsmanChat extends Adw.Bin {
     if (!queued) this.#readAloud?.stop();
     this.#lastSent = { text, images };
     this.#steered = [];
-    this.#agent.prompt(text, images, this.#dictatedNote(dictated), again).catch((error: unknown) => {
-      // Reset from another window in the same moment: the message was not taken, so it is not lost here.
-      if ((error as { code?: unknown } | null)?.code !== 'rewinding') throw error;
-      this.#composer.insertAtCursor(text);
-      this.#composer.restoreImages(images);
-    });
+    const earlier =
+      again.length > 0 || isCommandText(text)
+        ? { ats: [], images: [] }
+        : this.#withPictures(along, images.length);
+    const all = [...earlier.images, ...images];
+    this.#agent
+      .prompt(text, all, this.#dictatedNote(dictated), again, earlier.ats)
+      .catch((error: unknown) => {
+        // Reset from another window in the same moment: the message was not taken, so it is not lost here.
+        if ((error as { code?: unknown } | null)?.code !== 'rewinding') throw error;
+        this.#composer.insertAtCursor(text);
+        this.#composer.restoreImages(images);
+      });
+  }
+
+  /** `messages` as `prompt` takes them, without those whose pictures are not here or do not fit any more. */
+  #withPictures(messages: readonly Undelivered[], count: number): EarlierMessages {
+    const ats: string[] = [];
+    const images: PromptImage[] = [];
+    for (const { at, pictures } of messages) {
+      const own = pictures === 0 ? [] : this.#heldPictures.get(at);
+      if (own?.length !== pictures || count + images.length + pictures > IMAGE_MAX_COUNT) continue;
+      if (pictures > 0 && this.#agent.acceptsImages === false) continue;
+      ats.push(at);
+      images.push(...own);
+    }
+    return { ats, images };
+  }
+
+  /** "Send again" under a message that never reached the agent, or has no answer. */
+  #sendEarlier(at: string): void {
+    if (this.#unavailable !== undefined || this.#isSubagent || this.turnRunning || this.#rewinding) return;
+    const all = this.#transcript.undelivered;
+    const one = all.find((each) => each.at === at);
+    if (one === undefined) return;
+    const earlier = this.#withPictures(sentTogether(all, at), 0);
+    if (!earlier.ats.includes(at)) {
+      if (one.text !== '') this.#composer.insertAtCursor(one.text);
+      this.#attachAgain(one.pictures);
+      return;
+    }
+    this.#transcript.followEnd();
+    this.#readAloud?.stop();
+    this.#lastSent = null;
+    this.#steered = [];
+    void this.#agent.prompt('', earlier.images, null, [], earlier.ats);
+  }
+
+  /**
+   * The first message of a new chat could not be sent, so there is no conversation yet: the chat is new
+   * again, with everything written so far in the entry.
+   */
+  #onNotStarted(text: string): void {
+    const waiting = this.#queue.items
+      .filter((item) => !item.pending)
+      .map((item) => this.#queue.takeMessage(item.id))
+      .filter((item) => item !== null);
+    const sent = this.#lastSent;
+    const pictures = sent?.text.trim() === text ? sent.images : [];
+    this.#lastSent = null;
+    const words = [text, ...waiting.map((item) => item.text)].filter((part) => part !== '').join('\n\n');
+    this.#composer.insertAtCursor(words);
+    this.#composer.restoreImages([...pictures, ...waiting.flatMap((item) => item.images ?? [])]);
+    // Another chat may be open by now: its rows are none of this message's.
+    if (!this.#agent.snapshot.startsConversation) return;
+    this.#lastPrompt = null;
+    this.#turnFailed = false;
+    this.#transcript.setEntries([]);
+    this.#silence.reset();
+    this._stack.visibleChildName = this.#newPage();
   }
 
   /** A conversation says "spoken aloud" for every turn already (`turnContext`); one marker is enough. */
@@ -1825,6 +1918,9 @@ export class LotsmanChat extends Adw.Bin {
   #sendAgain(): void {
     const prompt = this.#lastPrompt;
     if (prompt === null || this.#unavailable !== undefined || this.turnRunning) return;
+    const undelivered = this.#transcript.undelivered;
+    // The failed turn was one of earlier messages only: they are marked themselves.
+    if (undelivered.some((one) => one.at === prompt.at)) return this.#sendEarlier(prompt.at);
     const pictures = picturesToResend(prompt, this.#lastSent);
     if (pictures === null) {
       if (prompt.text !== '') this.#composer.insertAtCursor(prompt.text);
@@ -1832,7 +1928,8 @@ export class LotsmanChat extends Adw.Bin {
       return;
     }
     this.#transcript.followEnd();
-    this.#queue.submit(prompt.text, this.#agent.snapshot.state, pictures);
+    const along = undelivered.filter((one) => goesAlong(one) || this.#lastEarlier.includes(one.at));
+    this.#startTurn(prompt.text, false, pictures, false, [], along);
   }
 
   #attachAgain(count: number): void {
@@ -1851,7 +1948,9 @@ export class LotsmanChat extends Adw.Bin {
     this.#asks.close('the chat was reset to an earlier message');
     this.#transcript.cutAt(result.point.at);
     const { items } = this.#transcript;
-    this.#turnFailed = endsInFailure(items);
+    this.#turnFailed =
+      endsInFailure(items) ||
+      this.#transcript.undelivered.some((one) => one.state === 'missed' && one.index === items.length - 1);
     this.#recordedNotice = null;
     this.#lastPrompt = this.#transcript.lastPrompt;
     this.#lastSent = null;
@@ -2129,9 +2228,18 @@ export class LotsmanChat extends Adw.Bin {
       if (!startsTurn(entry)) continue;
       this.#lastPrompt = entry;
       this.#lastSent = sentAfter(this.#lastSent, entry);
+      this.#lastEarlier = [];
+      if (this.#lastSent && this.#lastSent.images.length > 0)
+        this.#heldPictures.set(entry.at, this.#lastSent.images);
     }
-    this.#turnFailed = endsInFailure(entries, this.#turnFailed);
+    for (const { delivery } of entries) if (delivery?.state === 'sent') this.#lastEarlier = delivery.of;
+    this.#turnFailed = endsUnanswered(entries, this.#turnFailed);
     this.#transcript.appendEntries(entries);
+    // Pictures are megabytes: an answered message needs them no more.
+    if (this.#heldPictures.size > 0 && entries.some((entry) => entry.kind === 'agent')) {
+      const open = new Set(this.#transcript.undelivered.map((one) => one.at));
+      for (const at of this.#heldPictures.keys()) if (!open.has(at)) this.#heldPictures.delete(at);
+    }
     this.#silence.heard(entries);
     if (this.#silenceShown) this.#renderTurnNote();
     // The record keeps the English line; the person gets the sentence in their language as well.
@@ -2603,7 +2711,9 @@ export class LotsmanChat extends Adw.Bin {
    * nothing. Read before a restart, so it can come back into the next copy's entry.
    */
   get unsent(): string {
-    return [...this.#queue.items.map((item) => item.text), this.#composer.text()]
+    // The first message of a new chat is on no record until its session exists.
+    const first = this.#agent.snapshot.startsConversation && this.turnRunning ? this.#lastSent?.text : '';
+    return [first ?? '', ...this.#queue.items.map((item) => item.text), this.#composer.text()]
       .filter((text) => text !== '')
       .join('\n\n');
   }

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 16:30+0100\n"
+"POT-Creation-Date: 2026-12-23 18:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2023,13 +2023,13 @@ msgstr ""
 #: app/src/frontends/gui/mcp-page.ts:380
 #: app/src/frontends/gui/preferences.ts:543
 #: app/src/frontends/gui/preferences.ts:576
-#: app/src/frontends/gui/preferences.ts:658
-#: app/src/frontends/gui/preferences.ts:789
-#: app/src/frontends/gui/preferences.ts:907
-#: app/src/frontends/gui/preferences.ts:985
-#: app/src/frontends/gui/preferences.ts:1019
-#: app/src/frontends/gui/preferences.ts:1128
-#: app/src/frontends/gui/preferences.ts:1147
+#: app/src/frontends/gui/preferences.ts:656
+#: app/src/frontends/gui/preferences.ts:787
+#: app/src/frontends/gui/preferences.ts:905
+#: app/src/frontends/gui/preferences.ts:983
+#: app/src/frontends/gui/preferences.ts:1017
+#: app/src/frontends/gui/preferences.ts:1126
+#: app/src/frontends/gui/preferences.ts:1145
 #: app/src/frontends/gui/updates-page.ts:81
 msgid "Could not save your choice: {reason}"
 msgstr ""
@@ -2199,7 +2199,7 @@ msgid "Enter the key for this header, or leave the header empty."
 msgstr ""
 
 #: app/src/frontends/gui/mcp-page.ts:671
-#: app/src/frontends/gui/preferences.ts:1087
+#: app/src/frontends/gui/preferences.ts:1085
 msgid "Could not store the key in the keyring: {reason}"
 msgstr ""
 
@@ -2546,7 +2546,7 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:268
 #: app/src/frontends/gui/preferences.ts:275
-#: app/src/frontends/gui/preferences.ts:828
+#: app/src/frontends/gui/preferences.ts:826
 #: app/src/frontends/gui/remote-sessions.ts:451
 msgid "Agent"
 msgstr ""
@@ -2592,171 +2592,171 @@ msgid ""
 "yes too."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:619
+#: app/src/frontends/gui/preferences.ts:617
 msgid "Go on in Auto after a restart"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:621
+#: app/src/frontends/gui/preferences.ts:619
 msgid ""
 "After a restart or a crash, a session that ran in Auto goes on in Auto "
 "without asking you, even while you are away. A session in Manual stays in "
 "Manual."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:648
+#: app/src/frontends/gui/preferences.ts:646
 msgid "Name sessions with"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:669
+#: app/src/frontends/gui/preferences.ts:667
 msgid ""
 "The first message and answer of each unnamed session go to {agent}, with its "
 "default model."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:674
+#: app/src/frontends/gui/preferences.ts:672
 msgid ""
 "The first message and answer of each unnamed session go to {agent}, with "
 "{model}."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:680
+#: app/src/frontends/gui/preferences.ts:678
 msgid "Model for the naming agent (empty: the agent's default)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:688
-#: app/src/frontends/gui/preferences.ts:797
+#: app/src/frontends/gui/preferences.ts:686
+#: app/src/frontends/gui/preferences.ts:795
 msgid "Off"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:688
+#: app/src/frontends/gui/preferences.ts:686
 msgid "Sessions keep their first line as the title."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:691
+#: app/src/frontends/gui/preferences.ts:689
 msgid "The session's own agent"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:693
+#: app/src/frontends/gui/preferences.ts:691
 msgid ""
 "The same agent and model as the session, so the text goes nowhere it has not "
 "already gone."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:740
-#: app/src/frontends/gui/preferences.ts:865
+#: app/src/frontends/gui/preferences.ts:738
+#: app/src/frontends/gui/preferences.ts:863
 msgid "{agent} offers no model \"{model}\"."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:746
+#: app/src/frontends/gui/preferences.ts:744
 msgid "{model} is a free hosted model, and a free model never names a session."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:778
+#: app/src/frontends/gui/preferences.ts:776
 msgid "When memory runs low"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:779
+#: app/src/frontends/gui/preferences.ts:777
 msgid "An agent can look for the cause. It asks before it does anything."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:797
+#: app/src/frontends/gui/preferences.ts:795
 msgid "Lotsman only shows what uses the memory."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:798
+#: app/src/frontends/gui/preferences.ts:796
 msgid "Offer it"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:798
+#: app/src/frontends/gui/preferences.ts:796
 msgid "You start it with a button on the page Memory Use."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:800
+#: app/src/frontends/gui/preferences.ts:798
 msgid "Start it by itself"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:801
+#: app/src/frontends/gui/preferences.ts:799
 msgid ""
 "Once each time memory ran low, twice a day at most, and only when there is "
 "room again."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:821
+#: app/src/frontends/gui/preferences.ts:819
 msgid "No agent for this"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:822
+#: app/src/frontends/gui/preferences.ts:820
 msgid ""
 "It takes one that can be told to ask every time. Today that is Claude Code."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:832
+#: app/src/frontends/gui/preferences.ts:830
 msgid "Not available here"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:835
+#: app/src/frontends/gui/preferences.ts:833
 msgid "{agent}, with {model}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:856
+#: app/src/frontends/gui/preferences.ts:854
 msgid "Model (empty: a cheap one)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:870
+#: app/src/frontends/gui/preferences.ts:868
 msgid ""
 "{model} is a free hosted model. The names of your programs do not go to one."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:892
+#: app/src/frontends/gui/preferences.ts:890
 #: app/src/frontends/gui/session-list.ts:159
 #: app/src/frontends/gui/window.blp:294 app/src/frontends/gui/window.ts:2117
 #: app/src/frontends/gui/window.ts:2542
 msgid "Main session"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:917
+#: app/src/frontends/gui/preferences.ts:915
 msgid "Folder"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:921
+#: app/src/frontends/gui/preferences.ts:919
 msgid "The folder must be an absolute path."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:926
+#: app/src/frontends/gui/preferences.ts:924
 msgid "Folders it may start sessions in without asking (separated by :)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:933
+#: app/src/frontends/gui/preferences.ts:931
 msgid "Not an absolute path: {path}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:938
+#: app/src/frontends/gui/preferences.ts:936
 msgid "Sessions it may run at once"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:964
+#: app/src/frontends/gui/preferences.ts:962
 msgid "Conversation"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1009
+#: app/src/frontends/gui/preferences.ts:1007
 msgid "Voice"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1049
+#: app/src/frontends/gui/preferences.ts:1047
 msgid "Pocket server address, such as http://192.168.1.20:8020"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1060
+#: app/src/frontends/gui/preferences.ts:1058
 msgid "Voice (empty: the server's default)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1071
-#: app/src/frontends/gui/preferences.ts:1081
+#: app/src/frontends/gui/preferences.ts:1069
+#: app/src/frontends/gui/preferences.ts:1079
 msgid "Mistral API key"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1073
-#: app/src/frontends/gui/preferences.ts:1081
+#: app/src/frontends/gui/preferences.ts:1071
+#: app/src/frontends/gui/preferences.ts:1079
 msgid "Mistral API key (stored in the keyring)"
 msgstr ""
 

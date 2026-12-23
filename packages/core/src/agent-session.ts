@@ -224,6 +224,7 @@ import {
   type ConfirmedRun,
 } from './confirmation.ts';
 import { endedNotes, subagentEnd, taskNoteRecord, wokeNote, type WokeContext } from './task-note.ts';
+import { deliveryEntry, sendable, type DeliveryState, type Undelivered } from './delivery.ts';
 import {
   MOVE_TO_BACKGROUND_MS,
   SENT_AGAIN_LINE,
@@ -309,6 +310,13 @@ export interface AgentSessionEvents {
    * refused, and a message that still carried them would be refused again.
    */
   onImagesRefused?(text: string, images: readonly PromptImage[]): void;
+  /**
+   * A new conversation could not be started, so its first message has no session and no record.
+   *
+   * **The message goes back to the person whole**, as a chat nobody has written in yet: the surface puts it
+   * into the entry and takes the bubble away. Kept on the pane alone it was gone with the window.
+   */
+  onNotStarted?(text: string, images: readonly PromptImage[]): void;
   /**
    * The spawn-time closer, handed over the moment the process exists and **before** the handshake.
    *
@@ -542,6 +550,8 @@ export interface BoundSession {
   readonly supervised?: true;
   /** The names of the MCP servers it has on (ADR 0052), as its record holds them. Absent: all. */
   readonly mcp?: readonly string[];
+  /** Messages at the end of its record without an answer (`unansweredAtEnd`). The next prompt marks them. */
+  readonly unanswered?: readonly string[];
 }
 
 /**
@@ -871,6 +881,18 @@ export class AgentSession {
   #turnImages: readonly PromptImage[] = [];
   /** The text of that turn, kept so a refused message can be handed back. */
   #turnText = '';
+  /** The messages that turn sends, by the `at` of their lines: what to mark when it never goes out. */
+  #turnLines: readonly string[] = [];
+  /** Those of them that are from before it. */
+  #turnEarlier: readonly Undelivered[] = [];
+  /** The pictures of these, which `#turnImages` starts with. */
+  #turnEarlierImages = 0;
+  /** The `at` of a first message, drawn before it has a session. */
+  #pendingAt: string | null = null;
+  /** The window or the chat is being closed, so a cancelled turn is not the person's Stop. */
+  #closing = false;
+  /** What the record of each session ended in when it was bound (`BoundSession.unanswered`). */
+  readonly #unanswered = new Map<SessionId, readonly string[]>();
   /** What the surface says about this one message (a dictation), in front of it like `turnContext`. */
   #turnNote: string | null = null;
   /** Messages added to the running turn that wait for a tool to end (ADR 0037). */
@@ -1186,23 +1208,67 @@ export class AgentSession {
     return { for: 'tool', tool, unread, ...(wait.sure ? {} : { maybe: true as const }) };
   }
 
-  /** `ids` name messages this session left unread, and `body` and `images` are exactly those. Spends them. */
+  /** What a prompt with `own` may take along of `ats`. See `prompt`. */
+  #earlier(
+    sessionId: SessionId,
+    ats: readonly string[],
+    own: string,
+    images: readonly PromptImage[],
+  ): readonly Undelivered[] {
+    if (ats.length === 0) return [];
+    const taken = sendable(this.#history?.read(sessionId) ?? [], ats, own);
+    return taken.reduce((sum, one) => sum + one.pictures, 0) <= images.length ? taken : [];
+  }
+
+  /**
+   * What the record ended in when this chat was opened is no longer at its end from here on, so it says so
+   * now. Not for `taken`: those go out with this turn.
+   */
+  #markUnanswered(sessionId: SessionId, taken: readonly Undelivered[]): void {
+    const left = this.#unanswered.get(sessionId);
+    this.#unanswered.delete(sessionId);
+    const of = (left ?? []).filter((at) => !taken.some((one) => one.at === at));
+    if (of.length > 0) this.#record(sessionId, [deliveryEntry('unanswered', of, this.#now(), sessionId)]);
+  }
+
+  /**
+   * The turn ends without a prompt: its messages are on record and the agent has none of them. Without a
+   * session there is no record, and the one message goes back to the person.
+   */
+  #undelivered(state: DeliveryState): void {
+    const sessionId = this.#turnSession;
+    if (sessionId === null) this.#events.onNotStarted?.(this.#turnText, this.#turnImages);
+    else if (this.#turnLines.length > 0)
+      this.#record(sessionId, [deliveryEntry(state, this.#turnLines, this.#now(), sessionId)]);
+  }
+
+  /** Stop was pressed before the prompt went out: nothing to cancel, nothing to wait for. */
+  #endBeforeSending(): void {
+    // Closing or leaving the chat is not a word about the message; only Stop is.
+    this.#undelivered(this.#closing || this.#leaving ? 'missed' : 'stopped');
+    this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: this.#cancelKind() });
+  }
+
+  /**
+   * `ids` name messages this session left unread, and `body` and `images` are exactly those. Spends them, and
+   * returns the `at` of their lines; `null` when the claim is not true.
+   */
   #sentAgain(
     sessionId: SessionId,
     ids: readonly string[],
     body: string,
     images: readonly PromptImage[],
-  ): boolean {
+  ): string[] | null {
     const messages = ids.map((id) => this.#unread.get(id));
-    if (messages.length === 0 || messages.some((one) => one?.sessionId !== sessionId)) return false;
+    if (messages.length === 0 || messages.some((one) => one?.sessionId !== sessionId)) return null;
     const text = messages
       .map((one) => one!.body)
       .filter((part) => part !== '')
       .join('\n\n');
     const pictures = messages.flatMap((one) => one!.images);
-    if (text !== body || JSON.stringify(pictures) !== JSON.stringify(images)) return false;
+    if (text !== body || JSON.stringify(pictures) !== JSON.stringify(images)) return null;
     for (const id of ids) this.#unread.delete(id);
-    return true;
+    return messages.map((one) => one!.at);
   }
 
   /** Their turn is over without them: the record says so, and a surface may send them again. */
@@ -1429,6 +1495,8 @@ export class AgentSession {
       this.#mcpOn.set(session.id, names === null ? null : new Set(names));
     }
     if (session?.supervised) this.#supervised.add(session.id);
+    if (session?.unanswered?.length) this.#unanswered.set(session.id, session.unanswered);
+    else if (session !== null) this.#unanswered.delete(session.id);
     this.#permissionMode = this.#isSupervised(session?.id ?? null)
       ? 'manual'
       : ((session && this.#modeBySession.get(session.id)) ?? this.#defaultPermissionMode);
@@ -2038,12 +2106,18 @@ export class AgentSession {
    * to a turn that ended before the agent read them (ADR 0037), so the record gets a line that says it was
    * sent again, not a second copy. The caller only claims that, and may be a device: unless this session
    * left those very messages unread, the message is recorded in full. A prompt the record does not show must not exist.
+   *
+   * `earlier`: messages of this session that never reached the agent, by the `at` of their lines, which go
+   * out in front of this one as one turn (`delivery.ts`). `text` may be empty then. Their words come from the
+   * record, never from the caller, and only undelivered ones are taken. `images` has their pictures first; with
+   * fewer than they had, none of them is taken.
    */
   async prompt(
     text: string,
     images: readonly PromptImage[] = [],
     note: string | null = null,
     again: readonly string[] = [],
+    earlier: readonly string[] = [],
   ): Promise<void> {
     // Refused, not kept for later: it was written for the conversation that is going, and by the time the
     // rewind has ended another session may be open. The caller still has the text.
@@ -2054,7 +2128,11 @@ export class AgentSession {
     this.confirmations.expireScope(WINDOW_SCOPE, 'new-message');
     // Exclusive by construction (`bind` clears the one, `startConversation` the other).
     const target = this.#session ?? this.#pending;
-    const body = text.trim();
+    const own = text.trim();
+    const taken = target && !('pending' in target) ? this.#earlier(target.id, earlier, own, images) : [];
+    const earlierImages = taken.reduce((sum, one) => sum + one.pictures, 0);
+    const ownImages = images.slice(earlierImages);
+    const body = [...taken.map((one) => one.text), own].filter((part) => part !== '').join('\n\n');
     // Also the answer to "why did nothing happen when I pressed Send": there is no session to prompt, and
     // `composerView` has already disabled the button and said so on screen. Not throwing here is what
     // keeps that a dead button rather than a dead button *and* a stack trace nobody can see.
@@ -2063,9 +2141,11 @@ export class AgentSession {
     // one session id would have the agent interleaving two answers into one transcript.
     if (this.#turn) return;
     this.#turnImages = images;
-    this.#turnText = body;
+    this.#turnText = own === '' && ownImages.length === 0 ? body : own;
     this.#turnNote = note;
-    const previews = images.length > 0 ? { images: previewsOf(images) } : {};
+    this.#turnEarlier = taken;
+    this.#turnEarlierImages = earlierImages;
+    const previews = ownImages.length > 0 ? { images: previewsOf(ownImages) } : {};
 
     this.#cancelRequested = false;
     this.#leaving = false;
@@ -2081,16 +2161,27 @@ export class AgentSession {
     if (!('pending' in target)) {
       this.#flushNotes(target.id);
       this.#turnSession = target.id;
-      this.#record(target.id, [
-        this.#sentAgain(target.id, again, body, images)
-          ? { kind: 'system', text: SENT_AGAIN_LINE, at: this.#now(), sessionId: target.id }
-          : { kind: 'user', text: body, at: this.#now(), sessionId: target.id, prompt: true, ...previews },
-      ]);
+      this.#markUnanswered(target.id, taken);
+      const before = taken.map((one) => one.at);
+      const repeated = taken.length === 0 ? this.#sentAgain(target.id, again, body, images) : null;
+      const at = this.#now();
+      if (repeated !== null) {
+        this.#turnLines = repeated;
+        this.#record(target.id, [{ kind: 'system', text: SENT_AGAIN_LINE, at, sessionId: target.id }]);
+      } else if (own === '' && ownImages.length === 0) this.#turnLines = before;
+      else {
+        this.#turnLines = [...before, at];
+        this.#record(target.id, [
+          { kind: 'user', text: own, at, sessionId: target.id, prompt: true, ...previews },
+        ]);
+      }
     } else {
+      this.#turnLines = [];
       // **Drawn now, written when the session exists.** There is no id to file the line under until
       // `session/new` answers, and the person must not watch an empty pane through a cold handshake.
       // `#startConversation` appends the same line to the new record.
-      this.#events.onEntries([{ kind: 'user', text: body, at: this.#now(), prompt: true, ...previews }]);
+      this.#pendingAt = this.#now();
+      this.#events.onEntries([{ kind: 'user', text: body, at: this.#pendingAt, prompt: true, ...previews }]);
     }
     this.#move({ kind: 'prompt' });
 
@@ -2099,10 +2190,18 @@ export class AgentSession {
       const ended = this.#turnSession;
       const cut = this.#cancelRequested || this.#turnFailed;
       if (cut) this.#cutTurns.add(turn);
+      // A turn that was sent and failed has its line on the newest message; the ones it took along say so too.
+      if (ended !== null && this.#promptSent && this.#turnFailed && this.#turnEarlier.length > 0) {
+        const of = this.#turnEarlier.map((one) => one.at);
+        this.#record(ended, [deliveryEntry('unanswered', of, this.#now(), ended)]);
+      }
       this.#turn = null;
       this.#turnImages = [];
       this.#turnText = '';
       this.#turnNote = null;
+      this.#turnLines = [];
+      this.#turnEarlier = [];
+      this.#turnEarlierImages = 0;
       this.#turnSession = null;
       this.#steeredTexts = [];
       this.#endMoving();
@@ -2336,8 +2435,10 @@ export class AgentSession {
     // the turn — and the transcript should say which.
     this.#failClosed('window-closed');
     if (this.#turn) {
+      this.#closing = true;
       this.stop();
       await Promise.race([this.#turn, this.#after(graceMs)]);
+      this.#closing = false;
     }
     const close = this.#handle?.close ?? this.#spawnedClose;
     this.#handle = null;
@@ -2367,7 +2468,7 @@ export class AgentSession {
       const source = chosen ? chosen.source : this.#source;
       const handle = await this.#connect(command);
       if (this.#cancelRequested) {
-        this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: this.#cancelKind() });
+        this.#endBeforeSending();
         return;
       }
       // Before `session/new`: a refused first message leaves no session behind at the agent.
@@ -2444,12 +2545,15 @@ export class AgentSession {
           this.#storeMcp(session.id, new Set(this.#mcpRecord(command.id, flipped)));
       }
       this.#turnSession = session.id;
+      // Named as the surface has it: a later line about it must find the bubble that is on screen.
+      const line = this.#pendingAt ?? at;
+      this.#turnLines = [line];
       // Persisted only; the surface drew this line before the handshake began.
       this.#append(session.id, [
         {
           kind: 'user',
           text: body,
-          at,
+          at: line,
           sessionId: session.id,
           prompt: true,
           ...(this.#turnImages.length > 0 ? { images: previewsOf(this.#turnImages) } : {}),
@@ -2477,7 +2581,7 @@ export class AgentSession {
       this.#emit();
       this.#emitMcp();
       if (this.#cancelRequested) {
-        this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: this.#cancelKind() });
+        this.#endBeforeSending();
         return;
       }
       await this.#deliver(handle, body, session);
@@ -2528,7 +2632,7 @@ export class AgentSession {
       // Stop pressed during the handshake: no prompt was sent, so there is nothing to cancel and
       // nothing to wait for.
       if (this.#cancelRequested) {
-        this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: this.#cancelKind() });
+        this.#endBeforeSending();
         return;
       }
       await this.#bindAgent(handle, session);
@@ -2541,7 +2645,7 @@ export class AgentSession {
       // pressed Stop. Since prompting a session is what *causes* the load, this is the first prompt of
       // every session rather than an edge case.
       if (this.#cancelRequested) {
-        this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: this.#cancelKind() });
+        this.#endBeforeSending();
         return;
       }
       // Awaited only when a resume is due: an unchanged list must add no tick to the turn, whose
@@ -2549,7 +2653,7 @@ export class AgentSession {
       if (this.#mcpResumeDue(handle, session)) {
         await this.#resumeMcp(handle, session);
         if (this.#cancelRequested) {
-          this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: this.#cancelKind() });
+          this.#endBeforeSending();
           return;
         }
       }
@@ -2812,6 +2916,11 @@ export class AgentSession {
     const images = this.#turnImages;
     if (images.length > 0 && !acceptsImages(handle.client.agentCapabilities)) {
       throw new ImagesNotAcceptedError();
+    }
+    if (this.#turnEarlier.length > 0) {
+      const of = this.#turnEarlier.map((one) => one.at);
+      const alone = of.length === this.#turnLines.length;
+      this.#record(session.id, [deliveryEntry('sent', of, this.#now(), session.id, alone)]);
     }
     // From here a turn exists: if the promise below rejects, the agent went away *during* it, and the
     // transcript line the plan asks for is the honest record. See `#reportFailure`.
@@ -4895,7 +5004,7 @@ export class AgentSession {
       // No session yet (the first message of a chat): there is no record to write to, only a pane.
       if (sessionId) this.#record(sessionId, [{ ...line, sessionId }]);
       else this.#events.onEntries([line]);
-      this.#events.onImagesRefused?.(this.#turnText, this.#turnImages);
+      this.#returnPictured(sessionId);
       this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: 'none' });
       return;
     }
@@ -4906,6 +5015,7 @@ export class AgentSession {
     // on that path the desk is empty anyway, because the provider answers before it asks for anything.
     this.#failClosed('agent-gone');
     this.#turnFailed = this.#promptSent;
+    if (!this.#promptSent) this.#undelivered('missed');
     const kind = failureKind(error, {
       promptSent: this.#promptSent,
       ...(this.#nodeMajor && needsNode(this.#limitAgent()) ? { nodeMajor: this.#nodeMajor() } : {}),
@@ -4976,6 +5086,28 @@ export class AgentSession {
     this.#move({ kind: 'agent-gone', reason: message });
     // The dead handle is useless and would be reused as if alive; the next prompt starts a fresh agent.
     void this.#retireAfterPrevious();
+  }
+
+  /**
+   * The agent takes no pictures: the messages with some go back to the entry, and would only be refused
+   * again. One without pictures in the same turn was not delivered for their sake, and goes with the next.
+   */
+  #returnPictured(sessionId: SessionId | null): void {
+    const own = this.#turnImages.slice(this.#turnEarlierImages);
+    const earlier = this.#turnEarlier.filter((one) => one.pictures > 0);
+    const words = earlier.map((one) => one.text);
+    if (own.length > 0) words.push(this.#turnText);
+    this.#events.onImagesRefused?.(words.filter((part) => part !== '').join('\n\n'), this.#turnImages);
+    if (sessionId === null) return;
+    const back = this.#turnLines.filter(
+      (at, index) =>
+        earlier.some((one) => one.at === at) || (own.length > 0 && index >= this.#turnEarlier.length),
+    );
+    const rest = this.#turnLines.filter((at) => !back.includes(at));
+    this.#record(sessionId, [
+      deliveryEntry('returned', back, this.#now(), sessionId),
+      ...(rest.length > 0 ? [deliveryEntry('missed', rest, this.#now(), sessionId)] : []),
+    ]);
   }
 
   /**

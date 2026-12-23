@@ -761,7 +761,19 @@ export {
   type SentMessage,
   type LastMessage,
 } from './turn-failure.ts';
-export { endsInFailure } from '@lotsman/session';
+export { endsInFailure, endsUnanswered } from '@lotsman/session';
+export {
+  deliveryEntry,
+  deliveryLabel,
+  goesAlong,
+  isCommandText,
+  sendable,
+  sentTogether,
+  unansweredAtEnd,
+  undelivered,
+  type DeliveryState,
+  type Undelivered,
+} from './delivery.ts';
 export {
   isLimitNoticeKind,
   limitNotice,
