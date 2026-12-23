@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 23:26+0100\n"
+"POT-Creation-Date: 2026-12-23 07:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -154,7 +154,7 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3024
+#: packages/core/src/agent-session.ts:3037
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -1596,32 +1596,32 @@ msgstr ""
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1437
+#: packages/widget/src/chat.ts:1442
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1546
+#: packages/widget/src/chat.ts:1551
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:1816 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1821 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2155
+#: packages/widget/src/chat.ts:2160
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2415
+#: packages/widget/src/chat.ts:2425
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2526
+#: packages/widget/src/chat.ts:2536
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 

@@ -36,6 +36,7 @@ export type ChatBackend = Pick<
   | 'setConfigSwitch'
   | 'setMcpServer'
   | 'setPermissionMode'
+  | 'setSessionMode'
   | 'shutdown'
   | 'snapshot'
   | 'stageConfigOption'
