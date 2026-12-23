@@ -69,6 +69,10 @@ ignored, and a new chat checked its effort against the levels of the model it wa
    the model the chat ran on is no change; that the agent's default means another model by now is not seen,
    because its id is the same.
 
+A model typed as `/model …` is a pick when the agent reports the change during that turn. Another session's
+message starts with its sender line, so a `/model` in it is none. The first message of a session that an agent
+starts has no such line: a `/model` there counts, as the model in the settings of that start would.
+
 The controller (`AgentSession`) does all of this, so a hosted session and a viewer on another device get the
 same: the host stores the pick. `lotsman resume` asks for the stored values before its prompt.
 

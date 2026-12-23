@@ -18,6 +18,7 @@ import {
   connectLink,
   listenLink,
   remoteBackends,
+  originLine,
   reportedIn,
   serveHostLink,
   type AgentSessionOptions,
@@ -579,6 +580,18 @@ export default async () => {
       await session.restartAgent();
       await session.prompt('two');
       expect(asked(agents[1])).toStrictEqual([`model=${SONNET}`, 'prompt']);
+    });
+
+    await it('`/model` in a message of another session is not', async () => {
+      const { session, agents, saved } = chat([{ holdTurn: true }]);
+      session.bind(A);
+      const turn = session.prompt(`${originLine('Another session')}\n/model sonnet`);
+      await until(() => asked(agents[0]).includes('prompt'));
+      agents[0]!.pushConfigOptionUpdate(A.id, 'model', SONNET);
+      await until(() => shown(session, 'model') === SONNET);
+      agents[0]!.releaseTurn();
+      await turn;
+      expect(saved).toStrictEqual([]);
     });
 
     await it('a fallback during a turn is not taken for a pick', async () => {
