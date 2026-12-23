@@ -50,6 +50,7 @@ export interface DeskWindow {
   canHoldOwnMcp?: SessionHost['canHoldOwnMcp'];
   switchOn?: SessionHost['switchOn'];
   shows?: SessionHost['shows'];
+  changeAccount?: SessionHost['changeAccount'];
   start: SessionHost['start'];
   send: SessionHost['send'];
   ask?: SessionHost['ask'];
@@ -118,6 +119,7 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
     ...(window.canHoldOwnMcp ? { canHoldOwnMcp: window.canHoldOwnMcp } : {}),
     ...(window.switchOn ? { switchOn: window.switchOn } : {}),
     ...(window.shows ? { shows: window.shows } : {}),
+    ...(window.changeAccount ? { changeAccount: window.changeAccount } : {}),
     start: (spec, prompt, ask, parent, root, asksFor) =>
       window.start(spec, prompt, ask, parent, root, asksFor),
     send: (id, text, interrupt) => window.send(id, text, interrupt),

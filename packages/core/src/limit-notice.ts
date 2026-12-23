@@ -29,6 +29,8 @@ export interface LimitNotice {
   readonly at: string;
   /** When the provider said the limit ends (ISO), or `null` when it named no time. */
   readonly until: string | null;
+  /** A plan's allowance is used up: another account may have some left (ADR 0056). */
+  readonly usage?: true;
 }
 
 /** Whether a failure of `kind` is a banner, not a dialog. */
@@ -69,6 +71,7 @@ export function limitNotice(
     body: kind === 'rate-limit' && message ? `${base} ${message}` : base,
     at,
     until,
+    ...(usage ? { usage: true as const } : {}),
   };
 }
 

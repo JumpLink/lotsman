@@ -37,6 +37,7 @@ import { resolve } from 'node:path';
 import type { SessionConfigOption } from '@lotsman/acp/types';
 import {
   memoryText,
+  FIRST_ACCOUNT,
   agentKey,
   askResult,
   isFreeModel,
@@ -237,6 +238,11 @@ export interface SessionHost {
    * Switch a server on for session `id`, from its next message. Only ever called after the person's yes.
    */
   switchOn?(id: string, server: string): SwitchedOn;
+  /**
+   * Move session `id` to another account of its agent (ADR 0056), `null` for the agent's own login. Throws why
+   * it stayed where it was. Absent: refused.
+   */
+  changeAccount?(id: string, account: string | null): Promise<void>;
   /** Whether a chat here can show session `id` a question. Absent: `ask` finds out. */
   shows?(id: string): boolean;
 }
@@ -1195,6 +1201,8 @@ export class SessionDesk {
           return await this.#stop(caller, args);
         case 'session_reset':
           return this.#reset(caller, args);
+        case 'session_account':
+          return await this.#changeAccount(caller, args);
         default:
           return refused(`Refused: "${request.kind}" is not a session request.`);
       }
@@ -1353,6 +1361,23 @@ export class SessionDesk {
     );
   }
 
+  /** A hint, never a refusal: the figures may be old, and a provider may let a turn through anyway. */
+  #usedUpHint(
+    { agent }: Pick<NewSessionSpec, 'agent'>,
+    wanted: string | null | undefined,
+  ): { readonly hint: string; readonly data: { readonly quota?: string } } {
+    const model = wanted ?? defaultModelOf(this.#host.offered(agent.id, agent.account));
+    const login = agentKey(agent.id, agent.account);
+    const block = this.#quotaHint(() => quotaBlockFor(this.#quotaViews(), login, model), null);
+    if (!block) return { hint: '', data: {} };
+    const usedUp = quotaBlockText(block);
+    const turns = block.onlyIf === undefined ? 'Its' : 'If so, its';
+    return {
+      hint: ` Warning: ${usedUp}. ${turns} turns will likely fail until then; lotsman_quota shows the rest.`,
+      data: { quota: usedUp },
+    };
+  }
+
   async #start(caller: Caller, args: Record<string, unknown>): Promise<ControlResponse> {
     const extra = onlyKeys(args, ['settings', 'prompt', 'device', 'root']);
     if (extra) return refused(extra);
@@ -1417,15 +1442,7 @@ export class SessionDesk {
           agentMode: this.#host.agentMode(spec),
           ...(this.#realpath ? { realpath: this.#realpath } : {}),
         }));
-    // A hint, never a refusal: the figures may be old, and a provider may let a turn through anyway.
-    const model = spec.model ?? defaultModelOf(this.#host.offered(spec.agent.id, spec.agent.account));
-    const login = agentKey(spec.agent.id, spec.agent.account);
-    const block = this.#quotaHint(() => quotaBlockFor(this.#quotaViews(), login, model), null);
-    const usedUp = block ? quotaBlockText(block) : null;
-    const hint = block
-      ? ` Warning: ${usedUp}. ${block.onlyIf === undefined ? 'Its' : 'If so, its'} turns will likely fail until then; lotsman_quota shows the rest.`
-      : '';
-    const quotaData = usedUp ? { quota: usedUp } : {};
+    const { hint, data: quotaData } = this.#usedUpHint(spec, spec.model);
     if (!ask) this.#countStart(caller.key, 1);
     let settled = false;
     // Whether the caller already has "Pending … you get a notice" as its answer: from then on, a
@@ -1443,8 +1460,7 @@ export class SessionDesk {
         done();
         // A card set aside (dismissed, replaced, retired, the window closed) is said, never silent;
         // so is an unasked start that failed after its "pending" answer went out.
-        if (id === null && promised)
-          this.#notStarted(caller.key, ask ? declinedLine(spec) : failedLine(spec));
+        if (id === null && promised) this.#tell(caller.key, ask ? declinedLine(spec) : failedLine(spec));
         if (id !== null && spec.title !== undefined) {
           try {
             this.#host.rename(id, spec.title);
@@ -1468,7 +1484,7 @@ export class SessionDesk {
       (error: unknown) => {
         done();
         failure = startFailureKind(error);
-        if (promised) this.#notStarted(caller.key, failedLine(spec, failure));
+        if (promised) this.#tell(caller.key, failedLine(spec, failure));
         return null;
       },
     );
@@ -1713,7 +1729,8 @@ export class SessionDesk {
     );
   }
 
-  #notStarted(key: string, line: string): void {
+  /** A notice that is about no turn: a start that came to nothing, the end of a slow move. */
+  #tell(key: string, line: string): void {
     const lines = this.#notices.get(key) ?? new Map<string, string>();
     lines.set(`declined:${++this.#declined}`, line);
     this.#notices.set(key, lines);
@@ -2207,6 +2224,80 @@ export class SessionDesk {
         (note === null ? '.' : ', and it is given your note before its first message.') +
         ' End your turn now with one short sentence; do not call this again.',
       data: { status: 'requested', id: caller.id, note: note !== null },
+    };
+  }
+
+  /**
+   * `lotsman_session_account` (ADR 0056): a session below the caller goes on with another account of its agent,
+   * its conversation with it. Checked as a start on that account in the same folder. Where a start would ask the
+   * person first, this refuses and leaves it to them. Sends nothing, and never interrupts a turn.
+   */
+  async #changeAccount(caller: Caller, args: Record<string, unknown>): Promise<ControlResponse> {
+    const id = this.#idOf(args, ['id', 'account']);
+    const name = args['account'];
+    if (typeof name !== 'string' || name === '')
+      return refused(`"account" must be an account as lotsman_sessions_list names it, or "${FIRST_ACCOUNT}"`);
+    const subagent = this.#subagentRefusal(id);
+    if (subagent) return subagent;
+    this.#holdOrRefuse(caller, id);
+    const record = this.#host.records().find((candidate) => candidate.id === id);
+    if (!record || this.#ended.has(id)) return refused(`Refused: session ${id} has ended.`);
+    if (!this.#host.changeAccount)
+      return refused('Refused: this Lotsman cannot change the account of a session.');
+    const context = this.#host.specContext();
+    const checked = validateNewSessionSpec({ agent: record.agent, account: name, cwd: record.cwd }, context);
+    if (!checked.ok) return refused(`Refused: ${checked.problems.join('; ')}.`);
+    const { spec } = checked;
+    const account = spec.agent.account ?? null;
+    if ((record.agentAccount ?? null) === account)
+      return { ok: true, text: `Session ${id} is on that account already.`, data: { id, account: name } };
+    const status = this.#host.live(id)?.status;
+    if (status === 'running' || status === 'waiting')
+      return refused(`Refused: session ${id} is ${status}. Wait until its turn has ended, or stop it.`);
+    if (!this.#host.room().enough)
+      return refused('Refused: this device is short of memory. Try again later.');
+    const own = this.#ownServers(caller, spec, context.mcpServers ?? []);
+    const has = this.#host.mcpOf?.(id) ?? record.mcp ?? null;
+    const starts = !own.held || has === null || has.includes(ownMcpMark(spec.agent.id));
+    const asks =
+      (starts && own.missing.length > 0) ||
+      (this.#limits.askBeforeStart &&
+        startAsksPerson(spec, {
+          roots: this.#limits.roots,
+          agentMode: this.#host.agentMode(spec),
+          ...(this.#realpath ? { realpath: this.#realpath } : {}),
+        }));
+    if (asks)
+      return refused(
+        'Refused: a start on that account would ask the person first, so only they can move it, in the chat of ' +
+          `session ${id} under the chat options, Account.`,
+      );
+    let answered = false;
+    const moved = this.#host.changeAccount(id, account).then(
+      () => null,
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+    void moved.then((why) => {
+      if (!answered) return;
+      const how = why === null ? `is on account "${name}" now` : `stayed on its account: ${why}`;
+      this.#tell(caller.key, `Session ${id} ${how}.`);
+    });
+    // A long conversation takes its agent longer to load than a tool call may last.
+    const why = await Promise.race([moved, this.#sleep(START_ANSWER_MS).then(() => undefined)]);
+    if (why === undefined) {
+      answered = true;
+      return {
+        ok: true,
+        text: `Pending: session ${id} is still being loaded on account "${name}". You get a notice when it is there, or why not.`,
+        data: { id, account: name, status: 'pending' },
+      };
+    }
+    if (why !== null) return refused(why);
+    const { hint, data } = this.#usedUpHint(spec, this.#host.modelOf?.(id));
+    return {
+      ok: true,
+      text: `Session ${id} is on account "${name}" now, with its conversation. Nothing was sent to it; lotsman_session_send goes on.${hint}`,
+      data: { id, account: name, ...data },
     };
   }
 

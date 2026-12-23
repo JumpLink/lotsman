@@ -35,6 +35,8 @@ export const SESSION_KINDS = [
   'sessions_list',
   'session_stop',
   'session_reset',
+  // ADR 0056: a session below the caller goes on with another account of its agent.
+  'session_account',
   // ADR 0032: an agent asks the person a question. Only the person answers it, in the chat or on a device.
   'person_ask',
   // ADR 0052: an agent asks the person to switch on one of their MCP servers for its session.

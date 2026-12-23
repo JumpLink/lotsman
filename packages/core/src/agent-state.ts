@@ -97,10 +97,10 @@ const textOf = (rows: readonly Record<string, unknown>[]): string =>
   `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`;
 
 /** Whether `text` is over the cap in bytes (a UTF-16 length undercounts), without encoding what is surely under. */
-function overCap(text: string): boolean {
-  if (text.length > AGENT_STATE_MAX) return true;
-  if (text.length * 3 <= AGENT_STATE_MAX) return false;
-  return new TextEncoder().encode(text).length > AGENT_STATE_MAX;
+function overCap(text: string, max: number): boolean {
+  if (text.length > max) return true;
+  if (text.length * 3 <= max) return false;
+  return new TextEncoder().encode(text).length > max;
 }
 
 /** An absolute folder with no `.`/`..` segment, doubled or trailing slash, or control character. */
@@ -203,8 +203,9 @@ export function exportAgentState(
   agent: StateAgent,
   text: string,
   rewound: RewindMark | null = null,
+  maxBytes: number = AGENT_STATE_MAX,
 ): StateResult<{ text: string }> {
-  if (overCap(text)) return fail('the agent’s session file is too large to move');
+  if (overCap(text, maxBytes)) return fail('the agent’s session file is too large to move');
   const rows = rowsOf(text);
   if (rows === null) return fail('the agent’s session file has a line that is not JSON');
   if (agent === 'pi') {
@@ -216,6 +217,14 @@ export function exportAgentState(
   const kept = live.filter(claudeKeeps).map(keysOf);
   if (kept.length === 0) return fail('the Claude Code session file holds no conversation');
   return { ok: true, text: textOf(kept) };
+}
+
+/** The ids of the messages in a Claude Code file, dropped turns included; `null` when it cannot be read. */
+export function claudeMessageIds(text: string): ReadonlySet<string> | null {
+  const rows = rowsOf(text);
+  if (rows === null) return null;
+  const ids = rows.filter((row) => row['type'] === 'user' || row['type'] === 'assistant');
+  return new Set(ids.flatMap(({ uuid }) => (typeof uuid === 'string' ? [uuid] : [])));
 }
 
 /** The folder an agent keeps the sessions run in `cwd` under. */
@@ -240,9 +249,10 @@ export function importAgentState(
   text: string,
   cwd: string,
   sessionId?: string,
+  maxBytes: number = AGENT_STATE_MAX,
 ): StateResult<{ dir: string; name: string; text: string }> {
   if (!plainFolder(cwd)) return fail('the working folder on this device is not a plain absolute path');
-  if (overCap(text)) return fail('the agent’s session file is too large to move');
+  if (overCap(text, maxBytes)) return fail('the agent’s session file is too large to move');
   const rows = rowsOf(text);
   if (rows === null || rows.length === 0) return fail('the agent’s session file could not be read');
   if (agent === 'pi') {

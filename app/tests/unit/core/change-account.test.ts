@@ -1,0 +1,311 @@
+// A chat that goes on with another account of its agent (ADR 0056): the agent ends first, the record changes
+// last, and whatever fails leaves the chat where it was. The agent is the fixture one, over the real client.
+import { describe, expect, it } from '@gjsify/unit';
+import { AcpClient } from '@lotsman/acp';
+import {
+  AgentSession,
+  accountChoices,
+  accountEntry,
+  accountToGoOnWith,
+  boundSession,
+  composerMenu,
+  composerSettings,
+  conversationRecord,
+  emptyConfigRow,
+  limitNotice,
+  noticeOnRecord,
+  NO_MCP_TOGGLES,
+  onAccountRef,
+  quotaFromRefusal,
+  quotaView,
+  saidNothing,
+  toTranscriptItems,
+  turnFailureEntry,
+  type NewChatAgent,
+} from '@lotsman/core';
+import { agentRefOf, withAccount, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
+
+import { FixtureAgent, type FixtureAgentOptions } from '../../support/fixture-agent.ts';
+
+const ID = 'ses_fixture_account';
+const START = Date.parse('2026-10-01T12:00:00.000Z');
+const at = (seconds: number) => new Date(START + seconds * 1000).toISOString();
+
+/** One chat, with what happened to its processes, files and record in the order it happened. */
+function chat(options: { second?: FixtureAgentOptions; first?: FixtureAgentOptions } = {}) {
+  const agents = {
+    first: new FixtureAgent({ sessionId: ID, ...options.first }),
+    work: new FixtureAgent({ sessionId: ID, ...options.second }),
+  };
+  const log: string[] = [];
+  const turns: TranscriptEntry[] = [];
+  const fail: { move?: Error; save?: Error } = {};
+  let tick = 0;
+  let gone = false;
+  let record: SessionRecord = conversationRecord({
+    id: ID,
+    agent: 'claude',
+    agentSource: 'host',
+    cwd: '/fixture/tree',
+    prompt: 'first',
+    at: at(0),
+    supportsLoadSession: true,
+    supportsResumeSession: false,
+  });
+  const session = new AgentSession({
+    command: { id: 'claude', title: 'Agent', program: 'agent', args: [] },
+    now: () => at(++tick),
+    events: {
+      onSnapshot: () => {},
+      onEntries: () => {},
+      onAccount: (_id, account) => void log.push(`told ${account}`),
+    },
+    append: (_id, entries) => void turns.push(...entries),
+    create: () => {},
+    history: { read: () => turns, cut: () => {} },
+    folderGone: () => gone,
+    resolveAgent: async (id, source, account) => ({
+      agent: {
+        command: {
+          id,
+          title: 'Agent',
+          program: 'agent',
+          args: [],
+          ...(account === undefined ? {} : { account, env: { FOLDER: account } }),
+        },
+        source: source ?? 'host',
+        version: null,
+        isolation: null,
+      },
+    }),
+    toAccount: ({ agent }, account) => {
+      log.push(`move ${agent.account ?? null} to ${account}`);
+      if (fail.move) throw fail.move;
+      return {
+        label: `Agent ${account ?? 'own'}`,
+        note: null,
+        settle: () => void log.push('settle'),
+        undo: () => void log.push('undo'),
+      };
+    },
+    saveAccount: (_id, account) => {
+      if (fail.save) throw fail.save;
+      log.push(`save ${account}`);
+      record = withAccount(record, account);
+    },
+    open: async (o) => {
+      const name = o.command.account === 'work' ? 'work' : 'first';
+      log.push(`open ${name}`);
+      const client = new AcpClient({ transport: agents[name].transport, gate: o.gate });
+      await client.initialize();
+      return {
+        client,
+        logLines: [],
+        agentInfo: 'FixtureAgent 0.1.0',
+        close: async () => void log.push(`close ${name}`),
+      };
+    },
+  });
+  session.bind(boundSession(record));
+  return {
+    agents,
+    log,
+    turns,
+    fail,
+    session,
+    record: () => record,
+    loseFolder: () => void (gone = true),
+  };
+}
+
+const refusal = async (what: Promise<unknown>): Promise<string> =>
+  what.then(
+    () => 'nothing',
+    (error: Error) => error.message,
+  );
+
+const HOST = { source: 'host' as const };
+const AGENTS: NewChatAgent[] = [
+  { id: 'claude', ...HOST, label: 'Claude Code' },
+  { id: 'claude', ...HOST, label: 'Claude Code · Work', account: 'work' },
+  { id: 'pi', ...HOST, label: 'Pi' },
+];
+
+export default async () => {
+  await describe('change-account — the way there', async () => {
+    await it('ends the agent, moves the files, loads there, and only then changes the record', async () => {
+      const h = chat();
+      await h.session.prompt('one');
+      await h.session.changeAccount('work');
+      expect(h.log).toStrictEqual([
+        'open first',
+        'close first',
+        'move null to work',
+        'open work',
+        'save work',
+        'settle',
+        'told work',
+      ]);
+      expect(h.agents.work.calls('session/load').length).toBe(1);
+      expect(h.agents.work.prompts.length).toBe(0);
+      expect(h.record().agentAccount).toBe('work');
+      expect(h.turns.at(-1)?.notice?.account).toBe('work');
+      await h.session.prompt('two');
+      expect([h.agents.first.prompts.length, h.agents.work.prompts.length]).toStrictEqual([1, 1]);
+    });
+
+    await it('goes back to the agent’s own login later, and does nothing for the account it is on', async () => {
+      const h = chat();
+      await h.session.changeAccount('work');
+      await h.session.changeAccount(null);
+      expect('agentAccount' in h.record()).toBe(false);
+      const before = h.log.length;
+      await h.session.changeAccount(null);
+      expect(h.log.length).toBe(before);
+    });
+
+    await it('a message sent meanwhile waits, and goes to the new account', async () => {
+      const h = chat({ second: { holdLoad: true } });
+      const moving = h.session.changeAccount('work');
+      expect(h.session.snapshot.changingAccount).toBe(true);
+      const sent = h.session.prompt('meanwhile');
+      expect(await h.session.restartAgent()).toBe(false);
+      while (h.agents.work.calls('session/load').length === 0) await new Promise((r) => setTimeout(r, 1));
+      expect(h.agents.work.prompts.length).toBe(0);
+      h.agents.work.releaseLoad();
+      await moving;
+      await sent;
+      expect(h.session.snapshot.changingAccount).toBe(undefined);
+      expect([h.agents.first.prompts.length, h.agents.work.prompts.length]).toStrictEqual([0, 1]);
+    });
+  });
+
+  await describe('change-account — nothing is lost', async () => {
+    await it('an agent that cannot load it there is ended before the files go back', async () => {
+      const h = chat({ second: { loadError: { code: -32002, message: 'Resource not found' } } });
+      const why = await refusal(h.session.changeAccount('work'));
+      expect(why).toContain('Resource not found');
+      expect(why).toContain('Agent work');
+      expect(h.log).toStrictEqual(['move null to work', 'open work', 'close work', 'undo']);
+      expect('agentAccount' in h.record()).toBe(false);
+      expect(h.turns.length).toBe(0);
+      await h.session.prompt('still here');
+      expect(h.agents.first.prompts.length).toBe(1);
+    });
+
+    await it('a record that cannot be written leaves it on the old account', async () => {
+      const h = chat();
+      h.fail.save = new Error('disk full');
+      expect(await refusal(h.session.changeAccount('work'))).toContain('disk full');
+      expect(h.log.slice(-2)).toStrictEqual(['close work', 'undo']);
+      await h.session.prompt('still here');
+      expect(h.agents.first.prompts.length).toBe(1);
+    });
+
+    await it('files that cannot be moved start nothing', async () => {
+      const h = chat();
+      h.fail.move = new Error('no session file');
+      expect(await refusal(h.session.changeAccount('work'))).toBe('no session file');
+      expect(h.log).toStrictEqual(['move null to work']);
+    });
+
+    await it('another chat opened meanwhile leaves this one where it was', async () => {
+      const h = chat({ second: { holdLoad: true } });
+      const moving = refusal(h.session.changeAccount('work'));
+      while (h.agents.work.calls('session/load').length === 0) await new Promise((r) => setTimeout(r, 1));
+      h.session.bind(null);
+      h.agents.work.releaseLoad();
+      expect(await moving).not.toBe('nothing');
+      expect(h.log.slice(-2)).toStrictEqual(['close work', 'undo']);
+      expect('agentAccount' in h.record()).toBe(false);
+      expect(h.session.snapshot.sessionId).toBe(null);
+    });
+  });
+
+  await describe('change-account — refused', async () => {
+    await it('while a turn runs, which goes on', async () => {
+      const h = chat({ first: { holdTurn: true } });
+      const turn = h.session.prompt('long');
+      while (h.agents.first.prompts.length === 0) await new Promise((r) => setTimeout(r, 1));
+      expect(await refusal(h.session.changeAccount('work'))).not.toBe('nothing');
+      expect(h.log).toStrictEqual(['open first']);
+      h.agents.first.releaseTurn();
+      await turn;
+    });
+
+    await it('without its folder, and where no account can be changed', async () => {
+      const h = chat();
+      h.loseFolder();
+      expect(await refusal(h.session.changeAccount('work'))).toContain('/fixture/tree');
+      h.session.bind(null);
+      expect(await refusal(h.session.changeAccount('work'))).not.toBe('nothing');
+      expect(h.log.length).toBe(0);
+    });
+  });
+
+  await describe('change-account — what is offered', async () => {
+    const views = (...agents: string[]) =>
+      quotaView(
+        agents.map((agent) => quotaFromRefusal(agent, null, 7200, START)),
+        START + 1000,
+      );
+
+    await it('the accounts of the session’s own agent, each with what is known', () => {
+      const choices = accountChoices(AGENTS, { id: 'claude' }, 'opus', views('claude'));
+      expect(choices.map(({ account, current, allowance }) => [account, current, allowance])).toStrictEqual([
+        [null, true, 'used-up'],
+        ['work', false, 'unknown'],
+      ]);
+      expect(choices[0]?.until).toBe(START + 7200_000);
+      expect(accountToGoOnWith(choices)?.account).toBe('work');
+      expect(
+        accountToGoOnWith(accountChoices(AGENTS, { id: 'claude' }, null, views('claude', 'claude@work'))),
+      ).toBe(null);
+    });
+
+    await it('nothing for one account, and for a bundled copy', () => {
+      expect(accountChoices(AGENTS, { id: 'pi' }, null, []).length).toBe(0);
+      expect(accountChoices(AGENTS, { id: 'claude', source: 'bundled' }, null, []).length).toBe(0);
+    });
+
+    await it('is a row beside model and effort only when there is a choice', () => {
+      const choices = accountChoices(AGENTS, { id: 'claude', account: 'work' }, null, []);
+      const pages = (menu: ReturnType<typeof composerMenu>) =>
+        composerSettings(menu, null).rows.map(({ page, value }) => [page, value]);
+      expect(pages(composerMenu(emptyConfigRow(), NO_MCP_TOGGLES, choices))).toStrictEqual([
+        ['account', 'Claude Code · Work'],
+      ]);
+      expect(composerMenu(emptyConfigRow(), NO_MCP_TOGGLES).visible).toBe(false);
+    });
+
+    await it('names an account by the reference a record keeps', () => {
+      const ref = onAccountRef({ id: 'claude', source: 'host' }, 'work');
+      expect(ref).toStrictEqual({ id: 'claude', source: 'host', account: 'work' });
+      expect(onAccountRef(ref, null)).toStrictEqual({ id: 'claude', source: 'host' });
+      expect(agentRefOf(withAccount(chat().record(), 'work')).account).toBe('work');
+    });
+  });
+
+  await describe('change-account — the used-up limit', async () => {
+    const asked: TranscriptEntry = { kind: 'user', text: 'do it', at: at(1), sessionId: ID, prompt: true };
+    const refused = turnFailureEntry(at(2), { kind: 'usage-limit', until: at(9000) }, ID);
+
+    await it('the banner of the account before does not come back after the move', () => {
+      expect(noticeOnRecord([asked, refused], START)?.usage).toBe(true);
+      const moved = accountEntry(at(3), ID, 'work', 'Claude Code · Work', null);
+      expect(noticeOnRecord([asked, refused, moved], START)).toBe(null);
+      const again = turnFailureEntry(at(5), { kind: 'usage-limit', until: at(9000) }, ID);
+      expect(noticeOnRecord([asked, refused, moved, { ...asked, at: at(4) }, again], START)?.usage).toBe(
+        true,
+      );
+      expect(limitNotice('rate-limit', '', at(1), 30).usage).toBe(undefined);
+    });
+
+    await it('the message goes out again only when the agent had said nothing to it', () => {
+      const line: TranscriptEntry = { kind: 'agent', text: 'I began', at: at(2), sessionId: ID };
+      expect(saidNothing(toTranscriptItems([asked, refused]))).toBe(true);
+      expect(saidNothing(toTranscriptItems([asked, line, refused]))).toBe(false);
+      expect(saidNothing([])).toBe(false);
+    });
+  });
+};

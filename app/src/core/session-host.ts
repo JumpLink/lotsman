@@ -14,6 +14,7 @@
  */
 
 import { ownServersOf, resolveContext } from './agent-accounts.ts';
+import { accountMover } from './account-state.ts';
 import { mcpSwitches } from './mcp-switches.ts';
 import { FileInbox } from './file-inbox.ts';
 import { createHash } from 'node:crypto';
@@ -68,6 +69,7 @@ import {
   withParent,
   withMcp,
   withReported,
+  withAccount,
   withFolder,
   withWanted,
 } from '@lotsman/session';
@@ -264,6 +266,11 @@ export function hostSessionOptions(
       saveFolder: (id, cwd, news) => {
         writer.flush();
         store.update(id, (record) => withFolder(record, cwd, news));
+      },
+      toAccount: accountMover(paths.settingsFile),
+      saveAccount: (id, account) => {
+        writer.flush();
+        store.update(id, (record) => withAccount(record, account));
       },
       saveMcp: (id, names) => {
         writer.flush();

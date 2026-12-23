@@ -49,6 +49,48 @@ const PLAIN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+const TOO_LARGE = { ok: false, reason: 'the agent’s session file is too large to move' } as const;
+
+/** The size first: a file over the cap is never read into memory. */
+const textUnder = (file: string, maxBytes: number): string | null =>
+  statSync(file).size > maxBytes ? null : readFileSync(file, 'utf8');
+
+/** Every folder of `root` with a session file of `sessionId`. The adapter looks for one by its id alone. */
+export function claudeDirsWith(root: string, sessionId: string): string[] {
+  if (!existsSync(root)) return [];
+  return readdirSync(root)
+    .map((name) => join(root, name))
+    .filter((dir) => existsSync(join(dir, `${sessionId}.jsonl`)));
+}
+
+/**
+ * The folder Claude Code has the file of `sessionId` in: the one of `cwd`, else where it is. A chat that went
+ * on in another folder keeps its file under the first one (ADR 0045).
+ */
+export function claudeDirOf(root: string, cwd: string, sessionId: string): string {
+  const own = join(root, agentStateDir('claude', cwd));
+  if (existsSync(join(own, `${sessionId}.jsonl`))) return own;
+  return claudeDirsWith(root, sessionId)[0] ?? own;
+}
+
+/** The filtered text of the file Claude Code has of `sessionId` in `dir`, without what a rewind dropped. */
+export function readClaudeFile(
+  dir: string,
+  sessionId: string,
+  maxBytes: number,
+): StateResult<{ text: string }> {
+  const file = join(dir, `${sessionId}.jsonl`);
+  if (!existsSync(file)) return { ok: false, reason: 'the agent has no session file for this session here' };
+  const text = textUnder(file, maxBytes);
+  if (text === null) return TOO_LARGE;
+  const rewind = join(dir, sessionId, 'rewind.json');
+  if (!existsSync(rewind)) return exportAgentState('claude', text, null, maxBytes);
+  const mark = parseRewindMark(readFileSync(rewind, 'utf8'));
+  // Without it the messages the person took back would be back on the other device.
+  if (!mark) return { ok: false, reason: 'the chat was reset, and what was dropped then could not be read' };
+  return exportAgentState('claude', text, mark, maxBytes);
+}
+
 /** The filtered text of the session file of `sessionId`, run in `cwd`, or why there is none. */
 export function readAgentState(
   agent: StateAgent,
@@ -59,25 +101,17 @@ export function readAgentState(
 ): StateResult<{ text: string }> {
   if (!PLAIN_ID.test(sessionId) || sessionId.includes('..'))
     return { ok: false, reason: 'the session id is not a plain id' };
-  const dir = join(roots[agent], agentStateDir(agent, cwd));
   try {
-    const name =
-      agent === 'claude'
-        ? `${sessionId}.jsonl`
-        : readdirSync(dir).find((entry) => entry.slice(entry.indexOf('_') + 1) === `${sessionId}.jsonl`);
+    if (agent === 'claude')
+      return readClaudeFile(claudeDirOf(roots.claude, cwd, sessionId), sessionId, maxBytes);
+    const dir = join(roots.pi, agentStateDir('pi', cwd));
+    const name = readdirSync(dir).find(
+      (entry) => entry.slice(entry.indexOf('_') + 1) === `${sessionId}.jsonl`,
+    );
     if (name === undefined)
       return { ok: false, reason: 'the agent has no session file for this session here' };
-    const file = join(dir, name);
-    // The size first: a file over the cap is never read into memory.
-    if (statSync(file).size > maxBytes)
-      return { ok: false, reason: 'the agent’s session file is too large to move' };
-    const rewind = join(dir, sessionId, 'rewind.json');
-    if (agent !== 'claude' || !existsSync(rewind)) return exportAgentState(agent, readFileSync(file, 'utf8'));
-    const mark = parseRewindMark(readFileSync(rewind, 'utf8'));
-    // Without it the messages the person took back would be back on the other device.
-    if (!mark)
-      return { ok: false, reason: 'the chat was reset, and what was dropped then could not be read' };
-    return exportAgentState(agent, readFileSync(file, 'utf8'), mark);
+    const text = textUnder(join(dir, name), maxBytes);
+    return text === null ? TOO_LARGE : exportAgentState(agent, text, null, maxBytes);
   } catch (error) {
     return { ok: false, reason: `the agent’s session file could not be read: ${reasonOf(error)}` };
   }
@@ -98,9 +132,9 @@ export function fileAgentState(
   cwd: string,
   sessionId: string | undefined,
   roots: AgentStateRoots = defaultStateRoots(),
-  options: { readonly replace?: boolean } = {},
+  options: { readonly replace?: boolean; readonly maxBytes?: number } = {},
 ): StateResult<{ path: string; backup?: string }> {
-  const placed = importAgentState(agent, text, cwd, sessionId);
+  const placed = importAgentState(agent, text, cwd, sessionId, options.maxBytes);
   if (!placed.ok) return placed;
   const dir = join(roots[agent], placed.dir);
   const path = join(dir, placed.name);

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 23:03+0100\n"
+"POT-Creation-Date: 2026-12-23 23:11+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,20 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: app/src/core/account-state.ts:161
+msgid "This agent has one account."
+msgstr ""
+
+#: app/src/core/account-state.ts:171
+msgid ""
+"That account had a copy of this chat that had gone on by itself. It is kept "
+"as {path}."
+msgstr ""
+
+#: app/src/core/account-state.ts:177
+msgid "The chat could not be taken to {account}: {reason}"
+msgstr ""
 
 #: app/src/core/agent-accounts.ts:68
 msgid "The account “{account}” is not in the settings."
@@ -477,8 +491,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:226 app/src/frontends/gui/window.ts:3112
-#: app/src/frontends/gui/window.ts:3978
+#: app/src/core/session-host.ts:228 app/src/frontends/gui/window.ts:3211
+#: app/src/frontends/gui/window.ts:4077
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -1085,7 +1099,7 @@ msgstr ""
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:294 app/src/frontends/gui/main.ts:541
+#: app/src/frontends/cli/listen.ts:294 app/src/frontends/gui/main.ts:543
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
@@ -1648,7 +1662,7 @@ msgid "Continue All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:106
-#: app/src/frontends/gui/window.ts:3087
+#: app/src/frontends/gui/window.ts:3186
 msgid "OK"
 msgstr ""
 
@@ -1670,7 +1684,7 @@ msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:125
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:739
+#: app/src/frontends/gui/window.ts:751
 msgid "Open"
 msgstr ""
 
@@ -1919,16 +1933,16 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:408
+#: app/src/frontends/gui/main.ts:410
 msgid "Can be switched only with Lotsman’s Pi extension"
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:540
+#: app/src/frontends/gui/main.ts:542
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:845
+#: app/src/frontends/gui/main.ts:847
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2776,8 +2790,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:890
 #: app/src/frontends/gui/session-list.ts:175
-#: app/src/frontends/gui/window.blp:297 app/src/frontends/gui/window.ts:2168
-#: app/src/frontends/gui/window.ts:2650
+#: app/src/frontends/gui/window.blp:297 app/src/frontends/gui/window.ts:2186
+#: app/src/frontends/gui/window.ts:2668
 msgid "Main session"
 msgstr ""
 
@@ -3008,7 +3022,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:486
-#: app/src/frontends/gui/window.ts:1487
+#: app/src/frontends/gui/window.ts:1504
 msgid "Start"
 msgstr ""
 
@@ -3405,65 +3419,81 @@ msgstr ""
 msgid "Only this device"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:738
+#: app/src/frontends/gui/window.ts:750
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:958 app/src/frontends/gui/window.ts:964
+#: app/src/frontends/gui/window.ts:970 app/src/frontends/gui/window.ts:976
 msgid "Details"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:958
+#: app/src/frontends/gui/window.ts:970
 msgid "Got it"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1127
+#: app/src/frontends/gui/window.ts:1139
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2363
+#: app/src/frontends/gui/window.ts:2381
 msgid "Session ID copied"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2383
+#: app/src/frontends/gui/window.ts:2401
 msgid "Back to {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2413
+#: app/src/frontends/gui/window.ts:2431
 msgid "The chat it belongs to is just being closed. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2426
+#: app/src/frontends/gui/window.ts:2444
 msgid "Tell the subagent “{name}”:"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2886
+#: app/src/frontends/gui/window.ts:2934
+msgid "{n} more chat stopped at this limit"
+msgid_plural "{n} more chats stopped at this limit"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/frontends/gui/window.ts:2937
+msgid "Move and Go On"
+msgstr ""
+
+#: app/src/frontends/gui/window.ts:2971
+msgid "{n} chat stayed where it was"
+msgid_plural "{n} chats stayed where they were"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/frontends/gui/window.ts:2985
 msgid "Subagent of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2970
+#: app/src/frontends/gui/window.ts:3069
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2977 app/src/frontends/gui/window.ts:3049
+#: app/src/frontends/gui/window.ts:3076 app/src/frontends/gui/window.ts:3148
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2980 app/src/frontends/gui/window.ts:3063
+#: app/src/frontends/gui/window.ts:3079 app/src/frontends/gui/window.ts:3162
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2983
+#: app/src/frontends/gui/window.ts:3082
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2992 app/src/frontends/gui/window.ts:3033
+#: app/src/frontends/gui/window.ts:3091 app/src/frontends/gui/window.ts:3132
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3064
+#: app/src/frontends/gui/window.ts:3163
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 

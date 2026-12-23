@@ -34,6 +34,11 @@ export function agentLabel(id: string): string {
   return SHORT_NAMES[id] ?? id;
 }
 
+/** The same with the name the person gave one of its further accounts. */
+export function newChatLabel(id: string, accountName?: string): string {
+  return accountName === undefined ? agentLabel(id) : `${agentLabel(id)} · ${accountName}`;
+}
+
 export function newChatAgents(context: ResolveContext, setting: AgentChoice | null): NewChatAgent[] {
   const label = agentLabel;
   const list: NewChatAgent[] = [];

@@ -40,6 +40,9 @@ import Pango from '@girs/pango-1.0';
 
 import {
   _,
+  accountConsequence,
+  accountRow,
+  allowanceLine,
   composerMenu,
   composerSettings,
   configSelection,
@@ -53,6 +56,7 @@ import {
   permissionModeName,
   valueText,
   type PermissionMode,
+  type AccountChoice,
   type ComposerMenu,
   type ComposerPage,
   type ComposerSettings,
@@ -91,6 +95,10 @@ export interface ConfigRowOptions {
   readonly onMcpToggle?: (name: string, on: boolean) => void;
   /** Present when this chat has a permission mode to choose; the button exists only then. */
   readonly onPermissionMode?: (mode: PermissionMode) => void;
+  /** The person picked another account of the agent for this session (ADR 0056). */
+  readonly onAccount?: (choice: AccountChoice) => void;
+  /** The accounts there are for it, asked whenever the row is drawn or opened: an allowance changes by itself. */
+  readonly accounts?: () => readonly AccountChoice[];
   /**
    * The rows of the settings sheet changed — what the new chat's card (`new-chat-card.ts`) draws, so
    * the card and the composer list the same model, effort and permissions without a second reading.
@@ -133,6 +141,8 @@ export class ConfigRow {
   readonly #scrollArea: ScrollAreaFactory | undefined;
   #view: ConfigRowView = emptyConfigRow();
   #mcp: McpTogglesView = NO_MCP_TOGGLES;
+  readonly #onAccount: ConfigRowOptions['onAccount'];
+  readonly #accounts: NonNullable<ConfigRowOptions['accounts']>;
   #menu: ComposerMenu = NO_COMPOSER_MENU;
 
   constructor(options: ConfigRowOptions) {
@@ -140,6 +150,8 @@ export class ConfigRow {
     this.#onSwitch = options.onSwitch ?? (() => {});
     this.#onMcpToggle = options.onMcpToggle ?? (() => {});
     this.#onSettings = options.onSettings;
+    this.#onAccount = options.onAccount;
+    this.#accounts = options.accounts ?? (() => []);
     this.#scrollArea = options.scrollArea;
 
     this.#onPermissionMode = options.onPermissionMode;
@@ -275,9 +287,12 @@ export class ConfigRow {
       return true;
     }
     const menu = this.#menu;
-    if (!menu.visible || (page === 'effort' && menu.effort === null) || (page === 'more' && !menu.hasMore)) {
-      return false;
-    }
+    const missing: Partial<Record<ComposerPage, boolean>> = {
+      effort: menu.effort === null,
+      account: menu.accounts.length === 0,
+      more: !menu.hasMore,
+    };
+    if (!menu.visible || missing[page] === true) return false;
     this.#openModelMenu(this.#model.widget, page);
     return true;
   }
@@ -304,7 +319,7 @@ export class ConfigRow {
   }
 
   #render(): void {
-    this.#menu = composerMenu(this.#view, this.#mcp);
+    this.#menu = this.#menuNow();
     const hasMode = this.#hasMode;
     this.#model.widget.visible = !this.#compact && this.#menu.visible;
     this.#mode.widget.visible = !this.#compact && hasMode;
@@ -322,15 +337,21 @@ export class ConfigRow {
     this.#onSettings?.(settings);
   }
 
-  #openModelMenu(anchor: Gtk.Widget, page: 'model' | 'effort' | 'more' = 'model'): void {
-    const menu = this.#menu;
+  #menuNow(): ComposerMenu {
+    return composerMenu(this.#view, this.#mcp, this.#readOnly ? [] : this.#accounts());
+  }
+
+  #openModelMenu(anchor: Gtk.Widget, page: 'model' | 'effort' | 'account' | 'more' = 'model'): void {
+    const menu = this.#menuNow();
     openMenu(anchor, (close, nav) => {
       if (menu.model === null) {
         nav.add(this.#morePage(menu, close, nav, false));
+        if (page === 'account') nav.push(this.#accountPage(menu, close));
         return;
       }
       nav.add(this.#modelPage(menu, menu.model, close, nav));
       if (page === 'effort' && menu.effort !== null) nav.push(this.#choicePage(menu.effort, close, nav));
+      if (page === 'account' && menu.accounts.length > 0) nav.push(this.#accountPage(menu, close));
       if (page === 'more') nav.push(this.#morePage(menu, close, nav, true));
     });
   }
@@ -363,7 +384,7 @@ export class ConfigRow {
    * `page` pushes one of them straight away, for a hook or the failure dialog's "choose a model".
    */
   #openSettingsMenu(anchor: Gtk.Widget, page: ComposerPage | null = null): void {
-    const menu = this.#menu;
+    const menu = this.#menuNow();
     const settings = composerSettings(menu, this.#hasMode ? this.#permissionMode : null);
     openMenu(anchor, (close, nav) => {
       const open = (target: ComposerPage) => nav.push(this.#settingsPage(menu, target, close, nav));
@@ -392,6 +413,7 @@ export class ConfigRow {
   ): Adw.NavigationPage {
     if (page === 'model' && menu.model !== null) return this.#choicePage(menu.model, close, nav);
     if (page === 'effort' && menu.effort !== null) return this.#choicePage(menu.effort, close, nav);
+    if (page === 'account') return this.#accountPage(menu, close);
     if (page === 'mode') {
       const body = column();
       this.#fillModeBody(body, menu, close, nav);
@@ -449,6 +471,9 @@ export class ConfigRow {
         navRow(effort.name, valueText(effort), () => nav.push(this.#choicePage(effort, close, nav))),
       );
     }
+    const account = accountRow(menu);
+    if (account !== null)
+      rest.append(navRow(account.title, account.value, () => nav.push(this.#accountPage(menu, close))));
     if (menu.hasMore) {
       rest.append(navRow(_('More options'), null, () => nav.push(this.#morePage(menu, close, nav, true))));
     }
@@ -465,6 +490,10 @@ export class ConfigRow {
     title = _('More options'),
   ): Adw.NavigationPage {
     const list = boxedList();
+    // Without a model there is no page in front of this one.
+    const account = sub ? null : accountRow(menu);
+    if (account !== null)
+      list.append(navRow(account.title, account.value, () => nav.push(this.#accountPage(menu, close))));
     for (const control of menu.more.selects) {
       list.append(
         navRow(control.name, valueText(control), () => nav.push(this.#choicePage(control, close, nav))),
@@ -491,6 +520,33 @@ export class ConfigRow {
     const body = column();
     body.append(list);
     return sub ? subPage(title, body, this.#scrollArea) : rootPage(body, this.#scrollArea);
+  }
+
+  /** The accounts with what is known of their allowance, and first what a change does to the conversation. */
+  #accountPage(menu: ComposerMenu, close: Close): Adw.NavigationPage {
+    const body = column();
+    body.append(
+      new Gtk.Label({
+        label: accountConsequence(),
+        useMarkup: false,
+        xalign: 0,
+        wrap: true,
+        wrapMode: Pango.WrapMode.WORD_CHAR,
+        cssClasses: ['dim-label'],
+      }),
+    );
+    const list = boxedList();
+    for (const choice of menu.accounts) {
+      const row = choiceRow(choice.label, allowanceLine(choice), choice.current);
+      row.set_subtitle_lines(2);
+      row.connect('activated', () => {
+        close();
+        if (!choice.current) this.#onAccount?.(choice);
+      });
+      list.append(row);
+    }
+    body.append(list);
+    return subPage(_('Account'), body, this.#scrollArea);
   }
 
   /** One select's values on a page of their own. */

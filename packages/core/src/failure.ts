@@ -236,6 +236,9 @@ export function isQuotaExhausted(error: unknown): boolean {
 /** Wire types a provider sets on a rate limit. Matched like codes, never like sentences. */
 const RATE_LIMIT_TYPES = new Set(['rate_limit_error', 'rate_limit', 'provider.rate_limit']);
 
+/** ACP's "Quota exceeded". Claude's adapter answers it when the plan refused the turn, with `resetsAt`. */
+const QUOTA_EXCEEDED = -32003;
+
 /** Names for a plan's allowance being used up, as opposed to too many requests at once (opencode, measured). */
 const USAGE_LIMIT_NAMES = new Set(['provider.go-limit']);
 
@@ -260,29 +263,34 @@ function dataRecords(error: RpcError): Record<string, unknown>[] {
 
 /**
  * A provider rate limit, by the type the provider set (`rate_limit_error`) or HTTP status 429.
- * `retryAfterSeconds` is the provider's `retry_after` or opencode's `retryAfterMs`, for display only: lotsman never schedules
- * anything from it. `null` when the provider gave none. Returns `null` for anything else.
+ * `retryAfterSeconds` is the provider's `retry_after`, opencode's `retryAfterMs` or the time until Claude's
+ * `resetsAt`, for display only: lotsman never schedules anything from it. `null` when the provider gave none.
+ * Returns `null` for anything else.
  */
-export function rateLimitOf(error: unknown): RateLimit | null {
+export function rateLimitOf(error: unknown, nowMs: number = Date.now()): RateLimit | null {
   for (const link of causeChain(error)) {
     if (!(link instanceof RpcError)) continue;
     const records = dataRecords(link);
     const named = (names: ReadonlySet<string>) =>
-      records.some((data) => names.has(String(data['type'])) || names.has(String(data['errorName'])));
-    const usage = named(USAGE_LIMIT_NAMES);
+      records.some((data) =>
+        [data['type'], data['errorName'], data['errorKind']].some((name) => names.has(String(name))),
+      );
+    const usage = named(USAGE_LIMIT_NAMES) || link.code === QUOTA_EXCEEDED;
     const limited =
       usage ||
       named(RATE_LIMIT_TYPES) ||
       records.some((data) => data['status'] === 429 || data['statusCode'] === 429);
     if (!limited) continue;
-    const after = records.map(retryAfterOf).find((seconds) => seconds !== null) ?? null;
+    const after =
+      records.map((data) => retryAfterOf(data, nowMs)).find((seconds) => seconds !== null) ?? null;
     return { retryAfterSeconds: after, usage: usage || (after ?? 0) >= USAGE_LIMIT_SECONDS };
   }
   return null;
 }
 
-function retryAfterOf(data: Record<string, unknown>): number | null {
-  const ms = data['retryAfterMs'];
+function retryAfterOf(data: Record<string, unknown>, nowMs: number): number | null {
+  const resets = typeof data['resetsAt'] === 'string' ? Date.parse(data['resetsAt']) : NaN;
+  const ms = Number.isNaN(resets) ? data['retryAfterMs'] : resets - nowMs;
   const after = typeof ms === 'number' ? ms / 1000 : (data['retry_after'] ?? data['retryAfter']);
   return typeof after === 'number' && Number.isFinite(after) && after > 0 ? after : null;
 }

@@ -1,0 +1,185 @@
+/**
+ * The agent's own file of a session, taken to another account of the same agent on this device (ADR 0056).
+ *
+ * **A copy, filtered like one for another device** (ADR 0040): Claude Code writes the signed-in account and
+ * its organisation into the file, and none of that belongs in another account's folder. The file it came from
+ * stays: it is the whole original, it is the way back when the other account cannot load the copy, and the
+ * agent clears its old files by itself.
+ *
+ * **What is there already is set aside, never written over.** The session may have been on that account
+ * before, or a script may copy files between the folders. A copy that only holds what this session has had
+ * goes once the move is certain; one that went on by itself is kept under a name the agent does not read.
+ */
+
+import { existsSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+
+import {
+  CLAUDE_COMMAND,
+  accountChoices,
+  accountsOf,
+  agentStateDir,
+  claudeMessageIds,
+  newChatLabel,
+  quotaView,
+  withAccounts,
+  type AccountChoice,
+  type AccountMove,
+  type AgentSessionOptions,
+  type NewChatAgent,
+} from '@lotsman/core';
+import type { AgentRef } from '@lotsman/session';
+
+import { _, fmt } from '../i18n.ts';
+import { stateRootsOf } from './agent-accounts.ts';
+import {
+  claudeDirOf,
+  claudeDirsWith,
+  fileAgentState,
+  readAgentState,
+  readClaudeFile,
+  unfileAgentState,
+  type AgentStateRoots,
+} from './agent-state-files.ts';
+import { quotaStore } from './quota.ts';
+import { readSettings } from './settings.ts';
+
+/** More than crosses to another device: this one goes from folder to folder on one disk. */
+export const LOCAL_STATE_MAX = 256 * 1024 * 1024;
+
+/** A session's file on another account, until the agent has loaded it there. */
+export interface PlacedState {
+  /** A copy that was there and had gone on without this session: where it is now. `null`: there was none. */
+  readonly kept: string | null;
+  /** The other account has the session: what was set aside and holds nothing of its own goes. */
+  settle(): void;
+  /** It does not: its folder is as it was. */
+  undo(): void;
+}
+
+const realOf = (path: string): string => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+};
+
+/**
+ * Whether the copy in `dir` goes on with messages this session never had. Without what a rewind dropped there:
+ * a session that comes back does not bring it. A copy that cannot be read counts as one of its own.
+ */
+function hasOwnMessages(dir: string, id: string, known: ReadonlySet<string> | null): boolean {
+  const copy = readClaudeFile(dir, id, LOCAL_STATE_MAX);
+  const ids = copy.ok ? claudeMessageIds(copy.text) : null;
+  return ids === null || known === null || [...ids].some((one) => !known.has(one));
+}
+
+/**
+ * Put a copy of the file of session `id`, run in `cwd`, where the agent finds it under `to`. The agent must
+ * not run: it writes to the file until it has ended. Throws, with nothing changed, when it cannot.
+ */
+export function placeOnAccount(
+  id: string,
+  cwd: string,
+  from: AgentStateRoots,
+  to: AgentStateRoots,
+  now: () => Date = () => new Date(),
+): PlacedState {
+  const read = readAgentState('claude', cwd, id, from, LOCAL_STATE_MAX);
+  if (!read.ok) throw new Error(read.reason);
+  const source = join(claudeDirOf(from.claude, cwd, id), `${id}.jsonl`);
+  const target = join(to.claude, agentStateDir('claude', cwd), `${id}.jsonl`);
+  // Accounts whose transcripts are one folder, by a link: the other one has the session already.
+  if (realOf(source) === realOf(target)) return { kept: null, settle: () => {}, undo: () => {} };
+
+  const aside: { readonly path: string; readonly to: string; readonly keep: boolean }[] = [];
+  const setAside = (path: string, keep: boolean): void => {
+    const name = keep ? `${path}.kept-${now().toISOString().replace(/[:.]/g, '-')}` : `${path}.before-move`;
+    renameSync(path, name);
+    aside.push({ path, to: name, keep });
+  };
+  const putBack = (): void => {
+    for (const one of aside.splice(0).reverse()) renameSync(one.to, one.path);
+  };
+  let path: string;
+  try {
+    // The agent takes the first file with the id, whatever folder of its own it is in.
+    const there = claudeDirsWith(to.claude, id);
+    const known = there.length > 0 ? claudeMessageIds(readFileSync(source, 'utf8')) : null;
+    for (const dir of there) {
+      setAside(join(dir, `${id}.jsonl`), hasOwnMessages(dir, id, known));
+      // It names messages of the copy that just went aside.
+      const rewind = join(dir, id, 'rewind.json');
+      if (existsSync(rewind)) setAside(rewind, false);
+    }
+    const filed = fileAgentState('claude', read.text, cwd, id, to, { maxBytes: LOCAL_STATE_MAX });
+    if (!filed.ok) throw new Error(filed.reason);
+    path = filed.path;
+  } catch (error) {
+    putBack();
+    throw error;
+  }
+  return {
+    kept: aside.find(({ keep }) => keep)?.to ?? null,
+    settle: () => {
+      for (const one of aside.splice(0)) if (!one.keep) rmSync(one.to, { force: true });
+    },
+    undo: () => {
+      unfileAgentState(path);
+      putBack();
+    },
+  };
+}
+
+/** The accounts the agent of a session has by the settings, with what is known of their allowance. */
+export function accountChoicesFor(
+  settingsFile: string,
+  stateDir: string,
+  agent: AgentRef,
+  model: string | null,
+  now: number = Date.now(),
+): readonly AccountChoice[] {
+  const accounts = readSettings(settingsFile).settings.agentAccounts;
+  if (!accounts || accountsOf(accounts, agent.id).length === 0) return [];
+  const own: NewChatAgent = { id: agent.id, source: 'host', label: newChatLabel(agent.id) };
+  return accountChoices(
+    withAccounts([own], accounts),
+    agent,
+    model,
+    quotaView(quotaStore(stateDir).read(), now),
+  );
+}
+
+/** `AgentSessionOptions.toAccount` with the accounts of the person's settings. */
+export function accountMover(settingsFile: string): NonNullable<AgentSessionOptions['toAccount']> {
+  return ({ id, cwd, agent }, account): AccountMove => {
+    const accounts = accountsOf(readSettings(settingsFile).settings.agentAccounts, agent.id);
+    const label = newChatLabel(agent.id, accounts.find((entry) => entry.id === account)?.name);
+    try {
+      if (agent.id !== CLAUDE_COMMAND.id || (agent.source ?? 'host') !== 'host')
+        throw new Error(_('This agent has one account.'));
+      const { kept, settle, undo } = placeOnAccount(
+        id,
+        cwd,
+        stateRootsOf(settingsFile, agent.account),
+        stateRootsOf(settingsFile, account ?? undefined),
+      );
+      const note =
+        kept === null
+          ? null
+          : fmt(_('That account had a copy of this chat that had gone on by itself. It is kept as {path}.'), {
+              path: kept,
+            });
+      return { label, note, settle, undo };
+    } catch (error) {
+      throw new Error(
+        fmt(_('The chat could not be taken to {account}: {reason}'), {
+          account: label,
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+        { cause: error },
+      );
+    }
+  };
+}

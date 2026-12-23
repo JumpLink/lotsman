@@ -184,6 +184,7 @@ import {
 import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
 import { questionLine } from './questions/question-line.ts';
+import { accountEntry, onAccountRef, type AccountMove } from './change-account.ts';
 import { folderLine, folderNote, loadsElsewhere, type MissingFolder } from './restore-folder.ts';
 import { failureKind, MissingFolderError, outOfMemoryOf, rateLimitOf, rateLimitSentence } from './failure.ts';
 import {
@@ -419,6 +420,8 @@ export interface AgentSessionEvents {
   onRewound?(sessionId: SessionId, result: RewindResult): void;
   /** The session runs in the folder `cwd` from here on (`restoreFolder`); already persisted. */
   onFolder?(sessionId: SessionId, cwd: string): void;
+  /** The session goes on with another account of its agent (`changeAccount`); already persisted. */
+  onAccount?(sessionId: SessionId, account: string | null): void;
 }
 
 export interface AgentSnapshot {
@@ -461,6 +464,8 @@ export interface AgentSnapshot {
    * surface holds what the person sends. Absent when not.
    */
   readonly rewinding?: true;
+  /** The session is on its way to another account (ADR 0056). `prompt` waits for it. Absent when not. */
+  readonly changingAccount?: true;
   /**
    * A message can go into the turn that runs now (ADR 0037). Optional for an older host's snapshot,
    * where "Send now" stays a cancel.
@@ -707,6 +712,17 @@ export interface AgentSessionOptions {
   /** Persist where a session runs and what its agent has to hear about it (`withFolder`). */
   readonly saveFolder?: (sessionId: SessionId, cwd: string, news: FolderNews | null) => void;
   /**
+   * Take the agent's own files of a session to another of its accounts (ADR 0056), `null` for the agent's own
+   * login. Called while no agent runs. Throws, with nothing changed, when it cannot. Absent: no session changes
+   * its account here.
+   */
+  readonly toAccount?: (
+    session: { readonly id: SessionId; readonly cwd: string; readonly agent: AgentRef },
+    account: string | null,
+  ) => AccountMove;
+  /** Persist which account holds a session (`withAccount`). */
+  readonly saveAccount?: (sessionId: SessionId, account: string | null) => void;
+  /**
    * The environment lotsman runs in, which the agent inherits: a context limit exported in the shell is
    * in effect too, so the indicator measures against it. Absent: none.
    */
@@ -835,12 +851,16 @@ export class AgentSession {
   readonly #folderGone: (path: string) => boolean;
   readonly #makeFolder: ((path: string) => void) | undefined;
   readonly #saveFolder: NonNullable<AgentSessionOptions['saveFolder']>;
+  readonly #toAccount: AgentSessionOptions['toAccount'];
+  readonly #saveAccount: NonNullable<AgentSessionOptions['saveAccount']>;
   /** The open session's folder was not there when it was last looked for. */
   #folderMissing = false;
   /** What a session's agent still has to hear about its folder; newer than a record read before it. */
   readonly #folderNews = new Map<SessionId, FolderNews | null>();
-  /** The session is being loaded in another folder: a message waits for how that ends. */
-  #movingFolder: Promise<void> | null = null;
+  /** The session is being loaded in another folder or on another account: a message waits for how that ends. */
+  #movingSession: Promise<void> | null = null;
+  /** It goes to another account: its agent ends and starts anew, and nothing else may start one. */
+  #changingAccount = false;
   readonly #inheritedEnv: Readonly<Record<string, string | undefined>>;
   readonly #now: () => string;
   /** The running agent process; see `AgentSnapshot.agentProcess`. */
@@ -1164,6 +1184,8 @@ export class AgentSession {
     this.#folderGone = options.folderGone ?? (() => false);
     this.#makeFolder = options.makeFolder;
     this.#saveFolder = options.saveFolder ?? (() => {});
+    this.#toAccount = options.toAccount;
+    this.#saveAccount = options.saveAccount ?? (() => {});
     this.#inheritedEnv = options.inheritedEnv ?? {};
     this.#now = options.now ?? (() => new Date().toISOString());
     this.#open = options.open ?? ((openOptions) => openAgent(openOptions));
@@ -1227,6 +1249,7 @@ export class AgentSession {
           ? { cwd: this.#session.cwd, elsewhere: loadsElsewhere(this.#agentIdOf(this.#session)) }
           : null,
       ...(this.#rewinding ? { rewinding: true as const } : {}),
+      ...(this.#changingAccount ? { changingAccount: true as const } : {}),
     };
   }
 
@@ -1783,7 +1806,7 @@ export class AgentSession {
   ): Promise<boolean> {
     // Before the turn check, and by name: a login counts also while a turn runs or no agent does.
     if (options.loginOf !== undefined) this.#limitMemory.forget(options.loginOf);
-    if (this.#rewinding) return false;
+    if (this.#rewinding || this.#changingAccount) return false;
     if (this.#turn && !options.stop) return false;
     if (options.stop) await this.#stopAndRetire();
     // With `stop`, a message that waited may have begun its turn by now: that turn starts the agent.
@@ -1861,6 +1884,7 @@ export class AgentSession {
 
   /** `rewindPoints`, with the agent started and the session loaded first when needed. */
   async prepareRewind(): Promise<readonly RewindPoint[]> {
+    if (this.#movingSession) await this.#movingSession;
     if (this.#session && this.#agentSession !== this.#session.id && !this.#turn) {
       try {
         await this.#attach(this.#session);
@@ -1903,6 +1927,8 @@ export class AgentSession {
    */
   async rewind(cursorId: string): Promise<RewindResult> {
     if (this.#rewinding) throw new RewindRefusedError('busy', _('The chat is already being reset.'));
+    if (this.#changingAccount)
+      throw new RewindRefusedError('busy', _('The chat is on its way to another account.'));
     this.#rewinding = true;
     this.#emit();
     try {
@@ -2213,7 +2239,7 @@ export class AgentSession {
     again: readonly string[] = [],
     earlier: readonly string[] = [],
   ): Promise<void> {
-    if (this.#movingFolder) await this.#movingFolder;
+    if (this.#movingSession) await this.#movingSession;
     // Refused, not kept for later: it was written for the conversation that is going, and by the time the
     // rewind has ended another session may be open. The caller still has the text.
     if (this.#rewinding) throw new RewindInProgressError();
@@ -2712,7 +2738,7 @@ export class AgentSession {
    */
   async restoreFolder(to: string | null = null): Promise<void> {
     const session = this.#session;
-    if (!session || session.agentChild || this.#turn || this.#rewinding || this.#movingFolder)
+    if (!session || session.agentChild || this.#turn || this.#rewinding || this.#movingSession)
       throw new Error(_('Its folder cannot be changed now.'));
     if (!this.#lacksFolder(session)) {
       this.#haveFolder();
@@ -2755,13 +2781,98 @@ export class AgentSession {
         );
       },
     );
-    this.#movingFolder = moving.catch(() => undefined);
+    this.#movingSession = moving.catch(() => undefined);
     try {
       await moving;
     } finally {
-      this.#movingFolder = null;
+      this.#movingSession = null;
       this.#emit();
     }
+  }
+
+  /**
+   * Go on with another account of the session's agent, with the whole conversation (ADR 0056); `null` is the
+   * agent's own login. Sends nothing.
+   *
+   * **Nothing is interrupted**: refused while a turn, a script in the background or a question is open. The
+   * agent ends first, because it writes to the session's file until it has, and two agents never hold one
+   * session. The record changes only once the agent has loaded the session on the new account; until then
+   * every failure, a crash included, leaves it on the old one.
+   */
+  async changeAccount(account: string | null): Promise<void> {
+    const session = this.#session;
+    const move = this.#toAccount;
+    if (!session || session.agentChild || !move)
+      throw new Error(_('This chat cannot go on with another account.'));
+    if (
+      this.#turn ||
+      this.#rewinding ||
+      this.#movingSession ||
+      this.tasksRunning ||
+      this.permissionWaiting ||
+      this.confirmations.pending().length > 0
+    )
+      throw new Error(
+        _('The agent is still working or waits for your answer. Change the account when it has finished.'),
+      );
+    if (this.#folderGone(session.cwd)) throw new MissingFolderError(session.cwd);
+    const agent: AgentRef = session.agent ?? {
+      id: this.#command.id,
+      source: this.#source,
+      ...(this.#command.account === undefined ? {} : { account: this.#command.account }),
+    };
+    if ((agent.account ?? null) === account) return;
+    this.#changingAccount = true;
+    const moving = this.#changeAccountNow(session, agent, account, move);
+    this.#movingSession = moving.catch(() => undefined);
+    this.#emit();
+    try {
+      await moving;
+    } finally {
+      this.#movingSession = null;
+      this.#changingAccount = false;
+      this.#emit();
+      this.#emitUsage();
+    }
+  }
+
+  async #changeAccountNow(
+    session: BoundSession,
+    agent: AgentRef,
+    account: string | null,
+    move: NonNullable<AgentSessionOptions['toAccount']>,
+  ): Promise<void> {
+    await this.#retireAfterPrevious();
+    this.#setAttachment({ status: 'none' });
+    const files = move({ id: session.id, cwd: session.cwd, agent }, account);
+    const moved: BoundSession = { ...session, agent: onAccountRef(agent, account) };
+    try {
+      if (this.#session !== session) throw new Error(_('Another chat was opened meanwhile.'));
+      this.#session = moved;
+      await this.#attach(moved);
+      if (this.#session !== moved || this.#agentSession !== moved.id)
+        throw new Error(_('Another chat was opened meanwhile.'));
+      this.#saveAccount(session.id, account);
+    } catch (error) {
+      if (this.#session === moved) this.#session = session;
+      // The process first: it could still write to the copy that is taken away.
+      await this.#retireAfterPrevious();
+      this.#setAttachment({ status: 'none' });
+      files.undo();
+      throw new Error(
+        fmt(_('The chat could not be opened with {account}, so it stays where it was: {reason}'), {
+          account: files.label,
+          reason: describe(error),
+        }),
+        { cause: error },
+      );
+    }
+    files.settle();
+    // Said by the account the session has left.
+    this.#limitNotices.delete(session.id);
+    this.#forgiveStartFailure();
+    this.#events.onAccount?.(session.id, account);
+    this.#record(session.id, [accountEntry(this.#now(), session.id, account, files.label, files.note)]);
   }
 
   #newFolder(session: BoundSession, news: FolderNews): void {
@@ -3577,6 +3688,7 @@ export class AgentSession {
     if (parent === null || parent.id !== child.parent)
       throw new Error(`session ${child.parent} is not open here`);
     if (this.#rewinding) throw new RewindInProgressError();
+    if (this.#movingSession) await this.#movingSession;
     const session = this.#subagents.get(child.id) ?? this.#adoptSubagent(child);
     if (!session?.canWrite || this.#isSupervised(parent.id)) throw new Error(subagentReadOnly());
     if (session.mine !== null) throw new Error('a message to it is being answered; wait or stop it');

@@ -44,6 +44,7 @@ import Gtk from '@girs/gtk-4.0';
 
 import {
   agentRefOf,
+  withAccount,
   isAgentChild,
   type AgentRef,
   type AgentSource,
@@ -118,7 +119,13 @@ import {
   micView,
   sendNow,
   sendNowMissSentence,
+  accountConsequence,
+  accountToGoOnWith,
+  continueAfterLimit,
   continueAfterMemory,
+  goOnWithLabel,
+  saidNothing,
+  type AccountChoice,
   sendAgainHint,
   sendAgainLabel,
   steerWaitLine,
@@ -359,6 +366,15 @@ export interface LotsmanChatOptions {
   readonly saveFolder?: AgentSessionOptions['saveFolder'];
   /** The session runs in another folder from here on. */
   readonly onFolder?: (sessionId: string, cwd: string) => void;
+  /** Take a session's files to another account of its agent, and keep which one has it (ADR 0056). */
+  readonly toAccount?: AgentSessionOptions['toAccount'];
+  readonly saveAccount?: AgentSessionOptions['saveAccount'];
+  /** The accounts a session's agent has, its own included; empty when there is nothing to choose. */
+  readonly accountsFor?: (agent: AgentRef, model: string | null) => readonly AccountChoice[];
+  /** The session goes on with another account. */
+  readonly onAccount?: (sessionId: string, account: string | null) => void;
+  /** The person moved it here, from an account whose allowance is used up. */
+  readonly onLeftLimit?: (from: AgentRef, account: string | null) => void;
   /**
    * The person gave the session its folder back and has nothing written that waits. The host may go on with
    * it by itself; `false` when it has nothing to go on with.
@@ -672,6 +688,8 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _limitNotice: Gtk.Box;
   declare readonly _limitHeading: Gtk.Label;
   declare readonly _limitBody: Gtk.Label;
+  declare readonly _limitAccountNote: Gtk.Label;
+  declare readonly _limitAccount: Gtk.Button;
   declare readonly _limitChooseModel: Gtk.Button;
   /** The chat's folder is gone. Shown by `#renderMissingFolder` only. */
   declare readonly _folderNotice: Gtk.Box;
@@ -948,6 +966,9 @@ export class LotsmanChat extends Adw.Bin {
   readonly #publish: LotsmanChatOptions['publishQuestion'];
   readonly #hostConversation: LotsmanChatOptions['onConversation'];
   readonly #onFolderBack: LotsmanChatOptions['onFolderBack'];
+  readonly #accountsFor: LotsmanChatOptions['accountsFor'];
+  readonly #onAccountChanged: LotsmanChatOptions['onAccount'];
+  readonly #onLeftLimit: LotsmanChatOptions['onLeftLimit'];
   /** Its folder is being made or changed right now. */
   #restoringFolder = false;
   /** Why the last tap about the folder did not work. */
@@ -1007,6 +1028,9 @@ export class LotsmanChat extends Adw.Bin {
     this.#publishAsk = options.publishAsk;
     this.#hostConversation = options.onConversation;
     this.#onFolderBack = options.onFolderBack;
+    this.#accountsFor = options.accountsFor;
+    this.#onAccountChanged = options.onAccount;
+    this.#onLeftLimit = options.onLeftLimit;
     this.#hostNotice = options.onNotice;
     this.#hostActivity = options.onActivity;
     this.#onWriteToSubagent = options.onWriteToSubagent;
@@ -1056,6 +1080,8 @@ export class LotsmanChat extends Adw.Bin {
         void this.#agent.setConfigSwitch(controlId, on);
       },
       onMcpToggle: (name, on) => this.#agent.setMcpServer(name, on),
+      onAccount: ({ account }) => void this.#accountChosen(account, false),
+      accounts: () => this.#accounts(),
       // The card lists the sheet's rows, so it is redrawn whenever they are.
       onSettings: () => this.#renderCard(),
     });
@@ -1081,6 +1107,8 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.saveWanted ? { saveWanted: options.saveWanted } : {}),
       ...(options.saveReported ? { saveReported: options.saveReported } : {}),
       ...(options.saveFolder ? { saveFolder: options.saveFolder } : {}),
+      ...(options.toAccount ? { toAccount: options.toAccount } : {}),
+      ...(options.saveAccount ? { saveAccount: options.saveAccount } : {}),
       ...(options.saveMcp ? { saveMcp: options.saveMcp } : {}),
       ...(options.agentSource ? { source: options.agentSource } : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
@@ -1113,6 +1141,7 @@ export class LotsmanChat extends Adw.Bin {
         onNotice: (message) => this.#onNotice(message),
         onRewound: (sessionId, result) => this.#onRewound(sessionId, result),
         onFolder: (sessionId, cwd) => options.onFolder?.(sessionId, cwd),
+        onAccount: (sessionId, account) => this.#onAccount(sessionId, account),
         // Kept so a host's close path can end a process that exists while the handshake is still
         // running and no turn has been awaited. `shutdown()` already ends it; this is the same
         // closer, held so that path is not the only thing that knows a process exists.
@@ -1417,6 +1446,10 @@ export class LotsmanChat extends Adw.Bin {
     });
     this.#renderFreeModelNotice();
     this._limitChooseModel.connect('clicked', () => void this.#chooseModel());
+    this._limitAccount.connect('clicked', () => {
+      const offer = accountToGoOnWith(this.#accounts());
+      if (offer) void this.#accountChosen(offer.account, true);
+    });
     this._steerStop.connect('clicked', () => this.#stopAndSend());
     this._writeToParent.connect('clicked', () => this.#onWriteToParent?.(this.openSessionId!));
     this._adapterRestart.connect('clicked', () => {
@@ -1496,6 +1529,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#isSubagent = isAgentChild(record);
     this.#onSnapshot(this.#agent.snapshot);
     this.#config.setReadOnly(this.#isSubagent);
+    this.#config.refresh();
     // `bind` stopped a turn that belongs to another chat; its question, if any, is already settled.
     this.#permissions.close();
     this.#asks.close('the chat moved to another session');
@@ -1529,6 +1563,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#failures.close();
     this.#readAloud?.stop();
     this.#openRecord = null;
+    this.#config.refresh();
     this.#freeModelDismissed = null;
     // The agent stops a running turn itself (`startConversation`), settling any open question
     // `cancelled`; the dialog widget goes down after it, like Stop's.
@@ -2084,8 +2119,13 @@ export class LotsmanChat extends Adw.Bin {
   /** After a stop for memory: the agent keeps its session, so it is told to go on, not asked again. */
   #goOn(): void {
     if (this.#unavailable !== undefined || this.turnRunning) return;
+    this.#submitOwn(continueAfterMemory());
+  }
+
+  /** A message of Lotsman's own words in the person's name, after they pressed for it. */
+  #submitOwn(text: string): void {
     this.#transcript.followEnd();
-    this.#queue.submit(continueAfterMemory(), this.#agent.snapshot.state);
+    this.#queue.submit(text, this.#agent.snapshot.state);
   }
 
   /**
@@ -2169,7 +2209,11 @@ export class LotsmanChat extends Adw.Bin {
     // (`open`); back from a question, only the count starts again.
     if (snapshot.state === 'thinking' && this.#noteState === 'waiting-for-you') this.#silence.resumed();
     this.#noteState = snapshot.state;
-    this.#noteBase = snapshot.rewinding ? _('Resetting the chat…') : composerView(input).turnNote;
+    this.#noteBase = snapshot.rewinding
+      ? _('Resetting the chat…')
+      : snapshot.changingAccount
+        ? _('Taking the chat to the other account…')
+        : composerView(input).turnNote;
     this.#renderTurnNote();
     this.#transcript.setStreaming(turnRunning(snapshot.state));
     if (snapshot.attachment.status === 'gone') {
@@ -2278,6 +2322,16 @@ export class LotsmanChat extends Adw.Bin {
     if (!due || notice === null) return;
     this._limitHeading.label = notice.heading;
     this._limitBody.label = notice.body;
+    const offer = notice.usage ? accountToGoOnWith(this.#accounts()) : null;
+    this._limitAccount.visible = this._limitAccountNote.visible = offer !== null;
+    if (offer !== null) {
+      this._limitAccount.label = goOnWithLabel(offer);
+      this._limitAccount.sensitive = !this.#agent.snapshot.changingAccount && !this.turnRunning;
+      this._limitAccountNote.label =
+        offer.allowance === 'unknown'
+          ? `${accountConsequence()} ${_('How much it has left is not known.')}`
+          : accountConsequence();
+    }
     // Without a running agent there is no model list yet: the button loads the session first.
     this._limitChooseModel.visible = this.#config.hasModelControl() || !this.#agent.agentRunning;
     if (notice.until !== null) {
@@ -2289,6 +2343,76 @@ export class LotsmanChat extends Adw.Bin {
         return GLib.SOURCE_REMOVE;
       });
     }
+  }
+
+  /** The accounts the open session can be on, as they stand now; empty when there is nothing to choose. */
+  #accounts(): readonly AccountChoice[] {
+    const record = this.#openRecord;
+    if (record === null || this.#unavailable !== undefined || this.#isSubagent) return [];
+    return this.#accountsFor?.(agentRefOf(record), this.#rowModel) ?? [];
+  }
+
+  /**
+   * Go on with another account of the session's agent (ADR 0056). **Only for a person's choice.** Sends
+   * nothing. Whether it is there now; a failure is said in a dialog, and the chat is where it was.
+   */
+  async changeAccount(account: string | null): Promise<boolean> {
+    const session = this.openSessionId;
+    if (session === null) return false;
+    try {
+      await this.moveToAccount(account);
+      return true;
+    } catch (error) {
+      const body = error instanceof Error ? error.message : String(error);
+      if (this.openSessionId !== session || !this.get_mapped()) {
+        this.#onNotice(`could not change the account: ${body}`);
+        return false;
+      }
+      const dialog = new Adw.AlertDialog({ heading: _('The account was not changed'), body });
+      dialog.add_response('close', _('Close'));
+      dialog.present(this);
+      return false;
+    }
+  }
+
+  /** The move alone, for a host: throws why the chat stayed where it was. */
+  moveToAccount(account: string | null): Promise<void> {
+    return this.#agent.changeAccount(account);
+  }
+
+  /** The person's press, in the menu or the banner. */
+  async #accountChosen(account: string | null, goOn: boolean): Promise<void> {
+    const from = this.#openRecord;
+    const limit = this.#limitNow;
+    const moved = await (goOn ? this.goOnWithAccount(account) : this.changeAccount(account));
+    if (moved && from !== null && limit?.usage) this.#onLeftLimit?.(agentRefOf(from), account);
+  }
+
+  /** `changeAccount`, and then on with what the used-up limit stopped. */
+  async goOnWithAccount(account: string | null): Promise<boolean> {
+    const session = this.openSessionId;
+    if (!(await this.changeAccount(account))) return false;
+    if (this.openSessionId === session && !this.turnRunning && this.#unavailable === undefined)
+      this.#goOnAfterLimit();
+    return true;
+  }
+
+  #goOnAfterLimit(): void {
+    // A message that waited goes out by itself now.
+    if (this.#queue.next !== null) return;
+    if (this.#lastPrompt !== null && saidNothing(this.#transcript.items)) this.#sendAgain();
+    else this.#submitOwn(continueAfterLimit());
+  }
+
+  /** The controller says it moved, from here or from another viewer. */
+  #onAccount(sessionId: string, account: string | null): void {
+    if (this.#openRecord?.id === sessionId) {
+      this.#openRecord = withAccount(this.#openRecord, account);
+      this.#recordedNotice = null;
+      this.#config.refresh();
+      this.#renderLimitNotice();
+    }
+    this.#onAccountChanged?.(sessionId, account);
   }
 
   /** The banner this conversation is due: the controller's, or the one its record ends in. */
@@ -2452,7 +2576,10 @@ export class LotsmanChat extends Adw.Bin {
    */
   #onConversation(record: SessionRecord, current: boolean): void {
     // Before the host is told, so a host that reads `openSessionId` for its list sees this session.
-    if (current) this.#openRecord = record;
+    if (current) {
+      this.#openRecord = record;
+      this.#config.refresh();
+    }
     this.#hostConversation?.(record, current);
     if (!current) return;
     // Nothing of a session Lotsman filled in is what the person wants next time.
@@ -3585,6 +3712,8 @@ GObject.registerClass(
       'limitNotice',
       'limitHeading',
       'limitBody',
+      'limitAccountNote',
+      'limitAccount',
       'limitChooseModel',
       'limitDismiss',
       'folderNotice',

@@ -52,6 +52,7 @@ export const CHAT_BACKEND_GETTERS = [
 export const CHAT_BACKEND_METHODS = [
   'appendHostEntry',
   'bind',
+  'changeAccount',
   'chooseNewChatAgent',
   'chooseNewChatFolder',
   'chooseNewChatMode',

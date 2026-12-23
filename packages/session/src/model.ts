@@ -185,6 +185,8 @@ export interface EntryNotice {
   effort?: string;
   /** What it was, when the session came back like that from a new start of its agent. */
   before?: string;
+  /** The session went to this account of its agent (ADR 0056); `default` is the agent's own login. */
+  account?: string;
 }
 
 /**
@@ -541,6 +543,12 @@ export function withReported(record: SessionRecord, reported: WantedSettings): S
   const { reported: _previous, ...rest } = record;
   const clean = cleanWanted(reported);
   return clean === null ? rest : { ...rest, reported: clean };
+}
+
+/** The session goes on with `account` of its agent, `null` for the agent's own login. `updatedAt` stays. */
+export function withAccount(record: SessionRecord, account: string | null): SessionRecord {
+  const { agentAccount: _previous, ...rest } = record;
+  return account === null ? rest : { ...rest, agentAccount: account };
 }
 
 /** `value` as `FolderNews`, `null` for anything else. */
