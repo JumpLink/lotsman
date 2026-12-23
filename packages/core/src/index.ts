@@ -899,13 +899,17 @@ export {
   mergeCallFacts,
   isTaskOver,
   stopRunning,
+  taskCaption,
+  taskElapsed,
   taskIcon,
+  markStopping,
   taskStateLabel,
   type AgentTask,
   type AgentTaskKind,
   type AgentTaskState,
   type CallFacts,
   type AgentTasksView,
+  type TaskOwner,
 } from './agent-tasks.ts';
 export type { HostRecord, McpCall, ToolCallRecord } from '@lotsman/session';
 export {
@@ -1612,3 +1616,5 @@ export {
   isCompactCommand,
   OPENCODE_COMPACTION_KEY,
 } from './compaction.ts';
+
+export { endedNotes, taskNoteLine, taskNoteRecord, wokeNote } from './task-note.ts';

@@ -69,9 +69,12 @@ export interface AsyncTaskSpawned {
   readonly sessionUpdate: 'async_task_spawned';
   readonly asyncTaskId: string;
   readonly name: string;
-  /** The adapter's own word for the kind of work (`bash`, `workflow`, `turn`, …), shown as sent. */
+  /** The adapter's own word for the kind of work (`shell`, `monitor`, `workflow`, `turn`, …). */
   readonly taskType: string | null;
+  /** `null` too for a turn whose cause the adapter does not know (`NO_CAUSE`). */
   readonly description: string | null;
+  /** The agent takes `ASYNC_TASK_STOP_METHOD` for it. A watcher says `false` (measured, 0.119.2). */
+  readonly canStop: boolean;
   readonly toolCallId: string | null;
 }
 
@@ -99,6 +102,25 @@ export interface AsyncTaskNotification {
   readonly update: AsyncTaskUpdate;
 }
 
+/** Ends one async task. Only for an agent that announced it, with `canStop: true`. */
+export const ASYNC_TASK_STOP_METHOD = '_session/async_task/stop';
+
+export interface AsyncTaskStopRequest {
+  readonly sessionId: SessionId;
+  readonly asyncTaskId: string;
+}
+
+/** Whether the agent took the stop. The task's own `async_task_state_update` says that it ended. */
+export function asyncTaskStopped(answer: unknown): boolean {
+  return typeof answer === 'object' && answer !== null && (answer as { stopped?: unknown }).stopped === true;
+}
+
+/**
+ * What `claude-agent-acp` describes a self-started turn with when it knows no cause: a filler, where
+ * every other description is the cause. Should it change, the new filler is shown as sent.
+ */
+const NO_CAUSE = 'Claude Code started a turn without a prompt.';
+
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null;
 }
@@ -124,7 +146,8 @@ export function narrowAsyncTaskNotification(params: unknown): AsyncTaskNotificat
           asyncTaskId,
           name: text(raw['name']) ?? text(raw['description']) ?? asyncTaskId,
           taskType: text(raw['taskType']),
-          description: text(raw['description']),
+          description: raw['description'] === NO_CAUSE ? null : text(raw['description']),
+          canStop: raw['canStop'] === true,
           toolCallId: text(raw['toolCallId']),
         },
       };

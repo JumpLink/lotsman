@@ -3194,7 +3194,7 @@ export default async () => {
       h.agent.pushUpdate(SESSION.id, spawned);
       await h.flush();
       expect(h.session.tasks.visible).toBe(true);
-      expect(h.taskViews.at(-1)?.summary).toBe('1 task running');
+      expect(h.taskViews.at(-1)?.summary).toBe('Script running: run the suite');
       h.agent.pushUpdate(SESSION.id, finished);
       await h.flush();
       expect(h.taskViews.at(-1)?.visible).toBe(false);

@@ -127,6 +127,8 @@ export interface TranscriptEntry {
    * the record says the turn was not restarted.
    */
   steered?: true;
+  /** What a `system` line about background work says, so a surface can word it in its own language. */
+  task?: TaskNote;
   /**
    * Small previews of the images a prompt carried, for `kind: 'user'`. The bytes that were sent are
    * not stored: a preview is a few kilobytes, the original megabytes.
@@ -177,6 +179,26 @@ export interface TurnFailure {
   /** For `memory`: the most memory the session used, in bytes. */
   bytes?: number;
 }
+
+/** A background task that ended, or a turn the agent started without a prompt. */
+export type TaskNote =
+  | {
+      readonly event: 'ended';
+      readonly kind: 'script' | 'watcher' | 'background';
+      readonly state: 'completed' | 'failed' | 'stopped';
+      /** The agent's own name for the work. */
+      readonly title: string;
+      /** ISO 8601. */
+      readonly from: string;
+      readonly to: string;
+    }
+  | {
+      readonly event: 'woke';
+      /** Why, in the agent's own words, when it said so. */
+      readonly reason?: string;
+      /** The watcher that reported; `''` when several run and the agent did not say which. */
+      readonly watcher?: string;
+    };
 
 /** A preview of an image a prompt carried: base64, at most a few hundred pixels on its long side. */
 export interface EntryImage {

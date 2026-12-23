@@ -74,6 +74,7 @@ import {
   type WriteTextFileRequest,
 } from './types.ts';
 
+import { ASYNC_TASK_STOP_METHOD, asyncTaskStopped, type AsyncTaskStopRequest } from './air.ts';
 import {
   offersSteering,
   STEER_META,
@@ -424,6 +425,11 @@ export class AcpClient {
       });
     }
     return steerOutcome(await this.#request(STEER_METHOD, { ...params, _meta: STEER_META }));
+  }
+
+  /** Ask the agent to end one async task it announced as stoppable (`air.ts`). False: it did not. */
+  async stopAsyncTask(params: AsyncTaskStopRequest): Promise<boolean> {
+    return asyncTaskStopped(await this.#request(ASYNC_TASK_STOP_METHOD, params));
   }
 
   /**

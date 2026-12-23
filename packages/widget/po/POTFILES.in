@@ -156,6 +156,7 @@ packages/core/src/steering.ts
 packages/core/src/take-over.ts
 packages/core/src/task/deps.ts
 packages/core/src/task/gate.ts
+packages/core/src/task-note.ts
 packages/core/src/task/precheck.ts
 packages/core/src/task/request.ts
 packages/core/src/task/run.ts

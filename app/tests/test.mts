@@ -192,6 +192,7 @@ import turnEndTest from './unit/core/turn-end.test.ts';
 import promptImagesTest from './unit/core/prompt-images.test.ts';
 import pasteGateTest from './unit/core/paste-gate.test.ts';
 import sendNowTest from './unit/core/send-now.test.ts';
+import taskNoteTest from './unit/core/task-note.test.ts';
 import steeringTest from './unit/core/steering.test.ts';
 import acpSteeringTest from './unit/acp/steering.test.ts';
 import sendQueueTest from './unit/core/send-queue.test.ts';
@@ -395,6 +396,7 @@ run({
   spokenMessagesTest,
   sendNowTest,
   steeringTest,
+  taskNoteTest,
   acpSteeringTest,
   micViewTest,
   voiceButtonTest,

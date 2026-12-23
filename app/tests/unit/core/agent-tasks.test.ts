@@ -28,6 +28,7 @@ function spawn(id: string, name = 'run the suite'): AsyncTaskUpdate {
     taskType: 'bash',
     description: name,
     toolCallId: null,
+    canStop: false,
   };
 }
 
@@ -57,7 +58,7 @@ export default async () => {
     await it('a spawn is a running background task', async () => {
       const tasks = fold([spawn('task_1')]);
       expect(tasks.length).toBe(1);
-      expect(tasks[0]?.kind).toBe('background');
+      expect(tasks[0]?.kind).toBe('script');
       expect(tasks[0]?.state).toBe('running');
       expect(tasks[0]?.title).toBe('run the suite');
       expect(tasks[0]?.startedAt).toBe(AT);
@@ -185,7 +186,7 @@ export default async () => {
       const tasks = fold([spawn('task_1')], foldToolCall([], delegation('in_progress'), now));
       const afterTurn = stopRunning(tasks, 'subagent', now);
       expect(afterTurn.find((task) => task.kind === 'subagent')?.state).toBe('stopped');
-      expect(afterTurn.find((task) => task.kind === 'background')?.state).toBe('running');
+      expect(afterTurn.find((task) => task.kind === 'script')?.state).toBe('running');
       expect(agentTasksView(stopRunning(afterTurn, null, now)).visible).toBe(false);
     });
   });
@@ -296,15 +297,15 @@ export default async () => {
       const view = agentTasksView(fold([spawn('a'), spawn('b')]));
       expect(view.visible).toBe(true);
       expect(view.summary).toBe('2 tasks running');
-      expect(agentTasksView(fold([spawn('a')])).summary).toBe('1 task running');
+      expect(agentTasksView(fold([spawn('a')])).summary).toBe('Script running: run the suite');
     });
 
     // A spinner for a task that runs for hours redrew the window at 60 frames a second (idle-load probe).
     await it('draws every state with a still icon, a pause apart', async () => {
       const [running] = fold([spawn('a')]);
-      expect(taskIcon(running!)).toBe('system-run-symbolic');
+      expect(taskIcon(running!)).toBe('utilities-terminal-symbolic');
       expect(taskIcon({ ...running!, state: 'paused' })).toBe('media-playback-pause-symbolic');
-      expect(taskIcon({ ...running!, state: 'completed' })).toBe('system-run-symbolic');
+      expect(taskIcon({ ...running!, state: 'completed' })).toBe('utilities-terminal-symbolic');
     });
   });
 };

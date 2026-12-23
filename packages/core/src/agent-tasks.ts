@@ -23,10 +23,29 @@ import type { SessionUpdate } from '@lotsman/acp/types';
 
 import { _, _n, fmt } from './i18n.ts';
 
-export type AgentTaskKind = 'background' | 'subagent';
+/**
+ * `script`: a command in the background. `watcher`: a command whose output wakes the agent. `turn`: the
+ * agent works without a prompt. `background`: any other work it announced (a workflow, a new type).
+ */
+export type AgentTaskKind = 'background' | 'script' | 'watcher' | 'turn' | 'subagent';
+
+/** The adapter's task types this version has words for; anything else is `background`. */
+const KIND_OF_TYPE: Readonly<Record<string, AgentTaskKind>> = {
+  shell: 'script',
+  bash: 'script',
+  local_bash: 'script',
+  monitor: 'watcher',
+  turn: 'turn',
+};
 
 /** `paused` is still under way; `completed`, `failed` and `stopped` are over. */
 export type AgentTaskState = 'running' | 'paused' | 'completed' | 'failed' | 'stopped';
+
+export interface TaskOwner {
+  readonly sessionId: string;
+  readonly taskId: string;
+  readonly name: string;
+}
 
 export interface AgentTask {
   /** Unique within one session's list: the agent's task id, or `tool:` + the tool call id. */
@@ -41,8 +60,14 @@ export interface AgentTask {
   readonly startedAt: string;
   /** ISO time it ended, `null` while it runs. */
   readonly endedAt: string | null;
+  /** The agent takes a stop for this one task. */
+  readonly canStop?: true;
+  /** A stop was asked for and the end has not arrived. */
+  readonly stopping?: true;
   /** The child session a subagent runs in, when the agent announced one. */
   readonly childSessionId?: string;
+  /** Whose work it is when a subagent started it: the ids the agent knows it by, and the subagent's name. */
+  readonly owner?: TaskOwner;
   /** The delegation's prompt, which joins a subagent's tool call and its child session into one row. */
   readonly prompt?: string;
 }
@@ -98,6 +123,40 @@ function ended(task: AgentTask, state: AgentTaskState, now: () => string): Agent
 }
 
 /**
+ * A subagent's own script or watcher, in the words of its parent's list (ADR 0016): two sessions may use
+ * one task id, so it gets the child's in front.
+ */
+export function ofChild(
+  update: AsyncTaskUpdate,
+  sessionId: string,
+  name: string,
+): [AsyncTaskUpdate, TaskOwner] {
+  const taskId = update.asyncTaskId;
+  return [
+    { ...update, asyncTaskId: `${sessionId}/${taskId}` },
+    { sessionId, taskId, name },
+  ];
+}
+
+/** `child`'s tasks, heard before its parent was known, moved into the parent's list. */
+export function adoptTasks(
+  parent: readonly AgentTask[],
+  child: readonly AgentTask[],
+  sessionId: string,
+  name: string,
+): readonly AgentTask[] {
+  if (child.length === 0) return parent;
+  return bounded([
+    ...parent,
+    ...child.map((task) => ({
+      ...task,
+      id: `${sessionId}/${task.id}`,
+      owner: { sessionId, taskId: task.id, name },
+    })),
+  ]);
+}
+
+/**
  * One async-task update folded into the list. A spawn or a state for a task the list never saw is taken
  * as its start; a progress beat for one is ignored. A task that is over stays over.
  */
@@ -105,6 +164,7 @@ export function foldAsyncTask(
   tasks: readonly AgentTask[],
   update: AsyncTaskUpdate,
   now: () => string,
+  owner?: TaskOwner,
 ): readonly AgentTask[] {
   const id = update.asyncTaskId;
   const known = tasks.find((task) => task.id === id);
@@ -117,12 +177,14 @@ export function foldAsyncTask(
         ...tasks,
         {
           id,
-          kind: 'background',
+          kind: (update.taskType !== null && KIND_OF_TYPE[update.taskType]) || 'background',
           title: update.name,
           lastStep,
           state: 'running',
           startedAt: now(),
           endedAt: null,
+          ...(update.canStop ? { canStop: true as const } : {}),
+          ...(owner ? { owner } : {}),
         },
       ]);
     }
@@ -138,11 +200,12 @@ export function foldAsyncTask(
         const task: AgentTask = {
           id,
           kind: 'background',
-          title: id,
+          title: owner?.taskId ?? id,
           lastStep: update.summary,
           state: 'running',
           startedAt: now(),
           endedAt: null,
+          ...(owner ? { owner } : {}),
         };
         return bounded([...tasks, ended(task, update.state, now)]);
       }
@@ -329,6 +392,17 @@ export function endTurn(tasks: readonly AgentTask[], now: () => string): readonl
   );
 }
 
+/** A stop for `id` was asked for (`stopping`), or refused. */
+export function markStopping(
+  tasks: readonly AgentTask[],
+  id: string,
+  stopping: boolean,
+): readonly AgentTask[] {
+  const known = tasks.find((task) => task.id === id);
+  if (!known || isTaskOver(known.state) || (known.stopping === true) === stopping) return tasks;
+  return replace(tasks, id, ({ stopping: _was, ...task }) => (stopping ? { ...task, stopping: true } : task));
+}
+
 /** Whether anything in the list still runs. */
 export function hasRunningTask(tasks: readonly AgentTask[]): boolean {
   return tasks.some((task) => !isTaskOver(task.state));
@@ -359,7 +433,7 @@ export interface AgentTasksView {
   readonly running: readonly AgentTask[];
   /** Show the strip: something runs. A list of finished tasks alone is history, not a strip. */
   readonly visible: boolean;
-  /** "2 tasks running", or `''` when nothing runs. */
+  /** What the one task is, "2 tasks running" for several, `''` when nothing runs. */
   readonly summary: string;
 }
 
@@ -373,7 +447,10 @@ export function agentTasksView(tasks: readonly AgentTask[]): AgentTasksView {
     running,
     visible: true,
     // Counted are the tasks that run; a paused one is listed, not counted as running.
-    summary: fmt(_n('{count} task running', '{count} tasks running', active), { count: active }),
+    summary:
+      running.length === 1
+        ? fmt(_('{state}: {title}'), { state: taskStateLabel(running[0]!), title: running[0]!.title })
+        : fmt(_n('{count} task running', '{count} tasks running', active), { count: active }),
   };
 }
 
@@ -387,14 +464,49 @@ export function agentTasksView(tasks: readonly AgentTask[]): AgentTasksView {
  * "running"; motion was the one signal that cost anything.
  */
 export function taskIcon(task: AgentTask): string {
-  return task.state === 'paused' ? 'media-playback-pause-symbolic' : 'system-run-symbolic';
+  if (task.state === 'paused') return 'media-playback-pause-symbolic';
+  if (task.kind === 'watcher') return 'view-reveal-symbolic';
+  return task.kind === 'script' ? 'utilities-terminal-symbolic' : 'system-run-symbolic';
+}
+
+/** How long a task has run, coarse: a surface may draw it anew once a minute, and nothing moves between. */
+export function taskElapsed(from: string, to: string | number, t: (msgid: string) => string = _): string {
+  const minutes = Math.floor(((typeof to === 'number' ? to : Date.parse(to)) - Date.parse(from)) / 60_000);
+  // A device's clock may run behind the host's; a task never ran for less than nothing.
+  if (!(minutes >= 1)) return elapsedUnder(t);
+  const hours = Math.floor(minutes / 60);
+  return hours === 0 ? elapsedMinutes(t, minutes) : elapsedHours(t, hours, minutes % 60);
+}
+
+const elapsedUnder = (_: (msgid: string) => string): string => _('< 1 min');
+const elapsedMinutes = (_: (msgid: string) => string, m: number): string => fmt(_('{m} min'), { m });
+const elapsedHours = (_: (msgid: string) => string, h: number, m: number): string =>
+  fmt(_('{h} h {m} min'), { h, m });
+
+/** A row's second line: what it is doing, for how long, and the last thing the agent said about it. */
+export function taskCaption(task: AgentTask, now: number): string {
+  return [taskStateLabel(task), taskElapsed(task.startedAt, now), task.owner?.name, task.lastStep]
+    .filter((part) => part !== null && part !== undefined && part !== '')
+    .join(' · ');
 }
 
 /** The words for one task's state, for a row's caption and its accessible label. */
 export function taskStateLabel(task: AgentTask): string {
   switch (task.state) {
     case 'running':
-      return task.kind === 'subagent' ? _('Subagent running') : _('Running in the background');
+      if (task.stopping) return _('Stopping');
+      switch (task.kind) {
+        case 'subagent':
+          return _('Subagent running');
+        case 'watcher':
+          return _('Watching');
+        case 'script':
+          return _('Script running');
+        case 'turn':
+          return _('The agent continues by itself');
+        default:
+          return _('Running in the background');
+      }
     case 'paused':
       return _('Paused');
     case 'completed':

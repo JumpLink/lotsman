@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from '@gjsify/unit';
 
+import { endAgentConfirmation } from '../../../src/core/end-agent.ts';
 import { remoteRowActionsOf, rowActionsOf, swipeSidesOf } from '../../../src/frontends/gui/row-actions.ts';
 
 const all = { rename: true, reset: false, subSession: false, moveTo: false, handOver: true, subscribe: true };
@@ -40,6 +41,23 @@ export default async function run(): Promise<void> {
       expect(rowActionsOf(withSub, false, null).join()).toBe('rename,reset,sub-session');
       expect(rowActionsOf(withSub, true, 'main').join()).toBe('rename,reset,sub-session');
       expect(swipeSidesOf(rowActionsOf(withSub, true, 'main')).start).toBe(null);
+    });
+
+    await it('offers to end an agent last, on the main row too, and never by a swipe', async () => {
+      const withEnd = { ...all, endAgent: true };
+      expect(rowActionsOf(withEnd, true, null).join()).toBe('rename,hand-over,subscribe,end-agent');
+      expect(rowActionsOf(withEnd, true, 'main').join()).toBe('rename,end-agent');
+      const sides = swipeSidesOf(rowActionsOf(withEnd, true, null));
+      expect(`${sides.start} ${sides.end}`).toBe('hand-over rename');
+    });
+
+    await it('names what ending an agent stops, three at most', async () => {
+      const { body, confirm } = endAgentConfirmation(['a', 'b', 'c', 'd']);
+      expect(body).toBe(
+        'This stops what it runs in the background: “a”, “b”, “c”, and more. The conversation stays. ' +
+          'Your next message starts the agent again.',
+      );
+      expect(confirm).toBe('End Agent');
     });
 
     await it('offers to move a session after the sub-session, on the main row too, and never by a swipe', async () => {
