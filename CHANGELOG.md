@@ -54,6 +54,11 @@ and also records changes that are not a release of their own.
   the same place. The sidebar marks a chat whose agent only background work keeps running, and its menu can
   end that agent ([ADR 0016](docs/adr/0016-agent-tasks-and-air-extensions.md)).
 
+- **Reset a chat to an earlier message.** A right click, a long press or the menu key on a message opens a
+  menu with *Reset to here*: the message and everything after it go, its text comes back into the entry, and
+  the chat goes on from there. It asks first and says how many messages go, which sessions keep running and
+  that changed files stay changed. Messages you had waiting are kept and marked *Not sent*. Where the agent
+  cannot go back, the entry is there with the reason ([ADR 0044](docs/adr/0044-rewind-the-transcript.md)).
 - **A memory limit per session.** Each agent runs with everything it starts in a systemd scope of its own,
   and all of them in one slice, so a runaway build or test run ends its own session and not the computer.
   The limits follow the device: 15.7 GB per session and 50.1 GB for all on a 62.7 GB desktop, 3 GB and 6 GB on
@@ -66,8 +71,8 @@ and also records changes that are not a release of their own.
   agent made by itself. A running turn and background work of that session are stopped; other sessions keep
   running. The send queue can hold the person's waiting messages back over a rewind, to be sent or dropped
   one by one, and still deliver what other sessions sent. Measured with `claude-agent-acp` 0.117.1 and 0.119.2. The dropped lines are kept in
-  `<id>.rewound.jsonl` until the session is deleted. No menu in the chat yet; the hidden
-  `lotsman rewind <id>` drives it ([ADR 0044](docs/adr/0044-rewind-the-transcript.md)).
+  `<id>.rewound.jsonl` until the session is deleted. The hidden
+  `lotsman rewind <id>` drives it without a window ([ADR 0044](docs/adr/0044-rewind-the-transcript.md)).
 - **"Send now" joins the running turn.** Claude, opencode and pi take a message without being stopped, so
   the work of the turn is kept. The chat marks it *Added to the running turn*. While a script still runs,
   a line says that the agent reads the message afterwards and offers *Stop and send*. If the turn
@@ -118,6 +123,15 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **The model and effort you pick in a chat stay.** Lotsman ends the agent of a hidden, idle chat, and the
+  next one started on the agent's own defaults, so *High* was *Medium* again after a while, after a restart
+  and after an adapter update. The pick now belongs to the session and is set again before your next message
+  goes out. An opened chat shows both settings before its agent runs, and a pick made then goes out with the
+  next message. Two quick picks are sent one after the other instead of the second being lost, and a value
+  the agent no longer offers is named. Picking the agent's *Default* forgets yours. The agent's own mode is
+  never kept ([ADR 0049](docs/adr/0049-the-model-and-effort-of-a-session.md)).
+- **Unusable fields in a session's record file are dropped on read again.** Since every session has its own
+  file, a hand-edited name or mark was checked but still handed on.
 - **The session list no longer loses its left edge.** A nested sub-session or one that waits for you asked for
   more width than the sidebar, or a phone, has. Such rows now shorten their text instead.
 - **No lines are lost when two Lotsman processes save at once.** On GJS a lock released at the wrong moment

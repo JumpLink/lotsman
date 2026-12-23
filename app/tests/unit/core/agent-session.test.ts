@@ -2622,18 +2622,21 @@ export default async () => {
       expect(h.agent.calls('session/set_config_option').length).toBe(0);
     });
 
-    await it('refuses a second set while one is in flight — no queue, and no race', async () => {
-      const h = harness();
+    await it('a second pick while one is in flight waits for it — never two at once, never dropped', async () => {
+      const h = harness({ holdConfigAnswer: true });
       await h.session.prompt('hello');
-      // Two calls, one awaited pair. `setConfigOption` marks itself busy synchronously before its first
-      // await, so the second call is refused deterministically — no sleep, no flake.
       const first = h.session.setConfigOption('model', 'github-copilot/gpt-5.5-codex');
       const second = h.session.setConfigOption('effort', 'high');
+      await h.waitUntil(() => h.agent.configSets.length === 1);
+      expect(h.session.configRow.busy).toBe(true);
+      h.agent.releaseConfigAnswer();
+      await h.waitUntil(() => h.agent.configSets.length === 2);
+      h.agent.releaseConfigAnswer();
       await Promise.all([first, second]);
-      // The rule is "not two in flight", and which one wins is not asserted: a person cannot get here
-      // twice, because the row is insensitive while a set is in flight, so a test naming the winner
-      // would only pin the order of two async calls.
-      expect(h.agent.calls('session/set_config_option').length).toBe(1);
+      expect(h.agent.configSets).toStrictEqual([
+        { configId: 'model', value: 'github-copilot/gpt-5.5-codex' },
+        { configId: 'effort', value: 'high' },
+      ]);
       expect(h.session.configRow.busy).toBe(false);
     });
 

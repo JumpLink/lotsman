@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from '@gjsify/unit';
 
 import type { SessionConfigOption } from '@lotsman/acp/types';
-import { choicesToApply, sanitizeCachedOptions, withChoices } from '@lotsman/core';
+import { sanitizeCachedOptions, withChoices } from '@lotsman/core';
 
 import { fileConfigCache } from '../../../src/core/config-cache.ts';
 
@@ -51,16 +51,6 @@ export default async () => {
         ]),
       );
       expect(stale.map((option) => option.currentValue)).toStrictEqual(['a', false]);
-    });
-
-    await it('sends only picks the agent offers and that differ from its current value', async () => {
-      const picks = new Map<string, string | boolean>([
-        ['model', 'b'],
-        ['fast', false],
-        ['gone', 'x'],
-      ]);
-      expect(choicesToApply(options, picks)).toStrictEqual([{ id: 'model', value: 'b' }]);
-      expect(choicesToApply(options, new Map([['model', 'zzz']]))).toStrictEqual([]);
     });
   });
 

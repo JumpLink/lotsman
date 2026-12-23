@@ -217,6 +217,16 @@ export interface EntryImage {
  */
 export type AgentSource = 'host' | 'bundled';
 
+/**
+ * The model and effort a person asked for in one session, as the agent's own value ids (ADR 0049).
+ * **These two and nothing else**: never an agent's mode, which decides what the agent may do unasked, and
+ * never a value the agent chose by itself.
+ */
+export interface WantedSettings {
+  model?: string;
+  effort?: string;
+}
+
 export interface SessionRecord {
   /** The agent's own session id. Opaque; lotsman stores it and hands it back, never parses it. */
   id: SessionId;
@@ -258,6 +268,12 @@ export interface SessionRecord {
   namedTitle?: string;
   /** The avatar's symbol the naming agent picked (ADR 0039), an icon name; the colour stays the id's. */
   avatarIcon?: string;
+  /**
+   * What the person picked for this session, put to every agent process that takes it over (ADR 0049).
+   * Absent: the agent decides. A preference, not a permission (guardrail 1): `cleanWanted` is the only
+   * way in, from disk as from a caller.
+   */
+  wanted?: WantedSettings;
   /** How this session is put back in front of an agent. Recorded, then honoured on resume. */
   reattach: 'load' | 'resume' | null;
   turns: TranscriptEntry[];
@@ -391,6 +407,33 @@ export function withUserTitle(record: SessionRecord, title: string): SessionReco
   const trimmed = title.trim();
   const { userTitle: _previous, ...rest } = record;
   return trimmed === '' ? rest : { ...rest, userTitle: trimmed };
+}
+
+/** A value id is the agent's own string; the cap only keeps a record from growing without bound. */
+const MAX_WANTED_LENGTH = 200;
+
+/**
+ * `value` as `WantedSettings`: the known fields with a usable value id, or `null` when none is left. Anything
+ * else is dropped, so a `mode` written into a record by hand or sent by another device never gets out of it.
+ */
+export function cleanWanted(value: unknown): WantedSettings | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const out: WantedSettings = {};
+  for (const key of ['model', 'effort'] as const) {
+    const wish = (value as Record<string, unknown>)[key];
+    if (typeof wish === 'string' && wish.trim() !== '' && wish.length <= MAX_WANTED_LENGTH) out[key] = wish;
+  }
+  return Object.keys(out).length === 0 ? null : out;
+}
+
+/**
+ * Keep what the person wants for this session; nothing wanted removes the field. `updatedAt` stays, as for a
+ * rename: a setting is not something that was said.
+ */
+export function withWanted(record: SessionRecord, wanted: WantedSettings): SessionRecord {
+  const { wanted: _previous, ...rest } = record;
+  const clean = cleanWanted(wanted);
+  return clean === null ? rest : { ...rest, wanted: clean };
 }
 
 /** Record which session started `record` (ADR 0023). Display only, like `userTitle`; `updatedAt` stays. */

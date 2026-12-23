@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 09:27+0100\n"
+"POT-Creation-Date: 2026-12-23 09:31+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -39,6 +39,7 @@ msgstr ""
 #: packages/core/src/agents/adapter-setup.ts:131
 #: packages/core/src/agents/adapter-update.ts:181
 #: packages/widget/src/adapter-dialog.ts:130
+#: packages/widget/src/chat-reset.ts:148
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/sign-in-dialog.ts:62
@@ -181,19 +182,19 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:1348
+#: packages/core/src/agent-session.ts:1431 packages/core/src/reset-menu.ts:43
 msgid "The chat is already being reset."
 msgstr "Der Chat wird gerade schon zurückgesetzt."
 
-#: packages/core/src/agent-session.ts:1365
+#: packages/core/src/agent-session.ts:1448
 msgid "The message is still being sent. Try again in a moment."
 msgstr "Die Nachricht wird noch gesendet. Versuch es gleich noch einmal."
 
-#: packages/core/src/agent-session.ts:1370
+#: packages/core/src/agent-session.ts:1453
 msgid "The agent cannot go back to this message."
 msgstr "Der Agent kann nicht zu dieser Nachricht zurück."
 
-#: packages/core/src/agent-session.ts:1385
+#: packages/core/src/agent-session.ts:1468
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
@@ -201,7 +202,7 @@ msgstr ""
 "Der Agent ist zurückgegangen, aber der gespeicherte Verlauf ließ sich nicht "
 "kürzen: {reason}"
 
-#: packages/core/src/agent-session.ts:1452
+#: packages/core/src/agent-session.ts:1535
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
@@ -209,17 +210,13 @@ msgstr ""
 "Der Agent kann nicht zurück, solange er arbeitet. Stoppe die Arbeit oder "
 "warte sie ab und versuch es dann noch einmal."
 
-#: packages/core/src/agent-session.ts:1453
+#: packages/core/src/agent-session.ts:1536
 msgid "The agent did not go back: {reason}"
 msgstr "Der Agent ist nicht zurückgegangen: {reason}"
 
-#: packages/core/src/agent-session.ts:1458
+#: packages/core/src/agent-session.ts:1541
 msgid "Still running: {names}"
 msgstr "Es läuft noch: {names}"
-
-#: packages/core/src/agent-session.ts:3813
-msgid "The agent does not offer {values}; its own choice is in use."
-msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
 #: packages/core/src/agents/pi.ts:71
 msgid ""
@@ -381,12 +378,12 @@ msgstr "Der Agent wurde beendet. Deine nächste Nachricht startet ihn neu."
 msgid "Stopped."
 msgstr "Gestoppt."
 
-#: packages/core/src/config-row.ts:200
+#: packages/core/src/config-row.ts:199
 msgid "The agent did not change this. Its previous value is still in use."
 msgstr ""
 "Der Agent hat dies nicht geändert. Der bisherige Wert ist weiter in Gebrauch."
 
-#: packages/core/src/config-row.ts:243
+#: packages/core/src/config-row.ts:242
 msgid "Choose…"
 msgstr "Auswählen…"
 
@@ -647,7 +644,7 @@ msgid "Recording {time} · release"
 msgstr "Aufnahme {time} · loslassen"
 
 #: packages/core/src/dictation-view.ts:69 packages/core/src/mic-view.ts:45
-#: packages/widget/src/composer.ts:596
+#: packages/widget/src/composer.ts:600
 msgid "Transcribing…"
 msgstr "Wird umgeschrieben …"
 
@@ -1098,19 +1095,19 @@ msgstr ""
 "lotsman kann nicht erkennen, welches Modell dieser Agent verwenden würde, "
 "daher wurde nichts gesendet."
 
-#: packages/core/src/new-session.ts:469
+#: packages/core/src/new-session.ts:473
 msgid "Model and effort"
 msgstr "Modell und Aufwand"
 
-#: packages/core/src/new-session.ts:470
+#: packages/core/src/new-session.ts:474
 msgid "Offered once this agent has answered for the first time"
 msgstr "Wählbar, sobald dieser Agent zum ersten Mal geantwortet hat"
 
-#: packages/core/src/new-session.ts:474
+#: packages/core/src/new-session.ts:478
 msgid "Folder"
 msgstr "Ordner"
 
-#: packages/core/src/new-session.ts:480
+#: packages/core/src/new-session.ts:484
 msgid "in {folder}"
 msgstr "in {folder}"
 
@@ -1453,7 +1450,79 @@ msgid "The session changed while it was handed over. Try again."
 msgstr ""
 "Die Sitzung hat sich während der Übergabe geändert. Versuche es erneut."
 
-#: packages/core/src/rewind.ts:187
+#: packages/core/src/reset-menu.ts:46
+msgid "No message of yours comes before this."
+msgstr "Davor steht keine Nachricht von dir."
+
+#: packages/core/src/reset-menu.ts:51
+msgid "This is the first message. Start a new chat instead."
+msgstr "Das ist die erste Nachricht. Beginne stattdessen einen neuen Chat."
+
+#: packages/core/src/reset-menu.ts:53
+msgid "This agent cannot go back in a chat."
+msgstr "Dieser Agent kann in einem Chat nicht zurückgehen."
+
+#: packages/core/src/reset-menu.ts:55
+msgid ""
+"This message was added to a running turn. Reset to the message that started "
+"it."
+msgstr ""
+"Diese Nachricht kam in einen laufenden Zug. Setze auf die Nachricht zurück, "
+"mit der er begann."
+
+#: packages/core/src/reset-menu.ts:57
+msgid ""
+"The agent no longer has this message as it was, for example after it "
+"summarized the chat."
+msgstr ""
+"Der Agent hat diese Nachricht nicht mehr im Wortlaut, zum Beispiel weil er "
+"den Chat zusammengefasst hat."
+
+#: packages/core/src/reset-menu.ts:108
+msgid "{count} message is removed."
+msgid_plural "This message and all after it are removed, {count} in total."
+msgstr[0] "{count} Nachricht wird entfernt."
+msgstr[1] "Diese Nachricht und alle danach werden entfernt, insgesamt {count}."
+
+#: packages/core/src/reset-menu.ts:118
+msgid "“{message}” is removed."
+msgid_plural ""
+"“{message}” and everything after it are removed, {count} messages in total."
+msgstr[0] "„{message}“ wird entfernt."
+msgstr[1] ""
+"„{message}“ und alles danach wird entfernt, insgesamt {count} Nachrichten."
+
+#: packages/core/src/reset-menu.ts:124
+msgid "Files that were changed stay as they are."
+msgstr "Geänderte Dateien bleiben, wie sie sind."
+
+#: packages/core/src/reset-menu.ts:126
+msgid "What the agent is doing now is stopped."
+msgstr "Was der Agent gerade tut, wird abgebrochen."
+
+#: packages/core/src/reset-menu.ts:132
+msgid "Keep running: {names} and {count} more."
+msgstr "Es laufen weiter: {names} und {count} weitere."
+
+#: packages/core/src/reset-menu.ts:133
+msgid "Keeps running: {names}."
+msgid_plural "Keep running: {names}."
+msgstr[0] "Es läuft weiter: {names}."
+msgstr[1] "Es laufen weiter: {names}."
+
+#: packages/core/src/reset-menu.ts:138
+msgid "Your waiting messages stay here and are not sent."
+msgstr "Deine wartenden Nachrichten bleiben hier und werden nicht gesendet."
+
+#: packages/core/src/reset-menu.ts:139
+msgid "Reset to here?"
+msgstr "Bis hierher zurücksetzen?"
+
+#: packages/core/src/reset-menu.ts:139
+msgid "Reset"
+msgstr "Zurücksetzen"
+
+#: packages/core/src/rewind.ts:190
 msgid ""
 "The chat is being reset, so this message was not sent. Send it again in a "
 "moment."
@@ -1647,7 +1716,7 @@ msgstr "Aufgabe „{id}“ hat keinen Parameter „{name}“"
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr "Aufgabe „{id}“ braucht den Parameter „{name}“"
 
-#: packages/core/src/transcript-items.ts:586
+#: packages/core/src/transcript-items.ts:605
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
@@ -1871,6 +1940,10 @@ msgstr "Die Stimme konnte nicht geladen werden: {message}"
 msgid "Reading aloud is not available here: {reason}"
 msgstr "Vorlesen ist hier nicht verfügbar: {reason}"
 
+#: packages/core/src/wanted-options.ts:88
+msgid "The agent does not offer {values}; its own choice is in use."
+msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
+
 #: packages/widget/src/adapter-dialog.ts:66
 msgid "Installing the adapter…"
 msgstr "Adapter wird installiert…"
@@ -1880,6 +1953,7 @@ msgid "Updating the adapter…"
 msgstr "Adapter wird aktualisiert…"
 
 #: packages/widget/src/adapter-dialog.ts:160
+#: packages/widget/src/chat-reset.ts:172
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -1891,6 +1965,7 @@ msgstr "Schließen"
 
 #: packages/widget/src/adapter-dialog.ts:190
 #: packages/widget/src/adapter-dialog.ts:195
+#: packages/widget/src/row-menu.ts:115
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -1911,6 +1986,7 @@ msgid "Your answer"
 msgstr "Deine Antwort"
 
 #: packages/widget/src/ask-card.ts:74 packages/widget/src/composer.ts:117
+#: packages/widget/src/composer.ts:671 packages/widget/src/composer.ts:675
 msgid "Send"
 msgstr "Senden"
 
@@ -1956,45 +2032,70 @@ msgstr "Warnung schließen"
 msgid "Choose another model"
 msgstr "Anderes Modell wählen"
 
-#: packages/widget/src/chat.ts:1090
+#: packages/widget/src/chat-reset.ts:66
+msgid "Starts the agent to find the place."
+msgstr "Startet den Agenten, um die Stelle zu finden."
+
+#: packages/widget/src/chat-reset.ts:90
+msgid "Starting the agent…"
+msgstr "Agent wird gestartet…"
+
+#: packages/widget/src/chat-reset.ts:94
+msgid "The agent did not start, so nothing was reset."
+msgstr "Der Agent ist nicht gestartet, deshalb wurde nichts zurückgesetzt."
+
+#: packages/widget/src/chat-reset.ts:109
+msgid "The model used before could not be selected again. Please choose it."
+msgstr ""
+"Das vorige Modell ließ sich nicht wieder auswählen. Bitte wähle es selbst."
+
+#: packages/widget/src/chat-reset.ts:167
+msgid "The chat was not reset"
+msgstr "Der Chat wurde nicht zurückgesetzt"
+
+#: packages/widget/src/chat.ts:1113
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1402
+#: packages/widget/src/chat.ts:1450
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1487
+#: packages/widget/src/chat.ts:1535
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1605
+#: packages/widget/src/chat.ts:1658
 msgid "The agent did not stop it."
 msgstr "Der Agent hat es nicht beendet."
 
-#: packages/widget/src/chat.ts:1648
+#: packages/widget/src/chat.ts:1708
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] "Füge das Bild noch einmal an."
 msgstr[1] "Füge die Bilder noch einmal an."
 
-#: packages/widget/src/chat.ts:1920 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:1762
+msgid "Resetting the chat…"
+msgstr "Chat wird zurückgesetzt…"
+
+#: packages/widget/src/chat.ts:2005 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:2259
+#: packages/widget/src/chat.ts:2344
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:2531
+#: packages/widget/src/chat.ts:2616
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2642
+#: packages/widget/src/chat.ts:2727
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -2104,27 +2205,31 @@ msgid_plural "{count} images"
 msgstr[0] "{count} Bild"
 msgstr[1] "{count} Bilder"
 
-#: packages/widget/src/composer.ts:582
+#: packages/widget/src/composer.ts:586
 msgid "Discard this dictation"
 msgstr "Dieses Diktat verwerfen"
 
-#: packages/widget/src/composer.ts:583
+#: packages/widget/src/composer.ts:587
 msgid "Remove this message from the queue"
 msgstr "Diese Nachricht aus der Warteschlange entfernen"
 
-#: packages/widget/src/composer.ts:649
+#: packages/widget/src/composer.ts:654
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
 
-#: packages/widget/src/composer.ts:936
+#: packages/widget/src/composer.ts:669
+msgid "Not sent"
+msgstr "Nicht gesendet"
+
+#: packages/widget/src/composer.ts:956
 msgid "Images"
 msgstr "Bilder"
 
-#: packages/widget/src/composer.ts:940
+#: packages/widget/src/composer.ts:960
 msgid "Attach image"
 msgstr "Bild anhängen"
 
-#: packages/widget/src/composer.ts:1049
+#: packages/widget/src/composer.ts:1069
 msgid "Sends in {seconds} s"
 msgstr "Wird in {seconds} s gesendet"
 
@@ -2136,7 +2241,7 @@ msgstr "Chat-Optionen"
 msgid "Agent mode"
 msgstr "Agent-Modus"
 
-#: packages/widget/src/config-row.ts:518
+#: packages/widget/src/config-row.ts:517
 msgid "Search"
 msgstr "Suchen"
 
@@ -2625,6 +2730,14 @@ msgstr "Verwenden"
 msgid "Saved."
 msgstr "Gespeichert."
 
+#: packages/widget/src/row-menu.ts:118
+msgid "Select text"
+msgstr "Text markieren"
+
+#: packages/widget/src/row-menu.ts:124
+msgid "Reset to here"
+msgstr "Bis hierher zurücksetzen"
+
 #: packages/widget/src/session-info-line.ts:25
 msgid "Did not answer in time"
 msgstr "Hat nicht rechtzeitig geantwortet"
@@ -2728,31 +2841,31 @@ msgstr "Läuft"
 msgid "Show earlier messages"
 msgstr "Frühere Nachrichten anzeigen"
 
-#: packages/widget/src/transcript-view.ts:1197
+#: packages/widget/src/transcript-view.ts:1237
 msgid "Waiting for approval"
 msgstr "Wartet auf Freigabe"
 
-#: packages/widget/src/transcript-view.ts:1280
+#: packages/widget/src/transcript-view.ts:1320
 msgid "From {session} on {device}"
 msgstr "Von {session} auf {device}"
 
-#: packages/widget/src/transcript-view.ts:1312
+#: packages/widget/src/transcript-view.ts:1352
 msgid "Image in your message"
 msgstr "Bild in deiner Nachricht"
 
-#: packages/widget/src/transcript-view.ts:1414
+#: packages/widget/src/transcript-view.ts:1454
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 
-#: packages/widget/src/transcript-view.ts:1455
+#: packages/widget/src/transcript-view.ts:1495
 msgid "Read more on {site}"
 msgstr "Mehr dazu auf {site}"
 
-#: packages/widget/src/transcript-view.ts:1460
+#: packages/widget/src/transcript-view.ts:1500
 msgid "Explanation from the agent"
 msgstr "Erklärung des Agenten"
 
-#: packages/widget/src/transcript-view.ts:1475
+#: packages/widget/src/transcript-view.ts:1515
 msgid "Now running on {model}"
 msgstr "Läuft jetzt mit {model}"
 

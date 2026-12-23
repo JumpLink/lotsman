@@ -208,6 +208,17 @@ export default async () => {
       });
     });
 
+    await it('tells a menu what is reachable without starting the agent, and starts it when asked', async () => {
+      await withChat({}, async ({ session, agent }) => {
+        expect(await session.rewindTargets()).toStrictEqual({ loaded: false, offered: false, points: [] });
+        expect(session.agentRunning).toBe(false);
+        const { loaded, offered, points } = await session.rewindTargets(true);
+        expect([loaded, offered]).toStrictEqual([true, true]);
+        expect(points.map((point) => point.text)).toStrictEqual(['two']);
+        expect(agent.prompts.length).toBe(0);
+      });
+    });
+
     await it('cuts the agent and the record at the same message, and goes on from there', async () => {
       await withChat({}, async ({ session, agent, store, dir, rewound, texts }) => {
         const file = (id: string): string => readFileSync(join(dir, 'sessions.d', `${id}.jsonl`), 'utf8');
@@ -315,6 +326,27 @@ export default async () => {
         const result = await goBackTo(h, 'three');
         expect([result.model, result.modelNotRestored]).toStrictEqual([STRONG, false]);
         expect(h.agent.configSets.map((set) => set.value)).toStrictEqual([STRONG]);
+      });
+    });
+
+    await it('sets the picked effort again on the model it went back to (ADR 0049)', async () => {
+      const effortsByModel = { [STRONG]: ['low', 'high'] };
+      await withChat({ holdTurn: true, effortsByModel }, async (h) => {
+        await h.session.prepareRewind();
+        await h.session.setConfigOption('effort', 'high');
+        await fallBack(h, 'three', WEAK);
+        await goBackTo(h, 'three');
+        expect(h.agent.configSets.map((set) => set.value)).toStrictEqual(['high', STRONG, 'high']);
+      });
+    });
+
+    await it('leaves the substitute when the person picked it as it was', async () => {
+      await withChat({ holdTurn: true }, async (h) => {
+        await h.session.prepareRewind();
+        await fallBack(h, 'three', WEAK);
+        await h.session.setConfigOption('model', WEAK);
+        expect((await goBackTo(h, 'three')).model).toBe(WEAK);
+        expect(h.agent.configSets.length).toBe(0);
       });
     });
 

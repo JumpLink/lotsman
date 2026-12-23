@@ -99,8 +99,10 @@ import permissionMode from './unit/core/permission-mode.test.ts';
 import permission from './unit/core/permission.test.ts';
 import confirmation from './unit/core/confirmation.test.ts';
 import hostTools from './unit/core/host-tools.test.ts';
+import resetMenu from './unit/core/reset-menu.test.ts';
 import rewind from './unit/core/rewind.test.ts';
 import agentSession from './unit/core/agent-session.test.ts';
+import keepOptions from './unit/core/keep-options.test.ts';
 import hostedSession from './unit/host/hosted-session.test.ts';
 import hostCalls from './unit/host/host-calls.test.ts';
 import localLink from './unit/host/local-link.test.ts';
@@ -228,6 +230,7 @@ run({
   transport,
   air,
   cursors,
+  resetMenu,
   rewind,
   receivedCalls,
   sessionModel,
@@ -299,6 +302,7 @@ run({
   confirmation,
   hostTools,
   agentSession,
+  keepOptions,
   hostedSession,
   hostCalls,
   localLink,
