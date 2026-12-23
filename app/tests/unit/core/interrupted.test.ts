@@ -398,6 +398,22 @@ export default async () => {
       });
     });
 
+    await it('one at rest whose background work ended with listen goes on, and is told what it was', async () => {
+      withDir((dir) => {
+        const journal = new InterruptedJournal(dir, 'test', true);
+        journal.sync(
+          [{ id: 'a', turn: false, tasks: true, messages: '', auto: false, gone: false }],
+          undefined,
+          null,
+          900,
+        );
+        // Left to `listen`, which did not hand it over: it still runs there.
+        expect(readInterruption(dir, { now: 1000 }).go.length).toBe(0);
+        const left = readInterruption(dir, { now: 1000, turns: [{ id: 'a', at: 950, tasksOnly: true }] });
+        expect(left.go.map(({ id, work }) => [id, work])).toStrictEqual([['a', ['tasks']]]);
+      });
+    });
+
     await it('one that listen went on with already is not continued a second time', async () => {
       withDir((dir) => {
         const left = readInterruption(dir, { now: 1000, turns: [{ id: 'a', at: 900, continued: true }] });

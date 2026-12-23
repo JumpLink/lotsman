@@ -166,7 +166,10 @@ every hidden session would be the pre-authorized session guardrail 1 forbids.
 
 ### `lotsman listen`
 
-`listen` writes down the turns it runs (`hosted-turns.json`). When it was restarted, **a window that starts as
+`listen` writes down the turns it runs, and the sessions at rest whose agent has background work running
+(`hosted-turns.json`). *Amended 2026-12-23:* it kept only the turns. The window's record left the others to
+`listen`, so a session that had ended its turn to wait for a script stood still after `listen` was restarted:
+the script was gone and nothing woke it. When it was restarted, **a window that starts as
 well goes on with them**, not `listen`: only the window can ask about Auto, show the progress and stop them,
 and hand the agents their tools with a token it knows. The chats still run in `listen`.
 

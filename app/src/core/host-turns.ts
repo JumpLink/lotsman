@@ -1,6 +1,6 @@
 /**
  * The turns `lotsman listen` runs, so that a restart of it does not leave them cut off: which sessions
- * are mid-turn is written down, and the next start sees that each goes on. **A window that starts as well
+ * are mid-turn, or wait for background work of their agent, is written down, and the next start sees that each goes on. **A window that starts as well
  * takes them over** (`LeftTurns`): it can ask about Auto, show them and stop them, and `listen` cannot. Only
  * without one does `listen` prompt them itself. The window's counterpart is `InterruptedJournal`.
  *
@@ -33,6 +33,8 @@ export interface TurnSource {
   readonly controller: {
     /** The running turn's session, or `null`. */
     readonly turnSessionId: string | null;
+    /** Its agent's background work, which wakes it when it ends. Dead with the host, it never would. */
+    readonly tasksRunning?: boolean;
     readonly permissionMode?: string;
     readonly waitingQuestion?: string | null;
     readonly snapshot: {
@@ -62,15 +64,17 @@ export class TurnJournal {
     this.#stateDir = stateDir;
   }
 
-  /** Record the turns running now. Writes only when that set changes. */
+  /** Record what runs now. Writes only when that changes. */
   sync(sessions: readonly TurnSource[], now: number = Date.now()): void {
     if (this.#frozen) return;
     const running = new Map(
-      sessions.flatMap(({ controller: { turnSessionId, permissionMode, waitingQuestion } }) =>
-        turnSessionId === null
-          ? []
-          : [[turnSessionId, { auto: permissionMode === 'auto', asked: waitingQuestion }] as const],
-      ),
+      sessions.flatMap(({ controller }) => {
+        const { turnSessionId, tasksRunning, permissionMode, waitingQuestion } = controller;
+        const id = turnSessionId ?? (tasksRunning ? controller.snapshot.sessionId : null);
+        if (id === null) return [];
+        const tasksOnly = turnSessionId === null;
+        return [[id, { auto: permissionMode === 'auto', asked: waitingQuestion, tasksOnly }] as const];
+      }),
     );
     const gone = new Set(
       sessions.flatMap(({ controller: { snapshot } }) =>
@@ -87,13 +91,14 @@ export class TurnJournal {
         this.#goneAt.delete(id);
       }
     }
-    for (const [id, { auto, asked }] of running) {
+    for (const [id, { auto, asked, tasksOnly }] of running) {
       // Someone was faster than the line: that is a turn like any other.
       const before = this.#waiting.delete(id) ? undefined : this.#entries.get(id);
       this.#entries.set(id, {
         at: before?.at ?? now,
         ...(before?.continued || this.#handedOver.delete(id) ? { continued: true as const } : {}),
         ...(auto ? { ranAuto: true as const } : {}),
+        ...(tasksOnly ? { tasksOnly: true as const } : {}),
         ...(asked ? { asked } : {}),
       });
     }

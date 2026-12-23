@@ -415,14 +415,16 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       optionsFor: hostOptions.optionsFor,
       resume: hostOptions.resume,
       // systemd stops and starts `listen`; from here the two look the same, so no "you asked for it".
-      text: (id) =>
-        continuationText({
+      text: (id) => {
+        const turn = interrupted.find((one) => one.id === id);
+        return continuationText({
           version: builtVersion ?? 'unknown',
           ended: 'died',
-          work: ['turn'],
-          asked: interrupted.find((turn) => turn.id === id)?.asked ?? null,
+          work: [turn?.tasksOnly ? 'tasks' : 'turn'],
+          asked: turn?.asked ?? null,
           ...relativesOf(id, records, all),
-        }),
+        });
+      },
       folderGone: (id) => {
         const cwd = records.find((record) => record.id === id)?.cwd;
         return cwd !== undefined && folderGone(cwd);

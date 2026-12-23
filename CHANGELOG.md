@@ -18,6 +18,9 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
+- **A session that waits for a background script goes on after `lotsman listen` was restarted.** Only running turns
+  were recorded, so one that had ended its turn to wait stood still: the script was gone and nothing woke it.
+
 - **A chat opened or started from a paired device has this computer's MCP servers**, by the switches of the chat.
   It had none, Lotsman's own included, also when the window opened it later. When `lotsman listen` runs it, a
   server that needs the keyring or a sign-in is still left out.
