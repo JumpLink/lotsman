@@ -11,19 +11,28 @@
  * no limit in it.
  */
 
-import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 
-import { _, fmt, NO_USAGE_VIEW, type UsageRow, type UsageSeverity, type UsageView } from '@lotsman/core';
+import {
+  _,
+  fmt,
+  NO_USAGE_VIEW,
+  type UsageRow,
+  type UsageSection,
+  type UsageSeverity,
+  type UsageView,
+} from '@lotsman/core';
 
-import { openMenu } from './config-row.ts';
+import { openMenu, rootPage } from './config-row.ts';
 import { CSS } from './css.ts';
+import type { ScrollAreaFactory } from './scroll-area.ts';
 
 /** Short enough to leave the labels room at 360 px, long enough to read a level off. */
 const BAR_WIDTH_PX = 36;
-const SHEET_MARGIN_PX = 12;
+/** Room for two accounts without scrolling: the second one is what the person looks for. */
+const SHEET_MAX_HEIGHT_PX = 540;
 const SEVERITY_CLASSES = ['warning', 'error'] as const;
 
 function caption(): Gtk.Label {
@@ -89,6 +98,33 @@ function rowWidget(row: UsageRow): Gtk.Widget {
   return box;
 }
 
+function sectionWidget({ title, note, rows }: UsageSection): Gtk.Widget {
+  const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 12 });
+  if (title !== null) {
+    const head = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+    const line = (label: string, cssClasses: string[]) =>
+      new Gtk.Label({
+        label,
+        useMarkup: false,
+        xalign: 0,
+        wrap: true,
+        wrapMode: Pango.WrapMode.WORD_CHAR,
+        cssClasses,
+      });
+    head.append(line(title, ['heading']));
+    if (note !== null) head.append(line(note, ['dim-label', 'caption']));
+    box.append(head);
+  }
+  for (const row of rows) box.append(rowWidget(row));
+  return box;
+}
+
+export interface UsageIndicatorOptions {
+  /** What the sheet lists for a view, read on each open. */
+  readonly sections: (view: UsageView) => readonly UsageSection[];
+  readonly scrollArea?: ScrollAreaFactory;
+}
+
 export class UsageIndicator {
   readonly widget: Gtk.Button;
   readonly #bar = levelBar(0, 'normal');
@@ -97,6 +133,7 @@ export class UsageIndicator {
   readonly #cost = caption();
   #view: UsageView = NO_USAGE_VIEW;
   readonly #current: () => UsageView;
+  readonly #options: UsageIndicatorOptions;
   /** The redraw at the view's `refreshAt`; 0 when none is pending. */
   #refresh = 0;
 
@@ -104,8 +141,9 @@ export class UsageIndicator {
    * `current` is read again on every open and when a reset time passes, so a window past its reset is
    * gone from the line and the sheet without waiting for the agent to say anything.
    */
-  constructor(current: () => UsageView) {
+  constructor(current: () => UsageView, options: UsageIndicatorOptions) {
     this.#current = current;
+    this.#options = options;
     this.#bar.widthRequest = BAR_WIDTH_PX;
     this.#bar.visible = false;
     this.#limit.ellipsize = Pango.EllipsizeMode.END;
@@ -186,20 +224,23 @@ export class UsageIndicator {
     setSeverity(label, severity);
   }
 
+  /** Open the sheet, as a tap on the line does. `false` while there is nothing to show. */
+  open(): boolean {
+    if (!this.#view.visible) return false;
+    this.#open();
+    return true;
+  }
+
   #open(): void {
-    const rows = this.#view.rows;
+    const sections = this.#options.sections(this.#view);
     openMenu(this.widget, (_close, nav) => {
-      const body = new Gtk.Box({
-        orientation: Gtk.Orientation.VERTICAL,
-        spacing: 16,
-        marginTop: SHEET_MARGIN_PX,
-        marginBottom: SHEET_MARGIN_PX,
-        marginStart: SHEET_MARGIN_PX,
-        marginEnd: SHEET_MARGIN_PX,
-      });
+      const body = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 16 });
       body.append(new Gtk.Label({ label: _('Usage'), useMarkup: false, xalign: 0, cssClasses: ['heading'] }));
-      for (const row of rows) body.append(rowWidget(row));
-      nav.add(new Adw.NavigationPage({ child: body, title: _('Usage'), tag: 'root' }));
+      sections.forEach((section, index) => {
+        if (index > 0) body.append(new Gtk.Separator());
+        body.append(sectionWidget(section));
+      });
+      nav.add(rootPage(body, this.#options.scrollArea, SHEET_MAX_HEIGHT_PX));
     });
   }
 }

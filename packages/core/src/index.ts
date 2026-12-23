@@ -840,6 +840,7 @@ export {
   type AccountChoice,
   type AccountMove,
 } from './change-account.ts';
+export { usageSections, type UsageSection } from './account-usage.ts';
 export {
   isLimitNoticeKind,
   limitNotice,

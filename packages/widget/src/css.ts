@@ -401,8 +401,11 @@ button.lotsman-tool-row-opens {
   padding: 2px 0;
 }
 
-/* A usage bar at a refused limit (usage-indicator.ts). Adwaita styles the \`low\` and \`high\` offsets
-   (warning, accent) and has no error one, so this names it with the theme's own colour. */
+/* A usage bar near or at its limit (usage-indicator.ts), in the theme's own colours. Adwaita has no error
+   offset, and its rule for every filled block comes after the one for \`low\`, so that one is said again. */
+levelbar block.low.filled {
+  background-color: @warning_bg_color;
+}
 levelbar block.lotsman-error {
   background-color: @error_bg_color;
 }

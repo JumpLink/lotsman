@@ -29,6 +29,7 @@ import takeOverLink from './unit/core/take-over-link.test.ts';
 import takeOverSource from './unit/core/take-over-source.test.ts';
 import takeOverTarget from './unit/core/take-over-target.test.ts';
 import accountState from './unit/core/account-state.test.ts';
+import accountUsage from './unit/core/account-usage.test.ts';
 import changeAccountTest from './unit/core/change-account.test.ts';
 import agentStateFiles from './unit/core/agent-state-files.test.ts';
 import agentState from './unit/core/agent-state.test.ts';
@@ -244,6 +245,7 @@ run({
   remoteSourceTests,
   agentState,
   accountState,
+  accountUsage,
   changeAccountTest,
   agentStateFiles,
   offerLink,

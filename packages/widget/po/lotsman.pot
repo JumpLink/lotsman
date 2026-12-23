@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 23:56+0100\n"
+"POT-Creation-Date: 2026-12-23 23:59+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,40 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: packages/core/src/account-usage.ts:44
+msgid "{date}, {time}"
+msgstr ""
+
+#: packages/core/src/account-usage.ts:49
+#: packages/core/src/change-account.ts:113 packages/core/src/usage-state.ts:548
+msgid "{percent} % used"
+msgstr ""
+
+#: packages/core/src/account-usage.ts:50 packages/core/src/usage-state.ts:546
+#: packages/core/src/usage-state.ts:599
+msgid "reached"
+msgstr ""
+
+#: packages/core/src/account-usage.ts:51 packages/core/src/usage-state.ts:471
+msgid "not available"
+msgstr ""
+
+#: packages/core/src/account-usage.ts:52 packages/core/src/usage-state.ts:547
+msgid "no figure"
+msgstr ""
+
+#: packages/core/src/account-usage.ts:80
+msgid "This chat"
+msgstr ""
+
+#: packages/core/src/account-usage.ts:82
+msgid "Not known yet. An answer on this account brings the figures."
+msgstr ""
+
+#: packages/core/src/account-usage.ts:84
+msgid "as of {time}"
+msgstr ""
 
 #: packages/core/src/agents/adapter-setup.ts:93
 msgid "Needs its adapter"
@@ -563,37 +597,41 @@ msgstr ""
 msgid "Stopped"
 msgstr ""
 
-#: packages/core/src/change-account.ts:97
+#: packages/core/src/change-account.ts:112
 msgid "Has allowance left"
 msgstr ""
 
-#: packages/core/src/change-account.ts:98
+#: packages/core/src/change-account.ts:114 packages/core/src/usage-state.ts:602
+msgid "{limit}: {share}"
+msgstr ""
+
+#: packages/core/src/change-account.ts:116
 msgid "Allowance not known"
 msgstr ""
 
-#: packages/core/src/change-account.ts:99
+#: packages/core/src/change-account.ts:117
 msgid "Allowance used up"
 msgstr ""
 
-#: packages/core/src/change-account.ts:101
+#: packages/core/src/change-account.ts:119
 msgid "Allowance used up until {date}, {time}"
 msgstr ""
 
-#: packages/core/src/change-account.ts:110
+#: packages/core/src/change-account.ts:128
 msgid ""
 "The whole conversation is copied to that account’s folder on this device, "
 "and what the agent sends goes to the provider under that account."
 msgstr ""
 
-#: packages/core/src/change-account.ts:114
+#: packages/core/src/change-account.ts:132
 msgid "Go On with {account}"
 msgstr ""
 
-#: packages/core/src/change-account.ts:124
+#: packages/core/src/change-account.ts:142
 msgid "This chat goes on with {account}."
 msgstr ""
 
-#: packages/core/src/change-account.ts:139
+#: packages/core/src/change-account.ts:157
 msgid ""
 "You were stopped by a usage limit. This chat now runs on another account. "
 "Continue where you left off."
@@ -1235,7 +1273,7 @@ msgstr ""
 msgid "Waiting… {text}"
 msgstr ""
 
-#: packages/core/src/host/agent-copies.ts:44
+#: packages/core/src/host/agent-copies.ts:41
 msgid "it is not installed here"
 msgstr ""
 
@@ -2075,7 +2113,7 @@ msgid "7 d incl. extra"
 msgstr ""
 
 #: packages/core/src/usage-state.ts:387 packages/core/src/usage-state.ts:407
-#: packages/core/src/usage-state.ts:566
+#: packages/core/src/usage-state.ts:574
 msgid "Extra usage"
 msgstr ""
 
@@ -2099,97 +2137,89 @@ msgstr ""
 msgid "Weekly limit incl. extra usage"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:424
+#: packages/core/src/usage-state.ts:409
+msgid "Plan usage"
+msgstr ""
+
+#: packages/core/src/usage-state.ts:411
+msgid "The limit that refused the last turn"
+msgstr ""
+
+#: packages/core/src/usage-state.ts:415
+msgid "Weekly limit, {model}"
+msgstr ""
+
+#: packages/core/src/usage-state.ts:432
 msgid "resets {time}"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:426
+#: packages/core/src/usage-state.ts:434
 msgid "resets in {n} day"
 msgid_plural "resets in {n} days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/usage-state.ts:462
+#: packages/core/src/usage-state.ts:470
 msgid "out of credits"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:463
-msgid "not available"
-msgstr ""
-
-#: packages/core/src/usage-state.ts:506
+#: packages/core/src/usage-state.ts:514
 msgid "{percent} % free"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:510
+#: packages/core/src/usage-state.ts:518
 msgid "Context"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:510
+#: packages/core/src/usage-state.ts:518
 msgid "Until auto-compact"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:511
+#: packages/core/src/usage-state.ts:519
 msgid "{free} of {size} free"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:512
+#: packages/core/src/usage-state.ts:520
 msgid "{used} tokens in use"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:519
+#: packages/core/src/usage-state.ts:527
 msgid "Context window"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:520
+#: packages/core/src/usage-state.ts:528
 msgid "{size} tokens"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:521
+#: packages/core/src/usage-state.ts:529
 msgid "Auto-compact at {limit}, set in Preferences"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:538 packages/core/src/usage-state.ts:591
-msgid "reached"
-msgstr ""
-
-#: packages/core/src/usage-state.ts:539
-msgid "no figure"
-msgstr ""
-
-#: packages/core/src/usage-state.ts:540
-msgid "{percent} % used"
-msgstr ""
-
-#: packages/core/src/usage-state.ts:571
+#: packages/core/src/usage-state.ts:579
 msgid "in use"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:572
+#: packages/core/src/usage-state.ts:580
 msgid "available"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:593
+#: packages/core/src/usage-state.ts:601
 msgid "{percent} %"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:594
-msgid "{limit}: {share}"
-msgstr ""
-
-#: packages/core/src/usage-state.ts:598
+#: packages/core/src/usage-state.ts:606
 msgid "{limit}, {reset}"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:608
+#: packages/core/src/usage-state.ts:616
 msgid "Limit reached"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:614
+#: packages/core/src/usage-state.ts:622
 msgid "Session cost"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:623
+#: packages/core/src/usage-state.ts:631
 msgid "context {free}"
 msgstr ""
 
@@ -2239,7 +2269,7 @@ msgstr ""
 
 #: packages/widget/src/adapter-dialog.ts:128
 #: packages/widget/src/adapter-dialog.ts:214
-#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2373
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2378
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -2349,60 +2379,60 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1287
+#: packages/widget/src/chat.ts:1292
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1811
+#: packages/widget/src/chat.ts:1816
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1902
+#: packages/widget/src/chat.ts:1907
 msgid "The chat can go on. Write a message."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2088
+#: packages/widget/src/chat.ts:2093
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2154
+#: packages/widget/src/chat.ts:2159
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:2214
+#: packages/widget/src/chat.ts:2219
 msgid "Resetting the chat…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2216
+#: packages/widget/src/chat.ts:2221
 msgid "Taking the chat to the other account…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2333
+#: packages/widget/src/chat.ts:2338
 msgid "How much it has left is not known."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2372
+#: packages/widget/src/chat.ts:2377
 msgid "The account was not changed"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2552 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2557 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2922
+#: packages/widget/src/chat.ts:2927
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3206
+#: packages/widget/src/chat.ts:3212
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3317
+#: packages/widget/src/chat.ts:3323
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -3183,11 +3213,10 @@ msgstr ""
 msgid "Now running on {model}"
 msgstr ""
 
-#: packages/widget/src/usage-indicator.ts:152
+#: packages/widget/src/usage-indicator.ts:190
 msgid "Usage: {description}"
 msgstr ""
 
-#: packages/widget/src/usage-indicator.ts:200
-#: packages/widget/src/usage-indicator.ts:202
+#: packages/widget/src/usage-indicator.ts:238
 msgid "Usage"
 msgstr ""
