@@ -54,6 +54,7 @@
  * | `LOTSMAN_STANDIN_STEER`          | unset   | Offer `_session/steering` (ADR 0037): a message joins the turn and is answered at its next step. `background`: it sends the running script to the background, as Claude does. |
  * | `LOTSMAN_STANDIN_SCRIPT_MS`      | unset   | Run a foreground script this long in every turn, so a steered message has something to wait for. |
  * | `LOTSMAN_STANDIN_TASKS`          | unset   | The first turn leaves a stoppable background script and a watcher behind; so many ms later the watcher wakes the agent. |
+ * | `LOTSMAN_STANDIN_SUBAGENTS`      | unset   | The first turn starts two subagents the way opencode does: child sessions that outlive the turn. So many ms later one asks to write a file and ends, and the other fails. |
  * | `LOTSMAN_STANDIN_UNIQUE_ID`      | unset   | Name the first session after the process (`ses_standin_p<pid>`): a window starts one process per chat, and a session started over needs a second id. |
  *
  * ```sh
@@ -108,6 +109,7 @@ const REWIND_FROM = number('LOTSMAN_STANDIN_REWIND_FROM', 1);
 const STEER = flag('LOTSMAN_STANDIN_STEER');
 const STEER_BACKGROUND = process.env.LOTSMAN_STANDIN_STEER === 'background';
 const TASKS_MS = number('LOTSMAN_STANDIN_TASKS', 0);
+const SUBAGENTS_MS = number('LOTSMAN_STANDIN_SUBAGENTS', 0);
 const SCRIPT_MS = number('LOTSMAN_STANDIN_SCRIPT_MS', 0);
 
 /**
@@ -120,6 +122,7 @@ const SCRIPT_MS = number('LOTSMAN_STANDIN_SCRIPT_MS', 0);
  */
 let clientNotices = false;
 let clientCursors = false;
+let clientChildUpdates = false;
 let configOptions = CONFIG ? buildConfigOptions() : null;
 
 /**
@@ -393,6 +396,7 @@ input.on('line', (line) => {
     case 'initialize':
       clientNotices = params.clientCapabilities?.session?.notices != null;
       clientCursors = params.clientCapabilities?.session?.cursors != null;
+      clientChildUpdates = params.clientCapabilities?._meta?.['opencode/child-session-updates'] === true;
       return reply(id, AGENT_INFO);
     case 'authenticate':
     case 'logout':
@@ -607,6 +611,7 @@ async function runTurn(id, sessionId, prompt) {
     }
 
     if (TASKS_MS > 0 && turns === 1) leaveTasksBehind(sessionId);
+    if (SUBAGENTS_MS > 0 && turns === 1) startSubagents(sessionId);
     if (SCRIPT_MS > 0 && !token.cancelled) await runScript(sessionId, token);
     readSteered(sessionId, token);
 
@@ -670,6 +675,83 @@ async function runTurn(id, sessionId, prompt) {
   } finally {
     turn = null;
   }
+}
+
+/**
+ * What `opencode acp` sends for its subagent tool (measured, 2.6.1, ADR 0051): the call completes at once,
+ * the child session goes on after the turn on a method of its own, and only for a client that declared it.
+ * A child's permission request names the parent's session; only its call id says whose it is.
+ */
+function startSubagents(sessionId) {
+  const child = (id, title) => {
+    const tell = (event) =>
+      clientChildUpdates &&
+      send({
+        jsonrpc: '2.0',
+        method: 'opencode/session/child_update',
+        params: {
+          rootSessionId: sessionId,
+          childSessionId: id,
+          parentSessionId: sessionId,
+          depth: 1,
+          title,
+          ...event,
+        },
+      });
+    const call = (n, name, kind, path) => {
+      const toolCall = {
+        toolCallId: `${id}:call_${n}`,
+        title: `${title}: ${name}`,
+        kind,
+        status: 'in_progress',
+        locations: [{ path }],
+      };
+      tell({ type: 'update', update: { sessionUpdate: 'tool_call', name, ...toolCall } });
+      return toolCall;
+    };
+    return { status: (status, more) => tell({ type: 'status', status, ...more }), call };
+  };
+  const delegate = (toolCallId, description, childId) => {
+    const base = { toolCallId, title: 'subagent', kind: 'think' };
+    const rawInput = { agent: 'general', description, prompt: `${description}. Report what you find.` };
+    notify(sessionId, {
+      sessionUpdate: 'tool_call',
+      name: 'subagent',
+      ...base,
+      status: 'pending',
+      rawInput: {},
+    });
+    notify(sessionId, { sessionUpdate: 'tool_call_update', ...base, status: 'in_progress', rawInput });
+    const started = child(childId, description);
+    started.status('created');
+    notify(sessionId, { sessionUpdate: 'tool_call_update', ...base, status: 'in_progress', rawInput });
+    notify(sessionId, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId,
+      status: 'completed',
+      rawOutput: { metadata: { sessionID: childId, status: 'running' } },
+    });
+    started.status('running');
+    return started;
+  };
+  const writer = delegate('standin_sub_1', 'Write the notes', 'ses_standin_child_1');
+  const reader = delegate('standin_sub_2', 'Look for the parser', 'ses_standin_child_2');
+  writer.call(1, 'read', 'read', '/work/notes.md');
+  reader.call(1, 'grep', 'search', '/work/src');
+  setTimeout(async () => {
+    const write = writer.call(2, 'write', 'edit', '/work/notes.md');
+    const content = [{ type: 'diff', path: '/work/notes.md', oldText: null, newText: 'Notes\n' }];
+    await askPermission(sessionId, {
+      ...write,
+      title: 'Write the notes: notes.md',
+      status: 'pending',
+      rawInput: { path: 'notes.md', content: 'Notes\n' },
+      content,
+    });
+    writer.status('completed');
+    await pause(SUBAGENTS_MS);
+    reader.status('failed', { error: { type: 'provider.unavailable', message: 'synthetic failure' } });
+  }, SUBAGENTS_MS).unref();
 }
 
 /** What `claude-agent-acp` sends for work that outlives its turn (measured, 0.119.2). */

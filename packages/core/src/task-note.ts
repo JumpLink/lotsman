@@ -12,21 +12,26 @@
 
 import type { TaskNote } from '@lotsman/session';
 
-import { isTaskOver, taskElapsed, type AgentTask } from './agent-tasks.ts';
+import { isTaskOver, outlivesItsCall, taskElapsed, type AgentTask } from './agent-tasks.ts';
 import { _, fmt } from './i18n.ts';
 
-/** Subagents have their own card in the transcript, and a turn's end is its answer's end. */
 const NOTED = new Set<string>(['script', 'watcher', 'background']);
+
+/**
+ * Whether a task's end gets a line. A turn's end is its answer's end, and a subagent the agent waits for has
+ * its card in the transcript; the card of one in the background says "done" while it still works (ADR 0051).
+ */
+const noted = (task: AgentTask): boolean => NOTED.has(task.kind) || outlivesItsCall(task);
 
 /** The tasks that ended between two lists. */
 export function endedNotes(before: readonly AgentTask[], after: readonly AgentTask[]): TaskNote[] {
   const running = new Set(before.filter((task) => !isTaskOver(task.state)).map((task) => task.id));
   return after.flatMap((task) =>
-    running.has(task.id) && isTaskOver(task.state) && NOTED.has(task.kind) && task.endedAt !== null
+    running.has(task.id) && isTaskOver(task.state) && noted(task) && task.endedAt !== null
       ? [
           {
             event: 'ended' as const,
-            kind: task.kind as 'script' | 'watcher' | 'background',
+            kind: task.kind as 'script' | 'watcher' | 'background' | 'subagent',
             state: task.state as 'completed' | 'failed' | 'stopped',
             title: task.title,
             from: task.startedAt,
@@ -48,8 +53,8 @@ function isOldReport(reason: string, tasks: readonly AgentTask[], lastReason: st
       isTaskOver(task.state) &&
       task.kind !== 'turn' &&
       (task.lastStep === reason || (task.title !== '' && reason.includes(`"${task.title}"`))) &&
-      // A subagent's end has no line of its own, so its report is news once.
-      (NOTED.has(task.kind) || lastReason === reason),
+      // Where the end has no line of its own, its report is news once.
+      (noted(task) || lastReason === reason),
   );
 }
 
@@ -121,6 +126,12 @@ function line(note: TaskNote, _: Translate): string | null {
       return fmt(_('Background task failed after {time}: {title}'), facts);
     case 'background stopped':
       return fmt(_('Background task stopped after {time}: {title}'), facts);
+    case 'subagent completed':
+      return fmt(_('Subagent finished after {time}: {title}'), facts);
+    case 'subagent failed':
+      return fmt(_('Subagent failed after {time}: {title}'), facts);
+    case 'subagent stopped':
+      return fmt(_('Subagent stopped after {time}: {title}'), facts);
     default:
       return null;
   }

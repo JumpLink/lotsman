@@ -184,7 +184,7 @@ export interface TurnFailure {
 export type TaskNote =
   | {
       readonly event: 'ended';
-      readonly kind: 'script' | 'watcher' | 'background';
+      readonly kind: 'script' | 'watcher' | 'background' | 'subagent';
       readonly state: 'completed' | 'failed' | 'stopped';
       /** The agent's own name for the work. */
       readonly title: string;

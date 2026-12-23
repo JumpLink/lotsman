@@ -546,6 +546,11 @@ export class FixtureAgent {
     this.#update({ sessionId, update } as unknown as SessionNotification);
   }
 
+  /** Send a notification of an extension of the agent's own, at any time (opencode's child updates). */
+  pushNotification(method: string, params: Record<string, unknown>): void {
+    this.#send(JSON.stringify({ jsonrpc: '2.0', method, params }));
+  }
+
   /** The options as the fixture currently stands — what a surface would have to re-read. */
   get configOptions(): SessionConfigOption[] {
     return this.#configOptions;

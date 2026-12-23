@@ -59,3 +59,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0048](0048-background-commands-for-every-agent.md) | Background commands and watchers for agents that have none | Proposed |
 | [0049](0049-the-model-and-effort-of-a-session.md) | The model and effort a person picked belong to the session | Proposed |
 | [0050](0050-reacting-when-memory-runs-low.md) | Reacting when memory runs low | Accepted |
+| [0051](0051-subagents-of-every-agent.md) | Subagents of every agent | Accepted (step 1) |

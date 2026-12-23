@@ -17,6 +17,7 @@
  */
 
 import { LOTSMAN_AIR_META } from './air.ts';
+import { CHILD_UPDATES_META } from './child-sessions.ts';
 import type {
   AuthMethodInfo,
   ClientCapabilities,
@@ -49,8 +50,9 @@ export const LOTSMAN_IMPLEMENTATION: Implementation = { name: 'lotsman', version
  *   `configValue` builds. It went in together with the widget (`ConfigRow`), as the earlier note here
  *   promised.
  *
- * No `_meta`: the AIR capabilities (`air.ts`, ADR 0016) are declared only by a client that asks for
- * them (`AcpClientOptions.airExtensions`, see `clientCapabilities`). lotsman only *writes* that value
+ * No `_meta`: the AIR capabilities (`air.ts`, ADR 0016) and opencode's child updates (`child-sessions.ts`,
+ * ADR 0051) are declared only by a client that asks for them (`AcpClientOptions.airExtensions`, see
+ * `clientCapabilities`). lotsman only *writes* that value
  * and reads none back, so guardrail 4 holds either way.
  */
 export const LOTSMAN_CLIENT_CAPABILITIES: ClientCapabilities = {
@@ -62,7 +64,7 @@ export const LOTSMAN_CLIENT_CAPABILITIES: ClientCapabilities = {
 
 /**
  * The capabilities one client announces: lotsman's own, plus the AIR advertisement and `session.notices`
- * (ADR 0043) when `air` is set.
+ * (ADR 0043) and opencode's child updates (ADR 0051) when `air` is set.
  *
  * **Only the chat window sets it** (`AgentSession`). It maps a subagent's child session to its parent
  * chat and listens for the connection's lifetime; `lotsman start` and `listen` do neither, and with
@@ -78,7 +80,7 @@ export function clientCapabilities(air: boolean): ClientCapabilities {
       // Cursors and the rewind they name (ADR 0044): only for the chat, which has a transcript to cut.
       ...(LOTSMAN_AIR_META ? { cursors: {}, rewind: {} } : {}),
     },
-    ...(LOTSMAN_AIR_META ? { _meta: LOTSMAN_AIR_META } : {}),
+    _meta: { ...LOTSMAN_AIR_META, ...CHILD_UPDATES_META },
   };
 }
 

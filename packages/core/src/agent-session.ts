@@ -45,6 +45,7 @@ import {
   type AsyncTaskUpdate,
   type SubagentUpdate,
 } from '@lotsman/acp/air';
+import { childOfCall, narrowChildUpdate, withoutChildName } from '@lotsman/acp/child-sessions';
 import { narrowCursorUpdate } from '@lotsman/acp/cursors';
 import type { ClientGate } from '@lotsman/acp/gate';
 import type {
@@ -83,6 +84,7 @@ import {
   ofChild,
   NO_TASKS,
   agentTasksView,
+  childStep,
   endTurn,
   foldAsyncTask,
   foldChildStep,
@@ -789,7 +791,10 @@ export class AgentSession {
    * parent whose chat shows the child's row and asks its questions, and the name it is labelled with
    * (ADR 0016). A nested child maps to the same top-level parent. Live state, never persisted.
    */
-  readonly #children = new Map<SessionId, { readonly parent: SessionId; readonly name: string }>();
+  readonly #children = new Map<
+    SessionId,
+    { readonly parent: SessionId; readonly name: string; readonly lostOnLoad: boolean }
+  >();
   /** Every child so far, ended ones too: what a subagent left running still belongs to its parent. */
   readonly #parents = new Map<SessionId, { readonly parent: SessionId; readonly name: string }>();
   /**
@@ -2456,6 +2461,12 @@ export class AgentSession {
     client.onWireMessage((message) => {
       if (message.method === 'quota/status_update')
         this.#limitMemory.takeStatus(this.#handleAgent(), message.params);
+      const told = narrowChildUpdate(message.method, message.params);
+      if (told) {
+        if (told.subagent) this.#takeSubagent(told.root, told.subagent);
+        if (told.update) this.#takeChildStep(told.child, told.update);
+        return;
+      }
       if (message.method !== 'session/update') return;
       const cursor = narrowCursorUpdate(message.params);
       if (cursor) {
@@ -2476,12 +2487,12 @@ export class AgentSession {
         this.#takeAsyncTask(task.sessionId, task.update);
         return;
       }
-      const told = narrowNoticeNotification(message.params);
-      if (told) {
+      const noticed = narrowNoticeNotification(message.params);
+      if (noticed) {
         // On record like the answer it stands beside: an agent that got no `session.notices` writes it there.
-        if (!this.#holds(told.sessionId)) return;
+        if (!this.#holds(noticed.sessionId)) return;
         if (this.#turnFeed !== null) this.#turnSaid = true;
-        this.#record(told.sessionId, [noticeEntry(this.#now(), told.sessionId, told.notice)]);
+        this.#record(noticed.sessionId, [noticeEntry(this.#now(), noticed.sessionId, noticed.notice)]);
         return;
       }
       const subagent = narrowSubagentNotification(message.params);
@@ -2504,15 +2515,7 @@ export class AgentSession {
         // working"), so the strip shows that the agent works.
         this.#onUpdate(notification, '', '', notification.sessionId);
       }
-      // A child session's own updates: its tool calls move its row. Its transcript is not written into
-      // the parent's record; the row is what the parent's chat shows of it.
-      const child = this.#children.get(notification.sessionId);
-      if (child === undefined) return;
-      const { update } = notification;
-      if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return;
-      const title = update.title;
-      if (typeof title !== 'string' || title.trim() === '') return;
-      this.#updateTasks(child.parent, (tasks) => foldChildStep(tasks, notification.sessionId, title));
+      this.#takeChildStep(notification.sessionId, notification.update);
     });
     // Nothing the process ran survives it, whether it exited, crashed or was closed.
     client.onClosed((reason) => {
@@ -2596,13 +2599,23 @@ export class AgentSession {
     const parent = via?.parent ?? (this.#holds(parentId) ? parentId : null);
     if (parent === null) return;
     const child = update.subagentSessionId;
-    this.#children.set(child, { parent, name: update.name });
+    this.#children.set(child, { parent, name: update.name, lostOnLoad: update.lostOnLoad === true });
     this.#parents.set(child, { parent, name: update.name });
     this.#updateTasks(parent, (tasks) => foldSubagent(tasks, update, this.#now));
     const early = this.#tasks.get(child);
     if (early === undefined) return;
     this.#tasks.delete(child);
     this.#updateTasks(parent, (tasks) => adoptTasks(tasks, early, child, update.name));
+  }
+
+  /**
+   * A child session's own updates: its tool calls move its row. Its transcript is not written into the
+   * parent's record; the row is what the parent's chat shows of it.
+   */
+  #takeChildStep(sessionId: SessionId, update: SessionUpdate): void {
+    const child = this.#children.get(sessionId);
+    const step = child && childStep(update);
+    if (child && step) this.#updateTasks(child.parent, (tasks) => foldChildStep(tasks, sessionId, step));
   }
 
   /** A subagent's scripts and watchers are listed, noted and stopped in its parent's chat (ADR 0016). */
@@ -2618,19 +2631,30 @@ export class AgentSession {
 
   /**
    * Who a permission request is from: a session this controller holds, a known child (asked in its
-   * parent's chat, labelled with its name), or a session it cannot place (`foreign`: an opencode child,
-   * a subagent whose spawn has not arrived) — asked in this chat all the same, labelled as such.
+   * parent's chat, labelled with its name), or a session it cannot place (`foreign`: a subagent whose
+   * spawn has not arrived) — asked in this chat all the same, labelled as such.
    * `owner` is the record the decision is filed in, `null` when this chat holds no session yet.
+   *
+   * **A request in the chat's own session can still be a child's** (`childOfCall`, ADR 0051): opencode asks
+   * for a subagent under the parent's id. An ended child counts too, because it can run again. `child` is
+   * the session a grant is kept for, so an "always" given to a subagent never answers its parent.
    */
-  #requester(sessionId: unknown): {
+  #requester(
+    sessionId: unknown,
+    toolCallId?: unknown,
+  ): {
     readonly owner: SessionId | null;
+    readonly child?: SessionId;
     readonly subagent?: string;
     readonly foreign?: true;
   } {
     const held = this.#agentSession ?? this.#turnSession ?? this.#session?.id ?? null;
     if (typeof sessionId !== 'string') return { owner: held, foreign: true };
-    const child = this.#children.get(sessionId);
-    if (child !== undefined) return { owner: child.parent, subagent: child.name };
+    const known = this.#children.get(sessionId);
+    if (known !== undefined) return { owner: known.parent, child: sessionId, subagent: known.name };
+    const child = childOfCall(toolCallId, this.#parents.keys());
+    const of = child === null ? undefined : this.#parents.get(child);
+    if (child !== null && of) return { owner: of.parent, child, subagent: of.name };
     return this.#holds(sessionId) ? { owner: sessionId } : { owner: held, foreign: true };
   }
 
@@ -2675,13 +2699,14 @@ export class AgentSession {
     this.#callFacts.delete(sessionId);
     // **A running child session's row survives.** AIR's form never announces a child again after a
     // load (`native-subagents.js`), so forgetting it would lose a subagent that still works and may still
-    // ask; its own state update ends it. Every other row goes, as the adapter's own list does.
+    // ask; its own state update ends it. Not so where the agent goes silent about it (`lostOnLoad`): its
+    // row would run for ever. Every other row goes, as the adapter's own list does.
     const before = this.#tasks.get(sessionId) ?? [];
     const kept = before.filter(
       (task) =>
         task.childSessionId !== undefined &&
         !isTaskOver(task.state) &&
-        this.#children.has(task.childSessionId),
+        this.#children.get(task.childSessionId)?.lostOnLoad === false,
     );
     for (const [child, known] of [...this.#children]) {
       if (known.parent === sessionId && !kept.some((task) => task.childSessionId === child)) {
@@ -3047,15 +3072,21 @@ export class AgentSession {
         }
         return readTextSlice(found.file, request);
       },
-      permission: async (request: RequestPermissionRequest) => {
+      permission: async (asked: RequestPermissionRequest) => {
         // **Whose question it is, from the request's own session id** (ADR 0016). A session this
         // controller holds asks in its chat; a known subagent's child session asks in its parent's chat,
         // labelled with the subagent's name; a session it cannot place asks here too, labelled "from
         // another session". **Only the chat's own sessions may be answered by Auto or a stored grant**:
         // the person chose those for this conversation's turns, not for work they cannot see.
-        const from = this.#requester(request.sessionId);
+        const from = this.#requester(asked.sessionId, asked.toolCall?.toolCallId);
         const sessionId = from.owner;
         const subagent = from.subagent;
+        // The card and the line name the subagent already; the agent may put it into the title as well.
+        const title = asked.toolCall?.title;
+        const request =
+          subagent !== undefined && typeof title === 'string'
+            ? { ...asked, toolCall: { ...asked.toolCall, title: withoutChildName(title, subagent) } }
+            : asked;
         const elsewhere = subagent !== undefined || from.foreign === true;
         const label = from.foreign ? `another session ${String(request.sessionId)}` : subagent;
         // **The gate's return value is an option id or `null`, not a decision.** `PermissionGate` is
@@ -3129,8 +3160,8 @@ export class AgentSession {
         const chosen = sessionAnswer(view, decision.optionId, this.#policy()?.alwaysAllow);
         // No turn session means no key to remember it under, which is the fail-closed reading: the
         // narrower id still goes out and the next call asks again. A request from elsewhere is keyed by
-        // its own session id, which no request of this chat's own sessions ever looks up.
-        const grantKey = elsewhere ? request.sessionId : sessionId;
+        // its own session's id, which no request of this chat's own sessions ever looks up.
+        const grantKey = elsewhere ? (from.child ?? request.sessionId) : sessionId;
         if (chosen.remember && typeof grantKey === 'string') this.#grants.allow(grantKey, ref);
         return answer({ type: 'allowed', optionId: chosen.optionId });
       },
