@@ -3,6 +3,7 @@ packages/core/src/agents/adapter-run.ts
 packages/core/src/agents/adapter-setup.ts
 packages/core/src/agents/adapter-update.ts
 packages/core/src/agents/adapter-versions.ts
+packages/core/src/agents/agent-group.ts
 packages/core/src/agents/agent-version.ts
 packages/core/src/agents/catalog.ts
 packages/core/src/agents/choice.ts
@@ -91,6 +92,8 @@ packages/core/src/mcp/client.ts
 packages/core/src/mcp/connect-server.ts
 packages/core/src/mcp/session-info.ts
 packages/core/src/mcp-toggles.ts
+packages/core/src/memory/stages.ts
+packages/core/src/memory/watchdog.ts
 packages/core/src/mic-view.ts
 packages/core/src/model-download.ts
 packages/core/src/model-policy.ts

@@ -67,6 +67,7 @@ import {
   isAtBottom,
   resolveFollow,
   shouldRetryFollow,
+  stoppedForMemory,
   createThrottle,
   TranscriptProjection,
   anchoredValue,
@@ -403,12 +404,15 @@ export class TranscriptView {
       readonly toolPresenter?: ToolPresenter;
       readonly scroller?: ScrollerFactory;
       readonly textGuard?: TextGuard;
-      /** Send the person's last message once more. Absent: a failed turn offers no button. */
-      readonly onSendAgain?: () => void;
+      /**
+       * Send the person's last message once more, or `goOn` with the work a stop for memory cut off. Absent:
+       * a failed turn offers no button.
+       */
+      readonly onSendAgain?: (goOn: boolean) => void;
     } = {},
   ) {
     this.#canSendAgain = options.onSendAgain !== undefined;
-    this.#again.connect('clicked', () => options.onSendAgain?.());
+    this.#again.connect('clicked', () => options.onSendAgain?.(stoppedForMemory(this.#items)));
     this.#textGuard = options.textGuard;
     this.#toolPresenter = options.toolPresenter;
     this.#column = new Gtk.Box({
@@ -945,6 +949,7 @@ export class TranscriptView {
   #keepAgainLast(): void {
     // The same rule as the list's mark: a mode line or a notice after the failure does not take it away.
     const due = this.#canSendAgain && endsInFailure(this.#items);
+    if (due) this.#again.label = stoppedForMemory(this.#items) ? _('Continue') : _('Send again');
     const shown = this.#again.get_parent() === this.#column;
     if (shown && due && this.#again.get_prev_sibling() === (this.#rows.at(-1) ?? null)) return;
     if (shown) this.#column.remove(this.#again);
