@@ -32,7 +32,8 @@ function world(
 ) {
   const log: string[] = [];
   const undo: (() => void)[] = [];
-  const dialogs: { text: string; copies: (all: boolean) => Promise<string>; yes: (all: boolean) => void }[] = [];
+  const dialogs: { text: string; copies: (all: boolean) => Promise<string>; yes: (all: boolean) => void }[] =
+    [];
   const remote = RemoteRows.from([{ id: 'dev-b', name: 'Phone', online: true, sessions }], null);
   const it = new ShelfActions({
     local: () => records,
@@ -121,7 +122,13 @@ export default async () => {
       expect(await dialog!.copies(false)).toBe('The agent (alpha) deletes its own copy too.');
       dialog!.yes(false);
       await settle();
-      expect(w.log).toStrictEqual(['delete.ask here a', 'left a', 'delete here a', 'refresh ', 'say Session deleted']);
+      expect(w.log).toStrictEqual([
+        'delete.ask here a',
+        'left a',
+        'delete here a',
+        'refresh ',
+        'say Session deleted',
+      ]);
       w.log.length = 0;
       dialog!.yes(true);
       await settle();
@@ -135,11 +142,25 @@ export default async () => {
       w.dialogs[0]!.yes(false);
       await settle();
       expect(w.log).toContain('delete here a stop');
-      const began = world([local('a')], [], (op) => (op === 'delete' ? { done: [], busy: ['a'] } : undefined));
+      const began = world([local('a')], [], (op) =>
+        op === 'delete' ? { done: [], busy: ['a'] } : undefined,
+      );
       began.it.delete('a');
       began.dialogs[0]!.yes(false);
       await settle();
       expect(began.log.at(-1)).toBe('tell It could not be deleted: It has started to work. Try again.');
+    });
+
+    await it('stops only what the question named, device by device', async () => {
+      const w = world([local('a')], [there('r', { parent: 'a', parentDevice: 'here' })], () => undefined, [
+        'a',
+      ]);
+      w.it.delete('a');
+      await w.dialogs[0]!.copies(true);
+      w.dialogs[0]!.yes(true);
+      await settle();
+      expect(w.log).toContain('delete here a stop');
+      expect(w.log).toContain('delete dev-b r');
     });
 
     await it('tells what stayed', async () => {
@@ -147,9 +168,21 @@ export default async () => {
         op === 'delete' ? { done: ['a'], kept: [{ id: 'a', agent: 'alpha', why: 'refused' }] } : undefined,
       );
       w.it.delete('a');
+      await w.dialogs[0]!.copies(false);
       w.dialogs[0]!.yes(false);
       await settle();
       expect(w.log.at(-1)).toBe('tell The agent (alpha) still has its own copy: refused');
+      // The question said already that it stays: that is no news.
+      const known = world([local('a')], [], (op) =>
+        op === 'delete'
+          ? { done: ['a'], kept: [{ id: 'a', agent: 'alpha', why: 'cannot' }] }
+          : [{ id: 'a', agent: 'alpha', agentDeletes: false }],
+      );
+      known.it.delete('a');
+      await known.dialogs[0]!.copies(false);
+      known.dialogs[0]!.yes(false);
+      await settle();
+      expect(known.log.at(-1)).toBe('say Session deleted');
     });
 
     await it('says it when the agent keeps its copy, or cannot be asked', async () => {
@@ -159,8 +192,15 @@ export default async () => {
       ]);
       expect(text).toContain('The agent (alpha) cannot delete its own copy');
       expect(text).toContain('The agent (beta) could not be asked');
-      const { body } = deleteQuestion({ label: 'a', below: 0, works: false, unreachable: ['Phone'] });
+      const { body } = deleteQuestion({
+        label: 'a',
+        below: 0,
+        works: false,
+        alsoOn: ['Tablet'],
+        unreachable: ['Phone'],
+      });
       expect(body).toContain('Phone cannot be reached');
+      expect(body).toContain('Its copy on Tablet goes too.');
     });
   });
 };

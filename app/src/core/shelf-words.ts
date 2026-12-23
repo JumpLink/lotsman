@@ -49,6 +49,8 @@ export function deleteQuestion(subject: {
   readonly below: number;
   /** It works or waits for the person now. */
   readonly works: boolean;
+  /** Where else a copy of it is deleted, from before it moved. */
+  readonly alsoOn: readonly string[];
   /** Devices that hold a copy and cannot be asked. */
   readonly unreachable: readonly string[];
 }): DeleteQuestion {
@@ -60,6 +62,13 @@ export function deleteQuestion(subject: {
       { name: subject.label },
     ),
     ...(subject.works ? [_('It works right now, and is stopped.')] : []),
+    ...(subject.alsoOn.length > 0
+      ? [
+          fmt(_('It moved between devices. Its copy on {devices} goes too.'), {
+            devices: subject.alsoOn.join(', '),
+          }),
+        ]
+      : []),
     ...(subject.unreachable.length > 0
       ? [
           fmt(_('{devices} cannot be reached or does not allow it: the copy there stays.'), {

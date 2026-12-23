@@ -141,26 +141,32 @@ export class ShelfActions {
     const below = startedBy(key, ports.rows());
     const targets = (all: boolean) =>
       shelfTargets([key], ports.local(), ports.remote(), all ? 'all' : 'none');
-    const works = ports.works(key);
+    // What the question says that it is stopped, and nothing else, may be stopped.
+    const said = new Set(ports.works(key) ? [key] : []);
+    // The agents' copies the question says go too: only when one of those stays is there news afterwards.
+    const promised = new Set<string>();
+    const { calls, unreachable } = targets(false);
     ports.askDelete(
       deleteQuestion({
         label: labelOf(record),
         below: below.length,
-        works,
-        unreachable: targets(false).unreachable,
+        works: said.has(key),
+        alsoOn: calls.flatMap(({ name, keys }) => (keys.includes(key) ? [] : [name || _('this device')])),
+        unreachable,
       }),
       async (all) => {
-        const belowWorks = all && below.some((id) => ports.works(id));
+        const working = all ? below.filter((id) => ports.works(id)) : [];
+        for (const id of working) said.add(id);
         const answers = (await Promise.all(targets(all).calls.map((target) => this.#answers(target)))).flat();
+        for (const { id, agentDeletes } of answers) if (agentDeletes) promised.add(id);
         return [
           agentCopyText(answers),
-          ...(belowWorks ? [_('A session it started works right now, and is stopped.')] : []),
+          ...(working.length > 0 ? [_('A session it started works right now, and is stopped.')] : []),
         ]
           .filter((part) => part !== '')
           .join(' ');
       },
-      (all) =>
-        void this.#delete(key, targets(all).calls, works || (all && below.some((id) => ports.works(id)))),
+      (all) => void this.#delete(key, targets(all).calls, said, promised),
     );
   }
 
@@ -173,7 +179,12 @@ export class ShelfActions {
     }
   }
 
-  async #delete(key: string, calls: readonly ShelfTarget[], stop: boolean): Promise<void> {
+  async #delete(
+    key: string,
+    calls: readonly ShelfTarget[],
+    said: ReadonlySet<string>,
+    promised: ReadonlySet<string>,
+  ): Promise<void> {
     const ports = this.#ports;
     const kept: DeleteOutcome['kept'][number][] = [];
     const left: string[] = [];
@@ -182,11 +193,12 @@ export class ShelfActions {
     // First: its agent ends now, and a page that shows that would look like a failure.
     ports.left([key]);
     await Promise.all(
-      calls.map(async ({ device, name, ids }) => {
+      calls.map(async ({ device, name, ids, keys }) => {
+        const stop = keys.some((one) => said.has(one));
         try {
           const outcome = parseDeleted(await ports.call(device, 'delete', { ids, stop }));
           done += outcome.done.length;
-          kept.push(...outcome.kept);
+          kept.push(...outcome.kept.filter(({ id }) => promised.has(id)));
           left.push(...outcome.left);
           if (outcome.busy.length > 0)
             failed.push({ device: name, why: _('It has started to work. Try again.') });

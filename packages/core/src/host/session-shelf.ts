@@ -58,7 +58,7 @@ export interface AgentCopies {
 
 export interface ShelfPorts {
   readonly service: Pick<SessionService, 'find' | 'end' | 'restIdle'>;
-  readonly store: Pick<SessionStore, 'heads' | 'update' | 'remove' | 'removeFromCopies'>;
+  readonly store: Pick<SessionStore, 'heads' | 'broughtBack' | 'update' | 'remove' | 'removeFromCopies'>;
   /** Write what waits for the store. */
   readonly flush: () => void;
   /** Which of the store's sessions are the person's: no other may be named here. */
@@ -77,9 +77,12 @@ export class SessionShelf {
   readonly #going = new Set<string>();
   #changes = 0;
 
-  /** Counts what this shelf changed: a window that sees another number reads its list again. */
+  /**
+   * Counts what this shelf changed and what a message brought back: a window that sees another number looks
+   * at the store again.
+   */
   get changes(): number {
-    return this.#changes;
+    return this.#changes + this.#ports.store.broughtBack();
   }
 
   constructor(ports: ShelfPorts) {

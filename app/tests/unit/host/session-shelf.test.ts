@@ -115,14 +115,19 @@ export default async () => {
     });
 
     await it('counts what changed, so that a window knows when to look again', async () => {
-      await withShelf(async ({ shelf, add }) => {
+      await withShelf(async ({ shelf, store, add, archived }) => {
         add('a');
         shelf.archive(['nobody']);
         expect(await callShelf(shelf, { kind: 'person' }, 'shelf.changes', {})).toBe(0);
         shelf.archive(['a']);
         shelf.unarchive(['a']);
+        expect(shelf.changes).toBe(2);
+        shelf.archive(['a']);
+        store.append('a', [PROMPT]);
+        expect(archived()).toStrictEqual([]);
+        expect(shelf.changes).toBe(4);
         await shelf.delete(['a'], false);
-        expect(shelf.changes).toBe(3);
+        expect(shelf.changes).toBe(5);
       });
     });
 

@@ -776,6 +776,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** Archive and delete, when the host has them (ADR 0055). */
   #shelf: ShelfActions | null = null;
   #shelfMenu: Record<'archive' | 'unarchive' | 'delete', Gio.SimpleAction> | null = null;
+  /** What the last archive or delete said, while it is on screen. */
+  #shelfToast: Adw.Toast | null = null;
   /** The host's `shelf.changes` as last seen; `null`: it has none to tell. */
   #shelfChanges: unknown = undefined;
   /** `win.take-over` and `win.take-over-quick`, switched with the remote session on screen. */
@@ -1457,6 +1459,10 @@ export class MainWindow extends Adw.ApplicationWindow {
         if (chat.openSessionId && !this.#diedAtWork.has(chat)) this.#desk.observe(chat.openSessionId);
       }
       this.#continue?.observe();
+      // A message brings an archived session back: seen at once here, and within two seconds elsewhere.
+      const shown = this.#pool.visible;
+      if (shown?.turnRunning && shown.openSessionId && this.#sessions.main.isArchived(shown.openSessionId))
+        this.#syncStore();
       this.#deliverNotices();
       this.#nameFinished();
       // An agent's start that failed is answered now ("did not start", which is then true), so the
@@ -1608,9 +1614,6 @@ export class MainWindow extends Adw.ApplicationWindow {
             if (!this.#pool.find(id)) this.#desk.observe(id);
           if (!this.#admitSubagents(unknown)) this.#refreshSessions();
           if (!same) this.#showActivity();
-          // Someone wrote in one that is archived, here or from a phone: it is back in the list.
-          if (this.#records.some(({ id, archivedAt }) => archivedAt !== undefined && next.has(id)))
-            this.#syncStore();
         })
         .then(() => this.#lookAtShelf())
         .then(async () => this.#showMemory(await memory()))
@@ -2534,6 +2537,12 @@ export class MainWindow extends Adw.ApplicationWindow {
           toast.buttonLabel = _('Undo');
           toast.connect('button-clicked', undo);
         }
+        // The newest at once: in a queue, the undo of a swipe would come up after the next three.
+        this.#shelfToast?.dismiss();
+        this.#shelfToast = toast;
+        toast.connect('dismissed', () => {
+          if (this.#shelfToast === toast) this.#shelfToast = null;
+        });
         this._toasts.add_toast(toast);
       },
       askDelete: (question, copies, onDelete) => void showDeleteDialog(this, { question, copies, onDelete }),
@@ -2554,7 +2563,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       unarchive: onScreen('unarchive', (key) => void actions.unarchive([key])),
       delete: onScreen('delete', (key) => actions.delete(key)),
     };
-    this._archivedBanner.connect('button-clicked', () => this.activate_action('win.unarchive', null));
+    this._archivedBanner.connect('button-clicked', () => this.activate_action('unarchive', null));
 
     const archived = new Gio.SimpleAction({ name: 'archived' });
     archived.connect('activate', () => this.#openArchive());
@@ -2680,6 +2689,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       return [
         {
           ...rest,
+          updatedAt: head.updatedAt,
           ...(head.archivedAt !== undefined ? { archivedAt: head.archivedAt } : {}),
           ...(head.parent !== undefined ? { parent: head.parent } : {}),
           ...(head.parentDevice !== undefined ? { parentDevice: head.parentDevice } : {}),

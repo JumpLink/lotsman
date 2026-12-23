@@ -26,8 +26,8 @@ export function showDeleteDialog(parent: Gtk.Widget, options: DeleteDialogOption
   const { question } = options;
   const dialog = new Adw.AlertDialog({ heading: question.heading, body: question.body });
   const spinner = new Adw.Spinner({ valign: Gtk.Align.START });
-  const copies = new Gtk.Label({ wrap: true, xalign: 0, hexpand: true, useMarkup: false });
-  const line = new Gtk.Box({ spacing: 10 });
+  const copies = new Gtk.Label({ wrap: true, justify: Gtk.Justification.CENTER, useMarkup: false });
+  const line = new Gtk.Box({ spacing: 10, halign: Gtk.Align.CENTER });
   line.append(spinner);
   line.append(copies);
   const extra = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 18 });

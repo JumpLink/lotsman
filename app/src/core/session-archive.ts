@@ -6,6 +6,7 @@
  * `remote:<device>:<id>`, and `RemoteRows.of` knows its device.
  */
 
+import { PARENT_ON_READER } from '@lotsman/core';
 import { archivedIds, byRecency, isAgentChild, labelOf, type SessionRecord } from '@lotsman/session';
 
 import { underRemote, type RemoteRows } from './remote-rows.ts';
@@ -36,6 +37,8 @@ export interface ShelfTarget {
   readonly device: string | null;
   readonly name: string;
   readonly ids: readonly string[];
+  /** The rows of `ids`, in the same order. */
+  readonly keys: readonly string[];
 }
 
 export interface ShelfTargets {
@@ -49,7 +52,9 @@ export interface ShelfTargets {
  * the session that started it (each host takes its own children along), `'all'` every one of them.
  *
  * A session that moved (ADR 0040) has a copy on the device it left, under the same id. It goes the same way,
- * or a deleted session would come back into the list as that copy.
+ * or a deleted session would come back into the list as that copy. Only a copy whose own record says that it
+ * went to that very device: ids are each device's own to choose, so the same id alone proves nothing, and a
+ * paired device must not be able to name a session of this one.
  */
 export function shelfTargets(
   keys: readonly string[],
@@ -71,19 +76,34 @@ export function shelfTargets(
       }
   }
   const sessionOf = (id: string): string => remote.of(id)?.sessionId ?? id;
-  const sessions = new Set([...wanted].map(sessionOf));
-  const calls = new Map<string | null, { name: string; ids: string[] }>();
+  // `PARENT_ON_READER` is how `RemoteRows` names this device.
+  const placeOf = (id: string, device = remote.of(id)?.device ?? PARENT_ON_READER): string =>
+    `${device}\u001f${sessionOf(id)}`;
+  const places = new Set([...wanted].map((id) => placeOf(id)));
+  const moved = rows.filter((row) => row.movedTo !== undefined && !wanted.has(row.id));
+  // Again after each hit: a session can have moved more than once.
+  for (let more = true; more;) {
+    more = false;
+    for (const { id, movedTo } of moved)
+      if (!wanted.has(id) && places.has(placeOf(id, movedTo!.device))) {
+        wanted.add(id);
+        places.add(placeOf(id));
+        more = true;
+      }
+  }
+  const calls = new Map<string | null, { name: string; ids: string[]; keys: string[] }>();
   const unreachable = new Set<string>();
   for (const row of rows) {
-    if (!wanted.has(row.id) && !sessions.has(sessionOf(row.id))) continue;
+    if (!wanted.has(row.id)) continue;
     const origin = remote.of(row.id);
     if (origin && !(origin.online && origin.mayArchive)) {
       unreachable.add(origin.name);
       continue;
     }
     const device = origin?.device ?? null;
-    const call = calls.get(device) ?? { name: origin?.name ?? '', ids: [] };
+    const call = calls.get(device) ?? { name: origin?.name ?? '', ids: [], keys: [] };
     call.ids.push(sessionOf(row.id));
+    call.keys.push(row.id);
     calls.set(device, call);
   }
   return {

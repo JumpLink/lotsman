@@ -69,6 +69,8 @@ export interface SessionStore {
   all(): SessionRecord[];
   /** Every record without its transcript, in no order: what a tree or a mark is read from, quickly. */
   heads(): SessionHead[];
+  /** How often a message written here brought a session back out of the archive (ADR 0055). */
+  broughtBack(): number;
   get(id: string): SessionRecord | undefined;
   create(record: SessionRecord): SessionRecord;
   update(id: string, change: (record: SessionRecord) => SessionRecord): SessionRecord;
@@ -705,15 +707,20 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     });
 
   /** A message brings a session back out of the archive, and with it what it hangs under (ADR 0055). */
+  let returned = 0;
   const bringBack = (record: SessionRecord, entries: readonly TranscriptEntry[]): SessionRecord => {
     if (!holdsPrompt(entries)) return record;
+    if (record.archivedAt !== undefined) returned++;
     const seen = new Set([record.id]);
     for (let up = localParentOf(record); up !== null && !seen.has(up);) {
       seen.add(up);
       const head = readHead(up);
       if (!head) break;
       const parent = { ...head, turns: [] } as SessionRecord;
-      if (parent.archivedAt !== undefined) writeHead(withoutArchived(parent));
+      if (parent.archivedAt !== undefined) {
+        writeHead(withoutArchived(parent));
+        returned++;
+      }
       up = localParentOf(parent);
     }
     return withoutArchived(record);
@@ -826,7 +833,19 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
       return left;
     });
 
-  return { all, heads, get, create, update, append, appendMany, truncate, remove, removeFromCopies };
+  return {
+    all,
+    heads,
+    broughtBack: () => returned,
+    get,
+    create,
+    update,
+    append,
+    appendMany,
+    truncate,
+    remove,
+    removeFromCopies,
+  };
 }
 
 /**

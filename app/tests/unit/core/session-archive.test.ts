@@ -73,8 +73,8 @@ export default async () => {
     await it('asks the other device for what runs there, and no host for what it takes along by itself', async () => {
       const rows = phone([there, under]);
       expect(shelfTargets(['a'], [parent, child], rows, 'devices').calls).toStrictEqual([
-        { device: null, name: '', ids: ['a'] },
-        { device: 'dev-b', name: 'Phone', ids: ['r1'] },
+        { device: null, name: '', ids: ['a'], keys: ['a'] },
+        { device: 'dev-b', name: 'Phone', ids: ['r1'], keys: [remoteKey('dev-b', 'r1')] },
       ]);
       expect(shelfTargets(['a'], [parent, child], rows, 'none').calls.length).toBe(1);
       expect(
@@ -104,9 +104,43 @@ export default async () => {
       const rows = phone([wire('m')]);
       expect(mergeRows([left], rows, false).length).toBe(1);
       expect(shelfTargets([remoteKey('dev-b', 'm')], [left], rows, 'none').calls).toStrictEqual([
-        { device: null, name: '', ids: ['m'] },
-        { device: 'dev-b', name: 'Phone', ids: ['m'] },
+        { device: null, name: '', ids: ['m'], keys: ['m'] },
+        { device: 'dev-b', name: 'Phone', ids: ['m'], keys: [remoteKey('dev-b', 'm')] },
       ]);
+    });
+
+    await it('does not let the same id on another device name a session here', async () => {
+      const rows = phone([wire('m')]);
+      const key = remoteKey('dev-b', 'm');
+      const idsFor = (record: SessionRecord): string =>
+        shelfTargets([key], [record], rows, 'none')
+          .calls.map(({ device, ids }) => `${device}:${ids.join()}`)
+          .join(' ');
+      expect(idsFor(local('m'))).toBe('dev-b:m');
+      // It moved, but somewhere else.
+      expect(idsFor(local('m', { movedTo: { device: 'dev-c', name: 'Laptop', at: AT } }))).toBe('dev-b:m');
+      // Nor the other way round.
+      expect(shelfTargets(['m'], [local('m')], rows, 'none').calls.map(({ device }) => device)).toStrictEqual(
+        [null],
+      );
+    });
+
+    await it('follows a session that moved more than once', async () => {
+      const first = local('m', { movedTo: { device: 'dev-b', name: 'Phone', at: AT } });
+      const rows = RemoteRows.from(
+        [
+          { id: 'dev-c', name: 'Laptop', online: true, sessions: [wire('m')] },
+          {
+            id: 'dev-b',
+            name: 'Phone',
+            online: true,
+            sessions: [wire('m', { movedTo: { device: 'dev-c', name: 'Laptop', at: AT } })],
+          },
+        ],
+        null,
+      );
+      const { calls } = shelfTargets([remoteKey('dev-c', 'm')], [first], rows, 'none');
+      expect(calls.map(({ device }) => device)).toStrictEqual([null, 'dev-c', 'dev-b']);
     });
 
     await it("never names an agent's own subagent, which goes with its parent", async () => {
