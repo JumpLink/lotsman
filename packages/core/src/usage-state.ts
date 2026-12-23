@@ -391,7 +391,7 @@ function shortLimitName(id: string): string {
 }
 
 /** The name a window has in the popover. */
-function limitName(id: string): string {
+export function limitName(id: string): string {
   switch (id) {
     case 'five_hour':
       return _('5-hour limit');
@@ -405,8 +405,16 @@ function limitName(id: string): string {
       return _('Weekly limit incl. extra usage');
     case 'overage':
       return _('Extra usage');
-    default:
-      return id;
+    case 'plan':
+      return _('Plan usage');
+    case 'refusal':
+      return _('The limit that refused the last turn');
+    default: {
+      const family = /^seven_day_([a-z])([a-z]*)$/.exec(id);
+      return family
+        ? fmt(_('Weekly limit, {model}'), { model: `${family[1]!.toUpperCase()}${family[2]!}` })
+        : id;
+    }
   }
 }
 

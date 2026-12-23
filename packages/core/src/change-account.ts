@@ -16,7 +16,8 @@ import { FIRST_ACCOUNT, agentKey } from './agents/accounts.ts';
 import type { NewChatAgent } from './agents/new-chat.ts';
 import { dayAndMonth } from './day.ts';
 import { _, fmt } from './i18n.ts';
-import { quotaBlockFor, type QuotaProviderView } from './quota.ts';
+import { quotaBlockFor, type QuotaProviderView, type QuotaWindowView } from './quota.ts';
+import { limitName } from './usage-state.ts';
 
 /** The files of a session on their way to another account, until the agent there has loaded them. */
 export interface AccountMove {
@@ -42,6 +43,8 @@ export interface AccountChoice {
    */
   readonly allowance: 'left' | 'used-up' | 'unknown';
   readonly until: number | null;
+  /** Every window somebody reported, as it stands now. */
+  readonly windows: readonly QuotaWindowView[];
 }
 
 /** `agent` on another of its accounts, `null` for its own login. */
@@ -69,15 +72,15 @@ export function accountChoices(
   return same.map((entry) => {
     const key = agentKey(entry.id, entry.account);
     const block = quotaBlockFor(views, key, model);
-    const seen = views.some(
-      (view) => view.agent === key && view.windows.some(({ state }) => state === 'ok' || state === 'warning'),
-    );
+    const windows = views.filter((view) => view.agent === key).flatMap((view) => view.windows);
+    const seen = windows.some(({ state }) => state === 'ok' || state === 'warning');
     return {
       account: entry.account ?? null,
       label: entry.label,
       current: entry.account === agent.account,
       allowance: block !== null ? 'used-up' : seen ? 'left' : 'unknown',
       until: block?.until ?? null,
+      windows,
     };
   });
 }
@@ -92,9 +95,24 @@ export function accountToGoOnWith(choices: readonly AccountChoice[]): AccountCho
   );
 }
 
+/** The window nearest its end, of those that hold for every model. */
+function tightest(choice: AccountChoice): QuotaWindowView | null {
+  return choice.windows
+    .filter(({ usedPercent, extra, model }) => usedPercent !== null && !extra && model === undefined)
+    .reduce<QuotaWindowView | null>(
+      (most, window) => (most === null || window.usedPercent! > most.usedPercent! ? window : most),
+      null,
+    );
+}
+
 /** What is known of the allowance, for the line under an account's name. */
 export function allowanceLine(choice: AccountChoice): string {
-  if (choice.allowance === 'left') return _('Has allowance left');
+  if (choice.allowance === 'left') {
+    const window = tightest(choice);
+    if (window === null) return _('Has allowance left');
+    const share = fmt(_('{percent} % used'), { percent: Math.round(window.usedPercent!) });
+    return fmt(_('{limit}: {share}'), { limit: limitName(window.id), share });
+  }
   if (choice.allowance === 'unknown') return _('Allowance not known');
   if (choice.until === null) return _('Allowance used up');
   const until = new Date(choice.until);

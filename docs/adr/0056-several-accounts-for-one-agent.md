@@ -100,7 +100,15 @@ the first. The chain is now joined, and a file moved by an older Lotsman is mend
 **Not carried along:** the transcripts of the agent's own subagents. The result each one returned is in the
 conversation; writing to one of them again needs the account it ran on.
 
+## Amendment, 2026-12-24: what is left on each account
+
+17. **The usage sheet lists every account of the agent**, the chat's own first. The line above the composer keeps
+    showing what the chat's agent said live (ADR 0017). A window may have heard nothing of the other account, so
+    with more than one account the sheet draws the remembered figures (ADR 0046) and says from when they are when
+    that is more than five minutes ago. A window that has reset since is left out. With one account nothing
+    changes. The accounts in the chat options name the limit nearest its end.
+
 ## Later
 
-The allowance per account in the usage line; adding an account in Preferences with the agent's own login, and the
+Adding an account in Preferences with the agent's own login, and the
 list of accounts without a restart.

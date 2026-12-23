@@ -85,6 +85,11 @@ and also records changes that are not a release of their own.
   sessions below its own with `lotsman_session_account`
   ([ADR 0056](docs/adr/0056-several-accounts-for-one-agent.md)).
 
+- **The usage sheet shows what is left on each account**, when an agent has more than one: tap the usage line.
+  Figures the window did not just hear say from when they are. The accounts in the chat options name the limit
+  nearest its end instead of only saying that something is left
+  ([ADR 0056](docs/adr/0056-several-accounts-for-one-agent.md)).
+
 - **Restart Agent in a chat's row menu**, by right click or long press, for a chat whose agent runs: in the
   window, in `lotsman listen` or on a paired device that lets this one start sessions. The conversation is
   loaded again. While the agent answers or runs something in the background, Lotsman first says what is lost
@@ -259,6 +264,7 @@ and also records changes that are not a release of their own.
 - **A chat that went on elsewhere keeps its earlier turns after a reset.** Continued on another device, reset
   to an earlier message and moved once more, it lost everything before the first move. Files moved by an older
   Lotsman are mended when they are read.
+- **A usage bar near its limit is in the warning colour**, as its figure is.
 - **A used-up plan of Claude Code shows the limit banner**, with the time it ends when Claude names one.
 
 - **Reading a long line aloud no longer holds up the window.** Many links that never end on one line took four

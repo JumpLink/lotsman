@@ -91,6 +91,7 @@ import {
   compactionLine,
   type Compaction,
   loginUnavailableReason,
+  usageSections,
   windowCanSignIn,
   folderGone,
   makeFolder,
@@ -835,7 +836,7 @@ export class LotsmanChat extends Adw.Bin {
    */
   readonly #config: ConfigRow;
   /** Context free, the nearest limit, the cost (ADR 0017). Its own clock again: `onUsage`. */
-  readonly #usage: UsageIndicator = new UsageIndicator(() => this.#agent.usage);
+  readonly #usage: UsageIndicator;
   /**
    * The approval dialog. One per widget, because one question is ever shown at a time —
    * `@lotsman/core`'s `permission.ts` queues the rest, and `PermissionDialog.show` replaces rather
@@ -991,6 +992,10 @@ export class LotsmanChat extends Adw.Bin {
     super();
     installWidgetCss();
     this.#login = new LoginDialog(options.scrollArea);
+    this.#usage = new UsageIndicator(() => this.#agent.usage, {
+      sections: (view) => usageSections(view, this.#accounts(), new Date()),
+      ...(options.scrollArea ? { scrollArea: options.scrollArea } : {}),
+    });
 
     this.#limitDismissed = options.limitMemory?.settled ?? new Set();
     this.#offReason = options.noAgent?.sendReason;
@@ -2947,6 +2952,7 @@ export class LotsmanChat extends Adw.Bin {
   /** Open one page of the composer's menu without a pointer — `LOTSMAN_APP_MENU`. */
   openComposerMenu(page: string): boolean {
     if (page === 'options') return this.#config.openOptions();
+    if (page === 'usage') return this.#usage.open();
     const known = COMPOSER_PAGES.find((one) => one === page);
     return known !== undefined && this.#config.openPage(known);
   }

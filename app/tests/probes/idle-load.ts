@@ -151,7 +151,9 @@ const Sentinel = GObject.registerClass(
 
 const view = new TranscriptView();
 let usageView = HIDDEN_USAGE;
-const usage = new UsageIndicator(() => usageView);
+const usage = new UsageIndicator(() => usageView, {
+  sections: ({ rows }) => [{ title: null, note: null, rows }],
+});
 const agent = agentStatus({ status: 'attached', name: 'Probe' });
 const composer = new Composer({
   onSend: () => {},
