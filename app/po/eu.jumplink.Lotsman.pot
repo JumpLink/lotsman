@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 09:07+0100\n"
+"POT-Creation-Date: 2026-12-23 09:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -104,25 +104,25 @@ msgstr ""
 msgid "Answer…"
 msgstr ""
 
-#: app/src/core/self-control.ts:336
+#: app/src/core/self-control.ts:334
 msgid ""
 "Lotsman was started again after it ended while you were working (version "
 "{version}). Your last turn did not finish; continue where you left off."
 msgstr ""
 
-#: app/src/core/self-control.ts:346
+#: app/src/core/self-control.ts:344
 msgid "Continue the conversation that was interrupted when Lotsman last ended."
 msgstr ""
 
-#: app/src/core/self-control.ts:347 app/src/core/self-control.ts:397
+#: app/src/core/self-control.ts:345 app/src/core/self-control.ts:395
 msgid "Version now"
 msgstr ""
 
-#: app/src/core/self-control.ts:396
+#: app/src/core/self-control.ts:394
 msgid "Restart Lotsman. The conversation continues afterwards."
 msgstr ""
 
-#: app/src/core/self-control.ts:428
+#: app/src/core/self-control.ts:426
 msgid "A screenshot of the Lotsman window."
 msgstr ""
 
@@ -751,7 +751,7 @@ msgstr ""
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:267 app/src/frontends/gui/main.ts:456
+#: app/src/frontends/cli/listen.ts:267 app/src/frontends/gui/main.ts:458
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
@@ -1118,12 +1118,20 @@ msgstr ""
 msgid "{agentInfo} — session {sessionId} in {cwd}"
 msgstr ""
 
-#: app/src/frontends/cli/status.ts:14
+#: app/src/frontends/cli/status.ts:22
 msgid "show running tasks, recent runs and open questions"
 msgstr ""
 
-#: app/src/frontends/cli/status.ts:16
+#: app/src/frontends/cli/status.ts:24
 msgid "print the status as JSON"
+msgstr ""
+
+#: app/src/frontends/cli/status.ts:36
+msgid "Memory limit: {session} per session, {all} for all sessions together"
+msgstr ""
+
+#: app/src/frontends/cli/status.ts:40
+msgid "Memory limit: none, sessions run without their own group here"
 msgstr ""
 
 #: app/src/frontends/cli/task-commands.ts:65
@@ -1457,12 +1465,12 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:455
+#: app/src/frontends/gui/main.ts:457
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:659
+#: app/src/frontends/gui/main.ts:661
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2552,7 +2560,7 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
-#: app/src/index.ts:71
+#: app/src/index.ts:73
 msgid ""
 "use the directories of this build profile (development: the window of "
 "build:app:dev)"

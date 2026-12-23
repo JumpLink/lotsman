@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 09:07+0100\n"
+"POT-Creation-Date: 2026-12-23 09:21+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -103,7 +103,7 @@ msgstr "Nein"
 msgid "Answer…"
 msgstr "Antworten…"
 
-#: app/src/core/self-control.ts:336
+#: app/src/core/self-control.ts:334
 msgid ""
 "Lotsman was started again after it ended while you were working (version "
 "{version}). Your last turn did not finish; continue where you left off."
@@ -112,21 +112,21 @@ msgstr ""
 "(Version {version}). Dein letzter Zug wurde nicht fertig; mach dort weiter, "
 "wo du aufgehört hast."
 
-#: app/src/core/self-control.ts:346
+#: app/src/core/self-control.ts:344
 msgid "Continue the conversation that was interrupted when Lotsman last ended."
 msgstr ""
 "Die Unterhaltung fortsetzen, die beim letzten Beenden von Lotsman "
 "unterbrochen wurde."
 
-#: app/src/core/self-control.ts:347 app/src/core/self-control.ts:397
+#: app/src/core/self-control.ts:345 app/src/core/self-control.ts:395
 msgid "Version now"
 msgstr "Aktuelle Version"
 
-#: app/src/core/self-control.ts:396
+#: app/src/core/self-control.ts:394
 msgid "Restart Lotsman. The conversation continues afterwards."
 msgstr "Lotsman neu starten. Das Gespräch geht danach weiter."
 
-#: app/src/core/self-control.ts:428
+#: app/src/core/self-control.ts:426
 msgid "A screenshot of the Lotsman window."
 msgstr "Ein Bildschirmfoto des Lotsman-Fensters."
 
@@ -820,7 +820,7 @@ msgstr "listen startet noch"
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:267 app/src/frontends/gui/main.ts:456
+#: app/src/frontends/cli/listen.ts:267 app/src/frontends/gui/main.ts:458
 msgid "This device is still starting. Try again in a moment."
 msgstr "Dieses Gerät startet noch. Versuche es gleich noch einmal."
 
@@ -1228,13 +1228,22 @@ msgstr "jeden Werkzeugaufruf ohne Nachfrage ablehnen, auch im Terminal"
 msgid "{agentInfo} — session {sessionId} in {cwd}"
 msgstr "{agentInfo} — Sitzung {sessionId} in {cwd}"
 
-#: app/src/frontends/cli/status.ts:14
+#: app/src/frontends/cli/status.ts:22
 msgid "show running tasks, recent runs and open questions"
 msgstr "laufende Aufgaben, letzte Läufe und offene Fragen anzeigen"
 
-#: app/src/frontends/cli/status.ts:16
+#: app/src/frontends/cli/status.ts:24
 msgid "print the status as JSON"
 msgstr "den Status als JSON ausgeben"
+
+#: app/src/frontends/cli/status.ts:36
+msgid "Memory limit: {session} per session, {all} for all sessions together"
+msgstr ""
+"Speichergrenze: {session} je Sitzung, {all} für alle Sitzungen zusammen"
+
+#: app/src/frontends/cli/status.ts:40
+msgid "Memory limit: none, sessions run without their own group here"
+msgstr "Speichergrenze: keine, Sitzungen laufen hier ohne eigene Gruppe"
 
 #: app/src/frontends/cli/task-commands.ts:65
 msgid "there is no task \"{id}\"; `lotsman tasks` lists them"
@@ -1587,13 +1596,13 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:455
+#: app/src/frontends/gui/main.ts:457
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 "Die Sitzungen dieses Geräts laufen in lotsman listen; übernimm sie dort."
 
-#: app/src/frontends/gui/main.ts:659
+#: app/src/frontends/gui/main.ts:661
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2792,7 +2801,7 @@ msgstr ""
 msgid "OK"
 msgstr "OK"
 
-#: app/src/index.ts:71
+#: app/src/index.ts:73
 msgid ""
 "use the directories of this build profile (development: the window of "
 "build:app:dev)"

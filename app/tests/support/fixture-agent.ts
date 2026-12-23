@@ -556,9 +556,9 @@ export class FixtureAgent {
   }
 
   /** Drop the peer without a clean close, so the client's pending requests must reject. */
-  vanish(reason = 'the agent process ended'): void {
+  vanish(reason: string | Error = 'the agent process ended'): void {
     this.#closed = true;
-    this.#closeListener?.(new Error(reason));
+    this.#closeListener?.(typeof reason === 'string' ? new Error(reason) : reason);
   }
 
   // ─── the client half ───────────────────────────────────────────────────────────────────────
