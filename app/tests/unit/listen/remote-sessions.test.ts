@@ -23,6 +23,8 @@ import {
   readTranscript,
   targetOf,
   toWireEntry,
+  transcriptEntryOf,
+  parseWireTranscript,
   type Question,
   type QuestionBook,
   type SessionFetcher,
@@ -146,6 +148,24 @@ export default async () => {
       expect(JSON.stringify(line).includes('secret')).toBe(false);
       expect(JSON.stringify(line).includes('AAAA')).toBe(false);
       expect(line.tool).toStrictEqual({ kind: 'execute', title: 'Run', status: 'completed' });
+    });
+
+    await it('carries which line was sent, how many pictures it had, and why the turn failed', async () => {
+      const image = { mimeType: 'image/png', data: 'AAAA', width: 1, height: 1 };
+      const failure = { kind: 'usage-limit', reason: 'Used up.', until: '2026-12-29T10:00:00.000Z' };
+      const turns = [
+        entry(1, { kind: 'user', text: '', prompt: true, images: [image] }),
+        entry(2, { kind: 'system', failure }),
+      ];
+      const wire = JSON.parse(JSON.stringify(readTranscript(record('ses_f', turns)))) as WireTranscript;
+      const back = parseWireTranscript(wire)?.entries.map(transcriptEntryOf);
+      expect(back?.[0]?.prompt).toBe(true);
+      expect(back?.[0]?.picturesLeft).toBe(1);
+      expect(back?.[1]?.failure).toStrictEqual(failure);
+      const forged = { ...wire, entries: [{ ...wire.entries[1], failure: { kind: 7 }, prompt: true }] };
+      const kept = parseWireTranscript(forged)?.entries[0];
+      expect(kept?.failure).toBe(undefined);
+      expect(kept?.prompt).toBe(undefined);
     });
 
     await it('reads the newest window, then on from an index', async () => {

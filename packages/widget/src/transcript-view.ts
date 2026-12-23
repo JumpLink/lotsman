@@ -52,7 +52,7 @@ import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 import System from 'system';
 
-import type { TranscriptEntry } from '@lotsman/session';
+import { endsInFailure, type EntryNotice, type TranscriptEntry, type TurnFailure } from '@lotsman/session';
 
 import {
   CONFIRMATION_HOST_TYPE,
@@ -81,6 +81,8 @@ import {
   type Throttle,
   type ToolItem,
   type TranscriptItem,
+  failureText,
+  linksIn,
 } from '@lotsman/core';
 import { AgentMessage } from './agent-message.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
@@ -301,6 +303,9 @@ export class TranscriptView {
     wrap: true,
     cssClasses: ['dim-label', 'caption', CSS.turnNote],
   });
+  /** Under a failed turn that is the newest thing said: the message once more, after a model change too. */
+  readonly #again = new Gtk.Button({ label: _('Send again'), halign: Gtk.Align.CENTER, marginTop: 8 });
+  #canSendAgain = false;
   /** Who the agent bubbles are captioned with; set from the open record, before its entries. */
   #agentName = '';
   /**
@@ -397,8 +402,12 @@ export class TranscriptView {
       readonly toolPresenter?: ToolPresenter;
       readonly scroller?: ScrollerFactory;
       readonly textGuard?: TextGuard;
+      /** Send the person's last message once more. Absent: a failed turn offers no button. */
+      readonly onSendAgain?: () => void;
     } = {},
   ) {
+    this.#canSendAgain = options.onSendAgain !== undefined;
+    this.#again.connect('clicked', () => options.onSendAgain?.());
     this.#textGuard = options.textGuard;
     this.#toolPresenter = options.toolPresenter;
     this.#column = new Gtk.Box({
@@ -704,6 +713,7 @@ export class TranscriptView {
     // Opening a session *is* a request to see its newest entry, so it re-arms the follow the resize
     // path reads. Without this, opening a session at a narrow width while `#following` was false from
     // a previous session's scroll would leave the newest bubble below the fold on purpose.
+    this.#keepNoteLast();
     this.#following = true;
     this.#scrollToEnd();
     this.#fill();
@@ -926,8 +936,24 @@ export class TranscriptView {
     this.#keepNoteLast();
   }
 
+  /** Offer "Send again" or not: a chat that may not send has nothing to offer. */
+  setCanSendAgain(can: boolean): void {
+    this.#canSendAgain = can;
+    this.#keepNoteLast();
+  }
+
+  #keepAgainLast(): void {
+    // The same rule as the list's mark: a mode line or a notice after the failure does not take it away.
+    const due = this.#canSendAgain && endsInFailure(this.#items);
+    const shown = this.#again.get_parent() === this.#column;
+    if (shown && due && this.#again.get_prev_sibling() === (this.#rows.at(-1) ?? null)) return;
+    if (shown) this.#column.remove(this.#again);
+    if (due) this.#column.append(this.#again);
+  }
+
   /** The note follows the newest row: re-appended after it, since GTK 4's box has no move. */
   #keepNoteLast(): void {
+    this.#keepAgainLast();
     const shown = this.#turnNote.get_parent() === this.#column;
     if (this.#turnNote.label === '') {
       if (shown) this.#column.remove(this.#turnNote);
@@ -1177,7 +1203,8 @@ function buildItem(
       return withMedia(line, mediaRefsOfInput(item.call.rawInput, GLib.get_home_dir()));
     }
     case 'system':
-      return buildNote(item.text, item.tone);
+      if (item.failure) return buildFailure(item.failure);
+      return item.notice ? buildNotice(item.notice) : buildNote(item.text, item.tone);
     case 'host': {
       if (item.type === CONFIRMATION_HOST_TYPE) {
         const confirmation = confirmationForCard(item.data, item.at, book);
@@ -1398,6 +1425,56 @@ function buildNote(text: string, tone: 'error' | null = null): Gtk.Widget {
     align: Gtk.Align.CENTER,
     cssClasses: tone === 'error' ? [CSS.note, CSS.noteError, 'error'] : [CSS.note],
   });
+}
+
+/**
+ * A turn that brought no answer: what happened, and the agent's own reason under it. Selectable, because
+ * the reason can name a page or a setting to look up.
+ */
+function buildFailure(failure: TurnFailure): Gtk.Widget {
+  const { title, detail } = failureText(failure);
+  const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2 });
+  box.append(buildNote(title, 'error'));
+  if (detail !== '') {
+    const why = buildLabel({
+      text: detail,
+      xalign: 0.5,
+      align: Gtk.Align.CENTER,
+      cssClasses: [CSS.note, CSS.noteError],
+    });
+    why.justify = Gtk.Justification.CENTER;
+    box.append(why);
+  }
+  if (failure.kind === 'refusal' && failure.reason) {
+    for (const { url, site } of linksIn(failure.reason)) {
+      const label = fmt(_('Read more on {site}'), { site });
+      box.append(new Gtk.LinkButton({ uri: url, label, tooltipText: url, halign: Gtk.Align.CENTER }));
+    }
+    box.append(
+      buildDisclosure(
+        { icon: 'dialog-information-symbolic', title: _('Explanation from the agent') },
+        failure.reason,
+        CSS.dim,
+        false,
+      ),
+    );
+  }
+  return box;
+}
+
+/** Above this a title is cut on a phone, so the body repeats it in full. */
+const NOTICE_TITLE_MAX = 36;
+
+/** Something the agent said beside its answer, or a model it moved to: one line, the rest behind it. */
+function buildNotice(notice: EntryNotice): Gtk.Widget {
+  const title = notice.model ? fmt(_('Now running on {model}'), { model: notice.model }) : notice.title;
+  if (!notice.detail) return buildNote(title, notice.severity === 'error' ? 'error' : null);
+  const alarming = notice.severity === 'error' || notice.severity === 'warning';
+  const other = alarming ? 'dialog-warning-symbolic' : 'dialog-information-symbolic';
+  const icon = notice.model ? 'object-flip-horizontal-symbolic' : other;
+  const cut = !notice.model && title.length > NOTICE_TITLE_MAX;
+  const body = cut ? `${title}\n\n${notice.detail}` : notice.detail;
+  return buildDisclosure({ icon, title, tooltip: title }, body, CSS.dim, false);
 }
 
 /**

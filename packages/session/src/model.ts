@@ -127,6 +127,35 @@ export interface TranscriptEntry {
    * not stored: a preview is a few kilobytes, the original megabytes.
    */
   images?: EntryImage[];
+  /** Set on the `system` line of a turn that failed. */
+  failure?: TurnFailure;
+  /** How many pictures the message had that did not come along (a paired device's lines carry none). */
+  picturesLeft?: number;
+  /** Something the agent said beside its answer, or a model change it made; on a `system` line. */
+  notice?: EntryNotice;
+}
+
+/** `text` stays the whole story in English, as for `TurnFailure`. */
+export interface EntryNotice {
+  title: string;
+  detail?: string;
+  /** The agent's word: `info`, `warning`, `error` or its own. */
+  severity?: string;
+  /** Set when this is lotsman's own line: the agent moved the session to this model by itself. */
+  model?: string;
+}
+
+/**
+ * Why a turn brought no answer, on the `system` line that says so. `text` stays the whole story in
+ * English; these fields let a surface say it in the person's language and offer the message again.
+ */
+export interface TurnFailure {
+  /** Lotsman's name for it (`usage-limit`, `model`, `empty`, …). A reader treats an unknown one as an error. */
+  kind: string;
+  /** The agent's own sentence. */
+  reason?: string;
+  /** When a limit ends (ISO), if the provider named it. */
+  until?: string;
 }
 
 /** A preview of an image a prompt carried: base64, at most a few hundred pixels on its long side. */
@@ -188,6 +217,8 @@ export interface SessionRecord {
   /** How this session is put back in front of an agent. Recorded, then honoured on resume. */
   reattach: 'load' | 'resume' | null;
   turns: TranscriptEntry[];
+  /** The last turn brought no answer (`TurnFailure`). Gone with the next message. For the session list. */
+  lastTurnFailed?: true;
   /**
    * The session that started this one through the session tools (ADR 0023). **Display only**: the
    * sidebar draws the tree from it, and a restarted desk puts the child back under its parent from it
@@ -249,6 +280,37 @@ export function newSession(input: NewSession): SessionRecord {
   return record;
 }
 
+/** Whether a line is somebody saying or doing something, as opposed to bookkeeping (`system`, `host`). */
+function speaks(entry: { readonly kind: EntryKind }): boolean {
+  return entry.kind !== 'system' && entry.kind !== 'host';
+}
+
+/**
+ * Whether nobody has spoken since the last failed turn; `before` answers for what came before `turns`.
+ * Reads entries and the rows projected from them alike: bookkeeping after a failure does not end it.
+ */
+export function endsInFailure(
+  turns: readonly { readonly kind: EntryKind; readonly failure?: TurnFailure }[],
+  before = false,
+): boolean {
+  for (let index = turns.length - 1; index >= 0; index--) {
+    const entry = turns[index];
+    if (entry?.failure !== undefined) return true;
+    if (entry && speaks(entry)) return false;
+  }
+  return before;
+}
+
+/** The failure a conversation ends in (`endsInFailure`), or `null`. */
+export function failureAtEnd(turns: readonly TranscriptEntry[]): TurnFailure | null {
+  if (!endsInFailure(turns)) return null;
+  for (let index = turns.length - 1; index >= 0; index--) {
+    const failure = turns[index]?.failure;
+    if (failure) return failure;
+  }
+  return null;
+}
+
 /**
  * Append transcript lines. Mutates nothing: the store persists, so an update that cannot be written
  * must not be visible in memory either. Returns a new record.
@@ -263,6 +325,8 @@ export function appendTurns(record: SessionRecord, entries: TranscriptEntry[]): 
     if (typeof entry.agentTitle === 'string' && entry.agentTitle.trim() !== '')
       next.agentTitle = entry.agentTitle;
   }
+  if (endsInFailure(entries, record.lastTurnFailed)) next.lastTurnFailed = true;
+  else delete next.lastTurnFailed;
   return next;
 }
 

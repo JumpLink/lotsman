@@ -208,6 +208,11 @@ export function foldLimits(state: UsageLimits, update: Loose): UsageLimits {
 export class LimitMemory {
   readonly #byAgent = new Map<string, UsageLimits>();
   readonly #listeners = new Set<(agentId: string) => void>();
+  /**
+   * The `at` of every limit banner that is settled: closed by the person, or answered with another model.
+   * Kept for the window, because a retired chat rebuilds its banner from the record (`noticeOnRecord`).
+   */
+  readonly settled = new Set<string>();
 
   recall(agentId: string): UsageLimits {
     return this.#byAgent.get(agentId) ?? NO_LIMITS;

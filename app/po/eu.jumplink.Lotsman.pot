@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 19:54+0100\n"
+"POT-Creation-Date: 2026-12-22 20:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -126,123 +126,58 @@ msgstr ""
 msgid "A screenshot of the Lotsman window."
 msgstr ""
 
-#: app/src/core/session-groups.ts:44
+#: app/src/core/session-groups.ts:45
 msgid "Today"
 msgstr ""
 
-#: app/src/core/session-groups.ts:45
+#: app/src/core/session-groups.ts:46
 msgid "Yesterday"
 msgstr ""
 
-#: app/src/core/session-groups.ts:46
+#: app/src/core/session-groups.ts:47
 msgid "This week"
 msgstr ""
 
-#: app/src/core/session-groups.ts:47
+#: app/src/core/session-groups.ts:48
 msgid "Earlier"
-msgstr ""
-
-#: app/src/core/session-groups.ts:59
-msgctxt "weekday"
-msgid "Sun"
 msgstr ""
 
 #: app/src/core/session-groups.ts:60
 msgctxt "weekday"
-msgid "Mon"
+msgid "Sun"
 msgstr ""
 
 #: app/src/core/session-groups.ts:61
 msgctxt "weekday"
-msgid "Tue"
+msgid "Mon"
 msgstr ""
 
 #: app/src/core/session-groups.ts:62
 msgctxt "weekday"
-msgid "Wed"
+msgid "Tue"
 msgstr ""
 
 #: app/src/core/session-groups.ts:63
 msgctxt "weekday"
-msgid "Thu"
+msgid "Wed"
 msgstr ""
 
 #: app/src/core/session-groups.ts:64
 msgctxt "weekday"
-msgid "Fri"
+msgid "Thu"
 msgstr ""
 
 #: app/src/core/session-groups.ts:65
 msgctxt "weekday"
+msgid "Fri"
+msgstr ""
+
+#: app/src/core/session-groups.ts:66
+msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-groups.ts:70
-msgctxt "month"
-msgid "Jan"
-msgstr ""
-
-#: app/src/core/session-groups.ts:71
-msgctxt "month"
-msgid "Feb"
-msgstr ""
-
-#: app/src/core/session-groups.ts:72
-msgctxt "month"
-msgid "Mar"
-msgstr ""
-
-#: app/src/core/session-groups.ts:73
-msgctxt "month"
-msgid "Apr"
-msgstr ""
-
-#: app/src/core/session-groups.ts:74
-msgctxt "month"
-msgid "May"
-msgstr ""
-
-#: app/src/core/session-groups.ts:75
-msgctxt "month"
-msgid "Jun"
-msgstr ""
-
-#: app/src/core/session-groups.ts:76
-msgctxt "month"
-msgid "Jul"
-msgstr ""
-
-#: app/src/core/session-groups.ts:77
-msgctxt "month"
-msgid "Aug"
-msgstr ""
-
-#: app/src/core/session-groups.ts:78
-msgctxt "month"
-msgid "Sep"
-msgstr ""
-
-#: app/src/core/session-groups.ts:79
-msgctxt "month"
-msgid "Oct"
-msgstr ""
-
-#: app/src/core/session-groups.ts:80
-msgctxt "month"
-msgid "Nov"
-msgstr ""
-
-#: app/src/core/session-groups.ts:81
-msgctxt "month"
-msgid "Dec"
-msgstr ""
-
-#: app/src/core/session-groups.ts:172
-msgctxt "date"
-msgid "{day} {month}"
-msgstr ""
-
-#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2508
+#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2563
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -816,7 +751,7 @@ msgstr ""
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:267 app/src/frontends/gui/main.ts:446
+#: app/src/frontends/cli/listen.ts:267 app/src/frontends/gui/main.ts:455
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
@@ -1522,12 +1457,12 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:445
+#: app/src/frontends/gui/main.ts:454
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:620
+#: app/src/frontends/gui/main.ts:658
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2055,9 +1990,9 @@ msgid "{model} is a free hosted model, and a free model never names a session."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
-#: app/src/frontends/gui/session-list.ts:137
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1835
-#: app/src/frontends/gui/window.ts:2103
+#: app/src/frontends/gui/session-list.ts:141
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1890
+#: app/src/frontends/gui/window.ts:2158
 msgid "Main session"
 msgstr ""
 
@@ -2196,7 +2131,7 @@ msgid "From {device} · {size} · {when}"
 msgstr ""
 
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:650
+#: app/src/frontends/gui/window.ts:672
 msgid "Open"
 msgstr ""
 
@@ -2293,7 +2228,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1279
+#: app/src/frontends/gui/window.ts:1328
 msgid "Start"
 msgstr ""
 
@@ -2339,104 +2274,108 @@ msgstr ""
 msgid "The session you are looking at."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:99
+#: app/src/frontends/gui/session-list.ts:100
 msgid "Running"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:99
+#: app/src/frontends/gui/session-list.ts:102
 msgid "Waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:101
+#: app/src/frontends/gui/session-list.ts:103
+msgid "The last message was not answered"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:105
 #: app/src/frontends/gui/window.blp:322
 msgid "Rename…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:103
+#: app/src/frontends/gui/session-list.ts:107
 #: app/src/frontends/gui/window.blp:328
 msgid "Start Over…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:104
+#: app/src/frontends/gui/session-list.ts:108
 msgid "New Sub-Session"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:105
+#: app/src/frontends/gui/session-list.ts:109
 msgid "Hand over to the main session"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:106
+#: app/src/frontends/gui/session-list.ts:110
 msgid "Tell the main session when it is done"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:107
+#: app/src/frontends/gui/session-list.ts:111
 msgid "Move to Device…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:108
+#: app/src/frontends/gui/session-list.ts:112
 #: app/src/frontends/gui/window.blp:336
 msgid "Continue on this device"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:109
+#: app/src/frontends/gui/session-list.ts:113
 #: app/src/frontends/gui/window.blp:341
 msgid "Continue on this device without hand-over"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:235
+#: app/src/frontends/gui/session-list.ts:239
 msgid "Could not read the sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:248
+#: app/src/frontends/gui/session-list.ts:252
 msgid "No sessions yet"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:249
+#: app/src/frontends/gui/session-list.ts:253
 msgid "Start a chat with the + button above. Your sessions are listed here."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:564
-#: app/src/frontends/gui/session-list.ts:796
+#: app/src/frontends/gui/session-list.ts:569
+#: app/src/frontends/gui/session-list.ts:804
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/session-list.ts:566
+#: app/src/frontends/gui/session-list.ts:571
 msgid "Hide sub-sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:566
+#: app/src/frontends/gui/session-list.ts:571
 msgid "Show sub-sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:593
+#: app/src/frontends/gui/session-list.ts:598
 msgid "{count} sub-session waits for you"
 msgid_plural "{count} sub-sessions wait for you"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/session-list.ts:739
+#: app/src/frontends/gui/session-list.ts:745
 msgid "waits for you"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:819
+#: app/src/frontends/gui/session-list.ts:827
 msgid "Started by an agent"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:868
+#: app/src/frontends/gui/session-list.ts:876
 msgid "Sub-session of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:876
+#: app/src/frontends/gui/session-list.ts:884
 msgid "On {device}"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:877
+#: app/src/frontends/gui/session-list.ts:885
 msgid "On {device}, offline"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:886
+#: app/src/frontends/gui/session-list.ts:894
 msgid "{device} (offline)"
 msgstr ""
 
@@ -2583,41 +2522,41 @@ msgstr ""
 msgid "Only this device"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:649
+#: app/src/frontends/gui/window.ts:671
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:975
+#: app/src/frontends/gui/window.ts:1004
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2368
+#: app/src/frontends/gui/window.ts:2423
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2375 app/src/frontends/gui/window.ts:2447
+#: app/src/frontends/gui/window.ts:2430 app/src/frontends/gui/window.ts:2502
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2378 app/src/frontends/gui/window.ts:2461
+#: app/src/frontends/gui/window.ts:2433 app/src/frontends/gui/window.ts:2516
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2381
+#: app/src/frontends/gui/window.ts:2436
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2390 app/src/frontends/gui/window.ts:2431
+#: app/src/frontends/gui/window.ts:2445 app/src/frontends/gui/window.ts:2486
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2462
+#: app/src/frontends/gui/window.ts:2517
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2485
+#: app/src/frontends/gui/window.ts:2540
 msgid "OK"
 msgstr ""
 

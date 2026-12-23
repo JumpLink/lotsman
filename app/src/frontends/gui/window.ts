@@ -319,6 +319,19 @@ const CLOSE_HOOK_DELAY_MS = 1500;
  */
 const OFFER_CARD_MS = TICKET_MS - 60_000;
 
+/** What the store held at startup, or why it could not be read: `#load` shows that on the error page. */
+type StartRead =
+  | { readonly records: readonly SessionRecord[] }
+  | { readonly records: readonly []; readonly error: unknown };
+
+function readAtStart(loadSessions: () => readonly SessionRecord[]): StartRead {
+  try {
+    return { records: loadSessions() };
+  } catch (error) {
+    return { records: [], error };
+  }
+}
+
 export interface MainWindowOptions {
   /**
    * The session host of this app process (plan session-host 3.6): every chat's controller is a hosted
@@ -363,6 +376,11 @@ export interface MainWindowOptions {
    * error page instead of killing the app before there is a window to say why.
    */
   readonly loadSessions: () => readonly SessionRecord[];
+  /**
+   * One record as the store holds it now, or `undefined`. Opening and switching use this: `loadSessions`
+   * reads and parses every transcript of the store.
+   */
+  readonly loadSession: (id: string) => SessionRecord | undefined;
   /** Which agent to start on the first prompt. Resolved in `main.ts`: `LOTSMAN_APP_AGENT`, else the available setting, else the bundled copy, else a host install. */
   readonly agent: AgentCommand;
   /** Which copy `agent` is — what a new conversation's record names. */
@@ -597,6 +615,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #newChatParent = new WeakMap<LotsmanChat, string>();
   /** Retired chats whose agent is still being shut down; a close waits for them. */
   readonly #retiring = new Map<LotsmanChat, Promise<void>>();
+  /** Whether each conversation this window has shown ended in a failed turn, for the list's mark. */
+  readonly #lastTurnFailed = new Map<string, boolean>();
   #sweepSource: number | null = null;
   /** One idle callback per burst of chat activity: a streamed answer moves the state on every chunk. */
   #activitySource: number | null = null;
@@ -776,8 +796,11 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#mainToken = mintMainToken();
       this.#mainPin = readMainPins(options.mainSession.pinFile)[DEFAULT_MAIN_SESSION_KEY] ?? null;
     }
+    // The one read of the store at startup, shared by the desk here and the list in `#load`.
+    const start = readAtStart(options.loadSessions);
     this.#desk = new SessionDesk({
       host: this.#sessionHost(),
+      startRecords: start.records,
       token: this.#mainToken,
       limits: () => mainSessionLimits(options.mainSession?.settings(), options.mainSession?.agentCalls?.()),
       mainId: () => this.#mainPin,
@@ -930,7 +953,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       cancel: () => this.#pool.visible?.holdCancel(),
     });
     options.listen?.attach(() => this.#pool.visible?.toggleListening());
-    this.#load(options.loadSessions);
+    this.#load(start);
     if (options.selfControl) this.#startSelfControl(options.selfControl);
     this.#applyDevHooks(options.hooks);
     this.#watchCloseRequest();
@@ -1327,7 +1350,13 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** The row marks: the host's live sessions, overlaid by this window's own chats. */
   #showActivity(): void {
-    this.#sessions.setActivity(new Map([...this.#hostActivity, ...this.#pool.activity()]));
+    // A live chat knows better than the list's copy of the record, and is remembered once it is retired.
+    for (const chat of this.#pool.all)
+      if (chat.openSessionId) this.#lastTurnFailed.set(chat.openSessionId, chat.lastTurnFailed);
+    const failed = this.#records
+      .filter((record) => this.#lastTurnFailed.get(record.id) ?? record.lastTurnFailed === true)
+      .map((record) => [record.id, 'failed'] as const);
+    this.#sessions.setActivity(new Map([...failed, ...this.#hostActivity, ...this.#pool.activity()]));
   }
 
   /**
@@ -2389,7 +2418,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     };
     switch (result.state) {
       case 'moved': {
-        const record = this.#loadSessions().find((candidate) => candidate.id === origin.sessionId);
+        const record = this.#options.loadSession(origin.sessionId);
         if (record) this.#open(record);
         if (result.cleanup !== undefined) say(_('The session moved'), result.cleanup);
         return;
@@ -2556,15 +2585,19 @@ export class MainWindow extends Adw.ApplicationWindow {
     try {
       this.#records = [...this.#loadSessions()];
       this.#sessions.setSessions(this.#records);
+      // The fresh records know better than what a chat retired since then was remembered with.
+      this.#lastTurnFailed.clear();
+      this.#showActivity();
     } catch (error) {
       this.#sessions.showError(error instanceof Error ? error.message : String(error));
     }
     this.#sessions.endRefresh();
   }
 
-  #load(loadSessions: () => readonly SessionRecord[]): void {
+  #load(start: StartRead): void {
     try {
-      this.#records = [...loadSessions()];
+      if ('error' in start) throw start.error;
+      this.#records = [...start.records];
       this.#sessions.setSessions(this.#records);
       // First run: nothing to list, so the window is the chat. With sessions it stays on the list's
       // "pick one" page, as before.
@@ -2581,7 +2614,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   #fresh(record: SessionRecord): SessionRecord {
     try {
-      return this.#loadSessions().find((candidate) => candidate.id === record.id) ?? record;
+      return this.#options.loadSession(record.id) ?? record;
     } catch {
       return record;
     }
@@ -3495,6 +3528,7 @@ function factsOf(
     draft: chat.unsent.trim() !== '',
     started: chat.hasChat,
     unseenFailure: chat.failureUnseen,
+    failed: chat.lastTurnFailed,
     tasks: chat.tasksRunning,
   };
 }

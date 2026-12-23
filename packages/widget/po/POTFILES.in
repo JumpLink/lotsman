@@ -45,6 +45,7 @@ packages/core/src/custom/file.ts
 packages/core/src/custom/plan.ts
 packages/core/src/custom/settings.ts
 packages/core/src/cwd.ts
+packages/core/src/day.ts
 packages/core/src/device-manager.ts
 packages/core/src/devices.ts
 packages/core/src/devtools-deny.ts
@@ -163,6 +164,7 @@ packages/core/src/transcript-items.ts
 packages/core/src/transcript.ts
 packages/core/src/transcript-window.ts
 packages/core/src/turn-end.ts
+packages/core/src/turn-failure.ts
 packages/core/src/turn-silence.ts
 packages/core/src/turn.ts
 packages/core/src/usage-state.ts
