@@ -239,6 +239,23 @@ export interface EntryImage {
  */
 export type AgentSource = 'host' | 'bundled';
 
+/** The agent that holds a session: which one, which copy of it and which of its accounts. */
+export interface AgentRef {
+  readonly id: string;
+  /** Absent means `host`. */
+  readonly source?: AgentSource;
+  /** Absent means the agent's own login. */
+  readonly account?: string;
+}
+
+export function agentRefOf(record: Pick<SessionRecord, 'agent' | 'agentSource' | 'agentAccount'>): AgentRef {
+  return {
+    id: record.agent,
+    ...(record.agentSource ? { source: record.agentSource } : {}),
+    ...(record.agentAccount !== undefined ? { account: record.agentAccount } : {}),
+  };
+}
+
 /**
  * The model and effort a person asked for in one session, as the agent's own value ids (ADR 0049).
  * **These two and nothing else**: never an agent's mode, which decides what the agent may do unasked, and
@@ -262,6 +279,11 @@ export interface SessionRecord {
    * field existed were all started on the person's own install.
    */
   agentSource?: AgentSource;
+  /**
+   * Which of the agent's further accounts holds the session (ADR 0056), by the id the person's settings give
+   * it. **Absent means the agent's own login.** Never a folder or a credential: a label, like `agentSource`.
+   */
+  agentAccount?: string;
   /** The working directory the session runs in. Part of its *scope*, so part of the record. */
   cwd: string;
   principal: Principal;
@@ -372,6 +394,7 @@ export interface NewSession {
   id: SessionId;
   agent: string;
   agentSource?: AgentSource;
+  agentAccount?: string;
   cwd: string;
   principal?: Principal;
   boundTo?: string | null;
@@ -397,6 +420,7 @@ export function newSession(input: NewSession): SessionRecord {
   };
   // Left off the record when not given, so a record stays byte-identical to what older lotsman wrote.
   if (input.agentSource) record.agentSource = input.agentSource;
+  if (input.agentAccount !== undefined) record.agentAccount = input.agentAccount;
   if (input.supervised) record.supervised = true;
   const mcp = cleanMcp(input.mcp);
   if (mcp !== null) record.mcp = mcp;

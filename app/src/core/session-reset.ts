@@ -17,7 +17,7 @@ import {
   type NewSessionSpec,
   type PermissionMode,
 } from '@lotsman/core';
-import type { SessionRecord } from '@lotsman/session';
+import { agentRefOf, type SessionRecord } from '@lotsman/session';
 
 import { _ } from '../i18n.ts';
 
@@ -62,7 +62,7 @@ export function resetSpec(
   const model = record.wanted?.model ?? (live ? currentValue(live.options, MODEL_CATEGORY) : undefined);
   const effort = record.wanted?.effort ?? (live ? currentValue(live.options, EFFORT_CATEGORY) : undefined);
   return {
-    agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
+    agent: agentRefOf(record),
     ...(model !== undefined ? { model } : {}),
     ...(effort !== undefined ? { effort } : {}),
     mode: live?.mode ?? fallbackMode,

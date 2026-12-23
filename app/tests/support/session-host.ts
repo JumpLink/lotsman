@@ -18,6 +18,7 @@ import {
   type McpOffer,
   type AgentCommand,
   type AgentHandle,
+  type NewChatAgent,
   type NewSessionSpec,
   type OpenAgentOptions,
   type QuotaProviderView,
@@ -53,6 +54,8 @@ export interface TestSessionHostOptions {
   /** The person's own sessions, already in the store. */
   readonly records?: readonly SessionRecord[];
   readonly defaultCwd: string;
+  /** What a start may name; absent: every launcher on its own login. */
+  readonly agents?: readonly NewChatAgent[];
   readonly exists?: (path: string) => boolean;
   readonly room?: SessionRoom;
   readonly agentMode?: string | null;
@@ -164,7 +167,9 @@ export class TestSessionHost implements SessionHost {
 
   specContext(): SpecContext {
     return {
-      agents: Object.keys(this.#options.launchers).map((id) => ({ id, source: 'host' as const, label: id })),
+      agents:
+        this.#options.agents ??
+        Object.keys(this.#options.launchers).map((id) => ({ id, source: 'host' as const, label: id })),
       defaultMode: 'manual',
       defaultCwd: this.#options.defaultCwd,
       exists: this.#options.exists ?? (() => true),
@@ -231,8 +236,9 @@ export class TestSessionHost implements SessionHost {
         const at = this.#records.findIndex((record) => record.id === sessionId);
         if (at >= 0) this.#records[at] = appendTurns(this.#records[at]!, entries);
       },
-      resolveAgent: async (agentId) => {
-        const resolved = launchers[agentId];
+      resolveAgent: async (agentId, _source, account) => {
+        const launcher = launchers[agentId];
+        const resolved = launcher && account !== undefined ? { ...launcher, account } : launcher;
         return resolved
           ? { agent: { command: resolved, source: 'host', version: null, isolation: null } }
           : { problem: `no launcher ${agentId}` };
@@ -243,7 +249,7 @@ export class TestSessionHost implements SessionHost {
       },
     });
     session.startConversation(spec.cwd);
-    session.chooseNewChatAgent({ id: spec.agent.id, source: 'host' });
+    session.chooseNewChatAgent({ ...spec.agent, source: 'host' });
     // As the window's `proposeNewChat` does: the spec's model and effort are the new chat's wishes.
     session.chooseNewChatOptions({
       ...(spec.model !== undefined ? { model: spec.model } : {}),

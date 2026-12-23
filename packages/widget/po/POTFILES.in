@@ -1,4 +1,5 @@
 packages/core/src/acp-trace.ts
+packages/core/src/agents/accounts.ts
 packages/core/src/agents/adapter-run.ts
 packages/core/src/agents/adapter-setup.ts
 packages/core/src/agents/adapter-update.ts

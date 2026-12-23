@@ -51,7 +51,7 @@ export const rewindCommand = (paths: LotsmanPaths): CommandModule => ({
       process.exitCode = 1;
       return;
     }
-    const resolved = agentForRecorded(paths, record.agent, record.agentSource);
+    const resolved = agentForRecorded(paths, record.agent, record.agentSource, record.agentAccount);
     if (!resolved) return;
     const session = new AgentSession({
       command: resolved.command,

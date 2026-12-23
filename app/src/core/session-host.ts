@@ -13,6 +13,7 @@
  * No `gi://`.
  */
 
+import { ownServersOf, resolveContext } from './agent-accounts.ts';
 import { mcpSwitches } from './mcp-switches.ts';
 import { FileInbox } from './file-inbox.ts';
 import { createHash } from 'node:crypto';
@@ -22,7 +23,6 @@ import { homedir } from 'node:os';
 
 import {
   canHoldOwnMcp,
-  ownMcpServers,
   boundSession,
   storedSubagent,
   subagentReadOnly,
@@ -33,8 +33,8 @@ import {
   type SessionService,
   type SessionServiceOptions,
   connectLink,
-  gatherResolveContext,
   newChatAgents,
+  type NewChatAgent,
   listenLink,
   readHostFile,
   removeHostFile,
@@ -92,6 +92,10 @@ export function resumeFor(
   };
 }
 
+/** An entry of the picker as a device names it back: `claude:host`, `claude:host:work`. */
+const agentChoiceKey = (agent: NewChatAgent): string =>
+  [agent.id, agent.source, ...(agent.account === undefined ? [] : [agent.account])].join(':');
+
 export interface HostFiles {
   readonly lock: string;
   readonly address: string;
@@ -137,7 +141,7 @@ export function hostSessionOptions(
   info: () => HostInfo;
   /** A folder's subfolders for that form's picker (#323). */
   folders: NonNullable<HostServerOptions['folders']>;
-  /** A device's new session by agent key (`id:source`, from `info`) and folder, resolved here. */
+  /** A device's new session by agent key (`agentChoiceKey`, from `info`) and folder, resolved here. */
   startFor: NonNullable<HostServerOptions['startFor']>;
   /** A started session's parent, display only (ADR 0034 amendment §11). */
   setParent: NonNullable<HostServerOptions['setParent']>;
@@ -151,7 +155,7 @@ export function hostSessionOptions(
   const store = shared?.store ?? createSessionStore(paths.sessionsFile);
   const writer = shared?.writer ?? createTurnWriter(store);
   const configCache = fileConfigCache(configCacheFile());
-  const context = () => gatherResolveContext(paths, false, false);
+  const context = () => resolveContext(paths, false, false);
   // What no window opens gets this device's servers all the same (ADR 0052). Whoever opens a chat first starts
   // its agent, so without them a chat opened from a phone would have none for the window either.
   const serversHere = (): McpServer[] => withOwnToken(servers(), paths.settingsFile);
@@ -187,13 +191,13 @@ export function hostSessionOptions(
       arch: process.arch,
       home: homedir(),
       agents: newChatAgents(context(), null).map((agent) => ({
-        id: `${agent.id}:${agent.source}`,
+        id: agentChoiceKey(agent),
         label: agent.label,
       })),
     }),
     folders: (path) => listFolders(path),
     startFor: ({ agent, cwd }) => {
-      const [id, source] = agent.split(':');
+      const [id, source, account] = agent.split(':');
       if (!id || (source !== 'host' && source !== 'bundled')) throw new Error(`unknown agent ${agent}`);
       let folder: string;
       try {
@@ -202,11 +206,11 @@ export function hostSessionOptions(
         throw new Error(`there is no folder ${cwd} here`);
       }
       if (!statSync(folder).isDirectory()) throw new Error(`${cwd} is not a folder here`);
-      const resolved = resolveRecorded(id, source, context());
+      const resolved = resolveRecorded(id, source, context(), account);
       if ('problem' in resolved) throw new Error(resolved.problem);
       return {
         spec: { command: resolved.agent.command, source: resolved.agent.source, mcpServers: serversHere() },
-        agent: { id, source },
+        agent: { id, source, ...(account === undefined ? {} : { account }) },
         cwd: folder,
       };
     },
@@ -222,11 +226,7 @@ export function hostSessionOptions(
         throw new Error(fmt(_('This session continues on {device}.'), { device: record.movedTo.name }));
       let resolved;
       try {
-        resolved = resolveRecorded(
-          record.agent,
-          record.agentSource,
-          gatherResolveContext(paths, false, false),
-        );
+        resolved = resolveRecorded(record.agent, record.agentSource, context(), record.agentAccount);
       } catch (error) {
         throw new Error(error instanceof Error ? error.message : String(error));
       }
@@ -241,7 +241,7 @@ export function hostSessionOptions(
       // A session a device opens or starts brings none of its own.
       mcpDefaults: spec.mcpDefaults ?? mcpSwitches(paths.settingsFile).defaults,
       mcpKnown: () => mcpSwitches(paths.settingsFile).known,
-      ownMcpServers,
+      ownMcpServers: ownServersOf(paths.settingsFile),
       canHoldOwnMcp,
       inlinePermissions: true,
       configCache,
@@ -272,9 +272,9 @@ export function hostSessionOptions(
       folderGone,
       makeFolder,
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
-      resolveAgent: async (id, source) => {
+      resolveAgent: async (id, source, account) => {
         try {
-          return resolveRecorded(id, source, gatherResolveContext(paths, false, false));
+          return resolveRecorded(id, source, context(), account);
         } catch (error) {
           return { problem: error instanceof Error ? error.message : String(error) };
         }

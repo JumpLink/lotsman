@@ -25,7 +25,8 @@ import type { SessionConfigOption } from '@lotsman/acp/types';
 import { MODEL_CATEGORY, projectConfigOptions, type ConfigControl } from './config.ts';
 import { EFFORT_CATEGORY, type ComposerPage, type ComposerSettings } from './composer-menu.ts';
 import { _, fmt } from './i18n.ts';
-import type { NewChatAgent } from './agents/new-chat.ts';
+import { FIRST_ACCOUNT } from './agents/accounts.ts';
+import { findNewChatAgent, type NewChatAgent } from './agents/new-chat.ts';
 import type { ResolvedSource } from './agents/resolve.ts';
 import type { ShortLived } from './cwd.ts';
 import { parsePermissionMode, type PermissionMode } from './permission-mode.ts';
@@ -34,6 +35,8 @@ import { parsePermissionMode, type PermissionMode } from './permission-mode.ts';
 export interface NewSessionAgent {
   readonly id: string;
   readonly source?: ResolvedSource;
+  /** One of the agent's further accounts (ADR 0056). Absent: the agent's own login. */
+  readonly account?: string;
 }
 
 /** What a new session starts with. The argument of the future `lotsman_session_start`. */
@@ -64,7 +67,7 @@ export interface WantedOptions {
 
 /** What New chat remembers: the agent it used last, and per agent the model and effort picked. */
 export interface NewSessionMemory {
-  readonly agent?: { readonly id: string; readonly source: ResolvedSource };
+  readonly agent?: { readonly id: string; readonly source: ResolvedSource; readonly account?: string };
   readonly byAgent?: Readonly<Record<string, WantedOptions>>;
 }
 
@@ -75,7 +78,16 @@ const ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/i;
 /** A value id is the agent's own string; this only keeps a stored file from growing without bound. */
 const MAX_VALUE_LENGTH = 200;
 const MAX_TITLE_LENGTH = 200;
-const SPEC_KEYS: ReadonlySet<string> = new Set(['agent', 'model', 'effort', 'mode', 'cwd', 'title', 'mcp']);
+const SPEC_KEYS: ReadonlySet<string> = new Set([
+  'agent',
+  'account',
+  'model',
+  'effort',
+  'mode',
+  'cwd',
+  'title',
+  'mcp',
+]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -107,13 +119,18 @@ export function parseNewSessionMemory(raw: unknown): NewSessionMemory | string {
   let agent: NewSessionMemory['agent'];
   if (raw['agent'] !== undefined) {
     const value = raw['agent'];
-    if (!isRecord(value) || Object.keys(value).some((key) => key !== 'id' && key !== 'source'))
+    if (
+      !isRecord(value) ||
+      Object.keys(value).some((key) => key !== 'id' && key !== 'source' && key !== 'account')
+    )
       return '"newChat.agent" must be an object with an id and a source';
-    const { id, source } = value;
+    const { id, source, account } = value;
     if (typeof id !== 'string' || !ID_PATTERN.test(id)) return '"newChat.agent.id" must be a launcher id';
     if (source !== 'host' && source !== 'bundled')
       return '"newChat.agent.source" must be "host" or "bundled"';
-    agent = { id, source };
+    if (account !== undefined && (typeof account !== 'string' || !ID_PATTERN.test(account)))
+      return '"newChat.agent.account" must be an account id';
+    agent = { id, source, ...(account === undefined ? {} : { account }) };
   }
   const byAgent: Record<string, WantedOptions> = {};
   if (raw['byAgent'] !== undefined) {
@@ -144,12 +161,24 @@ export function rememberNewSession(memory: NewSessionMemory, spec: NewSessionSpe
   else delete byAgent[spec.agent.id];
   return {
     ...(spec.agent.source
-      ? { agent: { id: spec.agent.id, source: spec.agent.source } }
+      ? {
+          agent: {
+            id: spec.agent.id,
+            source: spec.agent.source,
+            ...(spec.agent.account === undefined ? {} : { account: spec.agent.account }),
+          },
+        }
       : memory.agent
         ? { agent: memory.agent }
         : {}),
     ...(Object.keys(byAgent).length > 0 ? { byAgent } : {}),
   };
+}
+
+/** An entry of the picker as a spec names it. */
+export function chosenAgent(entry: NewChatAgent): NewSessionAgent & { readonly source: ResolvedSource } {
+  const { id, source, account } = entry;
+  return { id, source, ...(account === undefined ? {} : { account }) };
 }
 
 /** The model and effort remembered for one agent; empty when none were. */
@@ -161,9 +190,9 @@ export function rememberedFor(memory: NewSessionMemory, agentId: string): Wanted
 export function defaultAgentIndex(agents: readonly NewChatAgent[], memory: NewSessionMemory): number {
   const last = memory.agent;
   if (!last) return 0;
-  const exact = agents.findIndex((entry) => entry.id === last.id && entry.source === last.source);
-  if (exact >= 0) return exact;
-  // The same launcher from the other copy (the bundled one went away, say) is still the person's choice.
+  const found = findNewChatAgent(agents, last);
+  if (found >= 0) return found;
+  // The same launcher without the account (it was taken out of the settings) is still the person's choice.
   const sameId = agents.findIndex((entry) => entry.id === last.id);
   return sameId >= 0 ? sameId : 0;
 }
@@ -181,7 +210,7 @@ export function defaultNewSessionSpec(input: {
   const chosen = input.agents[defaultAgentIndex(input.agents, input.memory)];
   if (!chosen) return null;
   return {
-    agent: { id: chosen.id, source: chosen.source },
+    agent: chosenAgent(chosen),
     ...rememberedFor(input.memory, chosen.id),
     mode: input.mode,
     cwd: input.cwd,
@@ -224,6 +253,13 @@ export function validateNewSessionSpec(raw: unknown, context: SpecContext): Spec
     if (!SPEC_KEYS.has(key)) problems.push(`unknown field "${key}"`);
   }
 
+  // Named beside the agent, as a tool does, so that the agent stays a plain id there.
+  const rawAccount = raw['account'];
+  let account: string | undefined;
+  if (rawAccount !== undefined && (typeof rawAccount !== 'string' || !ID_PATTERN.test(rawAccount)))
+    problems.push('"account" must be an account id');
+  else if (rawAccount !== FIRST_ACCOUNT) account = rawAccount;
+
   let agent: NewChatAgent | undefined;
   const rawAgent = raw['agent'];
   const agentId = typeof rawAgent === 'string' ? rawAgent : isRecord(rawAgent) ? rawAgent['id'] : undefined;
@@ -233,11 +269,15 @@ export function validateNewSessionSpec(raw: unknown, context: SpecContext): Spec
   } else if (agentSource !== undefined && agentSource !== 'host' && agentSource !== 'bundled') {
     problems.push('"agent.source" must be "host" or "bundled"');
   } else {
-    agent = context.agents.find(
+    const copies = context.agents.filter(
       (entry) => entry.id === agentId && (agentSource === undefined || entry.source === agentSource),
     );
-    if (!agent) {
-      const offered = context.agents.map((entry) => entry.id).join(', ') || 'none';
+    agent = copies.find((entry) => entry.account === account);
+    if (!agent && copies.length > 0) {
+      const names = copies.map((entry) => entry.account ?? FIRST_ACCOUNT).join(', ');
+      problems.push(`agent "${agentId}" has no account "${account}" here (it has: ${names})`);
+    } else if (!agent) {
+      const offered = [...new Set(context.agents.map((entry) => entry.id))].join(', ') || 'none';
       problems.push(`agent "${agentId}" is not available here (available: ${offered})`);
     }
   }
@@ -289,7 +329,7 @@ export function validateNewSessionSpec(raw: unknown, context: SpecContext): Spec
   return {
     ok: true,
     spec: {
-      agent: { id: agent.id, source: agent.source },
+      agent: chosenAgent(agent),
       ...(typeof raw['model'] === 'string' ? { model: raw['model'] } : {}),
       ...(typeof raw['effort'] === 'string' ? { effort: raw['effort'] } : {}),
       mode,

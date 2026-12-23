@@ -50,8 +50,9 @@ import {
 
 import {
   canHoldOwnMcp,
+  withAccounts,
+  withoutAccounts,
   holdsOwnMcp,
-  ownMcpServers,
   BUNDLED_AGENTS,
   linkedDevices,
   DEVTOOLS_DENY_ENV,
@@ -69,8 +70,6 @@ import {
   compareAdapterStamps,
   emptyStateView,
   gatherCwdFacts,
-  gatherResolveContext,
-  gatherResolveContextAsync,
   holdGesture,
   listenSwitch,
   isSandboxed,
@@ -112,6 +111,12 @@ import {
 } from '@lotsman/core';
 import { connectSessionHost, holdHostLock, hostSessionOptions, resumeFor } from '../../core/session-host.ts';
 import { nameSession } from '../../core/session-naming.ts';
+import {
+  ownServersOf,
+  resolveContext,
+  resolveContextAsync,
+  stateRootsOf,
+} from '../../core/agent-accounts.ts';
 import { askToStart } from './ask-start.ts';
 import { offerNeedsYes } from '../../core/session-offer.ts';
 import { remoteSource } from '../../core/remote-source.ts';
@@ -284,7 +289,7 @@ const agent = chooseAgent(hooks.agent, () => {
   if (problem) settingsNotes.push(problem);
   // No `--version` spawn. Inside a Flatpak this still asks the host, synchronously (up to 5 s per
   // launcher), before the window exists — only the preferences dialog is asynchronous (see below).
-  const context = gatherResolveContext(paths, false);
+  const context = resolveContext(paths, false);
   startupChoices = newChatAgents(context, settings.agent);
   startupAdapters = adaptersToInstall(context.detections);
   const { agent: found, note } = resolveDefaultWithNote(context, settings.agent);
@@ -384,6 +389,8 @@ const dictation = hooks.dictation ? dictationFromHook(true) : await realDictatio
 
 const mcpSecretStore = mcpSecrets();
 
+const ownMcpServers = ownServersOf(paths.settingsFile);
+
 /**
  * The agents here and the servers their own files name, for the folder the last new chat ran in. A session in
  * another folder may have others; its card shows them.
@@ -391,7 +398,7 @@ const mcpSecretStore = mcpSecrets();
 async function readOwnServers(): Promise<OwnServersOfAgent[]> {
   const { agentMcp } = readSettings(paths.settingsFile).settings;
   const folder = cwd === null ? null : newChatFolder(cwd);
-  const agents = new Map(startupChoices.map(({ id, label }) => [id, label]));
+  const agents = new Map(withoutAccounts(startupChoices).map(({ id, label }) => [id, label]));
   return [...agents]
     .filter(([id]) => holdsOwnMcp(id))
     .map(([id, label]) => ({
@@ -399,7 +406,7 @@ async function readOwnServers(): Promise<OwnServersOfAgent[]> {
       label,
       on: agentMcp?.[id] !== false,
       why: !canHoldOwnMcp(id) ? _('Can be switched only with Lotsman’s Pi extension') : null,
-      servers: ownMcpServers({ id }, folder),
+      servers: ownMcpServers({ id, title: label, program: id, args: [] }, folder),
     }));
 }
 
@@ -645,7 +652,7 @@ const memoryState = async (): Promise<MemoryWatchState> => {
 /** The agents a new chat offers, with what each said it has; in a dev run the stand-in. */
 const memoryAgentChoices = (): readonly MemoryAgentChoice[] =>
   (!hooks.agent
-    ? startupChoices
+    ? withoutAccounts(startupChoices)
     : hooks.agentChoices
       ? STAND_IN_CHOICES
       : [{ id: agent.command.id, source: 'host' as const, label: agent.command.title }]
@@ -710,7 +717,8 @@ windowTakeOver = takeOverHost(
     store: sessionStore,
     service: sessionService,
     flush: () => turnWriter.flush(),
-    readState: (agent, cwd, id) => readAgentState(agent, cwd, id),
+    readState: (agent, cwd, id, account) =>
+      readAgentState(agent, cwd, id, stateRootsOf(paths.settingsFile, account)),
     now: () => new Date().toISOString(),
   }),
 );
@@ -751,7 +759,7 @@ let optionsChanged: () => void = () => {};
 /** Every options probe goes through this one queue; `stop` ends it and its agent process with the app. */
 const prober = optionsProber({
   context: () =>
-    sandboxed ? gatherResolveContextAsync(paths) : Promise.resolve(gatherResolveContext(paths, false, false)),
+    sandboxed ? resolveContextAsync(paths) : Promise.resolve(resolveContext(paths, false, false)),
   store: configCache,
   cwd: optionsProbeDir(),
   changed: () => optionsChanged(),
@@ -765,7 +773,7 @@ let startupProbed = false;
 function startOptionsProbe(): void {
   if (startupProbed || probeOff) return;
   startupProbed = true;
-  void prober.probe(startupChoices);
+  void prober.probe(withoutAccounts(startupChoices));
 }
 
 /** An adapter was installed or updated from the window: ask that agent again, whatever its entry says. */
@@ -1056,10 +1064,13 @@ const status = await runAdwaitaApp({
       // answers every id with the stand-in, so the picker can be photographed without a real second agent.
       ...(hooks.agent && hooks.agentChoices
         ? {
-            newChatAgents: STAND_IN_CHOICES,
-            resolveAgent: async (id: string, source: AgentSource | undefined) => ({
+            newChatAgents: withAccounts(
+              STAND_IN_CHOICES,
+              readSettings(paths.settingsFile).settings.agentAccounts,
+            ),
+            resolveAgent: async (id: string, source: AgentSource | undefined, account?: string) => ({
               agent: {
-                command: { ...agent.command, id },
+                command: { ...agent.command, id, ...(account === undefined ? {} : { account }) },
                 source: source ?? 'host',
                 version: null,
                 isolation: null,
@@ -1072,14 +1083,13 @@ const status = await runAdwaitaApp({
       ...(hooks.agent
         ? {}
         : {
-            resolveAgent: async (id, source) => {
+            resolveAgent: async (id, source, account) => {
               try {
                 return resolveRecorded(
                   id,
                   source,
-                  sandboxed
-                    ? await gatherResolveContextAsync(paths)
-                    : gatherResolveContext(paths, false, false),
+                  sandboxed ? await resolveContextAsync(paths) : resolveContext(paths, false, false),
+                  account,
                 );
               } catch (error) {
                 return { problem: error instanceof Error ? error.message : String(error) };
@@ -1095,7 +1105,7 @@ const status = await runAdwaitaApp({
         load: (detected) => {
           const file = paths.settingsFile;
           const { settings, problem, problemKind } = readSettings(file);
-          const context = detected ?? gatherResolveContext(paths, false, false);
+          const context = detected ?? resolveContext(paths, false, false);
           return settingsChoicesView(context.detections, BUNDLED_AGENTS, settings, {
             bundledAvailable: context.bundledAvailable,
             problem,
@@ -1108,10 +1118,10 @@ const status = await runAdwaitaApp({
         detect: sandboxed
           ? async () => {
               try {
-                return await gatherResolveContextAsync(paths);
+                return await resolveContextAsync(paths);
               } catch {
                 // A probe that threw means "no host answer": the cheap rows, now final.
-                return gatherResolveContext(paths, false, false);
+                return resolveContext(paths, false, false);
               }
             }
           : null,
@@ -1156,7 +1166,7 @@ const status = await runAdwaitaApp({
         memoryAgents: () => memoryAgents(memoryAgentChoices()),
         // The list New chat shows, with what each agent offered when it last answered.
         namingAgents: () =>
-          startupChoices.map((agent) => ({
+          withoutAccounts(startupChoices).map((agent) => ({
             id: agent.id,
             label: agent.label,
             options: configCache.read(agent.id),
@@ -1236,12 +1246,13 @@ const status = await runAdwaitaApp({
         nameSession(record, {
           setting: namingSetting(readSettings(paths.settingsFile).settings),
           // A pinned stand-in agent (tests, `LOTSMAN_APP_AGENT`) names nothing.
-          resolve: async (id, source) => {
+          resolve: async (id, source, account) => {
             if (hooks.agent) return null;
             const resolution = resolveRecorded(
               id,
               source,
-              sandboxed ? await gatherResolveContextAsync(paths) : gatherResolveContext(paths, false, false),
+              sandboxed ? await resolveContextAsync(paths) : resolveContext(paths, false, false),
+              account,
             );
             return 'agent' in resolution ? resolution.agent.command : null;
           },
@@ -1277,6 +1288,7 @@ const status = await runAdwaitaApp({
       // ADR 0040: "Continue on this device" in the rows of another device's sessions.
       takeOver: {
         run: (device, request, target) => remoteDevices.takeOver(device, request, target),
+        stateRoots: (account) => stateRootsOf(paths.settingsFile, account),
         offers: remoteDevices.offers,
         asksBeforeOffered: () => offerNeedsYes(readSettings(paths.settingsFile)),
         rightsOf: (device) =>

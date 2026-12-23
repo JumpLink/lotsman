@@ -125,7 +125,8 @@ const chat = new LotsmanChat({
   newChat: { cwd: projectDir, home: homedir() },
   createSession: (record) => store.create(record),
   appendTurns: (id, entries) => store.append(id, entries),
-  resolveAgent: async (id, source) => resolveRecorded(id, source, gatherResolveContext(paths, false, false)),
+  resolveAgent: async (id, source, account) =>
+    resolveRecorded(id, source, gatherResolveContext(paths, false, false), account),
   …
 });
 window.set_content(chat);

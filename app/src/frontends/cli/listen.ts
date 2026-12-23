@@ -53,6 +53,7 @@ import { hostname } from 'node:os';
 import { LOCAL_PRINCIPAL, createSessionStore, forPrincipal } from '@lotsman/session';
 
 import { currentDialogCommand, openAnswerDialog } from '../../core/answer-dialog.ts';
+import { stateRootsOf } from '../../core/agent-accounts.ts';
 import type { ListenPaths } from '../../core/paths.ts';
 import { agentUpdatesSetting, autoAfterRestart, desktopMode, readSettings } from '../../core/settings.ts';
 import { stderrChannel } from '../../core/stderr-channel.ts';
@@ -251,7 +252,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
               store: sessionStore,
               service: sessionHost.service,
               flush: hostOptions.flush,
-              readState: (agent, cwd, id) => readAgentState(agent, cwd, id),
+              readState: (agent, cwd, id, account) =>
+                readAgentState(agent, cwd, id, stateRootsOf(paths.settingsFile, account)),
               now: () => new Date().toISOString(),
             }),
           ),

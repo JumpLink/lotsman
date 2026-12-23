@@ -62,7 +62,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       return;
     }
 
-    const resolved = agentForRecorded(paths, agentId, record?.agentSource);
+    const resolved = agentForRecorded(paths, agentId, record?.agentSource, record?.agentAccount);
     if (!resolved) return;
     const launcher = resolved.command;
     // It only asks for the stop: no server is needed, the agent's own ones neither.

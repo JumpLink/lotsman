@@ -31,7 +31,7 @@ Hard toolchain and commit rules: [docs/conventions.md](docs/conventions.md).
 ## The CLI
 
 ```bash
-lotsman start [prompt..] [--agent opencode]   # new session, one prompt turn
+lotsman start [prompt..] [--agent opencode] [--account work]   # new session, one prompt turn (accounts: ADR 0056)
 lotsman sessions [--all] [--long]             # lotsman's own records
 lotsman resume <id> [prompt..]                # reattach, then one turn
 lotsman cancel <id>                           # session/cancel

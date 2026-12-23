@@ -9,6 +9,7 @@
 
 import { spawn, type ChildProcess } from 'node:child_process';
 
+import { accountEnv } from './accounts.ts';
 import { CLAUDE_COMMAND, CLAUDE_SIGN_IN_PROGRAM } from './claude.ts';
 import { PI_COMMAND } from './pi.ts';
 import { currentSandboxFacts, toHostCommand } from './sandbox.ts';
@@ -33,6 +34,8 @@ export function signInCommandFor(agent: AgentCommand, options: SignInOptions = {
       title: 'Claude Code',
       program: CLAUDE_SIGN_IN_PROGRAM,
       args: ['auth', 'login'],
+      // A login for the chat's own account: without it, it would replace the agent's own one.
+      ...(agent.account === undefined ? {} : { env: accountEnv(agent) }),
     };
   }
   if (agent.id === PI_COMMAND.id) {
