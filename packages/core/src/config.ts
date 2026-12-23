@@ -242,10 +242,22 @@ function rank(category: string | null): number {
  */
 export const isAgentDefault = (value: string): boolean => value.toLowerCase() === 'default';
 
+/**
+ * What to call `value` where only the current one is shown. A "default" entry whose description is exactly the
+ * name of another value on the list stands for that one (Claude: "Default (recommended)", described "Opus
+ * 5.6"), and that name says what runs. Any other description is a sentence and stays in the list.
+ */
+export function shownName(values: readonly ConfigValue[], value: ConfigValue): string {
+  const about = value.description?.trim();
+  if (!about || !isAgentDefault(value.value)) return value.name;
+  return values.some((other) => other !== value && other.name === about) ? about : value.name;
+}
+
 /** The label of what is selected now, for a button that shows the current value. */
 export function currentLabel(control: ConfigControl): string {
   if (control.kind === 'switch') return control.currentValue ? 'on' : 'off';
-  return control.values.find((value) => value.value === control.currentValue)?.name ?? control.currentValue;
+  const value = control.values.find((candidate) => candidate.value === control.currentValue);
+  return value ? shownName(control.values, value) : control.currentValue;
 }
 
 /**

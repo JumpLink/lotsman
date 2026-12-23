@@ -11,7 +11,7 @@
  * The widget draws this and decides nothing: Node can test the split, the labels and the empty cases.
  */
 import { _, fmt } from './i18n.ts';
-import { isAgentDefault, MODEL_CATEGORY } from './config.ts';
+import { isAgentDefault, MODEL_CATEGORY, shownName } from './config.ts';
 import type { ConfigRowControl, ConfigRowSwitch, ConfigRowView } from './config-row.ts';
 import type { McpToggle, McpTogglesView } from './mcp-toggles.ts';
 import { permissionModeName, type PermissionMode } from './permission-mode.ts';
@@ -83,10 +83,10 @@ export const NO_COMPOSER_MENU: ComposerMenu = {
 /** The label of the generic button, for an agent whose options carry no model category. */
 const genericLabel = () => _('Options');
 
-/** The current value's name, or `null` when nothing is selected (a host policy denied it). */
+/** The current value's name (`shownName`), or `null` when nothing is selected (a host policy denied it). */
 export function currentName(control: ConfigRowControl): string | null {
   const value = control.selected >= 0 ? control.values[control.selected] : undefined;
-  return value ? value.name : null;
+  return value ? shownName(control.values, value) : null;
 }
 
 /**
@@ -98,7 +98,7 @@ export function agentModeBadge(control: ConfigRowControl | null): string | null 
   return unlessDefault(control);
 }
 
-/** The current value's name, or `null` when there is none or it is the agent's `default` value id. */
+/** The current value's name (`shownName`), or `null` when there is none or it is the agent's `default` value id. */
 function unlessDefault(control: ConfigRowControl | null): string | null {
   if (control === null || control.selected < 0) return null;
   const value = control.values[control.selected];
