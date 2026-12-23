@@ -967,12 +967,16 @@ export {
 export {
   anchoredValue,
   earlierWindowStart,
+  fillStep,
   openWindowStart,
   trimmedWindowStart,
   wantsEarlier,
+  TRANSCRIPT_FILL_MS,
+  TRANSCRIPT_FIRST_ROWS,
   TRANSCRIPT_PAGE_SIZE,
   TRANSCRIPT_TRIM_SLACK,
   TRANSCRIPT_WINDOW_SIZE,
+  type FillState,
 } from './transcript-window.ts';
 export { createThrottle, REDRAW_INTERVAL_MS, type Throttle, type ThrottleSchedule } from './throttle.ts';
 

@@ -535,7 +535,7 @@ msgid "Recording {time} · release"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:69 packages/core/src/mic-view.ts:45
-#: packages/widget/src/composer.ts:585
+#: packages/widget/src/composer.ts:595
 msgid "Transcribing…"
 msgstr ""
 
@@ -1588,40 +1588,40 @@ msgstr ""
 msgid "Choose another model"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1051
+#: packages/widget/src/chat.ts:1056
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1352
+#: packages/widget/src/chat.ts:1363
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1442
+#: packages/widget/src/chat.ts:1453
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1551
+#: packages/widget/src/chat.ts:1562
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:1821 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1832 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2160
+#: packages/widget/src/chat.ts:2171
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2425
+#: packages/widget/src/chat.ts:2447
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2536
+#: packages/widget/src/chat.ts:2558
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -1730,27 +1730,27 @@ msgid_plural "{count} images"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/composer.ts:571
+#: packages/widget/src/composer.ts:581
 msgid "Discard this dictation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:572
+#: packages/widget/src/composer.ts:582
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:638
+#: packages/widget/src/composer.ts:648
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:925
+#: packages/widget/src/composer.ts:935
 msgid "Images"
 msgstr ""
 
-#: packages/widget/src/composer.ts:929
+#: packages/widget/src/composer.ts:939
 msgid "Attach image"
 msgstr ""
 
-#: packages/widget/src/composer.ts:1038
+#: packages/widget/src/composer.ts:1048
 msgid "Sends in {seconds} s"
 msgstr ""
 
@@ -2326,39 +2326,39 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:257
+#: packages/widget/src/transcript-view.ts:307
 msgid "Send again"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:376
+#: packages/widget/src/transcript-view.ts:426
 msgid "Show earlier messages"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1087
+#: packages/widget/src/transcript-view.ts:1196
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1172
+#: packages/widget/src/transcript-view.ts:1281
 msgid "From {session} on {device}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1197
+#: packages/widget/src/transcript-view.ts:1306
 msgid "Image in your message"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1299
+#: packages/widget/src/transcript-view.ts:1408
 msgid "Tool call"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1340
+#: packages/widget/src/transcript-view.ts:1449
 msgid "Read more on {site}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1345
+#: packages/widget/src/transcript-view.ts:1454
 msgid "Explanation from the agent"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1360
+#: packages/widget/src/transcript-view.ts:1469
 msgid "Now running on {model}"
 msgstr ""
 
