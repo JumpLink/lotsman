@@ -10,6 +10,7 @@ import { homedir } from 'node:os';
 
 import type { SessionHead } from '@lotsman/session';
 
+import { _ } from '../i18n.ts';
 import type { RecordedResolution } from '../agents/resolve.ts';
 import { withThrowawayAgent, type ThrowawayAgent } from '../options-probe.ts';
 import type { AgentCopies } from './session-shelf.ts';
@@ -35,7 +36,8 @@ export function agentCopies(ports: AgentCopiesPorts): AgentCopies {
     work: Parameters<typeof withThrowawayAgent<T>>[1],
   ): Promise<T> => {
     const found = ports.resolve(record.agent, record.agentSource);
-    if ('problem' in found) throw new Error(found.problem);
+    // Not `found.problem`: how to install it is no answer to why a copy stayed.
+    if ('problem' in found) throw new Error(_('it is not installed here'));
     return withThrowawayAgent(
       {
         command: found.agent.command,

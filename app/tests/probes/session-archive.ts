@@ -16,7 +16,7 @@
  *
  * `PROBE_MANY=1500` adds that many archived sessions and prints how long the list, the archive and a search take.
  */
-import Adw from '@girs/adw-1';
+import type Adw from '@girs/adw-1';
 import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import Graphene from '@girs/graphene-1.0';
@@ -282,43 +282,60 @@ async function drive(): Promise<void> {
   await sleep(300);
   shoot(window, '10-delete');
   yes().emit('clicked');
-  await until('it is gone', () => holding('ses_probe_letter').length === 0, 15_000).catch(() =>
-    fail(`still in ${holding('ses_probe_letter').join(', ')}`),
+  // Not by reading the profile in a loop: that leaves the window no time to do it.
+  await until(
+    'it says so',
+    () => shows(window, 'Session deleted') || shows(window, 'Not everything'),
+    15_000,
   );
+  if (holding('ses_probe_letter').length > 0) fail(`still in ${holding('ses_probe_letter').join(', ')}`);
   await until('the page closed', () => !shows(chat, 'the hedge is trimmed'));
   if (split.collapsed && split.showContent) fail('it did not go back to the list');
   if (rowOf('Write a letter')) fail('its row is there');
   await sleep(5000);
   if (holding('ses_probe_letter').length > 0) fail(`it came back: ${holding('ses_probe_letter').join(', ')}`);
   shoot(window, '11-deleted');
+  // The stand-in agent is not installed as far as its record says, so its copy was not deleted, and that is said.
+  if (dialog()) button(dialog()!, 'Close')?.emit('clicked');
+  await sleep(500);
 
-  // One that works: the question says that it is stopped, and nothing it still writes brings it back.
-  open(rowOf('A recipe for bread')!);
-  await until('its page', () => shows(chat, 'warm lighthouse'));
+  // One that works: the question says that it is stopped, and nothing it still writes brings it back. A new
+  // chat, because `lotsman listen` does not know the stand-in agent of a stored one.
+  window.activate_action('new-chat', null);
+  await sleep(500);
   const again = all(chat, Gtk.TextView).find((view) => view.editable)!;
-  again.buffer.text = 'Say it again, slowly';
+  again.buffer.text = 'Say it slowly';
   await sleep(200);
   all(chat, Gtk.Button)
     .find((one) => one.tooltipText?.startsWith('Send'))!
     .emit('clicked');
+  const fresh = () =>
+    createSessionStore(file)
+      .heads()
+      .find(({ id }) => !id.startsWith('ses_probe'))?.id;
   await until('it works', () => all(chat, Gtk.Button).some((one) => one.tooltipText?.startsWith('Stop')));
+  await until('its session', () => fresh() !== undefined);
+  const id = fresh()!;
   if (split.collapsed) split.showContent = false;
-  await sleep(400);
-  act('archive', 'ses_probe_recipe');
+  await until('its row', () => rowOf('Say it slowly') !== undefined);
+  act('archive', id);
   await until('it stays', () => shows(window, 'A session that works or waits for you stays'));
-  if (archivedOnDisk('ses_probe_recipe')) fail('a working session was archived');
+  if (archivedOnDisk(id)) fail('a working session was archived');
   split.showContent = true;
   window.activate_action('delete', null);
   await until('the question says it', () => dialog() !== null && shows(dialog()!, 'and is stopped'));
   await until('the answer', () => yes().sensitive, 40_000);
+  await sleep(300);
   shoot(window, '12-delete-working');
   yes().emit('clicked');
-  await until('it says so', () => shows(window, 'Session deleted'), 15_000);
-  await until('gone', () => holding('ses_probe_recipe').length === 0, 15_000).catch(() =>
-    fail(`still in ${holding('ses_probe_recipe').join(', ')}`),
+  await until(
+    'it says so',
+    () => shows(window, 'Session deleted') || shows(window, 'Not everything'),
+    15_000,
   );
+  if (holding(id).length > 0) fail(`still in ${holding(id).join(', ')}`);
   await sleep(4000);
-  if (holding('ses_probe_recipe').length > 0) fail(`it came back: ${holding('ses_probe_recipe').join(', ')}`);
+  if (holding(id).length > 0) fail(`it came back: ${holding(id).join(', ')}`);
   if (window.get_width() > Math.max(width, 360)) fail(`the window grew to ${window.get_width()} px`);
 }
 

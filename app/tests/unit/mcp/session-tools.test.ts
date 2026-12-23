@@ -831,7 +831,7 @@ export default async () => {
       expect(listed.text).not.toContain('ses_away');
       expect(listed.data?.['moreArchived']).toBe(2);
       const archived = (await r.call('sessions_list', { archived: true })).data;
-      expect((archived?.['sessions'] as { id: string }[]).map(({ id }) => id).sort()).toStrictEqual([
+      expect(((archived?.['sessions'] ?? []) as { id: string }[]).map(({ id }) => id).sort()).toStrictEqual([
         'ses_away',
         'ses_under',
       ]);

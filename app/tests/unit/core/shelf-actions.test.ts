@@ -185,6 +185,22 @@ export default async () => {
       expect(known.log.at(-1)).toBe('say Session deleted');
     });
 
+    await it('tells what stayed when nobody could say so before', async () => {
+      const w = world([local('a')], [], (op) => {
+        if (op === 'delete.ask') throw new Error('no answer');
+        return op === 'delete'
+          ? { done: ['a'], kept: [{ id: 'a', agent: 'alpha', why: 'gone' }] }
+          : undefined;
+      });
+      w.it.delete('a');
+      expect(await w.dialogs[0]!.copies(false)).toBe(
+        'The agent (alpha) could not be asked, so its own copy may stay.',
+      );
+      w.dialogs[0]!.yes(false);
+      await settle();
+      expect(w.log.at(-1)).toBe('tell The agent (alpha) still has its own copy: gone');
+    });
+
     await it('says it when the agent keeps its copy, or cannot be asked', async () => {
       const text = agentCopyText([
         { id: 'a', agent: 'alpha', agentDeletes: false },

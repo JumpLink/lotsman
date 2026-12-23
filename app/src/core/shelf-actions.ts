@@ -57,6 +57,9 @@ export interface ShelfActionPorts {
   readonly tellLeftovers: (text: string) => void;
 }
 
+/** Ids are each device's own, so a copy is named by both. */
+const copyOf = (device: string | null, id: string): string => `${device ?? ''}\u001f${id}`;
+
 const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 interface Shelved {
@@ -143,8 +146,8 @@ export class ShelfActions {
       shelfTargets([key], ports.local(), ports.remote(), all ? 'all' : 'none');
     // What the question says that it is stopped, and nothing else, may be stopped.
     const said = new Set(ports.works(key) ? [key] : []);
-    // The agents' copies the question says go too: only when one of those stays is there news afterwards.
-    const promised = new Set<string>();
+    // The agents' copies the question says stay for sure: those are no news afterwards, everything else is.
+    const announced = new Set<string>();
     const { calls, unreachable } = targets(false);
     ports.askDelete(
       deleteQuestion({
@@ -157,8 +160,16 @@ export class ShelfActions {
       async (all) => {
         const working = all ? below.filter((id) => ports.works(id)) : [];
         for (const id of working) said.add(id);
-        const answers = (await Promise.all(targets(all).calls.map((target) => this.#answers(target)))).flat();
-        for (const { id, agentDeletes } of answers) if (agentDeletes) promised.add(id);
+        const answers = (
+          await Promise.all(
+            targets(all).calls.map(async (target) => {
+              const told = await this.#answers(target);
+              for (const { id, agentDeletes } of told)
+                if (agentDeletes === false) announced.add(copyOf(target.device, id));
+              return told;
+            }),
+          )
+        ).flat();
         return [
           agentCopyText(answers),
           ...(working.length > 0 ? [_('A session it started works right now, and is stopped.')] : []),
@@ -166,24 +177,31 @@ export class ShelfActions {
           .filter((part) => part !== '')
           .join(' ');
       },
-      (all) => void this.#delete(key, targets(all).calls, said, promised),
+      (all) => void this.#delete(key, targets(all).calls, said, announced),
     );
   }
 
-  async #answers({ device, ids }: ShelfTarget): Promise<DeleteAnswer[]> {
-    try {
-      return parseDeleteAnswers(await this.#ports.call(device, 'delete.ask', { ids }));
-    } catch {
-      // The delete itself says why.
-      return [];
-    }
+  /** One answer for every session of `target`: what nobody answered for is not known. */
+  async #answers({ device, ids, keys }: ShelfTarget): Promise<DeleteAnswer[]> {
+    const told = await this.#ports
+      .call(device, 'delete.ask', { ids })
+      .then(parseDeleteAnswers, (): DeleteAnswer[] => []);
+    const rows = this.#ports.rows();
+    return ids.map(
+      (id, index) =>
+        told.find((one) => one.id === id) ?? {
+          id,
+          agent: rows.find((row) => row.id === keys[index])?.agent ?? '?',
+          agentDeletes: null,
+        },
+    );
   }
 
   async #delete(
     key: string,
     calls: readonly ShelfTarget[],
     said: ReadonlySet<string>,
-    promised: ReadonlySet<string>,
+    announced: ReadonlySet<string>,
   ): Promise<void> {
     const ports = this.#ports;
     const kept: DeleteOutcome['kept'][number][] = [];
@@ -198,7 +216,7 @@ export class ShelfActions {
         try {
           const outcome = parseDeleted(await ports.call(device, 'delete', { ids, stop }));
           done += outcome.done.length;
-          kept.push(...outcome.kept.filter(({ id }) => promised.has(id)));
+          kept.push(...outcome.kept.filter(({ id }) => !announced.has(copyOf(device, id))));
           left.push(...outcome.left);
           if (outcome.busy.length > 0)
             failed.push({ device: name, why: _('It has started to work. Try again.') });

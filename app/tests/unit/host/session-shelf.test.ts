@@ -353,7 +353,7 @@ export default async () => {
       expect(await copies.deletes(record('a'))).toBe(false);
       expect(await copies.deletes(record('a', 'gone'))).toBe(null);
       const kept = await copies.remove([record('a'), record('c', 'gone')]);
-      expect(kept.get('c')).toBe('no gone here');
+      expect(kept.get('c')).toBe('it is not installed here');
       expect(kept.get('a')?.includes('session/delete')).toBe(true);
     });
   });

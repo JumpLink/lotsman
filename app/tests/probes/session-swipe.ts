@@ -89,6 +89,11 @@ async function main(): Promise<void> {
     interest: (id) => interests[id] ?? null,
     onHandOver: (r) => fired.push(`hand-over:${r.id}`),
     onSubscribe: (r) => fired.push(`subscribe:${r.id}`),
+    shelf: {
+      archive: (r) => fired.push(`archive:${r.id}`),
+      unarchive: (r) => fired.push(`unarchive:${r.id}`),
+      delete: (r) => fired.push(`delete:${r.id}`),
+    },
   });
   list.setMainId('main');
   list.setSessions([
@@ -129,7 +134,13 @@ async function main(): Promise<void> {
     } | null;
     return bin ? `${bin.startAction?.actionName ?? '-'}|${bin.endAction?.actionName ?? '-'}` : 'none';
   });
-  const expected = ['-|row.rename', 'row.hand-over|row.rename', '-|row.rename', 'row.hand-over|row.rename'];
+  // The main session is not put away, so its side renames.
+  const expected = [
+    '-|row.rename',
+    'row.hand-over|row.archive',
+    '-|row.archive',
+    'row.hand-over|row.archive',
+  ];
   check('sides per row', sides.join() === expected.join(), sides.join(', '));
 
   for (const [index, side] of [
@@ -142,7 +153,7 @@ async function main(): Promise<void> {
   await pause(300);
   check(
     'a swipe reaches the menu’s handler',
-    fired.join() === 'hand-over:free,rename:free,hand-over:told',
+    fired.join() === 'hand-over:free,archive:free,hand-over:told',
     fired.join(),
   );
 
