@@ -30,6 +30,7 @@ import {
   CLIENT_METHODS,
   CLIENT_NOTIFICATIONS,
 } from '@lotsman/acp/methods';
+import { STEER_METHOD } from '@lotsman/acp/steering';
 import type { CloseListener, Transport, TransportListener } from '@lotsman/acp/transport';
 import {
   ERROR_CODES,
@@ -312,6 +313,15 @@ export interface FixtureAgentOptions {
    * "the answer wins" and "the notification wins" are different answers.
    */
   holdConfigAnswer?: boolean;
+  /**
+   * Offer `_session/steering` (ADR 0037): `true` answers as the real agents do, by whether a turn runs;
+   * a string answers that outcome, `'error'` a JSON-RPC error. With `steerEcho` the text comes back as a
+   * `user_message_chunk` first.
+   */
+  steering?: true | string;
+  steerEcho?: boolean;
+  /** Take the message, and answer only when the test calls `answerSteer`. */
+  holdSteer?: boolean;
   /** Ask for a file the client refused to answer, mid-turn. */
   requestFileSystem?: 'read' | 'write';
   /** The path `requestFileSystem` asks for. Default `/etc/shadow`. */
@@ -374,6 +384,10 @@ export class FixtureAgent {
     this.#authenticated = options.requireAuth !== true;
     this.#configOptions = options.configOptions ?? opencodeConfigOptions();
   }
+
+  /** The content blocks of every `_session/steering` received, in order. */
+  readonly steers: ContentBlock[][] = [];
+  #heldSteer: RequestId | undefined;
 
   /** The content blocks of every `session/prompt` received, in order. */
   readonly prompts: ContentBlock[][] = [];
@@ -603,6 +617,28 @@ export class FixtureAgent {
         return;
       }
 
+      case STEER_METHOD: {
+        const { steering } = this.#options;
+        if (steering === undefined) break;
+        const blocks = (params?.['prompt'] as ContentBlock[]) ?? [];
+        this.steers.push(blocks);
+        if (steering === 'error') {
+          this.#send(encodeFailure(id as RequestId, { code: -32_603, message: 'not now' }));
+          return;
+        }
+        if (this.#options.steerEcho && blocks[0]) {
+          this.#update({
+            sessionId: String(params?.['sessionId'] ?? SESSION_ID),
+            update: { sessionUpdate: 'user_message_chunk', content: blocks[0] },
+          });
+        }
+        if (this.#options.holdSteer) this.#heldSteer = id;
+        else if (steering !== true) this.#reply(id, { outcome: steering });
+        else if (this.#turnRunning) this.#reply(id, { outcome: 'injected' });
+        else this.#reply(id, { outcome: 'promptRequired', reason: 'noRunningTurn' });
+        return;
+      }
+
       case CLIENT_NOTIFICATIONS.cancel:
         this.#cancelRequested = true;
         // A held turn is released by the cancel, which is the whole point of holding it: the client sees
@@ -802,6 +838,7 @@ export class FixtureAgent {
       authMethods: this.#options.authMethods ?? [],
       agentInfo: { name: 'FixtureAgent', version: '0.1.0' },
       ...this.#meta(),
+      ...(this.#options.steering !== undefined ? { _meta: { steering: { supported: true } } } : {}),
     };
   }
 
@@ -1003,6 +1040,11 @@ export class FixtureAgent {
    */
   say(sessionId: string, text: string): void {
     this.#update({ sessionId, update: this.#agentChunk(text) });
+  }
+
+  /** Answer the steering request that `holdSteer` kept. */
+  answerSteer(outcome: string): void {
+    this.#reply(this.#heldSteer, { outcome });
   }
 
   /** True while a prompt turn is in flight. Lets a test cancel precisely. */

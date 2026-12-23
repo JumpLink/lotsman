@@ -1,6 +1,6 @@
 # 37. Steer a running turn
 
-- Status: **Proposed** (2026-12-18)
+- Status: **Accepted** (2026-12-22, proposed 2026-12-18)
 - Date: 2026-12-18
 - Deciders: Pascal Garber
 - Related: [ADR 0010](0010-conversation-mode.md) ("The queue", point 12 "Send now"),
@@ -23,10 +23,17 @@ can do better. Measured 2026-12-18 on opencode (its bundled `acp` command) and p
   detached: true }`. No `session/prompt` belongs to that turn, so lotsman would have no answer that
   ends it. That is the "shown running" state of #333 by design, and it must never happen.
 
+Measured 2026-12-22 on claude-agent-acp 0.119.2, which offers the same:
+
+- A message sent 4 s into a 25 s script is `injected` 2 s later, and read only when the script has ended.
+  The script is not touched and the turn is one turn. `session/cancel` kills the script.
+- A message sent while the model writes is read when that answer, with the tools it starts, is done.
+- After a cancel Claude has forgotten a message it had not read; opencode still knows it.
+
 The method and the capability are not in the ACP schema (`refs/acp/schema.v1.json`). Reading the
 capability means reading `_meta`, which guardrail 4 forbids except for display.
 
-## Decision (proposed)
+## Decision
 
 1. **"Send now" steers when the agent offers it.** With `_meta.steering.supported === true` from
    `initialize`, "Send now" (the button, Ctrl+Shift+Enter, `lotsman_session_send` with
@@ -34,14 +41,33 @@ capability means reading `_meta`, which guardrail 4 forbids except for display.
    "Send now" stays cancel-then-send. Stop stays cancel.
 2. **Always `idleBehavior: "promptRequired"`.** lotsman never lets an agent start a turn it did not
    ask for with `session/prompt`. `promptRequired` (the turn ended meanwhile) falls back to an
-   ordinary `session/prompt`; `failed` or an error keeps the message waiting and says so.
+   ordinary `session/prompt`; `failed` or an error keeps the message waiting and says so. **Until the
+   agent has answered, the message is blocked, without a timeout**: one freed earlier, by a slow upload
+   for example, reaches the agent twice.
 3. **Enter still queues.** A message typed while a turn runs waits and goes out after it, as one
    message (ADR 0010, amended 2026-12-18). Steering is the person's explicit choice, never automatic.
 4. **Second exception to guardrail 4.** `_meta.steering.supported` on the `initialize` answer is
    read, as a capability, in one place in `@lotsman/acp`. It is a boolean; anything else counts as
    unsupported. The outgoing `_meta.steering.idleBehavior` is written, not parsed.
-5. **The transcript shows it.** A steered message is drawn like a sent one, with the caption "added
-   to the running turn", so the record says the turn was not restarted.
+5. **The transcript shows it.** A steered message is drawn like a sent one, with the caption "Added
+   to the running turn", so the record says the turn was not restarted (`steered` on the entry).
+6. **A message that waits for a tool says so.** While a tool holds it, a line over the composer names the
+   tool and offers **"Stop and send"**, the second choice: the turn ends and the message goes out again,
+   because an agent may have forgotten it. The record then has one line that it was not read and one that
+   it was sent again, not a second copy. `packages/core/src/steering.ts` says what counts as unread; a
+   tool that starts while the agent is still being asked counts, as "may" when no `messageId` says more.
+   Messages are named by an id their surface gives them, so a surface only ever repeats its own, and
+   several unread ones go out as one.
+   - **Given while a question is open, a message is read last**: claude-agent-acp then hands it over with
+     priority `later` (read in 0.119.2), after everything that runs and not after the answer. Nothing on the
+     wire says when that is, so it counts as unread until the turn ends, and the record says "may".
+   - **A turn that ends without reading it** (Stop, an agent that exits, an error) says so in the record,
+     and the chat that sent it offers "Send again".
+7. **What is not steered goes the old way.** A slash command runs only at the start of a turn, and an
+   image needs an agent that takes images: "Send now" cancels and sends those. So does a message the agent
+   answers with `promptRequired` while our turn still runs.
+8. **On a paired device** a person's message steers with the right `start`, like a prompt. An agent there
+   may not: the turn is not its own, and the desk refuses it.
 
 ## Consequences
 
@@ -50,7 +76,8 @@ capability means reading `_meta`, which guardrail 4 forbids except for display.
 - A second `_meta` read to keep in mind when the field moves into the schema; then it follows the
   schema and the exception goes.
 
-## Open for the person
-
-- Point 3: should Enter steer by default while a turn runs, with the queue only for agents that cannot?
-  Proposed: no. Queueing is what the person knows and liked; steering stays the explicit "Send now".
+- "Send now" no longer means "at once": a long script still comes first, which is why point 6 exists.
+- A press right after a steered message is not taken as Stop (the double-tap guard of "Send now").
+  Escape and a host that cancels are never guarded.
+- Only the chat that sent a message can send it again; another one on the same session shows the line
+  without the button.

@@ -125,8 +125,7 @@ const handsFreeLabel = () => _('Hands-free conversation');
 const autoSendLabel = () => _('Send dictation automatically');
 const editQueuedLabel = () => _('Edit this message');
 /** Stop with a message waiting: the one button's third face (`composerView`'s `send-now`). */
-const sendNowTooltip = () =>
-  _('Send the queued messages now; a running turn is interrupted (Ctrl+Shift+Enter)');
+const sendNowTooltip = () => _('Send the queued messages now (Ctrl+Shift+Enter)');
 const SEND_NOW_ICON = 'media-skip-forward-symbolic';
 const handsFreeStartLabel = () => _('Tap for a hands-free conversation.');
 const handsFreeEndLabel = () => _('Hands-free conversation is on. Tap to end it.');

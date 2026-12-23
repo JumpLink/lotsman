@@ -73,6 +73,15 @@ import {
   type WriteTextFileRequest,
 } from './types.ts';
 
+import {
+  offersSteering,
+  STEER_META,
+  STEER_METHOD,
+  steerOutcome,
+  type SteerOutcome,
+  type SteerRequest,
+} from './steering.ts';
+
 /** `session/update` arrives on its own channel: the caller filters by session, not by turn. */
 export type SessionUpdateListener = (notification: SessionNotification) => void;
 
@@ -386,6 +395,24 @@ export class AcpClient {
   /** Convenience for the common case: one text block, no embedded resources. */
   async ask(sessionId: SessionId, text: string): Promise<PromptResponse> {
     return this.prompt({ sessionId, prompt: [{ type: 'text', text }] });
+  }
+
+  /** Whether the agent takes a message into a running turn (`steering.ts`). False before the handshake. */
+  get supportsSteering(): boolean {
+    return offersSteering(this.#initializeResult);
+  }
+
+  /**
+   * Add a message to the running turn. Rejects for an agent that did not offer it, and when the agent
+   * answers an error; the message is then not the agent's.
+   */
+  async steer(params: SteerRequest): Promise<SteerOutcome> {
+    if (!this.supportsSteering) {
+      throw new UnsupportedCapabilityError('the agent does not offer steering a running turn', {
+        steering: false,
+      });
+    }
+    return steerOutcome(await this.#request(STEER_METHOD, { ...params, _meta: STEER_META }));
   }
 
   /**

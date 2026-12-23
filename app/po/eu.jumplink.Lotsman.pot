@@ -246,7 +246,7 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:173 app/src/frontends/gui/window.ts:2609
+#: app/src/core/session-host.ts:173 app/src/frontends/gui/window.ts:2612
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -1355,7 +1355,7 @@ msgid "Stop All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:82
-#: app/src/frontends/gui/window.ts:2586
+#: app/src/frontends/gui/window.ts:2589
 msgid "OK"
 msgstr ""
 
@@ -2115,8 +2115,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
 #: app/src/frontends/gui/session-list.ts:149
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1932
-#: app/src/frontends/gui/window.ts:2204
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1935
+#: app/src/frontends/gui/window.ts:2207
 msgid "Main session"
 msgstr ""
 
@@ -2654,29 +2654,29 @@ msgstr ""
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2469
+#: app/src/frontends/gui/window.ts:2472
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2476 app/src/frontends/gui/window.ts:2548
+#: app/src/frontends/gui/window.ts:2479 app/src/frontends/gui/window.ts:2551
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2479 app/src/frontends/gui/window.ts:2562
+#: app/src/frontends/gui/window.ts:2482 app/src/frontends/gui/window.ts:2565
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2482
+#: app/src/frontends/gui/window.ts:2485
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2491 app/src/frontends/gui/window.ts:2532
+#: app/src/frontends/gui/window.ts:2494 app/src/frontends/gui/window.ts:2535
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2563
+#: app/src/frontends/gui/window.ts:2566
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 
