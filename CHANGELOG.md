@@ -172,6 +172,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **Reading a long line aloud no longer holds up the window.** Many links that never end on one line took four
+  times as long for twice the text (0.4 s for 96,000 characters); now it is a few milliseconds.
 - **Auto and "Always in this chat" no longer answer for an OpenCode subagent.** Its question came under the chat's own
   session, so both could allow its edit without saying whose it was. It is now asked, with the subagent's name on the card. This also holds for one
   that was announced while another conversation was open.

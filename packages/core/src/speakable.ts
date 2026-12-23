@@ -122,32 +122,50 @@ function isPath(token: string): boolean {
   return PATH_ROOTED.test(token) || PATH_WITH_EXTENSION.test(token);
 }
 
+/**
+ * `change` for the part of `text` that ends with the last `close`; behind it nothing can be closed any more. A
+ * pattern that looks for `close` from every opener would read the whole rest each time: seconds for a long line
+ * of `[a](`.
+ */
+function upToLast(text: string, close: string, change: (closed: string) => string): string {
+  const end = text.lastIndexOf(close) + 1;
+  return change(text.slice(0, end)) + text.slice(end);
+}
+
 /** The text of one paragraph with Markdown's inline syntax taken out. */
 function inline(raw: string, opts: SpeakableOptions = {}): string {
   let text = raw;
   if (opts.dropInlineCode) {
-    text = text.replace(/(`+)([^`]*?)\1/g, '').replace(/\[\s*\]\([^)]*\)/g, '');
+    text = upToLast(text.replace(/(`+)([^`]*?)\1/g, ''), ')', (closed) =>
+      closed.replace(/\[\s*\]\([^)]*\)/g, ''),
+    );
   }
   if (opts.dropPaths) {
     text = text.replace(/(^|\s)(\S+)/g, (whole, lead: string, token: string) =>
       isPath(token) ? lead : whole,
     );
   }
+  text = upToLast(text, '>', (closed) =>
+    closed
+      // With an optional end: one that has none is stepped over whole, not tried again from inside.
+      .replace(/<https?:[^>\s]*>?/g, (address) => (address.endsWith('>') ? ' ' : address))
+      .replace(/<br\s*\/?>/gi, ' ')
+      .replace(/<\/?[A-Za-z][^>]*>/g, ''),
+  );
+  text = upToLast(text, ')', (closed) =>
+    closed.replace(/!\[([^[\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^[\]]+)\]\([^)]*\)/g, '$1'),
+  );
+  text = text
+    .replace(/\[([^[\]]+)\]\[[^\]]*\]/g, '$1')
+    .replace(/\bhttps?:\/\/[^\s)>\]]+/g, '')
+    .replace(/\bwww\.[^\s)>\]]+/g, '')
+    .replace(/(`+)([^`]*?)\1/g, '$2')
+    .replace(/(\*{1,3})(?=\S)([^*]*?\S)\1/g, '$2')
+    .replace(/(?<![\p{L}\p{N}_])(_{1,3})(?=\S)([^_]*?\S)\1(?![\p{L}\p{N}_])/gu, '$2')
+    .replace(/~~(.*?)~~/g, '$1');
+  text = upToLast(text, ')', (closed) => closed.replace(/\]\([^)]*\)/g, ''));
   return (
     text
-      .replace(/<https?:[^>\s]*>/g, ' ')
-      .replace(/<br\s*\/?>/gi, ' ')
-      .replace(/<\/?[A-Za-z][^>]*>/g, '')
-      .replace(/!\[([^[\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/\[([^[\]]+)\]\([^)]*\)/g, '$1')
-      .replace(/\[([^[\]]+)\]\[[^\]]*\]/g, '$1')
-      .replace(/\bhttps?:\/\/[^\s)>\]]+/g, '')
-      .replace(/\bwww\.[^\s)>\]]+/g, '')
-      .replace(/(`+)([^`]*?)\1/g, '$2')
-      .replace(/(\*{1,3})(?=\S)([^*]*?\S)\1/g, '$2')
-      .replace(/(?<![\p{L}\p{N}_])(_{1,3})(?=\S)([^_]*?\S)\1(?![\p{L}\p{N}_])/gu, '$2')
-      .replace(/~~(.*?)~~/g, '$1')
-      .replace(/\]\([^)]*\)/g, '')
       .replace(/\*{1,3}|~~/g, '')
       .replace(EMOJI, '')
       .replace(/\(\s*\)/g, '')
