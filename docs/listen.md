@@ -181,6 +181,8 @@ the service. `lotsman status` shows the limits; `Environment=LOTSMAN_SESSION_LIM
 ([ADR 0047](adr/0047-a-memory-limit-per-session.md)). When the device itself runs short, no session starts by
 itself, then idle agents end, and in an emergency the largest session is stopped; the log says `memory: …`.
 `Environment=LOTSMAN_MEMORY_WATCH=0` turns that off ([ADR 0050](adr/0050-reacting-when-memory-runs-low.md)).
+The log also names what uses the most, and `memory-incidents.json` in the state directory keeps the last ten times
+([ADR 0053](adr/0053-finding-what-uses-the-memory.md)).
 
 ## Questions on other devices
 
