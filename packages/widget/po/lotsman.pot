@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 23:36+0100\n"
+"POT-Creation-Date: 2026-12-23 09:23+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -161,39 +161,39 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1335
+#: packages/core/src/agent-session.ts:1348
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1352
+#: packages/core/src/agent-session.ts:1365
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1357
+#: packages/core/src/agent-session.ts:1370
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1372
+#: packages/core/src/agent-session.ts:1385
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1439
+#: packages/core/src/agent-session.ts:1452
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1440
+#: packages/core/src/agent-session.ts:1453
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1445
+#: packages/core/src/agent-session.ts:1458
 msgid "Still running: {names}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3749
+#: packages/core/src/agent-session.ts:3789
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -1414,63 +1414,63 @@ msgstr ""
 msgid "The message was sent again, as a new turn."
 msgstr ""
 
-#: packages/core/src/task-note.ts:94
+#: packages/core/src/task-note.ts:95
 msgid "The agent continues by itself: {reason}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:95
+#: packages/core/src/task-note.ts:96
 msgid "The agent continues by itself."
 msgstr ""
 
-#: packages/core/src/task-note.ts:97
+#: packages/core/src/task-note.ts:98
 msgid "A watcher reported something, and the agent continues."
 msgstr ""
 
-#: packages/core/src/task-note.ts:98
+#: packages/core/src/task-note.ts:99
 msgid "The watcher “{title}” reported something, and the agent continues."
 msgstr ""
 
-#: packages/core/src/task-note.ts:100
+#: packages/core/src/task-note.ts:101
 msgid "The script goes on in the background: {title}"
 msgstr ""
 
 #: packages/core/src/task-note.ts:102
-msgid "The script ended before it could go to the background: {title}"
+msgid "The script failed or was not run to its end: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:106
+#: packages/core/src/task-note.ts:107
 msgid "Background script finished after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:108
+#: packages/core/src/task-note.ts:109
 msgid "Background script failed after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:110
+#: packages/core/src/task-note.ts:111
 msgid "Background script stopped after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:112
+#: packages/core/src/task-note.ts:113
 msgid "Watcher ended after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:114
+#: packages/core/src/task-note.ts:115
 msgid "Watcher failed after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:116
+#: packages/core/src/task-note.ts:117
 msgid "Watcher stopped after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:118
+#: packages/core/src/task-note.ts:119
 msgid "Background task finished after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:120
+#: packages/core/src/task-note.ts:121
 msgid "Background task failed after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:122
+#: packages/core/src/task-note.ts:123
 msgid "Background task stopped after {time}: {title}"
 msgstr ""
 
@@ -1510,7 +1510,7 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:585
+#: packages/core/src/transcript-items.ts:586
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""

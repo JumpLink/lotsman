@@ -342,6 +342,8 @@ export interface FixtureAgentOptions {
   steerEcho?: boolean;
   /** Answer `initialize` as Claude's adapter does with lotsman's lines in it (`claude-background.ts`). */
   steerBackground?: boolean;
+  /** What the adapter's side answers to such a wish: `true` (the default), the command has started and moves. */
+  steerMoves?: boolean;
   /** Answer `_session/async_task/stop` with this `stopped`; unset, the method is unknown. */
   stopTasks?: boolean;
   /** Take the message, and answer only when the test calls `answerSteer`. */
@@ -389,6 +391,14 @@ export class FixtureAgent {
   #authenticated: boolean;
   #turnRunning = false;
   #cancelRequested = false;
+  /** The answer to a message the turn took; whether it moves a command is said as lotsman's lines say it. */
+  #steered(params: Record<string, unknown> | undefined): Record<string, unknown> {
+    const { steerBackground, steerMoves } = this.#options;
+    const meta = params?.['_meta'] as { lotsman?: { background?: unknown } } | undefined;
+    const moves = steerBackground && steerMoves !== false && typeof meta?.lotsman?.background === 'string';
+    return { outcome: 'injected', ...(moves ? { _meta: { lotsman: { background: true } } } : {}) };
+  }
+
   /** Releases a held turn. See `FixtureAgentOptions.holdTurn`. */
   #releaseTurn: (() => void) | null = null;
   /** The parked `session/load` reply, or `null`. See `FixtureAgentOptions.holdLoad`. */
@@ -772,7 +782,7 @@ export class FixtureAgent {
         }
         if (this.#options.holdSteer) this.#heldSteer = id;
         else if (steering !== true) this.#reply(id, { outcome: steering });
-        else if (this.#turnRunning) this.#reply(id, { outcome: 'injected' });
+        else if (this.#turnRunning) this.#reply(id, this.#steered(params));
         else this.#reply(id, { outcome: 'promptRequired', reason: 'noRunningTurn' });
         return;
       }

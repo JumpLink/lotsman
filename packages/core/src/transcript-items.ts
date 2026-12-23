@@ -287,7 +287,8 @@ export class TranscriptProjection {
       // (measured: `RESUME-` then `OK`), so the spaces in it are part of the message — trimming here
       // is exactly the bug decision 2 is about. The blank test below is on the trimmed value only to
       // decide whether there is anything to show at all.
-      const chunk = (entry.kind === 'system' && entry.task ? taskNoteLine(entry.task) : entry.text) ?? '';
+      const chunk =
+        (entry.kind === 'system' && entry.task ? taskNoteLine(entry.task) : null) ?? entry.text ?? '';
       const pictures = entry.kind === 'user' && (entry.images?.length ?? 0) > 0;
       if (chunk.trim() === '' && !pictures) continue;
       if (shownElsewhere(entry, chunk)) {

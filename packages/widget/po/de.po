@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 23:36+0100\n"
+"POT-Creation-Date: 2026-12-23 09:23+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -181,19 +181,19 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:1335
+#: packages/core/src/agent-session.ts:1348
 msgid "The chat is already being reset."
 msgstr "Der Chat wird gerade schon zurückgesetzt."
 
-#: packages/core/src/agent-session.ts:1352
+#: packages/core/src/agent-session.ts:1365
 msgid "The message is still being sent. Try again in a moment."
 msgstr "Die Nachricht wird noch gesendet. Versuch es gleich noch einmal."
 
-#: packages/core/src/agent-session.ts:1357
+#: packages/core/src/agent-session.ts:1370
 msgid "The agent cannot go back to this message."
 msgstr "Der Agent kann nicht zu dieser Nachricht zurück."
 
-#: packages/core/src/agent-session.ts:1372
+#: packages/core/src/agent-session.ts:1385
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
@@ -201,7 +201,7 @@ msgstr ""
 "Der Agent ist zurückgegangen, aber der gespeicherte Verlauf ließ sich nicht "
 "kürzen: {reason}"
 
-#: packages/core/src/agent-session.ts:1439
+#: packages/core/src/agent-session.ts:1452
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
@@ -209,15 +209,15 @@ msgstr ""
 "Der Agent kann nicht zurück, solange er arbeitet. Stoppe die Arbeit oder "
 "warte sie ab und versuch es dann noch einmal."
 
-#: packages/core/src/agent-session.ts:1440
+#: packages/core/src/agent-session.ts:1453
 msgid "The agent did not go back: {reason}"
 msgstr "Der Agent ist nicht zurückgegangen: {reason}"
 
-#: packages/core/src/agent-session.ts:1445
+#: packages/core/src/agent-session.ts:1458
 msgid "Still running: {names}"
 msgstr "Es läuft noch: {names}"
 
-#: packages/core/src/agent-session.ts:3749
+#: packages/core/src/agent-session.ts:3789
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -1550,64 +1550,64 @@ msgstr ""
 msgid "The message was sent again, as a new turn."
 msgstr "Die Nachricht wurde als neuer Zug noch einmal geschickt."
 
-#: packages/core/src/task-note.ts:94
+#: packages/core/src/task-note.ts:95
 msgid "The agent continues by itself: {reason}"
 msgstr "Der Agent macht von selbst weiter: {reason}"
 
-#: packages/core/src/task-note.ts:95
+#: packages/core/src/task-note.ts:96
 msgid "The agent continues by itself."
 msgstr "Der Agent macht von selbst weiter."
 
-#: packages/core/src/task-note.ts:97
+#: packages/core/src/task-note.ts:98
 msgid "A watcher reported something, and the agent continues."
 msgstr "Ein Beobachter hat etwas gemeldet, der Agent macht weiter."
 
-#: packages/core/src/task-note.ts:98
+#: packages/core/src/task-note.ts:99
 msgid "The watcher “{title}” reported something, and the agent continues."
 msgstr "Der Beobachter „{title}“ hat etwas gemeldet, der Agent macht weiter."
 
-#: packages/core/src/task-note.ts:100
+#: packages/core/src/task-note.ts:101
 msgid "The script goes on in the background: {title}"
 msgstr "Das Skript läuft im Hintergrund weiter: {title}"
 
 #: packages/core/src/task-note.ts:102
-msgid "The script ended before it could go to the background: {title}"
+msgid "The script failed or was not run to its end: {title}"
 msgstr ""
-"Das Skript war zu Ende, bevor es in den Hintergrund gehen konnte: {title}"
+"Das Skript ist fehlgeschlagen oder nicht bis zum Ende gelaufen: {title}"
 
-#: packages/core/src/task-note.ts:106
+#: packages/core/src/task-note.ts:107
 msgid "Background script finished after {time}: {title}"
 msgstr "Hintergrundskript fertig nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:108
+#: packages/core/src/task-note.ts:109
 msgid "Background script failed after {time}: {title}"
 msgstr "Hintergrundskript fehlgeschlagen nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:110
+#: packages/core/src/task-note.ts:111
 msgid "Background script stopped after {time}: {title}"
 msgstr "Hintergrundskript beendet nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:112
+#: packages/core/src/task-note.ts:113
 msgid "Watcher ended after {time}: {title}"
 msgstr "Beobachter zu Ende nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:114
+#: packages/core/src/task-note.ts:115
 msgid "Watcher failed after {time}: {title}"
 msgstr "Beobachter fehlgeschlagen nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:116
+#: packages/core/src/task-note.ts:117
 msgid "Watcher stopped after {time}: {title}"
 msgstr "Beobachter beendet nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:118
+#: packages/core/src/task-note.ts:119
 msgid "Background task finished after {time}: {title}"
 msgstr "Hintergrundaufgabe fertig nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:120
+#: packages/core/src/task-note.ts:121
 msgid "Background task failed after {time}: {title}"
 msgstr "Hintergrundaufgabe fehlgeschlagen nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:122
+#: packages/core/src/task-note.ts:123
 msgid "Background task stopped after {time}: {title}"
 msgstr "Hintergrundaufgabe beendet nach {time}: {title}"
 
@@ -1647,7 +1647,7 @@ msgstr "Aufgabe „{id}“ hat keinen Parameter „{name}“"
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr "Aufgabe „{id}“ braucht den Parameter „{name}“"
 
-#: packages/core/src/transcript-items.ts:585
+#: packages/core/src/transcript-items.ts:586
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"

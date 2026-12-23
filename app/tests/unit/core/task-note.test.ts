@@ -268,6 +268,16 @@ export default async function run(): Promise<void> {
       expect(h.notes().at(-1)).toBe('The agent continues by itself.');
     });
 
+    await it('a note of a newer Lotsman reads as its stored text', () => {
+      const ended = { event: 'ended', kind: 'script', state: 'completed', title: 't', from: '', to: '' };
+      for (const task of [{ event: 'later' }, { ...ended, state: 'later' }, { ...ended, kind: 'later' }]) {
+        const [item] = toTranscriptItems([
+          { kind: 'system', text: 'what it said', at: '', task } as unknown as TranscriptEntry,
+        ]);
+        expect(item?.kind === 'system' && item.text).toBe('what it said');
+      }
+    });
+
     await it('an update that names another session writes nothing into that session’s record', async () => {
       const h = await idle();
       const other = (update: Record<string, unknown>) => h.agent.pushUpdate('ses_fixture_foreign', update);

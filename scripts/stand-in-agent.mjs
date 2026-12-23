@@ -425,8 +425,11 @@ input.on('line', (line) => {
       if (!STEER) return replyError(id, -32_601, 'the stand-in agent does not steer');
       if (!turn || turn.cancelled) return reply(id, { outcome: 'promptRequired', reason: 'noRunningTurn' });
       turn.steered.push((params.prompt ?? []).map((block) => block.text ?? '').join(' '));
-      if (params._meta?.lotsman?.background && STEER_BACKGROUND) turn.toBackground?.();
-      return reply(id, { outcome: 'injected' });
+      // As lotsman's lines in Claude's adapter: only a command that has started moves, and the answer says so.
+      const moves = STEER_BACKGROUND && params._meta?.lotsman?.background && turn.toBackground;
+      reply(id, { outcome: 'injected', ...(moves ? { _meta: { lotsman: { background: true } } } : {}) });
+      if (moves) moves();
+      return;
     }
     case '_session/async_task/stop': {
       const known = params.asyncTaskId === 'standin_script' && backgroundScript;

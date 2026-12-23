@@ -20,11 +20,17 @@ import {
 } from '@lotsman/core';
 import type { TranscriptEntry } from '@lotsman/session';
 
-import { FixtureAgent } from '../../support/fixture-agent.ts';
+import { FixtureAgent, type FixtureAgentOptions } from '../../support/fixture-agent.ts';
 
 /** The adapter's `steer` as far as the lines look at it. */
 const KNOWN = `export class ClaudeAcpAgent {
   async initialize() { return { protocolVersion: 1, _meta: { steering: { supported: true } } }; }
+  sessions = { s: { liveBackgroundTasks: new Map([
+    ['1', { parentToolUseId: 'runs', isSubagent: false, taskType: 'local_bash', backgrounded: false }],
+    ['2', { parentToolUseId: 'moved', isSubagent: false, taskType: 'local_bash', backgrounded: true }],
+    ['3', { parentToolUseId: 'agent', isSubagent: true, taskType: 'local_agent', backgrounded: false }],
+    ['4', { parentToolUseId: 'over', isSubagent: false, taskType: 'local_bash', backgrounded: false, endedPerLevel: true }],
+  ]) } };
   async steer(params, options = {}) { return { priority: options.interrupt ? 'now' : 'next' }; }
 }`;
 
@@ -39,12 +45,14 @@ async function adapter(agentFile: string | null, nodeOptions = ''): Promise<Reco
       join(root, 'dist', 'index.js'),
       `const { ClaudeAcpAgent } = await import('./v1/acp-agent.js').catch(() => ({}));
        const agent = ClaudeAcpAgent && new ClaudeAcpAgent();
-       const steer = (lotsman) => agent?.steer?.({ _meta: { lotsman } });
+       const steer = (background, sessionId = 's') => agent?.steer?.({ sessionId, _meta: { lotsman: { background } } });
        console.log(JSON.stringify({
          inherited: process.env.NODE_OPTIONS ?? null,
          initialize: await agent?.initialize?.(),
          plain: await steer(undefined),
-         background: await steer({ background: true }),
+         background: await steer('runs'),
+         others: [await steer('not started'), await steer('moved'), await steer('agent'), await steer('over'),
+           await steer(true), await steer('runs', 'unknown')],
        }));`,
     );
     const { env } = withClaudeBackground(CLAUDE_COMMAND, { NODE_OPTIONS: nodeOptions || undefined });
@@ -70,11 +78,12 @@ async function adapter(agentFile: string | null, nodeOptions = ''): Promise<Reco
 
 const ID = 'ses_fixture_background';
 
-async function running(steerBackground = true) {
-  const agent = new FixtureAgent({ steering: true, steerBackground, holdTurn: true });
+async function running(steerBackground = true, options: FixtureAgentOptions = {}, moveWaitMs?: number) {
+  const agent = new FixtureAgent({ steering: true, steerBackground, holdTurn: true, ...options });
   const entries: TranscriptEntry[] = [];
   const session = new AgentSession({
     command: OPENCODE_COMMAND,
+    ...(moveWaitMs === undefined ? {} : { moveWaitMs }),
     events: { onSnapshot: () => undefined, onEntries: (batch) => void entries.push(...batch) },
     open: async (o) => {
       const client = new AcpClient({ transport: agent.transport, gate: o.gate });
@@ -105,7 +114,7 @@ async function running(steerBackground = true) {
     });
   const asked = () =>
     agent.steerMetas.map(
-      (meta) => (meta as { lotsman?: { background?: boolean } }).lotsman?.background === true,
+      (meta) => (meta as { lotsman?: { background?: unknown } }).lotsman?.background ?? null,
     );
   const notes = () => entries.filter((e) => e.task).map((e) => e.text);
   const end = async () => {
@@ -126,7 +135,9 @@ export default async function run(): Promise<void> {
           _meta: { steering: { supported: true }, lotsman: { background: true } },
         },
         plain: { priority: 'next' },
-        background: { priority: 'now' },
+        background: { priority: 'now', _meta: { lotsman: { background: true } } },
+        // Not started, in the background already, a subagent, over, no call named, another session.
+        others: Array.from({ length: 6 }, () => ({ priority: 'next' })),
       });
     });
 
@@ -160,7 +171,7 @@ export default async function run(): Promise<void> {
       const h = await running();
       await h.call('a');
       expect(await h.session.steer('and this', [], null, 'x')).toBe('injected');
-      expect(h.asked()).toStrictEqual([true]);
+      expect(h.asked()).toStrictEqual(['a']);
       expect(h.session.snapshot.steerWait).toStrictEqual({
         for: 'background',
         tool: 'sleep 25',
@@ -180,7 +191,49 @@ export default async function run(): Promise<void> {
       await h.call('a');
       await h.session.steer('and this');
       await h.ended('a', 'failed');
-      expect(h.notes()).toStrictEqual(['The script ended before it could go to the background: sleep 25']);
+      expect(h.notes()).toStrictEqual(['The script failed or was not run to its end: sleep 25']);
+      await h.end();
+    });
+
+    await it('a command that has not started is left alone, and nothing is claimed about it', async () => {
+      const h = await running(true, { steerMoves: false });
+      await h.call('a');
+      expect(await h.session.steer('and this', [], null, 'x')).toBe('injected');
+      expect(h.asked()).toStrictEqual(['a']);
+      expect(h.session.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 25', unread: ['x'] });
+      await h.ended('a', 'failed');
+      expect(h.notes()).toStrictEqual([]);
+      await h.end();
+    });
+
+    await it('after a while only the line gives up: a late move or loss is still said', async () => {
+      for (const late of ['moved', 'lost'] as const) {
+        const h = await running(true, {}, 5);
+        await h.call('a');
+        await h.session.steer('and this');
+        expect(h.session.snapshot.steerWait?.for).toBe('background');
+        await new Promise((r) => setTimeout(r, 15));
+        expect(h.session.snapshot.steerWait?.for).toBe('tool');
+        if (late === 'moved') await h.spawned('a');
+        await h.ended('a', late === 'moved' ? 'completed' : 'failed');
+        expect(h.notes()).toStrictEqual([
+          late === 'moved'
+            ? 'The script goes on in the background: Wait a little'
+            : 'The script failed or was not run to its end: sleep 25',
+        ]);
+        await h.end();
+      }
+    });
+
+    await it('a second message on the way there neither stops the line nor says it twice', async () => {
+      const h = await running();
+      await h.call('a');
+      await h.session.steer('and this', [], null, 'x');
+      await h.session.steer('and that', [], null, 'y');
+      expect(h.session.snapshot.steerWait?.for).toBe('background');
+      await h.spawned('a');
+      await h.ended('a', 'completed');
+      expect(h.notes().length).toBe(1);
       await h.end();
     });
 
@@ -195,7 +248,7 @@ export default async function run(): Promise<void> {
         const h = await running();
         await open(h);
         expect(await h.session.steer('and this')).toBe('injected');
-        expect(h.asked()).toStrictEqual([false]);
+        expect(h.asked()).toStrictEqual([null]);
         expect(h.session.snapshot.steerWait?.for).not.toBe('background');
         await h.end();
       }
@@ -205,7 +258,7 @@ export default async function run(): Promise<void> {
       const h = await running(false);
       await h.call('a');
       await h.session.steer('and this');
-      expect(h.asked()).toStrictEqual([false]);
+      expect(h.asked()).toStrictEqual([null]);
       expect(h.session.snapshot.steerWait?.for).toBe('tool');
       expect(MOVE_TO_BACKGROUND_MS).toBe(10_000);
       await h.end();
