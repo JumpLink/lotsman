@@ -184,7 +184,7 @@ import { ChatPool, type ChatFacts, type RowActivity } from './chat-pool.ts';
 import { beginIn, ContinueSessions, type ContinuePorts } from '../../core/continue-sessions.ts';
 import { withoutMessages } from '../../core/continuation-text.ts';
 import { DiedAtWork } from '../../core/died-at-work.ts';
-import { AGENT_GONE_GRACE_MS, type DeskState, type LiveWork } from '../../core/interrupted.ts';
+import { AGENT_GONE_GRACE_MS, agentDied, type DeskState, type LiveWork } from '../../core/interrupted.ts';
 import { ContinueStrip } from './continue-strip.ts';
 import {
   restartLotsman,
@@ -1323,7 +1323,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** An agent that dies at work may be the first of a whole shutdown: its session is not over yet. */
   #watchAgent(chat: LotsmanChat): void {
     const working = chat.turnRunning || chat.tasksRunning;
-    const gone = chat.snapshot.attachment.status === 'gone';
+    const gone = agentDied(chat.snapshot.attachment);
     if (!this.#diedAtWork.observe(chat, { working, gone })) return;
     const source = GLib.timeout_add(GLib.PRIORITY_DEFAULT, AGENT_GONE_GRACE_MS, () => {
       this.#graceSources.delete(source);
@@ -3729,7 +3729,7 @@ function workOf(chat: LotsmanChat): LiveWork | null {
       .filter((text) => parseOrigin(text) !== null && !text.includes(PERSON_LINE))
       .join('\n\n'),
     auto: chat.permissionMode === 'auto',
-    gone: chat.snapshot.attachment.status === 'gone',
+    gone: agentDied(chat.snapshot.attachment),
   };
 }
 

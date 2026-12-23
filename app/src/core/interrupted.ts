@@ -32,6 +32,14 @@ export const REFRESH_MS = 10 * 60 * 1000;
  */
 export const AGENT_GONE_GRACE_MS = 30_000;
 
+/**
+ * Whether an agent died in a way a shutdown may explain. One stopped because memory ran out (ADR 0050) did
+ * not: its session is over at once, and going on with it by itself would fill the memory again.
+ */
+export function agentDied(attachment: { readonly status: string; readonly forMemory?: true }): boolean {
+  return attachment.status === 'gone' && attachment.forMemory !== true;
+}
+
 /** How the last copy ended. `died` is what the file says while a copy runs. */
 export type EndedBy = 'died' | 'restart' | 'quit';
 
@@ -284,7 +292,7 @@ export interface LiveWork {
   /** Messages of other sessions waiting in its queue, `''` for none. */
   readonly messages: string;
   readonly auto: boolean;
-  /** Its agent process is gone. */
+  /** Its agent process is gone (`agentDied`). */
   readonly gone: boolean;
 }
 

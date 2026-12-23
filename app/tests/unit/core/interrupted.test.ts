@@ -13,6 +13,7 @@ import { assertScopeIsNotAuthority } from '@lotsman/acp';
 
 import {
   AGENT_GONE_GRACE_MS,
+  agentDied,
   INTERRUPTED_MAX_AGE_MS,
   InterruptedJournal,
   interruptedFile,
@@ -123,6 +124,19 @@ export default async () => {
         journal.sync([idle('a', { gone: true })], undefined, null, 2000);
         expect(ids(readInterruption(dir, { now: 2000 }).go)).toStrictEqual(['a']);
         journal.sync([idle('a', { gone: true })], undefined, null, 2000 + AGENT_GONE_GRACE_MS);
+        expect(existsSync(interruptedFile(dir))).toBe(false);
+      });
+    });
+
+    await it('an agent stopped for memory is not one a shutdown ended', async () => {
+      expect(agentDied({ status: 'gone' })).toBe(true);
+      expect(agentDied({ status: 'gone', forMemory: true })).toBe(false);
+      expect(agentDied({ status: 'attached' })).toBe(false);
+      withDir((dir) => {
+        const journal = new InterruptedJournal(dir, 'v1');
+        journal.sync([live('a')], undefined, null, 1000);
+        const gone = agentDied({ status: 'gone', forMemory: true });
+        journal.sync([idle('a', { gone })], undefined, null, 1001);
         expect(existsSync(interruptedFile(dir))).toBe(false);
       });
     });

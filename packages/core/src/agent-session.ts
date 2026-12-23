@@ -3963,7 +3963,7 @@ export class AgentSession {
     this.#clearConfigRow();
     this.#configBySession.clear();
     this.#emitConfig();
-    this.#setAttachment({ status: 'gone', reason: message });
+    this.#setAttachment({ status: 'gone', reason: message, ...(ended ? { forMemory: true as const } : {}) });
     this.#move({ kind: 'agent-gone', reason: message });
     // The dead handle is useless and would be reused as if alive; the next prompt starts a fresh agent.
     void this.#retireAfterPrevious();

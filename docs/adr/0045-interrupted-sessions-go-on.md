@@ -51,6 +51,11 @@ The window does not catch SIGTERM, so a reboot, a logout and an out-of-memory ki
 They may end the agents first. A session whose agent dies at work is therefore not over for 30 seconds: it
 stays on record, its chat stays, and the session that started it is not told that it finished.
 
+An agent stopped because memory ran out ([ADR 0050](0050-reacting-when-memory-runs-low.md)) is the exception:
+its session leaves the record at once and is not continued by itself, or it would fill the memory again. The
+watchdog ends idle agents too. That takes nothing from the line: a session waiting in it has no agent yet, and
+one whose agent was ended keeps its mode.
+
 **Limits.** Older than a day: not continued. The day counts from the interruption, not from the last start.
 A session that [moved to another device](0040-continuing-a-session-on-another-device.md) is left alone.
 **At most once:** the record says `continued` before the prompt goes out, so a session that crashes the app

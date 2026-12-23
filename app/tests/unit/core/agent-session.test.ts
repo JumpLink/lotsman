@@ -1263,6 +1263,9 @@ export default async () => {
       expect(h.session.permissionMode).toBe('manual');
       await h.session.prompt('do a thing');
       expect(h.agent.permissionOutcomes[0]?.outcome.outcome).toBe('cancelled');
+      // The memory watchdog ends idle agents (`restIdle`): the next one is asked in the same mode.
+      expect(await h.session.restartAgent({ keepLimits: true })).toBe(true);
+      expect(h.session.permissionMode).toBe('manual');
       // That session only: the default of the next chat is untouched.
       h.session.startConversation('/synthetic/project');
       expect(h.session.permissionMode).toBe('auto');
@@ -2181,7 +2184,10 @@ export default async () => {
       await sent;
       const attachment = h.session.snapshot.attachment;
       expect(attachment.status).toBe('gone');
-      if (attachment.status === 'gone') expect(attachment.reason).toContain('code 1');
+      if (attachment.status === 'gone') {
+        expect(attachment.reason).toContain('code 1');
+        expect(attachment.forMemory).toBe(undefined);
+      }
     });
 
     await it('says that memory ran out, with the amount, and starts again on the next message', async () => {
@@ -2193,6 +2199,8 @@ export default async () => {
       expect(h.session.snapshot.state).toBe('gone');
       const line = h.entries.find((entry) => entry.failure !== undefined);
       expect(line?.failure).toStrictEqual({ kind: 'memory', bytes: 14 * 1024 ** 3 });
+      // Read by the record of interrupted sessions (ADR 0045): this one is not continued by itself.
+      expect((h.session.snapshot.attachment as { forMemory?: true }).forMemory).toBe(true);
       expect(h.entries.some((entry) => entry.text.includes('exited during this turn'))).toBe(false);
       await h.flush();
       expect(h.opened.length).toBe(1);

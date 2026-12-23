@@ -21,8 +21,13 @@ const running = (...ids: string[]): TurnSource[] =>
     controller: { turnSessionId: id, snapshot: { sessionId: id, attachment: { status: 'attached' } } },
   }));
 
-const died = (id: string): TurnSource[] => [
-  { controller: { turnSessionId: null, snapshot: { sessionId: id, attachment: { status: 'gone' } } } },
+const died = (id: string, forMemory?: true): TurnSource[] => [
+  {
+    controller: {
+      turnSessionId: null,
+      snapshot: { sessionId: id, attachment: { status: 'gone', ...(forMemory ? { forMemory } : {}) } },
+    },
+  },
 ];
 
 function withDir(run: (dir: string) => void): void {
@@ -43,6 +48,15 @@ export default async () => {
         journal.sync(running('b'), 2000);
         expect(takeInterrupted(dir, 3000).join()).toBe('b');
         expect(existsSync(journalFile(dir))).toBe(false);
+      });
+    });
+
+    await it('a session stopped for memory is off the record at once', async () => {
+      withDir((dir) => {
+        const journal = new TurnJournal(dir);
+        journal.sync(running('a', 'b'), 1000);
+        journal.sync([...died('a'), ...died('b', true)], 1001);
+        expect(takeInterrupted(dir, 1002).join()).toBe('a');
       });
     });
 

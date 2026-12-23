@@ -11,7 +11,7 @@ import type { AgentSessionOptions, BoundSession, HostSessionSpec, SessionService
 
 import { ContinuationQueue } from './continuation-queue.ts';
 import { writePrivateFile } from './private-file.ts';
-import { AGENT_GONE_GRACE_MS, INTERRUPTED_MAX_AGE_MS } from './interrupted.ts';
+import { AGENT_GONE_GRACE_MS, agentDied, INTERRUPTED_MAX_AGE_MS } from './interrupted.ts';
 
 interface Entry {
   readonly at: number;
@@ -25,7 +25,7 @@ export interface TurnSource {
     readonly turnSessionId: string | null;
     readonly snapshot: {
       readonly sessionId: string | null;
-      readonly attachment: { readonly status: string };
+      readonly attachment: { readonly status: string; readonly forMemory?: true };
     };
   };
 }
@@ -54,7 +54,7 @@ export class TurnJournal {
     const running = new Set(sessions.flatMap(({ controller }) => controller.turnSessionId ?? []));
     const gone = new Set(
       sessions.flatMap(({ controller: { snapshot } }) =>
-        snapshot.attachment.status === 'gone' ? (snapshot.sessionId ?? []) : [],
+        agentDied(snapshot.attachment) ? (snapshot.sessionId ?? []) : [],
       ),
     );
     for (const id of this.#entries.keys()) {
