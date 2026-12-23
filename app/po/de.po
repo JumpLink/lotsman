@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 09:11+0100\n"
+"POT-Creation-Date: 2026-12-23 09:18+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1238,7 +1238,8 @@ msgstr "den Status als JSON ausgeben"
 
 #: app/src/frontends/cli/status.ts:36
 msgid "Memory limit: {session} per session, {all} for all sessions together"
-msgstr "Speichergrenze: {session} je Sitzung, {all} für alle Sitzungen zusammen"
+msgstr ""
+"Speichergrenze: {session} je Sitzung, {all} für alle Sitzungen zusammen"
 
 #: app/src/frontends/cli/status.ts:40
 msgid "Memory limit: none, sessions run without their own group here"
@@ -2800,7 +2801,7 @@ msgstr ""
 msgid "OK"
 msgstr "OK"
 
-#: app/src/index.ts:72
+#: app/src/index.ts:73
 msgid ""
 "use the directories of this build profile (development: the window of "
 "build:app:dev)"

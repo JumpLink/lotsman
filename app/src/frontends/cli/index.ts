@@ -8,6 +8,7 @@ export { mcpCommand } from './mcp.ts';
 export { providerCommand } from './provider.ts';
 export { questionsCommand } from './questions.ts';
 export { resumeCommand } from './resume.ts';
+export { rewindCommand } from './rewind.ts';
 export { runCommand } from './run.ts';
 export { listenCommand } from './listen.ts';
 export { sessionsCommand } from './sessions.ts';

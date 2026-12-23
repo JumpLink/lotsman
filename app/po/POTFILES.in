@@ -67,6 +67,7 @@ app/src/frontends/cli/output.ts
 app/src/frontends/cli/provider.ts
 app/src/frontends/cli/questions.ts
 app/src/frontends/cli/resume.ts
+app/src/frontends/cli/rewind.ts
 app/src/frontends/cli/run.ts
 app/src/frontends/cli/sessions.ts
 app/src/frontends/cli/start.ts

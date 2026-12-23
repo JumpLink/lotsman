@@ -33,6 +33,7 @@ import {
   providerCommand,
   questionsCommand,
   resumeCommand,
+  rewindCommand,
   listenCommand,
   sessionsCommand,
   startCommand,
@@ -75,6 +76,7 @@ const parseArgs = () => {
     .command(startCommand(paths))
     .command(sessionsCommand(paths))
     .command(resumeCommand(paths))
+    .command(rewindCommand(paths))
     .command(cancelCommand(paths))
     .command(authCommand(paths))
     .command(loginCommand(paths))
