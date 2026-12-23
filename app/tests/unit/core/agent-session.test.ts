@@ -13,6 +13,7 @@ import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/sessi
 
 import {
   AGENT_REFUSED_PREFIX,
+  AgentOutOfMemoryError,
   AgentSession,
   CLAUDE_AUTO_COMPACT_ENV,
   CLAUDE_COMMAND,
@@ -2154,6 +2155,32 @@ export default async () => {
       const attachment = h.session.snapshot.attachment;
       expect(attachment.status).toBe('gone');
       if (attachment.status === 'gone') expect(attachment.reason).toContain('code 1');
+    });
+
+    await it('says that memory ran out, with the amount, and starts again on the next message', async () => {
+      const h = harness({ holdTurn: true, respawn: {} });
+      const sent = h.session.prompt('hello');
+      await h.flush();
+      h.agent.vanish(new AgentOutOfMemoryError('fake-agent', 14 * 1024 ** 3));
+      await sent;
+      expect(h.session.snapshot.state).toBe('gone');
+      const line = h.entries.find((entry) => entry.failure !== undefined);
+      expect(line?.failure).toStrictEqual({ kind: 'memory', bytes: 14 * 1024 ** 3 });
+      expect(h.entries.some((entry) => entry.text.includes('exited during this turn'))).toBe(false);
+      await h.flush();
+      expect(h.opened.length).toBe(1);
+      await h.session.prompt('second');
+      expect(h.opened.length).toBe(2);
+    });
+
+    await it('says it between turns as well, where no prompt would report it', async () => {
+      const h = harness({ respawn: {} });
+      await h.session.prompt('hello');
+      h.agent.vanish(new AgentOutOfMemoryError('fake-agent', null));
+      await h.flush();
+      expect(h.entries.at(-1)?.failure).toStrictEqual({ kind: 'memory' });
+      await h.session.prompt('second');
+      expect(h.opened.length).toBe(2);
     });
 
     await it('has no fabricated completion in the transcript', async () => {

@@ -475,6 +475,7 @@ const FAILURE_KINDS: Readonly<Record<FailureKind, true>> = {
   runtime: true,
   arch: true,
   key: true,
+  memory: true,
   start: true,
 };
 
@@ -548,6 +549,7 @@ const TURN_FAILURE_KINDS = [
   'model',
   'quota',
   'key',
+  'memory',
   'refusal',
   'empty',
   'error',

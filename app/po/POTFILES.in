@@ -41,6 +41,7 @@ app/src/core/session-host.ts
 app/src/core/session-naming.ts
 app/src/core/session-offer.ts
 app/src/core/session-reset.ts
+app/src/core/session-scopes.ts
 app/src/core/settings.ts
 app/src/core/settings-view.ts
 app/src/core/skills.ts
