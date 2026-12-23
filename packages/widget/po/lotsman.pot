@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 07:42+0100\n"
+"POT-Creation-Date: 2026-12-23 09:11+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -154,7 +154,7 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3048
+#: packages/core/src/agent-session.ts:3269
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -165,40 +165,40 @@ msgid ""
 "in its environment. lotsman never sees or stores it."
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:230
+#: packages/core/src/agent-tasks.ts:234
 msgid "Subagent"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:372
+#: packages/core/src/agent-tasks.ts:376
 msgid "{count} task running"
 msgid_plural "{count} tasks running"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/agent-tasks.ts:393
+#: packages/core/src/agent-tasks.ts:397
 msgid "Subagent running"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:393
+#: packages/core/src/agent-tasks.ts:397
 msgid "Running in the background"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:395
+#: packages/core/src/agent-tasks.ts:399
 msgid "Paused"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:397 packages/widget/src/login-dialog.ts:223
+#: packages/core/src/agent-tasks.ts:401 packages/widget/src/login-dialog.ts:223
 #: packages/widget/src/markdown-view.ts:249
 #: packages/widget/src/provider-settings.ts:405
 #: packages/widget/src/tool-line.ts:31
 msgid "Done"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:399 packages/widget/src/tool-line.ts:32
+#: packages/core/src/agent-tasks.ts:403 packages/widget/src/tool-line.ts:32
 msgid "Failed"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:401
+#: packages/core/src/agent-tasks.ts:405
 msgid "Stopped"
 msgstr ""
 
@@ -535,7 +535,7 @@ msgid "Recording {time} · release"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:69 packages/core/src/mic-view.ts:45
-#: packages/widget/src/composer.ts:595
+#: packages/widget/src/composer.ts:594
 msgid "Transcribing…"
 msgstr ""
 
@@ -1261,12 +1261,76 @@ msgstr ""
 msgid "The session changed while it was handed over. Try again."
 msgstr ""
 
-#: packages/core/src/send-now.ts:46
+#: packages/core/src/send-now.ts:53
 msgid "Still transcribing, nothing was interrupted."
 msgstr ""
 
-#: packages/core/src/send-now.ts:48
+#: packages/core/src/send-now.ts:55
 msgid "Not stopped yet, your messages stay queued."
+msgstr ""
+
+#: packages/core/src/send-now.ts:57
+msgid "The agent did not take it now, your messages stay queued."
+msgstr ""
+
+#: packages/core/src/steering.ts:52
+msgid "The agent has not read your message."
+msgstr ""
+
+#: packages/core/src/steering.ts:54
+msgid ""
+"The agent reads your message when it has finished everything it is doing now."
+msgstr ""
+
+#: packages/core/src/steering.ts:58
+msgid ""
+"The agent may read your message only when the running tool has finished."
+msgstr ""
+
+#: packages/core/src/steering.ts:59
+msgid "The agent may read your message only when this has finished: {tool}"
+msgstr ""
+
+#: packages/core/src/steering.ts:61
+msgid "The agent reads your message when the running tool has finished."
+msgstr ""
+
+#: packages/core/src/steering.ts:62
+msgid "The agent reads your message when this has finished: {tool}"
+msgstr ""
+
+#: packages/core/src/steering.ts:66
+msgid "Stop and send"
+msgstr ""
+
+#: packages/core/src/steering.ts:68
+msgid ""
+"Ends the running turn and the tool in it, and sends your message at once"
+msgstr ""
+
+#: packages/core/src/steering.ts:71 packages/widget/src/transcript-view.ts:308
+msgid "Send again"
+msgstr ""
+
+#: packages/core/src/steering.ts:72
+msgid "Sends your message as a new turn"
+msgstr ""
+
+#: packages/core/src/steering.ts:75
+msgid "Added to the running turn"
+msgstr ""
+
+#: packages/core/src/steering.ts:85
+msgid "The turn ended before the agent read the message added to it."
+msgstr ""
+
+#: packages/core/src/steering.ts:87
+msgid ""
+"The turn ended, and the agent may not have read the message added to it."
+msgstr ""
+
+#: packages/core/src/steering.ts:88
+msgid "The message was sent again, as a new turn."
 msgstr ""
 
 #: packages/core/src/task/run.ts:62
@@ -1305,7 +1369,7 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:576
+#: packages/core/src/transcript-items.ts:584
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""
@@ -1600,40 +1664,40 @@ msgstr ""
 msgid "Choose another model"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1056
+#: packages/widget/src/chat.ts:1087
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1363
+#: packages/widget/src/chat.ts:1398
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1448
+#: packages/widget/src/chat.ts:1483
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1557
+#: packages/widget/src/chat.ts:1639
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:1827 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1910 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2166
+#: packages/widget/src/chat.ts:2249
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2437
+#: packages/widget/src/chat.ts:2521
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2548
+#: packages/widget/src/chat.ts:2632
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -1690,79 +1754,77 @@ msgstr ""
 msgid "Edit this message"
 msgstr ""
 
-#: packages/widget/src/composer.ts:129
-msgid ""
-"Send the queued messages now; a running turn is interrupted "
-"(Ctrl+Shift+Enter)"
+#: packages/widget/src/composer.ts:128
+msgid "Send the queued messages now (Ctrl+Shift+Enter)"
 msgstr ""
 
-#: packages/widget/src/composer.ts:131
+#: packages/widget/src/composer.ts:130
 msgid "Tap for a hands-free conversation."
 msgstr ""
 
-#: packages/widget/src/composer.ts:132
+#: packages/widget/src/composer.ts:131
 msgid "Hands-free conversation is on. Tap to end it."
 msgstr ""
 
-#: packages/widget/src/composer.ts:133
+#: packages/widget/src/composer.ts:132
 msgid "Paste image"
 msgstr ""
 
-#: packages/widget/src/composer.ts:134
+#: packages/widget/src/composer.ts:133
 msgid "Insert image from clipboard"
 msgstr ""
 
-#: packages/widget/src/composer.ts:135
+#: packages/widget/src/composer.ts:134
 msgid "Attach image…"
 msgstr ""
 
-#: packages/widget/src/composer.ts:137
+#: packages/widget/src/composer.ts:136
 msgid "The image could not be read."
 msgstr ""
 
-#: packages/widget/src/composer.ts:138
+#: packages/widget/src/composer.ts:137
 msgid "The image is too large."
 msgstr ""
 
-#: packages/widget/src/composer.ts:140
+#: packages/widget/src/composer.ts:139
 msgid "A message takes at most {count} images."
 msgstr ""
 
-#: packages/widget/src/composer.ts:141
+#: packages/widget/src/composer.ts:140
 msgid "Too many images are waiting to be sent; send or remove some first."
 msgstr ""
 
-#: packages/widget/src/composer.ts:142
+#: packages/widget/src/composer.ts:141
 msgid "The image was not ready in time and was left out."
 msgstr ""
 
-#: packages/widget/src/composer.ts:144
+#: packages/widget/src/composer.ts:143
 msgid "{count} image"
 msgid_plural "{count} images"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/composer.ts:581
+#: packages/widget/src/composer.ts:580
 msgid "Discard this dictation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:582
+#: packages/widget/src/composer.ts:581
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:648
+#: packages/widget/src/composer.ts:647
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:935
+#: packages/widget/src/composer.ts:934
 msgid "Images"
 msgstr ""
 
-#: packages/widget/src/composer.ts:939
+#: packages/widget/src/composer.ts:938
 msgid "Attach image"
 msgstr ""
 
-#: packages/widget/src/composer.ts:1048
+#: packages/widget/src/composer.ts:1047
 msgid "Sends in {seconds} s"
 msgstr ""
 
@@ -2338,39 +2400,35 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:307
-msgid "Send again"
-msgstr ""
-
-#: packages/widget/src/transcript-view.ts:426
+#: packages/widget/src/transcript-view.ts:427
 msgid "Show earlier messages"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1196
+#: packages/widget/src/transcript-view.ts:1197
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1281
+#: packages/widget/src/transcript-view.ts:1280
 msgid "From {session} on {device}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1306
+#: packages/widget/src/transcript-view.ts:1312
 msgid "Image in your message"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1408
+#: packages/widget/src/transcript-view.ts:1414
 msgid "Tool call"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1449
+#: packages/widget/src/transcript-view.ts:1455
 msgid "Read more on {site}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1454
+#: packages/widget/src/transcript-view.ts:1460
 msgid "Explanation from the agent"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1469
+#: packages/widget/src/transcript-view.ts:1475
 msgid "Now running on {model}"
 msgstr ""
 

@@ -123,6 +123,11 @@ export interface TranscriptEntry {
    */
   prompt?: true;
   /**
+   * `true` on a `prompt` line that was added to the running turn instead of starting one (ADR 0037), so
+   * the record says the turn was not restarted.
+   */
+  steered?: true;
+  /**
    * Small previews of the images a prompt carried, for `kind: 'user'`. The bytes that were sent are
    * not stored: a preview is a few kilobytes, the original megabytes.
    */

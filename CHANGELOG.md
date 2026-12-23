@@ -49,6 +49,13 @@ and also records changes that are not a release of their own.
   the agent again. `lotsman status` shows the limits; `LOTSMAN_SESSION_LIMITS=0` turns them off. Needs
   systemd 254 or newer; in a Flatpak, and without a user manager, sessions run as before
   ([ADR 0047](docs/adr/0047-a-memory-limit-per-session.md)).
+- **"Send now" joins the running turn.** Claude, opencode and pi take a message without being stopped, so
+  the work of the turn is kept. The chat marks it *Added to the running turn*. While a script still runs,
+  a line says that the agent reads the message afterwards and offers *Stop and send*. If the turn
+  ends before the agent has read it, the chat says so and offers *Send again*. Agents without
+  steering are interrupted as before; Enter still queues and Stop still stops
+  ([ADR 0037](docs/adr/0037-steer-a-running-turn.md), [#322](https://github.com/JumpLink/lotsman/issues/322)).
+
 - **Markdown answers drawn as what they are.** Tables were raw `| a | b |` text; they are a grid with a
   header and column alignment now, and one entry per row (`header: value`) where the columns do not fit,
   as on a phone. Code stands in a card with its language and a copy button and scrolls sideways instead

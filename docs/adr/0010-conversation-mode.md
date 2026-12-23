@@ -497,6 +497,9 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
       four-sentence answer, the first queued message was out about 0.6 s later and the second
       followed its turn.
 
+    **Amended 2026-12-22 ([ADR 0037](0037-steer-a-running-turn.md)):** an agent that offers steering is
+    given the message inside the running turn; the interruption above is for every other agent.
+
 12. **A sent message is in view** (2026-12-12, owner follow-up to point 11: "You do seem to have
     received my voice messages. Then the problem could be that I do not see them in the history.").
     **Reproduced**, and it is a second cause beside the silent roads of point 11: the message was

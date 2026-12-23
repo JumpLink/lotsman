@@ -36,6 +36,7 @@ import {
   type AcpClient,
   type McpServer,
   type RequestPermissionRequest,
+  type SteerOutcome,
 } from '@lotsman/acp';
 import {
   narrowAsyncTaskNotification,
@@ -60,6 +61,7 @@ import {
   IMAGES_REFUSED_PREFIX,
   ImagesNotAcceptedError,
   previewsOf,
+  promptBlocks,
   type PromptImage,
 } from './prompt-images.ts';
 
@@ -168,6 +170,13 @@ import {
   type ConfirmationAction,
   type ConfirmedRun,
 } from './confirmation.ts';
+import {
+  SENT_AGAIN_LINE,
+  STEER_MAYBE_UNREAD_LINE,
+  STEER_UNREAD_LINE,
+  SteerWaits,
+  type SteerWait,
+} from './steering.ts';
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
 import { fitsInputCap, isJsonValue, modelSwapEntry, noticeEntry, toTranscript } from './transcript.ts';
 import {
@@ -347,6 +356,13 @@ export interface AgentSnapshot {
    * Optional for an older host's snapshot.
    */
   readonly agentProcess?: AgentProcess | null;
+  /**
+   * A message can go into the turn that runs now (ADR 0037). Optional for an older host's snapshot,
+   * where "Send now" stays a cancel.
+   */
+  readonly canSteer?: boolean;
+  /** A message added to the running turn that the agent has not read yet (`steering.ts`), or `null`. */
+  readonly steerWait?: SteerWait | null;
 }
 
 /** See `AgentSnapshot.agentProcess`. */
@@ -499,6 +515,18 @@ interface AgentClientHandle {
   close(): void | Promise<void>;
 }
 
+/** A message a turn left unread, kept to check a claim that it is being sent again. */
+interface UnreadMessage {
+  readonly sessionId: SessionId;
+  readonly body: string;
+  readonly images: readonly PromptImage[];
+}
+
+/** How many of them are kept: each may hold pictures of megabytes. */
+const UNREAD_MAX = 8;
+/** An id for a steered message comes from the surface, which may be a device. */
+const STEER_ID_MAX = 64;
+
 export class AgentSession {
   readonly #command: AgentCommand;
   readonly #events: AgentSessionEvents;
@@ -577,6 +605,22 @@ export class AgentSession {
   #turnText = '';
   /** What the surface says about this one message (a dictation), in front of it like `turnContext`. */
   #turnNote: string | null = null;
+  /** Messages added to the running turn that wait for a tool to end (ADR 0037). */
+  readonly #steerWaits = new SteerWaits();
+  /** The messages a turn left unread, by id; only these may be sent `again`. */
+  readonly #unread = new Map<string, UnreadMessage>();
+  /** Those of them a surface still offers to send again: until the next prompt. */
+  #lost: string[] = [];
+  /** Numbers the messages whose surface gave no id. */
+  #steerCount = 0;
+  /** The prompt that was out got no answer: the agent died, or refused it with an error. */
+  #turnFailed = false;
+  /** Turns that were stopped or failed: what they had not read, they never will. */
+  readonly #cutTurns = new WeakSet<Promise<void>>();
+  /** What was added to the running turn, as it went out: an echo of it is not a second message. */
+  #steeredTexts: string[] = [];
+  /** The messages the running turn has taken, by id. */
+  #steered = new Map<string, UnreadMessage>();
   /** What `#handle` was started from, so a session recorded on the other copy can replace it. */
   #handleCommand: AgentCommand | null = null;
   #agentName = '';
@@ -790,7 +834,66 @@ export class AgentSession {
       compaction: this.#compaction,
       limitNotice: (this.#session && this.#limitNotices.get(this.#session.id)) ?? null,
       agentProcess: this.#agentProcess,
+      canSteer: this.#canSteer(),
+      steerWait: this.#steerWait(),
     };
+  }
+
+  /** Only once the prompt is out: during the handshake there is no turn the agent could add to. */
+  #canSteer(): boolean {
+    return (
+      this.#turnFeed !== null && !this.#cancelRequested && this.#handle?.client.supportsSteering === true
+    );
+  }
+
+  /** Also while the bound session is another one: the message waits in the turn's session. */
+  #steerWait(): SteerWait | null {
+    const session = this.#session?.id;
+    if (session === undefined) return null;
+    if (this.#turn === null) {
+      const lost = this.#lost.filter((id) => this.#unread.get(id)?.sessionId === session);
+      return lost.length > 0 ? { for: 'lost', unread: lost } : null;
+    }
+    const { wait, unread } = this.#steerWaits;
+    if (wait === null || this.#cancelRequested || session !== this.#turnSession) return null;
+    if (wait === 'turn') return { for: 'turn', unread };
+    const tool = this.#callFacts.get(session)?.get(wait.call)?.title ?? '';
+    return { for: 'tool', tool, unread, ...(wait.sure ? {} : { maybe: true as const }) };
+  }
+
+  /** `ids` name messages this session left unread, and `body` and `images` are exactly those. Spends them. */
+  #sentAgain(
+    sessionId: SessionId,
+    ids: readonly string[],
+    body: string,
+    images: readonly PromptImage[],
+  ): boolean {
+    const messages = ids.map((id) => this.#unread.get(id));
+    if (messages.length === 0 || messages.some((one) => one?.sessionId !== sessionId)) return false;
+    const text = messages
+      .map((one) => one!.body)
+      .filter((part) => part !== '')
+      .join('\n\n');
+    const pictures = messages.flatMap((one) => one!.images);
+    if (text !== body || JSON.stringify(pictures) !== JSON.stringify(images)) return false;
+    for (const id of ids) this.#unread.delete(id);
+    return true;
+  }
+
+  /** Their turn is over without them: the record says so, and a surface may send them again. */
+  #leaveUnread(messages: readonly (UnreadMessage & { readonly id: string; readonly sure: boolean })[]): void {
+    const [first] = messages;
+    if (!first) return;
+    for (const { id, sure: _sure, ...message } of messages) {
+      this.#unread.set(id, message);
+      this.#lost.push(id);
+    }
+    for (const id of this.#unread.keys()) {
+      if (this.#unread.size <= UNREAD_MAX) break;
+      this.#unread.delete(id);
+    }
+    const text = messages.every((one) => one.sure) ? STEER_UNREAD_LINE : STEER_MAYBE_UNREAD_LINE;
+    this.#record(first.sessionId, [{ kind: 'system', text, at: this.#now(), sessionId: first.sessionId }]);
   }
 
   /**
@@ -1247,8 +1350,18 @@ export class AgentSession {
    *
    * `note` is context for this one message, sent in front of it and never recorded or shown: how
    * the message came about (dictated), where `turnContext` is what holds for every turn.
+   *
+   * `again`: the ids (`steer`) of the messages this one repeats. They are in the transcript already, added
+   * to a turn that ended before the agent read them (ADR 0037), so the record gets a line that says it was
+   * sent again, not a second copy. The caller only claims that, and may be a device: unless this session
+   * left those very messages unread, the message is recorded in full. A prompt the record does not show must not exist.
    */
-  async prompt(text: string, images: readonly PromptImage[] = [], note: string | null = null): Promise<void> {
+  async prompt(
+    text: string,
+    images: readonly PromptImage[] = [],
+    note: string | null = null,
+    again: readonly string[] = [],
+  ): Promise<void> {
     // Whatever was waiting for a yes was asked about a situation the person has just left.
     this.confirmations.expireScope(WINDOW_SCOPE, 'new-message');
     // Exclusive by construction (`bind` clears the one, `startConversation` the other).
@@ -1268,6 +1381,8 @@ export class AgentSession {
 
     this.#cancelRequested = false;
     this.#leaving = false;
+    this.#turnFailed = false;
+    this.#lost = [];
     // An agent that exited mid-turn left its session behind (issue #274): this prompt starts a fresh
     // process, which `#runTurn` reattaches to the session (`session/load`, else `session/resume`).
     if (this.#attachment.status === 'gone') this.#attachment = { status: 'none' };
@@ -1278,7 +1393,9 @@ export class AgentSession {
     if (!('pending' in target)) {
       this.#turnSession = target.id;
       this.#record(target.id, [
-        { kind: 'user', text: body, at: this.#now(), sessionId: target.id, prompt: true, ...previews },
+        this.#sentAgain(target.id, again, body, images)
+          ? { kind: 'system', text: SENT_AGAIN_LINE, at: this.#now(), sessionId: target.id }
+          : { kind: 'user', text: body, at: this.#now(), sessionId: target.id, prompt: true, ...previews },
       ]);
     } else {
       // **Drawn now, written when the session exists.** There is no id to file the line under until
@@ -1291,11 +1408,28 @@ export class AgentSession {
     const run = 'pending' in target ? this.#runNewConversation(body, target) : this.#runTurn(body, target);
     const turn = run.finally(() => {
       const ended = this.#turnSession;
+      const cut = this.#cancelRequested || this.#turnFailed;
+      if (cut) this.#cutTurns.add(turn);
       this.#turn = null;
       this.#turnImages = [];
       this.#turnText = '';
       this.#turnNote = null;
       this.#turnSession = null;
+      this.#steeredTexts = [];
+      const unread = this.#steerWaits.clear();
+      const steered = this.#steered;
+      this.#steered = new Map();
+      if (unread.length > 0) {
+        // Measured: Claude forgets such a message on a cancel, so "sent" would be wrong in the record.
+        if (cut)
+          this.#leaveUnread(
+            unread.flatMap(({ message, sure }) => {
+              const known = steered.get(message);
+              return known ? [{ ...known, id: message, sure }] : [];
+            }),
+          );
+        this.#emit();
+      }
       // One the agent never closed ends with its turn; a failure stays to be read.
       if (this.#compaction?.state === 'running') {
         this.#compaction = null;
@@ -1313,6 +1447,78 @@ export class AgentSession {
     // Cleared after the turn, not before the next one: `#reportFailure` reads it while the turn is still
     // settling, and a failure in *this* turn must not be attributed to a later one.
     this.#promptSent = false;
+  }
+
+  /**
+   * Add a message to the running turn (ADR 0037). Only on the person's explicit "Send now"; the ordinary
+   * way is `prompt` once the turn has ended.
+   *
+   * `promptRequired` also covers what this method will not send: no turn the agent could add to, a slash
+   * command (the agent runs one only at the start of a turn), images or a model that `prompt` would refuse
+   * with its own words. The caller keeps the message then, and it goes out as a prompt. The line is
+   * recorded when the agent has taken it, not before.
+   *
+   * `id` is the surface's own name for the message: `steerWait` and a later `prompt(…, again)` use it.
+   */
+  async steer(
+    text: string,
+    images: readonly PromptImage[] = [],
+    note: string | null = null,
+    id: string | null = null,
+  ): Promise<SteerOutcome> {
+    const body = text.trim();
+    const handle = this.#handle;
+    const sessionId = this.#turnSession;
+    if (!this.#canSteer() || !handle || sessionId === null) return 'promptRequired';
+    if (body.startsWith('/') || (body === '' && images.length === 0)) return 'promptRequired';
+    if (images.length > 0 && !acceptsImages(handle.client.agentCapabilities)) return 'promptRequired';
+    if (this.#modelBlock() !== null) return 'promptRequired';
+    // As for a prompt: a yes that was asked for belongs to the situation before this message.
+    this.confirmations.expireScope(WINDOW_SCOPE, 'new-message');
+    const sent = note ? `${note}\n\n${body}` : body;
+    this.#steeredTexts.push(body, sent);
+    const taken = id === null || id === '' || id.length > STEER_ID_MAX || this.#steerIdUsed(id);
+    const message = taken ? `steer ${++this.#steerCount}` : id;
+    const turn = this.#turn;
+    this.#steerWaits.ask(message, this.#callFacts.get(sessionId)?.keys() ?? []);
+    const question = this.#askDepth > 0;
+    let outcome: SteerOutcome;
+    try {
+      outcome = await handle.client.steer({ sessionId, prompt: promptBlocks(sent, images) });
+    } catch (error) {
+      this.#steerWaits.refused(message);
+      this.#events.onNotice?.(`the message was not added to the running turn: ${describe(error)}`);
+      return 'failed';
+    }
+    if (outcome !== 'injected') {
+      this.#steerWaits.refused(message);
+      return outcome;
+    }
+    this.#record(sessionId, [
+      {
+        kind: 'user',
+        text: body,
+        at: this.#now(),
+        sessionId,
+        prompt: true,
+        steered: true,
+        ...(images.length > 0 ? { images: previewsOf(images) } : {}),
+      },
+    ]);
+    if (turn !== null && this.#turn === turn) {
+      this.#steered.set(message, { sessionId, body, images });
+      this.#steerWaits.taken(message, question || this.#askDepth > 0);
+      this.#emit();
+    } else if (turn !== null && this.#cutTurns.has(turn)) {
+      // The answer came after the end of a turn that was cut off: nobody is left to read it.
+      this.#leaveUnread([{ id: message, sessionId, body, images, sure: true }]);
+      this.#emit();
+    }
+    return outcome;
+  }
+
+  #steerIdUsed(id: string): boolean {
+    return this.#steered.has(id) || this.#unread.has(id) || this.#steerWaits.has(id);
   }
 
   /**
@@ -1665,6 +1871,8 @@ export class AgentSession {
       this.#lastMessage = foldLastMessage(this.#lastMessage, notification.update);
       this.#onUpdate(notification, body, sent, session.id);
     };
+    // A viewer elsewhere reads the last snapshot it was sent: from here on a message can join the turn.
+    if (handle.client.supportsSteering) this.#emit();
     let stopReason: StopReason;
     try {
       ({ stopReason } = await runTurn(handle.client, {
@@ -1744,6 +1952,7 @@ export class AgentSession {
       if (this.#turnImages.length > 0 && entry.text === IMAGE_ECHO) return false;
       // The agent echoes what it was sent, which is the context and the note in front of the words:
       // an echo of that is ours as well, and it must not put the note into a second bubble.
+      if (this.#steeredTexts.some((steered) => isEchoOf(entry.text, steered))) return false;
       return !isEchoOf(entry.text, body) && !isEchoOf(entry.text, sent);
     });
     this.#record(sessionId, entries);
@@ -1882,13 +2091,24 @@ export class AgentSession {
   }
 
   #foldCall(sessionId: SessionId, update: SessionUpdate): void {
+    if (update.sessionUpdate === 'agent_message_chunk' || update.sessionUpdate === 'agent_thought_chunk') {
+      const { messageId } = update as { messageId?: unknown };
+      if (!this.#cancelRequested) this.#steerWaits.wrote(typeof messageId === 'string' ? messageId : null);
+      return;
+    }
     if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return;
     let calls = this.#callFacts.get(sessionId);
     if (!calls) this.#callFacts.set(sessionId, (calls = new Map()));
     const facts = mergeCallFacts(calls.get(update.toolCallId), update);
     // A finished call is let go of: its task, if it was one, is over, and nothing else needs its fields.
-    if (update.status === 'completed' || update.status === 'failed') calls.delete(update.toolCallId);
-    else if (facts) calls.set(update.toolCallId, facts);
+    if (update.status === 'completed' || update.status === 'failed') {
+      calls.delete(update.toolCallId);
+      // A cancel ends the call as well, and then no next step reads the message.
+      if (!this.#cancelRequested && this.#steerWaits.ended(update.toolCallId)) this.#emit();
+    } else if (facts) {
+      calls.set(update.toolCallId, facts);
+      if (update.sessionUpdate === 'tool_call' && this.#steerWaits.started(update.toolCallId)) this.#emit();
+    }
     this.#updateTasks(sessionId, (tasks) => foldToolCall(tasks, update, this.#now, facts));
   }
 
@@ -2840,6 +3060,7 @@ export class AgentSession {
     // refusal settles it for the same reason (the turn is over, so its question can never be answered);
     // on that path the desk is empty anyway, because the provider answers before it asks for anything.
     this.#failClosed('agent-gone');
+    this.#turnFailed = this.#promptSent;
     const kind = failureKind(error, {
       promptSent: this.#promptSent,
       ...(this.#nodeMajor && needsNode(this.#limitAgent()) ? { nodeMajor: this.#nodeMajor() } : {}),
