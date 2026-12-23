@@ -416,7 +416,7 @@ export interface MainWindowOptions {
    * Where a new chat runs, and the home it is abbreviated against. `null` when no directory could be
    * found at all: then there is no New chat and the window opens on the session list alone.
    */
-  readonly newChat: { readonly cwd: string; readonly home: string | null } | null;
+  readonly newChat: { readonly cwd: () => string; readonly home: string | null } | null;
   /** The agents New chat offers, the default first; see `LotsmanChatOptions.newChatAgents`. */
   readonly newChatAgents?: readonly NewChatAgent[];
   /** An agent's adapter was just installed or updated from this window. */
@@ -425,7 +425,7 @@ export interface MainWindowOptions {
   readonly updates?: ProgramUpdates;
   /** Agents installed without their adapter; see `LotsmanChatOptions.adapterOffers`. */
   readonly adapterOffers?: readonly AdapterOffer[];
-  /** Called with the folder a new conversation was made in, so the host can remember it. */
+  /** Called with the folder the person chose for a new conversation, so the host can remember it. */
   readonly onFolderUsed?: (cwd: string) => void;
   /** What New chat remembered at startup: the agent used last and, per agent, model and effort. */
   readonly newSessionMemory?: NewSessionMemory;
@@ -638,7 +638,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   readonly #stack = new Gtk.Stack({ vexpand: true, hhomogeneous: false, vhomogeneous: false });
   readonly #options: MainWindowOptions;
-  /** The folder, permission mode and read-aloud choice a chat made last: what the next chat starts with. */
+  /** The folder, permission mode and read-aloud choice the person made last: what the next chat starts with. */
   #lastCwd: string | null = null;
   /**
    * The slash commands each agent last announced, one for all chats in the pool: a chat is retired when
@@ -1135,7 +1135,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     const options = this.#options;
     const mainCwd = main ? this.#mainCwd() : null;
     const newChat = options.newChat
-      ? { cwd: mainCwd ?? this.#lastCwd ?? options.newChat.cwd, home: options.newChat.home }
+      ? { cwd: mainCwd ?? (() => this.#newChatFolder()), home: options.newChat.home }
       : null;
     // Assigned right below; the callbacks only run once the agent has something to say.
     let chat: LotsmanChat | null = null;
@@ -1676,7 +1676,7 @@ export class MainWindow extends Adw.ApplicationWindow {
                   label: this.#options.agent.title ?? this.#options.agent.id,
                 },
               ],
-        defaultCwd: () => this.#lastCwd ?? this.#options.newChat?.cwd ?? GLib.get_home_dir(),
+        defaultCwd: () => this.#newChatFolder(),
         mcpServers: () => this.#mcpOffers(),
         canHoldOwnMcp: (agentId) => this.#options.canHoldOwnMcp?.(agentId) ?? true,
         ownMcp: (agentId, cwd) =>
@@ -2650,6 +2650,13 @@ export class MainWindow extends Adw.ApplicationWindow {
     action.connect('activate', () => this.#startNewChat());
     this.add_action(action);
     app.set_accels_for_action('win.new-chat', ['<Ctrl>n']);
+  }
+
+  /** Where a chat starts when nobody names a folder: the person's last choice, while it is there. */
+  #newChatFolder(): string {
+    const last = this.#lastCwd;
+    if (last !== null && !folderGone(last)) return last;
+    return this.#options.newChat?.cwd() ?? GLib.get_home_dir();
   }
 
   /**

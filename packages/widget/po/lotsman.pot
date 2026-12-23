@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 16:28+0100\n"
+"POT-Creation-Date: 2026-12-23 18:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1271,19 +1271,27 @@ msgid ""
 "lotsman cannot tell which model this agent would use, so nothing was sent."
 msgstr ""
 
-#: packages/core/src/new-session.ts:487
+#: packages/core/src/new-session.ts:474
+msgid "A git worktree. If it is removed, this chat loses its folder."
+msgstr ""
+
+#: packages/core/src/new-session.ts:475
+msgid "A temporary folder. If it is cleaned up, this chat loses its folder."
+msgstr ""
+
+#: packages/core/src/new-session.ts:495
 msgid "Model and effort"
 msgstr ""
 
-#: packages/core/src/new-session.ts:488
+#: packages/core/src/new-session.ts:496
 msgid "Offered once this agent has answered for the first time"
 msgstr ""
 
-#: packages/core/src/new-session.ts:492
+#: packages/core/src/new-session.ts:503
 msgid "Folder"
 msgstr ""
 
-#: packages/core/src/new-session.ts:498
+#: packages/core/src/new-session.ts:511
 msgid "in {folder}"
 msgstr ""
 
@@ -2206,44 +2214,44 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1167
+#: packages/widget/src/chat.ts:1176
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1653
+#: packages/widget/src/chat.ts:1665
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1782
+#: packages/widget/src/chat.ts:1795
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1839
+#: packages/widget/src/chat.ts:1852
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:1896
+#: packages/widget/src/chat.ts:1909
 msgid "Resetting the chat…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2139 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2152 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2484
+#: packages/widget/src/chat.ts:2499
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2766
+#: packages/widget/src/chat.ts:2781
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2877
+#: packages/widget/src/chat.ts:2892
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -2676,7 +2684,7 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:348
+#: packages/widget/src/new-chat-card.ts:349
 msgid "Choose the working folder for this chat"
 msgstr ""
 

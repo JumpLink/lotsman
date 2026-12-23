@@ -137,6 +137,7 @@ import {
   withAgent,
   withContextLimitSetting,
   withDesktopMode,
+  defaultFolder,
   withLastCwd,
   withNewChatMemory,
   withPermissionMode,
@@ -322,12 +323,17 @@ const STAND_IN_CHOICES: NewChatAgent[] = [
  */
 const facts = gatherCwdFacts(process.env);
 const cwd = resolveCwd({ ...process.env, ...(hooks.cwd ? { LOTSMAN_CWD: hooks.cwd } : {}) }, facts);
-/** The folder the last new chat ran in (settings), if it is still there and no hook or `LOTSMAN_CWD` pins one. */
-const savedCwd = readSettings(paths.settingsFile).settings.lastCwd;
 /** What New chat remembered (ADR 0021 stage 1): the agent used last, per agent its model and effort. */
 const savedNewChat = readSettings(paths.settingsFile).settings.newChat;
-const rememberedCwd =
-  !hooks.cwd && !process.env['LOTSMAN_CWD'] && savedCwd && facts.exists(savedCwd) ? savedCwd : null;
+/**
+ * Where a new chat starts, looked up for each one, since a folder may be removed while the window runs: the
+ * person's last choice that is still there unless a hook or `LOTSMAN_CWD` pins one, else `cwd`, else home.
+ */
+function newChatFolder(start: string): string {
+  const pinned = hooks.cwd || process.env['LOTSMAN_CWD'];
+  const chosen = pinned ? null : defaultFolder(readSettings(paths.settingsFile).settings, facts.exists);
+  return chosen ?? (facts.exists(start) ? start : (facts.home ?? start));
+}
 
 /**
  * The host's model rule — **and this app is the host that has none.**
@@ -379,7 +385,8 @@ const mcpSecretStore = mcpSecrets();
  * another folder may have others; its card shows them.
  */
 async function readOwnServers(): Promise<OwnServersOfAgent[]> {
-  const { lastCwd = null, agentMcp } = readSettings(paths.settingsFile).settings;
+  const { agentMcp } = readSettings(paths.settingsFile).settings;
+  const folder = cwd === null ? null : newChatFolder(cwd);
   const agents = new Map(startupChoices.map(({ id, label }) => [id, label]));
   return [...agents]
     .filter(([id]) => holdsOwnMcp(id))
@@ -388,7 +395,7 @@ async function readOwnServers(): Promise<OwnServersOfAgent[]> {
       label,
       on: agentMcp?.[id] !== false,
       why: !canHoldOwnMcp(id) ? _('Can be switched only with Lotsman’s Pi extension') : null,
-      servers: ownMcpServers({ id }, lastCwd),
+      servers: ownMcpServers({ id }, folder),
     }));
 }
 
@@ -897,7 +904,7 @@ const status = await runAdwaitaApp({
           );
         }
       },
-      newChat: cwd ? { cwd: rememberedCwd ?? cwd, home: facts.home } : null,
+      newChat: cwd ? { cwd: () => newChatFolder(cwd), home: facts.home } : null,
       ...(savedNewChat ? { newSessionMemory: savedNewChat } : {}),
       onNewSessionMemory: (memory: NewSessionMemory) => {
         try {

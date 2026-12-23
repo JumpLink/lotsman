@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@gjsify/unit';
 
-import { displayCwd, resolveCwd, type CwdFacts } from '@lotsman/core';
+import { displayCwd, resolveCwd, shortLived, type CwdFacts } from '@lotsman/core';
 
 /** Synthetic paths only; `exists` answers for exactly the ones a case lists. */
 function facts(existing: string[], over: Partial<CwdFacts> = {}): CwdFacts {
@@ -62,6 +62,36 @@ export default async () => {
 
     await it('says so with null when nothing exists, rather than inventing a directory', async () => {
       expect(resolveCwd({}, facts([], { home: null }))).toBe(null);
+    });
+  });
+
+  await describe('cwd — a folder that may be gone tomorrow', async () => {
+    const facts = (files: Record<string, string | 'folder'> = {}) => ({
+      temporary: ['/tmp', '/synthetic/home/.cache'],
+      gitAt: (dir: string) => files[dir] ?? null,
+    });
+
+    await it('is one below a temporary or cache folder, not one that only sounds like it', async () => {
+      expect(shortLived('/tmp/try', facts())).toBe('temporary');
+      expect(shortLived('/tmp', facts())).toBe('temporary');
+      expect(shortLived('/synthetic/home/.cache/a/b', facts())).toBe('temporary');
+      expect(shortLived('/tmpfiles/try', facts())).toBe(null);
+      expect(shortLived('/synthetic/home/project', facts())).toBe(null);
+    });
+
+    await it('is a linked git worktree, also from a folder inside it', async () => {
+      const tree = facts({ '/w/tree': 'gitdir: /w/main/.git/worktrees/tree\n' });
+      expect(shortLived('/w/tree', tree)).toBe('worktree');
+      expect(shortLived('/w/tree/packages/a', tree)).toBe('worktree');
+    });
+
+    await it('is neither a checkout nor a submodule, which a worktree above them does not change', async () => {
+      expect(shortLived('/w/main/src', facts({ '/w/main': 'folder' }))).toBe(null);
+      const both = facts({
+        '/w/main': 'gitdir: /x/.git/worktrees/y',
+        '/w/main/sub': 'gitdir: ../.git/modules/sub',
+      });
+      expect(shortLived('/w/main/sub', both)).toBe(null);
     });
   });
 

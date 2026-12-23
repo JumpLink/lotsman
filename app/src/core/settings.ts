@@ -86,8 +86,13 @@ export interface Settings {
   readonly agentMcp?: Readonly<Record<string, boolean>>;
   /** The person's own MCP servers, for every agent (ADR 0027). Credentials are in the keyring, never here. */
   readonly mcpServers?: readonly GlobalMcpEntry[];
-  /** The folder the last new chat was started in; a preference, not a secret. Absent: the usual resolution. */
+  /**
+   * The folder the person last chose for a new chat; a preference, not a secret. One an agent or the main
+   * session named is never kept here. Absent: the usual resolution.
+   */
   readonly lastCwd?: string;
+  /** Those chosen before it, the newest first: where a new chat starts when `lastCwd` is gone. */
+  readonly earlierCwds?: readonly string[];
   /** How a new chat answers permission questions: the last choice, never a per-session grant. Absent: `manual`. */
   readonly permissionMode?: PermissionMode;
   /** Whether the agent's answers are read aloud (ADR 0010 stage 1). Absent: off. */
@@ -219,6 +224,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'agentMcp' &&
       key !== 'mcpServers' &&
       key !== 'lastCwd' &&
+      key !== 'earlierCwds' &&
       key !== 'permissionMode' &&
       key !== 'readAloud' &&
       key !== 'dictationAutoSend' &&
@@ -260,6 +266,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const lastCwd = value['lastCwd'];
   if (lastCwd !== undefined && (typeof lastCwd !== 'string' || !lastCwd.startsWith('/')))
     return { problem: '"lastCwd" must be an absolute path', kind };
+  const earlierCwds = value['earlierCwds'];
+  if (earlierCwds !== undefined && !isFolderList(earlierCwds))
+    return { problem: '"earlierCwds" must be a list of absolute paths', kind };
   const dictationAutoSend = value['dictationAutoSend'];
   if (dictationAutoSend !== undefined && typeof dictationAutoSend !== 'boolean')
     return { problem: '"dictationAutoSend" must be true or false', kind };
@@ -316,6 +325,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(agentMcp ? { agentMcp } : {}),
       ...(globalMcp ? { mcpServers: globalMcp } : {}),
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
+      ...(earlierCwds?.length ? { earlierCwds } : {}),
       ...(permissionMode ? { permissionMode } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
       ...(dictationAutoSend !== undefined ? { dictationAutoSend } : {}),
@@ -644,8 +654,23 @@ export function withMainSession(settings: Settings, profile: string, entry: Main
   return Object.keys(kept).length > 0 ? { ...others, mainSession: kept } : others;
 }
 
+const EARLIER_CWDS = 5;
+
+const isFolderList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((path) => typeof path === 'string' && path.startsWith('/'));
+
 export function withLastCwd(settings: Settings, lastCwd: string): Settings {
-  return { ...settings, lastCwd };
+  const before = [settings.lastCwd, ...(settings.earlierCwds ?? [])];
+  const earlierCwds = [...new Set(before)]
+    .filter((path): path is string => path !== undefined && path !== lastCwd)
+    .slice(0, EARLIER_CWDS);
+  const { earlierCwds: _old, ...rest } = settings;
+  return { ...rest, lastCwd, ...(earlierCwds.length > 0 ? { earlierCwds } : {}) };
+}
+
+/** The folder a new chat starts in: the newest of the person's own choices that is still there. */
+export function defaultFolder(settings: Settings, exists: (path: string) => boolean): string | null {
+  return [settings.lastCwd, ...(settings.earlierCwds ?? [])].find((path) => path && exists(path)) ?? null;
 }
 
 export function withDesktopMode(settings: Settings, mode: DesktopMode): Settings {
