@@ -2,6 +2,7 @@ import { describe, expect, it } from '@gjsify/unit';
 
 import { spawn } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdtempSync,
   readFileSync,
@@ -435,6 +436,47 @@ export default async () => {
         expect(reread?.turns.map((turn) => turn.text)).toStrictEqual(['one', 'two']);
         expect(reread?.updatedAt).toBe(later);
         expect(reread?.agentTitle).toBe('Named');
+      });
+    });
+
+    await it('a conversation that cannot be written costs no other its lines', async () => {
+      await withTempDir(async (dir) => {
+        const store = createSessionStore(join(dir, 'sessions.json'));
+        for (const id of ['a', 'b']) store.create(newSession({ id, agent: 'opencode', cwd: '/tmp', at: AT }));
+        writeFileSync(join(dir, 'sessions.d', 'a.json'), '{');
+        const lines = [{ kind: 'agent' as const, text: 'two', at: AT }];
+        const result = store.appendMany(
+          new Map([
+            ['a', lines],
+            ['gone', lines],
+            ['b', lines],
+          ]),
+        );
+        expect([...result.failed.keys()]).toStrictEqual(['a']);
+        expect(result.missing).toStrictEqual(['gone']);
+        expect(store.get('b')?.turns.map((turn) => turn.text)).toStrictEqual(['two']);
+      });
+    });
+
+    await it('lines whose record could not be written are taken back, so a second try adds none twice', async () => {
+      // A read-only directory still takes an append to a file in it, but no new file; root ignores it.
+      if (process.platform === 'win32' || process.getuid?.() === 0) return;
+      await withTempDir(async (dir) => {
+        const store = createSessionStore(join(dir, 'sessions.json'));
+        store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        store.appendMany(new Map([['a', [{ kind: 'agent' as const, text: 'one', at: AT }]]]));
+        const sessions = join(dir, 'sessions.d');
+        const before = readFileSync(join(sessions, 'a.jsonl'), 'utf8');
+        const more = new Map([['a', [{ kind: 'agent' as const, text: 'two', at: AT }]]]);
+        chmodSync(sessions, 0o500);
+        try {
+          expect([...store.appendMany(more).failed.keys()]).toStrictEqual(['a']);
+        } finally {
+          chmodSync(sessions, 0o700);
+        }
+        expect(readFileSync(join(sessions, 'a.jsonl'), 'utf8')).toBe(before);
+        store.appendMany(more);
+        expect(store.get('a')?.turns.map((turn) => turn.text)).toStrictEqual(['one', 'two']);
       });
     });
 

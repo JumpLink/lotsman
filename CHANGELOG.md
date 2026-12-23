@@ -18,6 +18,9 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
+- **A chat keeps lines that could not be saved at once.** They were dropped when a write failed; now they are
+  tried again for about half a minute, and one broken chat no longer costs the others their lines.
+
 - **The debug log of the agents' traffic (`LOTSMAN_ACP_TRACE=1`) has a limit**: two files of 64 MB. It grew without
   end, and a file from before, larger than that, is deleted with the next line written.
 

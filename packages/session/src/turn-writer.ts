@@ -19,6 +19,11 @@
  * **What a crash costs.** At most `delayMs` of agent output, which the agent's own `session/load`
  * replays on the next open. `flush()` before every other read or write of the store keeps the file
  * the single truth for anything that reads it in this process.
+ *
+ * **What a failed write costs.** Nothing at first: the lines stay queued and are tried again, later each
+ * time. After `MAX_TRIES` deferred writes they are given up, so a conversation whose file is broken does
+ * not make every `flush()` throw for good. Only the caller's own `user` or `host` line leaves the queue at
+ * once: its caller was told that it failed and may send it again.
  */
 
 import type { SessionStore } from './store.ts';
@@ -26,6 +31,9 @@ import type { TranscriptEntry } from './model.ts';
 
 /** How long streamed agent output may wait for the next write. */
 export const TURN_WRITE_DELAY_MS = 1000;
+
+/** How many deferred writes a conversation's lines get: at the default delay, about half a minute. */
+export const MAX_TRIES = 5;
 
 /** Arms `run` once after `delayMs`; returns what cancels it. */
 export type Schedule = (run: () => void, delayMs: number) => () => void;
@@ -66,49 +74,80 @@ export function createTurnWriter(
     options.onError ?? ((message: string) => console.log(`lotsman: transcript write — ${message}`));
   // A Map keeps insertion order, so conversations are written in the order their lines first came.
   let queued = new Map<string, TranscriptEntry[]>();
-  let count = 0;
+  /** Deferred writes that failed so far, per conversation with lines still queued. */
+  const tries = new Map<string, number>();
   let cancel: (() => void) | null = null;
 
-  /** Write the queue. A deferred write logs a failure (nobody is waiting on it); an on-demand one throws it. */
-  const write = (deferred: boolean): void => {
-    cancel?.();
-    cancel = null;
-    if (count === 0) return;
-    const batches = queued;
-    queued = new Map();
-    count = 0;
-    let missing: string[];
-    try {
-      missing = store.appendMany(batches);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (!deferred) throw error;
-      onError(message);
-      return;
-    }
-    for (const id of missing) onError(`no session with id ${id}`);
+  const arm = (): void => {
+    if (cancel !== null || queued.size === 0) return;
+    cancel = schedule(writeLater, delayMs * 2 ** Math.max(0, ...tries.values()));
   };
 
-  const flush = (): void => write(false);
+  /** Write the queue. What fails stays in it and is returned; the caller arms the next try. */
+  const write = (): ReadonlyMap<string, Error> => {
+    cancel?.();
+    cancel = null;
+    if (queued.size === 0) return new Map();
+    const batches = queued;
+    let failed: ReadonlyMap<string, Error>;
+    try {
+      const result = store.appendMany(batches);
+      failed = result.failed;
+      for (const id of result.missing) onError(`no session with id ${id}`);
+    } catch (thrown) {
+      const error = thrown instanceof Error ? thrown : new Error(String(thrown));
+      failed = new Map([...batches.keys()].map((id) => [id, error]));
+    }
+    queued = new Map([...batches].filter(([id]) => failed.has(id)));
+    for (const id of tries.keys()) if (!queued.has(id)) tries.delete(id);
+    return failed;
+  };
+
+  /** The timer's write: nobody waits on it, so a failure is reported, and counted. */
+  const writeLater = (): void => {
+    for (const [id, error] of write()) {
+      const count = (tries.get(id) ?? 0) + 1;
+      if (count < MAX_TRIES) {
+        tries.set(id, count);
+        onError(`${error.message} (will try again)`);
+      } else {
+        onError(`${error.message} (gave up, ${queued.get(id)?.length ?? 0} lines lost)`);
+        queued.delete(id);
+        tries.delete(id);
+      }
+    }
+    arm();
+  };
+
+  const flush = (): void => {
+    const [error] = write().values();
+    arm();
+    if (error) throw error;
+  };
 
   const append = (sessionId: string, entries: readonly TranscriptEntry[]): void => {
     if (entries.length === 0) return;
-    let list = queued.get(sessionId);
-    if (!list) queued.set(sessionId, (list = []));
+    const list = queued.get(sessionId) ?? [];
     list.push(...entries);
-    count += entries.length;
-    if (!deferrable(entries)) {
-      write(false);
-      return;
+    queued.set(sessionId, list);
+    if (deferrable(entries)) return arm();
+    const failed = write();
+    const own = failed.get(sessionId);
+    if (own) {
+      list.splice(list.length - entries.length);
+      if (list.length === 0) queued.delete(sessionId);
     }
-    if (cancel === null) cancel = schedule(() => write(true), delayMs);
+    arm();
+    if (own) throw own;
+    // Another conversation's lines are not this caller's business; they are tried again.
+    for (const error of failed.values()) onError(`${error.message} (will try again)`);
   };
 
   return {
     append,
     flush,
     get pending() {
-      return count;
+      return [...queued.values()].reduce((sum, list) => sum + list.length, 0);
     },
   };
 }

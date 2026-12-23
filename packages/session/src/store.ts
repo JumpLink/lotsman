@@ -36,6 +36,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  truncateSync,
   writeFileSync,
   writeSync,
 } from 'node:fs';
@@ -68,11 +69,11 @@ export interface SessionStore {
   update(id: string, change: (record: SessionRecord) => SessionRecord): SessionRecord;
   append(id: string, entries: TranscriptEntry[]): SessionRecord;
   /**
-   * Append to several conversations in ONE read-modify-write. Returns the ids that were not found;
-   * their entries are dropped and the rest are written — one conversation deleted mid-stream must not
-   * cost another its lines.
+   * Append to several conversations in ONE read-modify-write. Each stands for itself: one deleted
+   * mid-stream or one that cannot be written must not cost another its lines. Throws, with nothing
+   * written, when the store cannot be written at all.
    */
-  appendMany(batches: ReadonlyMap<string, readonly TranscriptEntry[]>): string[];
+  appendMany(batches: ReadonlyMap<string, readonly TranscriptEntry[]>): AppendResult;
   /**
    * Drop the end of a transcript (a rewind, ADR 0044). The dropped lines are kept in `<id>.rewound.jsonl`
    * until the session is removed. Throws, changing nothing, when the first line to drop is not `first`.
@@ -80,6 +81,14 @@ export interface SessionStore {
   truncate(id: string, cut: TranscriptCut): SessionRecord;
   /** Remove a session with its transcript, and the subagents it ran (`agentChild`) with theirs. */
   remove(id: string): boolean;
+}
+
+/** What `appendMany` could not write. */
+export interface AppendResult {
+  /** The ids that were not found; their entries are dropped. */
+  readonly missing: readonly string[];
+  /** The ids whose write failed; NONE of their entries is in the transcript, so they can be tried again. */
+  readonly failed: ReadonlyMap<string, Error>;
 }
 
 /** Where to cut a transcript. */
@@ -596,6 +605,17 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     }
   };
 
+  /** Run `write`; when it fails, take what it added to the transcript back, so a second try adds no line twice. */
+  const allOrNothing = (path: string, write: () => void): void => {
+    const size = statSync(path, { throwIfNoEntry: false })?.size ?? 0;
+    try {
+      write();
+    } catch (error) {
+      if ((statSync(path, { throwIfNoEntry: false })?.size ?? 0) > size) truncateSync(path, size);
+      throw error;
+    }
+  };
+
   const writeHead = (record: SessionRecord): void => {
     const { turns: _turns, ...rest } = record;
     writeAtomic(recordPath(record.id), `${JSON.stringify(rest, null, 2)}\n`);
@@ -661,23 +681,30 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     update(id, (record) => appendTurns(record, entries));
 
   /** The path a streaming turn takes: it adds lines and rewrites the small record, never reading a transcript. */
-  const appendMany = (batches: ReadonlyMap<string, readonly TranscriptEntry[]>): string[] =>
+  const appendMany = (batches: ReadonlyMap<string, readonly TranscriptEntry[]>): AppendResult =>
     locked(() => {
       prepareWrite();
       const missing: string[] = [];
+      const failed = new Map<string, Error>();
       for (const [id, entries] of batches) {
         if (entries.length === 0) continue;
-        const head = readHead(id);
-        if (!head) {
-          missing.push(id);
-          continue;
+        try {
+          const head = readHead(id);
+          if (!head) {
+            missing.push(id);
+            continue;
+          }
+          const next = appendTurns({ ...head, turns: [] } as SessionRecord, [...entries]);
+          assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
+          allOrNothing(turnsPath(id), () => {
+            appendLines(turnsPath(id), entries);
+            writeHead(next);
+          });
+        } catch (error) {
+          failed.set(id, error instanceof Error ? error : new Error(String(error)));
         }
-        const next = appendTurns({ ...head, turns: [] } as SessionRecord, [...entries]);
-        assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
-        appendLines(turnsPath(id), entries);
-        writeHead(next);
       }
-      return missing;
+      return { missing, failed };
     });
 
   const truncate = (id: string, cut: TranscriptCut): SessionRecord =>
