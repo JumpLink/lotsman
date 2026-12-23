@@ -14,9 +14,10 @@
 
 import { MissingFolderError } from '@lotsman/core';
 
-import { _, fmt } from '../i18n.ts';
+import { _, _n, fmt } from '../i18n.ts';
 import { ContinuationQueue } from './continuation-queue.ts';
 import { continuationText, relativesOf } from './continuation-text.ts';
+import type { ResetConfirmation } from './session-reset.ts';
 import type {
   InterruptedEntry,
   InterruptedJournal,
@@ -104,6 +105,21 @@ const skippedText = (why: SkipReason): string =>
   why === 'twice'
     ? _('This session was cut off a second time while Lotsman was going on with it, so it waits for you.')
     : _('This session was cut off more than a day ago, so Lotsman does not go on with it by itself.');
+
+/**
+ * Asked before "Stop All": the button ends every one of these turns at once, wherever it is, and stands on a
+ * card that comes up by itself. Seven were stopped that way seconds after a restart, not on purpose.
+ */
+export function stopAllConfirmation(count: number): ResetConfirmation {
+  return {
+    heading: fmt(_n('Stop {count} Session?', 'Stop {count} Sessions?', count), { count }),
+    body: _(
+      'The work stops at once, also in the middle of a command. A session goes on only when you write to it.',
+    ),
+    confirm: _('Stop All'),
+    cancel: _('Cancel'),
+  };
+}
 
 export class ContinueSessions {
   readonly #ports: ContinuePorts;

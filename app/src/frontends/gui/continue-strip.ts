@@ -94,7 +94,10 @@ export class ContinueStrip {
       [button(_('Not Now'), actions.onDecline), button(_('Continue All'), actions.onContinue)],
       true,
     );
-    this.#progress = new Card([button(_('Stop All'), actions.onStop), button(_('OK'), actions.onDismiss)]);
+    this.#progress = new Card(
+      [button(_('Stop All'), actions.onStop), button(_('OK'), actions.onDismiss)],
+      true,
+    );
     this.#auto = new Card(
       [
         button(_('Stay in Manual'), () => actions.onAuto('no'), false),
