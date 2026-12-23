@@ -176,6 +176,10 @@ kinds only, never a prompt or a reply — the one exception is `run-summary`: th
 installs it; the install commands are in its header. After an edit to users.json,
 profiles.json or `settings.json`, run `systemctl --user restart lotsman-listen`.
 
+Each agent runs in a systemd scope of its own under `app-lotsman.slice`, with a memory limit, and ends with
+the service. `lotsman status` shows the limits; `Environment=LOTSMAN_SESSION_LIMITS=0` turns them off
+([ADR 0047](adr/0047-a-memory-limit-per-session.md)).
+
 ## Questions on other devices
 
 `listen` is also the peer node of [ADR 0030](adr/0030-devices.md). It listens on a TLS port for devices
