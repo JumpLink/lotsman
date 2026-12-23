@@ -1348,14 +1348,18 @@ export class AgentSession {
    * `loginOf` names the agent that was signed in or out: its limits may be another account's.
    */
   async restartAgent(
-    options: { readonly reattach?: boolean; readonly loginOf?: string } = {},
+    options: {
+      readonly reattach?: boolean;
+      readonly keepLimits?: boolean;
+      readonly loginOf?: string;
+    } = {},
   ): Promise<boolean> {
     // Before the turn check, and by name: a login counts also while a turn runs or no agent does.
     if (options.loginOf !== undefined) this.#limitMemory.forget(options.loginOf);
     if (this.#turn || this.#rewinding) return false;
     this.#setAttachment({ status: 'none' });
-    // A login may be another account's; an agent that is only loaded again keeps its own limits.
-    if (!options.reattach) this.#forgetLimits();
+    // A login may be another account's; an agent that is only loaded again, or rests, keeps its own limits.
+    if (!options.reattach && !options.keepLimits) this.#forgetLimits();
     await this.#retireAfterPrevious();
     this.#emit();
     if (options.reattach && this.#session) await this.#reattachNow(this.#session);

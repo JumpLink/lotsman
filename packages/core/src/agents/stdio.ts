@@ -21,6 +21,7 @@ import { accessSync, constants } from 'node:fs';
 
 import { channelTransport, type RawChannel, type Transport } from '@lotsman/acp/transport';
 
+import { AGENT_GROUP_ENV, newAgentGroupId } from './agent-group.ts';
 import { prepareIsolation } from './isolation.ts';
 import { outOfMemoryIn, scopedCommand, type AgentScope } from './scope.ts';
 import { memoryText } from './session-limits.ts';
@@ -156,6 +157,10 @@ export class AgentOutOfMemoryError extends AgentExitError {
 
 export class StdioChannel implements RawChannel {
   readonly command: AgentCommand;
+  /** In the environment of the agent and of all it starts, to find them again without a scope. */
+  readonly groupId = newAgentGroupId();
+  /** The scope it was started for; whether it really runs in it is for `/proc` to say. */
+  readonly scopeUnit: string | null;
   #child: ChildProcessWithoutNullStreams;
   #dataListeners = new Set<(data: string) => void>();
   #endListeners = new Set<(reason: Error | undefined) => void>();
@@ -165,6 +170,8 @@ export class StdioChannel implements RawChannel {
   #killGraceMs: number;
   /** Lotsman ended it, so a signal needs no other reason. */
   #terminated = false;
+  /** The watchdog ended it (ADR 0050), at this many bytes: the reason, whatever the exit looks like. */
+  #memoryStopBytes: number | null = null;
   /** The child has been reaped and `#exitReason` is the answer. */
   #hasExited = false;
   #exitReason: Error | undefined = undefined;
@@ -183,8 +190,13 @@ export class StdioChannel implements RawChannel {
     this.#killGraceMs = options.killGraceMs ?? DEFAULT_KILL_GRACE_MS;
     // At launch rather than when the command is built: building one stays free of side effects.
     if (options.command.bundled) prepareIsolation(options.command.env);
-    const resolved = resolveSpawnCommand(options.command, options.sandboxFacts ?? currentSandboxFacts());
+    const tagged = {
+      ...options.command,
+      env: { ...options.command.env, [AGENT_GROUP_ENV]: this.groupId },
+    };
+    const resolved = resolveSpawnCommand(tagged, options.sandboxFacts ?? currentSandboxFacts());
     const scope = options.scope && canWrap(resolved) ? options.scope : null;
+    this.scopeUnit = scope?.unit ?? null;
     const actual = scope ? scopedCommand(resolved, scope) : resolved;
     const { cwd, env } = actual;
     this.#child = spawn(actual.program, actual.args, {
@@ -248,6 +260,10 @@ export class StdioChannel implements RawChannel {
         // NOT `#end` here: the process being gone is only half of "the agent has finished talking".
         this.#maybeEnd();
       };
+      if (this.#memoryStopBytes !== null) {
+        exited(new AgentOutOfMemoryError(program, this.#memoryStopBytes));
+        return;
+      }
       const plain = code === 0 ? undefined : new AgentExitError(program, code, signal);
       // Any signal, not SIGKILL alone: GJS's `child_process` names every one SIGTERM (measured).
       if (!scope || !signal || this.#terminated) {
@@ -302,6 +318,11 @@ export class StdioChannel implements RawChannel {
     }, this.#killGraceMs);
     (this.#killTimer as { unref?: () => void }).unref?.();
     this.#child.stdin.end();
+  }
+
+  /** Say why the agent is about to end. A stop the person asked for before keeps its own reason. */
+  endedForMemory(bytes: number): void {
+    if (!this.#terminated) this.#memoryStopBytes = bytes;
   }
 
   /**

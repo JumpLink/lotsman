@@ -84,6 +84,9 @@ import {
   remoteBackends,
   callHost,
   parseLiveEntries,
+  parseMemoryState,
+  MEMORY_FINE,
+  type MemoryWatchState,
   relayTunnel,
   serveHostLink,
   noWindow,
@@ -98,6 +101,8 @@ import { askToStart } from './ask-start.ts';
 import { offerNeedsYes } from '../../core/session-offer.ts';
 import { remoteSource } from '../../core/remote-source.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
+import { stagedMemory } from '../../core/memory-notice.ts';
+import { startMemoryWatch } from '../../core/memory-watch.ts';
 import { migratedPaths } from '../../core/migrate.ts';
 import { markSeen, readNotices, writeNotices } from '../../core/notices.ts';
 import {
@@ -545,6 +550,16 @@ const sessionService = new SessionService();
 // a viewer there and survives the window; otherwise this process hosts and holds the lock.
 const remoteHost = await connectSessionHost(listenPaths().stateDir);
 const hostLock = remoteHost ? null : holdHostLock(listenPaths().stateDir);
+// Whoever hosts the sessions watches the memory (ADR 0050): one decision, not one per process.
+const memoryWatch = remoteHost
+  ? null
+  : startMemoryWatch({ service: sessionService, log: (line) => console.log(`lotsman: ${line}`) });
+const memoryState = async (): Promise<MemoryWatchState> => {
+  const staged = stagedMemory(hooks.memory);
+  if (staged) return staged;
+  if (remoteHost) return parseMemoryState(await remoteHost.call('memory'));
+  return memoryWatch?.state() ?? MEMORY_FINE;
+};
 if (remoteHost) console.log('lotsman: sessions run in lotsman listen');
 // Where an agent's `lotsman_screenshot` / `lotsman_restart` land, and the restart this copy resumes from.
 const selfControl = selfControlHost(listenPaths(), remoteHost !== null);
@@ -686,6 +701,7 @@ const status = await runAdwaitaApp({
             const result = await callHost(sessionService, { kind: 'person' }, 'list', {});
             return result.ok ? parseLiveEntries(result.value) : [];
           },
+      memoryState,
       ...(remoteHost ? { remoteBackend: remoteBackends(remoteHost) } : {}),
       agent: agent.command,
       agentSource: agent.source,
@@ -1098,6 +1114,7 @@ try {
   console.log(`lotsman: unfinished work — ${error instanceof Error ? error.message : String(error)}`);
 }
 await prober.stop();
+memoryWatch?.close();
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();
 hostLock?.release();

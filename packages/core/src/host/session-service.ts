@@ -118,6 +118,24 @@ export class SessionService {
     return idle.length;
   }
 
+  /**
+   * End the agents of the sessions that do nothing right now, to give their memory back (ADR 0050). The
+   * sessions stay, with their viewers: the next message starts the agent again. Returns how many ended.
+   */
+  async restIdle(): Promise<number> {
+    const idle = [...this.#slots.values()].filter(
+      (hosted) =>
+        !busy(hosted) &&
+        hosted.controller.agentRunning &&
+        !hosted.controller.permissionWaiting &&
+        hosted.controller.snapshot.attachment.status !== 'attaching',
+    );
+    const ended = await Promise.all(
+      idle.map(({ controller }) => controller.restartAgent({ keepLimits: true })),
+    );
+    return ended.filter(Boolean).length;
+  }
+
   /** Whether any hosted session still works or waits for the person: what keeps a host process up. */
   get busy(): boolean {
     return [...this.#slots.values()].some(busy);

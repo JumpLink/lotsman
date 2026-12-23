@@ -97,6 +97,7 @@ import {
   micView,
   sendNow,
   sendNowMissSentence,
+  continueAfterMemory,
   sendAgainHint,
   sendAgainLabel,
   steerWaitLine,
@@ -899,7 +900,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.toolPresenter ? { toolPresenter: options.toolPresenter } : {}),
       ...(options.scroller ? { scroller: options.scroller } : {}),
       ...(options.textGuard ? { textGuard: options.textGuard } : {}),
-      onSendAgain: () => this.#sendAgain(),
+      onSendAgain: (goOn) => (goOn ? this.#goOn() : this.#sendAgain()),
     });
     this.#transcript.setCanSendAgain(this.#unavailable === undefined);
     // **Named now rather than at `open()`.** A first prompt creates its session inside the
@@ -1692,6 +1693,13 @@ export class LotsmanChat extends Adw.Bin {
     }
     this.#cancelTurn();
     this.#handsFree?.interruptSpeech();
+  }
+
+  /** After a stop for memory: the agent keeps its session, so it is told to go on, not asked again. */
+  #goOn(): void {
+    if (this.#unavailable !== undefined || this.turnRunning) return;
+    this.#transcript.followEnd();
+    this.#queue.submit(continueAfterMemory(), this.#agent.snapshot.state);
   }
 
   /**

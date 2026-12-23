@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 09:43+0100\n"
+"POT-Creation-Date: 2026-12-23 09:50+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -182,19 +182,19 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:1437 packages/core/src/reset-menu.ts:43
+#: packages/core/src/agent-session.ts:1441 packages/core/src/reset-menu.ts:43
 msgid "The chat is already being reset."
 msgstr "Der Chat wird gerade schon zurückgesetzt."
 
-#: packages/core/src/agent-session.ts:1454
+#: packages/core/src/agent-session.ts:1458
 msgid "The message is still being sent. Try again in a moment."
 msgstr "Die Nachricht wird noch gesendet. Versuch es gleich noch einmal."
 
-#: packages/core/src/agent-session.ts:1459
+#: packages/core/src/agent-session.ts:1463
 msgid "The agent cannot go back to this message."
 msgstr "Der Agent kann nicht zu dieser Nachricht zurück."
 
-#: packages/core/src/agent-session.ts:1474
+#: packages/core/src/agent-session.ts:1478
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
@@ -202,7 +202,7 @@ msgstr ""
 "Der Agent ist zurückgegangen, aber der gespeicherte Verlauf ließ sich nicht "
 "kürzen: {reason}"
 
-#: packages/core/src/agent-session.ts:1541
+#: packages/core/src/agent-session.ts:1545
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
@@ -210,11 +210,11 @@ msgstr ""
 "Der Agent kann nicht zurück, solange er arbeitet. Stoppe die Arbeit oder "
 "warte sie ab und versuch es dann noch einmal."
 
-#: packages/core/src/agent-session.ts:1542
+#: packages/core/src/agent-session.ts:1546
 msgid "The agent did not go back: {reason}"
 msgstr "Der Agent ist nicht zurückgegangen: {reason}"
 
-#: packages/core/src/agent-session.ts:1547
+#: packages/core/src/agent-session.ts:1551
 msgid "Still running: {names}"
 msgstr "Es läuft noch: {names}"
 
@@ -995,7 +995,7 @@ msgstr ""
 "Der Agent hat für ein Werkzeug, das der Host bestätigt, keine einmalige "
 "Freigabe angeboten – darum wurde nichts freigegeben."
 
-#: packages/core/src/limit-notice.ts:53 packages/core/src/turn-failure.ts:93
+#: packages/core/src/limit-notice.ts:53 packages/core/src/turn-failure.ts:95
 msgid "The model declined this message"
 msgstr "Das Modell hat diese Nachricht abgelehnt"
 
@@ -1003,7 +1003,7 @@ msgstr "Das Modell hat diese Nachricht abgelehnt"
 msgid "Choose another model and send it again."
 msgstr "Wähle ein anderes Modell und sende sie erneut."
 
-#: packages/core/src/limit-notice.ts:60 packages/core/src/turn-failure.ts:84
+#: packages/core/src/limit-notice.ts:60 packages/core/src/turn-failure.ts:86
 msgid "Usage limit reached"
 msgstr "Nutzungslimit erreicht"
 
@@ -1591,7 +1591,8 @@ msgid ""
 msgstr ""
 "Beendet den laufenden Zug samt Werkzeug und schickt deine Nachricht sofort"
 
-#: packages/core/src/steering.ts:80 packages/widget/src/transcript-view.ts:308
+#: packages/core/src/steering.ts:80 packages/widget/src/transcript-view.ts:309
+#: packages/widget/src/transcript-view.ts:969
 msgid "Send again"
 msgstr "Erneut senden"
 
@@ -1728,29 +1729,37 @@ msgstr ""
 "Ein anderes Modell beantwortet sie vielleicht, oder dasselbe bei anderer "
 "Wortwahl."
 
-#: packages/core/src/turn-failure.ts:60
+#: packages/core/src/turn-failure.ts:65
+msgid "Stopped because memory ran out ({size})"
+msgstr "Beendet, weil der Speicher ausging ({size})"
+
+#: packages/core/src/turn-failure.ts:66
 msgid "Your next message starts the agent again."
 msgstr "Deine nächste Nachricht startet den Agenten neu."
 
-#: packages/core/src/turn-failure.ts:64
-msgid "The session used {size}."
-msgstr "Die Sitzung belegte {size}."
-
-#: packages/core/src/turn-failure.ts:71
+#: packages/core/src/turn-failure.ts:73
 msgid "The limit ends on {date} at {time}."
 msgstr "Das Limit endet am {date} um {time} Uhr."
 
-#: packages/core/src/turn-failure.ts:91
+#: packages/core/src/turn-failure.ts:93
 msgid "Stopped because memory ran out"
 msgstr "Beendet, weil der Speicher ausging"
 
-#: packages/core/src/turn-failure.ts:95
+#: packages/core/src/turn-failure.ts:97
 msgid "The agent ended without an answer"
 msgstr "Der Agent hat ohne Antwort aufgehört"
 
-#: packages/core/src/turn-failure.ts:97
+#: packages/core/src/turn-failure.ts:99
 msgid "The agent answered with an error"
 msgstr "Der Agent hat mit einem Fehler geantwortet"
+
+#: packages/core/src/turn-failure.ts:117
+msgid ""
+"You were stopped because memory ran out. Continue where you left off, and "
+"use less memory at a time."
+msgstr ""
+"Du wurdest beendet, weil der Arbeitsspeicher ausging. Mach dort weiter, wo "
+"du aufgehört hast, und brauche weniger Speicher auf einmal."
 
 #: packages/core/src/turn-silence.ts:95
 msgid "No sign from the agent for {minutes} minute. If it hangs, press Stop."
@@ -2053,49 +2062,49 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr "Der Chat wurde nicht zurückgesetzt"
 
-#: packages/widget/src/chat.ts:1113
+#: packages/widget/src/chat.ts:1114
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1450
+#: packages/widget/src/chat.ts:1451
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1542
+#: packages/widget/src/chat.ts:1543
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1665
+#: packages/widget/src/chat.ts:1666
 msgid "The agent did not stop it."
 msgstr "Der Agent hat es nicht beendet."
 
-#: packages/widget/src/chat.ts:1715
+#: packages/widget/src/chat.ts:1723
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] "Füge das Bild noch einmal an."
 msgstr[1] "Füge die Bilder noch einmal an."
 
-#: packages/widget/src/chat.ts:1769
+#: packages/widget/src/chat.ts:1777
 msgid "Resetting the chat…"
 msgstr "Chat wird zurückgesetzt…"
 
-#: packages/widget/src/chat.ts:2012 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2020 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:2351
+#: packages/widget/src/chat.ts:2359
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:2628
+#: packages/widget/src/chat.ts:2636
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2739
+#: packages/widget/src/chat.ts:2747
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -2334,6 +2343,7 @@ msgstr "Code von der Seite"
 
 #: packages/widget/src/login-dialog.ts:206
 #: packages/widget/src/login-dialog.ts:351
+#: packages/widget/src/transcript-view.ts:969
 msgid "Continue"
 msgstr "Weiter"
 
@@ -2837,35 +2847,35 @@ msgstr "Ausstehend"
 msgid "Running"
 msgstr "Läuft"
 
-#: packages/widget/src/transcript-view.ts:427
+#: packages/widget/src/transcript-view.ts:431
 msgid "Show earlier messages"
 msgstr "Frühere Nachrichten anzeigen"
 
-#: packages/widget/src/transcript-view.ts:1237
+#: packages/widget/src/transcript-view.ts:1242
 msgid "Waiting for approval"
 msgstr "Wartet auf Freigabe"
 
-#: packages/widget/src/transcript-view.ts:1320
+#: packages/widget/src/transcript-view.ts:1325
 msgid "From {session} on {device}"
 msgstr "Von {session} auf {device}"
 
-#: packages/widget/src/transcript-view.ts:1352
+#: packages/widget/src/transcript-view.ts:1357
 msgid "Image in your message"
 msgstr "Bild in deiner Nachricht"
 
-#: packages/widget/src/transcript-view.ts:1454
+#: packages/widget/src/transcript-view.ts:1459
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 
-#: packages/widget/src/transcript-view.ts:1495
+#: packages/widget/src/transcript-view.ts:1500
 msgid "Read more on {site}"
 msgstr "Mehr dazu auf {site}"
 
-#: packages/widget/src/transcript-view.ts:1500
+#: packages/widget/src/transcript-view.ts:1505
 msgid "Explanation from the agent"
 msgstr "Erklärung des Agenten"
 
-#: packages/widget/src/transcript-view.ts:1515
+#: packages/widget/src/transcript-view.ts:1520
 msgid "Now running on {model}"
 msgstr "Läuft jetzt mit {model}"
 
@@ -2877,6 +2887,9 @@ msgstr "Verbrauch: {description}"
 #: packages/widget/src/usage-indicator.ts:202
 msgid "Usage"
 msgstr "Verbrauch"
+
+#~ msgid "The session used {size}."
+#~ msgstr "Die Sitzung belegte {size}."
 
 #~ msgid "{title}: {state}, {step}"
 #~ msgstr "{title}: {state}, {step}"

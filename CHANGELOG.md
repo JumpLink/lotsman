@@ -73,6 +73,12 @@ and also records changes that are not a release of their own.
   the agent again. `lotsman status` shows the limits; `LOTSMAN_SESSION_LIMITS=0` turns them off. Needs
   systemd 254 or newer; in a Flatpak, and without a user manager, sessions run as before
   ([ADR 0047](docs/adr/0047-a-memory-limit-per-session.md)).
+- **Lotsman reacts when the device runs short of memory.** Agents start no new sessions below 10 % available
+  memory (1 GiB on a phone, as before); below 6 % idle agents end and come back with your next message; below
+  3 %, when work waits for memory, the largest session is stopped. Its chat says so with the amount and offers
+  **Continue**. If something else holds the memory, nothing is ended and the window says that. Works in a
+  Flatpak too. `LOTSMAN_MEMORY_WATCH=0` turns it off
+  ([ADR 0050](docs/adr/0050-reacting-when-memory-runs-low.md)).
 - **Going back to an earlier message, the mechanism.** `AgentSession.rewind` drops a message and everything
   after it from the agent's conversation and from the stored transcript, and takes back a model fallback the
   agent made by itself. A running turn and background work of that session are stopped; other sessions keep

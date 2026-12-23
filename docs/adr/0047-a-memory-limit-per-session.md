@@ -66,4 +66,4 @@ cannot see what a session does later.
   `systemctl --user reset-failed`.
 - A start takes about 18 ms longer (measured).
 - The limits do not look at what else uses the memory. Reacting to that (no new sessions, ending idle agents,
-  stopping the largest) is a separate change.
+  stopping the largest) is [ADR 0050](0050-reacting-when-memory-runs-low.md).

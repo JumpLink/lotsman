@@ -62,6 +62,7 @@ import agents from './unit/core/agents.test.ts';
 import cliClaude from './unit/core/cli-claude.test.ts';
 import sandbox from './unit/core/sandbox.test.ts';
 import scope from './unit/core/scope.test.ts';
+import memoryWatch from './unit/core/memory-watch.test.ts';
 import shellPath from './unit/core/shell-path.test.ts';
 import catalog from './unit/core/catalog.test.ts';
 import flatpakModule from './unit/core/flatpak-module.test.ts';
@@ -268,6 +269,7 @@ run({
   cliClaude,
   sandbox,
   scope,
+  memoryWatch,
   shellPath,
   catalog,
   flatpakModule,

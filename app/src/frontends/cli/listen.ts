@@ -16,6 +16,7 @@ import { _, fmt } from '../../i18n.ts';
 import type { CommandModule } from 'yargs';
 
 import {
+  MEMORY_FINE,
   SessionService,
   adoptShellPath,
   answerQuestion,
@@ -60,8 +61,8 @@ import { readConfig, runDeps, trackedAgents } from './listen-deps.ts';
 import { hostSessionOptions, startSessionHost, type RunningHost } from '../../core/session-host.ts';
 import { TurnJournal, continueTurns, takeInterrupted } from '../../core/host-turns.ts';
 import { continuationText, relativesOf } from '../../core/continuation-text.ts';
-import { memAvailable } from '../../core/desk-host.ts';
-import { MIN_MEM_AVAILABLE_KIB } from '../../core/session-desk.ts';
+import { memoryNotice } from '../../core/memory-notice.ts';
+import { roomForSession, startMemoryWatch } from '../../core/memory-watch.ts';
 import { restartNeedsConfirmation } from '../../core/self-control.ts';
 import { builtVersion, runProfile } from '../../core/build-profile.ts';
 import { readAgentState } from '../../core/agent-state-files.ts';
@@ -220,6 +221,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       lock: { sleep: (ms) => GLib.usleep(ms * 1000) },
     });
     let sessionHost: RunningHost | null = null;
+    let memoryWatch: ReturnType<typeof startMemoryWatch> = null;
     let takeOverFor: { service: RunningHost['service']; host: TakeOverHost } | null = null;
     const takeOverSource = (): TakeOverHost | null => {
       if (!sessionHost) return null;
@@ -360,6 +362,15 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     // here, so they outlive it. Never taken from a window that hosts its own.
     let journal: TurnJournal | null = null;
     let continuation: ReturnType<typeof continueTurns> | null = null;
+    // Before anything can start an agent, a turn that is continued included.
+    memoryWatch = startMemoryWatch({
+      service: { restIdle: async () => (await sessionHost?.service.restIdle()) ?? 0 },
+      onState: (state) => {
+        const line = memoryNotice(state) ?? _('Memory is fine again.');
+        err(fmt(_('  memory: {line}'), { line }));
+      },
+      log: (line) => err(fmt(_('  memory: {line}'), { line })),
+    });
     const hostOptions = hostSessionOptions(paths);
     try {
       const started = await startSessionHost({
@@ -375,6 +386,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         setParent: hostOptions.setParent,
         agentReach: hostOptions.agentReach,
         deviceName: hostOptions.deviceName,
+        memory: () => memoryWatch?.state() ?? MEMORY_FINE,
         deviceRights: (id) => {
           const device = readDevices(devicePaths(listen.stateDir)).get(id);
           return device && device.revokedAt === undefined ? knownRights(device) : null;
@@ -434,7 +446,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
                 work: ['turn'],
                 ...relativesOf(id, records, all),
               }),
-            room: () => (memAvailable() ?? Infinity) >= MIN_MEM_AVAILABLE_KIB,
+            room: () => roomForSession().enough,
             log: (line) => err(fmt(_('  sessions: {line}'), { line })),
           });
         }
@@ -516,6 +528,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       clearInterval(cardTimer);
       clearInterval(turnTimer);
       unwatched?.close();
+      memoryWatch?.close();
       if (devicesTimer) clearInterval(devicesTimer);
       nodeRunning = false;
       await peer.node.stop();

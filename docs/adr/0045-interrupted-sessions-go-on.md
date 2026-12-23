@@ -68,7 +68,8 @@ notices come in the same prompt. The end of a child still reaches a parent that 
 ### One after the other
 
 The session that was on screen is first. Two agents start at a time; the next one starts when one of them
-has said something, or after 45 s. Below 1 GiB of free memory (the limit `lotsman_session_start` has) the
+has said something, or after 45 s. While the device is short of memory
+([ADR 0050](0050-reacting-when-memory-runs-low.md), the rule `lotsman_session_start` has) the
 line waits and looks again. A session that cannot go on says why in its chat, has a mark in the list until
 it is opened, and its parent is told. The others are not held up. *Stop All* ends the line and stops what
 it started.
