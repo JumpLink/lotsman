@@ -266,6 +266,7 @@ export {
 export {
   gatherAgentFacts,
   folderGone,
+  makeFolder,
   shortLivedFolder,
   gatherNodeMajor,
   gatherAgentFactsAsync,
@@ -774,9 +775,18 @@ export {
   sentTogether,
   unansweredAtEnd,
   undelivered,
+  waitingToGoOn,
   type DeliveryState,
   type Undelivered,
 } from './delivery.ts';
+export {
+  createFolderLabel,
+  folderLine,
+  folderNote,
+  loadsElsewhere,
+  missingFolderBody,
+  type MissingFolder,
+} from './restore-folder.ts';
 export {
   isLimitNoticeKind,
   limitNotice,

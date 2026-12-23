@@ -199,7 +199,7 @@ export function missingFolderText(
     ? fmt(_('The folder {folder} is not there, so no agent was started. Choose another folder.'), { folder })
     : fmt(
         _(
-          'The folder {folder} is no longer there, so the agent was not started. Put it back and send a message, or start this session over in another folder.',
+          'The folder {folder} is no longer there, so the agent was not started. The chat can go on once there is a folder again.',
         ),
         { folder },
       );

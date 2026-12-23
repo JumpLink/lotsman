@@ -134,6 +134,11 @@ export function goesAlong(one: Undelivered): boolean {
   return one.state === 'missed' && !isCommandText(one.text) && parseOrigin(one.text) === null;
 }
 
+/** What goes out when the person has the chat go on: what `goesAlong`, and theirs at the end without an answer. */
+export function waitingToGoOn(all: readonly Undelivered[]): Undelivered[] {
+  return all.filter((one) => goesAlong(one) || (one.group === TAIL && parseOrigin(one.text) === null));
+}
+
 /**
  * What a tap on "Send again" sends: that message with everything `goesAlong` takes, in order, and the ones
  * without an answer it belongs together with.

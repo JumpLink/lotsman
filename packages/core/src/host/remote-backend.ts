@@ -60,6 +60,7 @@ export const CHAT_BACKEND_METHODS = [
   'dismissPermission',
   'prompt',
   'restartAgent',
+  'restoreFolder',
   'rewind',
   'rewindTargets',
   'setConfigOption',

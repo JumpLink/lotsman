@@ -25,9 +25,16 @@ import {
   withAuthHint,
   type LotsmanPaths,
   folderGone,
+  folderNote,
   missingFolderText,
 } from '@lotsman/core';
-import { createSessionStore, isAgentChild, withReported } from '@lotsman/session';
+import {
+  cleanFolderNews,
+  createSessionStore,
+  isAgentChild,
+  withFolder,
+  withReported,
+} from '@lotsman/session';
 import type { TranscriptEntry } from '@lotsman/session';
 
 import { serversWithoutWindow } from '../../core/listen-mcp.ts';
@@ -168,9 +175,12 @@ const command = (paths: LotsmanPaths): CommandModule => ({
 
       transcript.push({ kind: 'user', text, at: at(), sessionId: id });
       interrupt.update({ agentRunning: true, turnRunning: true, sessionId: id });
+      // Its folder was gone and is there again: the agent hears it with the first message (ADR 0045).
+      const news = text.startsWith('/') ? null : cleanFolderNews(record.folderNews);
+      if (news !== null) store.update(id, (now) => withFolder(now, now.cwd, null));
       const { stopReason } = await runTurn(agent.client, {
         sessionId: id,
-        text,
+        text: news === null ? text : `${folderNote(record.cwd, news)}\n\n${text}`,
         onUpdate: (notification) => {
           transcript.push(...toTranscript(notification, at()));
           showUpdate(notification, (chunk) => out(chunk));

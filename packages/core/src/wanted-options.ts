@@ -11,7 +11,7 @@
 import { RpcError } from '@lotsman/acp';
 import type { AcpClient } from '@lotsman/acp/client';
 import type { SessionConfigOption } from '@lotsman/acp/types';
-import { cleanMcp, cleanWanted, isAgentChild, type SessionRecord } from '@lotsman/session';
+import { cleanFolderNews, cleanMcp, cleanWanted, isAgentChild, type SessionRecord } from '@lotsman/session';
 
 import type { BoundSession } from './agent-session.ts';
 import { unansweredAtEnd } from './delivery.ts';
@@ -99,6 +99,7 @@ export function boundSession(record: SessionRecord): BoundSession {
   const reported = cleanWanted(record.reported);
   const mcp = cleanMcp(record.mcp);
   const unanswered = unansweredAtEnd(record.turns);
+  const folderNews = cleanFolderNews(record.folderNews);
   return {
     id: record.id,
     cwd: record.cwd,
@@ -109,6 +110,7 @@ export function boundSession(record: SessionRecord): BoundSession {
     ...(record.supervised ? { supervised: true } : {}),
     ...(mcp ? { mcp } : {}),
     ...(unanswered.length > 0 ? { unanswered } : {}),
+    ...(folderNews ? { folderNews } : {}),
   };
 }
 

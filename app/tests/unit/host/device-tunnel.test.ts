@@ -390,6 +390,56 @@ export default async () => {
       }
     });
 
+    await it('a device has the folder of a session made again, no other one, and an agent there neither', async () => {
+      const agent = new FixtureAgent();
+      const service = hostService(agent);
+      const nodes = await twoNodes((origin, deviceId, link) =>
+        serveHostLink(link, {
+          ...hostOptions(service),
+          principal: () => origin.principalOf(deviceId),
+          agentReach: () => true,
+        }),
+      );
+      try {
+        nodes.allow('view', 'start');
+        const caller = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        const { raw } = remote(caller, viewer());
+        await raw.ready;
+        const asked: unknown[][] = [];
+        const controller = service.find(STORED)!.controller;
+        const snapshot = {
+          ...controller.snapshot,
+          missingFolder: { cwd: '/synthetic/tree', elsewhere: true },
+        };
+        Object.defineProperty(controller, 'snapshot', { get: () => snapshot, configurable: true });
+        Object.defineProperty(controller, 'restoreFolder', {
+          value: async (...args: unknown[]) => void asked.push(args),
+          configurable: true,
+        });
+        await raw.command('restoreFolder', []);
+        await raw.command('restoreFolder', [null]);
+        expect((raw.read('snapshot') as typeof snapshot).missingFolder).toStrictEqual({
+          cwd: '/synthetic/tree',
+          elsewhere: false,
+        });
+        for (const to of ['/synthetic/other', '', 0, {}])
+          expect(await failure(raw.command('restoreFolder', [to]))).toContain('does not move a session');
+        const other = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        await other.call('as-agent', { session: 'ses_remote_sender', label: 'Synthetic sender' });
+        const its = remote(other, viewer()).raw;
+        await its.ready;
+        expect(await failure(its.command('restoreFolder', []))).toContain('an agent does not restore');
+        nodes.deny('start');
+        expect(await failure(raw.command('restoreFolder', []))).toContain('may not drive');
+        expect(asked).toStrictEqual([[], []]);
+        other.link.close();
+        caller.link.close();
+      } finally {
+        await nodes.stop();
+        await service.close(0);
+      }
+    });
+
     await it('run where: info needs view, a new session needs start and a folder there (4.5)', async () => {
       const agent = new FixtureAgent();
       const service = hostService(agent);

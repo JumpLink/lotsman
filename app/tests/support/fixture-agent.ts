@@ -310,6 +310,8 @@ export interface FixtureAgentOptions {
    * the person had cancelled.
    */
   holdLoad?: boolean;
+  /** Refuse every `session/load`, as an agent does that does not find the session. */
+  loadError?: { readonly code: number; readonly message: string };
   /**
    * Park the `session/set_config_option` answer until `releaseConfigAnswer()` is called, **capturing the
    * option list at the moment the request arrived**.
@@ -708,6 +710,8 @@ export class FixtureAgent {
         if (this.#options.omitLoadSession) return this.#methodNotFound(id, message.method);
         const sessionId = String(params?.['sessionId'] ?? SESSION_ID);
         this.loaded.push(sessionId);
+        if (this.#options.loadError)
+          return this.#send(encodeFailure(id as RequestId, this.#options.loadError));
         if (this.#options.rewind) {
           this.#replay(sessionId);
           this.#reply(id, { ...this.#sessionState(), ...this.#meta() });

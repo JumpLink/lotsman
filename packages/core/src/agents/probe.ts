@@ -4,7 +4,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -183,6 +183,11 @@ export function folderGone(
     const code = (error as { code?: unknown }).code;
     return code === 'ENOENT' || code === 'ENOTDIR';
   }
+}
+
+/** Make the folder of a session again, with the ones above it. Only for a tap of the person's (ADR 0045). */
+export function makeFolder(path: string): void {
+  mkdirSync(path, { recursive: true });
 }
 
 /** `shortLived` on this machine. */

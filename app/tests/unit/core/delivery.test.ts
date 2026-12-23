@@ -4,12 +4,14 @@ import { describe, expect, it } from '@gjsify/unit';
 import {
   deliveryEntry,
   goesAlong,
+  originLine,
   sendable,
   sentTogether,
   toTranscriptItems,
   toWireEntry,
   transcriptEntryOf,
   undelivered,
+  waitingToGoOn,
 } from '@lotsman/core';
 import { appendTurns, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
 
@@ -56,6 +58,24 @@ export default async () => {
     });
   });
 
+  await describe('delivery — what waits when the person has the chat go on', async () => {
+    await it('what never went out and theirs at the end, not what is old, stopped, a command or an agent’s', async () => {
+      const turns = [
+        said(1, 'old'),
+        deliveryEntry('unanswered', [at(1)], at(2)),
+        said(3, 'missed'),
+        deliveryEntry('missed', [at(3)], at(4)),
+        said(5, 'stopped'),
+        deliveryEntry('stopped', [at(5)], at(6)),
+        answer(7),
+        said(8, `${originLine('x')}\nhello`),
+        said(9, '/compact'),
+        said(10, 'last'),
+      ];
+      expect(waitingToGoOn(undelivered(turns)).map((one) => one.text)).toStrictEqual(['missed', 'last']);
+    });
+  });
+
   await describe('delivery — what goes out together', async () => {
     const turns = [
       said(1, 'one'),
@@ -64,18 +84,15 @@ export default async () => {
       deliveryEntry('stopped', [at(3)], at(4)),
       said(5, '/compact'),
       deliveryEntry('missed', [at(5)], at(6)),
-      said(7, '[Message from session "x" (claude, id: a)]\nhello'),
+      said(7, `${originLine('x')}\nhello`),
       deliveryEntry('missed', [at(7)], at(8)),
       said(9, 'two'),
       deliveryEntry('missed', [at(9)], at(10)),
     ];
     const all = undelivered(turns);
 
-    await it('with the next message: what was missed, not what was stopped or is a command', async () => {
-      expect(all.filter(goesAlong).map((one) => one.text)).toContain('one');
-      expect(all.filter(goesAlong).map((one) => one.text)).toContain('two');
-      expect(all.filter(goesAlong).map((one) => one.text)).not.toContain('stopped');
-      expect(all.filter(goesAlong).map((one) => one.text)).not.toContain('/compact');
+    await it('with the next message: what was missed, not what was stopped, is a command or is another session’s', async () => {
+      expect(all.filter(goesAlong).map((one) => one.text)).toStrictEqual(['one', 'two']);
     });
 
     await it('a tap takes the tapped one in its place between them, a command goes alone', async () => {

@@ -53,6 +53,7 @@ import {
   type NodeKind,
   transcriptHistory,
   folderGone,
+  makeFolder,
 } from '@lotsman/core';
 import type { McpServer } from '@lotsman/acp/types';
 import {
@@ -67,6 +68,7 @@ import {
   withParent,
   withMcp,
   withReported,
+  withFolder,
   withWanted,
 } from '@lotsman/session';
 import { _, fmt } from '../i18n.ts';
@@ -259,11 +261,16 @@ export function hostSessionOptions(
         writer.flush();
         store.update(id, (record) => withReported(record, reported));
       },
+      saveFolder: (id, cwd, news) => {
+        writer.flush();
+        store.update(id, (record) => withFolder(record, cwd, news));
+      },
       saveMcp: (id, names) => {
         writer.flush();
         store.update(id, (record) => withMcp(record, names));
       },
       folderGone,
+      makeFolder,
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
       resolveAgent: async (id, source) => {
         try {
