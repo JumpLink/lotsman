@@ -42,6 +42,14 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Choose which MCP servers new sessions start with.** Each server in Preferences → MCP servers has a switch
+  "on in new sessions"; one tap leaves only Lotsman's own on ([ADR
+  0052](docs/adr/0052-which-mcp-servers-a-session-starts-with.md)). Servers you already have stay on; one you
+  add from now on is off until you switch it on. A session keeps the servers it had through restarts, *Start
+  Over* and a move. In a running chat a server can be switched on or off from the next message. An agent can
+  ask for one with `lotsman_mcp_request`, and a session it starts gets none it does not have itself without
+  your yes. Preferences also lists the servers an agent starts from its own files. An older Lotsman does not
+  read the new setting: restart the window and `lotsman listen` together after the update.
 - **Every interrupted session goes on.** After a restart, a crash or a reboot, Lotsman continues every
   session that was working, sub-sessions and hidden chats included, two at a time and the open one first.
   After quitting, the next start offers it: *Continue All*. The agents are told what happened and which

@@ -31,6 +31,7 @@ export const TOOL_TASKS = 'lotsman_tasks';
 export const TOOL_QUOTA = 'lotsman_quota';
 export const TOOL_RUN = 'lotsman_run';
 export const TOOL_MCP_ADD = 'lotsman_mcp_add';
+export const TOOL_MCP_REQUEST = 'lotsman_mcp_request';
 export const TOOL_SCREENSHOT = 'lotsman_screenshot';
 export const TOOL_RESTART = 'lotsman_restart';
 export const TOOL_SESSION_START = 'lotsman_session_start';
@@ -148,8 +149,9 @@ export function lotsmanTools(
     {
       name: TOOL_MCP_ADD,
       description:
-        'Propose an MCP server for the person to offer in every new chat, whatever the agent. It does NOT ' +
-        'add anything yet: the person is asked first and sees exactly what would be added. Give either ' +
+        'Propose a new MCP server for the person to add to their list, for every agent. Once added it is ' +
+        'off in new sessions until someone switches it on; one the person already has is asked for with ' +
+        'lotsman_mcp_request instead. This does NOT add anything yet: the person is asked first and sees exactly what would be added. Give either ' +
         '`url` (a remote server) or `command` (a local one). Never put a key, token or password in it: ' +
         'name the header that carries the key in `secretHeaders` (for example "xi-api-key") and the ' +
         'person types the value into Lotsman themselves; a server whose key is missing is left out until ' +
@@ -204,7 +206,9 @@ export function lotsmanTools(
       },
     },
     ...(control ? selfControlTools(control, wait) : []),
-    ...(control && mainToken ? [askPersonTool(control, mainToken, wait)] : []),
+    ...(control && mainToken
+      ? [askPersonTool(control, mainToken, wait), mcpRequestTool(control, mainToken, wait)]
+      : []),
     ...(control && mainToken && !askOnly ? sessionTools(control, mainToken, wait) : []),
   ];
 }
@@ -341,6 +345,43 @@ export function askPersonTool(
   };
 }
 
+/**
+ * `lotsman_mcp_request` (ADR 0052): a running session asks for one of the person's servers that is off for
+ * it. Listed for every session with a token, like `lotsman_ask_person`. **It switches nothing on**: the
+ * window asks the person in this chat, and tells the session what they decided.
+ */
+function mcpRequestTool(control: ControlInbox, token: string, wait: WaitOptions): ToolDefinition {
+  return {
+    name: TOOL_MCP_REQUEST,
+    description:
+      'Ask the person to switch on, for this session, one of their MCP servers that is off for it. Use it ' +
+      'when your work needs a tool you do not have and a configured server has it; the person sees the name ' +
+      'and your reason and answers in this chat. Answers "asked" at once; the decision comes as a message, ' +
+      'and with a yes the tools are there from that message on. Do not call it again for the same server ' +
+      'after a no. A server that is not configured is refused with the names that are; propose a new one ' +
+      'with lotsman_mcp_add.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        server: { type: 'string', description: "The server's name in the person's list." },
+        why: {
+          type: 'string',
+          description: 'One sentence for the person: what you need it for. At most 500 characters.',
+        },
+      },
+      required: ['server', 'why'],
+      additionalProperties: false,
+    },
+    run: async (args) => {
+      const id = control.submit('mcp_request', { args, token });
+      const answer = await control.wait(id, wait);
+      if (!answer) throw new Error('No Lotsman window answered: it is not open, or it is busy.');
+      if (!answer.ok) throw new Error(answer.text);
+      return { text: answer.text, ...(answer.data ? { data: { ...answer.data } } : {}) };
+    },
+  };
+}
+
 /** A start waits for the window to answer with the new id (the window gives up after 20 s and says "pending"). */
 const START_WAIT: WaitOptions = { maxPolls: 120 };
 
@@ -411,8 +452,11 @@ export function sessionTools(
               mcp: {
                 type: 'object',
                 description:
-                  'MCP servers by name: false starts the session without that server. Only narrows; ' +
-                  'a name the person has not configured is refused. Omitted: all of them.',
+                  'MCP servers by name, as lotsman_sessions_list shows them with their default: true ' +
+                  'switches on one that is off by default, false leaves one out. Name what the work needs ' +
+                  'and no more: every server is processes and memory. Omitted: the ones on by default that ' +
+                  'you have yourself. One you do not have yourself is asked of the person first, on the ' +
+                  'filled card. A name the person has not configured is refused.',
                 additionalProperties: { type: 'boolean' },
               },
             },

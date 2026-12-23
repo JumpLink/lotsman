@@ -22,6 +22,7 @@ import {
   type QuotaNews,
   CommandMemory,
   OPENCODE_COMMAND,
+  PI_COMMAND,
   composerView,
   failureNotice,
   failureToShow,
@@ -66,6 +67,8 @@ interface Harness {
   readonly entries: TranscriptEntry[];
   readonly persisted: { sessionId: string; entries: TranscriptEntry[] }[];
   readonly notices: string[];
+  /** Every server list the controller asked its host to keep. */
+  readonly savedMcp: { id: string; names: readonly string[] }[];
   /** The text of every message handed back because the agent takes no images. */
   readonly handedBack: string[];
   /** Records handed to `create`, and the ones the surface was told about, in order. */
@@ -128,6 +131,8 @@ interface HarnessOptions extends FixtureAgentOptions {
   /** Refuse every `open` after the first: the fixture has one transport, so a second process cannot be real. */
   failAfterFirstOpen?: boolean;
   mcpServers?: McpServer[];
+  /** The names a new conversation starts with (ADR 0052). */
+  mcpDefaults?: string[];
   /** Leave `append` out, like a host that configured no `appendTurns`. */
   noAppend?: boolean;
   /**
@@ -169,6 +174,7 @@ function harness(options: HarnessOptions = {}): Harness {
   const persisted: { sessionId: string; entries: TranscriptEntry[] }[] = [];
   const notices: string[] = [];
   const handedBack: string[] = [];
+  const savedMcp: Harness['savedMcp'] = [];
   const configViews: ConfigRowView[] = [];
   const taskViews: AgentTasksView[] = [];
   const usageViews: UsageView[] = [];
@@ -219,6 +225,8 @@ function harness(options: HarnessOptions = {}): Harness {
     },
     ...(options.source ? { source: options.source } : {}),
     ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
+    ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults } : {}),
+    saveMcp: (id, names) => void savedMcp.push({ id, names }),
     // Spread, like every other optional: `modelPolicy: undefined` and an absent `modelPolicy` mean
     // the same thing to the controller, and only one of them is what a host that set nothing passes.
     ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
@@ -268,6 +276,7 @@ function harness(options: HarnessOptions = {}): Harness {
     entries,
     persisted,
     notices,
+    savedMcp,
     handedBack,
     created,
     conversations,
@@ -1018,15 +1027,125 @@ export default async () => {
     ];
     const resumes = (h: Harness) => h.agent.calls('session/resume');
 
-    await it('locks the toggles once the conversation has a session (ADR 0027): no change, no resume', async () => {
-      const h = harness({ mcpServers: SERVERS });
+    const listOf = (params: unknown): string[] =>
+      ((params as { mcpServers?: McpServer[] } | undefined)?.mcpServers ?? []).map((s) => s.name);
+    const named = (h: Harness, method: string, at = 0): string[] => listOf(h.agent.calls(method)[at]?.params);
+    const shown = (h: Harness) => h.session.mcpToggles.toggles.map((t) => t.on);
+
+    await it('starts a new conversation with the defaults, and its record says which (ADR 0052)', async () => {
+      const h = harness({ bind: false, mcpServers: SERVERS, mcpDefaults: ['steuer'] });
+      h.session.startConversation('/synthetic/project');
+      expect(shown(h)).toStrictEqual([true, false]);
+      await h.session.prompt('hello');
+      expect(named(h, 'session/new')).toStrictEqual(['steuer']);
+      expect(h.created[0]?.mcp).toStrictEqual(['steuer']);
+      // The next new chat is on the defaults again, not on what this one had.
+      h.session.setMcpServer('remote', true);
+      h.session.startConversation('/synthetic/project');
+      expect(shown(h)).toStrictEqual([true, false]);
+    });
+
+    await it('switches on, with the next message, a server that was off from the start', async () => {
+      const h = harness({ bind: false, mcpServers: SERVERS, mcpDefaults: ['steuer'] });
+      h.session.startConversation('/synthetic/project');
       await h.session.prompt('one');
-      const before = resumes(h).length;
-      expect(h.session.mcpToggles.selectable).toBe(false);
-      h.session.setMcpServer('remote', false);
-      expect(h.session.mcpToggles.toggles.map((t) => t.on)).toEqualArray([true, true]);
+      const id = h.created[0]!.id;
+      expect(h.session.mcpToggles.selectable).toBe(true);
+      h.session.setMcpServer('remote', true);
+      expect(h.savedMcp).toStrictEqual([{ id, names: ['steuer', 'remote'] }]);
+      expect(resumes(h).length).toBe(0);
       await h.session.prompt('two');
-      expect(resumes(h).length).toBe(before);
+      expect(named(h, 'session/resume')).toStrictEqual(['steuer', 'remote']);
+      await h.session.prompt('three');
+      expect(resumes(h).length).toBe(1);
+      h.session.setMcpServer('remote', false);
+      await h.session.prompt('four');
+      expect(named(h, 'session/resume', 1)).toStrictEqual(['steuer']);
+    });
+
+    await it('gives a stored session the servers on its record, whatever is on by default now', async () => {
+      const h = harness({ bind: false, mcpServers: SERVERS, mcpDefaults: ['steuer'] });
+      h.session.bind({ ...SESSION, mcp: ['remote', 'removed-since'] });
+      expect(shown(h)).toStrictEqual([false, true]);
+      await h.session.prompt('hello');
+      expect(named(h, 'session/load')).toStrictEqual(['remote']);
+      // Switching another one on keeps the name that has no server right now.
+      h.session.setMcpServer('steuer', true);
+      expect(h.savedMcp).toStrictEqual([{ id: SESSION.id, names: ['remote', 'removed-since', 'steuer'] }]);
+    });
+
+    await it('a session from before the field keeps every server; one with none keeps none', async () => {
+      const old = harness({ mcpServers: SERVERS, mcpDefaults: ['steuer'] });
+      await old.session.prompt('hello');
+      expect(named(old, 'session/load')).toStrictEqual(['steuer', 'remote']);
+      const none = harness({ bind: false, mcpServers: SERVERS });
+      none.session.bind({ ...SESSION, mcp: [] });
+      await none.session.prompt('hello');
+      expect(named(none, 'session/load')).toStrictEqual([]);
+    });
+
+    await it('has the same servers after its agent died and started again', async () => {
+      const h = harness({ bind: false, mcpServers: SERVERS, mcpDefaults: ['steuer'], respawn: {} });
+      h.session.bind({ ...SESSION, mcp: ['remote'] });
+      await h.session.prompt('one');
+      h.session.setMcpServer('steuer', true);
+      h.agent.vanish();
+      await h.session.prompt('two');
+      expect(h.agents.length).toBe(2);
+      expect(listOf(h.agents[1]!.calls('session/load')[0]?.params)).toStrictEqual(['steuer', 'remote']);
+    });
+
+    await it('starts with exactly the servers a start names, once', async () => {
+      const h = harness({ bind: false, mcpServers: SERVERS, mcpDefaults: ['steuer'] });
+      h.session.startConversation('/synthetic/project');
+      h.session.chooseNewChatServers(['remote']);
+      await h.session.prompt('hello');
+      expect(named(h, 'session/new')).toStrictEqual(['remote']);
+      h.session.chooseNewChatServers(['steuer']);
+      expect(shown(h)).toStrictEqual([false, true]);
+    });
+
+    await it('holds a change back while work runs in the background, and says so', async () => {
+      const h = harness({ mcpServers: SERVERS });
+      await h.session.prompt('start the tests in the background');
+      const task = { asyncTaskId: 'task_fixture' };
+      h.agent.pushUpdate(SESSION.id, {
+        ...task,
+        sessionUpdate: 'async_task_spawned',
+        name: 'run the suite',
+        taskType: 'bash',
+      });
+      await h.flush();
+      h.session.setMcpServer('remote', false);
+      expect(h.session.mcpToggles.toggles[0]?.tooltip.startsWith('Work runs in the background.')).toBe(true);
+      await h.session.prompt('two');
+      expect(resumes(h).length).toBe(0);
+      h.agent.pushUpdate(SESSION.id, {
+        ...task,
+        sessionUpdate: 'async_task_state_update',
+        state: 'completed',
+      });
+      await h.flush();
+      await h.session.prompt('three');
+      expect(named(h, 'session/resume')).toStrictEqual(['steuer']);
+    });
+
+    await it('Pi gets a changed list as a new process that loads the session again (ADR 0026)', async () => {
+      const pi = { capabilities: { sessionCapabilities: {} } };
+      const h = harness({ ...pi, bind: false, command: PI_COMMAND, mcpServers: SERVERS, respawn: pi });
+      h.session.bind({ ...SESSION, mcp: ['steuer'] });
+      const names = (at: number) =>
+        (JSON.parse(h.opened[at]!.env!['LOTSMAN_MCP_SERVERS']!) as { name: string }[]).map((s) => s.name);
+      await h.session.prompt('one');
+      expect(names(0)).toStrictEqual(['steuer']);
+      expect(h.session.mcpToggles.selectable).toBe(true);
+      h.session.setMcpServer('remote', true);
+      await h.session.prompt('two');
+      expect(names(1)).toStrictEqual(['steuer', 'remote']);
+      expect(h.agents[1]!.calls('session/load').length).toBe(1);
+      expect(h.agents[1]!.calls('session/new').length).toBe(0);
+      await h.session.prompt('three');
+      expect(h.opened.length).toBe(2);
     });
 
     await it('offers no toggles for a host without servers', async () => {

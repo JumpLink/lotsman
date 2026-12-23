@@ -56,13 +56,14 @@ export default async () => {
         effort: 'high',
         mode: 'auto',
         cwd: '/synthetic/work',
+        mcp: [],
       });
       const copy = { ...record, agentSource: 'bundled' as const };
-      expect(resetSpec(copy, { options: null, mode: 'manual', mcpOff: ['notes'] }, 'auto')).toStrictEqual({
+      expect(resetSpec(copy, { options: null, mode: 'manual', mcp: ['notes'] }, 'auto')).toStrictEqual({
         agent: { id: 'alpha', source: 'bundled' },
         mode: 'manual',
         cwd: '/synthetic/work',
-        mcpOff: ['notes'],
+        mcp: ['notes'],
       });
     });
 
@@ -71,7 +72,16 @@ export default async () => {
         agent: { id: 'alpha' },
         mode: 'manual',
         cwd: '/synthetic/work',
+        mcp: [],
       });
+    });
+
+    await it('has the servers of the replaced session, with or without a chat, never the defaults (ADR 0052)', async () => {
+      const had = { ...record, mcp: ['notes'] };
+      expect(resetSpec(had, null, 'manual', ['notes', 'mail']).mcp).toStrictEqual(['notes']);
+      expect(resetSpec({ ...record, mcp: [] }, null, 'manual', ['notes']).mcp).toStrictEqual([]);
+      // A record from before the field: that session had every server.
+      expect(resetSpec(record, null, 'manual', ['notes', 'mail']).mcp).toStrictEqual(['notes', 'mail']);
     });
 
     await it('what the person picked goes along, live or retired, before what the agent shows', async () => {
@@ -82,6 +92,7 @@ export default async () => {
         effort: 'max',
         mode: 'manual',
         cwd: '/synthetic/work',
+        mcp: [],
       });
       expect(resetSpec(picked, { options: OPTIONS, mode: 'auto' }, 'manual').model).toBe('picked-model');
     });

@@ -20,6 +20,8 @@ import {
   type AgentHandle,
   type NewSessionSpec,
   type OpenAgentOptions,
+  type PersonAsk,
+  type PersonAskOutcome,
   quotaFromRefusal,
   quotaView,
 } from '@lotsman/core';
@@ -58,6 +60,7 @@ import {
   TOOL_SESSION_ASK,
   TOOL_SESSION_READ,
   TOOL_ASK_PERSON,
+  TOOL_MCP_REQUEST,
   TOOL_SESSION_RESET,
   TOOL_SESSION_SEND,
   TOOL_SESSION_START,
@@ -208,6 +211,7 @@ export default async () => {
           'session_stop',
           'session_reset',
           'person_ask',
+          'mcp_request',
           'session_ask',
         ]);
         for (const kind of SESSION_KINDS) expect(CONTROL_KINDS).toContain(kind);
@@ -276,6 +280,7 @@ export default async () => {
         const main = lotsmanTools(listen(dir), undefined, control, {}, TOKEN).map((tool) => tool.name);
         expect(main.filter((name) => !plain.includes(name))).toStrictEqual([
           TOOL_ASK_PERSON,
+          TOOL_MCP_REQUEST,
           TOOL_SESSION_START,
           TOOL_SESSION_SEND,
           TOOL_SESSION_ASK,
@@ -285,10 +290,11 @@ export default async () => {
           TOOL_SESSION_RESET,
         ]);
         for (const name of main) expect(SELF_APPROVAL.test(name)).toBe(false);
-        // A chat without the session tools still asks the person (ADR 0032), and has nothing else.
+        // A chat without the session tools still asks the person (ADR 0032, ADR 0052), and has nothing else.
         const askOnly = lotsmanTools(listen(dir), undefined, control, {}, TOKEN, undefined, true);
         expect(askOnly.map((tool) => tool.name).filter((name) => !plain.includes(name))).toStrictEqual([
           TOOL_ASK_PERSON,
+          TOOL_MCP_REQUEST,
         ]);
         expect(lotsmanTools(listen(dir), undefined, undefined, {}, TOKEN).map((t) => t.name)).toStrictEqual(
           lotsmanTools(listen(dir)).map((t) => t.name),
@@ -1313,6 +1319,183 @@ export default async () => {
       expect((await r.call('person_ask', { question: '' }, token)).ok).toBe(false);
       expect((await r.call('person_ask', { question: 'q', choices: ['a', 'a'] }, token)).ok).toBe(false);
       expect((await r.call('person_ask', { question: 'q', answer: 'yes' }, token)).ok).toBe(false);
+    });
+  });
+
+  await describe('session tools: MCP servers (ADR 0052)', async () => {
+    const SERVERS = [
+      { name: 'lotsman', on: true },
+      { name: 'notes', on: true },
+      { name: 'mail', on: false },
+    ];
+    /** A rig whose asking sessions have the servers `has` says, by session id. */
+    const withServers = (has: Record<string, readonly string[]> = {}) => {
+      const r = rig({ mcpServers: SERVERS, mainId: () => 'ses_main' });
+      (r.host as SessionHost).mcpOf = (id) => (id === null ? null : (has[id] ?? null));
+      return r;
+    };
+    const starting = (mcp?: Record<string, boolean>, more: object = {}) => ({
+      ...START,
+      settings: { ...START.settings, ...(mcp ? { mcp } : {}) },
+      ...more,
+    });
+    const child = { ses_child: ['lotsman'] };
+
+    await it('a start gets the defaults its starter has, and drops the others without asking', async () => {
+      const r = withServers({ ses_main: ['lotsman', 'notes'], ...child });
+      const byMain = await r.call('session_start', starting());
+      expect(r.host.specOf(byMain.data?.['id'] as string)?.mcp).toStrictEqual(['lotsman', 'notes']);
+      const token = r.desk.issue(() => 'ses_child');
+      const byChild = await r.call('session_start', starting(), token);
+      expect(byChild.data?.['mcp']).toStrictEqual(['lotsman']);
+      expect(r.host.asked.length).toBe(0);
+    });
+
+    await it('true switches on a server that is off by default, false leaves one out', async () => {
+      const r = withServers({ ses_main: ['lotsman', 'notes', 'mail'] });
+      const answer = await r.call('session_start', starting({ mail: true, notes: false }));
+      expect(answer.data?.['mcp']).toStrictEqual(['lotsman', 'mail']);
+      expect(answer.text).toContain('MCP servers: lotsman mail');
+      const unknown = await r.call('session_start', starting({ calendar: true }));
+      expect(unknown.ok).toBe(false);
+      expect(unknown.text).toContain('lotsman, notes, mail');
+    });
+
+    await it('a server the starter does not have is asked of the person, child or top-level', async () => {
+      const r = withServers(child);
+      const token = r.desk.issue(() => 'ses_child');
+      for (const more of [{}, { root: true }]) {
+        const answer = await r.call('session_start', starting({ mail: true }, more), token);
+        expect(answer.data?.['status']).toBe('pending');
+        expect(answer.data?.['asksFor']).toStrictEqual(['mail']);
+        expect(answer.text).toContain('you do not have mail yourself');
+        const card = r.host.asked.pop()!;
+        expect(card.asksFor).toStrictEqual(['mail']);
+        expect(card.spec.mcp).toStrictEqual(['lotsman', 'mail']);
+        card.decline();
+      }
+      expect(r.host.opened.length).toBe(0);
+    });
+
+    await it('a session nobody can place counts as having the defaults, not everything', async () => {
+      const r = withServers();
+      expect((await r.call('session_start', starting({ notes: true }))).data?.['asksFor']).toBe(undefined);
+      expect((await r.call('session_start', starting({ mail: true }))).data?.['asksFor']).toStrictEqual([
+        'mail',
+      ]);
+    });
+
+    await it('the list names every server, its default, and whether the caller has it', async () => {
+      const r = withServers(child);
+      const list = await r.call(
+        'sessions_list',
+        undefined,
+        r.desk.issue(() => 'ses_child'),
+      );
+      expect(list.data?.['mcpServers']).toStrictEqual([
+        { name: 'lotsman', defaultOn: true, yours: true },
+        { name: 'notes', defaultOn: true, yours: false },
+        { name: 'mail', defaultOn: false, yours: false },
+      ]);
+      expect(list.text).toContain('mail: off by default; you do not have it');
+    });
+
+    /** A session `ses_child` that asks for servers, with the person's answer in the test's hands. */
+    const asking = (askOnly = false) => {
+      const r = withServers(child);
+      const cards: { ask: PersonAsk; settle(outcome: PersonAskOutcome): Promise<void> }[] = [];
+      const switched: string[] = [];
+      const sent: string[] = [];
+      const host = r.host as SessionHost;
+      host.live = () => ({ status: 'idle' });
+      host.ask = (_id, ask) =>
+        new Promise((resolve) =>
+          cards.push({
+            ask,
+            settle: async (outcome) => {
+              resolve(outcome);
+              for (let i = 0; i < 10; i += 1) await Promise.resolve();
+            },
+          }),
+        );
+      host.switchOn = (id, server) => (switched.push(`${id} ${server}`), 'on');
+      host.send = (id, text) => (sent.push(`${id} ${text}`), 'sent');
+      const token = r.desk.issue(() => 'ses_child', askOnly);
+      const request = (server: string, why = 'to read the invoice') =>
+        r.call('mcp_request', { server, why }, token);
+      return { r, cards, switched, sent, request };
+    };
+    const answered = (text: string, choice = true): PersonAskOutcome => ({
+      kind: 'answered',
+      answer: { text, choice },
+      where: null,
+    });
+
+    await it('a running session asks for a server; only the person’s yes switches it on', async () => {
+      const { cards, switched, sent, request } = asking(true);
+      const answer = await request('mail');
+      expect(answer.data).toStrictEqual({ status: 'asked', server: 'mail' });
+      expect(switched).toStrictEqual([]);
+      expect(cards[0]?.ask.question).toBe('This session asks for the MCP server “mail”.');
+      expect(cards[0]?.ask.context).toBe('The agent says: to read the invoice');
+      expect((await request('mail')).ok).toBe(false);
+      await cards[0]!.settle(answered(cards[0]!.ask.choices[0]!));
+      expect(switched).toStrictEqual(['ses_child mail']);
+      expect(sent.length).toBe(1);
+      expect(sent[0]).toContain('switched on the MCP server "mail"');
+    });
+
+    await it('a no, or words instead of a choice, leaves it off and is not asked again', async () => {
+      for (const outcome of [answered('No'), answered('Switch It On, but later', false)]) {
+        const { cards, switched, sent, request } = asking();
+        await request('mail');
+        await cards[0]!.settle(outcome);
+        expect(switched).toStrictEqual([]);
+        expect(sent[0]).toContain('stays off');
+        const again = await request('mail');
+        expect(again.ok).toBe(false);
+        expect(again.text).toContain('already said no');
+        expect(cards.length).toBe(1);
+      }
+    });
+
+    await it('a stopped question decides nothing and starts no turn; it may be asked again', async () => {
+      const { cards, switched, sent, request } = asking();
+      await request('mail');
+      await cards[0]!.settle({ kind: 'not-answered', why: 'the person stopped the turn' });
+      expect(switched.length + sent.length).toBe(0);
+      expect((await request('mail')).ok).toBe(true);
+    });
+
+    await it('asks nobody for a server it has, one that is not configured, or without a reason', async () => {
+      const { cards, request } = asking();
+      expect((await request('lotsman')).text).toContain('already have');
+      const unknown = await request('calendar');
+      expect(unknown.ok).toBe(false);
+      expect(unknown.text).toContain('lotsman_mcp_add');
+      expect((await request('mail', ' ')).ok).toBe(false);
+      expect((await request('mail', 'x'.repeat(501))).ok).toBe(false);
+      expect(cards.length).toBe(0);
+    });
+
+    await it('says when the agent takes the server later, or not at all', async () => {
+      for (const [how, words] of [
+        ['impossible', 'a new session can have it'],
+        ['waits', 'after your background work has ended'],
+      ] as const) {
+        const { r, cards, sent, request } = asking();
+        (r.host as SessionHost).switchOn = () => how;
+        await request('mail');
+        await cards[0]!.settle(answered(cards[0]!.ask.choices[0]!));
+        expect(sent[0]).toContain(words);
+      }
+    });
+
+    await it('refuses at once where no chat could show the question', async () => {
+      const { r, cards, request } = asking();
+      (r.host as SessionHost).shows = () => false;
+      expect((await request('mail')).ok).toBe(false);
+      expect(cards.length).toBe(0);
     });
   });
 

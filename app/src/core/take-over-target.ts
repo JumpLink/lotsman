@@ -21,7 +21,15 @@ import {
 } from '@lotsman/core';
 import { isAbsolute } from 'node:path';
 
-import { LOCAL_PRINCIPAL, cleanWanted, isMoved, withWanted, type SessionRecord } from '@lotsman/session';
+import {
+  LOCAL_PRINCIPAL,
+  cleanMcp,
+  cleanWanted,
+  isMoved,
+  withMcp,
+  withWanted,
+  type SessionRecord,
+} from '@lotsman/session';
 
 import { _, fmt } from '../i18n.ts';
 
@@ -80,7 +88,10 @@ export function adoptedRecord(record: SessionRecord, cwd: string): SessionRecord
     if (typeof value === 'string') base[key] = value;
   }
   // The model and the effort only: a permission mode another device wrote there is dropped (ADR 0049).
-  return withWanted(base, cleanWanted(record.wanted) ?? {});
+  const wanted = withWanted(base, cleanWanted(record.wanted) ?? {});
+  // Names only (ADR 0052): this device starts the servers it has under them from its own settings.
+  const mcp = cleanMcp(record.mcp);
+  return mcp === null ? wanted : withMcp(wanted, mcp);
 }
 
 /** What this take-over was asked for; the transfer must be it. */

@@ -164,13 +164,24 @@ export default async () => {
       });
     });
 
-    await it('switches MCP servers off, only ones that exist, never on', async () => {
-      const here = { ...context, mcpServers: ['files', 'web'] };
-      const off = validateNewSessionSpec({ agent: 'claude', mcp: { web: false, files: true } }, here);
-      expect(off.ok && off.spec.mcpOff).toStrictEqual(['web']);
-      const all = validateNewSessionSpec({ agent: 'claude', mcp: { files: true } }, here);
-      expect(all.ok && all.spec.mcpOff === undefined).toBe(true);
-      expect(validateNewSessionSpec({ agent: 'claude', mcp: { mail: true } }, here).ok).toBe(false);
+    await it('switches MCP servers on or off from their defaults, only ones that exist (ADR 0052)', async () => {
+      const here = {
+        ...context,
+        mcpServers: [
+          { name: 'files', on: true },
+          { name: 'web', on: false },
+        ],
+      };
+      const named = (mcp?: object) => {
+        const result = validateNewSessionSpec({ agent: 'claude', ...(mcp ? { mcp } : {}) }, here);
+        return result.ok ? (result.spec.mcp ?? null) : result.problems.join();
+      };
+      expect(named({ web: true })).toStrictEqual(['files', 'web']);
+      expect(named({ files: false })).toStrictEqual([]);
+      expect(named({ web: false })).toStrictEqual(['files']);
+      // Not a word about servers: the ones on by default, which the chat knows itself.
+      expect(named()).toBe(null);
+      expect(named({ mail: true })).toBe('there is no MCP server "mail" here (there are: files, web)');
       expect(validateNewSessionSpec({ agent: 'claude', mcp: { web: ['search'] } }, here).ok).toBe(false);
       expect(validateNewSessionSpec({ agent: 'claude', mcp: { web: false } }, context).ok).toBe(false);
     });

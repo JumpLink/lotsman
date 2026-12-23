@@ -37,6 +37,8 @@ export const SESSION_KINDS = [
   'session_reset',
   // ADR 0032: an agent asks the person a question. Only the person answers it, in the chat or on a device.
   'person_ask',
+  // ADR 0052: an agent asks the person to switch on one of their MCP servers for its session.
+  'mcp_request',
   // ADR 0035: send to a session and wait for the reply of that turn.
   'session_ask',
 ] as const;

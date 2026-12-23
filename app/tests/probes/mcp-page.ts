@@ -1,10 +1,15 @@
 /**
- * The MCP servers page of Preferences (ADR 0027) at phone width, over an in-memory list: no settings
- * file, no keyring. `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-list.png` and `<prefix>-form.png`.
+ * The MCP servers page of Preferences (ADR 0027, ADR 0052) over an in-memory list: no settings file, no
+ * keyring. It works the switches and checks what is stored: a server's default, "Offer in Chats", the note
+ * for a system server, and "Only Lotsman by Default" with its Undo. Exits 1 on a failure.
+ *
+ * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{list,open,only,agents,form}.png`; `PROBE_WIDTH` is the
+ * window's width (default 360, the floor).
  *
  * ```sh
- * ./node_modules/.bin/gjsify build app/tests/probes/mcp-page.ts --app gjs --outfile /tmp/mcp-page.gjs.mjs
- * <werkstatt>/scripts/headless-run --size 600x900 -- ./node_modules/.bin/gjsify run /tmp/mcp-page.gjs.mjs
+ * ./node_modules/.bin/gjsify workspace lotsman-cli build   # the .mo files, for LANGUAGE=de
+ * ./node_modules/.bin/gjsify build app/tests/probes/mcp-page.ts --app gjs --outfile app/dist/mcp-page.gjs.mjs
+ * <werkstatt>/scripts/headless-run --size 360x740 -- ./node_modules/.bin/gjsify run app/dist/mcp-page.gjs.mjs
  * ```
  * Synthetic servers only.
  */
@@ -13,6 +18,8 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import type { GlobalMcpEntry } from '../../src/core/global-mcp.ts';
+import { initI18n } from '../../src/i18n-gettext.ts';
+import { _ } from '../../src/i18n.ts';
 import { McpServersPage } from '../../src/frontends/gui/mcp-page.ts';
 
 const pause = (ms: number) =>
@@ -32,14 +39,34 @@ async function shoot(window: Gtk.Window, name: string): Promise<void> {
   print(`shot: ${prefix}-${name}.png`);
 }
 
-let servers: readonly GlobalMcpEntry[] = [
-  { name: 'elevenlabs', url: 'https://api.elevenlabs.io/v1/mcp', secretHeaders: ['xi-api-key'] },
+const START: readonly GlobalMcpEntry[] = [
+  { name: 'voices', url: 'https://voices.example.test/v1/mcp', secretHeaders: ['x-api-key'] },
   { name: 'notes', command: '/usr/bin/notes-mcp', args: [], enabled: false },
+  { name: 'calendar-and-reminders', command: '/usr/bin/calendar-mcp', args: [], defaultOn: false },
 ];
+let servers = START;
 
+/** Every widget under `root` that `is` accepts, in order. */
+function all<T extends Gtk.Widget>(root: Gtk.Widget, is: (w: Gtk.Widget) => w is T): T[] {
+  const found: T[] = is(root) ? [root] : [];
+  for (let c = root.get_first_child(); c; c = c.get_next_sibling()) found.push(...all(c, is));
+  return found;
+}
+
+let failed = false;
+function check(what: string, got: unknown, want: unknown): void {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) failed = true;
+  print(
+    `${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : `: ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`}`,
+  );
+}
+
+initI18n();
 Adw.init();
 const loop = new GLib.MainLoop(null, false);
-const window = new Adw.Window({ defaultWidth: 420, defaultHeight: 820 });
+const width = Number(GLib.getenv('PROBE_WIDTH') ?? '360');
+const window = new Adw.Window({ defaultWidth: width, defaultHeight: 740 });
 window.set_content(new Adw.StatusPage({ title: 'probe' }));
 window.present();
 void (async () => {
@@ -59,28 +86,86 @@ void (async () => {
     secrets: { lookup: async () => null, store: async () => undefined, clear: async () => undefined },
     agentServers: async () => [
       { agent: 'opencode', name: 'docs', where: 'mcp.example.test', enabled: true },
-      { agent: 'claude', name: 'files', where: 'npx', enabled: true },
+      { agent: 'claude', name: 'files', where: 'npx', enabled: true, folder: '/synthetic/projects/website' },
     ],
   });
-  const dialog = new Adw.PreferencesDialog({ title: 'Preferences' });
+  const dialog = new Adw.PreferencesDialog({ title: _('Preferences') });
   dialog.add(page.page);
   dialog.present(window);
   await pause(500);
+  const isExpander = (w: Gtk.Widget): w is Adw.ExpanderRow => w instanceof Adw.ExpanderRow;
+  const row = (name: string) => all(dialog, isExpander).find((r) => r.title === name)!;
+  // The row's own switch, and the row inside it: an expander row has a hidden switch of its own in between.
+  const starts = (name: string) =>
+    all(row(name), (w): w is Gtk.Switch => w instanceof Gtk.Switch && w.tooltipText !== null)[0]!;
+  const offered = (name: string) => all(row(name), (w): w is Adw.SwitchRow => w instanceof Adw.SwitchRow)[0]!;
+  const button = () =>
+    all(dialog, (w): w is Adw.ButtonRow => w instanceof Adw.ButtonRow)
+      .find((r) => r.title === _('Only Lotsman by Default'))!
+      .get_ancestor(Adw.PreferencesGroup.$gtype)!;
+  const entry = (name: string) => servers.find((server) => server.name === name) ?? null;
+
+  check(
+    'no row is wider than the window',
+    all(dialog, isExpander).every((r) => r.get_width() <= width),
+    true,
+  );
+  check(
+    'on or off at a glance',
+    ['device', 'voices', 'notes', 'calendar-and-reminders'].map((name) => starts(name).active),
+    [true, true, false, false],
+  );
+  check('the switch has a name for a screen reader', starts('voices').tooltipText?.includes('voices'), true);
   await shoot(window, 'list');
-  // The form is private; the header button opens it.
-  const find = (w: Gtk.Widget): Gtk.Button | null => {
-    if (w instanceof Gtk.Button && w.tooltipText === 'Add an MCP server for every agent') return w;
-    for (let c = w.get_first_child(); c; c = c.get_next_sibling()) {
-      const hit = find(c);
-      if (hit) return hit;
-    }
-    return null;
-  };
-  find(dialog)?.emit('clicked');
+
+  row('voices').expanded = true;
+  await shoot(window, 'open');
+  row('voices').expanded = false;
+  starts('voices').active = false;
+  check('off by default is stored with the entry', entry('voices'), { ...START[0], defaultOn: false });
+  starts('device').active = false;
+  check('a system server gets a note', entry('device'), { name: 'device', defaultOn: false });
+  check('nothing left to switch off: no button', button().visible, false);
+  starts('device').active = true;
+  check('the note goes with the change', entry('device'), null);
+  offered('notes').active = true;
+  check(
+    'offered again, and on as before',
+    [entry('notes'), starts('notes').active],
+    [{ ...START[1], enabled: true }, true],
+  );
+
+  const before = servers;
+  check('the button is back', button().visible, true);
+  all(button(), (w): w is Adw.ButtonRow => w instanceof Adw.ButtonRow)[0]!.emit('activated');
+  check(
+    'one tap: none is on by default, all are offered',
+    ['device', 'voices', 'notes', 'calendar-and-reminders'].map((name) => {
+      const server = entry(name) as { defaultOn?: boolean; enabled?: boolean } | null;
+      return server?.defaultOn === false && server.enabled !== false;
+    }),
+    [true, true, true, true],
+  );
+  await shoot(window, 'only');
+  const undo = all(dialog, (w): w is Gtk.Button => w instanceof Gtk.Button && w.label === _('Undo'))[0];
+  undo?.emit('clicked');
+  check('Undo puts the list back', servers, before);
+
+  const scroller = all(page.page, (w): w is Gtk.ScrolledWindow => w instanceof Gtk.ScrolledWindow)[0];
+  if (scroller) scroller.vadjustment.value = scroller.vadjustment.upper;
+  await shoot(window, 'agents');
+
+  // The form is private; the button row under the list opens it.
+  const add = _('Add an MCP server for every agent');
+  all(dialog, (w): w is Adw.ButtonRow => w instanceof Adw.ButtonRow && w.tooltipText === add)[0]?.emit(
+    'activated',
+  );
   await shoot(window, 'form');
   loop.quit();
 })().catch((error: unknown) => {
+  failed = true;
   print(`FAILED ${error instanceof Error ? error.stack : String(error)}`);
   loop.quit();
 });
 loop.run();
+imports.system.exit(failed ? 1 : 0);

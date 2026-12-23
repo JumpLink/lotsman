@@ -38,6 +38,8 @@ export interface ConversationInput {
   readonly supportsResumeSession: boolean;
   /** The model and effort the person asked for on the new chat's card, or a start's spec (ADR 0049). */
   readonly wanted?: WantedSettings;
+  /** The names of the MCP servers it starts with (ADR 0052). Absent: the caller gave the agent no list. */
+  readonly mcp?: readonly string[];
 }
 
 export function conversationRecord(input: ConversationInput): SessionRecord {
@@ -51,6 +53,7 @@ export function conversationRecord(input: ConversationInput): SessionRecord {
     // Recorded now, from the agent's own capabilities, so `resume` knows what this session was
     // reattached with — not what it *should* have been.
     reattach: input.supportsLoadSession ? 'load' : input.supportsResumeSession ? 'resume' : null,
+    ...(input.mcp ? { mcp: input.mcp } : {}),
   });
   return input.wanted ? withWanted(record, input.wanted) : record;
 }

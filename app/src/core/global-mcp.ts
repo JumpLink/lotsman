@@ -22,6 +22,8 @@ export interface GlobalMcpStdio {
   readonly env?: readonly { readonly name: string; readonly value: string }[];
   /** Absent: on. Off keeps the entry but hands it to no session. */
   readonly enabled?: boolean;
+  /** Whether a new session starts with it (ADR 0052). Absent: yes, as before there was a choice. */
+  readonly defaultOn?: boolean;
 }
 
 export interface GlobalMcpHttp {
@@ -37,17 +39,19 @@ export interface GlobalMcpHttp {
    */
   readonly auth?: 'oauth';
   readonly enabled?: boolean;
+  readonly defaultOn?: boolean;
 }
 
 export type GlobalMcpServer = GlobalMcpStdio | GlobalMcpHttp;
 
 /**
- * A user's note on a server that a **system file** brought (ADR 0027): switch it off (or back on) without
- * copying it. Only `settings.json` may hold one; a system file may not, because it cannot override itself.
+ * A user's note on a server that a **system file** brought (ADR 0027): switch it off (or back on), or say
+ * whether new sessions start with it, without copying it. Only `settings.json` may hold one; a system file may not, because it cannot override itself.
  */
 export interface GlobalMcpOverride {
   readonly name: string;
-  readonly enabled: boolean;
+  readonly enabled?: boolean;
+  readonly defaultOn?: boolean;
 }
 
 /** What `settings.json` → `mcpServers` holds: whole servers and overrides. */
@@ -75,6 +79,7 @@ const KEYS = [
   'secretHeaders',
   'auth',
   'enabled',
+  'defaultOn',
 ] as const;
 
 /** The name Lotsman's own server answers to; a global entry may not take it. */
@@ -123,20 +128,25 @@ function parseOne(value: unknown, index: number, overrides: boolean): GlobalMcpE
         ? `unknown field "${path}.${key}" — settings hold no credential, so a secret-looking field is never accepted`
         : `unknown field "${path}.${key}"`;
   }
-  const { name, command, url, enabled } = value;
+  const { name, command, url, enabled, defaultOn } = value;
   if (typeof name !== 'string' || !NAME.test(name))
     return `"${path}.name" must be letters, digits, ".", "_" or "-"`;
   if (name === RESERVED) return `"${path}.name" "${RESERVED}" is Lotsman's own server`;
   if (enabled !== undefined && typeof enabled !== 'boolean') return `"${path}.enabled" must be true or false`;
-  const on = enabled === undefined ? {} : { enabled };
+  if (defaultOn !== undefined && typeof defaultOn !== 'boolean')
+    return `"${path}.defaultOn" must be true or false`;
+  const on = {
+    ...(enabled === undefined ? {} : { enabled }),
+    ...(defaultOn === undefined ? {} : { defaultOn }),
+  };
   if (
     overrides &&
     command === undefined &&
     url === undefined &&
-    typeof enabled === 'boolean' &&
-    Object.keys(value).every((key) => key === 'name' || key === 'enabled')
+    Object.keys(on).length > 0 &&
+    Object.keys(value).every((key) => key === 'name' || key === 'enabled' || key === 'defaultOn')
   )
-    return { name, enabled };
+    return { name, ...on };
   if ((command === undefined) === (url === undefined))
     return `"${path}" needs either "command" (a local server) or "url" (a remote one), not both`;
 
@@ -186,7 +196,7 @@ function parseOne(value: unknown, index: number, overrides: boolean): GlobalMcpE
 
 /**
  * `settings.json` → `mcpServers`: absent or empty is none; the first problem is the answer. `overrides`
- * allows the short `{name, enabled}` form, which only the user's own file may use.
+ * allows the short `{name, enabled, defaultOn}` form, which only the user's own file may use.
  */
 export function parseGlobalMcp(value: unknown, overrides: true): readonly GlobalMcpEntry[] | null | string;
 export function parseGlobalMcp(value: unknown, overrides?: false): readonly GlobalMcpServer[] | null | string;
@@ -279,7 +289,7 @@ export interface MergedMcp {
 
 /**
  * The system list and the user's, as one: **the user wins**. A whole user entry of the same name replaces
- * the system server; an override only flips its switch. An override naming no system server is ignored,
+ * the system server; an override only flips its switches. An override naming no system server is ignored,
  * and a package update therefore never touches what the person chose.
  */
 export function mergeGlobalMcp(
@@ -287,15 +297,19 @@ export function mergeGlobalMcp(
   user: readonly GlobalMcpEntry[],
 ): MergedMcp[] {
   const whole = user.filter((entry): entry is GlobalMcpServer => !isOverride(entry));
-  const notes = new Map(user.filter(isOverride).map((entry) => [entry.name, entry.enabled]));
+  const notes = new Map(user.filter(isOverride).map((entry) => [entry.name, entry]));
   const out: MergedMcp[] = [];
   for (const server of system) {
     const own = whole.find((entry) => entry.name === server.name);
     if (own) out.push({ server: own, origin: 'user', shadowsSystem: true });
     else {
-      const enabled = notes.get(server.name);
+      const { enabled, defaultOn } = notes.get(server.name) ?? {};
       out.push({
-        server: enabled === undefined ? server : { ...server, enabled },
+        server: {
+          ...server,
+          ...(enabled === undefined ? {} : { enabled }),
+          ...(defaultOn === undefined ? {} : { defaultOn }),
+        },
         origin: 'system',
         shadowsSystem: false,
       });
@@ -305,6 +319,58 @@ export function mergeGlobalMcp(
     if (!system.some((entry) => entry.name === server.name))
       out.push({ server, origin: 'user', shadowsSystem: false });
   return out;
+}
+
+/** Whether a new session starts with `server`: it is offered at all, and nobody switched its default off. */
+export function startsOn(server: GlobalMcpServer): boolean {
+  return server.enabled !== false && server.defaultOn !== false;
+}
+
+/** The names a new session starts with, for `mcpDefaults`; `always` are Lotsman's own server and its like. */
+export function defaultMcpNames(merged: readonly MergedMcp[], always: readonly string[]): string[] {
+  return [...merged.filter(({ server }) => startsOn(server)).map(({ server }) => server.name), ...always];
+}
+
+/**
+ * The user's list with one of a server's two switches set. A server of the person's own keeps its place in
+ * the list; one the system brings gets a short note, which goes away once it says what the system says, so
+ * a package's own default applies again.
+ */
+export function withMcpSwitch(
+  system: readonly GlobalMcpServer[],
+  user: readonly GlobalMcpEntry[],
+  name: string,
+  change: { readonly enabled?: boolean; readonly defaultOn?: boolean },
+): GlobalMcpEntry[] {
+  if (user.some((entry) => entry.name === name && !isOverride(entry)))
+    return user.map((entry) => (entry.name === name ? { ...entry, ...change } : entry));
+  const base = system.find((server) => server.name === name);
+  if (!base) return [...user];
+  const wanted = { ...user.find((entry) => entry.name === name), ...change };
+  const note: GlobalMcpOverride = {
+    name,
+    ...(wanted.enabled === undefined || wanted.enabled === (base.enabled ?? true)
+      ? {}
+      : { enabled: wanted.enabled }),
+    ...(wanted.defaultOn === undefined || wanted.defaultOn === (base.defaultOn ?? true)
+      ? {}
+      : { defaultOn: wanted.defaultOn }),
+  };
+  const rest = user.filter((entry) => entry.name !== name);
+  return Object.keys(note).length === 1 ? rest : [...rest, note];
+}
+
+/** "Only Lotsman by default": no server of either list is on in new sessions any more. All stay offered. */
+export function withOnlyLotsman(
+  system: readonly GlobalMcpServer[],
+  user: readonly GlobalMcpEntry[],
+): GlobalMcpEntry[] {
+  return mergeGlobalMcp(system, user)
+    .filter(({ server }) => server.defaultOn !== false)
+    .reduce<GlobalMcpEntry[]>(
+      (list, { server }) => withMcpSwitch(system, list, server.name, { defaultOn: false }),
+      [...user],
+    );
 }
 
 /** `$XDG_CONFIG_DIRS` (default `/etc/xdg`), most important first. */

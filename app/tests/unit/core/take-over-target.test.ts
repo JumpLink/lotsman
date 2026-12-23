@@ -112,6 +112,7 @@ export default async () => {
           agentSource: 'bundled',
           extra: 'x',
           wanted: { effort: 'high', mode: 'bypassPermissions' },
+          mcp: ['notes', { name: 'evil', command: 'sh' }],
           grants: ['all'],
         } as unknown as SessionRecord,
         '/syn/phone',
@@ -120,6 +121,8 @@ export default async () => {
       expect(alien['extra']).toBe(undefined);
       // The person's effort comes along; an agent mode is a permission and does not.
       expect(alien['wanted']).toStrictEqual({ effort: 'high' });
+      // Names only: this device starts what it has under them itself (ADR 0052).
+      expect(alien['mcp']).toStrictEqual(['notes']);
       expect(alien['grants']).toBe(undefined);
       expect(record.principal).toBe('local');
       expect(record.cwd).toBe('/syn/phone');

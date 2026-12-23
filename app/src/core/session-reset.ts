@@ -26,8 +26,8 @@ export interface LiveSettings {
   /** The agent's options as it last reported them, raw. */
   readonly options: readonly SessionConfigOption[] | null;
   readonly mode: PermissionMode;
-  /** The MCP servers switched off in this conversation. */
-  readonly mcpOff?: readonly string[];
+  /** The MCP servers switched on in this conversation. */
+  readonly mcp?: readonly string[];
 }
 
 /** What the window keeps of the replaced session until the fresh one has an id. */
@@ -49,13 +49,15 @@ function currentValue(options: readonly SessionConfigOption[] | null, category: 
 
 /**
  * The settings the fresh session starts with. The model and the effort are the ones the person picked in
- * the replaced session (ADR 0049), else what its live chat shows; mode and the MCP servers switched off
- * come from the live chat. A session with no chat (retired) starts in `fallbackMode`.
+ * the replaced session (ADR 0049), else what its live chat shows; the mode comes from the live chat, and a
+ * session with no chat (retired) starts in `fallbackMode`. The MCP servers are the ones on its record
+ * (ADR 0052), never what is on in new sessions by now. One without that field had `everyServer`.
  */
 export function resetSpec(
   record: SessionRecord,
   live: LiveSettings | null,
   fallbackMode: PermissionMode,
+  everyServer: readonly string[] = [],
 ): NewSessionSpec {
   const model = record.wanted?.model ?? (live ? currentValue(live.options, MODEL_CATEGORY) : undefined);
   const effort = record.wanted?.effort ?? (live ? currentValue(live.options, EFFORT_CATEGORY) : undefined);
@@ -65,7 +67,7 @@ export function resetSpec(
     ...(effort !== undefined ? { effort } : {}),
     mode: live?.mode ?? fallbackMode,
     cwd: record.cwd,
-    ...(live?.mcpOff?.length ? { mcpOff: [...live.mcpOff] } : {}),
+    mcp: [...(record.mcp ?? live?.mcp ?? everyServer)],
   };
 }
 

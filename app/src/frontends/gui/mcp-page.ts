@@ -1,12 +1,13 @@
 /**
  * Preferences → "MCP servers" (ADR 0027): the person's global list, and what each agent brings itself.
  *
- * **Two groups, two rules.** *Your servers* are edited here: a switch (on for new chats), edit and
- * remove, and "Add server" in the header. *Servers of your agents* come from the agents' own config
- * and are only listed — Lotsman never writes another program's settings.
+ * **Two groups, two rules.** *Your servers* are edited here. The switch on a server's row says whether **new
+ * sessions start with it** (ADR 0052); the row opens for the rest: offered at all, edit, remove. *Servers of
+ * your agents* come from the agents' own config and are only listed — Lotsman never writes another
+ * program's settings, and cannot switch them.
  *
- * **Which of the global servers a chat uses is chosen on its new-chat card**, before the first message;
- * this page decides which ones exist and whether they are offered at all.
+ * **Which of the global servers one chat uses is chosen on its new-chat card**, or later in the chat; this
+ * page decides which ones exist and which are on without asking.
  *
  * A credential never touches the settings file: the form's secret field goes straight to the keyring
  * (`mcp-keyring.ts`), and an empty field on an edit keeps the stored value.
@@ -23,6 +24,9 @@ import {
   isOverride,
   mergeGlobalMcp,
   parseGlobalMcp,
+  startsOn,
+  withMcpSwitch,
+  withOnlyLotsman,
   type GlobalMcpEntry,
   type GlobalMcpHttp,
   type GlobalMcpServer,
@@ -59,10 +63,16 @@ const AUTH_NONE = 0;
 const AUTH_KEY = 1;
 const AUTH_BROWSER = 2;
 
-/** Keeps the order the list had, so a switch does not move a row. */
-function byOrder(before: readonly GlobalMcpEntry[]): (a: GlobalMcpEntry, b: GlobalMcpEntry) => number {
-  const index = (entry: GlobalMcpEntry) => before.findIndex((other) => other.name === entry.name);
-  return (a, b) => index(a) - index(b);
+/** One short line on what new sessions do with a server. */
+function stateLine(server: GlobalMcpServer): string {
+  if (server.enabled === false) return _('Not offered');
+  return startsOn(server) ? _('On in new sessions') : _('Only when switched on');
+}
+
+/** A folder as a person reads it: the home folder as `~`. */
+function shortFolder(folder: string): string {
+  const home = GLib.get_home_dir();
+  return folder === home || folder.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder;
 }
 
 function describe(server: GlobalMcpServer): string {
@@ -80,6 +90,9 @@ export class McpServersPage {
   readonly page: Adw.PreferencesPage;
   readonly #actions: McpPageActions;
   readonly #mine: Adw.PreferencesGroup;
+  readonly #add: Adw.ButtonRow;
+  /** The one tap, in a group of its own under the list it changes. */
+  readonly #onlyLotsman: Adw.PreferencesGroup;
   readonly #theirs: Adw.PreferencesGroup;
   #rows: Gtk.Widget[] = [];
   #agentRows: Gtk.Widget[] = [];
@@ -91,25 +104,41 @@ export class McpServersPage {
       title: _('MCP servers'),
       iconName: 'application-x-addon-symbolic',
     });
-    const add = new Gtk.Button({
-      child: new Adw.ButtonContent({ iconName: 'list-add-symbolic', label: _('Add server') }),
-      valign: Gtk.Align.CENTER,
+    this.#add = new Adw.ButtonRow({
+      title: _('Add server'),
+      startIconName: 'list-add-symbolic',
       tooltipText: _('Add an MCP server for every agent'),
     });
-    add.add_css_class('suggested-action');
-    add.connect('clicked', () => this.#edit(null));
+    this.#add.connect('activated', () => this.#edit(null));
     this.#mine = new Adw.PreferencesGroup({
       title: _('Your servers'),
       description: _(
-        'Available to every agent. You choose which ones a chat uses on its new-chat card, before the first message.',
+        'A server that is on starts with every new session and uses memory there. Switch the others on in a chat when you need them.',
       ),
-      headerSuffix: add,
     });
     this.#theirs = new Adw.PreferencesGroup({
       title: _('Servers of your agents'),
-      description: _('Set up in the agents themselves. Lotsman shows them here but never changes them.'),
+      description: _(
+        'Set up in the agents themselves. They start in every session of their agent; Lotsman cannot switch them off and never changes them.',
+      ),
+    });
+    // One tap for the whole list; "Undo" in the toast puts the list back as it was.
+    const only = new Adw.ButtonRow({ title: _('Only Lotsman by Default') });
+    this.#onlyLotsman = new Adw.PreferencesGroup();
+    this.#onlyLotsman.add(only);
+    only.connect('activated', () => {
+      const before = this.#user();
+      if (!this.#write(withOnlyLotsman(this.#system(), before))) return;
+      this.#renderMine();
+      this.#toast(_('Only Lotsman on'), {
+        label: _('Undo'),
+        run: () => {
+          if (this.#write(before)) this.#renderMine();
+        },
+      });
     });
     this.page.add(this.#mine);
+    this.page.add(this.#onlyLotsman);
     this.page.add(this.#theirs);
     this.#renderMine();
     void this.#renderAgents();
@@ -140,7 +169,8 @@ export class McpServersPage {
   #renderMine(): void {
     for (const row of this.#rows) this.#mine.remove(row);
     const servers = this.#merged();
-    this.#rows = servers.map((entry) => this.#row(entry));
+    this.#rows = [this.#ownRow(), ...servers.map((entry) => this.#row(entry)), this.#add];
+    this.#showOnlyLotsman();
     if (servers.length === 0) {
       const empty = new Adw.ActionRow({
         title: _('No servers yet'),
@@ -148,60 +178,96 @@ export class McpServersPage {
         useMarkup: false,
       });
       empty.add_css_class('dim-label');
-      this.#rows = [empty];
+      this.#rows = [this.#ownRow(), empty, this.#add];
     }
     for (const row of this.#rows) this.#mine.add(row);
   }
 
-  #row({ server, origin, shadowsSystem }: MergedMcp): Adw.SwitchRow {
-    const row = new Adw.SwitchRow({
-      title: server.name,
-      subtitle:
-        origin === 'system'
-          ? `${describe(server)} · ${_('from the system')}`
-          : shadowsSystem
-            ? `${describe(server)} · ${_('replaces the system entry')}`
-            : describe(server),
+  /** Nothing to do once no offered server is on by default: then the button is not there. */
+  #showOnlyLotsman(): void {
+    this.#onlyLotsman.visible = this.#merged().some(({ server }) => startsOn(server));
+  }
+
+  /** Lotsman's own server: always on, and listed so the page says what every session has. */
+  #ownRow(): Adw.ActionRow {
+    const row = new Adw.ActionRow({
+      title: 'lotsman',
+      subtitle: _('Lotsman itself · On in new sessions'),
       useMarkup: false,
-      active: server.enabled !== false,
     });
+    row.add_prefix(
+      new Gtk.Image({
+        iconName: 'application-x-addon-symbolic',
+        accessibleRole: Gtk.AccessibleRole.PRESENTATION,
+      }),
+    );
+    return row;
+  }
+
+  #row({ server, origin, shadowsSystem }: MergedMcp): Adw.ExpanderRow {
+    let current = server;
+    const from =
+      origin === 'system'
+        ? _('from the system')
+        : shadowsSystem
+          ? _('replaces the system entry')
+          : describe(server);
+    const row = new Adw.ExpanderRow({ title: server.name, useMarkup: false });
     row.add_prefix(
       new Gtk.Image({
         iconName: isHttp(server) ? 'network-server-symbolic' : 'utilities-terminal-symbolic',
         accessibleRole: Gtk.AccessibleRole.PRESENTATION,
       }),
     );
-    const edit = new Gtk.Button({
-      iconName: 'document-edit-symbolic',
+    const starts = new Gtk.Switch({
       valign: Gtk.Align.CENTER,
-      tooltipText: fmt(_('Edit {name}'), { name: server.name }),
+      tooltipText: fmt(_('Start new sessions with {name}'), { name: server.name }),
     });
-    edit.add_css_class('flat');
-    edit.connect('clicked', () => this.#edit(server));
-    row.add_suffix(edit);
-    // A system server cannot be removed here (a package owns it); its switch and a copy of it can change.
+    starts.update_property(
+      [Gtk.AccessibleProperty.LABEL],
+      [fmt(_('Start new sessions with {name}'), { name: server.name })],
+    );
+    row.add_suffix(starts);
+    const offered = new Adw.SwitchRow({
+      title: _('Offer in Chats'),
+      subtitle: _('Off keeps the entry here and shows it in no chat.'),
+    });
+    row.add_row(offered);
+
+    let showing = false;
+    const show = (): void => {
+      showing = true;
+      row.subtitle = `${stateLine(current)} · ${from}`;
+      starts.active = startsOn(current);
+      starts.sensitive = current.enabled !== false;
+      offered.active = current.enabled !== false;
+      showing = false;
+    };
+    const change = (what: { enabled?: boolean; defaultOn?: boolean }): void => {
+      if (showing) return;
+      if (this.#write(withMcpSwitch(this.#system(), this.#user(), server.name, what)))
+        current = { ...current, ...what };
+      // Also after a failed write: the switches show what is stored.
+      show();
+      this.#showOnlyLotsman();
+    };
+    show();
+    starts.connect('notify::active', () => change({ defaultOn: starts.active }));
+    offered.connect('notify::active', () => change({ enabled: offered.active }));
+
+    const edit = new Adw.ButtonRow({ title: _('Edit…'), startIconName: 'document-edit-symbolic' });
+    edit.connect('activated', () => this.#edit(current));
+    row.add_row(edit);
+    // A system server cannot be removed here (a package owns it); its switches and a copy of it can change.
     if (origin === 'user') {
-      const remove = new Gtk.Button({
-        iconName: shadowsSystem ? 'edit-undo-symbolic' : 'user-trash-symbolic',
-        valign: Gtk.Align.CENTER,
-        tooltipText: shadowsSystem
-          ? fmt(_('Use the system version of {name}'), { name: server.name })
-          : fmt(_('Remove {name}'), { name: server.name }),
+      const remove = new Adw.ButtonRow({
+        title: shadowsSystem ? _('Use System Version…') : _('Remove…'),
+        startIconName: shadowsSystem ? 'edit-undo-symbolic' : 'user-trash-symbolic',
       });
-      remove.add_css_class('flat');
-      remove.connect('clicked', () => this.#confirmRemove(server, shadowsSystem));
-      row.add_suffix(remove);
+      remove.add_css_class('destructive-action');
+      remove.connect('activated', () => this.#confirmRemove(current, shadowsSystem));
+      row.add_row(remove);
     }
-    row.connect('notify::active', () => {
-      const rest = this.#user().filter((entry) => entry.name !== server.name);
-      const own = this.#user().find((entry) => entry.name === server.name && !isOverride(entry));
-      if (origin === 'system') {
-        // Off is a note, on is no note at all: the system's own default applies again.
-        this.#write(row.active ? rest : [...rest, { name: server.name, enabled: false }]);
-      } else if (own) {
-        this.#write([...rest, { ...own, enabled: row.active }].sort(byOrder(this.#user())));
-      }
-    });
     return row;
   }
 
@@ -211,7 +277,13 @@ export class McpServersPage {
     this.#agentRows = entries.map((entry) => {
       const row = new Adw.ActionRow({
         title: entry.name,
-        subtitle: [entry.agent, entry.where].filter((part) => part !== '').join(' · '),
+        subtitle: [
+          entry.agent,
+          entry.where,
+          entry.folder === undefined ? '' : fmt(_('only in {folder}'), { folder: shortFolder(entry.folder) }),
+        ]
+          .filter((part) => part !== '')
+          .join(' · '),
         useMarkup: false,
       });
       row.add_prefix(
@@ -245,9 +317,15 @@ export class McpServersPage {
     }
   }
 
-  #toast(text: string): void {
+  #toast(text: string, button?: { label: string; run: () => void }): void {
     const root = this.page.get_ancestor(Adw.PreferencesDialog.$gtype);
-    if (root instanceof Adw.PreferencesDialog) root.add_toast(new Adw.Toast({ title: text }));
+    if (!(root instanceof Adw.PreferencesDialog)) return;
+    const toast = new Adw.Toast({ title: text });
+    if (button) {
+      toast.buttonLabel = button.label;
+      toast.connect('button-clicked', button.run);
+    }
+    root.add_toast(toast);
   }
 
   #confirmRemove(server: GlobalMcpServer, shadowsSystem: boolean): void {
@@ -376,9 +454,17 @@ export class McpServersPage {
       if (signed && url.get_text().trim() !== http?.url) showSigned(false);
     });
 
+    // Off for a new one: a server nobody said that about starts nowhere by itself (ADR 0052).
+    const starts = new Adw.SwitchRow({
+      title: _('On in New Sessions'),
+      subtitle: _('Off: only in a chat you switch it on in.'),
+      active: existing !== null && existing.defaultOn !== false,
+    });
+
     const identity = new Adw.PreferencesGroup();
     identity.add(name);
     identity.add(kind);
+    identity.add(starts);
     const remote = new Adw.PreferencesGroup({
       description: _('Keys and sign-ins are kept in your desktop keyring, never in a file.'),
     });
@@ -462,7 +548,11 @@ export class McpServersPage {
         problem.label = text;
         problem.visible = true;
       };
-      const enabled = existing?.enabled === false ? { enabled: false } : {};
+      const enabled = {
+        ...(existing?.enabled === false ? { enabled: false } : {}),
+        // Said only where it differs from what an entry without it means, so an old entry stays as it was.
+        ...(starts.active && existing?.defaultOn === undefined ? {} : { defaultOn: starts.active }),
+      };
       const header = auth.selected === AUTH_KEY ? headerName.get_text().trim() : '';
       const browser = kind.selected === REMOTE && auth.selected === AUTH_BROWSER;
       if (browser && !signed) return fail(_('Sign in first, then save.'));

@@ -28,6 +28,8 @@ see what each agent already brought.
    tools mid-conversation is not offered, which also avoids the resume that some agents answer by leaving the
    old server running. The row's second line (host or command) is the only place Lotsman reads a server's shape
    for display.
+   **Amendment ([ADR 0052](0052-which-mcp-servers-a-session-starts-with.md)):** each server has a default for new
+   sessions, and the switches work in a running chat too, from the next message.
 5. **Other agents change the list only through a person.** A tool in `lotsman mcp` files a *request*
    (add/remove/toggle) that the window asks about, like `lotsman_run`; secrets are never part of a request and
    are entered by the person in Preferences.

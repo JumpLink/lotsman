@@ -24,10 +24,12 @@ app/src/core/global-mcp.ts
 app/src/core/host-turns.ts
 app/src/core/interrupted.ts
 app/src/core/legacy-migration.ts
+app/src/core/listen-mcp.ts
 app/src/core/main-session.ts
 app/src/core/main.ts
 app/src/core/mcp-inbox.ts
 app/src/core/mcp-oauth.ts
+app/src/core/mcp-reach.ts
 app/src/core/memory-notice.ts
 app/src/core/memory-watch.ts
 app/src/core/migrate.ts
