@@ -64,6 +64,7 @@ import {
   type TurnWriter,
   withParent,
   withMcp,
+  withReported,
   withWanted,
 } from '@lotsman/session';
 import { _, fmt } from '../i18n.ts';
@@ -239,6 +240,10 @@ export function hostSessionOptions(
       saveWanted: (id, wanted) => {
         writer.flush();
         store.update(id, (record) => withWanted(record, wanted));
+      },
+      saveReported: (id, reported) => {
+        writer.flush();
+        store.update(id, (record) => withReported(record, reported));
       },
       saveMcp: (id, names) => {
         writer.flush();

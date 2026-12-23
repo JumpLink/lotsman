@@ -124,6 +124,7 @@ export default async () => {
           agentSource: 'bundled',
           extra: 'x',
           wanted: { effort: 'high', mode: 'bypassPermissions' },
+          reported: { model: 'm', mode: 'bypassPermissions' },
           grants: ['all'],
         } as unknown as SessionRecord,
         '/syn/phone',
@@ -136,6 +137,7 @@ export default async () => {
       expect(alien['extra']).toBe(undefined);
       // The person's effort comes along; an agent mode is a permission and does not.
       expect(alien['wanted']).toStrictEqual({ effort: 'high' });
+      expect(alien['reported']).toStrictEqual({ model: 'm' });
       expect(alien['mcp']).toStrictEqual(['notes']);
       expect(alien['grants']).toBe(undefined);
       expect(record.principal).toBe('local');

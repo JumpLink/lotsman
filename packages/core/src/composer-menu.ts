@@ -83,10 +83,15 @@ export const NO_COMPOSER_MENU: ComposerMenu = {
 /** The label of the generic button, for an agent whose options carry no model category. */
 const genericLabel = () => _('Options');
 
-/** The current value's name (`shownName`), or `null` when nothing is selected (a host policy denied it). */
+/** The current value's name (`shownName`), or `null` when nothing is selected (denied by a host, or not known). */
 export function currentName(control: ConfigRowControl): string | null {
   const value = control.selected >= 0 ? control.values[control.selected] : undefined;
   return value ? shownName(control.values, value) : null;
+}
+
+/** What a settings row says as the value: the current name, or the words in its place. */
+export function valueText(control: ConfigRowControl): string | null {
+  return currentName(control) ?? control.placeholder;
 }
 
 /**
@@ -98,7 +103,7 @@ export function agentModeBadge(control: ConfigRowControl | null): string | null 
   return unlessDefault(control);
 }
 
-/** The current value's name (`shownName`), or `null` when there is none or it is the agent's `default` value id. */
+/** The current value's name, or `null` when there is none or it is the agent's `default` value id. */
 function unlessDefault(control: ConfigRowControl | null): string | null {
   if (control === null || control.selected < 0) return null;
   const value = control.values[control.selected];
@@ -174,10 +179,13 @@ export function composerMenu(view: ConfigRowView, mcp: McpTogglesView): Composer
       modelOnOwnPage: false,
     };
   }
-  const label = currentName(model) ?? model.placeholder ?? model.name;
+  // Not known: the button names the setting, for "Not known yet" alone does not say what, and an effort beside
+  // it would read as the model's.
+  const label = model.unknown ? model.name : (valueText(model) ?? model.name);
   // Claude's effort `default` is named "Default", next to a model named "Default (recommended)": the
   // second word said nothing, so the effort only shows once it is a choice the person made.
-  const detail = distinctDetail(label, unlessDefault(effort));
+  const detail = model.unknown ? null : distinctDetail(label, unlessDefault(effort));
+  const named = `${model.name}: ${valueText(model) ?? model.name}`;
   return {
     visible: true,
     model,
@@ -189,8 +197,8 @@ export function composerMenu(view: ConfigRowView, mcp: McpTogglesView): Composer
     detail,
     tooltip:
       effort === null || currentName(effort) === null
-        ? `${model.name}: ${label}`
-        : `${model.name}: ${label} · ${effort.name}: ${currentName(effort)}`,
+        ? named
+        : `${named} · ${effort.name}: ${currentName(effort)}`,
     modelOnOwnPage: model.searchable,
   };
 }
@@ -226,10 +234,10 @@ export interface ComposerSettings {
 export function composerSettings(menu: ComposerMenu, mode: PermissionMode | null): ComposerSettings {
   const rows: ComposerSettingsRow[] = [];
   if (menu.model !== null) {
-    rows.push({ page: 'model', title: menu.model.name, value: menu.label });
+    rows.push({ page: 'model', title: menu.model.name, value: valueText(menu.model) });
   }
   if (menu.effort !== null) {
-    rows.push({ page: 'effort', title: menu.effort.name, value: currentName(menu.effort) });
+    rows.push({ page: 'effort', title: menu.effort.name, value: valueText(menu.effort) });
   }
   if (mode !== null) {
     const button = modeButton(mode, menu.agentMode);

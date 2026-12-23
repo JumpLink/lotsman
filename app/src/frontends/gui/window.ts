@@ -435,6 +435,8 @@ export interface MainWindowOptions {
   readonly createSession?: (record: SessionRecord) => void;
   /** Keep the model and effort the person picked in a session (ADR 0049). */
   readonly saveWanted?: AgentSessionOptions['saveWanted'];
+  /** Keep the model and effort the agent last reported for a session (`withReported`, ADR 0049). */
+  readonly saveReported?: AgentSessionOptions['saveReported'];
   /** Keep which MCP servers a session has on (ADR 0052). Names only. */
   readonly saveMcp?: AgentSessionOptions['saveMcp'];
   /**
@@ -1170,6 +1172,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.agentSource ? { agentSource: options.agentSource } : {}),
       ...(options.createSession ? { createSession: options.createSession } : {}),
       ...(options.saveWanted ? { saveWanted: options.saveWanted } : {}),
+      ...(options.saveReported ? { saveReported: options.saveReported } : {}),
       ...(options.saveMcp ? { saveMcp: options.saveMcp } : {}),
       ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
       ...(options.history ? { history: options.history } : {}),

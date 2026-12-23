@@ -23,11 +23,12 @@
  *
  * **The agent's `currentValue` is the only truth.** Every view here is built from the last list the
  * agent reported — from `session/new`, from `session/load`/`session/resume`, from a
- * `config_option_update`, and from the answer to a set. lotsman invents no preference of its own. Two
+ * `config_option_update`, and from the answer to a set. lotsman invents no preference of its own. Three
  * things are written down: the agent's own last answer, per agent id, in the XDG cache
- * (`config-cache.ts`), which lets a chat show the row before its agent starts; and the model and effort a
- * person picked in a session, on its record (ADR 0049, `wanted-options.ts`), which are put to the agent
- * again after a reattach. Never its `mode`: that would be a stored permission.
+ * (`config-cache.ts`), which lets a chat show the row before its agent starts; and on a session's record
+ * (ADR 0049, `wanted-options.ts`) the model and effort a person picked, which are put to the agent again
+ * after a reattach, and those the agent last reported, which are only shown. Never its `mode`: that would
+ * be a stored permission.
  *
  * **A `boolean` option is a switch, drawn beside the dropdowns.** lotsman announces
  * `session.configOptions.boolean` (`gate.ts`) together with the widget that draws it, so an agent may
@@ -75,6 +76,11 @@ export interface ConfigRowInput {
    * blocked (`model-policy.ts`). The truth moves from the dropdown to the sentence under it.
    */
   readonly modelPolicy?: ModelPolicy;
+  /**
+   * The ids of the controls whose value nobody knows: a resting chat no agent has reported on. They are drawn
+   * with their values and none selected, because `currentValue` is then only what a *new* chat starts with.
+   */
+  readonly unknown?: ReadonlySet<string>;
 }
 
 /** One control, with everything a widget needs and nothing it has to compute. */
@@ -105,8 +111,8 @@ export interface ConfigRowControl {
    * The index of the current value **in `values`**, or `-1`.
    *
    * `-1` rather than a throw: a control that claims a selection it does not have is the failure this
-   * row exists to avoid. The only way to reach it is a host `modelPolicy` that denied the value in
-   * use, and `placeholder` is what the widget draws instead.
+   * row exists to avoid. It is reached when a host `modelPolicy` denied the value in use, or when nobody
+   * knows the value (`ConfigRowInput.unknown`), and `placeholder` is what the widget draws instead.
    */
   readonly selected: number;
   /**
@@ -124,10 +130,12 @@ export interface ConfigRowControl {
    * value in the list is a *move* and emits. `configSelection` reads it back as "nothing", so the
    * placeholder can never be sent as a value.
    *
-   * Lotsman's own word, generic over the control, and no agent text in it — the accessible name is
+   * Lotsman's own words, generic over the control, and no agent text in it — the accessible name is
    * already the control's name, so a screen reader reads "Model, Choose…".
    */
   readonly placeholder: string | null;
+  /** Nobody knows the value (`ConfigRowInput.unknown`). */
+  readonly unknown?: true;
   /** Whether the list needs a search field. A fact about the data — decided in `core/config.ts`. */
   readonly searchable: boolean;
   /** False while a set is in flight: one set at a time, and no queue behind it. */
@@ -217,7 +225,7 @@ export function emptyConfigRow(): ConfigRowView {
  */
 export function configRowInput(input: ConfigRowInput): ConfigRowView {
   const busy = input.busy === true;
-  const controls = projectSelects(input.options, input.modelPolicy).map((control) => ({
+  const controls = projectSelects(input.options, input.modelPolicy, input.unknown).map((control) => ({
     ...control,
     selectable: !busy,
   }));
@@ -240,6 +248,8 @@ export function configRowInput(input: ConfigRowInput): ConfigRowView {
  * level that ever reached this state must not be labelled with another control's noun.
  */
 const choosePlaceholder = () => _('Choose…');
+/** In place of a value nobody has reported (`ConfigRowInput.unknown`). The agent says it when it next answers. */
+const unknownPlaceholder = () => _('Not known yet');
 
 /** The boolean options, as switches. */
 function projectSwitches(options: SessionConfigOption[] | null): ConfigRowSwitch[] {
@@ -261,6 +271,7 @@ function projectSwitches(options: SessionConfigOption[] | null): ConfigRowSwitch
 function projectSelects(
   options: SessionConfigOption[] | null,
   modelPolicy?: ModelPolicy,
+  unknown?: ReadonlySet<string>,
 ): ConfigRowControl[] {
   const controls: ConfigRowControl[] = [];
   for (const control of projectConfigOptions(options)) {
@@ -273,8 +284,9 @@ function projectSelects(
       control.category === MODEL_CATEGORY ? allowedModelValues(control.values, modelPolicy) : control.values;
     if (values.length === 0) continue;
     // `currentValue` is one of the values — that is what `narrowConfigSelect` guarantees — so this is
-    // `-1` only where a `modelPolicy` removed the value that is in use.
-    const selected = values.findIndex((value) => value.value === control.currentValue);
+    // `-1` only where a `modelPolicy` removed the value that is in use, or nobody knows it.
+    const open = unknown?.has(control.id) === true;
+    const selected = open ? -1 : values.findIndex((value) => value.value === control.currentValue);
     controls.push({
       id: control.id,
       name: control.name,
@@ -285,7 +297,8 @@ function projectSelects(
       // Paired with `selected` and never set on its own: a placeholder beside a real selection would
       // be a row the person can pick to mean nothing, and a missing one leaves the widget with no
       // honest thing to display (see the field).
-      placeholder: selected < 0 ? choosePlaceholder() : null,
+      placeholder: open ? unknownPlaceholder() : selected < 0 ? choosePlaceholder() : null,
+      ...(open ? { unknown: true as const } : {}),
       searchable: control.searchable,
       selectable: true,
     });
@@ -392,10 +405,9 @@ export function configAfterSet(view: ConfigRowView, answer: SessionConfigOption[
  * `AgentSession.setConfigOption` does) asks both. Folding them into one function was the earlier shape,
  * and it left the second check unreachable for anyone who had not read this comment.
  *
- * **A control with nothing selected makes every pick a change**, which matters only under a
- * `modelPolicy`: that is the one way `selected` reaches `-1` (`projectSelects` removed the value in
- * use), and reading "no current value" as "no change" would make the row a dead control — every pick
- * a non-change, so nothing is ever sent and the person cannot leave the denied model.
+ * **A control with nothing selected makes every pick a change**: under a `modelPolicy` that removed the
+ * value in use, and where nobody knows it. Reading "no current value" as "no change" would make the row a
+ * dead control: every pick a non-change, so nothing is ever sent and the person cannot leave the denied model.
  */
 export function isConfigChange(view: ConfigRowView, controlId: string, value: string): boolean {
   const control = view.controls.find((candidate) => candidate.id === controlId);

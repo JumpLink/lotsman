@@ -198,6 +198,24 @@ export default async () => {
       ]);
     });
 
+    await it('says a value is not known yet instead of naming one', async () => {
+      const menu = composerMenu(
+        configRowInput({
+          options: [select('Model', 'model', 'a', ['a', 'b']), select('e', 'thought_level', 'low', ['low'])],
+          unknown: new Set(['Model', 'e']),
+        }),
+        NO_MCP_TOGGLES,
+      );
+      // The button names the setting: "Not known yet" alone would not say what.
+      expect([menu.label, menu.detail]).toStrictEqual(['Model', null]);
+      expect(menu.tooltip).toBe('Model: Not known yet');
+      expect(menu.model?.values.map((value) => value.value)).toStrictEqual(['a', 'b']);
+      expect(composerSettings(menu, null).rows).toStrictEqual([
+        { page: 'model', title: 'Model', value: 'Not known yet' },
+        { page: 'effort', title: 'Effort', value: 'Not known yet' },
+      ]);
+    });
+
     await it('names the model a "default" entry stands for, when its description is one on the list', async () => {
       const named = (description: string, current = 'default') =>
         composerMenu(

@@ -29,6 +29,7 @@ import {
   cleanWanted,
   isMoved,
   withMcp,
+  withReported,
   withWanted,
   type SessionRecord,
 } from '@lotsman/session';
@@ -97,7 +98,8 @@ export function adoptedRecord(record: SessionRecord, cwd: string, mcp: readonly 
   // The one mark that comes along: it only takes away, so any value of it counts (ADR 0053).
   if ('supervised' in record) base.supervised = true;
   // The model and the effort only: a permission mode another device wrote there is dropped (ADR 0049).
-  return withMcp(withWanted(base, cleanWanted(record.wanted) ?? {}), mcp);
+  const chosen = withWanted(base, cleanWanted(record.wanted) ?? {});
+  return withMcp(withReported(chosen, cleanWanted(record.reported) ?? {}), mcp);
 }
 
 /**

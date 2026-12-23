@@ -36,9 +36,9 @@ ignored, and a new chat checked its effort against the levels of the model it wa
    missing one, and the wish stays on record for a process that offers it again.
 4. **Picking the agent's "default" entry forgets the wish**, once the agent has it.
 5. **A pick waits rather than being dropped.** One set per session is in the air at a time; later picks
-   follow it. With no agent process, the row shows model and effort from what this agent last offered, with
-   the wishes selected, and a pick goes out with the next prompt. It starts nothing. If the connection ends
-   before the answer, the wish waits for the next process. If the agent refuses a pick, the wish before it
+   follow it. With no agent process, the row lists the models and efforts this agent last offered, with
+   the wishes selected (else point 8), and a pick goes out with the next prompt. It starts nothing. If the
+   connection ends before the answer, the wish waits for the next process. If the agent refuses a pick, the wish before it
    is back and the row says so.
 6. **The agent's own move to another model is left alone.** After a refusal or a limit an agent may switch
    (ADR 0043). That reaches lotsman as `config_option_update` and changes the row, never the wish, and
@@ -49,6 +49,18 @@ ignored, and a new chat checked its effort against the levels of the model it wa
    limit banner stays until the person picks another model.
 7. **A rewind that takes a fallback back (ADR 0044) sets the earlier model, not the wish.** The effort wish
    is asked for again, since the levels are that model's now.
+8. **A resting chat shows what it last ran on** (added 2026-12-23). The options cache holds the values a *new*
+   chat starts with, so a chat without a wish showed "Sonnet" while its agent answered on Opus. The record
+   therefore also has `reported: { model?, effort? }`: what the agent last named for this session, noted once
+   the wishes were put to it, and written only when it differs. It is an observation. It is never sent, never
+   taken for a pick (starting over and the data tier of the session tools do not read it), goes along when
+   another device takes the session over, holds the same two fields through the same `cleanWanted`, and does not move the session in the list.
+   A wish is shown before it, because the next message is put to the wish. Where neither is known (a record
+   from before this point), the row says *Not known yet* and marks nothing in the list.
+9. **"Default" is shown by what it stands for** when the agent says so: a value with the id `default` whose
+   description is exactly the name of another value on the same list is shown by that name on the button and
+   in the settings rows. Claude describes "Default (recommended)" as "Opus 5.6", which is on its list. Any
+   other description is a sentence, and the agent's own name stays. The list itself is unchanged.
 
 The controller (`AgentSession`) does all of this, so a hosted session and a viewer on another device get the
 same: the host stores the pick. `lotsman resume` asks for the stored values before its prompt.

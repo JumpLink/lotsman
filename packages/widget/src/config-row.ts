@@ -51,6 +51,7 @@ import {
   PERMISSION_MODES,
   permissionModeDescription,
   permissionModeName,
+  valueText,
   type PermissionMode,
   type ComposerMenu,
   type ComposerPage,
@@ -421,7 +422,7 @@ export class ConfigRow {
     if (agent !== null) {
       const rest = boxedList();
       rest.append(
-        navRow(_('Agent mode'), valueName(agent), () => nav.push(this.#choicePage(agent, close, nav))),
+        navRow(_('Agent mode'), valueText(agent), () => nav.push(this.#choicePage(agent, close, nav))),
       );
       body.append(rest);
     }
@@ -436,7 +437,7 @@ export class ConfigRow {
     const body = column();
     if (menu.modelOnOwnPage) {
       const list = boxedList();
-      list.append(navRow(model.name, valueName(model), () => nav.push(this.#choicePage(model, close, nav))));
+      list.append(navRow(model.name, valueText(model), () => nav.push(this.#choicePage(model, close, nav))));
       body.append(list);
     } else {
       body.append(this.#choiceList(model, close, false));
@@ -445,7 +446,7 @@ export class ConfigRow {
     if (menu.effort !== null) {
       const effort = menu.effort;
       rest.append(
-        navRow(effort.name, valueName(effort), () => nav.push(this.#choicePage(effort, close, nav))),
+        navRow(effort.name, valueText(effort), () => nav.push(this.#choicePage(effort, close, nav))),
       );
     }
     if (menu.hasMore) {
@@ -466,7 +467,7 @@ export class ConfigRow {
     const list = boxedList();
     for (const control of menu.more.selects) {
       list.append(
-        navRow(control.name, valueName(control), () => nav.push(this.#choicePage(control, close, nav))),
+        navRow(control.name, valueText(control), () => nav.push(this.#choicePage(control, close, nav))),
       );
     }
     for (const entry of menu.more.switches) {
@@ -633,11 +634,6 @@ function subPage(title: string, body: Gtk.Widget, scroller?: ScrollAreaFactory):
   header.set_title_widget(new Adw.WindowTitle({ title, subtitle: '' }));
   view.add_top_bar(header);
   return new Adw.NavigationPage({ child: view, title });
-}
-
-function valueName(control: ConfigRowControl): string | null {
-  const value = control.selected >= 0 ? control.values[control.selected] : undefined;
-  return value ? value.name : null;
 }
 
 /** A row that opens a page: the name, the current value dim, a chevron. */

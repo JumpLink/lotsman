@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 14:46+0100\n"
+"POT-Creation-Date: 2026-12-23 15:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -124,51 +124,51 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:550
+#: packages/core/src/agent-session.ts:553
 msgid ""
 "Lotsman may start this session by itself, so it asks you every time. That "
 "cannot be changed here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:553
+#: packages/core/src/agent-session.ts:556
 msgid ""
 "This session must ask before the agent does anything, and the agent could "
 "not be set to ask. Nothing was sent."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1701 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:1718 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1718
+#: packages/core/src/agent-session.ts:1735
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1723
+#: packages/core/src/agent-session.ts:1740
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1738
+#: packages/core/src/agent-session.ts:1755
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1805
+#: packages/core/src/agent-session.ts:1822
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1806
+#: packages/core/src/agent-session.ts:1823
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1811
+#: packages/core/src/agent-session.ts:1828
 msgid "Still running: {names}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3255
+#: packages/core/src/agent-session.ts:3272
 #: packages/core/src/host/child-chat.ts:215
 msgid "The message did not go through: {reason}"
 msgstr ""
@@ -522,38 +522,38 @@ msgstr ""
 msgid "Compacting the conversation history failed: {reason}"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:84 packages/core/src/composer-menu.ts:244
+#: packages/core/src/composer-menu.ts:84 packages/core/src/composer-menu.ts:252
 msgid "Options"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:130
-#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:349
-#: packages/widget/src/config-row.ts:397
+#: packages/core/src/composer-menu.ts:135
+#: packages/core/src/composer-menu.ts:246 packages/widget/src/config-row.ts:350
+#: packages/widget/src/config-row.ts:398
 msgid "Permissions"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:138
+#: packages/core/src/composer-menu.ts:143
 msgid "Lotsman tools"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:138
+#: packages/core/src/composer-menu.ts:143
 msgid "Tools: {name}"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:139
+#: packages/core/src/composer-menu.ts:144
 msgid "Lets the agent use them in this chat."
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:152
+#: packages/core/src/composer-menu.ts:157
 msgid "Effort"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:452
-#: packages/widget/src/config-row.ts:464
+#: packages/core/src/composer-menu.ts:252 packages/widget/src/config-row.ts:453
+#: packages/widget/src/config-row.ts:465
 msgid "More options"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:246
+#: packages/core/src/composer-menu.ts:254
 msgid "Session settings"
 msgstr ""
 
@@ -593,12 +593,16 @@ msgstr ""
 msgid "Stopped."
 msgstr ""
 
-#: packages/core/src/config-row.ts:199
+#: packages/core/src/config-row.ts:206
 msgid "The agent did not change this. Its previous value is still in use."
 msgstr ""
 
-#: packages/core/src/config-row.ts:242
+#: packages/core/src/config-row.ts:249
 msgid "Choose…"
+msgstr ""
+
+#: packages/core/src/config-row.ts:251
+msgid "Not known yet"
 msgstr ""
 
 #: packages/core/src/confirmation.ts:281
@@ -2070,7 +2074,7 @@ msgstr ""
 msgid "Reading aloud is not available here: {reason}"
 msgstr ""
 
-#: packages/core/src/wanted-options.ts:92
+#: packages/core/src/wanted-options.ts:114
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -2190,44 +2194,44 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1161
+#: packages/widget/src/chat.ts:1164
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1647
+#: packages/widget/src/chat.ts:1650
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1776
+#: packages/widget/src/chat.ts:1779
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1833
+#: packages/widget/src/chat.ts:1836
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:1890
+#: packages/widget/src/chat.ts:1893
 msgid "Resetting the chat…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2133 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2136 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2478
+#: packages/widget/src/chat.ts:2481
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2760
+#: packages/widget/src/chat.ts:2763
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2871
+#: packages/widget/src/chat.ts:2874
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -2362,15 +2366,15 @@ msgstr ""
 msgid "Sends in {seconds} s"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:74
+#: packages/widget/src/config-row.ts:75
 msgid "Chat options"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:424
+#: packages/widget/src/config-row.ts:425
 msgid "Agent mode"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:523
+#: packages/widget/src/config-row.ts:524
 msgid "Search"
 msgstr ""
 
