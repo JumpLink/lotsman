@@ -642,6 +642,11 @@ export class PermissionDesk {
     return this.#open?.question ?? null;
   }
 
+  /** The question that has waited longest, shown or queued. */
+  get first(): PermissionQuestion | null {
+    return (this.#open ?? this.#stacked[0] ?? this.#waiting[0])?.question ?? null;
+  }
+
   /** How many requests are waiting behind the open one. */
   get waiting(): number {
     return this.#waiting.length;

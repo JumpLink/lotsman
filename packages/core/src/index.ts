@@ -265,6 +265,7 @@ export {
 } from './agents/sign-in.ts';
 export {
   gatherAgentFacts,
+  folderGone,
   gatherNodeMajor,
   gatherAgentFactsAsync,
   gatherCwdFacts,
@@ -720,6 +721,8 @@ export {
 export {
   AUTH_COMMAND,
   AuthRequiredError,
+  MissingFolderError,
+  missingFolderText,
   failureAction,
   failureKind,
   outOfMemoryOf,
@@ -1316,6 +1319,7 @@ export {
   type CardOption,
   type QuestionCard,
 } from './questions/question-card.ts';
+export { QUESTION_LINE, questionLine } from './questions/question-line.ts';
 export { parseLeftTurns, type LeftTurn, type TurnOffer } from './host/left-turns.ts';
 export { UnwatchedCards, type CardSource, type UnwatchedCardsOptions } from './host/unwatched-cards.ts';
 export {

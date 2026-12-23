@@ -15,6 +15,8 @@ export interface ContinuationFacts {
   readonly version: string;
   readonly ended: EndedBy;
   readonly work: readonly Work[];
+  /** What it had asked the person when Lotsman ended, in one line. */
+  readonly asked?: string | null;
   /** The session that started this one, when it is continued as well. */
   readonly parent?: Relative | null;
   /** Its sub-sessions that are continued as well. */
@@ -38,6 +40,15 @@ export function continuationText(facts: ContinuationFacts): string {
       'Commands, background scripts and watchers you had started are gone. Check the current state before you repeat anything, then continue where you left off.',
     )}`,
   ];
+  if (facts.asked)
+    lines.push(
+      fmt(
+        _(
+          'You were waiting for an answer from the person: "{question}". Because Lotsman ended, the question was not answered. That is not a yes. If you still need the answer, ask again.',
+        ),
+        { question: facts.asked },
+      ),
+    );
   const children = facts.children ?? [];
   if (children.length > 0)
     lines.push(

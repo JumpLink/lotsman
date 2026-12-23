@@ -55,6 +55,7 @@ export type ChatBackend = Pick<
   | 'turnRunning'
   | 'turnSessionId'
   | 'usage'
+  | 'waitingQuestion'
 >;
 
 /** Builds a chat's backend from the options a surface would give `AgentSession`, events included. */

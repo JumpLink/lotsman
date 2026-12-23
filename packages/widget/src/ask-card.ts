@@ -102,7 +102,7 @@ export function fillAskCardEnd(card: Gtk.Box, ask: PersonAsk, end: AskEnd): void
 /** The open asks of one chat. */
 export class AskCards {
   readonly #host: CardHost;
-  readonly #open = new Map<number, (end: AskEnd) => void>();
+  readonly #open = new Map<number, { readonly ask: PersonAsk; readonly finish: (end: AskEnd) => void }>();
   #next = 0;
 
   constructor(host: CardHost) {
@@ -111,6 +111,11 @@ export class AskCards {
 
   get open(): number {
     return this.#open.size;
+  }
+
+  /** The one that has waited longest. */
+  get first(): PersonAsk | null {
+    return this.#open.values().next().value?.ask ?? null;
   }
 
   /** Show `ask`; the promise ends with the first answer, here or through `settle`. */
@@ -129,13 +134,13 @@ export class AskCards {
         fillAskCardEnd(card, ask, end);
         resolve(end);
       };
-      this.#open.set(key, (end) => finish(end));
+      this.#open.set(key, { ask, finish: (end) => finish(end) });
     });
     return { done, card, settle: (end) => finish(end) };
   }
 
   /** The chat goes: every open ask ends unanswered. */
   close(why: string): void {
-    for (const finish of Array.from(this.#open.values())) finish({ why });
+    for (const { finish } of Array.from(this.#open.values())) finish({ why });
   }
 }

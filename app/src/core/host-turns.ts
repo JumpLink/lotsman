@@ -33,6 +33,7 @@ export interface TurnSource {
     /** The running turn's session, or `null`. */
     readonly turnSessionId: string | null;
     readonly permissionMode?: string;
+    readonly waitingQuestion?: string | null;
     readonly snapshot: {
       readonly sessionId: string | null;
       readonly attachment: { readonly status: string; readonly forMemory?: true };
@@ -64,8 +65,10 @@ export class TurnJournal {
   sync(sessions: readonly TurnSource[], now: number = Date.now()): void {
     if (this.#frozen) return;
     const running = new Map(
-      sessions.flatMap(({ controller: { turnSessionId, permissionMode } }) =>
-        turnSessionId === null ? [] : [[turnSessionId, permissionMode === 'auto'] as const],
+      sessions.flatMap(({ controller: { turnSessionId, permissionMode, waitingQuestion } }) =>
+        turnSessionId === null
+          ? []
+          : [[turnSessionId, { auto: permissionMode === 'auto', asked: waitingQuestion }] as const],
       ),
     );
     const gone = new Set(
@@ -83,13 +86,14 @@ export class TurnJournal {
         this.#goneAt.delete(id);
       }
     }
-    for (const [id, auto] of running) {
+    for (const [id, { auto, asked }] of running) {
       // Someone was faster than the line: that is a turn like any other.
       const before = this.#waiting.delete(id) ? undefined : this.#entries.get(id);
       this.#entries.set(id, {
         at: before?.at ?? now,
         ...(before?.continued || this.#handedOver.delete(id) ? { continued: true as const } : {}),
         ...(auto ? { ranAuto: true as const } : {}),
+        ...(asked ? { asked } : {}),
       });
     }
     this.#write();
@@ -167,6 +171,8 @@ export interface ContinuePorts {
   readonly resume: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
   readonly text: (id: string) => string;
   readonly log: (line: string) => void;
+  /** The session's folder is not there: no agent starts, and the turn waits for a window, which can say so. */
+  readonly folderGone?: (id: string) => boolean;
   /** Memory for one more agent. */
   readonly room: () => boolean;
   /** Whether `listen` may go on with them when no window comes. */
@@ -204,6 +210,10 @@ export class LeftTurns implements TurnOffer {
     this.#queue = new ContinuationQueue({
       room: ports.room,
       start: async (id) => {
+        if (ports.folderGone?.(id)) {
+          ports.log(`${id}: its folder is gone; it waits for a window`);
+          return;
+        }
         this.#turns.delete(id);
         await continueTurn(id, ports);
       },

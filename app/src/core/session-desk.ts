@@ -65,6 +65,7 @@ import {
 } from '@lotsman/core';
 import { failureAtEnd, isAgentChild, labelOf, type SessionRecord } from '@lotsman/session';
 
+import type { NotContinued } from './continue-sessions.ts';
 import { proofMatches, type ControlRequest, type ControlResponse } from './control-inbox.ts';
 import type { DeskState } from './interrupted.ts';
 import {
@@ -471,7 +472,9 @@ export function noticeLine(title: string, event: NoticeEvent): string {
     case 'waiting':
       return `Session ${title}: waiting for the person.`;
     case 'failed':
-      return `Session ${title}: failed: ${event.kind}.`;
+      return event.kind === 'folder'
+        ? `Session ${title}: failed: its folder is no longer there, so its agent was not started. Start a new session in a folder that exists, or put the folder back and send it a message.`
+        : `Session ${title}: failed: ${event.kind}.`;
   }
 }
 
@@ -483,9 +486,22 @@ export function movedLine(title: string, from: string, to: string): string {
   return `Session ${title}: started over; ${from} is now ${to}.`;
 }
 
-/** The notice for a sub-session a restart cut off and nothing continues (ADR 0045). */
-export function notContinuedLine(title: string, id: string): string {
-  return `Sub-session "${title}" (${id}) was cut off when Lotsman ended and is not being continued.`;
+/**
+ * The notice for a sub-session a restart cut off and nothing continues (ADR 0045), with what its holder can
+ * do about it. That it had asked the person something is said; what it asked stays in its own chat.
+ */
+export function notContinuedLine(title: string, id: string, facts: NotContinued = {}): string {
+  return [
+    `Sub-session "${title}" (${id}) was cut off when Lotsman ended and is not being continued.`,
+    ...(facts.folder === undefined
+      ? []
+      : [
+          `Its folder ${facts.folder} is no longer there, so its agent cannot be started. Read the session to see how far it got, then start a new session in a folder that exists, or put the folder back and send it a message.`,
+        ]),
+    ...(facts.asked
+      ? ['It was waiting for the person, and its question was not answered: do not take that for a yes.']
+      : []),
+  ].join(' ');
 }
 
 /** The notice for an asked start the person set aside: nothing ran, and the card is gone. */
@@ -516,6 +532,7 @@ const FAILURE_KINDS: Readonly<Record<FailureKind, true>> = {
   arch: true,
   key: true,
   memory: true,
+  folder: true,
   start: true,
 };
 
@@ -996,12 +1013,12 @@ export class SessionDesk {
   }
 
   /** `id` worked when an earlier window ended and does not go on: whoever holds it is told. */
-  notContinued(id: string): void {
+  notContinued(id: string, facts: NotContinued = {}): void {
     const holder = this.#held.get(id);
     if (holder === undefined) return;
     const record = this.#host.records().find((candidate) => candidate.id === id);
     const lines = this.#notices.get(holder) ?? new Map<string, string>();
-    lines.set(id, notContinuedLine(record ? labelOf(record) : id, id));
+    lines.set(id, notContinuedLine(record ? labelOf(record) : id, id, facts));
     this.#notices.set(holder, lines);
     this.#onNotice?.();
   }

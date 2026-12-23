@@ -165,6 +165,25 @@ export function gatherCwdFacts(env: NodeJS.ProcessEnv = process.env): CwdFacts {
   };
 }
 
+/**
+ * Whether `path` is surely no folder on this machine. **Only a plain "not there" counts**: a disk that does
+ * not answer or a folder that may not be read is no reason to say it was deleted. In a Flatpak only the home
+ * folder is seen as the host sees it, so nothing is claimed about the rest.
+ */
+export function folderGone(
+  path: string,
+  facts: SandboxFacts = currentSandboxFacts(),
+  home: string = homedir(),
+): boolean {
+  if (isSandboxed(facts) && path !== home && !path.startsWith(`${home}/`)) return false;
+  try {
+    return !statSync(path).isDirectory();
+  } catch (error) {
+    const code = (error as { code?: unknown }).code;
+    return code === 'ENOENT' || code === 'ENOTDIR';
+  }
+}
+
 /** Node's major version on this machine, `null` when `node` is not found or answers nothing readable. */
 export function gatherNodeMajor(): number | null {
   const result = spawnSync('node', ['--version'], { encoding: 'utf8', timeout: VERSION_TIMEOUT_MS });

@@ -61,7 +61,25 @@ export interface InterruptedEntry {
   readonly inListen?: true;
   /** Not continued without a tap: the person quit while it ran. */
   readonly asks?: true;
+  /**
+   * What it had asked the person, in one line, unanswered when the copy ended. It is shown and told, and
+   * nothing reads an answer out of it: the question itself went with the agent (guardrail 2).
+   */
+  readonly asked?: string;
 }
+
+/** A question that went with its agent, in a session nothing continues: the person is told until they saw it. */
+export interface LostQuestion {
+  readonly id: string;
+  readonly asked: string;
+  /** Why the session does not go on, as a sentence. */
+  readonly why: string;
+  /** Epoch ms. */
+  readonly at: number;
+}
+
+/** More than anybody reads; the newest stay. */
+const MAX_LOST = 20;
 
 /** What the desk was still owed or owing, beside the sessions' own work. */
 export interface DeskState {
@@ -86,6 +104,7 @@ interface InterruptedFile extends DeskState {
   /** Written by `scripts/continue-after-restart.mjs`, for a copy too old to write it. */
   readonly seeded?: true;
   readonly sessions: readonly InterruptedEntry[];
+  readonly lost?: readonly LostQuestion[];
 }
 
 export function interruptedFile(stateDir: string): string {
@@ -116,7 +135,14 @@ function parseEntry(value: unknown): InterruptedEntry | null {
     ...(value['continued'] === true ? { continued: true as const } : {}),
     ...(value['inListen'] === true ? { inListen: true as const } : {}),
     ...(value['asks'] === true ? { asks: true as const } : {}),
+    ...(isText(value['asked']) ? { asked: value['asked'] } : {}),
   };
+}
+
+function parseLost(value: unknown): LostQuestion | null {
+  if (!isObject(value) || typeof value['at'] !== 'number') return null;
+  const { id, asked, why, at } = value;
+  return isText(id) && isText(asked) && isText(why) ? { id, asked, why, at } : null;
 }
 
 function parseFile(text: string): InterruptedFile | null {
@@ -145,6 +171,7 @@ function parseFile(text: string): InterruptedFile | null {
     sessions: (Array.isArray(value['sessions']) ? value['sessions'] : []).flatMap(
       (entry) => parseEntry(entry) ?? [],
     ),
+    lost: (Array.isArray(value['lost']) ? value['lost'] : []).flatMap((entry) => parseLost(entry) ?? []),
   };
 }
 
@@ -174,6 +201,12 @@ function takeLegacyMarker(stateDir: string): InterruptedEntry | null {
 /** Why a session that was cut off is not continued. */
 export type SkipReason = 'twice' | 'old';
 
+export interface Skipped {
+  readonly id: string;
+  readonly why: SkipReason;
+  readonly asked?: string;
+}
+
 /** What the last copy left behind, sorted by what to do with it. */
 export interface Interruption extends DeskState {
   readonly autoHolders: readonly string[];
@@ -185,7 +218,9 @@ export interface Interruption extends DeskState {
   readonly go: readonly InterruptedEntry[];
   /** Wait for the person's one tap. */
   readonly offer: readonly InterruptedEntry[];
-  readonly skipped: readonly { readonly id: string; readonly why: SkipReason }[];
+  readonly skipped: readonly Skipped[];
+  /** Questions of sessions an earlier start did not go on with, not seen by the person yet. */
+  readonly lost: readonly LostQuestion[];
 }
 
 const NOTHING: Interruption = {
@@ -195,6 +230,7 @@ const NOTHING: Interruption = {
   go: [],
   offer: [],
   skipped: [],
+  lost: [],
   autoHolders: [],
   ...NO_DESK_STATE,
 };
@@ -227,15 +263,22 @@ export function readInterruption(stateDir: string, options: TakeOptions = {}): I
     // From here on it is this window's, wherever it runs: a next copy must not take it for `listen`'s.
     const { inListen: _was, ...known } = sessions.get(id) ?? { ...turn, work: [] };
     const work = WORK.filter((kind) => kind === 'turn' || known.work.includes(kind));
-    sessions.set(id, { ...known, work, ...(turn.ranAuto ? { ranAuto: true as const } : {}) });
+    sessions.set(id, {
+      ...known,
+      work,
+      ...(turn.ranAuto ? { ranAuto: true as const } : {}),
+      ...(turn.asked ? { asked: turn.asked } : {}),
+    });
   }
   const ended = file?.ended ?? 'died';
   const go: InterruptedEntry[] = [];
   const offer: InterruptedEntry[] = [];
-  const skipped: { id: string; why: SkipReason }[] = [];
+  const skipped: Skipped[] = [];
+  const skip = ({ id, asked }: InterruptedEntry, why: SkipReason): void =>
+    void skipped.push({ id, why, ...(asked ? { asked } : {}) });
   for (const entry of sessions.values()) {
     if (now - entry.at > INTERRUPTED_MAX_AGE_MS) {
-      skipped.push({ id: entry.id, why: 'old' });
+      skip(entry, 'old');
       continue;
     }
     // What `listen` ran and did not hand over is still running or has ended. Only messages that waited in
@@ -246,7 +289,7 @@ export function readInterruption(stateDir: string, options: TakeOptions = {}): I
     }
     if (entry.asks) offer.push(entry);
     // Only a death counts: after a restart somebody asked for, nothing suggests the turn was the cause.
-    else if (entry.continued && ended === 'died') skipped.push({ id: entry.id, why: 'twice' });
+    else if (entry.continued && ended === 'died') skip(entry, 'twice');
     else go.push(entry);
   }
   const fresh = file !== null && now - file.at <= INTERRUPTED_MAX_AGE_MS;
@@ -257,6 +300,7 @@ export function readInterruption(stateDir: string, options: TakeOptions = {}): I
     go: openFirst(go, file ? file.open : (legacy?.id ?? null)),
     offer: openFirst(offer, file?.open ?? null),
     skipped,
+    lost: file?.lost ?? [],
     awaited: fresh ? file.awaited : [],
     notices: fresh ? file.notices : {},
     autoHolders: (fresh && file.autoHolders) || [],
@@ -295,6 +339,8 @@ export interface LiveWork {
   readonly auto: boolean;
   /** Its agent process is gone (`agentDied`). */
   readonly gone: boolean;
+  /** What it asks the person right now, in one line; absent or `null` for nothing. */
+  readonly asked?: string | null;
 }
 
 /** Keeps `interrupted.json` in step with the window, writing only when something changed. */
@@ -309,6 +355,7 @@ export class InterruptedJournal {
   /** Continued, and not seen working yet; `true` once the start has been settled either way. */
   readonly #continuing = new Map<string, { readonly entry: InterruptedEntry; settled: boolean }>();
   readonly #goneAt = new Map<string, number>();
+  #lost: readonly LostQuestion[] = [];
   #desk: DeskState = NO_DESK_STATE;
   #open: string | null = null;
   #ended: EndedBy = 'died';
@@ -324,6 +371,12 @@ export class InterruptedJournal {
   /** What an earlier copy left and this one has not dealt with yet. */
   carry(entries: readonly InterruptedEntry[], now: number = Date.now()): void {
     for (const entry of entries) this.#carried.set(entry.id, entry);
+    this.#write(now);
+  }
+
+  /** The questions the person has still to see, all of them: over a restart too, until this says otherwise. */
+  keepLost(lost: readonly LostQuestion[], now: number = Date.now()): void {
+    this.#lost = lost.slice(-MAX_LOST);
     this.#write(now);
   }
 
@@ -384,6 +437,7 @@ export class InterruptedJournal {
         work,
         ...(live.messages !== '' ? { messages: live.messages } : {}),
         ...(live.auto ? { ranAuto: true as const } : {}),
+        ...(live.asked ? { asked: live.asked } : {}),
         ...(continued ? { continued: true as const } : {}),
         ...(this.#inListen ? { inListen: true as const } : {}),
       });
@@ -428,7 +482,9 @@ export class InterruptedJournal {
       ...[...this.#carried.values()].map(asking),
     ];
     const { awaited, notices, autoHolders = [] } = this.#desk;
-    const empty = sessions.length === 0 && awaited.length === 0 && Object.keys(notices).length === 0;
+    const lost = this.#lost;
+    const empty =
+      sessions.length === 0 && lost.length === 0 && awaited.length === 0 && Object.keys(notices).length === 0;
     const what = empty
       ? ''
       : JSON.stringify([
@@ -438,6 +494,7 @@ export class InterruptedJournal {
           awaited,
           notices,
           autoHolders,
+          lost,
         ]);
     const file = interruptedFile(this.#stateDir);
     const stale = !empty && now - this.#writtenAt >= REFRESH_MS;
@@ -455,6 +512,7 @@ export class InterruptedJournal {
         awaited,
         notices,
         ...(autoHolders.length > 0 ? { autoHolders } : {}),
+        ...(lost.length > 0 ? { lost } : {}),
       };
       writePrivateFile(file, `${JSON.stringify(next)}\n`, 'interrupted');
     }

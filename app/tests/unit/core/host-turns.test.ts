@@ -153,6 +153,21 @@ export default async () => {
       });
     });
 
+    await it('it says what a turn had asked the person, as long as that is open', async () => {
+      withDir((dir) => {
+        const asking = (waitingQuestion: string | null): TurnSource[] =>
+          running('a').map(({ controller }) => ({ controller: { ...controller, waitingQuestion } }));
+        const journal = new TurnJournal(dir);
+        journal.sync(asking('Bash'), 1000);
+        journal.sync(died('a'), 1001);
+        expect(takeTurns(dir, 2000)).toStrictEqual([{ id: 'a', at: 1000, asked: 'Bash' }]);
+        const next = new TurnJournal(dir);
+        next.sync(asking('Bash'), 3000);
+        next.sync(asking(null), 3001);
+        expect(takeTurns(dir, 4000)).toStrictEqual([{ id: 'a', at: 3000 }]);
+      });
+    });
+
     await it('a turn a window goes on with is a continuation, the one after it is not', async () => {
       withDir((dir) => {
         const journal = new TurnJournal(dir);
@@ -177,6 +192,17 @@ export default async () => {
         expect(service.all.length).toBe(1);
         expect(service.all[0]!.viewers).toBe(0);
         expect(log.some((line) => line.includes('it continues elsewhere'))).toBe(true);
+      });
+    });
+
+    await it('starts none whose folder is gone and leaves it to a window', async () => {
+      const folderGone = (id: string) => id === 'lost';
+      await withTurns(['lost', 'a'], { folderGone }, async ({ left, prompts, log, dir }) => {
+        left.begin(0);
+        await until(() => prompts.length === 1 && log.some((line) => line.includes('folder is gone')));
+        expect(prompts).toStrictEqual(['a manual: go on, a']);
+        expect(left.offer().map(({ id }) => id)).toStrictEqual(['lost']);
+        expect(takeInterrupted(dir)).toStrictEqual(['lost']);
       });
     });
 
@@ -264,7 +290,7 @@ async function until(ready: () => boolean): Promise<void> {
 /** The turns of `ids` left to a host whose chats only write down what they are told, and in which mode. */
 async function withTurns(
   ids: readonly string[],
-  options: Partial<Pick<ConstructorParameters<typeof LeftTurns>[1], 'room' | 'alone'>> & {
+  options: Partial<Pick<ConstructorParameters<typeof LeftTurns>[1], 'room' | 'alone' | 'folderGone'>> & {
     readonly turns?: readonly LeftTurn[];
   },
   run: (made: {

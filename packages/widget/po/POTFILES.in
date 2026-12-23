@@ -149,6 +149,7 @@ packages/core/src/questions/person-server.ts
 packages/core/src/questions/person.ts
 packages/core/src/questions/presence-grace.ts
 packages/core/src/questions/question-card.ts
+packages/core/src/questions/question-line.ts
 packages/core/src/questions/question-target.ts
 packages/core/src/questions/question.ts
 packages/core/src/questions/remote-sessions.ts
