@@ -111,6 +111,16 @@ Measured on claude-agent-acp 0.119.2 with a real background `sleep` and a real M
   button. For the others Stop sends `_session/async_task/stop`, and the row says "Stopping" until the end
   arrives. It is a request, not a grant, and goes only to an agent that announced the task as stoppable.
   From a paired device it needs the right `start`; an agent there may not.
+- **A line never splits what the agent writes.** It waits for the message, the tool step or the turn to end,
+  or for the agent to end.
+- **A subagent's scripts and watchers are the parent's.** Their updates name the child session, which has no
+  chat. They are listed and noted in the parent's, and Stop goes to the child's id. They stay there when the
+  subagent has ended. Work in a session this chat never opened is ignored: nothing would show or stop it.
+- **The adapter's cause can be old.** It names the last task summary it heard, again and again. A cause that
+  is the report of a task already noted as ended is dropped.
+- **Such a chat is marked in the sidebar**, and its row offers *End Agent and Its Background Work…*. It does
+  not retire (ADR 0015), and a watcher may never end. *Restart agent* does not wait for it either; it says
+  that the work ends.
 - **How it ended is a transcript line** ("Background script failed after 12 min: …"), also when it ended
   because its agent did. The strip stays what runs now.
 - **A turn the agent starts by itself has a line before its answer** with the cause the adapter names. For a

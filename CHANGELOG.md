@@ -45,8 +45,9 @@ and also records changes that are not a release of their own.
 - **Background scripts and watchers say what they are.** The strip over the entry tells a script, a watcher
   and a turn the agent started by itself apart, shows for how long each runs, and has a Stop for a script.
   The transcript says how a script ended and after how long, and why an agent goes on without a message
-  from you, for example because a watcher reported something
-  ([ADR 0016](docs/adr/0016-agent-tasks-and-air-extensions.md)).
+  from you, for example because a watcher reported something. A subagent's scripts are listed and stopped in
+  the same place. The sidebar marks a chat whose agent only background work keeps running, and its menu can
+  end that agent ([ADR 0016](docs/adr/0016-agent-tasks-and-air-extensions.md)).
 
 - **Going back to an earlier message, the mechanism.** `AgentSession.rewind` drops a message and everything
   after it from the agent's conversation and from the stored transcript, and takes back a model fallback the

@@ -171,7 +171,7 @@ import type { McpRequest } from '../../core/mcp-inbox.ts';
 import type { RequestHost, RunRequestHost } from './run-requests.ts';
 import { buildProfile } from '../../core/build-profile.ts';
 import { deskHost } from '../../core/desk-host.ts';
-import { ChatPool, type ChatFacts, type RowActivity } from './chat-pool.ts';
+import { ChatPool, type ChatFacts } from './chat-pool.ts';
 import {
   interruptedText,
   resumeAction,
