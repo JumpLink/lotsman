@@ -45,6 +45,7 @@ const START: readonly GlobalMcpEntry[] = [
   { name: 'calendar-and-reminders', command: '/usr/bin/calendar-mcp', args: [], defaultOn: false },
 ];
 let servers = START;
+let agents: Readonly<Record<string, boolean>> = {};
 
 /** Every widget under `root` that `is` accepts, in order. */
 function all<T extends Gtk.Widget>(root: Gtk.Widget, is: (w: Gtk.Widget) => w is T): T[] {
@@ -74,8 +75,10 @@ void (async () => {
   const page = new McpServersPage({
     load: () => servers,
     loadSystem: () => [{ name: 'device', command: '/usr/libexec/device-mcp', args: [] }],
-    save: (next) => {
+    loadAgents: () => agents,
+    save: (next, switches) => {
       servers = next;
+      if (switches) agents = switches;
     },
     oauth: {
       detect: async () => 'oauth' as const,
@@ -85,8 +88,42 @@ void (async () => {
     },
     secrets: { lookup: async () => null, store: async () => undefined, clear: async () => undefined },
     agentServers: async () => [
-      { agent: 'opencode', name: 'docs', where: 'mcp.example.test', enabled: true },
-      { agent: 'claude', name: 'files', where: 'npx', enabled: true, folder: '/synthetic/projects/website' },
+      {
+        id: 'claude',
+        label: 'Claude Code',
+        on: agents['claude'] !== false,
+        why: null,
+        servers: [
+          {
+            agent: 'claude',
+            name: 'files',
+            where: 'npx',
+            enabled: true,
+            folder: '/synthetic/projects/website',
+          },
+          {
+            agent: 'claude',
+            name: 'voices',
+            where: 'voices.example.test',
+            enabled: true,
+            folder: '/synthetic',
+          },
+        ],
+      },
+      {
+        id: 'opencode',
+        label: 'opencode',
+        on: agents['opencode'] !== false,
+        why: null,
+        servers: [{ agent: 'opencode', name: 'docs', where: 'mcp.example.test', enabled: false }],
+      },
+      {
+        id: 'pi',
+        label: 'Pi',
+        on: true,
+        why: _('Can be switched only with Lotsman’s Pi extension'),
+        servers: [],
+      },
     ],
   });
   const dialog = new Adw.PreferencesDialog({ title: _('Preferences') });
@@ -125,7 +162,18 @@ void (async () => {
   check('off by default is stored with the entry', entry('voices'), { ...START[0], defaultOn: false });
   starts('device').active = false;
   check('a system server gets a note', entry('device'), { name: 'device', defaultOn: false });
+  check('the agents’ own servers are left to switch off', button().visible, true);
+  starts('Claude Code').active = false;
+  starts('opencode').active = false;
+  check('a switch per agent is stored', agents, { claude: false, opencode: false });
   check('nothing left to switch off: no button', button().visible, false);
+  starts('Claude Code').active = true;
+  starts('opencode').active = true;
+  check(
+    'Pi without the extension cannot be switched',
+    [starts('Pi').sensitive, starts('Pi').active],
+    [false, true],
+  );
   starts('device').active = true;
   check('the note goes with the change', entry('device'), null);
   offered('notes').active = true;
@@ -136,6 +184,7 @@ void (async () => {
   );
 
   const before = servers;
+  const agentsBefore = agents;
   check('the button is back', button().visible, true);
   all(button(), (w): w is Adw.ButtonRow => w instanceof Adw.ButtonRow)[0]!.emit('activated');
   check(
@@ -146,10 +195,18 @@ void (async () => {
     }),
     [true, true, true, true],
   );
+  check(
+    'and the agents’ own ones are off',
+    [agents['claude'], agents['opencode'], 'pi' in agents],
+    [false, false, false],
+  );
   await shoot(window, 'only');
   const undo = all(dialog, (w): w is Gtk.Button => w instanceof Gtk.Button && w.label === _('Undo'))[0];
   undo?.emit('clicked');
-  check('Undo puts the list back', servers, before);
+  await pause(100);
+  check('Undo puts the list back', [servers, agents], [before, agentsBefore]);
+  check('and shows it', starts('Claude Code').active, true);
+  row('Claude Code').expanded = true;
 
   const scroller = all(page.page, (w): w is Gtk.ScrolledWindow => w instanceof Gtk.ScrolledWindow)[0];
   if (scroller) scroller.vadjustment.value = scroller.vadjustment.upper;

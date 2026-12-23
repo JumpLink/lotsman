@@ -10,7 +10,7 @@ import { profileOf } from '../profile/resolve.ts';
 import type { Task } from './task.ts';
 import { ModelUnavailableError, type PrecheckVerdict, type RunDeps } from './deps.ts';
 import { taskGate, type GateDecision } from './gate.ts';
-import { pinSession, retryAfterUnavailable, sessionOf } from './session.ts';
+import { pinSession, retryAfterUnavailable, sessionOf, taskHold } from './session.ts';
 
 /**
  * The precheck's verdict: the message's last non-empty line, without markdown emphasis or a full
@@ -76,16 +76,18 @@ export async function runPrecheck(
   });
   deps.log?.({ event: 'precheck', task: task.id, detail: { phase: 'start', profile: profile.id } });
   try {
+    const { atStart, meta } = taskHold(deps, resolved.command, task, task.mcpServers);
     let session!: Awaited<ReturnType<AcpClient['newSession']>>;
     for (let attempt = 0; ; attempt += 1) {
       handle = await deps.open({
         command: resolved.command,
         gate: { permission: gate },
+        ...atStart,
         ...(deps.onAgentLog ? { onLog: deps.onAgentLog } : {}),
       });
       // Only the task's own servers: the precheck stays read-only, so it inherits nothing from a profile.
       session = await withAuthHint('session/new', () =>
-        handle!.client.newSession({ cwd: task.cwd, mcpServers: [...task.mcpServers] }),
+        handle!.client.newSession({ cwd: task.cwd, mcpServers: [...task.mcpServers], ...meta }),
       );
       sessionId = session.sessionId;
       try {

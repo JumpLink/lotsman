@@ -13,6 +13,7 @@ import {
   denyFreeHostedModels,
   modelAllowed,
   namingPrompt,
+  onlyTheList,
   parseNaming,
   projectConfigOptions,
   resolveOffered,
@@ -103,6 +104,7 @@ export async function nameSession(record: SessionRecord, deps: NamingDeps): Prom
   let dir: string | null = null;
   try {
     dir = deps.tempDir();
+    const hold = onlyTheList(command, dir);
     const result = await (deps.run ?? runJob)({
       command,
       cwd: dir,
@@ -111,6 +113,7 @@ export async function nameSession(record: SessionRecord, deps: NamingDeps): Prom
       parse: parseNaming,
       modelPolicy: policy,
       mcpServers: [],
+      mcpHold: hold,
       timeoutMs: NAMING_TIMEOUT_MS,
       ...(agent.model !== undefined ? { model: agent.model } : {}),
     });

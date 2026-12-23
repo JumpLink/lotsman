@@ -47,6 +47,9 @@ import {
 } from '@lotsman/session';
 
 import {
+  canHoldOwnMcp,
+  holdsOwnMcp,
+  ownMcpServers,
   BUNDLED_AGENTS,
   linkedDevices,
   DEVTOOLS_DENY_ENV,
@@ -146,6 +149,7 @@ import {
   withMemoryAgent,
   withNamingSetting,
   withMainSession,
+  withAgentMcp,
   withGlobalMcp,
   DEFAULT_MAIN_SESSION_KEY,
 } from '../../core/settings.ts';
@@ -166,9 +170,8 @@ import { realSpeech, withHostedSpeech } from './speech-engine.ts';
 import { cachedKeyring } from './speech-keyring.ts';
 import { loadPriel } from './priel.ts';
 import { MainWindow } from './window.ts';
-import { mcpServersFor, OWN_MCP_NAME, readOnlyMcpServers } from '../../core/own-mcp.ts';
+import { mcpServersFor, readOnlyMcpServers } from '../../core/own-mcp.ts';
 import {
-  defaultMcpNames,
   mergeGlobalMcp,
   readSystemMcp,
   type GlobalMcpEntry,
@@ -176,14 +179,8 @@ import {
   type GlobalMcpServer,
 } from '../../core/global-mcp.ts';
 import { mcpSecrets } from './mcp-keyring.ts';
-import {
-  claudeFolderMcp,
-  claudeMcp,
-  opencodeMcp,
-  parseJsonc,
-  serverEntries,
-  type AgentMcpEntry,
-} from '../../core/agent-mcp.ts';
+import { mcpSwitchesOf, type McpSwitches } from '../../core/mcp-switches.ts';
+import type { OwnServersOfAgent } from './mcp-page.ts';
 import type { McpServer } from '@lotsman/acp';
 import { fileConfigCache } from '../../core/config-cache.ts';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -364,33 +361,21 @@ const dictation = hooks.dictation ? dictationFromHook(true) : await realDictatio
 const mcpSecretStore = mcpSecrets();
 
 /**
- * What the agents' own config files declare (display only). A missing or broken file is no entry. The files
- * each agent was seen to load by itself (`scripts/probes/acp-mcp-switch-on.mjs own`): the person's, and those
- * of a folder, looked up for the folder the last new chat ran in.
+ * The agents here and the servers their own files name, for the folder the last new chat ran in. A session in
+ * another folder may have others; its card shows them.
  */
-async function readAgentMcpServers(): Promise<AgentMcpEntry[]> {
-  const home = GLib.get_home_dir();
-  const read = (path: string, parse: (config: unknown) => AgentMcpEntry[]) => {
-    try {
-      return parse(parseJsonc(readFileSync(path, 'utf8')));
-    } catch {
-      return [];
-    }
-  };
-  const folder = readSettings(paths.settingsFile).settings.lastCwd ?? null;
-  const inFolder = (name: string, parse: (config: unknown, folder: string) => AgentMcpEntry[]) =>
-    folder === null ? [] : read(join(folder, name), (config) => parse(config, folder));
-  return [
-    ...read(join(GLib.get_user_config_dir(), 'opencode', 'opencode.jsonc'), (config) => opencodeMcp(config)),
-    ...read(join(GLib.get_user_config_dir(), 'opencode', 'opencode.json'), (config) => opencodeMcp(config)),
-    ...inFolder('opencode.jsonc', opencodeMcp),
-    ...inFolder('opencode.json', opencodeMcp),
-    ...read(join(home, '.claude.json'), (config) => claudeMcp(config, folder)),
-    ...inFolder('.mcp.json', claudeFolderMcp),
-    ...read(join(process.env['PI_CODING_AGENT_DIR'] || join(home, '.pi', 'agent'), 'mcp.json'), (config) =>
-      serverEntries('pi', config),
-    ),
-  ];
+async function readOwnServers(): Promise<OwnServersOfAgent[]> {
+  const { lastCwd = null, agentMcp } = readSettings(paths.settingsFile).settings;
+  const agents = new Map(startupChoices.map(({ id, label }) => [id, label]));
+  return [...agents]
+    .filter(([id]) => holdsOwnMcp(id))
+    .map(([id, label]) => ({
+      id,
+      label,
+      on: agentMcp?.[id] !== false,
+      why: !canHoldOwnMcp(id) ? _('Can be switched only with Lotsman’s Pi extension') : null,
+      servers: ownMcpServers({ id }, lastCwd),
+    }));
 }
 
 // Dev hook only: inert stdio entries, named after `LOTSMAN_APP_MCP`, to show the per-conversation toggles.
@@ -454,15 +439,22 @@ async function rebuildMcp(): Promise<void> {
 const mcpStore = {
   load: () => readSettings(paths.settingsFile).settings.mcpServers ?? [],
   loadSystem: systemMcp,
-  save: (servers: readonly GlobalMcpEntry[]) => {
-    saveSettings(paths.settingsFile, withGlobalMcp(readSettings(paths.settingsFile).settings, servers));
+  loadAgents: () => readSettings(paths.settingsFile).settings.agentMcp ?? {},
+  /** `agents`: the switches over the agents' own servers; absent, they stay. One write for both. */
+  save: (servers: readonly GlobalMcpEntry[], agents?: Readonly<Record<string, boolean>>) => {
+    const next = withGlobalMcp(readSettings(paths.settingsFile).settings, servers);
+    saveSettings(paths.settingsFile, agents ? withAgentMcp(next, agents) : next);
     void rebuildMcp().then(() => mcpDefaultsChanged());
   },
 };
 
-/** The servers a new chat starts with (ADR 0052): the settings of now, Lotsman's own and the dev hook's. */
+/** What the switches on the MCP page say now (ADR 0052). */
+function switches(): McpSwitches {
+  return mcpSwitchesOf(readSettings(paths.settingsFile).settings, systemMcp());
+}
+/** The servers a new chat starts with, the dev hook's included. */
 function mcpDefaults(): string[] {
-  return defaultMcpNames(mergeGlobalMcp(systemMcp(), mcpStore.load()), [OWN_MCP_NAME, ...(hooks.mcp ?? [])]);
+  return [...switches().defaults, ...(hooks.mcp ?? [])];
 }
 /** Set once the window is there: its empty card follows a change made in Preferences. */
 let mcpDefaultsChanged = (): void => {};
@@ -935,6 +927,9 @@ const status = await runAdwaitaApp({
         return mcpServers.length > 0 ? mcpServers : undefined;
       },
       mcpDefaults,
+      mcpKnown: () => switches().known,
+      ownMcpServers,
+      canHoldOwnMcp,
       ...(runRequests ? { runRequests } : {}),
       remoteQuestions,
       // The inbox `listen` or this window's node writes to: one per profile, under its state directory.
@@ -1093,7 +1088,7 @@ const status = await runAdwaitaApp({
               await rebuildMcp();
             },
           },
-          agentServers: readAgentMcpServers,
+          agentServers: readOwnServers,
         },
         loadMainSession: () =>
           readSettings(paths.settingsFile).settings.mainSession?.[DEFAULT_MAIN_SESSION_KEY] ?? {},

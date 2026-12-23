@@ -18,6 +18,7 @@ import {
   conversationRecord,
   installInterruptHandler,
   openAgent,
+  sessionMeta,
   runTurn,
   toTranscript,
   withAuthHint,
@@ -26,6 +27,7 @@ import {
 import { createSessionStore } from '@lotsman/session';
 import type { TranscriptEntry } from '@lotsman/session';
 
+import { mcpHoldFor, mcpSwitches, recordedNames } from '../../core/mcp-switches.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
 import { agentForNew } from './choose.ts';
 import { commandGate } from './gate.ts';
@@ -84,8 +86,13 @@ const command = (paths: LotsmanPaths): CommandModule => ({
 
     const transcript: TranscriptEntry[] = [];
     try {
+      const mcpServers = mcpServersFor(paths.settingsFile);
+      const names = mcpServers.map((server) => server.name);
+      const switches = mcpSwitches(paths.settingsFile);
+      const hold = mcpHoldFor(switches, launcher, cwd, names);
       const agent = await openAgent({
         command: launcher,
+        mcpHold: hold,
         gate: commandGate({ terminal, denyAll }),
         onLog: (line) => {
           if (!quiet) err(fmt(_('  [agent] {line}'), { line }));
@@ -99,8 +106,9 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         },
       });
       handle = agent;
-      const mcpServers = mcpServersFor(paths.settingsFile);
-      const session = await withAuthHint('session/new', () => agent.client.newSession({ cwd, mcpServers }));
+      const session = await withAuthHint('session/new', () =>
+        agent.client.newSession({ cwd, mcpServers, ...sessionMeta(launcher.id, { hold }) }),
+      );
       err(
         fmt(_('{agentInfo} — session {sessionId} in {cwd}'), {
           agentInfo: agent.agentInfo,
@@ -120,7 +128,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
           supportsLoadSession: agent.client.supportsLoadSession,
           supportsResumeSession: agent.client.supportsResumeSession,
           // The names it started with, so a resume or a window gives it the same (ADR 0052).
-          mcp: mcpServers.map((server) => server.name),
+          mcp: recordedNames(switches, launcher.id, names),
         }),
       );
 

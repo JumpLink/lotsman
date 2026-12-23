@@ -3,8 +3,9 @@
  *
  * **Two groups, two rules.** *Your servers* are edited here. The switch on a server's row says whether **new
  * sessions start with it** (ADR 0052); the row opens for the rest: offered at all, edit, remove. *Servers of
- * your agents* come from the agents' own config and are only listed — Lotsman never writes another
- * program's settings, and cannot switch them.
+ * your agents* come from the agents' own config: Lotsman never writes another program's settings, so there is
+ * one switch per agent, whether its sessions start them at all. A name that is in both lists follows the
+ * first one.
  *
  * **Which of the global servers one chat uses is chosen on its new-chat card**, or later in the chat; this
  * page decides which ones exist and which are on without asking.
@@ -18,7 +19,7 @@ import GLib from '@girs/glib-2.0';
 import Adw from '@girs/adw-1';
 import Gtk from '@girs/gtk-4.0';
 
-import type { AgentMcpEntry } from '../../core/agent-mcp.ts';
+import type { AgentMcpEntry } from '@lotsman/core';
 import {
   isHttp,
   isOverride,
@@ -35,13 +36,26 @@ import {
 } from '../../core/global-mcp.ts';
 import type { McpSecrets } from './mcp-keyring.ts';
 
+/** An agent here and what its own files name. */
+export interface OwnServersOfAgent {
+  readonly id: string;
+  readonly label: string;
+  /** Whether its sessions start them. */
+  readonly on: boolean;
+  /** Why nobody can switch them here, in one short sentence; `null` when it works. */
+  readonly why: string | null;
+  readonly servers: readonly AgentMcpEntry[];
+}
+
 export interface McpPageActions {
   /** The person's own entries (`settings.json`): whole servers and `{name, enabled}` overrides. */
   readonly load: () => readonly GlobalMcpEntry[];
   /** What system packages bring; read-only. */
   readonly loadSystem: () => readonly GlobalMcpServer[];
-  /** Persist the whole list; throws when the file cannot be written. */
-  readonly save: (servers: readonly GlobalMcpEntry[]) => void;
+  /** The switches over the agents' own servers that are stored, by agent id; one that is absent is on. */
+  readonly loadAgents: () => Readonly<Record<string, boolean>>;
+  /** Persist the whole list, and those switches when given; throws when the file cannot be written. */
+  readonly save: (servers: readonly GlobalMcpEntry[], agents?: Readonly<Record<string, boolean>>) => void;
   readonly secrets: McpSecrets;
   /** Browser sign-in for servers that want a login instead of a key (ADR 0027 point 7). */
   readonly oauth: {
@@ -53,7 +67,7 @@ export interface McpPageActions {
     detect(url: string): Promise<'none' | 'oauth' | 'key' | 'unreachable'>;
   };
   /** What the agents' own config files declare; never rejects. */
-  readonly agentServers: () => Promise<readonly AgentMcpEntry[]>;
+  readonly agentServers: () => Promise<readonly OwnServersOfAgent[]>;
 }
 
 const REMOTE = 0;
@@ -96,6 +110,8 @@ export class McpServersPage {
   readonly #theirs: Adw.PreferencesGroup;
   #rows: Gtk.Widget[] = [];
   #agentRows: Gtk.Widget[] = [];
+  /** The agents shown whose own servers can be switched. */
+  #switchable: readonly string[] = [];
 
   constructor(actions: McpPageActions) {
     this.#actions = actions;
@@ -119,7 +135,7 @@ export class McpServersPage {
     this.#theirs = new Adw.PreferencesGroup({
       title: _('Servers of your agents'),
       description: _(
-        'Set up in the agents themselves. They start in every session of their agent; Lotsman cannot switch them off and never changes them.',
+        'Set up in the agents themselves; Lotsman never changes their files. Plugins and connectors from the agent’s account belong to them too, but cannot be listed here.',
       ),
     });
     // One tap for the whole list; "Undo" in the toast puts the list back as it was.
@@ -128,20 +144,34 @@ export class McpServersPage {
     this.#onlyLotsman.add(only);
     only.connect('activated', () => {
       const before = this.#user();
-      if (!this.#write(withOnlyLotsman(this.#system(), before))) return;
-      this.#renderMine();
+      const agents = this.#agents();
+      const off = Object.fromEntries(this.#switchable.map((id) => [id, false]));
+      if (!this.#write(withOnlyLotsman(this.#system(), before), { ...agents, ...off })) return;
+      this.#render();
       this.#toast(_('Only Lotsman on'), {
         label: _('Undo'),
         run: () => {
-          if (this.#write(before)) this.#renderMine();
+          if (this.#write(before, agents)) this.#render();
         },
       });
     });
     this.page.add(this.#mine);
     this.page.add(this.#onlyLotsman);
     this.page.add(this.#theirs);
+    this.#render();
+  }
+
+  #render(): void {
     this.#renderMine();
     void this.#renderAgents();
+  }
+
+  #agents(): Readonly<Record<string, boolean>> {
+    try {
+      return this.#actions.loadAgents();
+    } catch {
+      return {};
+    }
   }
 
   /** The person's own entries. */
@@ -183,9 +213,12 @@ export class McpServersPage {
     for (const row of this.#rows) this.#mine.add(row);
   }
 
-  /** Nothing to do once no offered server is on by default: then the button is not there. */
+  /** Nothing to do once nothing but Lotsman's own server is on by default: then the button is not there. */
   #showOnlyLotsman(): void {
-    this.#onlyLotsman.visible = this.#merged().some(({ server }) => startsOn(server));
+    const agents = this.#agents();
+    this.#onlyLotsman.visible =
+      this.#merged().some(({ server }) => startsOn(server)) ||
+      this.#switchable.some((id) => agents[id] !== false);
   }
 
   /** Lotsman's own server: always on, and listed so the page says what every session has. */
@@ -272,40 +305,75 @@ export class McpServersPage {
   }
 
   async #renderAgents(): Promise<void> {
-    const entries = await this.#actions.agentServers().catch(() => []);
+    const agents = await this.#actions.agentServers().catch(() => []);
     for (const row of this.#agentRows) this.#theirs.remove(row);
-    this.#agentRows = entries.map((entry) => {
-      const row = new Adw.ActionRow({
-        title: entry.name,
-        subtitle: [
-          entry.agent,
-          entry.where,
-          entry.folder === undefined ? '' : fmt(_('only in {folder}'), { folder: shortFolder(entry.folder) }),
-        ]
-          .filter((part) => part !== '')
-          .join(' · '),
-        useMarkup: false,
-      });
-      row.add_prefix(
-        new Gtk.Image({
-          iconName: 'application-x-addon-symbolic',
-          accessibleRole: Gtk.AccessibleRole.PRESENTATION,
-        }),
-      );
-      if (!entry.enabled) row.add_suffix(new Gtk.Label({ label: _('off'), cssClasses: ['dim-label'] }));
-      return row;
-    });
+    this.#switchable = agents.filter((agent) => agent.why === null).map((agent) => agent.id);
+    this.#agentRows = agents.map((agent) => this.#agentRow(agent));
     if (this.#agentRows.length === 0) {
       const none = new Adw.ActionRow({ title: _('None found'), useMarkup: false });
       none.add_css_class('dim-label');
       this.#agentRows = [none];
     }
     for (const row of this.#agentRows) this.#theirs.add(row);
+    this.#showOnlyLotsman();
   }
 
-  #write(servers: readonly GlobalMcpEntry[]): boolean {
+  /** One agent: the switch over its own servers, and in the row what its files name. */
+  #agentRow(agent: OwnServersOfAgent): Adw.ExpanderRow {
+    const row = new Adw.ExpanderRow({ title: agent.label, useMarkup: false });
+    const starts = new Gtk.Switch({
+      valign: Gtk.Align.CENTER,
+      sensitive: agent.why === null,
+      tooltipText: _('Start Its Own Servers Too'),
+    });
+    starts.update_property(
+      [Gtk.AccessibleProperty.LABEL],
+      [fmt(_('Start the own servers of {agent} too'), { agent: agent.label })],
+    );
+    row.add_suffix(starts);
+    let on = agent.on;
+    let showing = false;
+    const show = (): void => {
+      showing = true;
+      // Where nobody can switch them they start, whatever is stored.
+      starts.active = on || agent.why !== null;
+      row.subtitle = agent.why ?? (on ? _('Its own servers start too') : _('Its own servers stay off'));
+      showing = false;
+    };
+    show();
+    starts.connect('notify::active', () => {
+      if (showing) return;
+      const wanted = starts.active;
+      if (this.#write(this.#user(), { ...this.#agents(), [agent.id]: wanted })) on = wanted;
+      show();
+      this.#showOnlyLotsman();
+    });
+    const mine = new Set(this.#merged().map(({ server }) => server.name));
+    for (const entry of agent.servers) {
+      const line = new Adw.ActionRow({
+        title: entry.name,
+        subtitle: [
+          mine.has(entry.name) ? _('follows your server above') : entry.where,
+          entry.folder === undefined ? '' : fmt(_('from {folder}'), { folder: shortFolder(entry.folder) }),
+        ]
+          .filter((part) => part !== '')
+          .join(' · '),
+        useMarkup: false,
+      });
+      if (!entry.enabled) line.add_suffix(new Gtk.Label({ label: _('off'), cssClasses: ['dim-label'] }));
+      row.add_row(line);
+    }
+    if (agent.servers.length === 0) {
+      const none = new Adw.ActionRow({ title: _('None in its files'), useMarkup: false });
+      none.add_css_class('dim-label');
+      row.add_row(none);
+    }
+    return row;
+  }
+
+  #write(servers: readonly GlobalMcpEntry[], agents?: Readonly<Record<string, boolean>>): boolean {
     try {
-      this.#actions.save(servers);
+      this.#actions.save(servers, agents);
       return true;
     } catch (error) {
       this.#toast(

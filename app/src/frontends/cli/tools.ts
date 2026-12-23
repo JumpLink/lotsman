@@ -480,7 +480,8 @@ export function sessionTools(
                   'switches on one that is off by default, false leaves one out. Name what the work needs ' +
                   'and no more: every server is processes and memory. Omitted: the ones on by default that ' +
                   'you have yourself. One you do not have yourself is asked of the person first, on the ' +
-                  'filled card. A name the person has not configured is refused.',
+                  'filled card. A name the person has not configured is refused. A name like "@claude" stands for ' +
+                  'the servers that agent starts from its own files, for a session on it.',
                 additionalProperties: { type: 'boolean' },
               },
             },

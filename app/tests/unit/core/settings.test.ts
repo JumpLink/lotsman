@@ -24,6 +24,7 @@ import {
   parseChoiceSpec,
   backupPath,
   parseSettings,
+  withAgentMcp,
   readSettings,
   saveDecision,
   saveSettings,
@@ -201,6 +202,21 @@ export default async () => {
       if ('problem' in parsed) throw new Error(parsed.problem);
       expect('voiceMode' in parsed.settings).toBe(false);
       expect(JSON.stringify(parsed.settings).includes('hands-free')).toBe(false);
+    });
+  });
+
+  await describe('the switches over the agents’ own servers (ADR 0052 point 8)', async () => {
+    await it('stores only the ones that are off, and refuses what is no switch', async () => {
+      const base = { version: 1, agent: null } as const;
+      expect(withAgentMcp(base, { claude: true })).toStrictEqual(base);
+      const off = withAgentMcp(base, { claude: false, pi: true });
+      expect(off.agentMcp).toStrictEqual({ claude: false });
+      const parsed = parseSettings(JSON.stringify(off));
+      expect('problem' in parsed ? parsed.problem : parsed.settings.agentMcp).toStrictEqual({
+        claude: false,
+      });
+      expect('problem' in parseSettings('{"version":1,"agentMcp":{"claude":"no"}}')).toBe(true);
+      expect(withAgentMcp(off, {}).agentMcp).toBeUndefined();
     });
   });
 

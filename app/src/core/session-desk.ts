@@ -39,6 +39,10 @@ import {
   memoryText,
   askResult,
   isFreeModel,
+  markedAgent,
+  namesFor,
+  ownMcpMark,
+  type McpOffer,
   quotaBlockFor,
   quotaBlocks,
   quotaBlockText,
@@ -219,6 +223,10 @@ export interface SessionHost {
    * id. `null`, or absent: not known, and then it is taken to have the ones on by default.
    */
   mcpOf?(id: string | null): readonly string[] | null;
+  /** The servers `agentId`'s own files name for a session in `cwd` (ADR 0052 point 8). Absent: not known. */
+  ownMcp?(agentId: string, cwd: string): readonly { readonly name: string; readonly source: string }[];
+  /** False when `agentId` starts those whatever Lotsman says. Absent: it keeps to the switch. */
+  canHoldOwnMcp?(agentId: string): boolean;
   /**
    * Switch a server on for session `id`, from its next message. Only ever called after the person's yes.
    */
@@ -1186,6 +1194,31 @@ export class SessionDesk {
   }
 
   /**
+   * The servers a start would get from its agent's own files and its starter does not have, by name. `had`:
+   * the starter's own servers start too, on the same agent, and name every one of them; only then may the
+   * child have them without a question. A name Lotsman has a server for is not listed: its switch decides.
+   */
+  #ownServers(
+    caller: Caller,
+    spec: NewSessionSpec,
+    offers: readonly McpOffer[],
+  ): { readonly had: boolean; readonly missing: readonly string[]; readonly held: boolean } {
+    const agentId = spec.agent.id;
+    const from = this.#host.records().find((record) => record.id === caller.id);
+    const same = this.#mcpOf(caller).includes(ownMcpMark(agentId)) && (!from || from.agent === agentId);
+    const held = this.#host.canHoldOwnMcp?.(agentId) ?? true;
+    const named = (cwd: string) => this.#host.ownMcp?.(agentId, cwd) ?? [];
+    const has = same && from ? named(from.cwd) : [];
+    // The same name in another file may be another program, and an agent can write a file. A name Lotsman
+    // decides about is no reason, unless the agent does not keep to that.
+    const missing = named(spec.cwd)
+      .filter(({ name, source }) => !has.some((entry) => entry.name === name && entry.source === source))
+      .filter(({ name }) => !held || !offers.some((offer) => offer.name === name))
+      .map(({ name }) => name);
+    return { had: same && missing.length === 0, missing, held };
+  }
+
+  /**
    * `lotsman_mcp_request` (ADR 0052): the person is asked, on the card of ADR 0032, whether this session may
    * have one of their servers. Answered at once, because an answer may take hours; the decision comes as a
    * message, and with a yes the server is there from that message on. One question at a time per session, and
@@ -1202,7 +1235,11 @@ export class SessionDesk {
       return refused(`"why" is longer than ${MAX_SERVER_REASON} characters`);
     const id = caller.id;
     if (id === null) return refused('Refused: this session has no id yet; send its first message first.');
-    const offers = this.#host.specContext().mcpServers ?? [];
+    // Its own agent's mark only: another agent's servers are nothing it could have.
+    const agentId = this.#host.records().find((record) => record.id === id)?.agent;
+    const offers = (this.#host.specContext().mcpServers ?? []).filter(
+      ({ name }) => agentId === undefined || namesFor(agentId, [name]).length > 0,
+    );
     if (!offers.some((offer) => offer.name === server))
       return refused(
         `Refused: the person has no MCP server "${server}" (there are: ${offers.map((o) => o.name).join(', ') || 'none'}). ` +
@@ -1311,7 +1348,28 @@ export class SessionDesk {
     if (typeof matched === 'string') return refused(matched);
     // Never more than the asking session has, unless the person says yes on the card (ADR 0052).
     const wanted = (args['settings'] as { mcp?: Record<string, unknown> } | undefined)?.mcp ?? {};
-    const servers = startServers(context.mcpServers ?? [], wanted, this.#mcpOf(caller));
+    const foreign = Object.keys(wanted).find(
+      (name) => wanted[name] === true && namesFor(checked.spec.agent.id, [name]).length === 0,
+    );
+    if (foreign !== undefined)
+      return refused(`Refused: "${foreign}" is only for a session on ${markedAgent(foreign)}.`);
+    const offers = context.mcpServers ?? [];
+    const own = this.#ownServers(caller, checked.spec, offers);
+    const has = this.#mcpOf(caller).filter((name) => own.had || markedAgent(name) === null);
+    // They would start whatever is said here, so the person is asked as if they had been named.
+    const mark = ownMcpMark(checked.spec.agent.id);
+    const unheld = !own.held && own.missing.length > 0;
+    if (unheld && wanted[mark] === false)
+      return refused(
+        `Refused: ${checked.spec.agent.id} would start the servers of its own files all the same ` +
+          `(${own.missing.join(', ')}), because Lotsman's extension for it is not installed. Leave "${mark}" out and ` +
+          'the person is asked, or take another agent.',
+      );
+    const servers = startServers(
+      offers.filter(({ name }) => namesFor(checked.spec.agent.id, [name]).length > 0),
+      unheld ? { ...wanted, [mark]: true } : wanted,
+      has,
+    );
     const spec = context.mcpServers ? { ...matched, mcp: servers.names } : matched;
     const room = this.#roomFor(caller.key);
     if (room) return refused(room);
@@ -1383,7 +1441,9 @@ export class SessionDesk {
     const beyond =
       servers.asksFor.length > 0
         ? ` The person is asked because you do not have ${servers.asksFor.join(', ')} yourself.`
-        : '';
+        : own.missing.length > 0 && !servers.names.includes(ownMcpMark(spec.agent.id))
+          ? ` It has no servers from its agent's own files (${own.missing.join(', ')}), because you do not have them.`
+          : '';
     const pending: ControlResponse = {
       ok: true,
       text:
@@ -1397,7 +1457,7 @@ export class SessionDesk {
               'and sends you no notice; find it with lotsman_sessions_list. Do not call this again.'
             : 'Pending: the session is starting. It is listed as held by you once it has an id, and you ' +
               'get a notice when its first turn ends. Do not call this again.') +
-        ` Settings: ${describeSpec(spec)}.${hint}`,
+        ` Settings: ${describeSpec(spec)}.${ask ? '' : beyond}${hint}`,
       data: {
         status: 'pending',
         asked: ask,
@@ -1423,7 +1483,9 @@ export class SessionDesk {
         (root
           ? `Started top-level session ${id} on ${describeSpec(spec)}. It is not your child: you can ` +
             'send to it and read it, not stop or start it over.'
-          : `Started session ${id} on ${describeSpec(spec)}.`) + hint,
+          : `Started session ${id} on ${describeSpec(spec)}.`) +
+        beyond +
+        hint,
       data: { status: 'started', id, ...specData(spec), ...(root ? { root: true } : {}), ...quotaData },
     };
   }

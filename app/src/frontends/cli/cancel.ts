@@ -13,7 +13,7 @@
 import { _, fmt } from '../../i18n.ts';
 import type { CommandModule } from 'yargs';
 
-import { openAgent, subagentNoStop, type LotsmanPaths } from '@lotsman/core';
+import { onlyTheList, openAgent, sessionMeta, subagentNoStop, type LotsmanPaths } from '@lotsman/core';
 import { createSessionStore, isAgentChild } from '@lotsman/session';
 
 import { agentForRecorded } from './choose.ts';
@@ -65,8 +65,11 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     const resolved = agentForRecorded(paths, agentId, record?.agentSource);
     if (!resolved) return;
     const launcher = resolved.command;
+    // It only asks for the stop: no server is needed, the agent's own ones neither.
+    const hold = record ? onlyTheList(launcher, record.cwd) : undefined;
     const handle = await openAgent({
       command: launcher,
+      ...(hold ? { mcpHold: hold } : {}),
       gate: silentGate(),
       onLog: (line) => {
         if (!quiet) err(fmt(_('  [agent] {line}'), { line }));
@@ -78,7 +81,11 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       // reattach it cannot have a turn running in it, and pretending otherwise would be a lie the
       // user acts on.
       if (record) {
-        await handle.client.reattach(id, { cwd: record.cwd, mcpServers: [] });
+        await handle.client.reattach(id, {
+          cwd: record.cwd,
+          mcpServers: [],
+          ...sessionMeta(launcher.id, { hold }),
+        });
       }
       handle.client.cancel({ sessionId: id });
       out(fmt(_('session/cancel sent for {id}'), { id }));

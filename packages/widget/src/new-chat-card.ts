@@ -26,6 +26,7 @@ import {
   updateOfferView,
   type AdapterOffer,
   type ComposerPage,
+  mcpTitle,
   type McpTogglesView,
   type NewChatCard,
   type ProgramState,
@@ -62,7 +63,7 @@ export function proposalCaption(asksFor: readonly string[]): string {
   const proposed = _('Proposed by an agent session. Nothing runs until you send it.');
   if (asksFor.length === 0) return proposed;
   const servers = fmt(_('It asks for MCP servers it does not have itself: {names}.'), {
-    names: asksFor.join(', '),
+    names: asksFor.map(mcpTitle).join(', '),
   });
   return `${proposed} ${servers}`;
 }
@@ -281,7 +282,7 @@ export class NewChatCardView {
       for (const row of this.#toolRows.values()) this.#tools.remove(row);
       this.#toolRows = new Map();
       for (const toggle of view.toggles) {
-        const row = new Adw.SwitchRow({ title: toggle.name, useMarkup: false });
+        const row = new Adw.SwitchRow({ title: toggle.title ?? toggle.name, useMarkup: false });
         row.add_prefix(
           new Gtk.Image({
             iconName: 'application-x-addon-symbolic',

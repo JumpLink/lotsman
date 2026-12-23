@@ -10,8 +10,7 @@
  * it has not seen. OpenCode keeps its compaction in its own config file, which lotsman does not write.
  *
  * **Why the process environment and not `session/new` `_meta`.** claude-agent-acp also takes a
- * per-session `env` under `_meta.claudeCode.options.env`, but lotsman sends no `_meta` on any session
- * call (guardrail 4 keeps it opaque), and it opens sessions in seven places. The launcher env is the one
+ * per-session `env` under `_meta.claudeCode.options.env`, but the launcher env is the one
  * place every session of the process goes through — new, loaded and resumed alike — and each chat runs
  * its own process (ADR 0015), so "per process" is "per chat".
  */

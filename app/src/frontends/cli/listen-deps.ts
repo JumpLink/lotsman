@@ -17,6 +17,7 @@ import {
   type RunDeps,
 } from '@lotsman/core';
 
+import { mcpHoldFor, mcpSwitches } from '../../core/mcp-switches.ts';
 import type { ListenPaths } from '../../core/paths.ts';
 import { actionLog } from '../../core/action-log.ts';
 import {
@@ -123,6 +124,9 @@ export function runDeps(options: DepsOptions): RunDeps | null {
     users: options.loaded.users,
     profiles: options.loaded.profiles,
     open: options.open,
+    // Read per run, so a switch flipped in Preferences counts for the next one.
+    mcpHold: (agent, cwd, servers) =>
+      mcpHoldFor(mcpSwitches(options.paths.settingsFile), agent, cwd, servers),
     commandFor: (profile) => {
       const command = commands.get(profile.id);
       if (!command) throw new Error(`profile "${profile.id}" has no resolved agent`);
