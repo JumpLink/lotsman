@@ -193,7 +193,10 @@ export default async () => {
       await view.prompt('go on');
       expect(atStart).toBe(0);
       expect(hosted.controller.agentRunning).toBe(true);
-      expect(await svc.restIdle()).toBe(1);
+      // The fixture's agent has no processes, so there is nothing to measure it by.
+      expect(svc.agentSessions()).toStrictEqual([]);
+      expect(await svc.restIdle('ses_fixture_other')).toBe(0);
+      expect(await svc.restIdle('ses_fixture_host_4')).toBe(1);
       expect(hosted.controller.permissionMode).toBe('manual');
       expect(svc.status('ses_fixture_host_4')).toBe('idle');
       await svc.close(0);

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 10:03+0100\n"
+"POT-Creation-Date: 2026-12-23 13:07+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -212,13 +212,44 @@ msgstr "Agent beenden"
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: app/src/core/memory-notice.ts:13
+#: app/src/core/memory-notice.ts:19
+msgid "Files kept in memory use {size}."
+msgstr "Dateien im Arbeitsspeicher belegen {size}."
+
+#: app/src/core/memory-notice.ts:21
+msgid "{name} uses {size}."
+msgid_plural "{count} copies of {name} use {size}."
+msgstr[0] "{name} belegt {size}."
+msgstr[1] "{count} Kopien von {name} belegen {size}."
+
+#: app/src/core/memory-notice.ts:27
+msgid "One session uses {size}."
+msgstr "Eine Sitzung belegt {size}."
+
+#: app/src/core/memory-notice.ts:29
+msgid "The session “{title}” uses {size}."
+msgstr "Die Sitzung „{title}“ belegt {size}."
+
+#: app/src/core/memory-notice.ts:38
+msgid "Memory is low. {cause}"
+msgstr "Der Arbeitsspeicher ist knapp. {cause}"
+
+#: app/src/core/memory-notice.ts:41
+msgid "Memory is low. {cause} {count} idle agent was ended."
+msgid_plural "Memory is low. {cause} {count} idle agents were ended."
+msgstr[0] ""
+"Der Arbeitsspeicher ist knapp. {cause} {count} untätiger Agent wurde beendet."
+msgstr[1] ""
+"Der Arbeitsspeicher ist knapp. {cause} {count} untätige Agenten wurden "
+"beendet."
+
+#: app/src/core/memory-notice.ts:48
 msgid "Memory is low, but Lotsman uses little of it. Close another program."
 msgstr ""
 "Der Arbeitsspeicher ist knapp, aber Lotsman braucht nur wenig davon. "
 "Schließe ein anderes Programm."
 
-#: app/src/core/memory-notice.ts:17
+#: app/src/core/memory-notice.ts:52
 msgid ""
 "Memory is low. {count} idle agent was ended; your next message starts it "
 "again."
@@ -232,7 +263,7 @@ msgstr[1] ""
 "Der Arbeitsspeicher ist knapp. {count} untätige Agenten wurden beendet; "
 "deine nächste Nachricht startet sie wieder."
 
-#: app/src/core/memory-notice.ts:23
+#: app/src/core/memory-notice.ts:58
 msgid "Memory is low. Agents start no new sessions for now."
 msgstr ""
 "Der Arbeitsspeicher ist knapp. Agenten starten vorerst keine neuen Sitzungen."
@@ -327,8 +358,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr "Sa"
 
-#: app/src/core/session-host.ts:179 app/src/frontends/gui/window.ts:2695
-#: app/src/frontends/gui/window.ts:3555
+#: app/src/core/session-host.ts:179 app/src/frontends/gui/window.ts:2732
+#: app/src/frontends/gui/window.ts:3597
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
 
@@ -806,13 +837,13 @@ msgid "  {line}"
 msgstr "  {line}"
 
 #: app/src/frontends/cli/choose.ts:46 app/src/frontends/cli/listen-deps.ts:135
-#: app/src/frontends/cli/listen.ts:135 app/src/frontends/cli/listen.ts:260
+#: app/src/frontends/cli/listen.ts:136 app/src/frontends/cli/listen.ts:261
 #: app/src/frontends/cli/questions.ts:33
 msgid "  {problem}"
 msgstr "  {problem}"
 
-#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:168
-#: app/src/frontends/cli/listen.ts:214 app/src/frontends/cli/provider.ts:210
+#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:169
+#: app/src/frontends/cli/listen.ts:215 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr "  {note}"
 
@@ -924,59 +955,59 @@ msgstr ""
 msgid "  {warning}"
 msgstr "  {warning}"
 
-#: app/src/frontends/cli/listen.ts:88
+#: app/src/frontends/cli/listen.ts:89
 msgid "  #{questionId}: {message}"
 msgstr "  #{questionId}: {message}"
 
-#: app/src/frontends/cli/listen.ts:118
+#: app/src/frontends/cli/listen.ts:119
 msgid "  #{questionId}: {reason}"
 msgstr "  #{questionId}: {reason}"
 
-#: app/src/frontends/cli/listen.ts:172 app/src/frontends/cli/listen.ts:278
+#: app/src/frontends/cli/listen.ts:173 app/src/frontends/cli/listen.ts:279
 msgid "  {name}: {message}"
 msgstr "  {name}: {message}"
 
-#: app/src/frontends/cli/listen.ts:196
+#: app/src/frontends/cli/listen.ts:197
 msgid "ask the person when an agent has a question and carry the answer back"
 msgstr ""
 "die Person fragen, wenn ein Agent eine Frage hat, und die Antwort weitergeben"
 
-#: app/src/frontends/cli/listen.ts:199
+#: app/src/frontends/cli/listen.ts:200
 msgid "do not echo the agents' log lines"
 msgstr "die Logzeilen der Agenten nicht ausgeben"
 
-#: app/src/frontends/cli/listen.ts:202
+#: app/src/frontends/cli/listen.ts:203
 msgid ""
 "port for other paired devices to reach this one (default: any free port)"
 msgstr ""
 "Port, über den andere gekoppelte Geräte dieses erreichen (Standard: ein "
 "freier Port)"
 
-#: app/src/frontends/cli/listen.ts:257 app/src/frontends/cli/listen.ts:325
+#: app/src/frontends/cli/listen.ts:258 app/src/frontends/cli/listen.ts:326
 msgid "listen is still starting"
 msgstr "listen startet noch"
 
-#: app/src/frontends/cli/listen.ts:261
+#: app/src/frontends/cli/listen.ts:262
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:272 app/src/frontends/gui/main.ts:464
+#: app/src/frontends/cli/listen.ts:273 app/src/frontends/gui/main.ts:467
 msgid "This device is still starting. Try again in a moment."
 msgstr "Dieses Gerät startet noch. Versuche es gleich noch einmal."
 
-#: app/src/frontends/cli/listen.ts:299
+#: app/src/frontends/cli/listen.ts:300
 msgid "  {dropped} permission question(s) from an earlier listen cancelled"
 msgstr ""
 "  {dropped} Berechtigungsfrage(n) aus einem früheren listen abgebrochen"
 
-#: app/src/frontends/cli/listen.ts:301
+#: app/src/frontends/cli/listen.ts:302
 msgid ""
 "lotsman listen — listening for answers, questions via {channel}, state in "
 "{dir}"
 msgstr ""
 "lotsman listen — hört auf Antworten, Fragen über {channel}, Zustand in {dir}"
 
-#: app/src/frontends/cli/listen.ts:338
+#: app/src/frontends/cli/listen.ts:339
 msgid ""
 "  devices: {kind} (pid {pid}) already runs the device node of this profile; "
 "not starting a second"
@@ -984,32 +1015,32 @@ msgstr ""
 "  Geräte: {kind} (pid {pid}) betreibt bereits den Geräteknoten dieses "
 "Profils; ein zweiter wird nicht gestartet"
 
-#: app/src/frontends/cli/listen.ts:346
+#: app/src/frontends/cli/listen.ts:347
 msgid "  devices: listening on port {port} for paired devices"
 msgstr "  Geräte: lauscht auf Port {port} für gekoppelte Geräte"
 
-#: app/src/frontends/cli/listen.ts:355
+#: app/src/frontends/cli/listen.ts:356
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr "  Geräte: nicht gestartet ({reason}); Fragen bleiben auf diesem Gerät"
 
-#: app/src/frontends/cli/listen.ts:369
+#: app/src/frontends/cli/listen.ts:374
 msgid "Memory is fine again."
 msgstr "Es ist wieder genug Arbeitsspeicher frei."
 
-#: app/src/frontends/cli/listen.ts:370 app/src/frontends/cli/listen.ts:372
+#: app/src/frontends/cli/listen.ts:375 app/src/frontends/cli/listen.ts:377
 msgid "  memory: {line}"
 msgstr "  Arbeitsspeicher: {line}"
 
-#: app/src/frontends/cli/listen.ts:402 app/src/frontends/cli/listen.ts:429
-#: app/src/frontends/cli/listen.ts:450 app/src/frontends/cli/listen.ts:472
+#: app/src/frontends/cli/listen.ts:406 app/src/frontends/cli/listen.ts:454
+#: app/src/frontends/cli/listen.ts:462 app/src/frontends/cli/listen.ts:487
 msgid "  sessions: {line}"
 msgstr "  Sitzungen: {line}"
 
-#: app/src/frontends/cli/listen.ts:431
+#: app/src/frontends/cli/listen.ts:456
 msgid "  sessions: a window opened now runs its chats here"
 msgstr "  Sitzungen: ein jetzt geöffnetes Fenster führt seine Chats hier aus"
 
-#: app/src/frontends/cli/listen.ts:455
+#: app/src/frontends/cli/listen.ts:470
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
@@ -1017,19 +1048,19 @@ msgstr ""
 "  Sitzungen: {kind} (PID {pid}) führt die Sitzungen dieses Profils aus; hier "
 "nicht"
 
-#: app/src/frontends/cli/listen.ts:462
+#: app/src/frontends/cli/listen.ts:477
 msgid "  sessions: not hosted ({reason})"
 msgstr "  Sitzungen: nicht hier ausgeführt ({reason})"
 
-#: app/src/frontends/cli/listen.ts:484
+#: app/src/frontends/cli/listen.ts:499
 msgid "  stopping: {why}"
 msgstr "  wird beendet: {why}"
 
-#: app/src/frontends/cli/listen.ts:493
+#: app/src/frontends/cli/listen.ts:508
 msgid "  window answer: {message}"
 msgstr "  Antwort aus dem Fenster: {message}"
 
-#: app/src/frontends/cli/listen.ts:496
+#: app/src/frontends/cli/listen.ts:511
 msgid "  window answer: {reason}"
 msgstr "  Antwort aus dem Fenster: {reason}"
 
@@ -1557,7 +1588,7 @@ msgid "Stop All"
 msgstr "Alle stoppen"
 
 #: app/src/frontends/gui/continue-strip.ts:87
-#: app/src/frontends/gui/window.ts:2672
+#: app/src/frontends/gui/window.ts:2709
 msgid "OK"
 msgstr "OK"
 
@@ -1800,13 +1831,13 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:463
+#: app/src/frontends/gui/main.ts:466
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 "Die Sitzungen dieses Geräts laufen in lotsman listen; übernimm sie dort."
 
-#: app/src/frontends/gui/main.ts:677
+#: app/src/frontends/gui/main.ts:704
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2138,6 +2169,136 @@ msgstr ""
 msgid "Added \"{name}\"."
 msgstr "„{name}“ hinzugefügt."
 
+#: app/src/frontends/gui/memory-page.ts:42
+msgid "{count} process"
+msgid_plural "{count} processes"
+msgstr[0] "{count} Prozess"
+msgstr[1] "{count} Prozesse"
+
+#: app/src/frontends/gui/memory-page.ts:44
+msgid "{processes} · {loose} from ended agents or another Lotsman"
+msgstr "{processes} · {loose} von beendeten Agenten oder einem anderen Lotsman"
+
+#: app/src/frontends/gui/memory-page.ts:48
+msgid "{processes} · started by agents"
+msgstr "{processes} · von Agenten gestartet"
+
+#: app/src/frontends/gui/memory-page.ts:55 app/src/frontends/gui/window.blp:297
+msgid "Memory Use"
+msgstr "Speicherbelegung"
+
+#: app/src/frontends/gui/memory-page.ts:59
+#: app/src/frontends/gui/memory-page.ts:60
+msgid "Measure Again"
+msgstr "Neu messen"
+
+#: app/src/frontends/gui/memory-page.ts:74
+msgid "Session without a title"
+msgstr "Sitzung ohne Titel"
+
+#: app/src/frontends/gui/memory-page.ts:75
+msgid "{agent} · idle"
+msgstr "{agent} · untätig"
+
+#: app/src/frontends/gui/memory-page.ts:83
+#: app/src/frontends/gui/memory-page.ts:87
+msgid "End idle agent; the conversation stays"
+msgstr "Untätigen Agenten beenden; das Gespräch bleibt"
+
+#: app/src/frontends/gui/memory-page.ts:97
+msgid "Agent ended"
+msgstr "Agent beendet"
+
+#: app/src/frontends/gui/memory-page.ts:97
+msgid "The agent was not ended"
+msgstr "Der Agent wurde nicht beendet"
+
+#: app/src/frontends/gui/memory-page.ts:117
+msgid "No single cause was found."
+msgstr "Es gab keine einzelne Ursache."
+
+#: app/src/frontends/gui/memory-page.ts:120
+msgid "{count} idle agent was ended."
+msgid_plural "{count} idle agents were ended."
+msgstr[0] "{count} untätiger Agent wurde beendet."
+msgstr[1] "{count} untätige Agenten wurden beendet."
+
+#: app/src/frontends/gui/memory-page.ts:127
+msgid "{from} to {to}"
+msgstr "{from} bis {to}"
+
+#: app/src/frontends/gui/memory-page.ts:153
+msgid "{available} of {total} are free."
+msgstr "{available} von {total} sind frei."
+
+#: app/src/frontends/gui/memory-page.ts:159
+#: app/src/frontends/gui/memory-page.ts:185
+msgid "Now"
+msgstr "Jetzt"
+
+#: app/src/frontends/gui/memory-page.ts:161
+msgid "Lotsman’s sessions"
+msgstr "Sitzungen von Lotsman"
+
+#: app/src/frontends/gui/memory-page.ts:162
+msgid "Outside Lotsman"
+msgstr "Außerhalb von Lotsman"
+
+#: app/src/frontends/gui/memory-page.ts:162
+msgid "Other programs and the system"
+msgstr "Andere Programme und das System"
+
+#: app/src/frontends/gui/memory-page.ts:163
+msgid "Files kept in memory"
+msgstr "Dateien im Arbeitsspeicher"
+
+#: app/src/frontends/gui/memory-page.ts:163
+msgid "Shared memory, and /tmp on many devices"
+msgstr "Gemeinsamer Speicher, auf vielen Geräten auch /tmp"
+
+#: app/src/frontends/gui/memory-page.ts:165
+msgid "Swap in use"
+msgstr "Belegter Auslagerungsspeicher"
+
+#: app/src/frontends/gui/memory-page.ts:166
+msgid "of {total}"
+msgstr "von {total}"
+
+#: app/src/frontends/gui/memory-page.ts:173
+#: app/src/frontends/gui/preferences.ts:516
+msgid "Sessions"
+msgstr "Sitzungen"
+
+#: app/src/frontends/gui/memory-page.ts:177
+msgid "Programs"
+msgstr "Programme"
+
+#: app/src/frontends/gui/memory-page.ts:180
+msgid "All others"
+msgstr "Alle anderen"
+
+#: app/src/frontends/gui/memory-page.ts:182
+msgid "Everything on this device, the programs in the sessions above included."
+msgstr "Alles auf diesem Gerät, auch die Programme der Sitzungen oben."
+
+#: app/src/frontends/gui/memory-page.ts:187
+msgid "Not measured"
+msgstr "Nicht gemessen"
+
+#: app/src/frontends/gui/memory-page.ts:188
+msgid "Memory is too short for a look right now. Try again in a moment."
+msgstr ""
+"Zum Messen ist der Arbeitsspeicher gerade zu knapp. Versuche es gleich noch "
+"einmal."
+
+#: app/src/frontends/gui/memory-page.ts:192
+msgid "When Memory Ran Low"
+msgstr "Als der Speicher knapp wurde"
+
+#: app/src/frontends/gui/memory-page.ts:208
+msgid "Memory Use Cannot Be Read"
+msgstr "Speicherbelegung nicht lesbar"
+
 #: app/src/frontends/gui/model-install.ts:40
 msgid ""
 "The speech model could not be downloaded: the server could not be reached."
@@ -2334,10 +2495,6 @@ msgstr ""
 "Ein Durchgang läuft: Der angezeigte Chat nutzt das neue Limit ab seinem "
 "nächsten Start."
 
-#: app/src/frontends/gui/preferences.ts:516
-msgid "Sessions"
-msgstr "Sitzungen"
-
 #: app/src/frontends/gui/preferences.ts:543
 msgid "Ask before a session is started"
 msgstr "Fragen, bevor eine Sitzung gestartet wird"
@@ -2410,8 +2567,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
 #: app/src/frontends/gui/session-list.ts:158
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1973
-#: app/src/frontends/gui/window.ts:2290
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:2004
+#: app/src/frontends/gui/window.ts:2327
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2560,7 +2717,7 @@ msgid "From {device} · {size} · {when}"
 msgstr "Von {device} · {size} · {when}"
 
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:687
+#: app/src/frontends/gui/window.ts:690
 msgid "Open"
 msgstr "Öffnen"
 
@@ -2659,7 +2816,7 @@ msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1379
+#: app/src/frontends/gui/window.ts:1387
 msgid "Start"
 msgstr "Starten"
 
@@ -2730,12 +2887,12 @@ msgid "Interrupted, not continued"
 msgstr "Unterbrochen, nicht fortgesetzt"
 
 #: app/src/frontends/gui/session-list.ts:117
-#: app/src/frontends/gui/window.blp:322
+#: app/src/frontends/gui/window.blp:328
 msgid "Rename…"
 msgstr "Umbenennen…"
 
 #: app/src/frontends/gui/session-list.ts:119
-#: app/src/frontends/gui/window.blp:328
+#: app/src/frontends/gui/window.blp:334
 msgid "Start Over…"
 msgstr "Neu beginnen…"
 
@@ -2760,12 +2917,12 @@ msgid "End Agent and Its Background Work…"
 msgstr "Agent und Hintergrundarbeit beenden …"
 
 #: app/src/frontends/gui/session-list.ts:126
-#: app/src/frontends/gui/window.blp:336
+#: app/src/frontends/gui/window.blp:342
 msgid "Continue on this device"
 msgstr "Auf diesem Gerät fortsetzen"
 
 #: app/src/frontends/gui/session-list.ts:127
-#: app/src/frontends/gui/window.blp:341
+#: app/src/frontends/gui/window.blp:347
 msgid "Continue on this device without hand-over"
 msgstr "Auf diesem Gerät ohne Übergabe fortsetzen"
 
@@ -2975,35 +3132,39 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.blp:297
+#: app/src/frontends/gui/window.blp:303
 msgid "Only this device"
 msgstr "Nur dieses Gerät"
 
-#: app/src/frontends/gui/window.ts:686
+#: app/src/frontends/gui/window.ts:689
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:691
+#: app/src/frontends/gui/window.ts:880
+msgid "Details"
+msgstr "Details"
+
+#: app/src/frontends/gui/window.ts:880
 msgid "Got it"
 msgstr "Verstanden"
 
-#: app/src/frontends/gui/window.ts:1031
+#: app/src/frontends/gui/window.ts:1039
 msgid "Install the {agent} adapter…"
 msgstr "Adapter für {agent} installieren…"
 
-#: app/src/frontends/gui/window.ts:2555
+#: app/src/frontends/gui/window.ts:2592
 msgid "The session moved"
 msgstr "Die Sitzung ist umgezogen"
 
-#: app/src/frontends/gui/window.ts:2562 app/src/frontends/gui/window.ts:2634
+#: app/src/frontends/gui/window.ts:2599 app/src/frontends/gui/window.ts:2671
 msgid "This session cannot move now"
 msgstr "Diese Sitzung kann jetzt nicht umziehen"
 
-#: app/src/frontends/gui/window.ts:2565 app/src/frontends/gui/window.ts:2648
+#: app/src/frontends/gui/window.ts:2602 app/src/frontends/gui/window.ts:2685
 msgid "Did the session move?"
 msgstr "Ist die Sitzung umgezogen?"
 
-#: app/src/frontends/gui/window.ts:2568
+#: app/src/frontends/gui/window.ts:2605
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
@@ -3011,11 +3172,11 @@ msgstr ""
 "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht "
 "dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
 
-#: app/src/frontends/gui/window.ts:2577 app/src/frontends/gui/window.ts:2618
+#: app/src/frontends/gui/window.ts:2614 app/src/frontends/gui/window.ts:2655
 msgid "The session did not move"
 msgstr "Die Sitzung ist nicht umgezogen"
 
-#: app/src/frontends/gui/window.ts:2649
+#: app/src/frontends/gui/window.ts:2686
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 "Dieses Fenster hat den Umzug aus den Augen verloren. Sieh auf {device} nach. "
@@ -3028,6 +3189,12 @@ msgid ""
 msgstr ""
 "die Verzeichnisse dieses Build-Profils verwenden (development: das Fenster "
 "von build:app:dev)"
+
+#~ msgid "Agent ended. Your next message starts it again."
+#~ msgstr "Agent beendet. Deine nächste Nachricht startet ihn wieder."
+
+#~ msgid "Not ended: the agent is working or already gone."
+#~ msgstr "Nicht beendet: Der Agent arbeitet oder läuft nicht mehr."
 
 #~ msgid ""
 #~ "Lotsman was started again after it ended while you were working (version "
@@ -3294,9 +3461,6 @@ msgstr ""
 
 #~ msgid "Sessions on {device}"
 #~ msgstr "Sitzungen auf {device}"
-
-#~ msgid "No sessions"
-#~ msgstr "Keine Sitzungen"
 
 #~ msgid "Pair one below, then turn on what it may do."
 #~ msgstr "Koppele unten eines und schalte dann ein, was es darf."

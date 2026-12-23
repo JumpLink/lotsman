@@ -36,6 +36,8 @@ export interface AgentHandle {
   readonly logLines: string[];
   /** Name and version the agent reported, for `lotsman start`'s first line. */
   readonly agentInfo: string;
+  /** The id of its processes (`agent-group.ts`). Absent in a test's handle. */
+  readonly agentGroup?: string;
   /**
    * End the agent. Resolves once the process has ended (bounded by `CLOSE_WAIT_MS`), so a caller that is
    * about to start a replacement can wait for the old one instead of racing its shutdown.
@@ -87,7 +89,7 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
       options.onLog?.(line);
     },
   });
-  trackAgent(channel);
+  const group = trackAgent(channel);
   const raw = channelTransport(channel);
   const trace = acpTraceSink();
   const transport = trace ? tracedTransport(raw, trace, options.command.id) : raw;
@@ -129,6 +131,7 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
       client,
       logLines,
       agentInfo: info ? `${info.name} ${info.version}` : 'an unnamed agent',
+      agentGroup: group.id,
       close: closeAndWait,
     };
   } catch (error) {

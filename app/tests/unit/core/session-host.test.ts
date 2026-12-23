@@ -39,12 +39,15 @@ export default async () => {
         service: new SessionService(),
         optionsFor,
         memory: () => ({ stage: STAGE.tight, idleEnded: 0, elsewhere: false }),
+        memoryReport: async () => ({ now: null, incidents: [] }),
       });
       if (!('host' in started)) throw new Error('listen did not host');
       const caller = await connectSessionHost(stateDir);
       expect(caller).not.toBe(null);
       expect(await caller!.call('list')).toStrictEqual([]);
       expect(parseMemoryState(await caller!.call('memory')).stage).toBe(STAGE.tight);
+      expect(await caller!.call('memory.report')).toStrictEqual({ now: null, incidents: [] });
+      expect(await caller!.call('memory.rest', { id: 'ses_fixture_none' })).toBe(false);
       caller!.link.close();
       await started.host.close(0);
       expect(existsSync(hostFiles(stateDir).address)).toBe(false);

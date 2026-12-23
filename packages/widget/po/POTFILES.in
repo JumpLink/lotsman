@@ -94,6 +94,8 @@ packages/core/src/mcp/client.ts
 packages/core/src/mcp/connect-server.ts
 packages/core/src/mcp/session-info.ts
 packages/core/src/mcp-toggles.ts
+packages/core/src/memory/cause.ts
+packages/core/src/memory/look.ts
 packages/core/src/memory/stages.ts
 packages/core/src/memory/watchdog.ts
 packages/core/src/mic-view.ts

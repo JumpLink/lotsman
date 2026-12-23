@@ -29,7 +29,7 @@ import {
 
 export const MCP_SERVER_NAME = 'lotsman';
 /** The version of the tool surface, not of the app: bump it when a tool's name or arguments change. */
-const MCP_SERVER_VERSION = '3';
+const MCP_SERVER_VERSION = '4';
 
 const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
   command: 'mcp',

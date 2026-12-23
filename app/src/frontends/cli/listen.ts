@@ -63,7 +63,7 @@ import { serversWithoutWindow, withOwnToken } from '../../core/listen-mcp.ts';
 import { LeftTurns, TurnJournal, WINDOW_WAIT_MS, takeTurns } from '../../core/host-turns.ts';
 import { continuationText, relativesOf } from '../../core/continuation-text.ts';
 import { memoryNotice } from '../../core/memory-notice.ts';
-import { roomForSession, startMemoryWatch } from '../../core/memory-watch.ts';
+import { memoryReport, roomForSession, startMemoryWatch } from '../../core/memory-watch.ts';
 import { restartNeedsConfirmation } from '../../core/self-control.ts';
 import { builtVersion, runProfile } from '../../core/build-profile.ts';
 import { readAgentState } from '../../core/agent-state-files.ts';
@@ -365,7 +365,11 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     let leftTurns: LeftTurns | null = null;
     // Before anything can start an agent, a turn that is continued included.
     memoryWatch = startMemoryWatch({
-      service: { restIdle: async () => (await sessionHost?.service.restIdle()) ?? 0 },
+      service: {
+        restIdle: async () => (await sessionHost?.service.restIdle()) ?? 0,
+        agentSessions: () => sessionHost?.service.agentSessions() ?? [],
+      },
+      stateDir: listen.stateDir,
       onState: (state) => {
         const line = memoryNotice(state) ?? _('Memory is fine again.');
         err(fmt(_('  memory: {line}'), { line }));
@@ -416,6 +420,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         agentReach: hostOptions.agentReach,
         deviceName: hostOptions.deviceName,
         memory: () => memoryWatch?.state() ?? MEMORY_FINE,
+        memoryReport: () => memoryReport(listen.stateDir, () => service.agentSessions()),
         turns: left,
         deviceRights: (id) => {
           const device = readDevices(devicePaths(listen.stateDir)).get(id);

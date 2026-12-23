@@ -153,7 +153,13 @@ export function groupsFromProc(output: string): ReadonlyMap<string, GroupMemory>
 
 const SCRIPT_TIMEOUT_MS = 10_000;
 
-function runProcScript(script: string, args: readonly string[], onHost: boolean): Promise<string> {
+/** What `script` printed. After `limitMs` it is ended, and what it printed until then counts. */
+export function runProcScript(
+  script: string,
+  args: readonly string[],
+  onHost: boolean,
+  limitMs: number = SCRIPT_TIMEOUT_MS,
+): Promise<string> {
   const argv = ['sh', '-c', script, 'sh', ...args];
   const [program, ...rest] = onHost ? [FLATPAK_SPAWN, '--host', ...argv] : argv;
   return new Promise((resolve) => {
@@ -161,8 +167,8 @@ function runProcScript(script: string, args: readonly string[], onHost: boolean)
     const child = spawn(program!, rest, { stdio: ['ignore', 'pipe', 'ignore'] });
     const timer = setTimeout(() => {
       child.kill();
-      resolve('');
-    }, SCRIPT_TIMEOUT_MS);
+      resolve(stdout);
+    }, limitMs);
     const finish = (output: string): void => {
       clearTimeout(timer);
       resolve(output);
