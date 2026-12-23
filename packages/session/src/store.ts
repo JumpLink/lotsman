@@ -532,8 +532,11 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
   const readHeadAt = (stem: string): Omit<SessionRecord, 'turns'> | undefined => {
     const head = readJsonFile<Omit<SessionRecord, 'turns'>>(join(dir, `${stem}.json`));
     if (head === undefined) return undefined;
-    checkRecord({ ...head, turns: [] } as SessionRecord);
-    return head;
+    // The checked copy is what is returned: `checkRecord` drops fields that are not usable, in place.
+    const record = { ...head, turns: [] } as SessionRecord;
+    checkRecord(record);
+    const { turns: _none, ...checked } = record;
+    return checked;
   };
 
   /** The record of `id` without its transcript; `undefined` also when a long id's file is another's. */

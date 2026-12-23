@@ -255,6 +255,20 @@ export default async () => {
       });
     });
 
+    await it('a hand-edited name that is no text is dropped on read', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const onDisk = join(dir, 'sessions.d', 'a.json');
+        createSessionStore(file).create(
+          newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT, title: 'prompt' }),
+        );
+        const head = JSON.parse(readFileSync(onDisk, 'utf8')) as Record<string, unknown>;
+        writeFileSync(onDisk, JSON.stringify({ ...head, userTitle: 7 }));
+        expect(createSessionStore(file).get('a')?.userTitle).toBe(undefined);
+        expect(createSessionStore(file).all()[0]?.userTitle).toBe(undefined);
+      });
+    });
+
     await it('hand-edited images that are not previews are dropped, the line stays', async () => {
       await withTempDir(async (dir) => {
         const file = join(dir, 'sessions.json');
