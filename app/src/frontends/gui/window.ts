@@ -648,6 +648,8 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   readonly #commandMemory = new CommandMemory();
   #permissionMode: PermissionMode | undefined;
+  /** The mode a session had when its chat was retired. */
+  readonly #lastMode = new Map<string, PermissionMode>();
   #newSessionMemory: NewSessionMemory;
   #readAloud: boolean | undefined;
   #dictationAutoSend: boolean | undefined;
@@ -1239,6 +1241,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(this.#permissionMode ? { permissionMode: this.#permissionMode } : {}),
       onPermissionMode: (mode) => {
         this.#permissionMode = mode;
+        const id = chat?.openSessionId;
+        if (mode === 'manual' && id) this.#continue?.choseManual(id);
         options.onPermissionMode?.(mode);
       },
       ...(mcpServers ? { mcpServers } : {}),
@@ -1605,6 +1609,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#carry.delete(chat);
     const id = chat.openSessionId;
     if (keepDraft && id !== null) this.#drafts.keep(id, chat.unsent);
+    if (id !== null) this.#lastMode.set(id, chat.permissionMode);
     const done = chat
       .shutdown()
       .catch((error: unknown) =>
@@ -1943,7 +1948,13 @@ export class MainWindow extends Adw.ApplicationWindow {
   #openStored(record: SessionRecord): LotsmanChat {
     const chat = this.#chatFor(record);
     chat.open(record);
-    if (this.#continue?.staysManual(record.id)) void chat.setSessionMode('manual').catch(() => {});
+    // What a notice would wake it in is what the person sees when they open it first.
+    const mode = this.#continue?.staysManual(record.id)
+      ? 'manual'
+      : this.#continue?.restsInAuto(record.id)
+        ? 'auto'
+        : null;
+    if (mode !== null) void chat.setSessionMode(mode).catch(() => {});
     const draft = this.#drafts.take(record.id);
     if (draft !== '') chat.restoreDraft(draft);
     return chat;
@@ -3886,10 +3897,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (state.awaited.length === 0) return state;
     const awaited = new Set(state.awaited);
     const holders = this.#records.flatMap(({ id, parent }) => (parent && awaited.has(id) ? [parent] : []));
-    // Without a chat it would be woken in Auto after a yes, else come back in the default: that is its mode.
+    // Never the default of new chats: this may decide that it goes on in Auto (ADR 0045).
     const modeOf = (id: string) =>
       this.#pool.find(id)?.permissionMode ??
-      (this.#continue?.restsInAuto(id) ? 'auto' : this.#permissionMode);
+      (this.#continue?.restsInAuto(id) ? 'auto' : this.#lastMode.get(id));
     const autoHolders = [...new Set(holders)].filter((id) => modeOf(id) === 'auto');
     return { ...state, autoHolders };
   }

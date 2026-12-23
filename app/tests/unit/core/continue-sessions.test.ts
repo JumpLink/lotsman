@@ -548,6 +548,36 @@ export default async () => {
       expect(begun(w.calls)).toStrictEqual(['begin a auto', 'begin b auto', 'begin c']);
     });
 
+    await it('Manual chosen by the person in the chat ends it, for a parent at rest too', async () => {
+      const w = world([record('p'), record('a'), record('b'), record('c', { parent: 'p' })], on);
+      const ran = ['a', 'b', 'c'].map((id) => cut(id, { ranAuto: true }));
+      w.it.take(left({ go: ran, autoHolders: ['p'] }));
+      await settle();
+      for (const id of ['p', 'a', 'c']) w.it.choseManual(id);
+      await w.up('a');
+      await w.up('b');
+      await settle();
+      expect(begun(w.calls)).toStrictEqual(['begin a auto', 'begin b auto', 'begin c']);
+      // `a` was put into Manual while its agent came up, and is not taken back.
+      expect(w.calls.includes('auto a')).toBe(false);
+      expect(w.it.restsInAuto('p')).toBe(false);
+      expect(w.it.wake('p', 'b is done')).toBe(true);
+      expect(begun(w.calls).at(-1)).toBe('begin p');
+    });
+
+    await it('one that could not go on is woken in Manual later', async () => {
+      const tried: boolean[] = [];
+      const begin = (_id: string, _text: string, auto: boolean) => {
+        tried.push(auto);
+        return Promise.reject(new Error('no agent'));
+      };
+      const w = world([record('a')], { ...on, begin });
+      w.it.take(left({ go: [cut('a', { ranAuto: true })] }));
+      await settle();
+      expect(w.it.wake('a', 'a word')).toBe(true);
+      expect(tried).toStrictEqual([true, false]);
+    });
+
     await it('the choice is read when they go on, not once at the start', async () => {
       let chosen = false;
       const w = world([record('a')], { autoAfterRestart: () => chosen });
