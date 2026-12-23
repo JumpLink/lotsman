@@ -186,6 +186,22 @@ export interface MemoryReport {
   readonly incidents: readonly MemoryIncident[];
 }
 
+/**
+ * The report for an agent: which session is which, and whether it works, is left out. What an agent may know of
+ * other sessions is decided by its token (ADR 0023), and this answer is the same for every chat.
+ */
+export function reportForAgents({ now, incidents }: MemoryReport): MemoryReport {
+  const anonymous = (snapshot: MemorySnapshot | null): MemorySnapshot | null =>
+    snapshot && {
+      ...snapshot,
+      sessions: snapshot.sessions.map((one) => ({ ...one, session: null, idle: false })),
+    };
+  return {
+    now: anonymous(now),
+    incidents: incidents.map((one) => ({ ...one, snapshot: anonymous(one.snapshot) })),
+  };
+}
+
 export function parseMemoryReport(value: unknown): MemoryReport {
   const { now, incidents } = (value ?? {}) as Record<string, unknown>;
   return { now: parseMemorySnapshot(now), incidents: parseIncidents(incidents) };

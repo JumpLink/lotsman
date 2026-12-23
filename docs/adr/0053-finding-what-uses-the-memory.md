@@ -37,7 +37,8 @@ large processes shows them.
 9. **The last ten times are kept** in `memory-incidents.json` in the state directory (`0600`), so the cause can be read
    after memory is back.
 10. **Agents read it with `lotsman_memory`**, read-only. `lotsman mcp` runs no sessions, so its own look has programs
-    only; the sessions are in the kept times.
+    only. The kept times have the sessions' sizes, without their ids or state: what an agent may know of other
+    sessions is decided by its token (ADR 0023).
 
 ## Consequences
 

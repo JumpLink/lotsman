@@ -2039,73 +2039,73 @@ msgstr[1] ""
 msgid "{from} to {to}"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:149
+#: app/src/frontends/gui/memory-page.ts:153
 msgid "{available} of {total} are free."
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:155
-#: app/src/frontends/gui/memory-page.ts:181
+#: app/src/frontends/gui/memory-page.ts:159
+#: app/src/frontends/gui/memory-page.ts:185
 msgid "Now"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:157
+#: app/src/frontends/gui/memory-page.ts:161
 msgid "Lotsman’s sessions"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:158
+#: app/src/frontends/gui/memory-page.ts:162
 msgid "Outside Lotsman"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:158
+#: app/src/frontends/gui/memory-page.ts:162
 msgid "Other programs and the system"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:159
+#: app/src/frontends/gui/memory-page.ts:163
 msgid "Files kept in memory"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:159
+#: app/src/frontends/gui/memory-page.ts:163
 msgid "Shared memory, and /tmp on many devices"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:161
+#: app/src/frontends/gui/memory-page.ts:165
 msgid "Swap in use"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:162
+#: app/src/frontends/gui/memory-page.ts:166
 msgid "of {total}"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:169
+#: app/src/frontends/gui/memory-page.ts:173
 #: app/src/frontends/gui/preferences.ts:516
 msgid "Sessions"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:173
+#: app/src/frontends/gui/memory-page.ts:177
 msgid "Programs"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:176
+#: app/src/frontends/gui/memory-page.ts:180
 msgid "All others"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:178
+#: app/src/frontends/gui/memory-page.ts:182
 msgid "Everything on this device, the programs in the sessions above included."
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:183
+#: app/src/frontends/gui/memory-page.ts:187
 msgid "Not measured"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:184
+#: app/src/frontends/gui/memory-page.ts:188
 msgid "Memory is too short for a look right now. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:188
+#: app/src/frontends/gui/memory-page.ts:192
 msgid "When Memory Ran Low"
 msgstr ""
 
-#: app/src/frontends/gui/memory-page.ts:204
+#: app/src/frontends/gui/memory-page.ts:208
 msgid "Memory Use Cannot Be Read"
 msgstr ""
 

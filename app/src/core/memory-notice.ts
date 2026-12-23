@@ -121,10 +121,7 @@ export function reportText(report: MemoryReport): string {
       `${memoryText(one.swapUsed)} of ${memoryText(one.swapTotal)} swap used, ` +
       `${memoryText(one.shared)} shared memory and files in memory, ` +
       `${memoryText(one.outside)} in use outside Lotsman's sessions.`,
-    ...one.sessions.map(
-      ({ session, agent, bytes, idle }) =>
-        `- session ${session ?? '(no id yet)'}, agent ${agent}: ${memoryText(bytes)}, ${idle ? 'idle' : 'busy'}`,
-    ),
+    ...one.sessions.map(({ agent, bytes }) => `- a session of agent ${agent}: ${memoryText(bytes)}`),
     ...one.programs.map(
       ({ name, count, bytes, fromAgents, loose }) =>
         `- program ${name}: ${count} process(es), ${memoryText(bytes)}` +

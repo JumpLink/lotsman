@@ -19,7 +19,7 @@ import type { ListenPaths } from '../../core/paths.ts';
 import type { ControlInbox, WaitOptions } from '../../core/control-inbox.ts';
 import { memoryReport } from '../../core/memory-watch.ts';
 import { reportText } from '../../core/memory-notice.ts';
-import type { MemoryReport } from '../../core/memory-cause.ts';
+import { reportForAgents, type MemoryReport } from '../../core/memory-cause.ts';
 import { mcpInbox, type McpInbox } from '../../core/mcp-inbox.ts';
 import { storedQuota, type QuotaAnswer } from '../../core/quota.ts';
 import { runInbox, type RunInbox } from '../../core/run-inbox.ts';
@@ -212,13 +212,13 @@ export function lotsmanTools(
       name: TOOL_MEMORY,
       description:
         "What uses the memory of the person's device: the largest programs with how many processes each has, " +
-        'and the last times memory ran low, with the sessions and programs that held it then. Use it for ' +
+        'and the last times memory ran low, with the sizes of the sessions and programs then. Use it for ' +
         'requests like "why is my computer slow?", "what uses all the memory?" or "why did my session ' +
         'stop?". Programs are names only, never command lines or paths. "started by agents" with "left over" ' +
         'points at processes that outlived their session. Read-only: it ends nothing; may take a few seconds.',
       inputSchema: NO_ARGUMENTS,
       run: async () => {
-        const report = await memory();
+        const report = reportForAgents(await memory());
         return { text: reportText(report), data: { ...report } };
       },
     },

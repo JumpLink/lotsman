@@ -140,7 +140,11 @@ export function showMemoryUse(parent: Gtk.Widget, options: MemoryUseOptions): Ad
     const page = new Adw.PreferencesPage();
     const group = (title: string, rows: readonly Gtk.Widget[], description = ''): void => {
       if (rows.length === 0) return;
-      const made = new Adw.PreferencesGroup({ title, description });
+      // A description is markup, and a session's title can stand in it.
+      const made = new Adw.PreferencesGroup({
+        title,
+        description: GLib.markup_escape_text(description, -1),
+      });
       for (const row of rows) made.add(row);
       page.add(made);
     };

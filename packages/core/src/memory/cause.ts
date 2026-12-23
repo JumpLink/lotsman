@@ -64,19 +64,44 @@ export const PROGRAMS_KEPT = 12;
 const SESSIONS_KEPT = 50;
 const NAME_LENGTH = 40;
 
-/** Programs that run a script, with the options that take a value of their own before it. */
-const INTERPRETERS: readonly (readonly [RegExp, readonly string[]])[] = [
-  [
-    /^(node|nodejs|bun|deno|electron)$/,
-    ['-r', '--require', '--import', '--loader', '--experimental-loader', '-C', '--conditions', '--env-file'],
-  ],
-  [/^gjs(-console)?$/, ['-I', '--include-path', '-C', '--coverage-prefix', '--coverage-output']],
-  [/^(python|pypy)[\d.]*$/, ['-W', '-X']],
-  [/^(sh|bash|dash|zsh|fish|ash)$/, ['-o', '-O', '--rcfile', '--init-file']],
-  [/^(perl|ruby)[\d.]*$/, ['-I']],
+interface Interpreter {
+  readonly name: RegExp;
+  /** Options that take a value of their own, before the script. */
+  readonly valued: readonly string[];
+  /** Code on the command line, in a group of short options too: what follows is the code, not a script. */
+  readonly code: RegExp;
+}
+
+const INTERPRETERS: readonly Interpreter[] = [
+  {
+    name: /^(node|nodejs|bun|deno|electron)$/,
+    valued: [
+      '-r',
+      '--require',
+      '--import',
+      '--loader',
+      '--experimental-loader',
+      '-C',
+      '--conditions',
+      '--env-file',
+    ],
+    code: /^(-[A-Za-z0-9]*[ep]|--eval|--print)/,
+  },
+  {
+    name: /^gjs(-console)?$/,
+    valued: ['-I', '--include-path', '-C', '--coverage-prefix', '--coverage-output'],
+    code: /^(-[A-Za-z0-9]*c|--command)/,
+  },
+  { name: /^(python|pypy)[\d.]*$/, valued: ['-W', '-X'], code: /^-[A-Za-z0-9]*c/ },
+  {
+    name: /^(sh|bash|dash|zsh|fish|ash)$/,
+    valued: ['-o', '-O', '--rcfile', '--init-file'],
+    code: /^(-[A-Za-z0-9]*c|--command)/,
+  },
+  { name: /^(perl|ruby)[\d.]*$/, valued: ['-I'], code: /^-[A-Za-z0-9]*[eE]/ },
 ];
-/** Code on the command line: what follows is not a script but its text. */
-const INLINE_CODE = /^(-[a-z]*[ceEp]|--eval|--print|--command)(=|$)/;
+/** What a path to a script does not have, and code or an address does. */
+const NOT_A_PATH = /[\s'"`;&|$(){}<>=]|:\/\//;
 const SCRIPT = /\.([cm]?[jt]s|py|sh|pl|rb)$/;
 /** A script name that says nothing alone; its package does. */
 const PLAIN_SCRIPT = /^(index|main|cli|bin|server|start|run|app|__main__)(\.\w+)*$/;
@@ -98,12 +123,13 @@ function safeName(name: string): string | null {
 }
 
 /** The script an interpreter runs, or `null` when it runs none or it cannot be told for sure. */
-function scriptOf(args: readonly string[], valued: readonly string[]): string | null {
+function scriptOf(args: readonly string[], { valued, code }: Interpreter): string | null {
   for (let at = 0; at < args.length; at += 1) {
     const arg = args[at]!;
-    if (INLINE_CODE.test(arg)) return null;
     if (valued.includes(arg)) at += 1;
-    else if (!arg.startsWith('-')) return arg.includes('/') || SCRIPT.test(arg) ? arg : null;
+    else if (code.test(arg)) return null;
+    else if (!arg.startsWith('-'))
+      return !NOT_A_PATH.test(arg) && (arg.includes('/') || SCRIPT.test(arg)) ? arg : null;
   }
   return null;
 }
@@ -116,8 +142,8 @@ export function programName(comm: string, exe: string | null, args: readonly str
   const file = baseName((exe ?? '').replace(/ \(deleted\)$/, ''));
   const named = file !== '' && !/^v?[\d.]+$/.test(file) ? file : comm;
   const program = safeName(named) ?? safeName(comm.split(/[\s:/]/)[0] ?? '') ?? '?';
-  const valued = INTERPRETERS.find(([pattern]) => pattern.test(program))?.[1];
-  const script = valued ? scriptOf(args.slice(1), valued) : null;
+  const interpreter = INTERPRETERS.find((one) => one.name.test(program));
+  const script = interpreter ? scriptOf(args.slice(1), interpreter) : null;
   if (script === null) return program;
   const name = safeName(baseName(script));
   if (name === null) return program;

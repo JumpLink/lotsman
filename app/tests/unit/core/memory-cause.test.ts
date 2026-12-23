@@ -30,6 +30,7 @@ import {
   incidentStore,
   lookWithRoom,
   parseMemoryReport,
+  reportForAgents,
   type MemoryIncident,
 } from '../../../src/core/memory-cause.ts';
 import { causeText, memoryNotice, reportText, stagedReport } from '../../../src/core/memory-notice.ts';
@@ -122,6 +123,18 @@ export default async () => {
         `node /srv/user:${secret}@host`,
       ])
         expect(name(argv)).toBe('node');
+      const code = `/srv/${secret}`;
+      for (const [exe, option] of [
+        ['bash', '-cl'],
+        ['sh', '-ceu'],
+        ['python3', '-Ic'],
+        ['perl', '-0777pe'],
+        ['node', '-pe'],
+        ['gjs', '-c'],
+      ] as const)
+        expect(programName(exe, `/usr/bin/${exe}`, [exe, option, code])).toBe(exe);
+      for (const script of ['cat /srv/a.sh', 'https://example.org/a.js', "x='/srv/a'"])
+        expect(programName('node', '/usr/bin/node', ['node', script])).toBe('node');
       expect(name(`bash -lc ${secret}`, '/usr/bin/bash', 'bash')).toBe('bash');
       expect(name(`python3 -c ${secret}`, '/usr/bin/python3', 'python3')).toBe('python3');
       expect(programName('example', '/usr/bin/example', ['example', `--key=${secret}`])).toBe('example');
@@ -363,7 +376,9 @@ export default async () => {
       const report = parseMemoryReport(JSON.parse(JSON.stringify(stagedReport('cause', ['ses_1']))));
       const text = reportText(report);
       expect(text).toContain('program example-launcher: 181 process(es), 21 GB, 181 started by agents, 169');
-      expect(text).toContain('session ses_1');
+      expect(text).toContain('a session of agent example-agent: 5 GB');
+      const shown = JSON.stringify(reportForAgents(report));
+      expect(/ses_1|"idle":true/.test(shown + text)).toBe(false);
       expect(text).toContain('Memory ran low at 2026-01-01T17:30:00.000Z');
       expect(reportText(parseMemoryReport(undefined))).toContain('not measured');
       expect(stagedReport('0', [])).toBe(null);
