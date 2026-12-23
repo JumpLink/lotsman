@@ -66,8 +66,8 @@ export const LOTSMAN_CLIENT_CAPABILITIES: ClientCapabilities = {
  * The capabilities one client announces: lotsman's own, plus the AIR advertisement and `session.notices`
  * (ADR 0043) and opencode's child updates (ADR 0051) when `air` is set.
  *
- * **Only the chat window sets it** (`AgentSession`). It maps a subagent's child session to its parent
- * chat and listens for the connection's lifetime; `lotsman start` and `listen` do neither, and with
+ * **Only a chat sets it** (`AgentSession`, in the window or hosted by `listen`). It maps a subagent's child session to its parent
+ * chat and listens for the connection's lifetime; `lotsman start` and a task of `listen` do neither, and with
  * `backgroundSubagents` the turn they wait for would end while a subagent still works.
  */
 export function clientCapabilities(air: boolean): ClientCapabilities {
