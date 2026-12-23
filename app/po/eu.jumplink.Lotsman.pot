@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 23:59+0100\n"
+"POT-Creation-Date: 2026-12-24 00:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -196,7 +196,7 @@ msgstr ""
 #: app/src/frontends/gui/devices-page.ts:203
 #: app/src/frontends/gui/devices-page.ts:325
 #: app/src/frontends/gui/devices-page.ts:375
-#: app/src/frontends/gui/disk-page.ts:82 app/src/frontends/gui/mcp-page.ts:408
+#: app/src/frontends/gui/disk-page.ts:83 app/src/frontends/gui/mcp-page.ts:408
 #: app/src/frontends/gui/mcp-page.ts:435
 #: app/src/frontends/gui/memory-page.ts:91
 #: app/src/frontends/gui/received-files.ts:153
@@ -2103,144 +2103,144 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:72
+#: app/src/frontends/gui/disk-page.ts:73
 msgid "Remove {count} worktree?"
 msgid_plural "Remove {count} worktrees?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/disk-page.ts:76
+#: app/src/frontends/gui/disk-page.ts:77
 msgid ""
 "The folders are deleted, with everything a build made in them. The branches "
 "stay."
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:77
+#: app/src/frontends/gui/disk-page.ts:78
 msgid "Sessions that worked there lose their folder. What was said stays."
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:83 app/src/frontends/gui/mcp-page.ts:409
+#: app/src/frontends/gui/disk-page.ts:84 app/src/frontends/gui/mcp-page.ts:409
 msgid "Remove"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:96
+#: app/src/frontends/gui/disk-page.ts:97
 msgid "No worktree was removed"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:97
+#: app/src/frontends/gui/disk-page.ts:98
 msgid "{count} worktree removed"
 msgid_plural "{count} worktrees removed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/disk-page.ts:100
+#: app/src/frontends/gui/disk-page.ts:101
 msgid "{done}, {count} kept"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:105 app/src/frontends/gui/window.blp:377
+#: app/src/frontends/gui/disk-page.ts:106 app/src/frontends/gui/window.blp:377
 msgid "Disk Use"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:109
 #: app/src/frontends/gui/disk-page.ts:110
+#: app/src/frontends/gui/disk-page.ts:111
 msgid "Look Again"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:142
+#: app/src/frontends/gui/disk-page.ts:145
 msgid "Size unknown"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:152
+#: app/src/frontends/gui/disk-page.ts:155
 msgid "Remove Worktrees…"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:153
+#: app/src/frontends/gui/disk-page.ts:156
 msgid "Remove {count} Worktree…"
 msgid_plural "Remove {count} Worktrees…"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/disk-page.ts:160
+#: app/src/frontends/gui/disk-page.ts:163
 #: app/src/frontends/gui/memory-page.ts:277
 msgid "of {total}"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:164
+#: app/src/frontends/gui/disk-page.ts:167
 msgid "Low"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:169
+#: app/src/frontends/gui/disk-page.ts:172
 msgid "{free} free"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:178
+#: app/src/frontends/gui/disk-page.ts:181
 #: app/src/frontends/gui/preferences.ts:915
 msgid "Folder"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:185
+#: app/src/frontends/gui/disk-page.ts:188
 msgid "Not kept by git"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:194
+#: app/src/frontends/gui/disk-page.ts:197
 msgid "Session"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:222
+#: app/src/frontends/gui/disk-page.ts:225
 msgid "Remove {name}"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:279
-#: app/src/frontends/gui/disk-page.ts:326
-#: app/src/frontends/gui/disk-page.ts:348
+#: app/src/frontends/gui/disk-page.ts:282
+#: app/src/frontends/gui/disk-page.ts:331
+#: app/src/frontends/gui/disk-page.ts:353
 msgid "Worktrees"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:280 app/src/frontends/gui/mcp-page.ts:313
+#: app/src/frontends/gui/disk-page.ts:283 app/src/frontends/gui/mcp-page.ts:313
 msgid "None found"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:280
+#: app/src/frontends/gui/disk-page.ts:283
 msgid "Agents left no git worktrees of the folders your sessions use."
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:296
+#: app/src/frontends/gui/disk-page.ts:301
 msgid "No Longer Needed"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:298
+#: app/src/frontends/gui/disk-page.ts:303
 msgid "Merged, nothing in them to save, and no session uses them."
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:305
+#: app/src/frontends/gui/disk-page.ts:310
 msgid "Kept"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:308
+#: app/src/frontends/gui/disk-page.ts:313
 msgid "Lotsman does not remove these. There are more than are shown here."
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:309
+#: app/src/frontends/gui/disk-page.ts:314
 msgid "Lotsman does not remove these."
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:323
+#: app/src/frontends/gui/disk-page.ts:328
 msgid "Free Space"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:324
+#: app/src/frontends/gui/disk-page.ts:329
 msgid "Looking for worktrees…"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:328
+#: app/src/frontends/gui/disk-page.ts:333
 msgid "{at} of {all}"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:349
+#: app/src/frontends/gui/disk-page.ts:354
 msgid "Could not look"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:366
+#: app/src/frontends/gui/disk-page.ts:371
 msgid "Removing {at} of {all}…"
 msgstr ""
 

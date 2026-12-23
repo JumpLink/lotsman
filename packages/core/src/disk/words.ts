@@ -42,6 +42,9 @@ export function diskNotice({ roles, free, stage }: LowDisk): string {
   return fmt(_('The disk is running out of space: {free} left.'), left);
 }
 
+/** Git said no although nothing here spoke against it. */
+export const refusedText = (): string => _('Git did not remove it');
+
 /** Each of `reasons` in a few words. */
 export function keptTexts(reasons: readonly KeptReason[], { state }: Pick<Worktree, 'state'>): string[] {
   return reasons.map((reason) => {

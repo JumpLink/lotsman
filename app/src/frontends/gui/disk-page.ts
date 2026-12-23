@@ -16,6 +16,7 @@ import {
   fileSystemName,
   keptBecause,
   keptTexts,
+  refusedText,
   type FileSystem,
   type LowDisk,
   type Worktree,
@@ -126,6 +127,8 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
   const chosen = new Map<string, Worktree>();
   /** What the person wants to keep, also after another look. */
   const spared = new Set<string>();
+  /** What git did not let go. It stays with the kept ones until the person looks again. */
+  const refused = new Set<string>();
   const sizeSlots = new Map<string, Adw.Bin>();
   const total = new Gtk.Label({ cssClasses: ['dim-label', 'numeric'], valign: Gtk.Align.CENTER });
   const remove = new Gtk.Button({
@@ -285,7 +288,9 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
     const sorted = [...worktrees].sort(largestFirst);
     const judged = sorted.map((one) => {
       const reasons = keptBecause(one, now);
-      return { one, done: reasons.length === 0, texts: keptTexts(reasons, one) };
+      const no = refused.has(one.path);
+      const texts = [...(no ? [refusedText()] : []), ...keptTexts(reasons, one)];
+      return { one, done: texts.length === 0, texts };
     });
     const done = judged.filter((each) => each.done);
     const kept = judged.filter((each) => !each.done);
@@ -366,13 +371,17 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
       remove.label = fmt(_('Removing {at} of {all}…'), { at: String(at + 1), all: String(wanted.length) });
       const result = await host.remove(one, options.sessions).catch(() => null);
       if (result?.removed) removed += 1;
+      else if (!result || result.refused) refused.add(one.path);
     }
     if (closed) return;
     toasts.add_toast(new Adw.Toast({ title: removedText(removed, wanted.length - removed) }));
     void load();
   };
 
-  again.connect('clicked', () => void load());
+  again.connect('clicked', () => {
+    refused.clear();
+    void load();
+  });
   remove.connect('clicked', () => void removeChosen());
   view.set_content(page);
   void load();

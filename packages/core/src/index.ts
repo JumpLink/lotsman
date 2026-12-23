@@ -456,7 +456,7 @@ export {
   type WorktreeSession,
   type WorktreeState,
 } from './disk/worktrees.ts';
-export { diskNotice, fileSystemName, keptTexts } from './disk/words.ts';
+export { diskNotice, fileSystemName, keptTexts, refusedText } from './disk/words.ts';
 export { canSupervise } from './supervised.ts';
 export { sessionMeta, type SessionMeta } from './session-meta.ts';
 export { memoryText, memTotalFrom, sessionLimits, type SessionLimits } from './agents/session-limits.ts';

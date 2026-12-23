@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 23:59+0100\n"
+"POT-Creation-Date: 2026-12-24 00:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1049,69 +1049,73 @@ msgstr ""
 msgid "The disk is running out of space: {free} left."
 msgstr ""
 
-#: packages/core/src/disk/words.ts:50
+#: packages/core/src/disk/words.ts:46
+msgid "Git did not remove it"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:53
 msgid "A session uses it"
 msgstr ""
 
-#: packages/core/src/disk/words.ts:52
+#: packages/core/src/disk/words.ts:55
 msgid "A program works in it"
 msgstr ""
 
-#: packages/core/src/disk/words.ts:54
+#: packages/core/src/disk/words.ts:57
 msgid "{count} file not committed"
 msgid_plural "{count} files not committed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/disk/words.ts:58
+#: packages/core/src/disk/words.ts:61
 msgid "A merge or rebase is not finished"
 msgstr ""
 
-#: packages/core/src/disk/words.ts:60
+#: packages/core/src/disk/words.ts:63
 msgid "Not merged"
 msgstr ""
 
-#: packages/core/src/disk/words.ts:62
+#: packages/core/src/disk/words.ts:65
 msgid "{count} commit not pushed"
 msgid_plural "{count} commits not pushed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/disk/words.ts:67
+#: packages/core/src/disk/words.ts:70
 msgid "Holds {name}, which git does not keep"
 msgstr ""
 
-#: packages/core/src/disk/words.ts:70
+#: packages/core/src/disk/words.ts:73
 msgid "Holds {name} and {count} more that git does not keep"
 msgid_plural "Holds {name} and {count} more that git does not keep"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/disk/words.ts:78
+#: packages/core/src/disk/words.ts:81
 msgid "Holds the main branch"
 msgstr ""
 
-#: packages/core/src/disk/words.ts:80
+#: packages/core/src/disk/words.ts:83
 msgid "On no branch"
 msgstr ""
 
-#: packages/core/src/disk/words.ts:82
+#: packages/core/src/disk/words.ts:85
 msgid "Locked"
 msgstr ""
 
-#: packages/core/src/disk/words.ts:84
+#: packages/core/src/disk/words.ts:87
 msgid "Has submodules, so git does not remove it"
 msgstr ""
 
-#: packages/core/src/disk/words.ts:86
+#: packages/core/src/disk/words.ts:89
 msgid "Another worktree is inside"
 msgstr ""
 
-#: packages/core/src/disk/words.ts:88
+#: packages/core/src/disk/words.ts:91
 msgid "Used within a day"
 msgstr ""
 
-#: packages/core/src/disk/words.ts:90
+#: packages/core/src/disk/words.ts:93
 msgid "Not everything could be checked"
 msgstr ""
 

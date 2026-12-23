@@ -55,7 +55,7 @@ A full disk shows as something else: a build that fails, a file that is not save
     the question says so.
 12. **One question that names each, then one after the other.** Right before each removal everything is looked at again,
     and a commit or branch other than the one shown keeps it. Then `git worktree remove`, never with `--force`. The
-    branch stays. A removal is never cut off halfway.
+    branch stays. A removal is never cut off halfway. If git refuses one, that one says so and the others go on.
 13. **Submodules.** Git does not remove a worktree with initialised submodules; it is shown with that reason. A
     worktree *of* a submodule is removed through the submodule's own git folder. If git answers for another folder than
     the worktree's (a `core.worktree` of its own), its "clean" is about another tree, and it stays.
@@ -80,6 +80,8 @@ A full disk shows as something else: a build that fails, a file that is not save
 
 - **A branch merged by squash or rebase counts as not merged**: its commits are not in the default branch. It is shown
   and kept. Telling it by content would have to write objects into the repository.
+- In a shallow clone, or where only a tag names the commit, "not merged" and "not pushed" prove nothing. Such a worktree
+  reads "not everything could be checked", not as unsaved work, and is kept as well.
 - A worktree that no session's repository knows is not found, and neither is anything else agents leave.
 - Programs of other users, in containers, or with a file open but their folder elsewhere are not seen. The day of quiet and git's
   own check stand behind that.

@@ -1,7 +1,8 @@
 /**
  * "Disk Use" (ADR 0057) over real git: a repository with a remote and seven worktrees, made in `app/dist` and
  * removed again. It opens the page, leaves one done worktree out, presses *Remove* and says no, then yes, and
- * checks which folders are gone. A file that appears while the question is open keeps its worktree. Exits 1 on a
+ * checks which folders are gone. A file that appears while the question is open keeps its worktree, and one that git
+ * refuses is shown as such while the others go on. Exits 1 on a
  * failure; nothing outside its own folder is touched.
  *
  * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{looking,list,details,ask,after,kept}.png`; `PROBE_WIDTH` and the
@@ -103,7 +104,11 @@ async function probe(window: Adw.ApplicationWindow): Promise<void> {
       fileSystems: () => readFileSystems(),
       look: (folders, signal, onProgress) => lookAtWorktrees({ sessions: folders, signal, onProgress }),
       measure: measureWorktrees,
-      remove: removeWorktree,
+      // The first in the list: a refusal must not end the round.
+      remove: async (shown, folders) =>
+        shown.path.endsWith('about-settings')
+          ? { removed: false, because: [], refused: true }
+          : removeWorktree(shown, folders),
     },
     sessions: () => sessions,
     titleOf: (id) => (id === 'ses_done' ? 'Search in long lists' : 'The new settings page'),
@@ -165,9 +170,19 @@ async function probe(window: Adw.ApplicationWindow): Promise<void> {
   await pause(500);
   check('a no removes nothing', there(), NAMES);
   await answer(true);
-  for (let i = 0; i < 100 && there().length > 5; i += 1) await pause(100);
+  for (let i = 0; i < 100 && there().length > 6; i += 1) await pause(100);
   await pause(1500);
-  check('the yes removed what was still done', there(), NAMES.slice(2));
+  check(
+    'the yes removed what was still done, past a refusal',
+    there(),
+    NAMES.filter((name) => name !== 'search-in-lists'),
+  );
+  const refusedRow = row(NAMES[1]!);
+  check(
+    'the refused one says so and is not offered again',
+    [box(NAMES[1]!), /Git did not remove it|Git hat ihn nicht entfernt/.test(refusedRow.subtitle)],
+    [null, true],
+  );
   const left = await runQuietly(['git', '-C', join(root, 'example-app'), 'branch', '--list', 'feat/*'], {
     limitMs: 5000,
   });
