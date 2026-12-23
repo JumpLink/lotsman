@@ -27,6 +27,39 @@ export const TRANSCRIPT_PAGE_SIZE = 50;
  */
 export const TRANSCRIPT_TRIM_SLACK = 50;
 
+/**
+ * Rows built in the open itself; the rest of the window follows a few per frame. All 150 at once held the
+ * first frame up for 0.3 to 0.5 s on a workstation, nearly all of it layout. Forty of the lowest rows (tool
+ * calls) still fill a tall pane, so the rows that follow land above the visible part.
+ */
+export const TRANSCRIPT_FIRST_ROWS = 40;
+/** How long one frame may build older rows. Its layout costs about as much again. A slow phone builds fewer. */
+export const TRANSCRIPT_FILL_MS = 6;
+
+export interface FillState {
+  /** The first built item, and the one the window should reach back to. */
+  readonly first: number;
+  readonly target: number;
+  /** The column's allocated width; 0 before its first layout, when no height can be measured. */
+  readonly width: number;
+  /** A scroll to the end is still owed. */
+  readonly followPending: boolean;
+  /** How long the reader's scroll position has been at rest, and how long it has to be. */
+  readonly restedMs: number;
+  readonly settleMs: number;
+}
+
+/**
+ * Whether this frame may build older rows. It waits while the view moves: a kinetic scroll sets its
+ * position from its own tracker on every tick, so an anchor written under it would be lost and the text
+ * would jump.
+ */
+export function fillStep(state: FillState): 'done' | 'wait' | 'build' {
+  if (state.first <= state.target) return 'done';
+  if (state.width <= 0 || state.followPending || state.restedMs < state.settleMs) return 'wait';
+  return 'build';
+}
+
 /** The first item to build when `total` items are opened. */
 export function openWindowStart(total: number, size: number = TRANSCRIPT_WINDOW_SIZE): number {
   return Math.max(0, total - size);

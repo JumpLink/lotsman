@@ -25,6 +25,13 @@ and also records changes that are not a release of their own.
   Restart the window, `lotsman listen` and running agents together after the update: older Lotsman
   stops writing once the move is made.
 
+- **A long conversation opens in steps.** The newest rows are drawn in the first frame and the rest of the
+  window a few per frame after it, and so is each older page when you scroll back; it waits while the view
+  moves, and the text you read stays where it is. All rows in one frame held the window up for up to half a
+  second.
+- **A chat that is not on screen draws nothing while its turn runs**; it catches up when you open it.
+- **The first chat of a run no longer loads the speech engine** when reading aloud is off. The voice is
+  looked for when the options sheet shows the *Read answers aloud* row.
 - **Opening or switching a session reads one session, not all of them.** The window read and parsed every
   transcript of the store for each open, rename and naming, which grew with the store. At startup the
   store is now read once instead of twice.
