@@ -1121,6 +1121,55 @@ export default async () => {
         expect(main.text).toContain('The far answer.');
       });
 
+      await it('reaches there only what the caller started once agent calls are off', async () => {
+        const r = rig({ mainId: () => 'ses_main', mainModel: 'paid-model', limits: { agentCalls: CLOSED } });
+        r.host.devices = () => [DESK];
+        const child = (await r.call('session_start', START)).data?.['id'] as string;
+        await r.host.settle(child);
+        const token = r.desk.issue(() => child);
+        const far = (id: string, parent?: string, parentDevice?: string) => ({
+          id,
+          agent: 'opencode',
+          folder: 'remote',
+          label: `Label of ${id}`,
+          updatedAt: '2026-12-17T10:00:00.000Z',
+          ...(parent !== undefined ? { parent } : {}),
+          ...(parentDevice !== undefined ? { parentDevice } : {}),
+        });
+        r.host.remoteSessions = [
+          far('ses_private'),
+          far('ses_own', child, 'here'),
+          far('ses_below', 'ses_own'),
+          far('ses_of_main', 'ses_main', 'here'),
+          // The same id as the parent, but on a third device.
+          far('ses_third', child, 'dev9'),
+        ];
+        const listed = await r.call('sessions_list', { device: 'dev1' }, token);
+        expect((listed.data!['sessions'] as { id: string }[]).map((x) => x.id)).toStrictEqual([
+          'ses_own',
+          'ses_below',
+        ]);
+        expect(listed.text).not.toContain('ses_private');
+        for (const id of ['ses_private', 'ses_of_main', 'ses_third', 'ses_nowhere']) {
+          expect((await r.call('session_read', { id, device: 'dev1' }, token)).ok).toBe(false);
+          expect((await r.call('session_send', { id, message: 'x', device: 'dev1' }, token)).ok).toBe(false);
+          expect((await r.call('session_ask', { id, question: 'x', device: 'dev1' }, token)).ok).toBe(false);
+        }
+        expect(r.host.talks.length).toBe(0);
+        for (const id of ['ses_own', 'ses_below']) {
+          expect((await r.call('session_read', { id, device: 'dev1' }, token)).ok).toBe(true);
+          expect((await r.call('session_send', { id, message: 'x', device: 'dev1' }, token)).ok).toBe(true);
+        }
+        // The main session reads all of them, as here, and sends only to its own.
+        expect((await r.call('session_read', { id: 'ses_private', device: 'dev1' })).ok).toBe(true);
+        expect((await r.call('session_send', { id: 'ses_private', message: 'x', device: 'dev1' })).ok).toBe(
+          false,
+        );
+        expect((await r.call('session_send', { id: 'ses_of_main', message: 'x', device: 'dev1' })).ok).toBe(
+          true,
+        );
+      });
+
       await it('says when the device did not start it', async () => {
         const r = withDevices(DESK);
         r.host.remoteId = null;
