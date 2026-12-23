@@ -20,6 +20,7 @@
  *   process relays a device's tunnel here, plan 4.8). Only as the first call; rights come from this host's
  *   own device list (`deviceRights`), read on every call.
  * - `archive`, `unarchive`, `delete.ask`, `delete`: a stored session, live or not (`session-shelf.ts`).
+ * - `shelf.changes`: a number that is another one after each of them, for a window to look at.
  * - `devices.*`: other devices' sessions through this process's device node (`device-desk.ts`).
  *
  * **Principals (plan 4.8).** A link is a `person` unless the server was given a device principal (a

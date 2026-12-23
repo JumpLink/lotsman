@@ -17,6 +17,9 @@ export type RowAction =
   | 'copy-id'
   | 'restart-agent'
   | 'end-agent'
+  | 'archive'
+  | 'unarchive'
+  | 'delete'
   | 'take-over'
   | 'take-over-quick';
 
@@ -40,7 +43,12 @@ export interface RowHandlers {
   readonly restartAgent?: boolean;
   /** Background work keeps this row's agent alive (`endable`): it can be ended here. */
   readonly endAgent?: boolean;
+  /** Put away and delete (ADR 0055). */
+  readonly shelf?: boolean;
 }
+
+/** The last entries of a row's menu, apart from the rest: they take the row out of the list. */
+export const LEAVING_ACTIONS: readonly RowAction[] = ['archive', 'unarchive', 'delete'];
 
 /**
  * The row's actions, in menu order.
@@ -63,7 +71,20 @@ export function rowActionsOf(handlers: RowHandlers, mainPinned: boolean, interes
   if (handlers.copyId) actions.push('copy-id');
   if (handlers.restartAgent) actions.push('restart-agent');
   if (handlers.endAgent) actions.push('end-agent');
+  // The main session is the one always at hand, so it is not put away.
+  if (handlers.shelf) actions.push(...(interest === 'main' ? [] : (['archive'] as const)), 'delete');
   return actions;
+}
+
+/** What a row in the archive offers: it does nothing there, so only what finds, names or moves it. */
+export function archivedRowActionsOf(
+  handlers: Pick<RowHandlers, 'rename' | 'copyId' | 'shelf'>,
+): RowAction[] {
+  return [
+    ...(handlers.rename ? (['rename'] as const) : []),
+    ...(handlers.copyId ? (['copy-id'] as const) : []),
+    ...(handlers.shelf ? (['unarchive', 'delete'] as const) : []),
+  ];
 }
 
 /** A swipe side per action, or none. Priel's swipe bin holds one action per side. */
@@ -75,20 +96,20 @@ export interface SwipeSides {
 }
 
 /**
- * Rename at the end, hand over (or else subscribe) at the start.
+ * Archive at the end, as messengers have it, and back again in the archive; hand over (or else subscribe)
+ * at the start.
  *
- * **Rename at the end** because it applies to every row, and Priel gives up the start side on a page
- * that can be navigated back from, where a swipe from the start edge goes back (swipe-bin.md: "Put
- * the action people need on every page at the end"). Start over has no side: a swipe must not be the
- * way a conversation's context goes. The main-session actions take the start side,
- * one of them: hand over when it applies, since it includes what a subscription would tell; the
- * other stays in the menu.
+ * **At the end**, because Priel gives up the start side on a page that can be navigated back from, where a
+ * swipe from the start edge goes back (swipe-bin.md: "Put the action people need on every page at the end").
+ * A row that cannot be put away has rename there. Start over and delete have no side: a swipe must not be
+ * the way a conversation goes. The main-session actions take the start side, one of them: hand over when
+ * it applies, since it includes what a subscription would tell; the other stays in the menu.
  */
 export function swipeSidesOf(actions: readonly RowAction[]): SwipeSides {
   const has = (action: RowAction): boolean => actions.includes(action);
   return {
     start: has('hand-over') ? 'hand-over' : has('subscribe') ? 'subscribe' : null,
-    end: has('rename') ? 'rename' : null,
+    end: (['archive', 'unarchive', 'rename'] as const).find(has) ?? null,
   };
 }
 
@@ -97,17 +118,28 @@ export function swipeSidesOf(actions: readonly RowAction[]): SwipeSides {
  * hand-over round first, or at once. Only while the device is reachable and the session was not already
  * taken over by someone; the round and the move run on the other device, which is asked. `restart`: its
  * agent runs there, and that device lets this one restart it (#433). `copyId` needs nothing of the device,
- * so it stays on a row that is out of reach or was taken over.
+ * so it stays on a row that is out of reach or was taken over. `shelf`: that device lets this one archive
+ * and delete, what was taken over too.
  */
 export function remoteRowActionsOf(
   takeOver: boolean,
-  row: { online: boolean; moved: boolean; restart?: boolean; copyId?: boolean },
+  row: {
+    online: boolean;
+    moved: boolean;
+    restart?: boolean;
+    copyId?: boolean;
+    shelf?: boolean;
+    archived?: boolean;
+  },
 ): RowAction[] {
   const copy: RowAction[] = row.copyId ? ['copy-id'] : [];
-  if (!row.online || row.moved) return copy;
+  if (!row.online) return copy;
+  const leaving: RowAction[] = row.shelf ? [row.archived ? 'unarchive' : 'archive', 'delete'] : [];
+  if (row.moved || row.archived) return [...copy, ...leaving];
   return [
     ...(takeOver ? (['take-over', 'take-over-quick'] as const) : []),
     ...copy,
     ...(row.restart ? (['restart-agent'] as const) : []),
+    ...leaving,
   ];
 }

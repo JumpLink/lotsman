@@ -42,11 +42,19 @@ import {
   type TreeRow,
 } from '../../core/session-groups.ts';
 import { mergeRows, RemoteRows, type RemoteOrigin } from '../../core/remote-rows.ts';
+import { awayRows, rowMatches, searchWords } from '../../core/session-archive.ts';
 import { ancestorsOf, CollapseState, descendantsOf, visibleRows } from '../../core/tree-collapse.ts';
 import type { RowActivity } from './chat-pool.ts';
 import { CSS } from './css.ts';
 import type { PrielKit, PrielRefreshView, PrielSwipeSpec } from './priel.ts';
-import { remoteRowActionsOf, rowActionsOf, swipeSidesOf, type RowAction } from './row-actions.ts';
+import {
+  archivedRowActionsOf,
+  LEAVING_ACTIONS,
+  remoteRowActionsOf,
+  rowActionsOf,
+  swipeSidesOf,
+  type RowAction,
+} from './row-actions.ts';
 
 /** Priel's list class for rows that hand their padding to the bin inside (`docs/design/swipe-bin.md`). */
 const FLUSH_ROWS = 'flush-rows';
@@ -54,7 +62,23 @@ const FLUSH_ROWS = 'flush-rows';
 /** Wraps a row's content so the row has a menu: Priel's context bin. */
 type RowMenuWrap = (content: Gtk.Widget, menu: Gio.MenuModel) => Gtk.Widget;
 
+/** How many rows the archive and a search build before the person asks for more. */
+const PAGE = 60;
+
+/** The archive (ADR 0055) in a list's rows. */
+export interface ShelfHandlers {
+  readonly archive: (record: SessionRecord) => void;
+  readonly unarchive: (record: SessionRecord) => void;
+  readonly delete: (record: SessionRecord) => void;
+  /** The row above the list that says how many are archived was activated. */
+  readonly open?: () => void;
+}
+
 export interface SessionListOptions {
+  /** This list is the archive: it shows what is put away, where the other one leaves it out. */
+  readonly archive?: boolean;
+  /** Absent: nothing can be archived or deleted here. */
+  readonly shelf?: ShelfHandlers;
   /** A row was activated — by click, tap or Enter. Fires again for the row that is already open. */
   readonly onOpen: (record: SessionRecord) => void;
   /** A row of another device was activated (ADR 0034 amendment §8). */
@@ -100,7 +124,7 @@ export interface SessionListOptions {
   readonly canMoveTo?: (record: SessionRecord) => boolean;
 }
 
-type ListState = 'list' | 'empty' | 'error';
+type ListState = 'list' | 'empty' | 'error' | 'nothing-found';
 
 /** Read after the row's name, which is where "the one you are looking at" belongs. See `#mark`. */
 const openSessionDesc = () => _('The session you are looking at.');
@@ -135,6 +159,10 @@ const copyIdLabel = () => _('Copy Session ID');
 const restartAgentLabel = () => _('Restart Agent');
 /** Scripts and watchers are its background work; the dialog after it names them. */
 const endAgentLabel = () => _('End Agent and Its Background Work…');
+const archiveLabel = () => _('Archive');
+const unarchiveLabel = () => _('Unarchive');
+/** It asks before anything goes. */
+const deleteLabel = () => _('Delete…');
 const takeOverLabel = () => _('Continue on this device');
 const takeOverQuickLabel = () => _('Continue on this device without hand-over');
 /** Each row action's words, shared by the menu item and the swipe's announcement. */
@@ -148,6 +176,9 @@ const actionLabels: Record<RowAction, () => string> = {
   'copy-id': copyIdLabel,
   'restart-agent': restartAgentLabel,
   'end-agent': endAgentLabel,
+  archive: archiveLabel,
+  unarchive: unarchiveLabel,
+  delete: deleteLabel,
   'take-over': takeOverLabel,
   'take-over-quick': takeOverQuickLabel,
 };
@@ -167,7 +198,12 @@ const swipeLook: Record<RowAction, Pick<PrielSwipeSpec, 'iconName' | 'role'>> = 
   // Never shown, both: a swipe must not end work.
   'restart-agent': { iconName: 'view-refresh-symbolic', role: 'accent' },
   'end-agent': { iconName: 'process-stop-symbolic', role: 'accent' },
-  // Never shown: a remote row has no swipe sides.
+  // An arrow into a tray: Adwaita has no box to put things in.
+  archive: { iconName: 'folder-download-symbolic', role: 'warning' },
+  unarchive: { iconName: 'edit-undo-symbolic', role: 'success' },
+  // Never shown: a swipe must not be the way a conversation goes.
+  delete: { iconName: 'user-trash-symbolic', role: 'destructive' },
+  // Never shown: a swipe must not fetch a session from another device.
   'take-over': { iconName: 'send-to-symbolic', role: 'accent' },
   'take-over-quick': { iconName: 'send-to-symbolic', role: 'accent' },
 };
@@ -237,6 +273,20 @@ export class SessionList {
   #remote: RemoteRows = RemoteRows.empty;
   /** *Only this device*: the remote rows are left out. Memory only. */
   #onlyHere = false;
+  /** Every session this list was given, with a row in this view or not. */
+  #known: SessionRecord[] = [];
+  /** Those of them that are archived. */
+  #away: ReadonlySet<string> = new Set();
+  /** What the person archived or brought back, until its device answered. */
+  #asked: ReadonlyMap<string, boolean> = new Map();
+  /** The words of a search, or none; a search looks through the list and the archive alike. */
+  #words: readonly string[] = [];
+  /** Sessions a message was found in, by row, with that message. */
+  #found: ReadonlyMap<string, string> = new Map();
+  /** How many of a long archive's or search's rows are built. */
+  #limit = PAGE;
+  /** The way into the archive, above the rows, and how many are in there. */
+  readonly #archiveRow: { readonly widget: Gtk.Button; readonly count: Gtk.Label } | null;
 
   constructor(options: SessionListOptions) {
     // `NONE`, and not `SINGLE`. Measured on GTK 4.22.5: in `SINGLE` mode activating a row selects it
@@ -257,8 +307,9 @@ export class SessionList {
       const node = this.#built[row.get_index()];
       if (!node) return;
       const { record } = node;
-      if (node.more !== undefined && node.parent) {
-        this.#showAll(node.parent.id, row.get_index());
+      if (node.more !== undefined) {
+        if (node.parent) this.#showAll(node.parent.id, row.get_index());
+        else this.#showMore(row.get_index());
         return;
       }
       this.select(record.id);
@@ -276,7 +327,8 @@ export class SessionList {
       options.onCopyId ||
       options.onRestartAgent ||
       options.onTakeOver ||
-      options.onMoveTo,
+      options.onMoveTo ||
+      options.shelf,
     );
     this.#menuOptions = options;
     this.#rowMenuWrap = hasMenu ? (options.priel?.newContextBin ?? null) : null;
@@ -294,20 +346,41 @@ export class SessionList {
       cssClasses: ['compact'],
     });
 
+    const open = options.shelf?.open;
+    this.#archiveRow = open && !options.archive ? archiveRow(open) : null;
+
     this.widget = new Gtk.Stack({ vexpand: true });
     this.widget.add_named(this.#scroller(options), 'list');
     // An empty list is a page of its own on a phone, so it says what goes here and how to begin
     // rather than leaving one dim line at the top of a blank screen. No button: the `+` in the
     // header bar right above it is the affordance, and the text names it.
     this.widget.add_named(
+      options.archive
+        ? new Adw.StatusPage({
+            iconName: 'folder-download-symbolic',
+            title: _('No archived sessions'),
+            description: _('Sessions you archive leave the list and are kept here.'),
+            vexpand: true,
+            cssClasses: ['compact', CSS.calm],
+          })
+        : new Adw.StatusPage({
+            iconName: 'chat-message-new-symbolic',
+            title: _('No sessions yet'),
+            description: _('Start a chat with the + button above. Your sessions are listed here.'),
+            vexpand: true,
+            cssClasses: ['compact', CSS.calm],
+          }),
+      'empty',
+    );
+    this.widget.add_named(
       new Adw.StatusPage({
-        iconName: 'chat-message-new-symbolic',
-        title: _('No sessions yet'),
-        description: _('Start a chat with the + button above. Your sessions are listed here.'),
+        iconName: 'system-search-symbolic',
+        title: _('No results found'),
+        description: _('Try other words.'),
         vexpand: true,
         cssClasses: ['compact', CSS.calm],
       }),
-      'empty',
+      'nothing-found',
     );
     this.widget.add_named(this.#error, 'error');
     this.#show('empty');
@@ -316,8 +389,16 @@ export class SessionList {
   /** A plain scrolled window, or Priel's scroll view inside a pull to refresh. */
   #scroller(options: SessionListOptions): Gtk.Widget {
     const { priel, onRefresh } = options;
-    if (!priel) return new Gtk.ScrolledWindow({ child: this.#list, vexpand: true });
-    const refresh = priel.newRefreshView(priel.newScrollView(this.#list));
+    let child: Gtk.Widget = this.#list;
+    if (this.#archiveRow) {
+      // Beside the rows, not one of them: a row's index names its session.
+      const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+      box.append(this.#archiveRow.widget);
+      box.append(this.#list);
+      child = box;
+    }
+    if (!priel) return new Gtk.ScrolledWindow({ child, vexpand: true });
+    const refresh = priel.newRefreshView(priel.newScrollView(child));
     refresh.vexpand = true;
     refresh.onRefreshRequested(() => {
       refresh.refreshing = true;
@@ -358,6 +439,8 @@ export class SessionList {
     if (this.#built.some((node) => node.more !== undefined && node.record === record)) return [];
     const origin = this.#remote.of(record.id);
     const copyId = Boolean(this.#menuOptions.onCopyId);
+    const shelf = this.#menuOptions.shelf !== undefined;
+    const archived = this.#away.has(record.id);
     // Its agent runs it (ADR 0051): the row can only be named and pointed at.
     if (isAgentChild(record))
       return [
@@ -371,8 +454,11 @@ export class SessionList {
         moved: record.movedTo !== undefined,
         restart: Boolean(this.#menuOptions.onRestartAgent) && origin.mayRestart === true,
         copyId,
+        shelf: shelf && origin.mayArchive === true,
+        archived,
       });
     const options = this.#menuOptions;
+    if (archived) return archivedRowActionsOf({ rename: Boolean(options.onRename), copyId, shelf });
     const handlers = {
       rename: Boolean(options.onRename),
       reset: Boolean(options.onReset),
@@ -383,6 +469,7 @@ export class SessionList {
       copyId,
       restartAgent: Boolean(options.onRestartAgent) && this.#restartable.has(record.id),
       endAgent: Boolean(options.onEndAgent) && this.#endable.has(record.id),
+      shelf,
     };
     // Without an `interest` the list cannot tell the main row from the others, so it offers neither.
     const pinned = this.#mainId !== null && options.interest !== undefined;
@@ -398,11 +485,20 @@ export class SessionList {
 
   #fillMenu(menu: Gio.Menu, record: SessionRecord, actions: readonly RowAction[]): void {
     menu.remove_all();
-    for (const action of actions) {
-      const item = Gio.MenuItem.new(actionLabels[action](), null);
-      item.set_action_and_target_value(`row.${action}`, GLib.Variant.new_string(record.id));
-      menu.append_item(item);
-    }
+    const fill = (into: Gio.Menu, some: readonly RowAction[]): Gio.Menu => {
+      for (const action of some) {
+        const item = Gio.MenuItem.new(actionLabels[action](), null);
+        item.set_action_and_target_value(`row.${action}`, GLib.Variant.new_string(record.id));
+        into.append_item(item);
+      }
+      return into;
+    };
+    fill(
+      menu,
+      actions.filter((action) => !LEAVING_ACTIONS.includes(action)),
+    );
+    const leaving = actions.filter((action) => LEAVING_ACTIONS.includes(action));
+    if (leaving.length > 0) menu.append_section(null, fill(new Gio.Menu(), leaving));
   }
 
   /**
@@ -453,6 +549,9 @@ export class SessionList {
         options.onRestartAgent &&
         ((record: SessionRecord) => options.onRestartAgent?.(record, this.#remote.of(record.id))),
       'end-agent': options.onEndAgent,
+      archive: options.shelf?.archive,
+      unarchive: options.shelf?.unarchive,
+      delete: options.shelf?.delete,
       'take-over': options.onTakeOver && ((record: SessionRecord) => takeOver(record, true)),
       'take-over-quick': options.onTakeOver && ((record: SessionRecord) => takeOver(record, false)),
     };
@@ -523,12 +622,60 @@ export class SessionList {
     this.#rebuild(new Date());
   }
 
+  /**
+   * What the person archived (`true`) or brought back and its device has not answered yet: the row goes
+   * under the finger, not after a round trip.
+   */
+  setAsked(asked: ReadonlyMap<string, boolean>): void {
+    if (asked.size === 0 && this.#asked.size === 0) return;
+    this.#asked = new Map(asked);
+    this.#rebuild(new Date());
+  }
+
+  /**
+   * Show what matches `query`, archived or not, newest first; blank: the list again. `found` are the
+   * sessions the words stand in the messages of, which the host reads as it goes.
+   */
+  setSearch(query: string, found: ReadonlyMap<string, string> = new Map()): void {
+    const words = searchWords(query);
+    const same = words.join(' ') === this.#words.join(' ');
+    if (same && words.length === 0) return;
+    if (!same) this.#limit = PAGE;
+    this.#words = words;
+    this.#found = found;
+    this.#rebuild(new Date());
+  }
+
+  /** The sessions in the list, without the archived ones. */
+  get listed(): readonly SessionRecord[] {
+    return this.#known.filter(({ id }) => !this.#away.has(id));
+  }
+
+  /** Every session it knows, archived or not, of every device. */
+  get known(): readonly SessionRecord[] {
+    return this.#known;
+  }
+
+  isArchived(id: string): boolean {
+    return this.#away.has(id);
+  }
+
   get onlyHere(): boolean {
     return this.#onlyHere;
   }
 
   #rebuild(now: Date): void {
-    const records = mergeRows(this.#local, this.#remote, this.#onlyHere);
+    this.#known = mergeRows(this.#local, this.#remote, this.#onlyHere);
+    this.#away = awayRows(this.#local, this.#remote, this.#asked);
+    const searching = this.#words.length > 0;
+    const archive = this.#menuOptions.archive === true;
+    const records = searching
+      ? this.#known.filter(
+          (record) =>
+            !isAgentChild(record) &&
+            (this.#found.has(record.id) || rowMatches(record, this.#remote.of(record.id)?.name, this.#words)),
+        )
+      : this.#known.filter(({ id }) => this.#away.has(id) === archive);
     this.#now = now;
     // **Rows first, then `#records`** — and that order is load-bearing.
     // GTK calls the header func for rows it is removing as well: measured, removing a three-row
@@ -541,12 +688,15 @@ export class SessionList {
     this.#menus.clear();
     this.#rows = [];
     this.#marked = null;
-    const main = records.find((record) => record.id === this.#mainId);
+    // A search has one order, by date: the main session is a result like any other.
+    const main = searching ? undefined : records.find((record) => record.id === this.#mainId);
     const rest = main ? records.filter((record) => record !== main) : records;
     const ordered = groupByDate(rest, now).flatMap((group) => [...group.records]);
     if (main) ordered.unshift(main);
     // Children right under their parent (ADR 0023): the tree the session tools grew.
-    this.#tree = nestTree(ordered);
+    this.#tree = searching
+      ? ordered.map((record) => ({ record, depth: 0, children: 0, parent: null }))
+      : nestTree(ordered);
     this.#below = descendantsOf(this.#tree);
     this.#expanders = new Map();
     this.#built = [];
@@ -562,21 +712,46 @@ export class SessionList {
     this.#list.invalidate_headers();
     // A session that is no longer in the list is no longer open as far as the list is concerned.
     // Re-applied rather than kept: the rows are new widgets, so the old mark died with them.
-    const open = this.#rowOf(this.#openId);
-    this.#openId = open ? this.#openId : null;
-    this.#mark(open);
+    if (!this.#known.some(({ id }) => id === this.#openId)) this.#openId = null;
+    this.#mark(this.#rowOf(this.#openId));
     this.#applyCollapse();
     this.#records.forEach((_record, index) => this.#applyActivity(index));
-    this.#show(this.#records.length === 0 ? 'empty' : 'list');
+    if (this.#archiveRow) {
+      const count = nestTree(this.#known.filter(({ id }) => this.#away.has(id))).filter(
+        ({ depth }) => depth === 0,
+      ).length;
+      this.#archiveRow.count.label = String(count);
+      this.#archiveRow.widget.visible = count > 0 && !searching;
+      // Everything is archived: the way to it must stay on screen.
+      if (count > 0 && !searching) return this.#show('list');
+    }
+    this.#show(this.#records.length > 0 ? 'list' : searching ? 'nothing-found' : 'empty');
   }
 
   /** The rows this list has a widget for now. */
   #wanted(): TreeRow[] {
-    return builtRows(this.#tree, {
+    const rows = builtRows(this.#tree, {
       expanded: (id) => this.#collapse.isExpanded(id),
       kept: (id) => id === this.#openId || this.#activityOf(id) !== null,
       all: (parent) => this.#allShown.has(parent),
     });
+    // The list is what is relevant now and is built whole. The archive and a search can hold years.
+    if (this.#menuOptions.archive !== true && this.#words.length === 0) return rows;
+    let roots = 0;
+    const end = rows.findIndex(({ depth }) => depth === 0 && ++roots > this.#limit);
+    if (end === -1) return rows;
+    const more = this.#tree.filter(({ depth }) => depth === 0).length - this.#limit;
+    // Another id after each step, or the old row would stay with its old count.
+    const stand = { ...rows[end]!.record, id: `${MORE_ROWS}${this.#limit}` };
+    return [...rows.slice(0, end), { record: stand, depth: 0, children: 0, parent: null, more }];
+  }
+
+  /** The row at the end of a long archive or search: more take its place, and the focus the first. */
+  #showMore(index: number): void {
+    this.#limit += PAGE;
+    this.#syncRows();
+    this.#applyCollapse();
+    this.#rows[index]?.grab_focus();
   }
 
   #addRow(node: TreeRow, index: number): void {
@@ -586,6 +761,9 @@ export class SessionList {
       this.#now,
       (content) => this.#wrapRow(record, content),
       this.#remote.of(record.id),
+      this.#words.length > 0
+        ? { archived: this.#away.has(record.id), text: this.#found.get(record.id) }
+        : undefined,
     );
     if (expander) {
       this.#expanders.set(record.id, expander);
@@ -739,6 +917,7 @@ export class SessionList {
     const parts = [
       ...(row === this.#marked ? [openSessionDesc()] : []),
       ...(origin ? [deviceDesc(origin)] : []),
+      ...(record && this.#words.length > 0 && this.#away.has(record.id) ? [_('Archived')] : []),
       ...(record && isAgentChild(record) ? [subagentOf(this.#built[row.get_index()]?.parent)] : []),
       ...(activity === null ? [] : [activityLabel(activity)]),
       ...(hidden > 0 && !this.#collapse.isExpanded(record?.id ?? '')
@@ -760,11 +939,19 @@ export class SessionList {
     this.#show('error');
   }
 
-  /** Mark a session as the open one, without activating it. Returns it, or `undefined`. */
+  /**
+   * Mark a session as the open one, without activating it. Returns it, or `undefined`. One without a row in
+   * this view (archived, or not among the results) is open all the same: its row is marked once it has one.
+   */
   select(id: string): SessionRecord | undefined {
-    if (!this.#tree.some(({ record }) => record.id === id)) return undefined;
+    const known = this.#known.find((record) => record.id === id);
+    if (!known) return undefined;
     // First, so that a subagent of any age gets its row (`#wanted`).
     this.#openId = id;
+    if (!this.#tree.some(({ record }) => record.id === id)) {
+      this.#mark(null);
+      return known;
+    }
     // A jump to a sub-session opens its parents, so the row it lands on is on screen.
     let opened = this.#rowOf(id) === null;
     for (const up of ancestorsOf(this.#tree, id)) opened = this.#collapse.set(up, true) || opened;
@@ -772,10 +959,9 @@ export class SessionList {
       this.#syncRows();
       this.#applyCollapse();
     }
-    const row = this.#rowOf(id);
-    if (!row) return undefined;
-    this.#mark(row);
-    return this.#records[row.get_index()];
+    // Past the end of a long archive there is no row to mark.
+    this.#mark(this.#rowOf(id));
+    return known;
   }
 
   /** Nothing is open: the mark goes, and no row stands for the pane. */
@@ -843,6 +1029,10 @@ export class SessionList {
     const index = row.get_index();
     const record = this.#records[index];
     if (!record) return;
+    if (record.id.startsWith(MORE_ROWS)) {
+      row.set_header(null);
+      return;
+    }
     // A child sits under its parent, whatever day it last moved: no header of its own.
     if ((this.#depths[index] ?? 0) > 0) {
       row.set_header(null);
@@ -927,6 +1117,16 @@ export function showActivity(slot: Gtk.Stack, activity: RowActivity | null): voi
  * title, and a row that needs more than the sidebar's 260 px cuts off the whole list's left edge
  * (`tests/probes/session-row-width.ts`). The parent itself is in the row's description.
  */
+/** The id of the row that brings more of a long archive or search. It is no session. */
+const MORE_ROWS = 'more-rows:';
+
+/** What a search result says beside the session itself. */
+interface ResultNote {
+  readonly archived: boolean;
+  /** The message the words were found in. */
+  readonly text: string | undefined;
+}
+
 const indentOf = (depth: number): number => 12 * Math.min(depth, 2);
 
 function buildRow(
@@ -934,6 +1134,7 @@ function buildRow(
   now: Date,
   wrap: (content: Gtk.Widget) => Gtk.Widget,
   origin?: RemoteOrigin,
+  result?: ResultNote,
 ): {
   row: Gtk.ListBoxRow;
   slot: Gtk.Stack;
@@ -1010,13 +1211,23 @@ function buildRow(
     head.append(expander);
   }
   box.append(head);
-  if (origin) {
-    // The device chip: the one thing that tells a remote row from a local one.
+  if (origin || result?.archived) {
     const line = new Gtk.Box({ spacing: 6 });
-    line.append(deviceChip(origin));
+    if (result?.archived) line.append(archivedChip());
+    // The device chip: the one thing that tells a remote row from a local one.
+    if (origin) line.append(deviceChip(origin));
     line.append(where);
     box.append(line);
   } else box.append(where);
+  if (result?.text !== undefined)
+    box.append(
+      new Gtk.Label({
+        label: result.text,
+        xalign: 0,
+        ellipsize: Pango.EllipsizeMode.END,
+        cssClasses: ['caption'],
+      }),
+    );
 
   // The avatar (#323): a messenger's list is scanned by picture first, title second.
   const look = avatarOfRow(record.id, origin, record.avatarIcon);
@@ -1054,10 +1265,12 @@ function buildRow(
   };
 }
 
-/** The row under a parent's newest subagents that brings the rest. */
+/** The row under a parent's newest subagents, or at the end of a long archive or search, that brings more. */
 function moreRow(node: TreeRow, count: number): ReturnType<typeof buildRow> {
   const label = new Gtk.Label({
-    label: fmt(_n('Show {count} older subagent', 'Show {count} older subagents', count), { count }),
+    label: node.parent
+      ? fmt(_n('Show {count} older subagent', 'Show {count} older subagents', count), { count })
+      : fmt(_n('Show more ({count} left)', 'Show more ({count} left)', count), { count }),
     xalign: 0,
     ellipsize: Pango.EllipsizeMode.END,
     marginTop: 10,
@@ -1070,6 +1283,26 @@ function moreRow(node: TreeRow, count: number): ReturnType<typeof buildRow> {
   const box = new Gtk.Box();
   box.append(label);
   return { row: new Gtk.ListBoxRow({ child: box }), slot: activitySlot(), expander: null, count: () => {} };
+}
+
+/** The slim row above the list that leads into the archive, as messengers have it. */
+function archiveRow(open: () => void): { widget: Gtk.Button; count: Gtk.Label } {
+  const count = new Gtk.Label({ cssClasses: [CSS.dim, 'caption', 'numeric'] });
+  const line = new Gtk.Box({ spacing: 10, marginStart: 4, marginEnd: 4 });
+  // As wide as the avatars below, so that the words stand on the titles' line.
+  line.append(
+    new Gtk.Image({ iconName: 'folder-download-symbolic', widthRequest: 36, cssClasses: [CSS.dim] }),
+  );
+  line.append(new Gtk.Label({ label: _('Archived'), xalign: 0, hexpand: true }));
+  line.append(count);
+  const widget = new Gtk.Button({ child: line, visible: false, cssClasses: ['flat', CSS.archiveRow] });
+  widget.connect('clicked', open);
+  return { widget, count };
+}
+
+/** Marks a search result that is not in the list. */
+function archivedChip(): Gtk.Widget {
+  return new Gtk.Label({ label: _('Archived'), cssClasses: ['caption', CSS.deviceChip] });
 }
 
 /** What a screen reader hears for a subagent's row. */

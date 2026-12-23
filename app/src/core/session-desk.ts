@@ -855,6 +855,28 @@ export class SessionDesk {
     this.#parked.delete(token);
   }
 
+  /** These sessions were deleted (ADR 0055): nobody holds them, waits for them or is told of them any more. */
+  forget(ids: ReadonlySet<string>): void {
+    for (const id of ids) {
+      this.#calls.idle(id);
+      this.#settleWaits(id, 'idle');
+      this.#roots.delete(id);
+      this.#subscribed.delete(id);
+      this.#seen.delete(id);
+      this.#seenRunning.delete(id);
+      this.#startChecks.delete(id);
+      this.#notices.delete(id);
+    }
+    for (const [child, holder] of this.#held) if (ids.has(child) || ids.has(holder)) this.#held.delete(child);
+    for (const [key, lines] of this.#notices) {
+      for (const id of ids) {
+        lines.delete(id);
+        lines.delete(movedKey(id));
+      }
+      if (lines.size === 0) this.#notices.delete(key);
+    }
+  }
+
   /** The holder key of a session id: the main session's id is `MAIN`. */
   #keyOf(id: string): string {
     return id === this.#mainId() ? MAIN : id;

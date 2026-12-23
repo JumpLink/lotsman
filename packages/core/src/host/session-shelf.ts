@@ -75,6 +75,12 @@ export interface ShelfPorts {
 export class SessionShelf {
   readonly #ports: ShelfPorts;
   readonly #going = new Set<string>();
+  #changes = 0;
+
+  /** Counts what this shelf changed: a window that sees another number reads its list again. */
+  get changes(): number {
+    return this.#changes;
+  }
 
   constructor(ports: ShelfPorts) {
     this.#ports = ports;
@@ -85,7 +91,7 @@ export class SessionShelf {
     if (this.#going.has(id)) throw new Error('this session is being deleted');
   }
 
-  async archive(ids: readonly string[]): Promise<ArchiveOutcome> {
+  archive(ids: readonly string[]): ArchiveOutcome {
     const heads = this.#heads();
     const away = archivedIds(heads);
     const done: string[] = [];
@@ -102,9 +108,11 @@ export class SessionShelf {
       }
       this.#ports.store.update(id, (record) => withArchived(record, at));
       done.push(id);
-      // Its agent does nothing and nobody looks at it: give the memory back.
-      for (const one of tree) await this.#ports.service.restIdle(one).catch(() => 0);
+      // Its agent does nothing and nobody looks at it: give the memory back. Not waited for, an agent may
+      // take seconds to end.
+      for (const one of tree) void this.#ports.service.restIdle(one).catch(() => 0);
     }
+    if (done.length > 0) this.#changes++;
     return { done, busy };
   }
 
@@ -125,6 +133,7 @@ export class SessionShelf {
         at = localParentOf(head);
       }
     }
+    if (done.size > 0) this.#changes++;
     return { done: [...done], busy: [] };
   }
 
@@ -163,6 +172,7 @@ export class SessionShelf {
       this.#flush();
       this.#letGo(going);
       const gone = [...going].flatMap((id) => store.remove(id));
+      this.#changes++;
       // Someone may have looked into it meanwhile. What it still has to write finds no record.
       await Promise.all([...going].map((id) => service.end(id)));
       this.#flush();
@@ -223,7 +233,7 @@ export class SessionShelf {
   }
 }
 
-export const SHELF_OPS = ['archive', 'unarchive', 'delete.ask', 'delete'] as const;
+export const SHELF_OPS = ['archive', 'unarchive', 'delete.ask', 'delete', 'shelf.changes'] as const;
 export type ShelfOp = (typeof SHELF_OPS)[number];
 
 export function isShelfOp(value: unknown): value is ShelfOp {
@@ -244,9 +254,10 @@ export async function callShelf(
   principal: Principal,
   op: ShelfOp,
   args: Readonly<Record<string, unknown>>,
-): Promise<ArchiveOutcome | DeleteOutcome | DeleteAnswer[]> {
-  const allowed = mayCall(principal, op === 'archive' || op === 'unarchive' ? 'archive' : 'delete');
+): Promise<ArchiveOutcome | DeleteOutcome | DeleteAnswer[] | number> {
+  const allowed = mayCall(principal, op === 'delete' || op === 'delete.ask' ? 'delete' : 'archive');
   if (!allowed.ok) throw new Error(allowed.why);
+  if (op === 'shelf.changes') return shelf.changes;
   const ids = texts(args['ids']);
   if (ids.length === 0) throw new Error('no session ids');
   switch (op) {

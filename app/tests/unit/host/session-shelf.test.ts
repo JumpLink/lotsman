@@ -11,6 +11,7 @@ import {
   OPENCODE_COMMAND,
   SessionShelf,
   agentCopies,
+  callShelf,
   connectLink,
   listenLink,
   mayCall,
@@ -103,8 +104,8 @@ export default async () => {
         add('mid', 'top');
         add('low', 'mid');
         add('other');
-        expect((await shelf.archive(['low'])).done).toStrictEqual(['low']);
-        expect(await shelf.archive(['top', 'low', 'nobody'])).toStrictEqual({ done: ['top'], busy: [] });
+        expect(shelf.archive(['low']).done).toStrictEqual(['low']);
+        expect(shelf.archive(['top', 'low', 'nobody'])).toStrictEqual({ done: ['top'], busy: [] });
         expect(archived()).toStrictEqual(['low', 'mid', 'top']);
         expect(store.get('top')?.updatedAt).toBe(AT);
         expect(order).toStrictEqual(['rest low', 'rest top', 'rest mid', 'rest low']);
@@ -113,11 +114,23 @@ export default async () => {
       });
     });
 
+    await it('counts what changed, so that a window knows when to look again', async () => {
+      await withShelf(async ({ shelf, add }) => {
+        add('a');
+        shelf.archive(['nobody']);
+        expect(await callShelf(shelf, { kind: 'person' }, 'shelf.changes', {})).toBe(0);
+        shelf.archive(['a']);
+        shelf.unarchive(['a']);
+        await shelf.delete(['a'], false);
+        expect(shelf.changes).toBe(3);
+      });
+    });
+
     await it('brings back what a session hangs under, or it would stay hidden', async () => {
       await withShelf(async ({ shelf, add, archived }) => {
         add('top');
         add('low', 'top');
-        await shelf.archive(['top']);
+        shelf.archive(['top']);
         expect(shelf.unarchive(['low']).done).toStrictEqual(['top']);
         expect(archived()).toStrictEqual([]);
       });
@@ -129,7 +142,7 @@ export default async () => {
           add('top');
           add('low', 'top');
           add('free');
-          expect(await shelf.archive(['top', 'free'])).toStrictEqual({ done: ['free'], busy: ['top'] });
+          expect(shelf.archive(['top', 'free'])).toStrictEqual({ done: ['free'], busy: ['top'] });
           expect(archived()).toStrictEqual(['free']);
         },
         { asks: (id) => id === 'low' },
@@ -159,7 +172,7 @@ export default async () => {
         add('kept', 'top');
         add('under', 'kept');
         add('named', 'top');
-        await shelf.archive(['top']);
+        shelf.archive(['top']);
         expect((await shelf.delete(['top', 'named'], false)).done.length).toBe(2);
         expect(store.get('kept')?.parent).toBe(undefined);
         expect(store.get('under')?.parent).toBe('kept');
@@ -212,7 +225,7 @@ export default async () => {
         agents: { deletes: async () => null, remove: async () => new Map() },
         forget: () => [],
       });
-      expect(await shelf.archive([ROOT])).toStrictEqual({ done: [], busy: [ROOT] });
+      expect(shelf.archive([ROOT])).toStrictEqual({ done: [], busy: [ROOT] });
       expect((await shelf.delete([ROOT], false)).busy).toStrictEqual([ROOT]);
       expect(h.store.get(ROOT) !== undefined).toBe(true);
 

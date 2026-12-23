@@ -5,7 +5,12 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import { endAgentConfirmation } from '../../../src/core/end-agent.ts';
-import { remoteRowActionsOf, rowActionsOf, swipeSidesOf } from '../../../src/frontends/gui/row-actions.ts';
+import {
+  archivedRowActionsOf,
+  remoteRowActionsOf,
+  rowActionsOf,
+  swipeSidesOf,
+} from '../../../src/frontends/gui/row-actions.ts';
 
 const all = { rename: true, reset: false, subSession: false, moveTo: false, handOver: true, subscribe: true };
 
@@ -69,6 +74,27 @@ export default async function run(): Promise<void> {
       );
       const sides = swipeSidesOf(['copy-id']);
       expect(`${sides.start} ${sides.end}`).toBe('null null');
+    });
+
+    await it('offers to archive and delete last, by a swipe to archive only (ADR 0055)', async () => {
+      const withShelf = { ...all, endAgent: true, shelf: true };
+      const actions = rowActionsOf(withShelf, true, null);
+      expect(actions.join()).toBe('rename,hand-over,subscribe,end-agent,archive,delete');
+      const sides = swipeSidesOf(actions);
+      expect(`${sides.start} ${sides.end}`).toBe('hand-over archive');
+      expect(swipeSidesOf(['delete']).end).toBe(null);
+    });
+
+    await it('does not put the main session away', async () => {
+      const actions = rowActionsOf({ ...all, shelf: true }, true, 'main');
+      expect(actions.join()).toBe('rename,delete');
+      expect(swipeSidesOf(actions).end).toBe('rename');
+    });
+
+    await it('offers a row in the archive its way back', async () => {
+      const actions = archivedRowActionsOf({ rename: true, copyId: true, shelf: true });
+      expect(actions.join()).toBe('rename,copy-id,unarchive,delete');
+      expect(swipeSidesOf(actions).end).toBe('unarchive');
     });
 
     await it('names what ending an agent stops, three at most', async () => {
@@ -142,6 +168,17 @@ export default async function run(): Promise<void> {
       expect(remoteRowActionsOf(true, { online: false, moved: false }).length).toBe(0);
       expect(remoteRowActionsOf(true, { online: true, moved: true }).length).toBe(0);
       expect(remoteRowActionsOf(false, { online: true, moved: false }).length).toBe(0);
+    });
+
+    await it('archives and deletes on another device only while it is reachable and lets this one', async () => {
+      const row = { online: true, moved: false, copyId: true, shelf: true };
+      expect(remoteRowActionsOf(true, row).join()).toBe('take-over,take-over-quick,copy-id,archive,delete');
+      expect(remoteRowActionsOf(true, { ...row, archived: true }).join()).toBe('copy-id,unarchive,delete');
+      expect(remoteRowActionsOf(true, { ...row, moved: true }).join()).toBe('copy-id,archive,delete');
+      expect(remoteRowActionsOf(true, { ...row, online: false }).join()).toBe('copy-id');
+      expect(remoteRowActionsOf(true, { ...row, shelf: false }).join()).toBe(
+        'take-over,take-over-quick,copy-id',
+      );
     });
 
     await it("offers a remote row's restart only while its agent runs and this device may drive it", async () => {

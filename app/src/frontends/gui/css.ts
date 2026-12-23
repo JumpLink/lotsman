@@ -74,6 +74,13 @@ export const APP_CSS = `
   border-radius: 999px;
   background-color: alpha(currentColor, 0.08);
 }
+/* The way into the archive, above the rows: on their line, without a button's weight. */
+.lotsman-archive-row {
+  margin: 6px 6px 0 6px;
+  padding: 8px;
+  min-height: 28px;
+  font-weight: normal;
+}
 /* A card about interrupted sessions (ADR 0045); libadwaita's card has no padding of its own. */
 .lotsman-continue {
   padding: 12px;
@@ -93,6 +100,7 @@ export const CSS = {
   openRow: 'lotsman-open-row',
   continueCard: 'lotsman-continue',
   deviceChip: 'lotsman-device-chip',
+  archiveRow: 'lotsman-archive-row',
   calm: WIDGET_CSS_CLASSES.calm,
   dim: DIM,
 } as const;

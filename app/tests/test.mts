@@ -101,6 +101,9 @@ import transcriptWindow from './unit/core/transcript-window.test.ts';
 import sessionGroups from './unit/core/session-groups.test.ts';
 import treeCollapse from './unit/core/tree-collapse.test.ts';
 import remoteRows from './unit/core/remote-rows.test.ts';
+import sessionArchive from './unit/core/session-archive.test.ts';
+import shelfActions from './unit/core/shelf-actions.test.ts';
+import transcriptSearch from './unit/core/transcript-search.test.ts';
 import restartAgent from './unit/core/restart-agent.test.ts';
 import deviceChoice from './unit/core/device-choice.test.ts';
 import transcriptItems from './unit/core/transcript-items.test.ts';
@@ -325,6 +328,9 @@ run({
   sessionGroups,
   treeCollapse,
   remoteRows,
+  sessionArchive,
+  shelfActions,
+  transcriptSearch,
   restartAgent,
   deviceChoice,
   transcriptItems,

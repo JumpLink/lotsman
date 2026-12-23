@@ -34,54 +34,94 @@ template $LotsmanMainWindow: Adw.ApplicationWindow {
       collapsed: false;
 
       sidebar: Adw.NavigationPage sidebarPage {
-        // **`Adw.ToolbarView` with the header bar as its `[top]` bar — never a bare
-        // `Adw.HeaderBar` in a plain `Gtk.Box`.** That is the documented shape since libadwaita
-        // 1.4 and it is what `@gjsify/adwaita-app`'s own `createNavShell` builds. It also decides how
-        // the pane's edge looks: a bare header bar does not merge with the pane beside it, and
-        // `Adw.NavigationSplitView` then draws its separator straight through the header row — a
-        // vertical rule across the top of the window that no GNOME app has. The pixels are in
-        // `scripts/probes/headerbar-ab.mjs` and in the `window.ts` header.
-        child: Adw.ToolbarView {
-          vexpand: true;
-          [top]
-          Adw.HeaderBar {
-            // No `show-title: false` and no `show-*TitleButtons: false` here. The former is what
-            // keeps the page's own title out of this bar; the latter hid the close button on the
-            // collapsed window, where this bar is the only one on screen, and left alone libadwaita
-            // puts the window buttons on whichever bar sits at the window's edge, in both shapes.
-            //
-            // `Adw.WindowTitle`, not a `Gtk.Label` with `title-1`: that name class is for a *window*
-            // title, and at that size a sidebar label reads as shouting. The empty subtitle is the
-            // measured shape, not an oversight — see `window.ts`.
-            title-widget: Adw.WindowTitle sidebarTitle {
-              subtitle: "";
-            };
+        // The list, and over it the archive: a page of its own with its own way back, on a narrow window
+        // as on a wide one.
+        child: Adw.NavigationView sidebarNav {
+          Adw.NavigationPage listPage {
+            tag: "list";
+            // **`Adw.ToolbarView` with the header bar as its `[top]` bar — never a bare
+            // `Adw.HeaderBar` in a plain `Gtk.Box`.** That is the documented shape since libadwaita
+            // 1.4 and it is what `@gjsify/adwaita-app`'s own `createNavShell` builds. It also decides how
+            // the pane's edge looks: a bare header bar does not merge with the pane beside it, and
+            // `Adw.NavigationSplitView` then draws its separator straight through the header row — a
+            // vertical rule across the top of the window that no GNOME app has. The pixels are in
+            // `scripts/probes/headerbar-ab.mjs` and in the `window.ts` header.
+            child: Adw.ToolbarView {
+              vexpand: true;
+              [top]
+              Adw.HeaderBar {
+                // No `show-title: false` and no `show-*TitleButtons: false` here. The former is what
+                // keeps the page's own title out of this bar; the latter hid the close button on the
+                // collapsed window, where this bar is the only one on screen, and left alone libadwaita
+                // puts the window buttons on whichever bar sits at the window's edge, in both shapes.
+                //
+                // `Adw.WindowTitle`, not a `Gtk.Label` with `title-1`: that name class is for a *window*
+                // title, and at that size a sidebar label reads as shouting. The empty subtitle is the
+                // measured shape, not an oversight — see `window.ts`.
+                title-widget: Adw.WindowTitle sidebarTitle {
+                  subtitle: "";
+                };
 
-            // **New chat lives in the sidebar's bar, where the list it adds to is.** `win.new-chat` is the
-            // one entry point: this button, `<Ctrl>n` and `LOTSMAN_APP_NEW_CHAT` all activate the action that
-            // `MainWindow` installs, so a screenshot of the hook is a screenshot of the button's own path.
-            [start]
-            Gtk.Button {
-              icon-name: "list-add-symbolic";
-              action-name: "win.new-chat";
-              tooltip-text: _("New chat");
+                // **New chat lives in the sidebar's bar, where the list it adds to is.** `win.new-chat` is the
+                // one entry point: this button, `<Ctrl>n` and `LOTSMAN_APP_NEW_CHAT` all activate the action that
+                // `MainWindow` installs, so a screenshot of the hook is a screenshot of the button's own path.
+                [start]
+                Gtk.Button {
+                  icon-name: "list-add-symbolic";
+                  action-name: "win.new-chat";
+                  tooltip-text: _("New chat");
 
-              accessibility {
-                label: _("New chat");
+                  accessibility {
+                    label: _("New chat");
+                  }
+                }
+
+                // The app's menu sits in the sidebar's bar, as libadwaita's split-view pattern has it; the open
+                // session's own entries are the three dots on the content bar. `primary` binds F10 here.
+                [end]
+                Gtk.MenuButton {
+                  icon-name: "open-menu-symbolic";
+                  menu-model: primary_menu;
+                  primary: true;
+                  tooltip-text: _("Main menu");
+                }
+
+                // Packed after the menu, so it stands before it.
+                [end]
+                Gtk.ToggleButton searchButton {
+                  icon-name: "system-search-symbolic";
+                  tooltip-text: _("Search sessions");
+                  active: bind searchBar.search-mode-enabled bidirectional;
+
+                  accessibility {
+                    label: _("Search sessions");
+                  }
+                }
               }
-            }
 
-            // The app's menu sits in the sidebar's bar, as libadwaita's split-view pattern has it; the open
-            // session's own entries are the three dots on the content bar. `primary` binds F10 here.
-            [end]
-            Gtk.MenuButton {
-              icon-name: "open-menu-symbolic";
-              menu-model: primary_menu;
-              primary: true;
-              tooltip-text: _("Main menu");
-            }
+              // Titles, folders and what was written, in the list and in the archive (ADR 0055).
+              [top]
+              Gtk.SearchBar searchBar {
+                Gtk.SearchEntry searchEntry {
+                  placeholder-text: _("Search sessions");
+                  hexpand: true;
+                }
+              }
+              content: Adw.Bin sidebarHost {};
+            };
           }
-          content: Adw.Bin sidebarHost {};
+
+          Adw.NavigationPage archivePage {
+            tag: "archive";
+            title: _("Archived");
+
+            child: Adw.ToolbarView {
+              [top]
+              Adw.HeaderBar {}
+
+              content: Adw.Bin archiveHost {};
+            };
+          }
         };
       };
 
@@ -142,6 +182,14 @@ template $LotsmanMainWindow: Adw.ApplicationWindow {
           // the composer has to survive every switch between the conversation's states — see
           // `chat.blp`. What that costs this file is the `bottom-bar-style: flat` that used to be on
           // this view; it moved with the bar it was about.
+          // The open session is archived (ADR 0055). Not a lock: a message brings it back too.
+          [top]
+          Adw.Banner archivedBanner {
+            title: _("This session is archived. A message brings it back.");
+            button-label: _("Unarchive");
+            revealed: false;
+            use-markup: false;
+          }
           content: Adw.Bin chatHost {};
         };
       };
@@ -298,6 +346,20 @@ menu primary_menu {
       action: "win.main-session";
     }
 
+    // `win.archived` (ADR 0055): the archive, also when it is empty and has no row above the list.
+    item {
+      label: _("Archived Sessions");
+      action: "win.archived";
+    }
+
+    // `win.tidy-up`: archive in one go what nobody touched for a while.
+    item {
+      label: _("Tidy Up…");
+      action: "win.tidy-up";
+    }
+  }
+
+  section {
     // `win.received-files` (ADR 0036 §3): what paired devices sent here. Absent without a device node.
     item {
       label: _("Received Files");
@@ -363,6 +425,27 @@ menu session_menu {
     item {
       label: _("Continue on this device without hand-over");
       action: "win.take-over-quick";
+    }
+  }
+
+  // ADR 0055: only what applies to the session on screen.
+  section {
+    item {
+      label: _("Archive");
+      action: "win.archive";
+      hidden-when: "action-disabled";
+    }
+
+    item {
+      label: _("Unarchive");
+      action: "win.unarchive";
+      hidden-when: "action-disabled";
+    }
+
+    item {
+      label: _("Delete…");
+      action: "win.delete";
+      hidden-when: "action-disabled";
     }
   }
 }

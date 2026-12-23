@@ -1,0 +1,203 @@
+/**
+ * Archive, bring back, delete, as the window does them (ADR 0055): ask every device that holds one of the
+ * sessions, show at once what was asked for, and say what came of it. The window supplies the calls, the
+ * toasts and the dialog, so the order is tested without a display.
+ */
+
+import {
+  parseArchived,
+  parseDeleteAnswers,
+  parseDeleted,
+  type DeleteAnswer,
+  type DeleteOutcome,
+  type ShelfOp,
+} from '@lotsman/core';
+import { labelOf, type SessionRecord } from '@lotsman/session';
+
+import { _ } from '../i18n.ts';
+import type { RemoteRows } from './remote-rows.ts';
+import { shelfTargets, startedBy, type ShelfTarget } from './session-archive.ts';
+import {
+  agentCopyText,
+  archivedText,
+  deleteLeftovers,
+  deleteQuestion,
+  unarchivedText,
+  type DeleteQuestion,
+} from './shelf-words.ts';
+
+export interface ShelfActionPorts {
+  /** This device's records, and the rows of the others. */
+  readonly local: () => readonly SessionRecord[];
+  readonly remote: () => RemoteRows;
+  /** Every row there is, of every device. */
+  readonly rows: () => readonly SessionRecord[];
+  /** Whether a row works or waits, as far as the window knows; its host looks again. */
+  readonly works: (key: string) => boolean;
+  /** One call to the host that holds the sessions; `device` is `null` for this one. */
+  readonly call: (
+    device: string | null,
+    op: ShelfOp,
+    args: Readonly<Record<string, unknown>>,
+  ) => Promise<unknown>;
+  /** What was asked for and not answered yet, by row, for the list. */
+  readonly setAsked: (asked: ReadonlyMap<string, boolean>) => void;
+  /** Read again what this device and the asked ones have now. */
+  readonly refresh: (devices: readonly string[]) => Promise<void>;
+  /** These rows left the list: nothing of them stays on screen. */
+  readonly left: (keys: readonly string[]) => void;
+  /** A short line, with an undo when there is one. */
+  readonly say: (text: string, undo?: () => void) => void;
+  readonly askDelete: (
+    question: DeleteQuestion,
+    copies: (all: boolean) => Promise<string>,
+    onDelete: (all: boolean) => void,
+  ) => void;
+  /** Something of a deleted session stayed. */
+  readonly tellLeftovers: (text: string) => void;
+}
+
+const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+interface Shelved {
+  readonly done: ShelfTarget[];
+  readonly busy: number;
+  readonly failed: string[];
+}
+
+export class ShelfActions {
+  readonly #ports: ShelfActionPorts;
+  readonly #asked = new Map<string, boolean>();
+
+  constructor(ports: ShelfActionPorts) {
+    this.#ports = ports;
+  }
+
+  async archive(keys: readonly string[]): Promise<void> {
+    const ports = this.#ports;
+    const free = keys.filter((key) => !ports.works(key));
+    const { calls, unreachable } = shelfTargets(free, ports.local(), ports.remote(), 'devices');
+    const { done, busy, failed } = await this.#shelve(free, calls, 'archive', true);
+    const sessionOf = (key: string): string => ports.remote().of(key)?.sessionId ?? key;
+    const went = free.filter((key) => done.some(({ ids }) => ids.includes(sessionOf(key))));
+    ports.left(went);
+    const text = archivedText(went.length, keys.length - free.length + busy);
+    if (text !== null) ports.say(text, done.length > 0 ? () => void this.#undo(went, done) : undefined);
+    if (went.length === 0 && failed.length === 0 && unreachable.length > 0)
+      failed.push(unreachable.join(', '));
+    for (const why of new Set(failed)) ports.say(`${_('Not archived')}: ${why}`);
+  }
+
+  async unarchive(keys: readonly string[]): Promise<void> {
+    const { calls } = shelfTargets(keys, this.#ports.local(), this.#ports.remote(), 'devices');
+    const { done, failed } = await this.#shelve(keys, calls, 'unarchive', false);
+    if (done.length > 0) this.#ports.say(unarchivedText(keys.length));
+    for (const why of new Set(failed)) this.#ports.say(`${_('Still archived')}: ${why}`);
+  }
+
+  /** Exactly what the archive changed goes back: what was archived before stays there. */
+  async #undo(keys: readonly string[], calls: readonly ShelfTarget[]): Promise<void> {
+    const { failed } = await this.#shelve(keys, calls, 'unarchive', false);
+    for (const why of new Set(failed)) this.#ports.say(`${_('Still archived')}: ${why}`);
+  }
+
+  async #shelve(
+    keys: readonly string[],
+    calls: readonly ShelfTarget[],
+    op: 'archive' | 'unarchive',
+    away: boolean,
+  ): Promise<Shelved> {
+    const ports = this.#ports;
+    for (const key of keys) this.#asked.set(key, away);
+    ports.setAsked(this.#asked);
+    const done: ShelfTarget[] = [];
+    const failed: string[] = [];
+    let busy = 0;
+    await Promise.all(
+      calls.map(async (target) => {
+        try {
+          const outcome = parseArchived(await ports.call(target.device, op, { ids: target.ids }));
+          if (outcome.done.length > 0) done.push({ ...target, ids: outcome.done });
+          busy += outcome.busy.length;
+        } catch (error) {
+          failed.push(target.device === null ? reason(error) : `${target.name}: ${reason(error)}`);
+        }
+      }),
+    );
+    try {
+      await ports.refresh(calls.flatMap(({ device }) => (device === null ? [] : [device])));
+    } finally {
+      for (const key of keys) this.#asked.delete(key);
+      ports.setAsked(this.#asked);
+    }
+    return { done, busy, failed };
+  }
+
+  /** Ask, then delete `key`, and with it what it started when the person ticked that. */
+  delete(key: string): void {
+    const ports = this.#ports;
+    const record = ports.rows().find(({ id }) => id === key);
+    if (!record) return;
+    const below = startedBy(key, ports.rows());
+    const targets = (all: boolean) =>
+      shelfTargets([key], ports.local(), ports.remote(), all ? 'all' : 'none');
+    const works = ports.works(key);
+    ports.askDelete(
+      deleteQuestion({
+        label: labelOf(record),
+        below: below.length,
+        works,
+        unreachable: targets(false).unreachable,
+      }),
+      async (all) => {
+        const belowWorks = all && below.some((id) => ports.works(id));
+        const answers = (await Promise.all(targets(all).calls.map((target) => this.#answers(target)))).flat();
+        return [
+          agentCopyText(answers),
+          ...(belowWorks ? [_('A session it started works right now, and is stopped.')] : []),
+        ]
+          .filter((part) => part !== '')
+          .join(' ');
+      },
+      (all) =>
+        void this.#delete(key, targets(all).calls, works || (all && below.some((id) => ports.works(id)))),
+    );
+  }
+
+  async #answers({ device, ids }: ShelfTarget): Promise<DeleteAnswer[]> {
+    try {
+      return parseDeleteAnswers(await this.#ports.call(device, 'delete.ask', { ids }));
+    } catch {
+      // The delete itself says why.
+      return [];
+    }
+  }
+
+  async #delete(key: string, calls: readonly ShelfTarget[], stop: boolean): Promise<void> {
+    const ports = this.#ports;
+    const kept: DeleteOutcome['kept'][number][] = [];
+    const left: string[] = [];
+    const failed: { device: string; why: string }[] = [];
+    let done = 0;
+    // First: its agent ends now, and a page that shows that would look like a failure.
+    ports.left([key]);
+    await Promise.all(
+      calls.map(async ({ device, name, ids }) => {
+        try {
+          const outcome = parseDeleted(await ports.call(device, 'delete', { ids, stop }));
+          done += outcome.done.length;
+          kept.push(...outcome.kept);
+          left.push(...outcome.left);
+          if (outcome.busy.length > 0)
+            failed.push({ device: name, why: _('It has started to work. Try again.') });
+        } catch (error) {
+          failed.push({ device: name, why: reason(error) });
+        }
+      }),
+    );
+    await ports.refresh(calls.flatMap(({ device }) => (device === null ? [] : [device])));
+    const rest = deleteLeftovers({ kept, left }, failed);
+    if (rest !== null) ports.tellLeftovers(rest);
+    else ports.say(done === 1 || done === 0 ? _('Session deleted') : _('Sessions deleted'));
+  }
+}

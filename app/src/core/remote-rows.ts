@@ -27,6 +27,9 @@ export interface RemoteRowSession {
   readonly activity?: 'running' | 'waiting';
   /** Its agent runs, and its device lets this one restart it (#433). */
   readonly mayRestart?: true;
+  /** Put away on its device (ADR 0055), and whether that device lets this one change it. */
+  readonly archived?: true;
+  readonly mayArchive?: true;
   /** The avatar's symbol the naming agent picked, as the serving device sent it. */
   readonly icon?: string;
   /** Where the session went, when another device took it over (`here`: the device that reads). */
@@ -48,6 +51,8 @@ export interface RemoteOrigin {
   readonly sessionId: string;
   readonly activity?: 'running' | 'waiting';
   readonly mayRestart?: true;
+  readonly archived?: true;
+  readonly mayArchive?: true;
 }
 
 const PREFIX = 'remote:';
@@ -119,6 +124,8 @@ export class RemoteRows {
           sessionId: session.id,
           ...(session.activity ? { activity: session.activity } : {}),
           ...(session.mayRestart ? { mayRestart: true as const } : {}),
+          ...(session.archived ? { archived: true as const } : {}),
+          ...(session.mayArchive ? { mayArchive: true as const } : {}),
         });
       }
     }
@@ -138,20 +145,24 @@ export class RemoteRows {
   }
 }
 
+/** `local` with the parents another device runs named by their rows. */
+export function underRemote(local: readonly SessionRecord[]): SessionRecord[] {
+  return local.map((record) =>
+    record.parent !== undefined && record.parentDevice !== undefined
+      ? { ...record, parent: remoteKey(record.parentDevice, record.parent) }
+      : record,
+  );
+}
+
 /** Local and remote rows together; with `onlyHere` the remote ones are left out. */
 export function mergeRows(
   local: readonly SessionRecord[],
   remote: RemoteRows,
   onlyHere: boolean,
 ): SessionRecord[] {
+  if (onlyHere) return [...local];
   // A local child of another device's session nests under that session's row.
-  const own = local.map((record) =>
-    record.parent !== undefined && record.parentDevice !== undefined && !onlyHere
-      ? { ...record, parent: remoteKey(record.parentDevice, record.parent) }
-      : record,
-  );
-  if (onlyHere) return own;
-  const rows = [...own, ...remote.records];
+  const rows = [...underRemote(local), ...remote.records];
   // A session that moved (ADR 0040) is listed by both devices. The copy without the mark is the live one;
   // the moved copy is hidden behind it, and stays when the live one is not listed, so nothing vanishes.
   const idOf = (row: SessionRecord): string => remote.of(row.id)?.sessionId ?? row.id;

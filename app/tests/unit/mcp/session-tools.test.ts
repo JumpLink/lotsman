@@ -1722,6 +1722,17 @@ export default async () => {
       expect(sent.ok).toBe(true);
     });
 
+    await it('a deleted session is held by nobody and told of nowhere', async () => {
+      const r = rig({ mainId: () => 'ses_main_1' });
+      await r.call('session_start', START);
+      await r.host.settle('ses_beta_1');
+      expect(r.desk.noticeHolders()).toStrictEqual(['ses_main_1']);
+      r.desk.forget(new Set(['ses_beta_1']));
+      expect(r.desk.noticeHolders()).toStrictEqual([]);
+      expect(r.desk.holds('ses_beta_1')).toBe(false);
+      expect(JSON.stringify(r.desk.state)).not.toContain('ses_beta_1');
+    });
+
     await it('the main session starts over and still holds its children: their notice reaches the new one', async () => {
       let main: string | null = 'ses_main_1';
       const r = rig({ mainId: () => main });
