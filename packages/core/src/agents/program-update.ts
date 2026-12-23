@@ -222,15 +222,17 @@ export function unattendedPlan(state: ProgramState, to: string, now = 0): Update
   return command === null || back === null ? null : { from, to, command, back };
 }
 
-/** The way back to `version` for an update that was cut off, whatever is installed now. */
+/**
+ * The way back to `version` for an update that was cut off, whatever is installed now. Nobody watches it
+ * either, so it has the same limits; `null` where the button has to do it.
+ */
 export function wayBack(
   state: ProgramState,
   version: string,
   cutOff: string,
   now: number,
 ): UpdatePlan | null {
-  const commands = commandsOf(factsOf(state));
-  const back = (state.ownAgeRule ? null : commands.alone(version, now)) ?? commands.back(version);
+  const back = state.ownAgeRule ? null : commandsOf(factsOf(state)).alone(version, now);
   return back === null ? null : { from: version, to: cutOff, command: back, back };
 }
 

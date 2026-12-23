@@ -32,6 +32,7 @@ import {
   unattendedPlan,
   untoldUpdates,
   UPDATE_INTERVAL_MS,
+  wayBack,
   type AgentUpdateMode,
   type CommandRunner,
   type KnownProgram,
@@ -187,9 +188,13 @@ export default async () => {
         writeFileSync(join(dir, 'etc/npmrc'), 'before=2026-01-01\n');
         expect([hasOwnAgeRule(null, env), hasOwnAgeRule(dir, env)]).toStrictEqual([false, true]);
         expect(hasOwnAgeRule(null, { ...env, 'NPM_CONFIG_MIN-RELEASE-AGE': '7' })).toBe(true);
+        const globalconfig = join(dir, 'etc/npmrc');
+        expect(hasOwnAgeRule(null, { ...env, NPM_CONFIG_GLOBALCONFIG: globalconfig })).toBe(true);
+        expect(hasOwnAgeRule(null, { NPM_CONFIG_USERCONFIG: globalconfig })).toBe(true);
       });
       const state = program('pi', { ownAgeRule: true });
       expect(duePlan(state, null, NOW)).toBeNull();
+      expect(wayBack(state, '1.0.0', '1.1.0', NOW)).toBeNull();
       const plan = { from: '1.0.0', to: '1.1.0', command: { argv: ['x'], display: 'x' }, back: null };
       expect(onlyByButton({ ...state, plan })).toBe(
         'Only with the button: your npm settings have an age rule of their own',

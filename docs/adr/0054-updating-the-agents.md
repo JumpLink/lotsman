@@ -97,7 +97,7 @@ outcome, two versions.
 16. **A version is tried once**, however it ended and whoever tried it (`tried.json`, written before the
     installer starts). Only a later release is a new try. That also keeps a version away that the person
     went back from. If Lotsman ended in the middle of an update, the next look checks what is there, and
-    takes it back if it does not work.
+    takes it back if it does not work and point 10 allows it; otherwise it says so.
 17. **One quiet line** says what was updated, with versions, on a banner in the window until it is read.
     When something went wrong, `lotsman listen` also sends it as a notification. Each is told once.
 

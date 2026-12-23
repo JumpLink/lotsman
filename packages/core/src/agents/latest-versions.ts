@@ -105,12 +105,15 @@ function userNpmrc(env: NodeJS.ProcessEnv): NpmrcConfig | undefined {
  * the environment, the user config or the global one of `prefix`. Only that is looked for.
  */
 export function hasOwnAgeRule(prefix: string | null, env: NodeJS.ProcessEnv = process.env): boolean {
-  const names = Object.keys(env).map((name) => name.toLowerCase().replaceAll('-', '_'));
-  if (names.some((name) => /^npm_config_(before|min_release_age)$/.test(name))) return true;
+  // npm takes its variables in any case, and `-` for `_`.
+  const set = new Map(
+    Object.entries(env).map(([name, value]) => [name.toLowerCase().replaceAll('-', '_'), value]),
+  );
+  if (set.has('npm_config_before') || set.has('npm_config_min_release_age')) return true;
   const files = [
-    env['npm_config_userconfig'] || join(homedir(), '.npmrc'),
-    ...(prefix === null ? [] : [join(prefix, 'etc', 'npmrc')]),
-  ];
+    set.get('npm_config_userconfig') || join(homedir(), '.npmrc'),
+    set.get('npm_config_globalconfig') || (prefix === null ? null : join(prefix, 'etc', 'npmrc')),
+  ].filter((file) => file !== null);
   return files.some((file) => /^[ \t]*(before|min-release-age)[ \t]*=/m.test(readText(file) ?? ''));
 }
 
