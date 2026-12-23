@@ -332,7 +332,11 @@ export default async () => {
           );
           return { mode: 'allowed', message: 'ok', question: null, run: null };
         },
-        sessions: { records: () => records, running: (id) => id === 'ses_b' },
+        sessions: {
+          records: () => records,
+          running: (id) => id === 'ses_b',
+          agentRuns: (id) => id === 'ses_b' || id === 'ses_c',
+        },
         port: 0,
         host: '127.0.0.1',
         beacon: false,
@@ -373,6 +377,11 @@ export default async () => {
           ['ses_c', 'project-x', null],
           ['ses_d', 'project-x', null],
         ]);
+        // Whose agent it may restart needs `start`, read again on every list (#433).
+        const restartable = (list: typeof sessions) => list.filter((s) => s.mayRestart).map((s) => s.id);
+        expect(restartable(sessions)).toStrictEqual([]);
+        allowRights(a.list, phone.id, ['start']);
+        expect(restartable(await nodeB.listSessions(desktop.id))).toStrictEqual(['ses_b', 'ses_c']);
         // The naming agent's symbol travels (ADR 0039); one off the list does not.
         expect(sessions.map((s) => s.icon ?? null)).toStrictEqual([null, 'starred-symbolic', null, null]);
         expect(sessions.slice(2).map((s) => [s.parent, s.parentDevice])).toStrictEqual([

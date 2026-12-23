@@ -26,6 +26,9 @@ import { HostedSession, type HostedView } from './hosted-session.ts';
 /** What a session tool, a device or a window reads of a live session. */
 export type LiveStatus = 'idle' | 'running' | 'waiting' | 'failed';
 
+/** What became of `SessionService.restart`. `failed`: the old agent ended and the new one did not start. */
+export type RestartOutcome = 'restarted' | 'busy' | 'none' | 'failed';
+
 export interface SessionServiceOptions {
   /** Build the controller. Default: `new AgentSession(options)`; a test passes a fixture-backed one. */
   readonly build?: (options: AgentSessionOptions) => AgentSession | ChatBackend;
@@ -222,6 +225,12 @@ export class SessionService {
     return hosted ? statusOf(hosted) : null;
   }
 
+  /** Whether an agent of its own runs for session `id`, working or not. */
+  runsAgent(id: string): boolean {
+    const hosted = this.find(id);
+    return hosted !== undefined && runsAgent(hosted);
+  }
+
   /** End the session `id` (cancel, grace, close) and forget it. `false` when nothing here held it. */
   async end(id: string, graceMs?: number): Promise<boolean> {
     for (const [slot, hosted] of this.#slots) {
@@ -262,6 +271,20 @@ export class SessionService {
     return ended.filter(Boolean).length;
   }
 
+  /**
+   * Start the agent of session `id` again and load the session, for *Restart Agent* in a row's menu (#433).
+   * The session and its viewers stay. `none`: no agent of its own runs. `busy`: work would be lost and
+   * `stop` was not given, or the chat is being reset.
+   */
+  async restart(id: string, stop = false): Promise<RestartOutcome> {
+    const hosted = this.find(id);
+    if (!hosted || !runsAgent(hosted)) return 'none';
+    const { controller } = hosted;
+    if (!stop && (busy(hosted) || controller.permissionWaiting)) return 'busy';
+    if (!(await controller.restartAgent({ reattach: true, stop }))) return 'busy';
+    return controller.agentRunning ? 'restarted' : 'failed';
+  }
+
   /** Which session each running agent belongs to, and whether it could be ended now (ADR 0053). */
   agentSessions(): SessionOfGroup[] {
     return [...this.#slots.values()].flatMap((hosted) => {
@@ -283,6 +306,11 @@ export class SessionService {
     this.#slots.clear();
     await Promise.all(all.map((hosted) => hosted.end(graceMs)));
   }
+}
+
+/** Whether an agent process of its own runs. A subagent is its parent's work and has none. */
+export function runsAgent(hosted: HostedSession): boolean {
+  return !(hosted.controller instanceof ChildChat) && hosted.controller.agentRunning;
 }
 
 /** Its agent runs and does nothing, so ending it loses no work. */
