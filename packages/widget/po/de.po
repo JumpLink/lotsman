@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 07:33+0100\n"
+"POT-Creation-Date: 2026-12-23 08:56+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -171,7 +171,43 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:3245
+#: packages/core/src/agent-session.ts:1302
+msgid "The chat is already being reset."
+msgstr "Der Chat wird gerade schon zurückgesetzt."
+
+#: packages/core/src/agent-session.ts:1319
+msgid "The message is still being sent. Try again in a moment."
+msgstr "Die Nachricht wird noch gesendet. Versuch es gleich noch einmal."
+
+#: packages/core/src/agent-session.ts:1324
+msgid "The agent cannot go back to this message."
+msgstr "Der Agent kann nicht zu dieser Nachricht zurück."
+
+#: packages/core/src/agent-session.ts:1339
+msgid ""
+"The agent went back, but the stored transcript could not be shortened: "
+"{reason}"
+msgstr ""
+"Der Agent ist zurückgegangen, aber der gespeicherte Verlauf ließ sich nicht "
+"kürzen: {reason}"
+
+#: packages/core/src/agent-session.ts:1402
+msgid ""
+"The agent cannot go back while it is working. Stop the work or wait for it, "
+"then try again."
+msgstr ""
+"Der Agent kann nicht zurück, solange er arbeitet. Stoppe die Arbeit oder "
+"warte sie ab und versuch es dann noch einmal."
+
+#: packages/core/src/agent-session.ts:1403
+msgid "The agent did not go back: {reason}"
+msgstr "Der Agent ist nicht zurückgegangen: {reason}"
+
+#: packages/core/src/agent-session.ts:1408
+msgid "Still running: {names}"
+msgstr "Es läuft noch: {names}"
+
+#: packages/core/src/agent-session.ts:3525
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -1375,6 +1411,14 @@ msgid "The session changed while it was handed over. Try again."
 msgstr ""
 "Die Sitzung hat sich während der Übergabe geändert. Versuche es erneut."
 
+#: packages/core/src/rewind.ts:187
+msgid ""
+"The chat is being reset, so this message was not sent. Send it again in a "
+"moment."
+msgstr ""
+"Der Chat wird gerade zurückgesetzt, deshalb wurde diese Nachricht nicht "
+"gesendet. Sende sie gleich noch einmal."
+
 #: packages/core/src/send-now.ts:53
 msgid "Still transcribing, nothing was interrupted."
 msgstr "Transkription läuft noch, nichts unterbrochen."
@@ -1434,7 +1478,7 @@ msgstr ""
 
 #: packages/core/src/steering.ts:71 packages/widget/src/transcript-view.ts:308
 msgid "Send again"
-msgstr "Noch einmal senden"
+msgstr "Erneut senden"
 
 #: packages/core/src/steering.ts:72
 msgid "Sends your message as a new turn"

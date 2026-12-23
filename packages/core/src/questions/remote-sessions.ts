@@ -82,6 +82,8 @@ export interface WireTranscript {
   /** The index of `entries[0]`. */
   readonly from: number;
   readonly entries: readonly WireEntry[];
+  /** `SessionRecord.revision`. Absent: never cut, or a device from before the field. */
+  readonly revision?: number;
 }
 
 const cap = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}…` : text);
@@ -178,7 +180,13 @@ export function readTranscript(record: SessionRecord, after?: number): WireTrans
     after === undefined || after > total || total - after > READ_WINDOW
       ? Math.max(0, total - READ_WINDOW)
       : after;
-  return { id: record.id, total, from: start, entries: record.turns.slice(start).map(toWireEntry) };
+  return {
+    id: record.id,
+    total,
+    from: start,
+    entries: record.turns.slice(start).map(toWireEntry),
+    ...(record.revision !== undefined ? { revision: record.revision } : {}),
+  };
 }
 
 /** A line of the wire as a transcript draws it. A host line lost its payload on the way: it is a note. */
@@ -300,7 +308,14 @@ export function parseWireTranscript(value: unknown): WireTranscript | null {
       ...wireExtras(e),
     });
   }
-  return { id: v['id'], total: total as number, from: from as number, entries: out };
+  const revision = v['revision'];
+  return {
+    id: v['id'],
+    total: total as number,
+    from: from as number,
+    entries: out,
+    ...(Number.isInteger(revision) ? { revision: revision as number } : {}),
+  };
 }
 
 /**
@@ -330,6 +345,7 @@ interface Followed {
   /** The index of `entries[0]` on the origin. */
   from: number;
   total: number;
+  revision: number;
 }
 
 /**
@@ -397,16 +413,25 @@ export class RemoteSessions {
 
   /**
    * Read on from where the viewer is: a snapshot the first time, then only new entries. A shorter
-   * `total` means the session started over, and the viewer takes a new snapshot. Returns whether the
-   * transcript changed.
+   * `total` means the session started over, and the viewer takes a new snapshot. So does another
+   * `revision`: the transcript was cut, and may have grown past the viewer's position since. Returns
+   * whether the transcript changed.
    */
   async follow(device: string, sessionId: string): Promise<boolean> {
     const key = keyOf(device, sessionId);
     const known = this.#followed.get(key);
     const after = known ? known.from + known.entries.length : undefined;
-    const answer = await this.#fetcher.readSession(device, sessionId, after);
-    if (!known || answer.total < known.total || answer.from !== after) {
-      this.#followed.set(key, { entries: [...answer.entries], from: answer.from, total: answer.total });
+    let answer = await this.#fetcher.readSession(device, sessionId, after);
+    const cut = known !== undefined && (answer.revision ?? 0) !== known.revision;
+    // What came is only the lines after a position that means nothing any more.
+    if (cut) answer = await this.#fetcher.readSession(device, sessionId);
+    if (!known || cut || answer.total < known.total || answer.from !== after) {
+      this.#followed.set(key, {
+        entries: [...answer.entries],
+        from: answer.from,
+        total: answer.total,
+        revision: answer.revision ?? 0,
+      });
       return true;
     }
     known.total = answer.total;

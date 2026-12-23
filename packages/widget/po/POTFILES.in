@@ -137,6 +137,7 @@ packages/core/src/questions/strings.ts
 packages/core/src/questions/take-over-link.ts
 packages/core/src/questions/window-publish.ts
 packages/core/src/read-aloud.ts
+packages/core/src/rewind.ts
 packages/core/src/run.ts
 packages/core/src/schema.ts
 packages/core/src/scroll.ts

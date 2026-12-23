@@ -14,7 +14,7 @@ const SESSION = 'ses_fixture_air';
 
 export default async () => {
   await describe('AIR — the advertisement', async () => {
-    await it('declares asyncTasks, nativeSubagentSessions and backgroundSubagents in initialize', async () => {
+    await it('declares asyncTasks, nativeSubagentSessions, backgroundSubagents and sessionRewind in initialize', async () => {
       // ADR 0016. Measured on what the fixture RECEIVED, like the fs flags.
       const fixture = new FixtureAgent();
       const client = new AcpClient({ transport: fixture.transport, airExtensions: true });
@@ -26,10 +26,15 @@ export default async () => {
       expect(sent.clientCapabilities.session).toStrictEqual({
         configOptions: { boolean: {} },
         notices: {},
+        cursors: {},
+        rewind: {},
       });
       expect(sent.clientCapabilities._meta).toStrictEqual({
         jetbrains: {
-          air: { version: 1, capabilities: ['asyncTasks', 'nativeSubagentSessions', 'backgroundSubagents'] },
+          air: {
+            version: 1,
+            capabilities: ['asyncTasks', 'nativeSubagentSessions', 'backgroundSubagents', 'sessionRewind'],
+          },
         },
       });
     });
@@ -65,13 +70,14 @@ export default async () => {
       expect(asked).toBe(true);
     });
 
-    await it('declares nothing that changes more than ADR 0016 weighed', async () => {
+    await it('declares nothing that changes more than ADR 0016 and ADR 0044 weighed', async () => {
       // `rawInputRendering`, `diffPatch`, `planFile`, `sessionIndex`… each changes what the agent sends.
       // Widening this list is a decision with its own ADR, not an edit here.
       expect([...LOTSMAN_AIR_CAPABILITIES].sort()).toStrictEqual([
         'asyncTasks',
         'backgroundSubagents',
         'nativeSubagentSessions',
+        'sessionRewind',
       ]);
     });
   });

@@ -132,12 +132,25 @@ export interface TranscriptEntry {
    * not stored: a preview is a few kilobytes, the original megabytes.
    */
   images?: EntryImage[];
+  /**
+   * About the person's message above this line, on the first line of its turn: the transcript is only
+   * appended to, and the agent announces a message's cursor after the message was written (ADR 0044).
+   */
+  promptRef?: PromptRef;
   /** Set on the `system` line of a turn that failed. */
   failure?: TurnFailure;
   /** How many pictures the message had that did not come along (a paired device's lines carry none). */
   picturesLeft?: number;
   /** Something the agent said beside its answer, or a model change it made; on a `system` line. */
   notice?: EntryNotice;
+}
+
+/** What the agent said about a prompt once it took it in. An address and a label, never a permission. */
+export interface PromptRef {
+  /** The session cursor before the message, which a rewind takes. The agent decides if it still holds. */
+  cursor: string;
+  /** The model the message was sent to, as the agent's model option names it. */
+  model?: string;
 }
 
 /** `text` stays the whole story in English, as for `TurnFailure`. */
@@ -252,6 +265,11 @@ export interface SessionRecord {
    * started here as the child of another device's session. **Display only**, like `parent`.
    */
   parentDevice?: string;
+  /**
+   * How many times the transcript was cut (ADR 0044). A reader that follows it by position (`s.read`)
+   * learns from it that the lines it has are not the ones there now. Absent: never.
+   */
+  revision?: number;
   /**
    * Set on the device a session was taken over *from* (ADR 0040): it now runs on `device`, and this
    * record stays as a read-only copy of what was said until then. **Display only**, like `parent`: it

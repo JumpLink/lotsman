@@ -836,6 +836,7 @@ export {
   agentStateName,
   exportAgentState,
   importAgentState,
+  parseRewindMark,
   stateAgentOf,
   type StateAgent,
   type StateResult,
@@ -1440,6 +1441,7 @@ export {
   sendQueue,
   turnRunning,
   type QueuedMessage,
+  type QueueSender,
   type SendQueueOptions,
 } from './send-queue.ts';
 export {
@@ -1529,6 +1531,15 @@ export {
   type ToolServer,
   type ToolServerOptions,
 } from './tool-server.ts';
+export {
+  RewindInProgressError,
+  RewindRefusedError,
+  rewindPoints,
+  transcriptHistory,
+  type RewindPoint,
+  type RewindResult,
+  type TranscriptHistory,
+} from './rewind.ts';
 export { originLine, parseOrigin, type MessageOrigin } from './origin-line.ts';
 export { FILE_MAX_BYTES, FILE_RETENTION_MS, INBOX_MAX_BYTES, displayName, promptOf } from './files.ts';
 export {

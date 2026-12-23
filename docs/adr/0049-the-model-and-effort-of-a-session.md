@@ -6,6 +6,7 @@
 - Related: [ADR 0015](0015-parallel-conversations.md) (hidden idle chats lose their agent process),
   [ADR 0042](0042-one-file-per-session.md) (one record per session),
   [ADR 0043](0043-session-notices.md) (a model the agent moves to),
+  [ADR 0044](0044-rewind-the-transcript.md) (a rewind takes a fallback back),
   [ADR 0013](0013-permission-mode-per-chat.md), [guardrails](../guardrails.md)
 
 ## Context
@@ -22,7 +23,8 @@ ignored, and a new chat checked its effort against the levels of the model it wa
 ## Decision
 
 1. **A session's record has `wanted: { model?, effort? }`**: what the person picked in the chat, and what a
-   new chat's card or a start's spec asked for. A value the agent chose by itself is not written there. An
+   new chat's card or a start's spec asked for. `/model` typed as a message is a pick too. A value the agent
+   chose by itself is not written there. An
    old record has no such field and stays valid.
 2. **Only these two.** An agent's `mode` decides what it may do unasked, so one that came back from disk
    would be a stored permission (guardrail 1). `cleanWanted` keeps the two known fields and drops the rest,
@@ -45,6 +47,8 @@ ignored, and a new chat checked its effort against the levels of the model it wa
    the agent moves away again, that is again its last word for that process. A person who wants to stay on
    the fallback picks it in the row, also when it is already selected; that is a pick like any other. The
    limit banner stays until the person picks another model.
+7. **A rewind that takes a fallback back (ADR 0044) sets the earlier model, not the wish.** The effort wish
+   is asked for again, since the levels are that model's now.
 
 The controller (`AgentSession`) does all of this, so a hosted session and a viewer on another device get the
 same: the host stores the pick. `lotsman resume` asks for the stored values before its prompt.

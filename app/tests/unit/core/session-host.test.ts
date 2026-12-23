@@ -3,12 +3,13 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { NodeLock, OPENCODE_COMMAND, SessionService } from '@lotsman/core';
+import { AgentSession, NodeLock, OPENCODE_COMMAND, SessionService } from '@lotsman/core';
 
 import {
   connectSessionHost,
   holdHostLock,
   hostFiles,
+  sessionHeldElsewhere,
   startSessionHost,
 } from '../../../src/core/session-host.ts';
 
@@ -61,6 +62,22 @@ export default async () => {
       const lock = heldElsewhere(stateDir, 'listen');
       expect(await connectSessionHost(stateDir)).toBe(null);
       lock.release();
+    });
+
+    await it('knows whether a session may be open elsewhere: listen is asked, any window counts', async () => {
+      const stateDir = mkdtempSync(join(tmpdir(), 'lotsman-host-state-'));
+      expect(await sessionHeldElsewhere(stateDir, 'ses_1')).toBe(false);
+      const lock = heldElsewhere(stateDir, 'window');
+      expect(await sessionHeldElsewhere(stateDir, 'ses_1')).toBe(true);
+      lock.release();
+      const service = new SessionService({ build: (options) => new AgentSession(options) });
+      const started = await startSessionHost({ kind: 'listen', stateDir, service, optionsFor });
+      if (!('host' in started)) throw new Error('listen did not host');
+      const events = { onSnapshot: () => undefined, onEntries: () => undefined };
+      service.host({ command: OPENCODE_COMMAND, events }).view.bind({ id: 'ses_1', cwd: '/fixture' });
+      expect(await sessionHeldElsewhere(stateDir, 'ses_1')).toBe(true);
+      expect(await sessionHeldElsewhere(stateDir, 'ses_2')).toBe(false);
+      await started.host.close(0);
     });
   });
 };

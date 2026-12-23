@@ -173,5 +173,34 @@ export default async () => {
       expect(await svc.retireIdle()).toBe(1);
       expect(svc.status('ses_fixture_host_3')).toBe(null);
     });
+
+    await it('a session that is being reset counts as working and takes no prompt', async () => {
+      let prompts = 0;
+      const svc = new SessionService({
+        build: (options: AgentSessionOptions) => {
+          const session = new AgentSession(options);
+          return new Proxy(session, {
+            get: (target, key) => {
+              if (key === 'snapshot') return { ...target.snapshot, sessionId: 'ses_1', rewinding: true };
+              if (key === 'prompt') return async () => void prompts++;
+              const value = Reflect.get(target, key, target) as unknown;
+              return typeof value === 'function' ? (value as () => unknown).bind(target) : value;
+            },
+          });
+        },
+      });
+      const { view } = svc.host({
+        command: OPENCODE_COMMAND,
+        events: { onSnapshot: () => undefined, onEntries: () => undefined },
+      });
+      const result = await callHost(svc, PERSON, 'prompt', { id: 'ses_1', text: 'next' });
+      expect(result.ok).toBe(false);
+      expect(prompts).toBe(0);
+      expect(svc.status('ses_1')).toBe('running');
+      view.detach();
+      // Nobody watches it, and it must not be ended half way.
+      expect(await svc.retireIdle()).toBe(0);
+      await svc.close(0);
+    });
   });
 };

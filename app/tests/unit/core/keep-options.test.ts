@@ -305,6 +305,34 @@ export default async () => {
       expect(saved.at(-1)?.wanted).toStrictEqual({ model: SONNET });
     });
 
+    await it('a model typed as `/model` is the person’s pick as well', async () => {
+      const { session, agents, saved } = chat([{ holdTurn: true }, {}]);
+      session.bind(bound(A, { model: CODEX }));
+      const turn = session.prompt('/model sonnet');
+      await until(() => asked(agents[0]).includes('prompt'));
+      agents[0]!.pushConfigOptionUpdate(A.id, 'model', SONNET);
+      await until(() => shown(session, 'model') === SONNET);
+      agents[0]!.releaseTurn();
+      await turn;
+      expect(saved.at(-1)?.wanted).toStrictEqual({ model: SONNET });
+      await session.restartAgent();
+      await session.prompt('two');
+      expect(asked(agents[1])).toStrictEqual([`model=${SONNET}`, 'prompt']);
+    });
+
+    await it('a fallback during a turn is not taken for a pick', async () => {
+      const { session, agents, saved } = chat([{ holdTurn: true }]);
+      session.bind(bound(A, { model: CODEX }));
+      const turn = session.prompt('hello');
+      await until(() => asked(agents[0]).includes('prompt'));
+      agents[0]!.pushConfigOptionUpdate(A.id, 'model', SONNET);
+      await until(() => shown(session, 'model') === SONNET);
+      agents[0]!.releaseTurn();
+      await turn;
+      expect(saved).toStrictEqual([]);
+      expect(asked(agents[0])).toStrictEqual([`model=${CODEX}`, 'prompt']);
+    });
+
     await it('a save that fails is said and the pick still applies', async () => {
       const notices: string[] = [];
       const { session, agents } = chat([{}], {
