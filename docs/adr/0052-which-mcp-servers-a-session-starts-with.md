@@ -81,31 +81,84 @@ Lotsman's own server is the only one on by default, and each session can still b
    "Switch It On" is a yes. After a no the same server is not asked for again in that session; a question that
    was stopped decides nothing and sends nothing. It is there for every session, like `lotsman_ask_person`.
 
-8. **Servers Lotsman does not control are shown as such.** The same probe (`own`) gave each agent files of its
-   own, with a session that named one other server:
+8. **A server that is off in Lotsman is off, whatever the agent's own files say.** The agents also start
+   servers from files of their own, and those often name the same servers. Seen on the person's computer:
+   sessions started with every server off ran all nine, because a folder above the session's had an
+   `.mcp.json` with the same names and `enableAllProjectMcpServers`. So the switch, "Only Lotsman by Default"
+   and point 6 had no effect there. Two rules now, the same for every agent:
 
-   | Agent | Starts by itself |
+   - **A name Lotsman knows is Lotsman's to decide**, for the session and for the default. Off means that no
+     file starts it; on means that Lotsman's entry runs. A server that is offered in no chat counts as off.
+   - **The servers only the agent's files name start or do not, together.** One switch per agent, "Start Its
+     Own Servers Too", on unless the person says otherwise, so an update takes no tool away. Off, the agent
+     starts with nothing but Lotsman's list. "Only Lotsman by Default" switches these off as well, and Undo
+     brings them back. Stored as `agentMcp: { "<agent>": false }` in `settings.json`.
+
+   **In a session's list the agent's own servers are one more name, `@<agent>`** (`@claude`, `@opencode`,
+   `@pi`). A server's name cannot start like that. So everything above holds for them without a rule of its
+   own: the record keeps the choice (still scope, not permission), the card and the running chat have a switch
+   for them, *Start Over* and a move carry it, and an agent can ask for it.
+
+   **A child gets them without a question only when its starter has them:** the same agent, switched on
+   there, and the files of the child's folder name nothing that the starter's files do not. Otherwise it
+   starts without them and the answer says so, or the card asks, as in point 6.
+
+   How each agent is told, measured with `scripts/probes/acp-mcp-own-files.mjs` by counting the processes that
+   start, never by what an adapter says it accepts:
+
+   | Agent | How | Reaches |
+   | --- | --- | --- |
+   | claude-agent-acp 0.119.2 | `_meta.claudeCode.options` of `session/new`, `load`, `resume`: `strictMcpConfig` with `disableClaudeAiConnectors`, or `settings.deniedMcpServers` by name | new, load, resume, a new process, subagents with servers in their own file |
+   | opencode 2.1.4, 2.6.1 | `OPENCODE_CONFIG_CONTENT`: the names switched off, and a policy against the others | new, load, resume; its own servers on or off needs a new process, which loads the session again |
+   | pi-acp 0.0.36, Pi 1.9.0 | `LOTSMAN_MCP_OWN`, read by Lotsman's Pi extension, which builds Pi's own MCP support again over a shorter list | new process, load |
+
+   `disabledMcpjsonServers` is not enough for Claude Code: the same name in `~/.claude.json` still starts.
+   Pi without Lotsman's extension cannot be told; its switch is locked with the reason.
+
+   Which files each agent loads, from the same probe (`files`); the page shows what this list finds, for the
+   folder the last chat ran in:
+
+   | Agent | Files |
    | --- | --- |
-   | Claude Code | `~/.claude.json` (for the person and for the folder), the folder's `.mcp.json` |
-   | opencode | its user config, the folder's `opencode.json` |
-   | Pi | `~/.pi/agent/mcp.json`; not the folder's `.pi/mcp.json` |
+   | Claude Code | `.mcp.json` of the folder **and of every folder above it**; `~/.claude.json` for the person and for exactly this folder |
+   | opencode | `opencode.json(c)` and `.opencode/` of the folder and of every folder above it; the person's config |
+   | Pi | `~/.pi/agent/mcp.json`; `.pi/mcp.json` of the folder itself, if the person trusted it |
 
-   Preferences lists them with the agent and, for a folder's file, the folder (the one the last chat ran in),
-   and says that they start in every session of that agent and that Lotsman cannot switch them. Names and
-   hosts only are taken from those files, and nothing is ever written there.
+   Plugins and claude.ai connectors belong to the agent's own servers too, but cannot be listed without a
+   network call or credentials, so the page says it in a sentence. **No file of an agent or a project is ever
+   written**, and only names, hosts and program names are taken from them.
+
+   One session with nine small servers and Lotsman's (servers started, processes, memory as PSS):
+
+   | Agent | All off in Lotsman, before | All on | One on | Only Lotsman |
+   | --- | --- | --- | --- | --- |
+   | Claude Code | 10, 12, 432 MiB | 10, 12, 435 MiB | 2, 4, 183 MiB | 1, 3, 150 MiB |
+   | opencode | 10, 12, 679 MiB | 10, 12, 800 MiB | 2, 4, 544 MiB | 1, 3, 527 MiB |
+   | Pi | 10, 12, 438 MiB | 10, 12, 443 MiB | 2, 4, 187 MiB | 1, 3, 161 MiB |
+
+   The servers of the probe do nothing; real ones are bigger, so the difference is too.
 
 ## Consequences
 
-- An older Lotsman refuses a `settings.json` with `defaultOn`. Restart the window and `lotsman listen` together.
+- An older Lotsman refuses a `settings.json` with `defaultOn` or `agentMcp`. Restart the window and `lotsman listen` together.
 - `lotsman start` and `lotsman resume` in a terminal hand out Lotsman's own server and, on resume, what the
   record names, minus servers that need the keyring or a sign-in. `lotsman listen` alone has the same gap.
-- A session a paired device starts on this computer still gets no servers from here, as before; opened in the
-  window later it has none either, until the person switches them on.
+- A session a paired device starts on this computer still gets no servers from Lotsman while it runs there.
+  Its record names the defaults, so it has them once it is opened in the window.
+- Tasks and `lotsman start` follow the switches too: a server that is off by default does not start from an
+  agent's file, unless the task names it itself. The helper sessions of Lotsman (a session's name, an agent's
+  options) start with no server at all.
+- An agent process reads the person's switches when it starts and at each session call. A change on the page
+  reaches the next session, not a running one, like the defaults.
+- A config policy the person wrote for opencode themselves can allow what Lotsman denies for all; the names
+  Lotsman knows are switched off one by one and stay off.
 - A setting for one server is read when a chat is made. The empty new-chat card on screen follows a change of
   the defaults; a server added while it is open appears in the next chat, as before.
 
 ## Not built
 
+- A switch for each server of an agent's files. It would copy the agent's own list into Lotsman; adding the
+  server to Lotsman's list gives it a switch.
 - "Always for this folder": a project that always needs one server. The record and the start's `mcp` cover the
   cases seen so far.
 - Asking for a server from a session no window shows (`lotsman listen` alone): the question needs a chat.

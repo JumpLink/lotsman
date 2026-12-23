@@ -65,7 +65,7 @@ see what each agent already brought.
 
 1. Done: settings schema, keyring, resolver, start-up wiring.
 2. Done: Preferences → MCP servers (add, edit, switch, remove, key into the keyring); agent-owned servers of
-   opencode and Claude Code listed read-only (`agent-mcp.ts`). New-chat card switches; toggles lock after the
+   opencode and Claude Code listed read-only (`own-mcp-files.ts`). New-chat card switches; toggles lock after the
    first message.
 3. Done: a saved list reaches the next chat without a restart (the window reads `mcpServers` per chat).
    A new-chat card already on screen keeps the list it opened with.
