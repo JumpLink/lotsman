@@ -236,6 +236,8 @@ import { COMPACTION_RUNNING, type Compaction, foldCompaction, isCompactCommand }
 import { contextLimitOf, withContextLimit } from './context-limit.ts';
 import { withClaudeBackground } from './agents/claude-background.ts';
 import { takesMcpFromEnv, withMcpEnv } from './agents/pi.ts';
+import { AGENT_MODE_CATEGORY } from './composer-menu.ts';
+import { canSupervise, modeToSet, onceOnly, supervisedMeta } from './supervised.ts';
 import {
   agentExitedEntry,
   agentStatus,
@@ -444,6 +446,8 @@ export interface BoundSession {
   readonly agent?: { readonly id: string; readonly source?: AgentSource };
   /** The model and effort the person picked for it (ADR 0049), as its record holds them. */
   readonly wanted?: WantedOptions;
+  /** Every act in it needs a person (`supervised.ts`). */
+  readonly supervised?: true;
   /** The names of the MCP servers it has on (ADR 0052), as its record holds them. Absent: all. */
   readonly mcp?: readonly string[];
 }
@@ -462,12 +466,20 @@ interface DueOptions {
   readonly others: Map<string, string | boolean>;
 }
 
+const SUPERVISED_NOTE = (): string =>
+  _('Lotsman may start this session by itself, so it asks you every time. That cannot be changed here.');
+const NOT_ASKING = (): string =>
+  _(
+    'This session must ask before the agent does anything, and the agent could not be set to ask. Nothing was sent.',
+  );
+
 /** A conversation that has a directory and no session yet. `pending` is what tells it from a `BoundSession`. */
 interface PendingConversation {
   readonly pending: true;
   readonly cwd: string;
   /** The agent this new chat was told to start on; absent means the window's own. */
   readonly agent?: { readonly id: string; readonly source: AgentSource };
+  readonly supervised?: true;
 }
 
 /**
@@ -571,6 +583,8 @@ export interface AgentSessionOptions {
    * app and the CLI send. lotsman never edits the agent's global config for this.
    */
   readonly mcpServers?: readonly McpServer[];
+  /** What a supervised session gets instead of `mcpServers`. Absent: no server at all. */
+  readonly supervisedMcpServers?: readonly McpServer[];
   /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
   readonly mcpDefaults?: readonly string[];
   /**
@@ -695,6 +709,8 @@ export class AgentSession {
   /** What a new chat starts with: the last mode the person chose, seeded from the host's setting. */
   #defaultPermissionMode: PermissionMode;
   readonly #modeBySession = new Map<SessionId, PermissionMode>();
+  readonly #supervised = new Set<SessionId>();
+  readonly #supervisedMcpServers: readonly McpServer[];
   /**
    * Confirmations of actions Lotsman itself is about to take (ADR 0011, point 3). Separate from the
    * desk on purpose — see `confirmation.ts`'s header — and in memory only, so a restart resumes none.
@@ -943,6 +959,7 @@ export class AgentSession {
     this.#closeGraceMs = options.closeGraceMs ?? CLOSE_GRACE_MS;
     this.#moveWaitMs = options.moveWaitMs ?? MOVE_TO_BACKGROUND_MS;
     this.#mcpServers = options.mcpServers ? [...options.mcpServers] : undefined;
+    this.#supervisedMcpServers = [...(options.supervisedMcpServers ?? [])];
     this.#mcpDefaults = options.mcpDefaults ? new Set(options.mcpDefaults) : null;
     this.#mcpOnPending = this.#mcpDefaults;
     this.#saveMcp = options.saveMcp ?? (() => {});
@@ -1248,7 +1265,10 @@ export class AgentSession {
       const names = cleanMcp(session.mcp);
       this.#mcpOn.set(session.id, names === null ? null : new Set(names));
     }
-    this.#permissionMode = (session && this.#modeBySession.get(session.id)) ?? this.#defaultPermissionMode;
+    if (session?.supervised) this.#supervised.add(session.id);
+    this.#permissionMode = this.#isSupervised(session?.id ?? null)
+      ? 'manual'
+      : ((session && this.#modeBySession.get(session.id)) ?? this.#defaultPermissionMode);
     this.#events.onPermissionMode?.(this.#permissionMode, false);
     // **The row follows the agent, and the cache makes coming back possible.** The options on screen
     // are what *the agent* reported about *the session it holds*, so a row over another session's
@@ -1337,7 +1357,12 @@ export class AgentSession {
   chooseNewChatAgent(agent: { readonly id: string; readonly source: AgentSource } | null): void {
     const pending = this.#pending;
     if (!pending) return;
-    this.#pending = { pending: true, cwd: pending.cwd, ...(agent ? { agent } : {}) };
+    this.#pending = {
+      pending: true,
+      cwd: pending.cwd,
+      ...(agent ? { agent } : {}),
+      ...(pending.supervised ? { supervised: true } : {}),
+    };
     // Another agent offers other options, so a choice made for the first one means nothing here.
     this.#pendingChoices = new Map();
     this.#pendingWanted = {};
@@ -1375,6 +1400,60 @@ export class AgentSession {
    */
   get startedWith(): WantedOptions {
     return this.#startedWith;
+  }
+
+  /**
+   * Make the waiting new chat a supervised one (`supervised.ts`). There is no way back, for it or for its
+   * session. Throws when there is no such chat, so that a caller never takes silence for a yes.
+   */
+  superviseNewChat(): void {
+    const pending = this.#pending;
+    if (!pending) throw new Error('there is no new chat to supervise');
+    this.#pending = { ...pending, supervised: true };
+    // A mode picked before this would still be sent.
+    this.#pendingChoices = new Map();
+    // The defaults name the person's servers, and this chat has others.
+    this.#mcpOnPending = null;
+    this.#permissionMode = 'manual';
+    this.#events.onPermissionMode?.('manual', false);
+    this.#emitMcp();
+  }
+
+  /** `null` is the conversation that has no session yet. */
+  #isSupervised(sessionId: SessionId | null): boolean {
+    return sessionId === null ? this.#pending?.supervised === true : this.#supervised.has(sessionId);
+  }
+
+  /** The same for a question: also of a session this controller cannot place, asked while it runs a supervised one. */
+  #supervisedNow(asking: SessionId | null): boolean {
+    return [asking, this.#agentSession].some((id) => id !== null && this.#supervised.has(id));
+  }
+
+  #agentIdOf(session: BoundSession): string {
+    return this.#handleCommand?.id ?? session.agent?.id ?? this.#command.id;
+  }
+
+  /** A mode that answers by itself is not for a supervised chat: the row shows Manual again. */
+  #staysManual(mode: PermissionMode): boolean {
+    if (mode === 'manual' || !this.#isSupervised(this.#session?.id ?? null)) return false;
+    this.#configError = SUPERVISED_NOTE();
+    this.#emitConfig();
+    this.#events.onPermissionMode?.('manual', false);
+    return true;
+  }
+
+  /**
+   * The agent's own mode is the one that asks, or no prompt goes out. Before every prompt: the agent may have
+   * left it since the last one.
+   */
+  async #holdMode(handle: AgentClientHandle, sessionId: SessionId, agentId: string): Promise<void> {
+    const controls = (): ConfigControl[] =>
+      projectConfigOptions(this.#configBySession.get(sessionId) ?? null);
+    const due = modeToSet(agentId, controls());
+    if (!due) return;
+    if (due === 'unknown') throw new Error(NOT_ASKING());
+    await this.#sendConfig(sessionId, handle, due.control, due.value, false);
+    if (modeToSet(agentId, controls())) throw new Error(NOT_ASKING());
   }
 
   /** Name the folder the waiting new chat runs in. An existing chat keeps the folder it was made in. */
@@ -2128,8 +2207,13 @@ export class AgentSession {
       const mcp = this.#activeMcp(null);
       const mcpOn = this.#mcpOnPending;
       const answer = await withAuthHint('session/new', () =>
-        handle.client.newSession({ cwd: pending.cwd, mcpServers: mcp }),
+        handle.client.newSession({
+          cwd: pending.cwd,
+          mcpServers: mcp,
+          ...this.#sessionMeta(null, command.id),
+        }),
       );
+      if (pending.supervised) this.#supervised.add(answer.sessionId);
       const at = this.#now();
       // By identity: a New chat pressed during the handshake replaced `#pending`, and the window is
       // then showing another empty chat that this session must not take over — nor its wishes.
@@ -2150,6 +2234,7 @@ export class AgentSession {
         supportsLoadSession: handle.client.supportsLoadSession,
         supportsResumeSession: handle.client.supportsResumeSession,
         wanted,
+        ...(pending.supervised ? { supervised: true } : {}),
         // Also when there are none: a record without the field means every server (ADR 0052).
         mcp: mcpServerNames(mcp),
       });
@@ -2162,6 +2247,7 @@ export class AgentSession {
         id: answer.sessionId,
         cwd: pending.cwd,
         agent: { id: record.agent, source },
+        ...(pending.supervised ? { supervised: true } : {}),
       };
       if (current) {
         this.#session = session;
@@ -2203,7 +2289,8 @@ export class AgentSession {
         this.#pendingWanted = {};
       }
       this.#markWanted(session.id);
-      this.#takeConfigOptions(answer.configOptions, session.id, { cache: true });
+      // A supervised one is opened without the person's settings, so its defaults are not theirs.
+      this.#takeConfigOptions(answer.configOptions, session.id, { cache: !pending.supervised });
       const unoffered = this.#isDue(session.id) ? await this.#settle(session.id) : [];
       this.#startedWith = Object.fromEntries(
         WANTED_FIELDS.filter(
@@ -2304,7 +2391,12 @@ export class AgentSession {
   async #resumeMcp(handle: AgentClientHandle, session: BoundSession): Promise<void> {
     const active = this.#activeMcp(session.id);
     const answer = await withAuthHint('resuming the session', () =>
-      handle.client.resumeSession({ sessionId: session.id, cwd: session.cwd, mcpServers: active }),
+      handle.client.resumeSession({
+        sessionId: session.id,
+        cwd: session.cwd,
+        mcpServers: active,
+        ...this.#sessionMeta(session.id, this.#agentIdOf(session)),
+      }),
     );
     this.#mcpHeld.set(session.id, mcpServerNames(active));
     if (answer.configOptions) {
@@ -2318,7 +2410,18 @@ export class AgentSession {
 
   /** The servers a conversation runs with; `null` is the conversation that has no session yet. */
   #activeMcp(sessionId: SessionId | null): McpServer[] {
-    return activeMcpServers(this.#mcpServers ?? [], this.#mcpOnOf(sessionId));
+    return activeMcpServers(this.#serversOf(sessionId), this.#mcpOnOf(sessionId));
+  }
+
+  /** The servers a conversation can have: the person's, or for a supervised one only those its host named. */
+  #serversOf(sessionId: SessionId | null): readonly McpServer[] {
+    return this.#isSupervised(sessionId) ? this.#supervisedMcpServers : (this.#mcpServers ?? []);
+  }
+
+  /** What a supervised session is opened with, each time. */
+  #sessionMeta(sessionId: SessionId | null, agentId: string): { _meta?: Record<string, unknown> } {
+    const meta = this.#isSupervised(sessionId) ? supervisedMeta(agentId) : undefined;
+    return meta ? { _meta: { ...meta } } : {};
   }
 
   #mcpOnOf(sessionId: SessionId | null): McpOn {
@@ -2345,9 +2448,9 @@ export class AgentSession {
 
   /** The toggles for the conversation on screen. */
   get mcpToggles(): McpTogglesView {
-    const servers = this.#mcpServers ?? [];
-    if (servers.length === 0) return NO_MCP_TOGGLES;
     const shown = this.#session?.id ?? null;
+    const servers = this.#serversOf(shown);
+    if (servers.length === 0) return NO_MCP_TOGGLES;
     return mcpTogglesView({
       servers,
       on: this.#mcpOnOf(shown),
@@ -2361,8 +2464,8 @@ export class AgentSession {
   /** Switch one server for the conversation on screen. Applies from the next turn. */
   setMcpServer(name: string, on: boolean): void {
     if (!this.mcpToggles.selectable) return;
-    const servers = this.#mcpServers ?? [];
     const shown = this.#session?.id ?? null;
+    const servers = this.#serversOf(shown);
     const next = toggleMcpServer(servers, this.#mcpOnOf(shown), name, on);
     if (shown === null) this.#mcpOnPending = next;
     else if (next !== null) this.#storeMcp(shown, next);
@@ -2386,6 +2489,11 @@ export class AgentSession {
 
   /** Send the prompt and settle the turn. Shared by an opened session and a new conversation. */
   async #deliver(handle: AgentClientHandle, body: string, session: BoundSession): Promise<void> {
+    if (this.#isSupervised(session.id)) {
+      const agentId = this.#agentIdOf(session);
+      if (!canSupervise(agentId)) throw new Error(NOT_ASKING());
+      await this.#holdMode(handle, session.id, agentId);
+    }
     // **The last gate in front of the wire, and the only one that catches `'unknown'`.** By here the
     // handshake is done and `session/new`/`session/load` has answered, so `#configOptions` is the
     // agent's own word on which model this prompt would reach — which makes "lotsman cannot tell" a
@@ -3147,7 +3255,8 @@ export class AgentSession {
         const sessionId = this.#requester(request.sessionId).owner ?? request.sessionId;
         const found = outsideCandidate(request.path, this.#session?.cwd ?? this.#pending?.cwd ?? null);
         if (found === null) return null;
-        const asked = outsideReadRequest(sessionId, found.file);
+        const question = outsideReadRequest(sessionId, found.file);
+        const asked = this.#supervisedNow(sessionId) ? onceOnly(question) : question;
         const record = (decision: PermissionDecision, how?: 'chat'): void =>
           this.#record(sessionId, [permissionDecisionEntry(asked, sessionId, this.#now(), decision, how)]);
         if (this.#outsideDirs.get(sessionId)?.has(found.dir)) {
@@ -3181,13 +3290,15 @@ export class AgentSession {
         const from = this.#requester(asked.sessionId, asked.toolCall?.toolCallId);
         const sessionId = from.owner;
         const subagent = from.subagent;
+        const supervised = this.#supervisedNow(sessionId);
+        const offered = supervised ? onceOnly(asked) : asked;
         // The card and the line name the subagent already. An agent that asks under the parent's id puts the
         // name into the title as well.
         const title = asked.toolCall?.title;
         const request =
-          subagent !== undefined && from.child !== asked.sessionId && typeof title === 'string'
-            ? { ...asked, toolCall: { ...asked.toolCall, title: withoutChildName(title, subagent) } }
-            : asked;
+          subagent !== undefined && from.child !== offered.sessionId && typeof title === 'string'
+            ? { ...offered, toolCall: { ...offered.toolCall, title: withoutChildName(title, subagent) } }
+            : offered;
         const elsewhere = subagent !== undefined || from.foreign === true;
         const label = from.foreign ? `another session ${from.child ?? String(request.sessionId)}` : subagent;
         // **The gate's return value is an option id or `null`, not a decision.** `PermissionGate` is
@@ -3229,7 +3340,7 @@ export class AgentSession {
           sessionId: sessionId ?? undefined,
           policy: this.#policy(),
           // A grant is valid for the session that gave it and is never consulted for one from elsewhere.
-          grants: elsewhere ? undefined : this.#grants,
+          grants: elsewhere || supervised ? undefined : this.#grants,
         });
         // The host owns this one. lotsman's dialog is not shown, `onPermission` is not called, and the
         // widest answer that can come back out is the agent's own `allow_once`.
@@ -3245,7 +3356,7 @@ export class AgentSession {
         // Never an `*_always`, never a reject; the answer is a transcript line like any other decision.
         // A subagent's request is always put to the person: Auto was chosen for the chat's own turns,
         // and a background subagent asks while nobody watches it.
-        if (this.#permissionMode === 'auto' && !elsewhere) {
+        if (this.#permissionMode === 'auto' && !elsewhere && !supervised) {
           const optionId = autoAllowOption({ ...view, options: [...gate.options] });
           if (optionId !== null) return answer({ type: 'allowed', optionId }, 'auto');
         }
@@ -3508,7 +3619,10 @@ export class AgentSession {
     const answer = await withAuthHint('attaching to the session', () =>
       handle.client.reattach(session.id, {
         cwd: session.cwd,
-        ...(this.#mcpServers ? { mcpServers: this.#activeMcp(session.id) } : {}),
+        ...(this.#mcpServers || this.#isSupervised(session.id)
+          ? { mcpServers: this.#activeMcp(session.id) }
+          : {}),
+        ...this.#sessionMeta(session.id, this.#agentIdOf(session)),
       }),
     );
     this.#agentSession = session.id;
@@ -3658,6 +3772,11 @@ export class AgentSession {
       this.#events.onNotice?.(`"${controlId}" was not set to "${value}": no such option is known here yet`);
       return;
     }
+    if (control.category === AGENT_MODE_CATEGORY && this.#isSupervised(this.#session?.id ?? null)) {
+      this.#configError = SUPERVISED_NOTE();
+      this.#emitConfig();
+      return;
+    }
     if (configRequest(control, value) === null) {
       this.#configError = unofferedSentence([value]);
       this.#emitConfig();
@@ -3780,6 +3899,7 @@ export class AgentSession {
    * the next new chat starts with — the host persists that default, never the session record.
    */
   setPermissionMode(mode: PermissionMode): void {
+    if (this.#staysManual(mode)) return;
     if (mode === this.#permissionMode) return;
     this.#permissionMode = mode;
     this.#defaultPermissionMode = mode;
@@ -3794,6 +3914,7 @@ export class AgentSession {
    * it on the card. Does nothing once the chat has a session.
    */
   chooseNewChatMode(mode: PermissionMode): void {
+    if (this.#staysManual(mode)) return;
     if (!this.#pending || mode === this.#permissionMode) return;
     this.#permissionMode = mode;
     this.#events.onPermissionMode?.(mode, false);
@@ -3805,7 +3926,7 @@ export class AgentSession {
    * goes to Auto only after the person said so (ADR 0045).
    */
   setSessionMode(mode: PermissionMode): void {
-    if (!this.#session) return;
+    if (!this.#session || this.#staysManual(mode)) return;
     this.#modeBySession.set(this.#session.id, mode);
     if (mode === this.#permissionMode) return;
     this.#permissionMode = mode;

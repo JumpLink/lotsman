@@ -66,6 +66,13 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       process.exitCode = 1;
       return;
     }
+    if (record.supervised) {
+      // What holds such a session to asking (its agent's mode, its servers, its gate) lives in the window's
+      // controller. A second copy of it here would be one that can be forgotten.
+      err(_('Lotsman may have started this session by itself, so it goes on only in the window.'));
+      process.exitCode = 1;
+      return;
+    }
     if (agentId !== undefined && record.agent !== agentId) {
       // A session is a conversation with *an* agent. Handing an opencode session id to a different
       // launcher is a guess about somebody's history, so it is refused with the way out.

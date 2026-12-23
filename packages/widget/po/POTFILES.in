@@ -101,6 +101,7 @@ packages/core/src/mcp/connect-server.ts
 packages/core/src/mcp/session-info.ts
 packages/core/src/mcp-toggles.ts
 packages/core/src/memory/cause.ts
+packages/core/src/memory/leftovers.ts
 packages/core/src/memory/look.ts
 packages/core/src/memory/stages.ts
 packages/core/src/memory/watchdog.ts
@@ -166,6 +167,7 @@ packages/core/src/speakable.ts
 packages/core/src/spoken-messages.ts
 packages/core/src/spoken-reply.ts
 packages/core/src/steering.ts
+packages/core/src/supervised.ts
 packages/core/src/take-over.ts
 packages/core/src/task/deps.ts
 packages/core/src/task/gate.ts

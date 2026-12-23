@@ -52,6 +52,15 @@ import {
 import { type DesktopMode, type MainSessionSettings } from '../../core/settings.ts';
 import { formatRoots, parseRootsText } from '../../core/main-session.ts';
 import { DEFAULT_MAX_CHILDREN } from '../../core/session-desk.ts';
+import {
+  DEFAULT_MEMORY_AGENT,
+  MEMORY_AGENT_STARTS,
+  pickMemoryAgent,
+  type MemoryAgentChoice,
+  type MemoryAgentPick,
+  type MemoryAgentSetting,
+  type MemoryAgentStart,
+} from '../../core/memory-agent.ts';
 import { namingModelName, namingModelOf, type NamingAgent } from '../../core/session-naming.ts';
 import { choiceFromKey, type ChoicesView } from '../../core/settings-view.ts';
 
@@ -100,6 +109,12 @@ export interface PreferencesActions {
   readonly saveNaming?: (naming: NamingSetting) => { readonly backup: string | null };
   /** The agents the naming group lists, with what each last offered; the same list New chat shows. */
   readonly namingAgents?: () => readonly NamingAgent[];
+  /** Who looks for the cause of low memory, and when (ADR 0053). Absent: no Low memory group. */
+  readonly loadMemoryAgent?: () => MemoryAgentSetting;
+  /** Persist it; throws like `save`. */
+  readonly saveMemoryAgent?: (setting: MemoryAgentSetting) => { readonly backup: string | null };
+  /** The agents that can be made to ask before every act. */
+  readonly memoryAgents?: () => readonly MemoryAgentChoice[];
   /** The main session's folder, roots and child limit (ADR 0021). Absent: no Main session group. */
   readonly loadMainSession?: () => MainSessionSettings;
   /** Persist it; throws like `save`. An empty entry removes it. */
@@ -216,6 +231,7 @@ export class PreferencesDialog {
   #modes: Adw.PreferencesGroup | null = null;
   #limits: Adw.PreferencesGroup | null = null;
   #naming: Adw.PreferencesGroup | null = null;
+  #memory: Adw.PreferencesGroup | null = null;
   #updates: UpdatesPage | null = null;
   readonly #chat: PreferencesChat | null;
   /** A sentence that is not an error: a change that waits for the agent's next start. */
@@ -275,6 +291,9 @@ export class PreferencesDialog {
     const naming = this.#namingGroup();
     if (naming) page.add(naming);
     this.#naming = naming;
+    const memory = this.#memoryGroup();
+    if (memory) page.add(memory);
+    this.#memory = memory;
     const main = this.#mainSessionGroup();
     if (main) page.add(main);
     dialog.add(page);
@@ -298,6 +317,7 @@ export class PreferencesDialog {
       this.#modes = null;
       this.#limits = null;
       this.#naming = null;
+      this.#memory = null;
       this.#info = null;
       this.#modeChecks.clear();
     });
@@ -398,6 +418,7 @@ export class PreferencesDialog {
     this.#modes?.set_sensitive(!view.readOnly);
     this.#limits?.set_sensitive(!view.readOnly);
     this.#naming?.set_sensitive(!view.readOnly);
+    this.#memory?.set_sensitive(!view.readOnly);
     this.#modeChecks.get(this.#currentMode())?.set_active(true);
     this.#rendering = false;
     const moved =
@@ -702,6 +723,127 @@ export class PreferencesDialog {
         model.set_text(id);
         agentRows.get(agent.id)?.set_subtitle(agentSubtitle(agent));
       }
+    });
+    group.add(model);
+    return group;
+  }
+
+  /**
+   * "When memory runs low" (ADR 0053): whether an agent may look for the cause, and which one. Only agents that
+   * can be made to ask before every act are listed.
+   */
+  #memoryGroup(): Adw.PreferencesGroup | null {
+    const { loadMemoryAgent, saveMemoryAgent, memoryAgents: list } = this.#actions;
+    if (!loadMemoryAgent || !saveMemoryAgent) return null;
+    let current: MemoryAgentSetting;
+    try {
+      current = loadMemoryAgent();
+    } catch {
+      current = DEFAULT_MEMORY_AGENT;
+    }
+    const agents = list?.() ?? [];
+    const group = new Adw.PreferencesGroup({
+      title: _('When memory runs low'),
+      description: _('An agent can look for the cause. It asks before it does anything.'),
+    });
+    const save = (next: MemoryAgentSetting): boolean => {
+      if (this.#readOnly) return false;
+      try {
+        const { backup } = saveMemoryAgent(next);
+        if (backup !== null) this.#backup = backup;
+        current = next;
+        this.#error = null;
+      } catch (error) {
+        this.#error = fmt(_('Could not save your choice: {reason}'), {
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+      this.#showNoteLater();
+      return current === next;
+    };
+    const texts: Record<MemoryAgentStart, { title: string; subtitle: string }> = {
+      off: { title: _('Off'), subtitle: _('Lotsman only shows what uses the memory.') },
+      offer: { title: _('Offer it'), subtitle: _('You start it with a button on the page Memory Use.') },
+      auto: {
+        title: _('Start it by itself'),
+        subtitle: _('Once each time memory ran low, twice a day at most, and only when there is room again.'),
+      },
+    };
+    const checks = new Map<MemoryAgentStart, Gtk.CheckButton>();
+    for (const start of MEMORY_AGENT_STARTS) {
+      const check = new Gtk.CheckButton({ valign: Gtk.Align.CENTER, active: start === current.start });
+      const first = checks.get('off');
+      if (first) check.set_group(first);
+      checks.set(start, check);
+      const row = new Adw.ActionRow({ ...texts[start], useMarkup: false, activatableWidget: check });
+      row.add_prefix(check);
+      check.connect('toggled', () => {
+        if (!check.active || current.start === start) return;
+        if (!save({ ...current, start })) checks.get(current.start)?.set_active(true);
+      });
+      group.add(row);
+    }
+    if (agents.length === 0) {
+      group.add(
+        new Adw.ActionRow({
+          title: _('No agent for this'),
+          subtitle: _('It takes one that can be told to ask every time. Today that is Claude Code.'),
+        }),
+      );
+      return group;
+    }
+    const pick = (): MemoryAgentPick | null => pickMemoryAgent(current, agents);
+    const who = new Adw.ActionRow({ title: _('Agent'), useMarkup: false });
+    const describe = (): void => {
+      const found = pick();
+      who.subtitle = !found
+        ? _('Not available here')
+        : found.modelName === null
+          ? found.agent.label
+          : fmt(_('{agent}, with {model}'), { agent: found.agent.label, model: found.modelName });
+    };
+    describe();
+    if (agents.length > 1) {
+      const names = Gtk.StringList.new(agents.map(({ label }) => label));
+      const choice = new Gtk.DropDown({ model: names, valign: Gtk.Align.CENTER });
+      choice.selected = Math.max(
+        0,
+        agents.findIndex(({ id }) => id === pick()?.agent.id),
+      );
+      choice.connect('notify::selected', () => {
+        const agent = agents[choice.selected];
+        // A model belongs to one agent.
+        if (!agent || agent.id === pick()?.agent.id) return;
+        if (save({ start: current.start, agent: agent.id })) model.set_text('');
+        describe();
+      });
+      who.add_suffix(choice);
+    }
+    group.add(who);
+    const model = new Adw.EntryRow({
+      title: _('Model (empty: a cheap one)'),
+      text: current.model ?? '',
+      showApplyButton: true,
+    });
+    model.connect('apply', () => {
+      const agent = pick()?.agent ?? agents[0]!;
+      const text = model.get_text().trim();
+      const id = text === '' ? undefined : namingModelOf(agent, text);
+      if (id === null) {
+        this.#showError(fmt(_('{agent} offers no model "{model}".'), { agent: agent.label, model: text }));
+        return;
+      }
+      if (id !== undefined && !modelAllowed(denyFreeHostedModels, id)) {
+        this.#showError(
+          fmt(_('{model} is a free hosted model. The names of your programs do not go to one.'), {
+            model: id,
+          }),
+        );
+        return;
+      }
+      const { model: _old, ...rest } = current;
+      if (save(id === undefined ? rest : { ...rest, model: id })) model.set_text(id ?? '');
+      describe();
     });
     group.add(model);
     return group;

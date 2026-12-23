@@ -72,6 +72,7 @@ export const CHAT_BACKEND_METHODS = [
   'steer',
   'stop',
   'stopTask',
+  'superviseNewChat',
 ] as const;
 
 /** What a viewer may ask the host to start a session from: plain values only. */
@@ -80,6 +81,7 @@ export interface HostSessionSpec {
   readonly source?: AgentSessionOptions['source'];
   readonly permissionMode?: AgentSessionOptions['permissionMode'];
   readonly mcpServers?: AgentSessionOptions['mcpServers'];
+  readonly supervisedMcpServers?: AgentSessionOptions['supervisedMcpServers'];
   readonly mcpDefaults?: AgentSessionOptions['mcpDefaults'];
 }
 
@@ -90,6 +92,7 @@ export function specOf(options: AgentSessionOptions): HostSessionSpec {
     ...(options.source ? { source: options.source } : {}),
     ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
     ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
+    ...(options.supervisedMcpServers ? { supervisedMcpServers: options.supervisedMcpServers } : {}),
     ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults } : {}),
   };
 }

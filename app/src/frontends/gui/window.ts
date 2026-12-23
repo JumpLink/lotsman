@@ -173,6 +173,7 @@ import {
 import type { AppDictation } from './dictation-hook.ts';
 import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
+import { MemoryAgent, type MemoryAgentPorts } from '../../core/memory-agent.ts';
 import { memoryNotice, type TitleOf } from '../../core/memory-notice.ts';
 import { roomForSession } from '../../core/memory-watch.ts';
 import type { McpRequest } from '../../core/mcp-inbox.ts';
@@ -370,6 +371,10 @@ export interface MainWindowOptions {
   readonly memoryState?: () => MemoryWatchState | Promise<MemoryWatchState>;
   /** What uses the memory (ADR 0053), for *Memory Use*. Absent: no entry, and the banner only closes. */
   readonly memoryUse?: MemoryUseHost;
+  /** The agent that looks for the cause (ADR 0053); the window adds the start. */
+  readonly memoryAgent?: Omit<MemoryAgentPorts, 'start'>;
+  /** What a session gets that must ask before every act, instead of `mcpServers`. */
+  readonly supervisedMcpServers?: () => readonly McpServer[];
   /** Cancel a turn the host runs for a session no chat here holds (`listen`'s, over the link). */
   readonly hostCancel?: (id: string) => void;
   /** Which session on `listen`'s host filed a control request, by its proof (#353); see `SessionHost.vouch`. */
@@ -701,6 +706,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   });
   readonly #memoryBanner = new Adw.Banner({ revealed: false, useMarkup: false });
   #memoryText: string | null = null;
+  readonly #memoryAgent: MemoryAgent | null;
   /**
    * The session on screen, or `null` while none is. The window's own copy, because what it needs is
    * the *record* (`labelOf` for the content page's title), while the widget exposes the id.
@@ -831,6 +837,12 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#drafts = new UnsentDrafts(options.unsentDir);
     this.#permissionMode = options.permissionMode;
     this.#newSessionMemory = options.newSessionMemory ?? EMPTY_NEW_SESSION_MEMORY;
+    this.#memoryAgent = options.memoryAgent
+      ? new MemoryAgent({
+          ...options.memoryAgent,
+          start: (spec, prompt) => this.#startMemorySearch(spec, prompt),
+        })
+      : null;
     this.#readAloud = options.readAloud;
     this.#dictationAutoSend = options.dictationAutoSend;
     if (options.mainSession) {
@@ -1189,6 +1201,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         options.onPermissionMode?.(mode);
       },
       ...(mcpServers ? { mcpServers } : {}),
+      ...(options.supervisedMcpServers ? { supervisedMcpServers: options.supervisedMcpServers() } : {}),
       ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults() } : {}),
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
       ...(options.configCache ? { configCache: options.configCache } : {}),
@@ -1686,12 +1699,21 @@ export class MainWindow extends Adw.ApplicationWindow {
     // The tree (ADR 0023): `#onConversation` writes the parent in the same step that files the record,
     // so the row never shows up as a session of its own first.
     if (parent !== null) this.#newChatParent.set(chat, parent);
-    if (!chat.proposeNewChat(spec, prompt, !ask, asksFor)) {
+    const discard = (): void => {
       this.#newChatParent.delete(chat);
       this.#settleProposal(chat, null);
       this.#revokeToken(chat);
       this.#pool.remove(chat);
       this.#stack.remove(chat);
+    };
+    if (spec.supervised) {
+      void chat.startSupervised(spec, prompt).then((sent) => {
+        if (!sent) discard();
+      });
+      return settled;
+    }
+    if (!chat.proposeNewChat(spec, prompt, !ask, asksFor)) {
+      discard();
       return settled;
     }
     if (ask) {
@@ -1948,6 +1970,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       showMemoryUse(this, {
         host: { ...host, report: () => host.report(this.#records.map(({ id }) => id)) },
         titleOf: this.#titleOf,
+        search: this.#memoryAgent,
         open: (id) => {
           const record = this.#sessions.select(id);
           if (record) this.#open(record);
@@ -1955,6 +1978,13 @@ export class MainWindow extends Adw.ApplicationWindow {
       }),
     );
     this.add_action(action);
+  }
+
+  /** The search as a session of its own in the list, named, and never on screen by itself. */
+  async #startMemorySearch(spec: NewSessionSpec, prompt: string): Promise<string | null> {
+    const id = await this.#proposeStart(spec, prompt, false, null);
+    if (id !== null && spec.title !== undefined) this.#applyTitle(id, spec.title);
+    return id;
   }
 
   /** The *Device* row's entries: this device, then the online devices the window lists. */
@@ -2057,6 +2087,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** One quiet line while memory is short. Dismissed, it comes back only when it has something else to say. */
   #showMemory(state: MemoryWatchState): void {
     if (this.#closing) return;
+    this.#memoryAgent?.follow(state);
     const text = memoryNotice(state, this.#titleOf);
     if (text === this.#memoryText) return;
     this.#memoryText = text;

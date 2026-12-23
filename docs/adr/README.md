@@ -61,5 +61,5 @@ parts stays **Accepted** and names the record and the parts.
 | [0050](0050-reacting-when-memory-runs-low.md) | Reacting when memory runs low | Accepted |
 | [0051](0051-subagents-of-every-agent.md) | Subagents of every agent | Accepted (step 1) |
 | [0052](0052-which-mcp-servers-a-session-starts-with.md) | Which MCP servers a session starts with | Proposed |
-| [0053](0053-finding-what-uses-the-memory.md) | Finding what uses the memory | Proposed |
+| [0053](0053-finding-what-uses-the-memory.md) | Finding what uses the memory | Accepted (part 1) |
 | [0054](0054-updating-the-agents.md) | Updating the agents, not only their adapters | Proposed |

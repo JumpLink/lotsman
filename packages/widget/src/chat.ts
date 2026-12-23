@@ -343,6 +343,8 @@ export interface LotsmanChatOptions {
    * without a line of widget-specific code.
    */
   readonly mcpServers?: readonly McpServer[];
+  /** What a supervised chat gets instead; see `AgentSessionOptions`. */
+  readonly supervisedMcpServers?: readonly McpServer[];
   /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
   readonly mcpDefaults?: readonly string[];
   /**
@@ -963,6 +965,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.inheritedEnv ? { inheritedEnv: options.inheritedEnv } : {}),
       // Forwarded as the host gave them. `@lotsman/core` passes them to `session/new` and never reads
       // past `type`, so a host wires its own servers in without a line of widget-specific code.
+      ...(options.supervisedMcpServers ? { supervisedMcpServers: options.supervisedMcpServers } : {}),
       ...(options.mcpServers || options.profile
         ? { mcpServers: options.mcpServers ?? options.profile?.mcpServers ?? [] }
         : {}),
@@ -1475,6 +1478,23 @@ export class LotsmanChat extends Adw.Bin {
     this.#card.setProposal(proposalCaption(asksFor));
     this.#clearEntry();
     this.restoreDraft(prompt);
+    return true;
+  }
+
+  /**
+   * Start `spec` as a supervised chat (ADR 0053) with `prompt` as its first message. `false` when it could not be
+   * filled in, or the host behind it knows no supervised chat; then nothing was sent.
+   */
+  async startSupervised(spec: NewSessionSpec, prompt: string): Promise<boolean> {
+    if (!this.proposeNewChat(spec, '', false)) return false;
+    this.#card.setProposal(null);
+    try {
+      await (this.#agent.superviseNewChat() as void | Promise<void>);
+    } catch (error) {
+      this.#onNotice(error instanceof Error ? error.message : String(error));
+      return false;
+    }
+    this.prompt(prompt);
     return true;
   }
 
@@ -2093,6 +2113,12 @@ export class LotsmanChat extends Adw.Bin {
     if (current) this.#openRecord = record;
     this.#hostConversation?.(record, current);
     if (!current) return;
+    // Nothing of a session Lotsman filled in is what the person wants next time.
+    if (record.supervised) {
+      this.#waitingCwd = null;
+      this._stack.visibleChildName = 'open';
+      return;
+    }
     this.#lastCwd = record.cwd;
     this.#waitingCwd = null;
     this.#onFolderUsed?.(record.cwd);

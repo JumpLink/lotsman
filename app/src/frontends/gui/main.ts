@@ -88,7 +88,9 @@ import {
   remoteBackends,
   callHost,
   parseLiveEntries,
+  endLeftOvers,
   parseMemoryState,
+  readLeftOvers,
   MEMORY_FINE,
   type MemoryWatchState,
   relayTunnel,
@@ -105,9 +107,18 @@ import { askToStart } from './ask-start.ts';
 import { offerNeedsYes } from '../../core/session-offer.ts';
 import { remoteSource } from '../../core/remote-source.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
-import { parseMemoryReport } from '../../core/memory-cause.ts';
-import { stagedMemory, stagedReport } from '../../core/memory-notice.ts';
-import { memoryReport, startMemoryWatch } from '../../core/memory-watch.ts';
+import { incidentStore, parseMemoryReport } from '../../core/memory-cause.ts';
+import { stagedLeftOvers, stagedMemory, stagedReport } from '../../core/memory-notice.ts';
+import {
+  memoryReport,
+  memoryTooTight,
+  readMemory,
+  sessionRoom,
+  startMemoryWatch,
+} from '../../core/memory-watch.ts';
+import { memoryAgents, memorySearchStore, type MemoryAgentChoice } from '../../core/memory-agent.ts';
+import { keepEndedAgents, readEndedAgents } from '../../core/ended-agents.ts';
+import { ensureDir } from '../../core/private-file.ts';
 import { migratedPaths } from '../../core/migrate.ts';
 import { markSeen, readNotices, writeNotices } from '../../core/notices.ts';
 import {
@@ -128,7 +139,9 @@ import {
   withConversationPatience,
   speechSetting,
   withSpeech,
+  memoryAgentSetting,
   namingSetting,
+  withMemoryAgent,
   withNamingSetting,
   withMainSession,
   withGlobalMcp,
@@ -151,7 +164,7 @@ import { realSpeech, withHostedSpeech } from './speech-engine.ts';
 import { cachedKeyring } from './speech-keyring.ts';
 import { loadPriel } from './priel.ts';
 import { MainWindow } from './window.ts';
-import { mcpServersFor, OWN_MCP_NAME } from '../../core/own-mcp.ts';
+import { mcpServersFor, OWN_MCP_NAME, readOnlyMcpServers } from '../../core/own-mcp.ts';
 import {
   defaultMcpNames,
   mergeGlobalMcp,
@@ -597,6 +610,19 @@ const memoryState = async (): Promise<MemoryWatchState> => {
   if (remoteHost) return parseMemoryState(await remoteHost.call('memory'));
   return memoryWatch?.state() ?? MEMORY_FINE;
 };
+/** The agents a new chat offers, with what each said it has; in a dev run the stand-in. */
+const memoryAgentChoices = (): readonly MemoryAgentChoice[] =>
+  (!hooks.agent
+    ? startupChoices
+    : hooks.agentChoices
+      ? STAND_IN_CHOICES
+      : [{ id: agent.command.id, source: 'host' as const, label: agent.command.title }]
+  ).map(({ id, source, label }) => ({
+    id,
+    source,
+    label,
+    options: configCache.read(id),
+  }));
 const memoryUse: MemoryUseHost = {
   report: async (ids) => {
     const staged = stagedReport(hooks.memory, ids);
@@ -609,7 +635,12 @@ const memoryUse: MemoryUseHost = {
     remoteHost
       ? (await remoteHost.call('memory.rest', { id })) === true
       : (await sessionService.restIdle(id)) > 0,
+  leftOvers: async () => stagedLeftOvers(hooks.memory) ?? readLeftOvers(endedAgents()),
+  endLeftOvers: async (chosen) => (stagedLeftOvers(hooks.memory) ? 0 : endLeftOvers(chosen, endedAgents())),
 };
+// Read each time: whoever runs the sessions, `listen` or this window, writes it.
+const endedAgents = (): ReadonlySet<string> => new Set(readEndedAgents(listenPaths().stateDir));
+keepEndedAgents(listenPaths().stateDir, (line) => console.log(`lotsman: ${line}`));
 if (remoteHost) console.log('lotsman: sessions run in lotsman listen');
 // Where an agent's `lotsman_screenshot` / `lotsman_restart` land, and the restart this copy resumes from.
 const selfControl = selfControlHost(
@@ -775,6 +806,23 @@ const status = await runAdwaitaApp({
           },
       memoryState,
       memoryUse,
+      supervisedMcpServers: () => readOnlyMcpServers(paths.settingsFile),
+      memoryAgent: {
+        setting: () => memoryAgentSetting(readSettings(paths.settingsFile).settings),
+        agents: memoryAgentChoices,
+        incidents: () => incidentStore(listenPaths().stateDir).read(),
+        searches: memorySearchStore(listenPaths().stateDir),
+        report: () => memoryUse.report([]),
+        leftOvers: () => memoryUse.leftOvers(),
+        folder: () => {
+          const folder = join(listenPaths().stateDir, 'memory-search');
+          ensureDir(folder);
+          return folder;
+        },
+        room: (state) => sessionRoom(readMemory(), state).enough,
+        tooTight: () => memoryTooTight(),
+        log: (line) => console.log(`lotsman: ${line}`),
+      },
       ...(remoteHost ? { remoteBackend: remoteBackends(remoteHost) } : {}),
       agent: agent.command,
       agentSource: agent.source,
@@ -1006,6 +1054,10 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withNamingSetting(readSettings(paths.settingsFile).settings, next),
           ),
+        loadMemoryAgent: () => memoryAgentSetting(readSettings(paths.settingsFile).settings),
+        saveMemoryAgent: (next) =>
+          saveSettings(paths.settingsFile, withMemoryAgent(readSettings(paths.settingsFile).settings, next)),
+        memoryAgents: () => memoryAgents(memoryAgentChoices()),
         // The list New chat shows, with what each agent offered when it last answered.
         namingAgents: () =>
           startupChoices.map((agent) => ({

@@ -23,7 +23,7 @@ import {
 import { memoryReadingFrom } from './stages.ts';
 
 /** The start of a command line is enough for the script's name; the rest is not even read into Lotsman. */
-const PROCESS_SCRIPT = [
+export const PROCESS_SCRIPT = [
   `grep -sHaoE '${AGENT_GROUP_ENV}=[0-9a-f-]+' /proc/[0-9]*/environ`,
   `grep -sHE '^(Name|RssAnon|RssShmem|VmSwap):' /proc/[0-9]*/status`,
   'ls -l /proc/[0-9]*/exe 2>/dev/null',

@@ -310,6 +310,11 @@ export interface SessionRecord {
    * grants nothing, and a record with it is not sent to again.
    */
   movedTo?: MovedTo;
+  /**
+   * A session Lotsman may have started by itself (ADR 0053): every act in it needs a person, whatever the mode
+   * of other chats is. It only ever takes away, so it is no permission (guardrail 1).
+   */
+  supervised?: true;
 }
 
 /** Where a session went when another device took it over, and when. */
@@ -333,6 +338,7 @@ export interface NewSession {
   reattach?: 'load' | 'resume' | null;
   mcp?: readonly string[];
   at: string;
+  supervised?: true;
 }
 
 export function newSession(input: NewSession): SessionRecord {
@@ -350,6 +356,7 @@ export function newSession(input: NewSession): SessionRecord {
   };
   // Left off the record when not given, so a record stays byte-identical to what older lotsman wrote.
   if (input.agentSource) record.agentSource = input.agentSource;
+  if (input.supervised) record.supervised = true;
   const mcp = cleanMcp(input.mcp);
   if (mcp !== null) record.mcp = mcp;
   assertScopeIsNotAuthority(record as unknown as Record<string, unknown>);
