@@ -813,6 +813,8 @@ function sanitizeTitles(record: SessionRecord): void {
     (typeof record.parentDevice !== 'string' || record.parentDevice === '' || record.parent === undefined)
   )
     delete record.parentDevice;
+  // Whatever a hand wrote there, it is read as the stricter of the two.
+  if ('supervised' in record) record.supervised = true;
   if ('wanted' in record) {
     const wanted = cleanWanted(record.wanted);
     if (wanted === null) delete record.wanted;

@@ -80,6 +80,7 @@ export function boundSession(record: SessionRecord): BoundSession {
     cwd: record.cwd,
     agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
     ...(wanted ? { wanted } : {}),
+    ...(record.supervised ? { supervised: true } : {}),
   };
 }
 

@@ -263,7 +263,12 @@ export class AcpClient {
    */
   reattach(
     sessionId: SessionId,
-    options: { cwd: string; mcpServers?: McpServer[]; additionalDirectories?: string[] },
+    options: {
+      cwd: string;
+      mcpServers?: McpServer[];
+      additionalDirectories?: string[];
+      _meta?: Record<string, unknown>;
+    },
   ): Promise<LoadSessionResponse | ResumeSessionResponse> {
     if (this.supportsLoadSession) {
       const params: LoadSessionRequest = {
@@ -271,6 +276,7 @@ export class AcpClient {
         cwd: options.cwd,
         mcpServers: options.mcpServers ?? [],
         ...(options.additionalDirectories ? { additionalDirectories: options.additionalDirectories } : {}),
+        ...(options._meta ? { _meta: options._meta } : {}),
       };
       return this.loadSession(params) as Promise<LoadSessionResponse | ResumeSessionResponse>;
     }
@@ -280,6 +286,7 @@ export class AcpClient {
         cwd: options.cwd,
         ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
         ...(options.additionalDirectories ? { additionalDirectories: options.additionalDirectories } : {}),
+        ...(options._meta ? { _meta: options._meta } : {}),
       };
       return this.resumeSession(params) as Promise<LoadSessionResponse | ResumeSessionResponse>;
     }

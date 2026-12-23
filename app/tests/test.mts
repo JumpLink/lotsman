@@ -63,6 +63,7 @@ import cliClaude from './unit/core/cli-claude.test.ts';
 import sandbox from './unit/core/sandbox.test.ts';
 import scope from './unit/core/scope.test.ts';
 import memoryCause from './unit/core/memory-cause.test.ts';
+import supervised from './unit/core/supervised.test.ts';
 import memoryWatch from './unit/core/memory-watch.test.ts';
 import shellPath from './unit/core/shell-path.test.ts';
 import catalog from './unit/core/catalog.test.ts';
@@ -273,6 +274,7 @@ run({
   sandbox,
   scope,
   memoryCause,
+  supervised,
   memoryWatch,
   shellPath,
   catalog,

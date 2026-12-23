@@ -38,6 +38,7 @@ export interface ConversationInput {
   readonly supportsResumeSession: boolean;
   /** The model and effort the person asked for on the new chat's card, or a start's spec (ADR 0049). */
   readonly wanted?: WantedSettings;
+  readonly supervised?: true;
 }
 
 export function conversationRecord(input: ConversationInput): SessionRecord {
@@ -51,6 +52,7 @@ export function conversationRecord(input: ConversationInput): SessionRecord {
     // Recorded now, from the agent's own capabilities, so `resume` knows what this session was
     // reattached with — not what it *should* have been.
     reattach: input.supportsLoadSession ? 'load' : input.supportsResumeSession ? 'resume' : null,
+    ...(input.supervised ? { supervised: true } : {}),
   });
   return input.wanted ? withWanted(record, input.wanted) : record;
 }
