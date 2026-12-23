@@ -34,7 +34,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     const records: SessionRecord[] =
       pickArgv<boolean>(raw, 'all') === true ? store.all() : forPrincipal(store.all(), principal);
     if (pickArgv<boolean>(raw, 'long') === true) {
-      for (const record of records) showSession(record);
+      for (const record of records) showSession(store.get(record.id) ?? record);
     } else {
       showSessionTable(records);
     }

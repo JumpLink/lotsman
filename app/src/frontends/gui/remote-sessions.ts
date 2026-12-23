@@ -130,7 +130,13 @@ function recordOf(session: WireSession, entries: readonly WireEntry[]): SessionR
     title: session.label,
     at: session.updatedAt,
   });
-  return { ...base, turns: entries.map(transcriptEntryOf) };
+  return {
+    ...base,
+    ...(session.agentChild && session.parent !== undefined
+      ? { parent: session.parent, agentChild: true as const }
+      : {}),
+    turns: entries.map(transcriptEntryOf),
+  };
 }
 
 /**

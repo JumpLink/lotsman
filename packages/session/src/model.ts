@@ -301,6 +301,12 @@ export interface SessionRecord {
    */
   parentDevice?: string;
   /**
+   * The agent's own subagent (ADR 0051): `parent` runs it, on `parent`'s process and connection, and only
+   * the process that holds `parent` writes this record. It has no process of its own and cannot be prompted
+   * or continued by itself. Never without `parent`.
+   */
+  agentChild?: true;
+  /**
    * How many times the transcript was cut (ADR 0044). A reader that follows it by position (`s.read`)
    * learns from it that the lines it has are not the ones there now. Absent: never.
    */
@@ -503,6 +509,16 @@ export function isMoved(record: SessionRecord): boolean {
 /** The sessions `parent` started, in the order given. */
 export function childrenOf(records: readonly SessionRecord[], parent: SessionId): SessionRecord[] {
   return records.filter((record) => record.parent === parent);
+}
+
+/** `record` as the session of a subagent that the agent of `parent` runs by itself (ADR 0051). */
+export function asAgentChild(record: SessionRecord, parent: SessionId): SessionRecord {
+  return { ...record, parent, agentChild: true };
+}
+
+/** Whether the agent itself runs this session, as a subagent of `parent`. */
+export function isAgentChild(record: Pick<SessionRecord, 'agentChild' | 'parent'>): boolean {
+  return record.agentChild === true && record.parent !== undefined;
 }
 
 /** What `labelOf` would say if the person had never renamed the session — what a cleared name falls back to. */

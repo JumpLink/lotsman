@@ -73,6 +73,8 @@ export function narrowChildUpdate(method: string, params: unknown): ChildSession
             prompt: null,
             // Measured: after a `session/load` nothing about a child that still runs is sent any more.
             lostOnLoad: true,
+            // Measured: `session/close` ends the child, whoever prompted it; `session/cancel` does nothing.
+            stop: 'close',
           }
         : { sessionUpdate: 'subagent_state_update', subagentSessionId: child, state };
     return { root, child, subagent };

@@ -87,6 +87,8 @@ import {
   WindowQuestions,
   envKnob,
   SessionService,
+  boundSession,
+  storedSubagent,
   parseLeftTurns,
   remoteBackends,
   callHost,
@@ -489,6 +491,10 @@ const windowNode = windowDevices({
       turnWriter.flush();
       return forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL);
     },
+    record: (id) => {
+      turnWriter.flush();
+      return sessionStore.get(id);
+    },
     running: (id) => sessionService.status(id) === 'running',
   },
   // A device's chat on a session here (plan 4.8): this window's host with the device as the principal,
@@ -583,7 +589,9 @@ const sessionStore = createSessionStore(paths.sessionsFile, {
 });
 
 // The session host of this process (plan session-host): every chat's agent is a hosted session here.
-const sessionService = new SessionService();
+const sessionService = new SessionService({
+  subagent: (id) => storedSubagent(sessionStore, turnWriter, boundSession)(id),
+});
 // One host per profile (plan session-host 3.7): when `lotsman listen` hosts, every chat of this window is
 // a viewer there and survives the window; otherwise this process hosts and holds the lock.
 const remoteHost = await connectSessionHost(listenPaths().stateDir);

@@ -67,6 +67,8 @@ export type PermissionView = {
   changes?: PermissionChange[];
   /** The subagent that asks, when the request came from a child session of this chat (ADR 0016). */
   subagent?: string;
+  /** That child session's id, so the question also stands in the subagent's own page (ADR 0051). */
+  childSession?: string;
   /**
    * The request named a session this chat cannot place: not its own, not a known subagent's (one not
    * announced yet). Still asked, labelled, never answered by Auto or a grant.
@@ -662,7 +664,7 @@ export class PermissionDesk {
   ask(
     request: RequestPermissionRequest,
     narrowed?: readonly PermissionOption[],
-    from?: Pick<PermissionView, 'subagent' | 'foreign' | 'changeNotShown' | 'answering'>,
+    from?: Pick<PermissionView, 'subagent' | 'childSession' | 'foreign' | 'changeNotShown' | 'answering'>,
   ): Promise<PermissionDecision> {
     // Who asks is the caller's to know (it maps child sessions, ADR 0016); a label, not a choice.
     const projected = { ...permissionView(request), ...from };

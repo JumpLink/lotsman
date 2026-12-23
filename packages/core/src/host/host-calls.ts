@@ -17,6 +17,7 @@
 
 import type { DeviceRight } from '../devices.ts';
 import { RewindInProgressError } from '../rewind.ts';
+import { subagentNoStop, subagentReadOnly } from '../composer-state.ts';
 import type { HostedSession } from './hosted-session.ts';
 import { statusOf, type LiveStatus, type SessionService } from './session-service.ts';
 
@@ -136,12 +137,20 @@ export async function callHost(
       const allowed = mayCall(principal, op);
       if (!allowed.ok) return fail(allowed.why);
       if (!hosted.controller.turnRunning) return done(false);
+      if (hosted.controller.snapshot.subagent?.canStop === false) return fail(subagentNoStop());
       hosted.controller.stop();
       return done(true);
     }
     case 'stop': {
       const allowed = mayCall(principal, op);
       if (!allowed.ok) return fail(allowed.why);
+      const { subagent } = hosted.controller.snapshot;
+      if (subagent) {
+        // Its session is its parent's work: stopping it is all there is to end.
+        if (hosted.controller.turnRunning && !subagent.canStop) return fail(subagentNoStop());
+        hosted.controller.stop();
+        return done(true);
+      }
       await service.end(id);
       return done(true);
     }
@@ -159,6 +168,7 @@ function prompt(
   if (!allowed.ok) return fail(allowed.why);
   const text = args['text'];
   if (typeof text !== 'string' || text.trim() === '') return fail('no text');
+  if (hosted.controller.snapshot.subagent) return fail(subagentReadOnly());
   if (hosted.controller.turnRunning) return fail('a turn is running; cancel it or wait');
   if (hosted.controller.snapshot.rewinding) return fail(new RewindInProgressError().message);
   // Not awaited: the turn's progress reaches every viewer as events; the call only says it went out.

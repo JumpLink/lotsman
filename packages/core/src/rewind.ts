@@ -11,7 +11,7 @@
 
 import type { UserMessage } from '@lotsman/acp/cursors';
 import type { SessionId } from '@lotsman/acp/types';
-import type { SessionStore, TranscriptEntry, TurnWriter } from '@lotsman/session';
+import { isAgentChild, type SessionStore, type TranscriptEntry, type TurnWriter } from '@lotsman/session';
 
 import { _ } from './i18n.ts';
 import { SENT_AGAIN_LINE } from './steering.ts';
@@ -36,6 +36,11 @@ export interface TranscriptHistory {
   read(sessionId: SessionId): readonly TranscriptEntry[];
   /** Keep the lines before `point`, back up the rest. Throws when the transcript is not the one read. */
   cut(sessionId: SessionId, point: RewindPoint, at: string): void;
+  /**
+   * Whose the stored session is (ADR 0051): `parent` is the chat whose subagent it is, `null` for a chat of its
+   * own. `null` as a whole: no such session is stored.
+   */
+  ownerOf?(sessionId: SessionId): { readonly parent: SessionId | null; readonly agent: string } | null;
 }
 
 /** The history over a session store. `writer` holds lines not written yet, which a cut must not miss. */
@@ -51,6 +56,10 @@ export function transcriptHistory(
     cut: (sessionId, point, at) => {
       writer?.flush();
       store.truncate(sessionId, { keep: point.index, first: { text: point.text, at: point.at }, at });
+    },
+    ownerOf: (sessionId) => {
+      const record = store.get(sessionId);
+      return record ? { parent: isAgentChild(record) ? record.parent! : null, agent: record.agent } : null;
     },
   };
 }

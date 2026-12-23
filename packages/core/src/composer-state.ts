@@ -90,6 +90,8 @@ export interface ComposerInput {
    * runs, because an idle queue sends by itself. Absent means no.
    */
   readonly queued?: boolean;
+  /** The page of a subagent that its agent runs (ADR 0051): nothing is written there, and Stop may be off. */
+  readonly subagent?: { readonly canStop: boolean };
 }
 
 export interface ComposerView {
@@ -112,6 +114,14 @@ export interface ComposerView {
   readonly turnNote: string;
 }
 
+/** Why nothing can be written to a subagent (ADR 0051), for its entry and for whoever asks over a link. */
+export const subagentReadOnly = (): string =>
+  _('The agent runs this subagent by itself. You can only read along.');
+
+/** Why a running subagent cannot be stopped by itself either. */
+export const subagentNoStop = (): string =>
+  _('The agent runs this subagent by itself. To stop it, stop the chat it belongs to.');
+
 /** Nothing to send to yet, because nothing is started yet — but nothing is open either. */
 const nothingToSendTo = () => _('No agent is attached to this window yet, so there is nothing to send to.');
 /** An agent is one moment away, or a message has nowhere to go. Both block Send; both are said. */
@@ -131,15 +141,17 @@ export function composerView(input: ComposerInput): ComposerView {
   const { state, agent } = input;
 
   if (state === 'thinking' || state === 'waiting-for-you') {
+    const { subagent } = input;
     return {
       action: input.queued === true ? 'send-now' : 'stop',
       // Stop stays live while the turn runs. It is the one control that must work with nothing else
       // finished, so nothing may take it away — including a missing agent, which is why this branch
       // does not consult `agent` or `sessionId`.
-      buttonEnabled: true,
-      entryEditable: true,
+      // A subagent is the one exception: stopping it alone is its agent's to offer.
+      buttonEnabled: subagent?.canStop ?? true,
+      entryEditable: subagent === undefined,
       // Not a reason for a sensitive button; the label says "Stop" and the turn note says why.
-      reason: '',
+      reason: subagent === undefined ? '' : subagent.canStop ? subagentReadOnly() : subagentNoStop(),
       status: '',
       turnNote:
         state === 'thinking'
@@ -148,12 +160,13 @@ export function composerView(input: ComposerInput): ComposerView {
     };
   }
 
-  if (input.unavailable) {
+  const off = input.unavailable ?? (input.subagent && subagentReadOnly());
+  if (off) {
     return {
       action: 'send',
       buttonEnabled: false,
       entryEditable: false,
-      reason: input.unavailable,
+      reason: off,
       status: '',
       turnNote: '',
     };

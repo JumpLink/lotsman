@@ -120,6 +120,7 @@ export class ConfigRow {
   readonly #model: MenuButton;
   readonly #mode: MenuButton;
   /** Compact until measured: a phone must not flash the wide row for a frame. */
+  #readOnly = false;
   #compact = true;
   readonly #onPermissionMode: ConfigRowOptions['onPermissionMode'];
   #permissionMode: PermissionMode = DEFAULT_PERMISSION_MODE;
@@ -220,6 +221,17 @@ export class ConfigRow {
     this.#render();
   }
 
+  /** Nothing here can be set: the page of a subagent (ADR 0051), whose questions always go to the person. */
+  setReadOnly(readOnly: boolean): void {
+    if (this.#readOnly === readOnly) return;
+    this.#readOnly = readOnly;
+    this.#render();
+  }
+
+  get #hasMode(): boolean {
+    return this.#onPermissionMode !== undefined && !this.#readOnly;
+  }
+
   setMcpToggles(view: McpTogglesView): void {
     this.#mcp = view;
     this.#render();
@@ -251,16 +263,13 @@ export class ConfigRow {
 
   openPage(page: ComposerPage): boolean {
     if (this.#compact) {
-      const settings = composerSettings(
-        this.#menu,
-        this.#onPermissionMode === undefined ? null : this.#permissionMode,
-      );
+      const settings = composerSettings(this.#menu, this.#hasMode ? this.#permissionMode : null);
       if (!settings.rows.some((row) => row.page === page)) return false;
       this.#openSettingsMenu(this.options, page);
       return true;
     }
     if (page === 'mode') {
-      if (this.#onPermissionMode === undefined) return false;
+      if (!this.#hasMode) return false;
       this.#openModeMenu(this.#mode.widget);
       return true;
     }
@@ -274,7 +283,7 @@ export class ConfigRow {
 
   /** The settings sheet's rows as they are now: the model, the effort, the permissions, "more". */
   settings(): ComposerSettings {
-    return composerSettings(this.#menu, this.#onPermissionMode === undefined ? null : this.#permissionMode);
+    return composerSettings(this.#menu, this.#hasMode ? this.#permissionMode : null);
   }
 
   /**
@@ -295,7 +304,7 @@ export class ConfigRow {
 
   #render(): void {
     this.#menu = composerMenu(this.#view, this.#mcp);
-    const hasMode = this.#onPermissionMode !== undefined;
+    const hasMode = this.#hasMode;
     this.#model.widget.visible = !this.#compact && this.#menu.visible;
     this.#mode.widget.visible = !this.#compact && hasMode;
     if (this.#menu.visible) this.#model.set(this.#menu.label, this.#menu.detail, this.#menu.tooltip);
@@ -354,10 +363,7 @@ export class ConfigRow {
    */
   #openSettingsMenu(anchor: Gtk.Widget, page: ComposerPage | null = null): void {
     const menu = this.#menu;
-    const settings = composerSettings(
-      menu,
-      this.#onPermissionMode === undefined ? null : this.#permissionMode,
-    );
+    const settings = composerSettings(menu, this.#hasMode ? this.#permissionMode : null);
     openMenu(anchor, (close, nav) => {
       const open = (target: ComposerPage) => nav.push(this.#settingsPage(menu, target, close, nav));
       const body = column();

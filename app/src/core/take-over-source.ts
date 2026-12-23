@@ -18,10 +18,12 @@ import {
   type TakeOverHost,
   type TakeOverPayload,
   handoffPrompt,
+  subagentReadOnly,
   type SessionService,
 } from '@lotsman/core';
 import {
   forPrincipal,
+  isAgentChild,
   isMoved,
   LOCAL_PRINCIPAL,
   withMovedTo,
@@ -63,6 +65,8 @@ export function takeOverHost(ports: TakeOverSourcePorts): TakeOverHost {
   const blockerOf = (id: string): string | null => {
     const record = ports.record(id);
     if (!record) return _('There is no such session here.');
+    // It lives in its parent's agent (ADR 0051), which has no file of it to hand over.
+    if (isAgentChild(record)) return subagentReadOnly();
     if (isMoved(record) && record.movedTo)
       return fmt(_('This session already continues on {device}.'), { device: record.movedTo.name });
     // Without the agent's own file the other device's agent would start without memory of it.

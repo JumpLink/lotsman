@@ -80,6 +80,7 @@ import {
   movesToBackground,
   offersBackground,
   offersSteering,
+  offersSubagentStop,
   steerBackgroundMeta,
   STEER_META,
   STEER_METHOD,
@@ -459,6 +460,11 @@ export class AcpClient {
   /** Whether such a message can send a running command to the background. */
   get supportsBackground(): boolean {
     return this.supportsSteering && offersBackground(this.#initializeResult);
+  }
+
+  /** Whether `session/cancel` with a subagent's id stops it, by what lotsman loads into the adapter. */
+  get stopsSubagents(): boolean {
+    return offersSubagentStop(this.#initializeResult);
   }
 
   /** Whether the agent takes a message into a running turn (`steering.ts`). False before the handshake. */

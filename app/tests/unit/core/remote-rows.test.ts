@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@gjsify/unit';
 
-import { parseWireSessions, toWireSession } from '@lotsman/core';
+import { parseWireSessions, toWireSession, wireListed } from '@lotsman/core';
 import { newSession, withMovedTo, type SessionRecord } from '@lotsman/session';
 
 import { isRemoteKey, mergeRows, RemoteRows, remoteKey } from '../../../src/core/remote-rows.ts';
@@ -169,6 +169,39 @@ export default async () => {
         'dev-viewer',
       );
       expect(rows.records[0]?.movedTo).toStrictEqual({ device: 'dev-viewer', name: 'Phone', at });
+    });
+  });
+
+  await describe('subagents of another device (ADR 0051)', async () => {
+    const at = '2026-12-01T10:00:00.000Z';
+    const mine = { ...local('sub', at), parent: 's1', agentChild: true as const };
+
+    await it('cross with their mark, and are rows of the same kind here', async () => {
+      const sent = toWireSession(mine, 'running', 'dev-viewer');
+      expect(sent.agentChild).toBe(true);
+      expect(toWireSession(local('s1', at)).agentChild).toBeUndefined();
+      const parsed = parseWireSessions({ sessions: [wire('s1', at), sent] })!;
+      const rows = RemoteRows.from([{ id: 'dev-pc', name: 'PC', online: true, sessions: parsed }], null);
+      const row = rows.records.find((record) => record.id === remoteKey('dev-pc', 'sub'));
+      expect(row?.agentChild).toBe(true);
+      expect(row?.parent).toBe(remoteKey('dev-pc', 's1'));
+      // Never without a parent: that would be a session nobody can reach.
+      const { parent: _gone, ...alone } = sent;
+      expect(parseWireSessions({ sessions: [alone] })?.[0]?.agentChild).toBeUndefined();
+    });
+
+    await it('never push a session out of the list, which the other side takes whole or not at all', async () => {
+      const subs = Array.from({ length: 600 }, (_, n) => ({
+        ...mine,
+        id: `sub_${n}`,
+        updatedAt: `2026-12-01T10:00:${String(n % 60).padStart(2, '0')}.000Z`,
+      }));
+      const listed = wireListed([...subs, local('s1', at), local('s2', at)]);
+      expect(listed.slice(0, 2).map((record) => record.id)).toStrictEqual(['s1', 's2']);
+      expect(listed.length).toBe(500);
+      expect(parseWireSessions({ sessions: listed.map((record) => toWireSession(record)) })?.length).toBe(
+        500,
+      );
     });
   });
 };

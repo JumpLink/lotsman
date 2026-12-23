@@ -62,7 +62,7 @@ import {
   type WireEntry,
   type WireSession,
 } from '@lotsman/core';
-import { failureAtEnd, labelOf, type SessionRecord } from '@lotsman/session';
+import { failureAtEnd, isAgentChild, labelOf, type SessionRecord } from '@lotsman/session';
 
 import { proofMatches, type ControlRequest, type ControlResponse } from './control-inbox.ts';
 import type { DeskState } from './interrupted.ts';
@@ -77,6 +77,7 @@ import {
 } from './mcp-reach.ts';
 import type { TokenScope } from './main-session.ts';
 import type { SessionRoom } from './memory-watch.ts';
+import { olderSubagents } from './session-groups.ts';
 import type { MainSessionSettings } from './settings.ts';
 
 /** What `lotsman_session_read` and `lotsman_sessions_list` say a session is doing. */
@@ -107,6 +108,8 @@ export interface DeskDevice {
 export interface SessionHost {
   /** The sessions the window lists, freshly read: the person's own and the main session's children. */
   records(): readonly SessionRecord[];
+  /** One session with its transcript, which `records` leaves out for a subagent (`agentChild`). */
+  record(id: string): SessionRecord | undefined;
   /** The live state of a session, or `null` when no chat holds it (never opened, or retired). */
   live(id: string): LiveSession | null;
   /** What a start's settings are checked against: the launchers here and the defaults. */
@@ -781,6 +784,8 @@ export class SessionDesk {
   #restoreTree(records: readonly SessionRecord[]): void {
     for (const record of records) {
       if (record.parent === undefined || record.parentDevice !== undefined) continue;
+      // The agent runs it, no session started it (ADR 0051): it counts against no limit and owes no notice.
+      if (isAgentChild(record)) continue;
       if (record.parent === record.id || this.#held.has(record.id)) continue;
       this.#held.set(record.id, this.#keyOf(record.parent));
     }
@@ -1731,6 +1736,8 @@ export class SessionDesk {
     message: string,
     interrupt: boolean,
   ): ControlResponse | 'sent' | 'queued' | 'steering' | 'interrupting' {
+    const subagent = this.#subagentRefusal(id);
+    if (subagent) return subagent;
     // An interrupt is a cancel: outside the subtree only of a turn this caller caused.
     this.#holdOrRefuse(caller, id, interrupt ? 'caused' : 'open');
     if (this.#ended.has(id)) return refused(`Refused: session ${id} was ended.`);
@@ -1887,9 +1894,30 @@ export class SessionDesk {
     return status === 'idle' && turnFailureOf(record) !== null ? 'failed' : status;
   }
 
-  /** What `caller` may read and list: the main session everything, any other session its own subtree. */
-  #visible(caller: Caller, id: string): boolean {
-    return caller.main || this.#open || this.#below(id, caller.key);
+  /**
+   * What `caller` may read and list: the main session everything, any other session its own subtree. A
+   * subagent (ADR 0051) is read by whoever runs it or may read the session that does.
+   */
+  #visible(caller: Caller, id: string, records: readonly SessionRecord[]): boolean {
+    if (caller.main || this.#open) return true;
+    let at = id;
+    for (let step = 0; step < MAX_WALK; step++) {
+      const record = records.find((candidate) => candidate.id === at);
+      if (!record || !isAgentChild(record)) break;
+      at = record.parent!;
+      if (at === caller.id) return true;
+    }
+    return this.#below(at, caller.key);
+  }
+
+  /** Why nothing is sent to `id` or stopped in it, when it is a subagent (ADR 0051); else `null`. */
+  #subagentRefusal(id: string): ControlResponse | null {
+    const record = this.#host.records().find((candidate) => candidate.id === id);
+    if (!record || !isAgentChild(record)) return null;
+    return refused(
+      `Refused: ${id} is a subagent that the agent of session ${record.parent} runs by itself. You can read it; ` +
+        `send to or stop ${record.parent} instead.`,
+    );
   }
 
   /**
@@ -1917,8 +1945,10 @@ export class SessionDesk {
       ...(typeof traceMethod === 'string' ? { method: traceMethod } : {}),
       ...(typeof traceSince === 'string' ? { since: traceSince } : {}),
     };
-    const record = this.#host.records().find((candidate) => candidate.id === id);
-    if (!record || !this.#visible(caller, id)) return refused(`No session ${id} in your reach.`);
+    const records = this.#host.records();
+    const listed = records.find((candidate) => candidate.id === id);
+    if (!listed || !this.#visible(caller, id, records)) return refused(`No session ${id} in your reach.`);
+    const record = isAgentChild(listed) ? (this.#host.record(id) ?? listed) : listed;
     const status = this.#status(id, record);
     const failure = status === 'failed' ? turnFailureOf(record) : null;
     // The kind and the end of a limit, never the provider's words: those are the session's text.
@@ -1996,11 +2026,17 @@ export class SessionDesk {
   #list(caller: Caller, args: Record<string, unknown>): ControlResponse {
     const extra = onlyKeys(args, []);
     if (extra) return refused(extra);
-    const sessions = this.#host
-      .records()
-      .filter((record) => record.id !== caller.id && this.#visible(caller, record.id))
+    const records = this.#host.records();
+    // The ended subagents of a day would bury the sessions: a few per parent, and how many more there are.
+    const older = olderSubagents(records, (id) => this.#host.live(id) !== null);
+    const visible = records.filter(
+      (record) => record.id !== caller.id && this.#visible(caller, record.id, records),
+    );
+    const sessions = visible
+      .filter((record) => !isAgentChild(record) || older.get(record.parent!)?.has(record.id) !== true)
       .map((record) => {
-        const holder = this.holderOf(record.id);
+        const subagent = isAgentChild(record);
+        const holder = subagent ? record.parent! : this.holderOf(record.id);
         return {
           id: record.id,
           title: labelOf(record),
@@ -2008,8 +2044,10 @@ export class SessionDesk {
           status: this.#status(record.id, record),
           held: this.#held.get(record.id) === caller.key,
           ...(holder !== null ? { parent: holder } : {}),
+          ...(subagent ? { subagent } : {}),
         };
       });
+    const left = visible.length - sessions.length;
     const views = this.#quotaHint(() => this.#quotaViews(), []);
     const agents = this.#host.specContext().agents.map((agent) => {
       const offer = agentOffer(agent, this.#host.offered(agent.id));
@@ -2042,8 +2080,10 @@ export class SessionDesk {
             .map(
               (row) =>
                 `${row.id}  ${row.status}  ${row.agent}${row.held ? '  held' : ''}` +
-                `${'parent' in row && !row.held ? `  under ${row.parent}` : ''}  ${row.title}`,
+                `${'subagent' in row ? `  subagent of ${row.parent}` : 'parent' in row && !row.held ? `  under ${row.parent}` : ''}` +
+                `  ${row.title}`,
             )
+            .concat(left > 0 ? [`(${left} more ended subagents)`] : [])
             .join('\n');
     const text = [
       rows,
@@ -2065,6 +2105,7 @@ export class SessionDesk {
       text,
       data: {
         sessions,
+        ...(left > 0 ? { moreSubagents: left } : {}),
         agents,
         mcpServers,
         devices,
@@ -2107,6 +2148,8 @@ export class SessionDesk {
     const id = this.#idOf(args, ['id', 'end']);
     const end = args['end'];
     if (end !== undefined && typeof end !== 'boolean') return refused('"end" must be true or false');
+    const subagent = this.#subagentRefusal(id);
+    if (subagent) return subagent;
     this.#holdOrRefuse(caller, id, end === true ? 'own' : 'caused');
     if (this.#ended.has(id))
       return { ok: true, text: `Session ${id} was already ended.`, data: { id, status: 'ended' } };

@@ -34,9 +34,11 @@ export class CollapseState {
   }
 }
 
+const parentsOf = (tree: readonly TreeRow[]): ReadonlyMap<string, string | undefined> =>
+  new Map(tree.map((row) => [row.record.id, row.parent?.id]));
+
 /** The ids on the way from a row up to its root, nearest parent first, the row itself excluded. */
-export function ancestorsOf(tree: readonly TreeRow[], id: string): string[] {
-  const parentOf = new Map(tree.map((row) => [row.record.id, row.parent?.id]));
+export function ancestorsOf(tree: readonly TreeRow[], id: string, parentOf = parentsOf(tree)): string[] {
   const out: string[] = [];
   const seen = new Set<string>([id]);
   for (let up = parentOf.get(id); up !== undefined && !seen.has(up); up = parentOf.get(up)) {
@@ -60,8 +62,9 @@ export function visibleRows(tree: readonly TreeRow[], state: CollapseState): boo
 /** Per row: the ids of everything beneath it (children, grandchildren, …). */
 export function descendantsOf(tree: readonly TreeRow[]): Map<string, string[]> {
   const out = new Map<string, string[]>();
+  const parentOf = parentsOf(tree);
   for (const row of tree) {
-    for (const up of ancestorsOf(tree, row.record.id)) {
+    for (const up of ancestorsOf(tree, row.record.id, parentOf)) {
       const list = out.get(up) ?? [];
       list.push(row.record.id);
       out.set(up, list);

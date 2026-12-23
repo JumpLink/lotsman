@@ -24,6 +24,8 @@ import {
   canHoldOwnMcp,
   ownMcpServers,
   boundSession,
+  storedSubagent,
+  subagentReadOnly,
   listFolders,
   LinkCaller,
   LimitMemory,
@@ -55,6 +57,7 @@ import {
   createSessionStore,
   createTurnWriter,
   forPrincipal,
+  isAgentChild,
   labelOf,
   type SessionStore,
   type TurnWriter,
@@ -104,6 +107,8 @@ export function hostSessionOptions(
   records: () => readonly { readonly id: string; readonly title: string; readonly parent?: string }[];
   /** A stored session as a device resumes it (plan 4.8): the host's own record and resolution. */
   resume: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
+  /** A subagent's stored session, to be read without an agent (ADR 0051). */
+  subagent: ReturnType<typeof storedSubagent>;
   /** This machine for a device's "Run where?" (plan 4.5). */
   info: () => HostInfo;
   /** A folder's subfolders for that form's picker (#323). */
@@ -133,14 +138,18 @@ export function hostSessionOptions(
       new FileInbox(join(listenPaths().stateDir, 'devices', 'inbox')).take(device, tid, session),
     deviceName: (id) => readDevices(devicePaths(listenPaths().stateDir)).get(id)?.name ?? null,
     flush: () => writer.flush(),
+    subagent: storedSubagent(store, writer, boundSession),
     records: () =>
-      forPrincipal(store.all(), LOCAL_PRINCIPAL).map((record) => ({
-        id: record.id,
-        title: labelOf(record),
-        ...(record.parent !== undefined && record.parentDevice === undefined
-          ? { parent: record.parent }
-          : {}),
-      })),
+      // A subagent goes on with its parent's turn, never by itself, so none is named there.
+      forPrincipal(store.all(), LOCAL_PRINCIPAL)
+        .filter((record) => !isAgentChild(record))
+        .map((record) => ({
+          id: record.id,
+          title: labelOf(record),
+          ...(record.parent !== undefined && record.parentDevice === undefined
+            ? { parent: record.parent }
+            : {}),
+        })),
     setParent: (id, parent, device) => {
       writer.flush();
       store.update(id, (record) => withParent(record, parent, device));
@@ -178,6 +187,8 @@ export function hostSessionOptions(
       // Only what `s.list` shows a device: this machine's own sessions.
       const record = forPrincipal(store.all(), LOCAL_PRINCIPAL).find((candidate) => candidate.id === id);
       if (!record) return null;
+      // Its parent's process runs it, or nothing does (ADR 0051): no agent is started on it.
+      if (isAgentChild(record)) throw new Error(subagentReadOnly());
       // A session another device took over is a read-only copy (ADR 0040): no device opens an agent on it.
       if (record.movedTo)
         throw new Error(fmt(_('This session continues on {device}.'), { device: record.movedTo.name }));

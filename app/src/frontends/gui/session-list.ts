@@ -30,9 +30,10 @@ import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 import { basename } from 'node:path';
 
-import { labelOf, type SessionRecord } from '@lotsman/session';
+import { isAgentChild, labelOf, type SessionRecord } from '@lotsman/session';
 
 import {
+  builtRows,
   groupTitles,
   groupByDate,
   groupOf,
@@ -199,8 +200,14 @@ export class SessionList {
   readonly #menus = new Map<string, Gio.Menu>();
   /** Which parents are expanded; memory only, kept across rebuilds. Collapsed by default. */
   readonly #collapse = new CollapseState();
-  /** The current tree, for ancestor and descendant lookups. */
+  /** The current tree, for ancestor and descendant lookups: every session, with a row or not. */
   #tree: TreeRow[] = [];
+  /** The rows of `#tree` that have a widget (`builtRows`), parallel to `#rows` and `#records`. */
+  #built: TreeRow[] = [];
+  /** Parents whose older ended subagents were asked for; memory only. */
+  readonly #allShown = new Set<string>();
+  /** Writes how many sessions under a parent work into its second line, in row order. */
+  #counts: ((running: number) => void)[] = [];
   #below = new Map<string, string[]>();
   /** Each row's expander, by session id. */
   #expanders = new Map<string, Gtk.ToggleButton>();
@@ -229,8 +236,13 @@ export class SessionList {
     // and it fires again for the row that is already open — which matters on a collapsed window,
     // where a person goes back and taps the same row again.
     this.#list.connect('row-activated', (_list, row) => {
-      const record = this.#records[row.get_index()];
-      if (!record) return;
+      const node = this.#built[row.get_index()];
+      if (!node) return;
+      const { record } = node;
+      if (node.more !== undefined && node.parent) {
+        this.#showAll(node.parent.id, row.get_index());
+        return;
+      }
       this.select(record.id);
       const origin = this.#remote.of(record.id);
       if (origin) options.onOpenRemote?.(origin);
@@ -323,6 +335,10 @@ export class SessionList {
    */
   /** What this row offers, in menu order. */
   #actionsOf(record: SessionRecord): RowAction[] {
+    if (this.#built.some((node) => node.more !== undefined && node.record === record)) return [];
+    // Its agent runs it (ADR 0051): the row can only be named.
+    if (isAgentChild(record))
+      return this.#menuOptions.onRename && !this.#remote.of(record.id) ? ['rename'] : [];
     // A remote row is renamed, started over and handed over on its own device; here it can be taken over.
     const origin = this.#remote.of(record.id);
     if (origin)
@@ -496,29 +512,15 @@ export class SessionList {
     const ordered = groupByDate(rest, now).flatMap((group) => [...group.records]);
     if (main) ordered.unshift(main);
     // Children right under their parent (ADR 0023): the tree the session tools grew.
-    const tree = nestTree(ordered);
-    this.#records = tree.map((row) => row.record);
-    this.#depths = tree.map((row) => row.depth);
-    this.#tree = tree;
-    this.#below = descendantsOf(tree);
+    this.#tree = nestTree(ordered);
+    this.#below = descendantsOf(this.#tree);
     this.#expanders = new Map();
+    this.#built = [];
+    this.#records = [];
+    this.#depths = [];
     this.#slots = [];
-    for (const node of tree) {
-      const record = node.record;
-      const { row, slot, expander } = buildRow(
-        node,
-        now,
-        (content) => this.#wrapRow(record, content),
-        this.#remote.of(record.id),
-      );
-      if (expander) {
-        this.#expanders.set(record.id, expander);
-        expander.connect('toggled', () => this.#setExpanded(record.id, expander.active));
-      }
-      this.#rows.push(row);
-      this.#slots.push(slot);
-      this.#list.append(row);
-    }
+    this.#counts = [];
+    for (const node of this.#wanted()) this.#addRow(node, this.#built.length);
     // The header func again, over every row: `append` evaluates only the row it inserted (measured
     // — appending a fifth row calls it for index 4 alone), so this is what makes each header a
     // function of the finished list rather than of the order the rows arrived in. One call, where
@@ -532,6 +534,69 @@ export class SessionList {
     this.#applyCollapse();
     this.#records.forEach((_record, index) => this.#applyActivity(index));
     this.#show(this.#records.length === 0 ? 'empty' : 'list');
+  }
+
+  /** The rows this list has a widget for now. */
+  #wanted(): TreeRow[] {
+    return builtRows(this.#tree, {
+      expanded: (id) => this.#collapse.isExpanded(id),
+      kept: (id) => id === this.#openId || this.#activityOf(id) !== null,
+      all: (parent) => this.#allShown.has(parent),
+    });
+  }
+
+  #addRow(node: TreeRow, index: number): void {
+    const { record } = node;
+    const { row, slot, expander, count } = buildRow(
+      node,
+      this.#now,
+      (content) => this.#wrapRow(record, content),
+      this.#remote.of(record.id),
+    );
+    if (expander) {
+      this.#expanders.set(record.id, expander);
+      expander.connect('toggled', () => this.#setExpanded(record.id, expander.active));
+    }
+    // Before the insertion: GTK asks for the row's header at once, by index.
+    this.#built.splice(index, 0, node);
+    this.#records.splice(index, 0, record);
+    this.#depths.splice(index, 0, node.depth);
+    this.#rows.splice(index, 0, row);
+    this.#slots.splice(index, 0, slot);
+    this.#counts.splice(index, 0, count);
+    this.#list.insert(row, index);
+  }
+
+  /**
+   * Add and remove the rows that `builtRows` now wants or no longer does. The order never changes here, so
+   * the rows that stay are left alone, with the focus and the scroll position.
+   */
+  #syncRows(): void {
+    const wanted = this.#wanted();
+    const ids = new Set(wanted.map((node) => node.record.id));
+    for (let index = this.#built.length - 1; index >= 0; index--) {
+      const { id } = this.#built[index]!.record;
+      if (ids.has(id)) continue;
+      const row = this.#rows[index]!;
+      for (const list of [this.#built, this.#records, this.#depths, this.#rows, this.#slots, this.#counts])
+        list.splice(index, 1);
+      this.#menus.delete(id);
+      this.#expanders.delete(id);
+      if (this.#marked === row) this.#marked = null;
+      this.#list.remove(row);
+    }
+    wanted.forEach((node, index) => {
+      if (this.#built[index]?.record.id !== node.record.id) this.#addRow(node, index);
+    });
+    this.#list.invalidate_headers();
+  }
+
+  /** The row "Show all" at `index`: the older subagents take its place, and the focus goes to the first. */
+  #showAll(parent: string, index: number): void {
+    this.#allShown.add(parent);
+    this.#syncRows();
+    this.#applyCollapse();
+    this.#rows[index]?.grab_focus();
   }
 
   /**
@@ -558,7 +623,7 @@ export class SessionList {
     this.#activity = new Map(activity);
     // A collapsed parent shows what happens beneath it, so a change in a child redraws its ancestors too.
     const touched = new Set<string>();
-    for (const record of this.#records) {
+    for (const { record } of this.#tree) {
       if (before.get(record.id) === activity.get(record.id)) continue;
       touched.add(record.id);
       for (const up of ancestorsOf(this.#tree, record.id)) touched.add(up);
@@ -590,12 +655,13 @@ export class SessionList {
 
   #setExpanded(id: string, expanded: boolean): void {
     if (!this.#collapse.set(id, expanded)) return;
+    this.#syncRows();
     this.#applyCollapse();
   }
 
   /** Show or hide rows from the collapse state, and bring each expander and parent slot up to date. */
   #applyCollapse(): void {
-    const shown = visibleRows(this.#tree, this.#collapse);
+    const shown = visibleRows(this.#built, this.#collapse);
     this.#rows.forEach((row, index) => (row.visible = shown[index] ?? true));
     for (const [id, button] of this.#expanders) {
       const expanded = this.#collapse.isExpanded(id);
@@ -617,6 +683,8 @@ export class SessionList {
     const slot = this.#slots[index];
     if (!record || !slot) return;
     showActivity(slot, this.#shownActivity(record.id));
+    const below = this.#below.get(record.id) ?? [];
+    this.#counts[index]?.(below.filter((kid) => this.#activityOf(kid) === 'running').length);
     const row = this.#list.get_row_at_index(index);
     if (row) this.#describe(row);
   }
@@ -630,6 +698,7 @@ export class SessionList {
     const parts = [
       ...(row === this.#marked ? [openSessionDesc()] : []),
       ...(origin ? [deviceDesc(origin)] : []),
+      ...(record && isAgentChild(record) ? [subagentOf(this.#built[row.get_index()]?.parent)] : []),
       ...(activity === null ? [] : [activityLabel(activity)]),
       ...(hidden > 0 && !this.#collapse.isExpanded(record?.id ?? '')
         ? [
@@ -652,17 +721,18 @@ export class SessionList {
 
   /** Mark a session as the open one, without activating it. Returns it, or `undefined`. */
   select(id: string): SessionRecord | undefined {
-    let row = this.#rowOf(id);
-    if (!row) return undefined;
+    if (!this.#tree.some(({ record }) => record.id === id)) return undefined;
+    // First, so that a subagent of any age gets its row (`#wanted`).
+    this.#openId = id;
     // A jump to a sub-session opens its parents, so the row it lands on is on screen.
-    let opened = false;
+    let opened = this.#rowOf(id) === null;
     for (const up of ancestorsOf(this.#tree, id)) opened = this.#collapse.set(up, true) || opened;
     if (opened) {
+      this.#syncRows();
       this.#applyCollapse();
-      row = this.#rowOf(id);
-      if (!row) return undefined;
     }
-    this.#openId = id;
+    const row = this.#rowOf(id);
+    if (!row) return undefined;
     this.#mark(row);
     return this.#records[row.get_index()];
   }
@@ -823,8 +893,15 @@ function buildRow(
   now: Date,
   wrap: (content: Gtk.Widget) => Gtk.Widget,
   origin?: RemoteOrigin,
-): { row: Gtk.ListBoxRow; slot: Gtk.Stack; expander: Gtk.ToggleButton | null } {
+): {
+  row: Gtk.ListBoxRow;
+  slot: Gtk.Stack;
+  expander: Gtk.ToggleButton | null;
+  /** Say how many sessions under this one work now. */
+  count: (running: number) => void;
+} {
   const record = node.record;
+  if (node.more !== undefined) return moreRow(node, node.more);
   const title = new Gtk.Label({
     label: labelOf(record),
     xalign: 0,
@@ -845,18 +922,25 @@ function buildRow(
   head.append(title);
   head.append(slot);
   head.append(when);
-  const where = new Gtk.Label({
+  const subagent = isAgentChild(record);
+  const place = (running: number): string =>
     // Only the parts that are there: a record with no usable `cwd` reads "opencode", not
     // "opencode · " — a dangling separator is the only thing on screen, which is the worst of both.
-    label: [
+    [
+      // The mark that its agent runs it by itself. Its folder is its parent's, right above.
+      subagent ? _('Subagent') : '',
       record.agent,
-      basenameOf(record.cwd),
-      node.children > 0
-        ? fmt(_n('{count} sub-session', '{count} sub-sessions', node.children), { count: node.children })
-        : '',
+      subagent ? '' : basenameOf(record.cwd),
+      running > 0
+        ? fmt(_n('{count} sub-session running', '{count} sub-sessions running', running), { count: running })
+        : node.children > 0
+          ? fmt(_n('{count} sub-session', '{count} sub-sessions', node.children), { count: node.children })
+          : '',
     ]
       .filter((part) => part !== '')
-      .join(' · '),
+      .join(' · ');
+  const where = new Gtk.Label({
+    label: place(0),
     xalign: 0,
     hexpand: true,
     ellipsize: Pango.EllipsizeMode.END,
@@ -918,8 +1002,38 @@ function buildRow(
       [Gtk.AccessibleProperty.DESCRIPTION],
       [fmt(_('Sub-session of {parent}'), { parent: labelOf(node.parent) })],
     );
-  return { row, slot, expander };
+  return {
+    row,
+    slot,
+    expander,
+    count: (running) => {
+      const text = place(running);
+      if (where.label !== text) where.label = text;
+    },
+  };
 }
+
+/** The row under a parent's newest subagents that brings the rest. */
+function moreRow(node: TreeRow, count: number): ReturnType<typeof buildRow> {
+  const label = new Gtk.Label({
+    label: fmt(_n('Show {count} older subagent', 'Show {count} older subagents', count), { count }),
+    xalign: 0,
+    ellipsize: Pango.EllipsizeMode.END,
+    marginTop: 10,
+    marginBottom: 10,
+    marginStart: 4 + indentOf(node.depth),
+    marginEnd: 4,
+    cssClasses: [CSS.dim, 'caption'],
+  });
+  // In a box, like every row's content: the list's own style pads that one (`css.ts`).
+  const box = new Gtk.Box();
+  box.append(label);
+  return { row: new Gtk.ListBoxRow({ child: box }), slot: activitySlot(), expander: null, count: () => {} };
+}
+
+/** What a screen reader hears for a subagent's row. */
+const subagentOf = (parent: SessionRecord | null | undefined): string =>
+  parent ? fmt(_('Subagent of {parent}.'), { parent: labelOf(parent) }) : _('Subagent');
 
 /** What a screen reader hears for a remote row's chip. */
 function deviceDesc(origin: RemoteOrigin): string {

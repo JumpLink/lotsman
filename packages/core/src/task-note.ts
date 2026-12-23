@@ -10,7 +10,7 @@
  * language (`taskNoteLine`). Pure, no `gi://`.
  */
 
-import type { TaskNote } from '@lotsman/session';
+import type { TaskNote, TranscriptEntry } from '@lotsman/session';
 
 import { isTaskOver, outlivesItsCall, taskElapsed, type AgentTask } from './agent-tasks.ts';
 import { _, fmt } from './i18n.ts';
@@ -141,3 +141,15 @@ function line(note: TaskNote, _: Translate): string | null {
 export const taskNoteLine = (note: TaskNote): string | null => line(note, _);
 /** For the record, in English like every system line. */
 export const taskNoteRecord = (note: TaskNote): string => line(note, same) ?? '';
+
+/** The last line of a subagent's record. */
+export function subagentEnd(
+  sessionId: string,
+  title: string,
+  state: 'completed' | 'failed' | 'stopped',
+  from: string,
+  to: string,
+): TranscriptEntry {
+  const task = { event: 'ended' as const, kind: 'subagent' as const, state, title, from, to };
+  return { kind: 'system', text: taskNoteRecord(task), at: to, sessionId, task };
+}

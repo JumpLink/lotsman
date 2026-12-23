@@ -13,8 +13,8 @@
 import { _, fmt } from '../../i18n.ts';
 import type { CommandModule } from 'yargs';
 
-import { onlyTheList, openAgent, type LotsmanPaths } from '@lotsman/core';
-import { createSessionStore } from '@lotsman/session';
+import { onlyTheList, openAgent, subagentNoStop, type LotsmanPaths } from '@lotsman/core';
+import { createSessionStore, isAgentChild } from '@lotsman/session';
 
 import { agentForRecorded } from './choose.ts';
 import { silentGate } from './gate.ts';
@@ -52,6 +52,12 @@ const command = (paths: LotsmanPaths): CommandModule => ({
           agentId,
         }),
       );
+      process.exitCode = 1;
+      return;
+    }
+
+    if (record && isAgentChild(record)) {
+      err(subagentNoStop());
       process.exitCode = 1;
       return;
     }

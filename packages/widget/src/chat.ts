@@ -42,7 +42,7 @@ import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/session';
+import { isAgentChild, type AgentSource, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
 
 import {
   composerView,
@@ -178,6 +178,7 @@ import {
   remoteChoice,
   TurnSilence,
   silenceNote,
+  subagentReadOnly,
   type TurnState,
 } from '@lotsman/core';
 
@@ -318,6 +319,8 @@ export interface LotsmanChatOptions {
   readonly history?: TranscriptHistory;
   /** Names of the sessions this one started that still work: a reset does not stop them, and says so. */
   readonly runningChildren?: (sessionId: string) => readonly string[];
+  /** Show the page of a subagent that works in this chat (ADR 0051). Absent: its row leads nowhere. */
+  readonly onOpenSubagent?: (sessionId: string) => void;
   /**
    * Start this session over with `text` in the entry, after asking the person (ADR 0029). It is what
    * "Reset to here" does on the first message. Absent: that message cannot be reset to.
@@ -795,6 +798,8 @@ export class LotsmanChat extends Adw.Bin {
   #lastSent: SentMessage<PromptImage> | null = null;
   #turnFailed = false;
   #runningTasks: readonly string[] = [];
+  #runningSubagents: readonly string[] = [];
+  #isSubagent = false;
   readonly #reset: ChatReset;
   /** The backend resets the conversation, and whether it did before it said it was over. */
   #rewinding = false;
@@ -1028,6 +1033,7 @@ export class LotsmanChat extends Adw.Bin {
         // Also an activity: a chat whose work still runs is not retired, and one whose work ended may be.
         onTasks: (view) => {
           this.#runningTasks = view.running.map((task) => task.title);
+          this.#runningSubagents = view.running.flatMap((task) => task.childSessionId ?? []);
           this.#composer?.setTasks(view);
           this.#renderAdapterNotice();
           this.#hostActivity?.();
@@ -1194,6 +1200,7 @@ export class LotsmanChat extends Adw.Bin {
       onQueueClear: () => this.#spoken.clear(),
       onQueueSendNow: () => void this.sendNow(),
       onStopTask: (id) => void this.#stopTask(id),
+      ...(options.onOpenSubagent ? { onOpenSubagent: options.onOpenSubagent } : {}),
       ...(this.#dictation && options.onDictationAutoSend
         ? {
             dictationAutoSend: this.#spoken.autoSend,
@@ -1363,6 +1370,11 @@ export class LotsmanChat extends Adw.Bin {
     // The recorded agent travels with the session, so the first prompt reattaches it on the copy
     // that holds its history (`resolveRecorded`) rather than on the widget's single agent.
     this.#agent.bind(boundSession(record));
+    // A subagent's page is read, never written (ADR 0051); its chat may have held another session before.
+    if (isAgentChild(record)) this.setSendReason(subagentReadOnly());
+    else if (this.#isSubagent) this.setSendReason(undefined);
+    this.#isSubagent = isAgentChild(record);
+    this.#config.setReadOnly(this.#isSubagent);
     // `bind` stopped a turn that belongs to another chat; its question, if any, is already settled.
     this.#permissions.close();
     this.#asks.close('the chat moved to another session');
@@ -3101,6 +3113,16 @@ export class LotsmanChat extends Adw.Bin {
     return this.#openRecord?.id ?? null;
   }
 
+  /** Whether the open session is a subagent that its agent runs: it has no turn, no queue and no agent here. */
+  get isSubagent(): boolean {
+    return this.#isSubagent;
+  }
+
+  /** The sessions of the subagents that work in this chat now. */
+  get runningSubagents(): readonly string[] {
+    return this.#runningSubagents;
+  }
+
   /** Why no prompt can be sent at all, or `undefined`. `LotsmanChatOptions.noAgent`'s own sentence. */
   get sendReason(): string | undefined {
     return this.#unavailable;
@@ -3172,6 +3194,7 @@ function composerInput(snapshot: AgentSnapshot, unavailable?: string): ComposerI
     startsConversation: snapshot.startsConversation,
     // `null` for every host that set no `modelPolicy`, so this changes nothing for lotsman's own window.
     modelBlock: snapshot.modelBlock,
+    ...(snapshot.subagent ? { subagent: snapshot.subagent } : {}),
   };
 }
 

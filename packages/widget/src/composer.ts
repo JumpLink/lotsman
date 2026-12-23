@@ -193,6 +193,8 @@ export interface ComposerOptions {
   readonly onQueueSendNow?: () => void;
   /** Stop on one row of the task strip. */
   readonly onStopTask?: (id: string) => void;
+  /** Show the session of a subagent on the task strip. Absent: its row names it and leads nowhere. */
+  readonly onOpenSubagent?: (sessionId: string) => void;
   /** Whether a dictation is sent by itself (ADR 0010, point 9). Absent: no switch for it. */
   readonly dictationAutoSend?: boolean;
   /** The person flipped "Send dictation automatically". */
@@ -366,7 +368,7 @@ export class Composer {
     this.#onQueueSendNow = options.onQueueSendNow;
     this.#dictationAutoSend = options.dictationAutoSend !== false;
     this.#onReadAloud = options.onReadAloud;
-    this.#tasks = new TaskStrip((id) => options.onStopTask?.(id), options.scrollArea);
+    this.#tasks = new TaskStrip((id) => options.onStopTask?.(id), options.scrollArea, options.onOpenSubagent);
     this.#config = options.config;
 
     const { onDictationPress, onDictationRelease, onDictationCancel, onHandsFreeToggle } = options;

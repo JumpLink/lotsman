@@ -14,7 +14,7 @@
  *   viewer's turn context at send time (the window's `turnContext`, which only the window can compute).
  * - `reply {sub, ask, value}`: a viewer's answer to a card or a host confirm it was shown.
  * - `detach {sub}`: the viewer leaves; the session goes on (a closed window, 3.8).
- * - `resume {id}`: a viewer of a stored session: `attach` when it is live, else the host starts its agent
+ * - `resume {id}`: a viewer of a stored session: `attach` when it is live or a subagent's (ADR 0051), else the host starts its agent
  *   from the host's own record (`HostServerOptions.resume`), never from what the caller sent.
  * - `as-device {device}`: from here on this link speaks for a paired device (the device node of another
  *   process relays a device's tunnel here, plan 4.8). Only as the first call; rights come from this host's
@@ -437,7 +437,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       if (typeof id !== 'string' || id === '') throw new Error('no session id');
       check('read');
       reach(id);
-      const live = options.service.find(id);
+      const live = options.service.join(id);
       if (live) {
         const viewer = adopt((events) => ({ hosted: live, view: live.attach(events) }));
         return { sub: viewer.sub, state: backendState(viewer.view) };
@@ -607,8 +607,14 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       if (isDevice()) return deviceCall(viewer, method, list);
       // Opening a session that already runs here (a window reopened after it closed) joins it: a
       // second controller on one session would be two agents writing one transcript.
-      const target = method === 'bind' ? (list[0] as { id?: unknown } | null) : null;
-      const live = target && typeof target.id === 'string' ? options.service.find(target.id) : undefined;
+      const target = method === 'bind' ? (list[0] as { id?: unknown; agentChild?: unknown } | null) : null;
+      // A subagent's session is joined also when it has ended: this host's own record says what it is.
+      const live =
+        target && typeof target.id === 'string'
+          ? target.agentChild === true
+            ? options.service.join(target.id)
+            : options.service.find(target.id)
+          : undefined;
       if (live && live !== viewer.hosted) {
         viewer.view.detach();
         const own = viewer.hosted;

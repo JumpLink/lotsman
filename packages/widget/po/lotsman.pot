@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 14:03+0100\n"
+"POT-Creation-Date: 2026-12-23 14:11+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -124,47 +124,47 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:483
+#: packages/core/src/agent-session.ts:520
 msgid ""
 "Lotsman may start this session by itself, so it asks you every time. That "
 "cannot be changed here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:486
+#: packages/core/src/agent-session.ts:523
 msgid ""
 "This session must ask before the agent does anything, and the agent could "
 "not be set to ask. Nothing was sent."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1612 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:1663 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1629
+#: packages/core/src/agent-session.ts:1680
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1634
+#: packages/core/src/agent-session.ts:1685
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1649
+#: packages/core/src/agent-session.ts:1700
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1716
+#: packages/core/src/agent-session.ts:1767
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1717
+#: packages/core/src/agent-session.ts:1768
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1722
+#: packages/core/src/agent-session.ts:1773
 msgid "Still running: {names}"
 msgstr ""
 
@@ -470,8 +470,8 @@ msgid "Options"
 msgstr ""
 
 #: packages/core/src/composer-menu.ts:130
-#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:340
-#: packages/widget/src/config-row.ts:391
+#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:349
+#: packages/widget/src/config-row.ts:397
 msgid "Permissions"
 msgstr ""
 
@@ -491,8 +491,8 @@ msgstr ""
 msgid "Effort"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:446
-#: packages/widget/src/config-row.ts:458
+#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:452
+#: packages/widget/src/config-row.ts:464
 msgid "More options"
 msgstr ""
 
@@ -500,29 +500,39 @@ msgstr ""
 msgid "Session settings"
 msgstr ""
 
-#: packages/core/src/composer-state.ts:116
+#: packages/core/src/composer-state.ts:119
+msgid "The agent runs this subagent by itself. You can only read along."
+msgstr ""
+
+#: packages/core/src/composer-state.ts:123
+msgid ""
+"The agent runs this subagent by itself. To stop it, stop the chat it belongs "
+"to."
+msgstr ""
+
+#: packages/core/src/composer-state.ts:126
 msgid ""
 "No agent is attached to this window yet, so there is nothing to send to."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:119
+#: packages/core/src/composer-state.ts:129
 msgid ""
 "No session is open, so there is nowhere to send this. Pick one from the list."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:146
+#: packages/core/src/composer-state.ts:158
 msgid "Working — the agent is answering."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:147
+#: packages/core/src/composer-state.ts:159
 msgid "The agent is waiting for your answer."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:210
+#: packages/core/src/composer-state.ts:223
 msgid "The agent exited. Your next message restarts it."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:224
+#: packages/core/src/composer-state.ts:237
 msgid "Stopped."
 msgstr ""
 
@@ -784,7 +794,7 @@ msgid "Recording {time} · release"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:69 packages/core/src/mic-view.ts:45
-#: packages/widget/src/composer.ts:600
+#: packages/widget/src/composer.ts:602
 msgid "Transcribing…"
 msgstr ""
 
@@ -1262,33 +1272,33 @@ msgstr ""
 msgid "Asks before every action."
 msgstr ""
 
-#: packages/core/src/permission.ts:110
+#: packages/core/src/permission.ts:112
 msgid "Allow once"
 msgstr ""
 
-#: packages/core/src/permission.ts:111
+#: packages/core/src/permission.ts:113
 msgid "Always allow"
 msgstr ""
 
-#: packages/core/src/permission.ts:112 packages/core/src/permission.ts:386
+#: packages/core/src/permission.ts:114 packages/core/src/permission.ts:388
 #: packages/widget/src/permission-card.ts:127
 msgid "Decline"
 msgstr ""
 
-#: packages/core/src/permission.ts:113
+#: packages/core/src/permission.ts:115
 msgid "Always decline"
 msgstr ""
 
-#: packages/core/src/permission.ts:386
+#: packages/core/src/permission.ts:388
 #: packages/widget/src/permission-card.ts:128
 msgid "Allow"
 msgstr ""
 
-#: packages/core/src/permission.ts:411
+#: packages/core/src/permission.ts:413
 msgid "The agent calls these: {names}"
 msgstr ""
 
-#: packages/core/src/permission.ts:509
+#: packages/core/src/permission.ts:511
 msgid "… {count} more line"
 msgid_plural "… {count} more lines"
 msgstr[0] ""
@@ -1318,40 +1328,40 @@ msgstr ""
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:506
+#: packages/core/src/questions/device-node.ts:509
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:529
+#: packages/core/src/questions/device-node.ts:532
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:555
+#: packages/core/src/questions/device-node.ts:558
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:749
+#: packages/core/src/questions/device-node.ts:752
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:770
+#: packages/core/src/questions/device-node.ts:773
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:954
+#: packages/core/src/questions/device-node.ts:957
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:956
+#: packages/core/src/questions/device-node.ts:959
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:957
+#: packages/core/src/questions/device-node.ts:960
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:977
+#: packages/core/src/questions/device-node.ts:980
 msgid "the device that asked it is revoked"
 msgstr ""
 
@@ -1594,7 +1604,7 @@ msgstr ""
 msgid "Reset"
 msgstr ""
 
-#: packages/core/src/rewind.ts:190
+#: packages/core/src/rewind.ts:199
 msgid ""
 "The chat is being reset, so this message was not sent. Send it again in a "
 "moment."
@@ -2003,7 +2013,7 @@ msgstr ""
 msgid "Reading aloud is not available here: {reason}"
 msgstr ""
 
-#: packages/core/src/wanted-options.ts:91
+#: packages/core/src/wanted-options.ts:92
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -2054,7 +2064,7 @@ msgid "Your answer"
 msgstr ""
 
 #: packages/widget/src/ask-card.ts:74 packages/widget/src/composer.ts:117
-#: packages/widget/src/composer.ts:671 packages/widget/src/composer.ts:675
+#: packages/widget/src/composer.ts:673 packages/widget/src/composer.ts:677
 msgid "Send"
 msgstr ""
 
@@ -2114,44 +2124,44 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1135
+#: packages/widget/src/chat.ts:1141
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1615
+#: packages/widget/src/chat.ts:1627
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1738
+#: packages/widget/src/chat.ts:1750
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1795
+#: packages/widget/src/chat.ts:1807
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:1849
+#: packages/widget/src/chat.ts:1861
 msgid "Resetting the chat…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2092 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2104 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2437
+#: packages/widget/src/chat.ts:2449
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2714
+#: packages/widget/src/chat.ts:2726
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2825
+#: packages/widget/src/chat.ts:2837
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -2258,31 +2268,31 @@ msgid_plural "{count} images"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/composer.ts:586
+#: packages/widget/src/composer.ts:588
 msgid "Discard this dictation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:587
+#: packages/widget/src/composer.ts:589
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:654
+#: packages/widget/src/composer.ts:656
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:669
+#: packages/widget/src/composer.ts:671
 msgid "Not sent"
 msgstr ""
 
-#: packages/widget/src/composer.ts:956
+#: packages/widget/src/composer.ts:958
 msgid "Images"
 msgstr ""
 
-#: packages/widget/src/composer.ts:960
+#: packages/widget/src/composer.ts:962
 msgid "Attach image"
 msgstr ""
 
-#: packages/widget/src/composer.ts:1069
+#: packages/widget/src/composer.ts:1071
 msgid "Sends in {seconds} s"
 msgstr ""
 
@@ -2290,11 +2300,11 @@ msgstr ""
 msgid "Chat options"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:418
+#: packages/widget/src/config-row.ts:424
 msgid "Agent mode"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:517
+#: packages/widget/src/config-row.ts:523
 msgid "Search"
 msgstr ""
 
@@ -2860,11 +2870,11 @@ msgstr ""
 msgid "Sign-in did not finish"
 msgstr ""
 
-#: packages/widget/src/task-strip.ts:81
+#: packages/widget/src/task-strip.ts:94
 msgid "Stop {title}"
 msgstr ""
 
-#: packages/widget/src/task-strip.ts:97
+#: packages/widget/src/task-strip.ts:110
 msgid "{title}: {state}"
 msgstr ""
 

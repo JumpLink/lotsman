@@ -17,6 +17,8 @@
  */
 
 import {
+  byRecency,
+  isAgentChild,
   labelOf,
   type EntryKind,
   type EntryNotice,
@@ -56,6 +58,8 @@ export interface WireSession {
    * the device that asked for the list, otherwise a paired device's id. Display only.
    */
   readonly movedTo?: { readonly device: string; readonly name: string; readonly at: string };
+  /** The agent of `parent` runs it by itself, as a subagent (ADR 0051): it can only be read. */
+  readonly agentChild?: true;
   /** The avatar's symbol the naming agent picked (ADR 0039), one of `AVATAR_GLYPHS`. Absent: hashed. */
   readonly icon?: string;
 }
@@ -113,6 +117,7 @@ export function toWireSession(
     updatedAt: record.updatedAt,
     ...(record.parent !== undefined ? { parent: record.parent } : {}),
     ...(parentDevice !== undefined ? { parentDevice } : {}),
+    ...(isAgentChild(record) ? { agentChild: true as const } : {}),
     ...(activity !== undefined ? { activity } : {}),
     ...(record.movedTo !== undefined
       ? {
@@ -127,6 +132,13 @@ export function toWireSession(
       ? { icon: record.avatarIcon }
       : {}),
   };
+}
+
+/** What `s.list` answers with: a list the other side takes whole, so subagents never push a session out. */
+export function wireListed(records: readonly SessionRecord[]): SessionRecord[] {
+  const own = records.filter((record) => !isAgentChild(record));
+  const subagents = records.filter((record) => isAgentChild(record)).sort(byRecency);
+  return [...own.slice(0, LIST_MAX), ...subagents.slice(0, Math.max(0, LIST_MAX - own.length))];
 }
 
 /** One line of a record as it may cross: the line's own text and a tool line's head, nothing else. */
@@ -272,6 +284,7 @@ export function parseWireSessions(value: unknown): WireSession[] | null {
       ...(isText(v['parent'], 200) && isText(v['parentDevice'], 200)
         ? { parentDevice: v['parentDevice'] }
         : {}),
+      ...(isText(v['parent'], 200) && v['agentChild'] === true ? { agentChild: true as const } : {}),
       ...(activity ? { activity } : {}),
       ...wireMovedTo(v['movedTo']),
       // An icon off the list is dropped, not refused: the row keeps its hashed symbol.

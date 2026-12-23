@@ -4,6 +4,8 @@ import { newSession, type SessionRecord } from '@lotsman/session';
 
 import {
   GROUP_ORDER,
+  builtRows,
+  ENDED_SUBAGENTS_LISTED,
   groupTitles,
   groupByDate,
   groupOf,
@@ -373,6 +375,78 @@ export default async () => {
       expect(nestTree([at('x', 'gone')]).map((row) => row.depth)).toStrictEqual([0]);
       const cycle = nestTree([at('p', 'q'), at('q', 'p')]);
       expect(cycle.map((row) => row.record.id).sort()).toStrictEqual(['p', 'q']);
+    });
+  });
+
+  await describe('the rows of the agents’ subagents (ADR 0051)', async () => {
+    const at = (n: number) => new Date(NOW.getTime() - n * 60_000).toISOString();
+    const rec = (id: string, n: number, more: object = {}): SessionRecord => ({
+      ...newSession({ id, agent: 'alpha', cwd: '/synthetic', title: id, at: at(n) }),
+      ...more,
+    });
+    const kids = (parent: string, count: number): SessionRecord[] =>
+      Array.from({ length: count }, (_, n) => rec(`${parent}_${n}`, n, { parent, agentChild: true }));
+    const ids = (
+      records: SessionRecord[],
+      is: { expanded?: string[]; kept?: string[]; all?: string[] } = {},
+    ): string[] =>
+      builtRows(nestTree(records), {
+        expanded: (id) => is.expanded?.includes(id) === true,
+        kept: (id) => is.kept?.includes(id) === true,
+        all: (id) => is.all?.includes(id) === true,
+      }).map((row) => (row.more === undefined ? row.record.id : `+${row.more}`));
+
+    await it('none is built until its parent is expanded; a session the person started always is', async () => {
+      const records = [rec('a', 0), ...kids('a', 200), rec('own', 1, { parent: 'a' }), rec('b', 2)];
+      expect(ids(records)).toStrictEqual(['a', 'own', 'b']);
+      expect(nestTree(records)[0]?.children).toBe(201);
+    });
+
+    await it('expanded: the newest ended ones, whatever works or is open, and a row for the rest', async () => {
+      const records = [rec('a', 0), ...kids('a', 9), rec('b', 1)];
+      expect(ENDED_SUBAGENTS_LISTED).toBe(5);
+      expect(ids(records, { expanded: ['a'] })).toStrictEqual([
+        'a',
+        'a_0',
+        'a_1',
+        'a_2',
+        'a_3',
+        'a_4',
+        '+4',
+        'b',
+      ]);
+      expect(ids(records, { expanded: ['a'], kept: ['a_8'] })).toStrictEqual([
+        'a',
+        'a_0',
+        'a_1',
+        'a_2',
+        'a_3',
+        'a_4',
+        'a_8',
+        '+3',
+        'b',
+      ]);
+      expect(ids(records, { expanded: ['a'], all: ['a'] }).length).toBe(11);
+      expect(ids([rec('a', 0), ...kids('a', 5)], { expanded: ['a'] }).length).toBe(6);
+    });
+
+    await it('a subagent’s own subagents follow it, and are gone with it', async () => {
+      const records = [rec('a', 0), ...kids('a', 1), ...kids('a_0', 7)];
+      expect(ids(records, { expanded: ['a_0'] })).toStrictEqual(['a']);
+      expect(ids(records, { expanded: ['a', 'a_0'] })).toStrictEqual([
+        'a',
+        'a_0',
+        'a_0_0',
+        'a_0_1',
+        'a_0_2',
+        'a_0_3',
+        'a_0_4',
+        '+2',
+      ]);
+    });
+
+    await it('one whose parent is not listed stands alone, so nothing vanishes', async () => {
+      expect(ids(kids('gone', 1))).toStrictEqual(['gone_0']);
     });
   });
 };
