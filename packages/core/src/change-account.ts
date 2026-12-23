@@ -10,7 +10,7 @@
  */
 
 import type { SessionId } from '@lotsman/acp/types';
-import type { AgentRef, EntryKind, TranscriptEntry } from '@lotsman/session';
+import type { AgentRef, TranscriptEntry } from '@lotsman/session';
 
 import { FIRST_ACCOUNT, agentKey } from './agents/accounts.ts';
 import type { NewChatAgent } from './agents/new-chat.ts';
@@ -131,14 +131,9 @@ export function accountEntry(
   };
 }
 
-/** Whether the agent said nothing to the last message: then it is sent again, and the agent is not told to go on. */
-export function saidNothing(items: readonly { readonly kind: EntryKind }[]): boolean {
-  return items.filter(({ kind }) => kind !== 'system' && kind !== 'host').at(-1)?.kind === 'user';
-}
-
 /**
- * What "go on" sends when the refused turn had already done something. A plain message in the person's name,
- * so the agent also learns why its work ended.
+ * What "go on" sends. The refused message is in the agent's own conversation, so it is not sent a second time.
+ * A plain message in the person's name, so the agent also learns why its work ended.
  */
 export const continueAfterLimit = (): string =>
   _('You were stopped by a usage limit. This chat now runs on another account. Continue where you left off.');

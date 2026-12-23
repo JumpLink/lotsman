@@ -124,7 +124,6 @@ import {
   continueAfterLimit,
   continueAfterMemory,
   goOnWithLabel,
-  saidNothing,
   type AccountChoice,
   sendAgainHint,
   sendAgainLabel,
@@ -2398,9 +2397,10 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   #goOnAfterLimit(): void {
-    // A message that waited goes out by itself now.
+    // A message that waited goes out by itself now, and one that never went out does so instead.
     if (this.#queue.next !== null) return;
-    if (this.#lastPrompt !== null && saidNothing(this.#transcript.items)) this.#sendAgain();
+    const waiting = this.#withPictures(waitingToGoOn(this.#transcript.undelivered), 0);
+    if (waiting.ats.length > 0) this.#promptEarlier(waiting);
     else this.#submitOwn(continueAfterLimit());
   }
 

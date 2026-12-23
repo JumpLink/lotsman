@@ -855,6 +855,7 @@ export default async () => {
       // The account it is on: nothing to do, and nothing done.
       expect(await no({ id, account: 'default' })).toBe(true);
       // Servers the caller does not have would start there: a start would ask the person, so this is theirs.
+      host.mcpOf = () => ['@alpha'];
       host.ownMcp = (_agent, _cwd, account) =>
         account === 'work' ? [{ name: 'syn', source: '/syn/b' }] : [];
       const asks = await r.call('session_account', { id, account: 'work' });

@@ -18,8 +18,6 @@ import {
   onAccountRef,
   quotaFromRefusal,
   quotaView,
-  saidNothing,
-  toTranscriptItems,
   turnFailureEntry,
   type NewChatAgent,
 } from '@lotsman/core';
@@ -299,13 +297,6 @@ export default async () => {
         true,
       );
       expect(limitNotice('rate-limit', '', at(1), 30).usage).toBe(undefined);
-    });
-
-    await it('the message goes out again only when the agent had said nothing to it', () => {
-      const line: TranscriptEntry = { kind: 'agent', text: 'I began', at: at(2), sessionId: ID };
-      expect(saidNothing(toTranscriptItems([asked, refused]))).toBe(true);
-      expect(saidNothing(toTranscriptItems([asked, line, refused]))).toBe(false);
-      expect(saidNothing([])).toBe(false);
     });
   });
 };

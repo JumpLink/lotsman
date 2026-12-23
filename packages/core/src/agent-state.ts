@@ -27,12 +27,14 @@ export const AGENT_STATE_MAX = 64 * 1024 * 1024;
  * What of a Claude Code file is the conversation, by `type`. `attachment` is not: its lines carry the
  * organisation (`credential_org`), the system prompt and the tool list (`prompt_snapshot`), the
  * environment, settings and hook output. A `system` line only as the marker of a compaction, because the
- * others carry hook commands. Anything else is not copied, and neither is a line type a newer version adds.
+ * others carry hook commands. An `assistant` line that reports a refusal of the API ("You've hit your limit")
+ * is the agent's own remark: it is kept from the model by a key that does not cross. Anything else is not copied, and neither is a line type a newer version adds.
  */
 function claudeKeeps(row: Record<string, unknown>): boolean {
   switch (row['type']) {
-    case 'user':
     case 'assistant':
+      return row['isApiErrorMessage'] !== true;
+    case 'user':
     case 'ai-title':
     case 'last-prompt':
       return true;
@@ -151,6 +153,50 @@ function isPrompt(row: Row): boolean {
 }
 
 /**
+ * `rows` with a message whose parent is not in the file put behind the message before it. Files moved by a
+ * Lotsman up to 0.8.0 have such gaps, one per turn (`relinked`): a walk up the parents would end at the first
+ * one, and the turns before it would be lost with the next rewind.
+ */
+function withoutGaps(rows: readonly Row[]): Row[] {
+  const known = new Set<unknown>(rows.map((row) => row['uuid']));
+  let before: unknown = null;
+  return rows.map((row) => {
+    if (!isMessage(row)) return row;
+    const parent = parentOf(row);
+    const gap = typeof parent === 'string' && !known.has(parent) && before !== null;
+    const whole = gap ? { ...row, parentUuid: before } : row;
+    before = row['uuid'];
+    return whole;
+  });
+}
+
+/** `kept`, with whatever pointed at a row of `rows` that stays behind pointing at the next one above it. */
+function relinked(kept: readonly Row[], rows: readonly Row[]): Row[] {
+  const parents = new Map<unknown, unknown>();
+  for (const row of rows)
+    if (typeof row['uuid'] === 'string') parents.set(row['uuid'], parentOf(row) ?? null);
+  const there = new Set<unknown>(kept.map((row) => row['uuid']));
+  const above = (id: unknown): unknown => {
+    const seen = new Set<unknown>();
+    let at = id;
+    while (typeof at === 'string' && !there.has(at) && parents.has(at) && !seen.has(at)) {
+      seen.add(at);
+      at = parents.get(at);
+    }
+    return at;
+  };
+  return kept.map((row) => {
+    const links = ['parentUuid', 'logicalParentUuid', 'leafUuid'].filter(
+      (key) => typeof row[key] === 'string',
+    );
+    const moved = links.filter((key) => above(row[key]) !== row[key]);
+    return moved.length === 0
+      ? row
+      : { ...row, ...Object.fromEntries(moved.map((key) => [key, above(row[key])])) };
+  });
+}
+
+/**
  * The conversation that goes on after a rewind, or `null` when the mark does not fit the file. Claude Code
  * keeps dropped turns in the file as branches, and only the mark on this device says not to follow the last
  * one, so none of them may travel.
@@ -212,9 +258,10 @@ export function exportAgentState(
     if (rows[0]?.['type'] !== 'session') return fail('the Pi session file does not start with its header');
     return { ok: true, text };
   }
-  const live = rewound ? keptAfterRewind(rows, rewound) : rows;
+  const whole = withoutGaps(rows);
+  const live = rewound ? keptAfterRewind(whole, rewound) : whole;
   if (live === null) return fail('the chat was reset, and what was dropped then could not be told apart');
-  const kept = live.filter(claudeKeeps).map(keysOf);
+  const kept = relinked(live.filter(claudeKeeps), whole).map(keysOf);
   if (kept.length === 0) return fail('the Claude Code session file holds no conversation');
   return { ok: true, text: textOf(kept) };
 }
