@@ -39,7 +39,7 @@ import {
   type PeerLinkOptions,
 } from '@gjsify/peer';
 
-import type { SessionRecord } from '@lotsman/session';
+import { archivedIds, isAgentChild, type SessionRecord } from '@lotsman/session';
 
 import { _, fmt } from '../i18n.ts';
 import { mayCall, type Principal } from '../host/host-calls.ts';
@@ -571,13 +571,16 @@ export class DeviceNode {
       );
       const running = this.#options.sessions?.running;
       const restarts = mayCall(principal, 'restart').ok ? this.#options.sessions?.agentRuns : undefined;
+      const archived = archivedIds(records);
+      const mayArchive = mayCall(principal, 'archive').ok;
       return {
-        sessions: wireListed(records).map((record) =>
+        sessions: wireListed(records, archived).map((record) =>
           toWireSession(
             record,
             waiting.has(record.id) ? 'waiting' : running?.(record.id) ? 'running' : undefined,
             device.id,
             restarts?.(record.id) === true,
+            { archived: archived.has(record.id), mayArchive: mayArchive && !isAgentChild(record) },
           ),
         ),
       };

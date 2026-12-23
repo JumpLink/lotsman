@@ -189,7 +189,7 @@ export default async function run(): Promise<void> {
         ...newSession({ id: 'ses_own', agent: 'pi', cwd: '/fixture', at: '2026-12-01T10:00:00.000Z' }),
         parent: ROOT,
       });
-      expect(h.store.remove(ROOT)).toBe(true);
+      expect(h.store.remove(ROOT)[0]).toBe(ROOT);
       // A session the person's agent started through Lotsman is one of its own and stays.
       expect(h.store.all().map(({ id }) => id)).toStrictEqual(['ses_own']);
       expect(h.store.get(CHILD)).toBe(undefined);

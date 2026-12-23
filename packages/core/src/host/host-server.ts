@@ -19,6 +19,8 @@
  * - `as-device {device}`: from here on this link speaks for a paired device (the device node of another
  *   process relays a device's tunnel here, plan 4.8). Only as the first call; rights come from this host's
  *   own device list (`deviceRights`), read on every call.
+ * - `archive`, `unarchive`, `delete.ask`, `delete`: a stored session, live or not (`session-shelf.ts`).
+ * - `shelf.changes`: a number that is another one after each of them, for a window to look at.
  * - `devices.*`: other devices' sessions through this process's device node (`device-desk.ts`).
  *
  * **Principals (plan 4.8).** A link is a `person` unless the server was given a device principal (a
@@ -49,6 +51,7 @@ import type { HostedSession, HostedView, ViewerEvents } from './hosted-session.t
 import { CHAT_BACKEND_GETTERS, CHAT_BACKEND_METHODS, type HostSessionSpec } from './remote-backend.ts';
 import type { Frame, FrameLink } from './local-link.ts';
 import type { SessionService } from './session-service.ts';
+import { callShelf, isShelfOp, type SessionShelf } from './session-shelf.ts';
 import { MEMORY_FINE, type MemoryWatchState } from '../memory/watchdog.ts';
 import { pipeLinks } from './tunnel.ts';
 import { originLine } from '../origin-line.ts';
@@ -172,6 +175,8 @@ export interface HostServerOptions {
   readonly memoryReport?: () => Promise<unknown>;
   /** The turns this host found cut off, for a window that goes on with them (ADR 0045). */
   readonly turns?: TurnOffer;
+  /** Archives and deletes this profile's sessions (ADR 0055). Absent: these calls fail. */
+  readonly shelf?: SessionShelf;
   readonly startFor?: (request: { readonly agent: string; readonly cwd: string }) => {
     readonly spec: HostSessionSpec;
     readonly agent: NewChatRef;
@@ -469,6 +474,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       if (typeof id !== 'string' || id === '') throw new Error('no session id');
       check('read');
       reach(id);
+      options.shelf?.assertThere(id);
       const live = options.service.join(id);
       if (live) {
         const viewer = adopt((events) => ({ hosted: live, view: live.attach(events) }));
@@ -631,6 +637,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       // Opening a session that already runs here (a window reopened after it closed) joins it: a
       // second controller on one session would be two agents writing one transcript.
       const target = method === 'bind' ? (list[0] as { id?: unknown; agentChild?: unknown } | null) : null;
+      if (typeof target?.id === 'string') options.shelf?.assertThere(target.id);
       // A subagent's session is joined also when it has ended: this host's own record says what it is.
       const live =
         target && typeof target.id === 'string'
@@ -673,6 +680,10 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       const result = await callHost(options.service, principalOf(), op, args);
       if (!result.ok) throw new Error(result.error);
       return result.value;
+    }
+    if (isShelfOp(op)) {
+      if (!options.shelf) throw new Error('this host archives and deletes nothing');
+      return callShelf(options.shelf, principalOf(), op, args);
     }
     throw new Error(`unknown call ${op}`);
   };

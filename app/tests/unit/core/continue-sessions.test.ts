@@ -672,6 +672,18 @@ export default async () => {
       expect(w.it.holds('a')).toBe(false);
     });
 
+    await it('a deleted session leaves the line and the cards', async () => {
+      const w = world([record('a'), record('b')]);
+      w.it.take(left({ ended: 'quit', offer: [cut('a'), cut('b')] }));
+      w.it.deleted(new Set(['a']));
+      expect(w.it.view.offered).toBe(1);
+      expect(w.it.holds('a')).toBe(false);
+      expect(w.calls).toContain('drop a');
+      w.it.acceptOffer();
+      await settle();
+      expect(begun(w.calls)).toStrictEqual(['begin b']);
+    });
+
     await it('Stop All says first how many it ends', async () => {
       expect(stopAllConfirmation(1).heading).toBe('Stop 1 Session?');
       const { heading, confirm, cancel } = stopAllConfirmation(7);

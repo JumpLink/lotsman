@@ -382,6 +382,17 @@ export default async () => {
         expect(restartable(sessions)).toStrictEqual([]);
         allowRights(a.list, phone.id, ['start']);
         expect(restartable(await nodeB.listSessions(desktop.id))).toStrictEqual(['ses_b', 'ses_c']);
+        // So does archiving and deleting (ADR 0055). An archived one is listed last, and says so.
+        expect(sessions.some((s) => s.mayArchive || s.archived)).toBe(false);
+        records[1] = { ...records[1]!, archivedAt: new Date(now).toISOString() };
+        const shelved = await nodeB.listSessions(desktop.id);
+        expect(shelved.map((s) => [s.id, s.archived ?? false, s.mayArchive ?? false])).toStrictEqual([
+          ['ses_a', false, true],
+          ['ses_c', false, true],
+          ['ses_d', false, true],
+          ['ses_b', true, true],
+        ]);
+        delete records[1]!.archivedAt;
         // The naming agent's symbol travels (ADR 0039); one off the list does not.
         expect(sessions.map((s) => s.icon ?? null)).toStrictEqual([null, 'starred-symbolic', null, null]);
         expect(sessions.slice(2).map((s) => [s.parent, s.parentDevice])).toStrictEqual([

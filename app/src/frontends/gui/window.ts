@@ -69,7 +69,11 @@
  * visible one; only the close path speaks to all of them.
  */
 
-import { keepListedRecord } from '../../core/session-groups.ts';
+import { keepListedRecord, nestTree } from '../../core/session-groups.ts';
+import { rowMatches, searchWords, untouchedSince } from '../../core/session-archive.ts';
+import { ShelfActions } from '../../core/shelf-actions.ts';
+import { TranscriptSearch } from '../../core/transcript-search.ts';
+import { descendantsOf } from '../../core/tree-collapse.ts';
 import type { AgentCallLimits } from '../../core/agent-calls.ts';
 import { _, _n, fmt } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
@@ -83,6 +87,7 @@ import Gtk from '@girs/gtk-4.0';
 import { hostname } from 'node:os';
 
 import {
+  archivedIds,
   agentRefOf,
   childrenOf,
   isAgentChild,
@@ -94,6 +99,7 @@ import {
   type AgentSource,
   type SessionRecord,
   type TranscriptEntry,
+  type SessionHead,
 } from '@lotsman/session';
 
 import {
@@ -151,6 +157,7 @@ import {
   type TakeOverTarget,
   type TranscriptHistory,
   folderGone,
+  type ShelfOp,
 } from '@lotsman/core';
 import {
   modelInUse,
@@ -253,7 +260,7 @@ import type { ProgramUpdates } from './program-updates.ts';
 import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
 import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.ts';
-import { RemoteRows, remoteKey, type RemoteOrigin } from '../../core/remote-rows.ts';
+import { isRemoteKey, RemoteRows, remoteKey, type RemoteOrigin } from '../../core/remote-rows.ts';
 import { NEW_CHAT, UnsentDrafts } from '../../core/unsent-store.ts';
 import { remoteRowActionsOf } from './row-actions.ts';
 import { fileAgentState, unfileAgentState, type AgentStateRoots } from '../../core/agent-state-files.ts';
@@ -274,9 +281,11 @@ import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
 import { showMemoryUse, type MemoryUseHost } from './memory-page.ts';
 import { showReceivedFiles } from './received-files.ts';
+import { showDeleteDialog, showDeleteLeftovers } from './delete-dialog.ts';
+import { showTidyDialog } from './tidy-dialog.ts';
 import { showRenameDialog } from './rename-dialog.ts';
 import { showResetDialog, showRestartProblem } from './reset-dialog.ts';
-import { SessionList } from './session-list.ts';
+import { SessionLists } from './session-lists.ts';
 import Template from './window.blp';
 
 /**
@@ -422,6 +431,14 @@ export interface MainWindowOptions {
    * error page instead of killing the app before there is a window to say why.
    */
   readonly loadSessions: () => readonly SessionRecord[];
+  /**
+   * Archiving and deleting (ADR 0055): one call to the process that holds this device's sessions, and the
+   * store's records without their transcripts, to see what changed. Absent: neither is offered.
+   */
+  readonly shelf?: {
+    readonly call: (op: ShelfOp, args: Readonly<Record<string, unknown>>) => Promise<unknown>;
+    readonly heads: () => readonly SessionHead[];
+  };
   /**
    * One record as the store holds it now, or `undefined`. Opening and switching use this: `loadSessions`
    * reads and parses every transcript of the store.
@@ -617,6 +634,14 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   declare readonly _sidebarPage: Adw.NavigationPage;
   declare readonly _sidebarTitle: Adw.WindowTitle;
+  declare readonly _sidebarNav: Adw.NavigationView;
+  declare readonly _listPage: Adw.NavigationPage;
+  declare readonly _archivePage: Adw.NavigationPage;
+  declare readonly _archiveHost: Adw.Bin;
+  declare readonly _searchBar: Gtk.SearchBar;
+  declare readonly _searchButton: Gtk.ToggleButton;
+  declare readonly _searchEntry: Gtk.SearchEntry;
+  declare readonly _archivedBanner: Adw.Banner;
   /** Holds the session list. `Adw.Bin` in the template, so nothing wraps the list but a bin. */
   declare readonly _sidebarHost: Adw.Bin;
   /** Retitled when a session opens — which is also what turns the content header's title on. */
@@ -644,7 +669,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** The no-agent page's adapter install (ADR 0038); a chat has its own for the new chat card. */
   readonly #adapterDialog = new AdapterDialog();
-  readonly #sessions: SessionList;
+  readonly #sessions: SessionLists;
   /**
    * The live conversations, one `LotsmanChat` each, and which one is on screen (ADR 0015).
    *
@@ -766,6 +791,13 @@ export class MainWindow extends Adw.ApplicationWindow {
   #openRecord: SessionRecord | null = null;
   /** `win.rename`, kept so `#setOpenRecord` can switch it with the open session. `null`: no rename. */
   #renameAction: Gio.SimpleAction | null = null;
+  /** Archive and delete, when the host has them (ADR 0055). */
+  #shelf: ShelfActions | null = null;
+  #shelfMenu: Record<'archive' | 'unarchive' | 'delete', Gio.SimpleAction> | null = null;
+  /** What the last archive or delete said, while it is on screen. */
+  #shelfToast: Adw.Toast | null = null;
+  /** The host's `shelf.changes` as last seen; `null`: it has none to tell. */
+  #shelfChanges: unknown = undefined;
   /** `win.take-over` and `win.take-over-quick`, switched with the remote session on screen. */
   readonly #takeOverActions: Gio.SimpleAction[] = [];
   #copyIdAction: Gio.SimpleAction | null = null;
@@ -880,6 +912,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     // The app's name, in the three places the template left for it. See `_sidebarPage`.
     this._sidebarPage.title = APP_NAME;
+    this._listPage.title = APP_NAME;
     this._contentPage.title = APP_NAME;
     this._sidebarTitle.title = APP_NAME;
 
@@ -923,7 +956,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     });
     if (options.runRequests) this.#serveRunRequests(options.runRequests);
     if (options.mcpRequests) this.#serveRunRequests(options.mcpRequests);
-    this.#sessions = new SessionList({
+    this.#sessions = new SessionLists({
       onOpen: (record) => this.#open(record),
       onOpenRemote: (origin) => void this.#remoteSessions?.open(origin.device, origin.sessionId),
       ...(options.takeOver
@@ -952,6 +985,16 @@ export class MainWindow extends Adw.ApplicationWindow {
             interest: (id: string) => (id === this.#mainPin ? 'main' : this.#desk.interest(id)),
             onHandOver: (record: SessionRecord) => this.#desk.handOver(record.id),
             onSubscribe: (record: SessionRecord) => this.#desk.subscribe(record.id),
+          }
+        : {}),
+      ...(options.shelf
+        ? {
+            shelf: {
+              archive: (record: SessionRecord) => void this.#shelf?.archive([record.id]),
+              unarchive: (record: SessionRecord) => void this.#shelf?.unarchive([record.id]),
+              delete: (record: SessionRecord) => this.#shelf?.delete(record.id),
+              open: () => this.#openArchive(),
+            },
           }
         : {}),
       ...(options.newChat !== null && !options.noAgent
@@ -1020,6 +1063,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         // One list for every device (ADR 0034 amendment §8): the rows stand among this device's own.
         onDevices: (devices) => {
           this.#sessions.setRemote(RemoteRows.from(devices, null));
+          this.#syncShelfActions();
           for (const chat of this.#pool.all) chat.refreshNewChatDevices();
           // The device on screen went offline or came back, or its session moved meanwhile.
           this.#syncTakeOver();
@@ -1041,10 +1085,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (options.hostLive) this.#watchHost(options.hostLive, options.memoryState);
     {
       const sidebar = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
-      this.#sessions.widget.vexpand = true;
+      this.#sessions.main.widget.vexpand = true;
       sidebar.append(this.#continueStrip(false));
       if (this.#remoteQuestions) sidebar.append(this.#remoteQuestions.widget);
-      sidebar.append(this.#sessions.widget);
+      sidebar.append(this.#sessions.main.widget);
       // Other devices' sessions stand in the list itself; only the "listen holds the node" line is here.
       if (this.#remoteSessions) sidebar.prepend(this.#remoteSessions.sidebar);
       this._sidebarHost.child = sidebar;
@@ -1082,6 +1126,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installOnlyHere();
     this.#installReceivedFiles();
     this.#installMemoryUse();
+    this.#installSearch(app);
+    if (options.shelf) this.#installShelf(options.shelf);
     // The voice belongs to the chat on screen: a hold or a listen never reaches a hidden one.
     options.hold?.attach({
       press: () => void this.#pool.visible?.holdPress(() => options.hold?.held === true),
@@ -1436,6 +1482,10 @@ export class MainWindow extends Adw.ApplicationWindow {
         if (chat.openSessionId && !this.#diedAtWork.has(chat)) this.#desk.observe(chat.openSessionId);
       }
       this.#continue?.observe();
+      // A message brings an archived session back: seen at once here, and within two seconds elsewhere.
+      const shown = this.#pool.visible;
+      if (shown?.turnRunning && shown.openSessionId && this.#sessions.main.isArchived(shown.openSessionId))
+        this.#syncStore();
       this.#deliverNotices();
       this.#nameFinished();
       // An agent's start that failed is answered now ("did not start", which is then true), so the
@@ -1588,6 +1638,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           if (!this.#admitSubagents(unknown)) this.#refreshSessions();
           if (!same) this.#showActivity();
         })
+        .then(() => this.#lookAtShelf())
         .then(async () => this.#showMemory(await memory()))
         .catch(() => undefined)
         .finally(() => (busy = false));
@@ -2384,6 +2435,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** Switch the entries of the session menu with what is on screen. */
   #syncTakeOver(): void {
+    this.#syncShelfActions();
     if (this.#copyIdAction) this.#copyIdAction.enabled = this.#idOnScreen() !== null;
     const on = this.#openRemote() !== null;
     for (const action of this.#takeOverActions) action.enabled = on;
@@ -2391,6 +2443,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   #setOpenRecord(record: SessionRecord | null): void {
     this.#openRecord = record;
+    this.#syncShelfActions();
     if (this.#renameAction) this.#renameAction.enabled = record !== null;
     if (this.#copyIdAction) this.#copyIdAction.enabled = this.#idOnScreen() !== null;
     const subagent = record !== null && isAgentChild(record);
@@ -2483,6 +2536,283 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#showActivity();
     }
     return all;
+  }
+
+  // ─── archiving and deleting (ADR 0055) ──────────────────────────────────────────────────────
+
+  #installShelf(shelf: NonNullable<MainWindowOptions['shelf']>): void {
+    const actions = new ShelfActions({
+      local: () => this.#records,
+      remote: () => this.#sessions.remote,
+      rows: () => this.#sessions.main.known,
+      works: (key) => this.#worksOrWaits(key),
+      call: (device, op, args) =>
+        device === null
+          ? shelf.call(op, args)
+          : (this.#remoteSessions?.call(device, op, args) ?? Promise.reject(new Error('no device node'))),
+      setAsked: (asked) => {
+        this.#sessions.setAsked(asked);
+        this.#syncShelfActions();
+      },
+      refresh: async (devices) => {
+        this.#syncStore();
+        if (devices.length > 0) await this.#remoteSessions?.refresh(devices);
+      },
+      left: (keys) => this.#leaveSessions(keys),
+      say: (text, undo) => {
+        const toast = new Adw.Toast({ title: text, useMarkup: false });
+        if (undo) {
+          toast.buttonLabel = _('Undo');
+          toast.connect('button-clicked', undo);
+        }
+        // The newest at once: in a queue, the undo of a swipe would come up after the next three.
+        this.#shelfToast?.dismiss();
+        this.#shelfToast = toast;
+        toast.connect('dismissed', () => {
+          if (this.#shelfToast === toast) this.#shelfToast = null;
+        });
+        this._toasts.add_toast(toast);
+      },
+      askDelete: (question, copies, onDelete) => void showDeleteDialog(this, { question, copies, onDelete }),
+      tellLeftovers: (text) => void (this.#closing || showDeleteLeftovers(this, text)),
+    });
+    this.#shelf = actions;
+    const onScreen = (name: string, run: (key: string) => void): Gio.SimpleAction => {
+      const action = new Gio.SimpleAction({ name, enabled: false });
+      action.connect('activate', () => {
+        const key = this.#keyOnScreen();
+        if (key !== null) run(key);
+      });
+      this.add_action(action);
+      return action;
+    };
+    this.#shelfMenu = {
+      archive: onScreen('archive', (key) => void actions.archive([key])),
+      unarchive: onScreen('unarchive', (key) => void actions.unarchive([key])),
+      delete: onScreen('delete', (key) => actions.delete(key)),
+    };
+    this._archivedBanner.connect('button-clicked', () => this.activate_action('unarchive', null));
+
+    const archived = new Gio.SimpleAction({ name: 'archived' });
+    archived.connect('activate', () => this.#openArchive());
+    this.add_action(archived);
+    const tidy = new Gio.SimpleAction({ name: 'tidy-up' });
+    tidy.connect('activate', () => this.#tidyUp(actions));
+    this.add_action(tidy);
+    this._sidebarNav.connect('popped', () => {
+      this.#sessions.closeArchive();
+      this._archiveHost.child = null;
+    });
+  }
+
+  /** The archive's page, over the list. */
+  #openArchive(): void {
+    this._split.showContent = false;
+    if (this._sidebarNav.visiblePage === this._archivePage) return;
+    this._archiveHost.child = this.#sessions.openArchive().widget;
+    this._sidebarNav.push(this._archivePage);
+  }
+
+  #tidyUp(actions: ShelfActions): void {
+    const remote = this.#sessions.remote;
+    showTidyDialog(this, {
+      untouched: (before) =>
+        untouchedSince(this.#sessions.main.listed, before, ({ id }) => {
+          const origin = remote.of(id);
+          const barred = origin !== undefined && !(origin.online && origin.mayArchive);
+          return id === this.#mainPin || barred || this.#worksOrWaits(id);
+        }),
+      onArchive: (ids) => void actions.archive(ids),
+    });
+  }
+
+  /** Whether a row works, waits for the person, or is about to go on by itself. */
+  #worksOrWaits(key: string): boolean {
+    const mark =
+      this.#pool.activity().get(key) ??
+      this.#hostActivity.get(key) ??
+      this.#sessions.remote.of(key)?.activity;
+    return mark === 'running' || mark === 'waiting' || this.#continue?.holds(key) === true;
+  }
+
+  /** The row of the session on screen, of this device or another one. */
+  #keyOnScreen(): string | null {
+    const remote = this.#remoteSessions?.current();
+    return this.#openRecord?.id ?? (remote ? remoteKey(remote.device, remote.sessionId) : null);
+  }
+
+  /** The session menu's entries and the banner, for what is on screen. */
+  #syncShelfActions(): void {
+    const menu = this.#shelfMenu;
+    if (!menu) return;
+    const key = this.#keyOnScreen();
+    const record = key === null ? undefined : this.#sessions.main.known.find(({ id }) => id === key);
+    const origin = key === null ? undefined : this.#sessions.remote.of(key);
+    // A subagent goes where its chat goes.
+    const own = record !== undefined && !isAgentChild(record);
+    const may = own && (origin === undefined || (origin.online && origin.mayArchive === true));
+    const archived = key !== null && this.#sessions.main.isArchived(key);
+    menu.archive.enabled = may && !archived && key !== this.#mainPin;
+    menu.unarchive.enabled = may && archived;
+    menu.delete.enabled = may;
+    this._archivedBanner.revealed = archived;
+    this._archivedBanner.buttonLabel = may ? _('Unarchive') : '';
+  }
+
+  /** `keys` left the list: a page that shows one of them, or what it started, closes. */
+  #leaveSessions(keys: readonly string[]): void {
+    const open = this.#keyOnScreen();
+    if (open === null) return;
+    const under = descendantsOf(nestTree(this.#sessions.main.known));
+    if (!keys.some((key) => key === open || under.get(key)?.includes(open))) return;
+    this.#closePage();
+  }
+
+  /** Nothing is open: the page that says so, and on a narrow window the list. */
+  #closePage(): void {
+    this.#awaitedOpen = null;
+    this.#setOpenRecord(null);
+    this.#sessions.clearSelection();
+    this.#showPage('closed');
+    this._contentPage.title = APP_NAME;
+    this._contentHeader.showTitle = false;
+    this._split.showContent = false;
+  }
+
+  /** Whether somebody else archived or deleted something: another device, or a window beside this one. */
+  async #lookAtShelf(): Promise<void> {
+    const { shelf } = this.#options;
+    if (!shelf || this.#shelfChanges === null) return;
+    try {
+      const changes = await shelf.call('shelf.changes', {});
+      if (this.#closing || changes === this.#shelfChanges) return;
+      this.#shelfChanges = changes;
+      this.#syncStore();
+    } catch (error) {
+      // A `listen` from before there was an archive: it changes nothing, and is not asked again.
+      if (String(error).includes('unknown call')) this.#shelfChanges = null;
+    }
+  }
+
+  /** Bring the list in line with what the store says of who is archived, who belongs to whom, and who is gone. */
+  #syncStore(): void {
+    let heads: Map<string, SessionHead>;
+    try {
+      heads = new Map((this.#options.shelf?.heads() ?? []).map((head) => [head.id, head]));
+    } catch (error) {
+      console.log(`lotsman: sessions — ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
+    const gone = new Set<string>();
+    let changed = false;
+    const records = this.#records.flatMap((record) => {
+      const head = heads.get(record.id);
+      if (!head) {
+        gone.add(record.id);
+        return [];
+      }
+      if (head.archivedAt === record.archivedAt && head.parent === record.parent) return [record];
+      changed = true;
+      const { archivedAt: _at, parent: _parent, parentDevice: _device, ...rest } = record;
+      return [
+        {
+          ...rest,
+          updatedAt: head.updatedAt,
+          ...(head.archivedAt !== undefined ? { archivedAt: head.archivedAt } : {}),
+          ...(head.parent !== undefined ? { parent: head.parent } : {}),
+          ...(head.parentDevice !== undefined ? { parentDevice: head.parentDevice } : {}),
+        },
+      ];
+    });
+    if (!changed && gone.size === 0) return;
+    this.#records = records;
+    this.#forgetGone(gone);
+    this.#sessions.setSessions(records);
+    this.#showActivity();
+    this.#syncShelfActions();
+  }
+
+  /** These sessions were deleted: nothing in this window may bring one back, or say its name again. */
+  #forgetGone(ids: ReadonlySet<string>): void {
+    if (ids.size === 0) return;
+    if (this.#openRecord && ids.has(this.#openRecord.id)) this.#closePage();
+    for (const chat of this.#pool.all) {
+      if (chat.openSessionId === null || !ids.has(chat.openSessionId)) continue;
+      if (chat === this.#pool.visible) this.#closePage();
+      chat.dropUnsent();
+      this.#retire(chat, false);
+    }
+    for (const id of ids) {
+      this.#lastTurnFailed.delete(id);
+      this.#lastMode.delete(id);
+      this.#resetWishes.delete(id);
+      if (id === this.#mainPin) this.#unpinMain();
+    }
+    this.#drafts.forget(ids);
+    this.#desk.forget(ids);
+    this.#continue?.deleted(ids);
+    this.#options.selfControl?.journal.forget(ids);
+  }
+
+  // ─── finding a session (ADR 0055) ───────────────────────────────────────────────────────────
+
+  /**
+   * The search over the list: titles, folders and agents at once, and what was written in this device's
+   * sessions as fast as they can be read. Another device's sessions are found by their title: their
+   * messages are not here.
+   */
+  #installSearch(app: Adw.Application): void {
+    const found = new Map<string, string>();
+    const show = (query: string, texts: ReadonlyMap<string, string> = found): void =>
+      this.#sessions.main.setSearch(query, texts);
+    const search = new TranscriptSearch({
+      load: (id) => this.#options.loadSession(id),
+      idle: (step) => {
+        let source: number | null = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+          if (step()) return GLib.SOURCE_CONTINUE;
+          source = null;
+          return GLib.SOURCE_REMOVE;
+        });
+        return () => {
+          if (source !== null) GLib.source_remove(source);
+          source = null;
+        };
+      },
+      onFound: show,
+    });
+    const entry = this._searchEntry;
+    this._searchBar.connect_entry(entry);
+    this._searchBar.set_key_capture_widget(this._listPage);
+    entry.connect('search-changed', () => {
+      const query = entry.text;
+      show(query);
+      const known = this.#sessions.main.known;
+      const words = searchWords(query);
+      search.start(
+        query,
+        known.flatMap((record) =>
+          // One whose title says it is in the results already.
+          isRemoteKey(record.id) || isAgentChild(record) || rowMatches(record, undefined, words)
+            ? []
+            : [record.id],
+        ),
+      );
+    });
+    this._searchBar.connect('notify::search-mode-enabled', () => {
+      if (this._searchBar.searchModeEnabled) return;
+      search.stop();
+      show('');
+    });
+    this.connect('close-request', () => (search.stop(), false));
+    const action = new Gio.SimpleAction({ name: 'search' });
+    action.connect('activate', () => {
+      this._split.showContent = false;
+      this._sidebarNav.pop_to_page(this._listPage);
+      this._searchBar.searchModeEnabled = true;
+      entry.grab_focus();
+    });
+    this.add_action(action);
+    app.set_accels_for_action('win.search', ['<Ctrl>f']);
   }
 
   // ─── starting a session over (ADR 0029) ─────────────────────────────────────────────────────
@@ -2910,7 +3240,10 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** The chats that a used-up allowance of `from` stopped and that still stand there. */
   #stoppedAtLimit(from: AgentRef): string[] {
+    const archived = archivedIds(this.#records);
     return this.#records.flatMap((listed) => {
+      // Put away by the person: a message would bring it back.
+      if (archived.has(listed.id)) return [];
       const failed = this.#lastTurnFailed.get(listed.id) ?? listed.lastTurnFailed === true;
       if (!failed || isAgentChild(listed) || isMoved(listed) || this.#pool.find(listed.id)?.turnRunning)
         return [];
@@ -4381,6 +4714,14 @@ GObject.registerClass(
       'split',
       'sidebarPage',
       'sidebarTitle',
+      'sidebarNav',
+      'listPage',
+      'archivePage',
+      'archiveHost',
+      'searchBar',
+      'searchButton',
+      'searchEntry',
+      'archivedBanner',
       'sidebarHost',
       'contentPage',
       'contentHeader',

@@ -65,7 +65,7 @@ import {
   type WireEntry,
   type WireSession,
 } from '@lotsman/core';
-import { failureAtEnd, isAgentChild, labelOf, type SessionRecord } from '@lotsman/session';
+import { archivedIds, failureAtEnd, isAgentChild, labelOf, type SessionRecord } from '@lotsman/session';
 
 import type { NotContinued } from './continue-sessions.ts';
 import { proofMatches, type ControlRequest, type ControlResponse } from './control-inbox.ts';
@@ -741,6 +741,10 @@ export interface SessionDeskOptions {
   readonly onNotice?: () => void;
 }
 
+/** Says that archived sessions were left out of a list, and how to get them. */
+const archivedLeft = (count: number): string[] =>
+  count > 0 ? [`(${count} archived, left out; archived=true lists them)`] : [];
+
 /**
  * The session tools, served. One per window; the state it keeps (held, subscribed, ended, the notices
  * not yet delivered) is in memory only.
@@ -866,6 +870,28 @@ export class SessionDesk {
     this.#issued.delete(token);
     this.#askOnly.delete(token);
     this.#parked.delete(token);
+  }
+
+  /** These sessions were deleted (ADR 0055): nobody holds them, waits for them or is told of them any more. */
+  forget(ids: ReadonlySet<string>): void {
+    for (const id of ids) {
+      this.#calls.idle(id);
+      this.#settleWaits(id, 'idle');
+      this.#roots.delete(id);
+      this.#subscribed.delete(id);
+      this.#seen.delete(id);
+      this.#seenRunning.delete(id);
+      this.#startChecks.delete(id);
+      this.#notices.delete(id);
+    }
+    for (const [child, holder] of this.#held) if (ids.has(child) || ids.has(holder)) this.#held.delete(child);
+    for (const [key, lines] of this.#notices) {
+      for (const id of ids) {
+        lines.delete(id);
+        lines.delete(movedKey(id));
+      }
+      if (lines.size === 0) this.#notices.delete(key);
+    }
   }
 
   /** The holder key of a session id: the main session's id is `MAIN`. */
@@ -1631,19 +1657,26 @@ export class SessionDesk {
     if ('ok' in device) return device;
     const { device: _device, ...rest } = args;
     if (kind === 'sessions_list') {
-      const extra = onlyKeys(rest, []);
+      const extra = onlyKeys(rest, ['archived']);
       if (extra) return refused(extra);
       if (!this.#host.listOn) return refused(`Refused: ${device.name} cannot be listed from here.`);
       const all = await this.#host.listOn(device.id);
-      const sessions = caller.main || this.#open ? all : startedFrom(caller.id, all);
+      const reached = caller.main || this.#open ? all : startedFrom(caller.id, all);
+      const wanted = rest['archived'] === true;
+      const sessions = reached.filter((row) => (row.archived === true) === wanted);
+      const left = wanted ? 0 : reached.length - sessions.length;
       const rows = sessions.map((row) => `${row.id}  ${row.activity ?? 'idle'}  ${row.agent}  ${row.label}`);
       return {
         ok: true,
         text:
-          rows.length === 0
-            ? `No sessions on ${device.name}.`
-            : [`Sessions on ${device.name}:`, ...rows].join('\n'),
-        data: { device: device.id, sessions },
+          rows.length === 0 && left === 0
+            ? `No ${wanted ? 'archived ' : ''}sessions on ${device.name}.`
+            : [
+                `${wanted ? 'Archived sessions' : 'Sessions'} on ${device.name}:`,
+                ...rows,
+                ...archivedLeft(left),
+              ].join('\n'),
+        data: { device: device.id, sessions, ...(left > 0 ? { moreArchived: left } : {}) },
       };
     }
     if (kind === 'session_read') {
@@ -2106,14 +2139,21 @@ export class SessionDesk {
   }
 
   #list(caller: Caller, args: Record<string, unknown>): ControlResponse {
-    const extra = onlyKeys(args, []);
+    const extra = onlyKeys(args, ['archived']);
     if (extra) return refused(extra);
+    const wanted = args['archived'] === true;
     const records = this.#host.records();
+    const away = archivedIds(records);
     // The ended subagents of a day would bury the sessions: a few per parent, and how many more there are.
     const older = olderSubagents(records, (id) => this.#host.live(id) !== null);
-    const visible = records.filter(
+    const reached = records.filter(
       (record) => record.id !== caller.id && this.#visible(caller, record.id, records),
     );
+    // Put away by the person: out of the way for an agent too, unless it asks (ADR 0055).
+    const visible = reached.filter((record) => away.has(record.id) === wanted);
+    const archived = wanted
+      ? 0
+      : reached.filter((record) => away.has(record.id) && !isAgentChild(record)).length;
     const sessions = visible
       .filter((record) => !isAgentChild(record) || older.get(record.parent!)?.has(record.id) !== true)
       .map((record) => {
@@ -2156,9 +2196,14 @@ export class SessionDesk {
     const canStart = this.#depth(caller.key) + 1 <= maxDepth;
     const rows =
       sessions.length === 0
-        ? caller.main
-          ? 'No sessions.'
-          : 'No sessions in your reach: you have started none.'
+        ? [
+            wanted
+              ? 'No archived sessions in your reach.'
+              : caller.main
+                ? 'No sessions.'
+                : 'No sessions in your reach: you have started none.',
+            ...archivedLeft(archived),
+          ].join('\n')
         : sessions
             .map(
               (row) =>
@@ -2166,7 +2211,7 @@ export class SessionDesk {
                 `${'subagent' in row ? `  subagent of ${row.parent}` : 'parent' in row && !row.held ? `  under ${row.parent}` : ''}` +
                 `  ${row.title}`,
             )
-            .concat(left > 0 ? [`(${left} more ended subagents)`] : [])
+            .concat(left > 0 ? [`(${left} more ended subagents)`] : [], archivedLeft(archived))
             .join('\n');
     const text = [
       rows,
@@ -2189,6 +2234,7 @@ export class SessionDesk {
       data: {
         sessions,
         ...(left > 0 ? { moreSubagents: left } : {}),
+        ...(archived > 0 ? { moreArchived: archived } : {}),
         agents,
         mcpServers,
         devices,

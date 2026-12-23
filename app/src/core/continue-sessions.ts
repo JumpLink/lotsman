@@ -269,6 +269,28 @@ export class ContinueSessions {
     if (this.#dropLost(id) || marked) this.#ports.onChange();
   }
 
+  /** These sessions were deleted (ADR 0055): they do not go on, and no card names them. */
+  deleted(ids: ReadonlySet<string>): void {
+    for (const id of ids) {
+      this.#queue.release(id);
+      for (const known of [
+        this.#offered,
+        this.#started,
+        this.#stuck,
+        this.#stopped,
+        this.#autoYes,
+        this.#resting,
+        this.#restingAuto,
+        this.#guarded,
+      ])
+        known.delete(id);
+      this.#noFolder.delete(id);
+      this.#dropLost(id);
+      this.#forget(id);
+    }
+    this.#ports.onChange();
+  }
+
   /** The person has read about the question of `id`. */
   dismissLost(id: string): void {
     if (this.#dropLost(id)) this.#ports.onChange();

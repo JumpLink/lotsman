@@ -80,7 +80,8 @@ up, so the other account could only start from nothing.
     The cap is 256 MB here, not 64: a 64 MB conversation took 0.6 to 1.6 s.
 13. **The old file stays.** It is the unfiltered original and the way back when loading fails, Claude Code clears
     old files by itself, and tool results the conversation points at lie beside it. On a later move back it is an
-    older copy like any other.
+    older copy like any other. Deleting the session deletes it on every account
+    ([ADR 0055](0055-archiving-and-deleting-sessions.md)).
 14. **A copy that is there already is set aside, never written over.** One that only holds what the session has
     had is removed once the session is loaded. One with messages of its own (a script that copies between the
     folders, a session gone on with outside Lotsman) is kept under a name Claude Code does not read, and the chat

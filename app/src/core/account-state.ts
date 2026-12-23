@@ -11,7 +11,7 @@
  * goes once the move is certain; one that went on by itself is kept under a name the agent does not read.
  */
 
-import { existsSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -131,6 +131,54 @@ export function placeOnAccount(
       putBack();
     },
   };
+}
+
+/** Every folder of transcripts Claude Code has here: the own login's, then one for each further account. */
+function claudeAccounts(settingsFile: string): { readonly account: string | null; readonly root: string }[] {
+  const accounts = accountsOf(readSettings(settingsFile).settings.agentAccounts, CLAUDE_COMMAND.id);
+  return [null, ...accounts.map(({ id }) => id)].map((account) => ({
+    account,
+    root: stateRootsOf(settingsFile, account ?? undefined).claude,
+  }));
+}
+
+/**
+ * The other accounts with a file of session `id`. A session that moved leaves one behind, and a deleted session
+ * is to be found nowhere (ADR 0055).
+ */
+export function otherAccountsWith(settingsFile: string, agent: AgentRef, id: string): AgentRef[] {
+  if (agent.id !== CLAUDE_COMMAND.id || (agent.source ?? 'host') !== 'host') return [];
+  const all = claudeAccounts(settingsFile);
+  const own = all.find(({ account }) => account === (agent.account ?? null));
+  // Folders that are one by a link hold one file, and it is deleted once.
+  const seen = new Set(own ? [realOf(own.root)] : []);
+  return all.flatMap(({ account, root }) => {
+    if (seen.has(realOf(root)) || claudeDirsWith(root, id).length === 0) return [];
+    seen.add(realOf(root));
+    return [{ id: agent.id, source: 'host' as const, ...(account === null ? {} : { account }) }];
+  });
+}
+
+/** Remove what a move set aside for these sessions: the agent does not know those files. Returns what stayed. */
+export function forgetSetAside(settingsFile: string, ids: readonly string[]): string[] {
+  const files = ids.map((id) => `${id}.jsonl`);
+  const ours = (name: string): boolean =>
+    files.some((file) => name === `${file}.before-move` || name.startsWith(`${file}.kept-`));
+  const left: string[] = [];
+  for (const root of new Set(claudeAccounts(settingsFile).map((one) => realOf(one.root)))) {
+    if (!existsSync(root)) continue;
+    for (const folder of readdirSync(root, { withFileTypes: true })) {
+      if (!folder.isDirectory()) continue;
+      const dir = join(root, folder.name);
+      for (const name of readdirSync(dir).filter(ours))
+        try {
+          rmSync(join(dir, name), { force: true });
+        } catch {
+          left.push(join(dir, name));
+        }
+    }
+  }
+  return left;
 }
 
 /** The accounts the agent of a session has by the settings, with what is known of their allowance. */

@@ -4,7 +4,16 @@
  * `0700` directory, like the session records, and never leaves the machine. It keeps the last
  * `ACP_TRACE_MAX_BYTES` at least and twice that at most: a full file becomes `acp-trace.1.jsonl`.
  */
-import { appendFileSync, chmodSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
+import {
+  appendFileSync,
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import type { TraceEntry } from '@lotsman/acp';
@@ -68,6 +77,57 @@ export function readAcpTrace(stateDir: string): string | null {
     }
   });
   return parts.length > 0 ? parts.join('') : null;
+}
+
+/**
+ * Take deleted sessions out of the trace: every line of a connection that named one, its handshake and
+ * whatever else ran on it included. It is a debugging aid, so a line too many may go, and one that the other
+ * process adds during the rewrite may be lost. Returns the files that could not be changed.
+ */
+export function dropFromTrace(stateDir: string, sessionIds: readonly string[]): string[] {
+  const names = sessionIds.map((id) => JSON.stringify(id).slice(1, -1));
+  const left: string[] = [];
+  const texts = new Map<string, string>();
+  for (const name of [ACP_TRACE_OLDER, ACP_TRACE_FILE]) {
+    const file = join(stateDir, name);
+    if (!statSync(file, { throwIfNoEntry: false })) continue;
+    try {
+      texts.set(file, readFileSync(file, 'utf8'));
+    } catch {
+      left.push(file);
+    }
+  }
+  // Mostly there is nothing to find, and then nothing is parsed or written.
+  if (![...texts.values()].some((text) => names.some((name) => text.includes(name)))) return left;
+  const connOf = (raw: string): string | null => {
+    try {
+      const { run, conn } = JSON.parse(raw) as Partial<TraceEntry>;
+      return conn === undefined ? null : `${run ?? ''}:${conn}`;
+    } catch {
+      return null;
+    }
+  };
+  const conns = new Set<string>();
+  for (const text of texts.values())
+    for (const raw of text.split('\n')) {
+      const conn = names.some((name) => raw.includes(name)) ? connOf(raw) : null;
+      if (conn !== null) conns.add(conn);
+    }
+  for (const [file, text] of texts) {
+    const kept = text.split('\n').filter((raw) => {
+      if (raw === '') return false;
+      const conn = connOf(raw);
+      return conn === null ? !names.some((name) => raw.includes(name)) : !conns.has(conn);
+    });
+    try {
+      writeFileSync(`${file}.tmp`, kept.map((raw) => `${raw}\n`).join(''), { mode: 0o600 });
+      renameSync(`${file}.tmp`, file);
+    } catch {
+      rmSync(`${file}.tmp`, { force: true });
+      left.push(file);
+    }
+  }
+  return left;
 }
 
 let defaultSink: ((entry: TraceEntry) => void) | null = null;

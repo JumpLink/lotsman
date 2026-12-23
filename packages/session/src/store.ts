@@ -50,7 +50,10 @@ import {
   cleanMcp,
   cleanWanted,
   byRecency,
+  holdsPrompt,
   isAgentChild,
+  localParentOf,
+  withoutArchived,
   type HostRecord,
   type McpCall,
   type SessionRecord,
@@ -64,6 +67,10 @@ export interface SessionStore {
    * dozens a day, and every start of the app reads this list. `get` reads the whole record.
    */
   all(): SessionRecord[];
+  /** Every record without its transcript, in no order: what a tree or a mark is read from, quickly. */
+  heads(): SessionHead[];
+  /** How often a message written here brought a session back out of the archive (ADR 0055). */
+  broughtBack(): number;
   get(id: string): SessionRecord | undefined;
   create(record: SessionRecord): SessionRecord;
   update(id: string, change: (record: SessionRecord) => SessionRecord): SessionRecord;
@@ -79,9 +86,21 @@ export interface SessionStore {
    * until the session is removed. Throws, changing nothing, when the first line to drop is not `first`.
    */
   truncate(id: string, cut: TranscriptCut): SessionRecord;
-  /** Remove a session with its transcript, and the subagents it ran (`agentChild`) with theirs. */
-  remove(id: string): boolean;
+  /**
+   * Remove a session with its transcript, and the subagents it ran (`agentChild`) with theirs. Returns the ids
+   * that went, empty when there was none. Copies of the whole store from before keep it: `removeFromCopies`.
+   */
+  remove(id: string): readonly string[];
+  /**
+   * Take sessions out of what the move to one file per session left (ADR 0042): the backup of the single
+   * file and directories put aside. Returns the files that could not be cleaned, for the person to know.
+   * Reads the backup, which is as large as the store was: once for several ids.
+   */
+  removeFromCopies(ids: readonly string[]): readonly string[];
 }
+
+/** A record without its transcript. */
+export type SessionHead = Omit<SessionRecord, 'turns'>;
 
 /** What `appendMany` could not write. */
 export interface AppendResult {
@@ -644,6 +663,16 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     return records.sort(byRecency);
   };
 
+  const heads = (): SessionHead[] => {
+    settle();
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir).flatMap((name) =>
+      name.startsWith('.') || !name.endsWith('.json')
+        ? []
+        : (readHeadAt(name.slice(0, -'.json'.length)) ?? []),
+    );
+  };
+
   const get = (id: string): SessionRecord | undefined => {
     settle();
     return readRecord(id);
@@ -677,8 +706,28 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
       return next;
     });
 
+  /** A message brings a session back out of the archive, and with it what it hangs under (ADR 0055). */
+  let returned = 0;
+  const bringBack = (record: SessionRecord, entries: readonly TranscriptEntry[]): SessionRecord => {
+    if (!holdsPrompt(entries)) return record;
+    if (record.archivedAt !== undefined) returned++;
+    const seen = new Set([record.id]);
+    for (let up = localParentOf(record); up !== null && !seen.has(up);) {
+      seen.add(up);
+      const head = readHead(up);
+      if (!head) break;
+      const parent = { ...head, turns: [] } as SessionRecord;
+      if (parent.archivedAt !== undefined) {
+        writeHead(withoutArchived(parent));
+        returned++;
+      }
+      up = localParentOf(parent);
+    }
+    return withoutArchived(record);
+  };
+
   const append = (id: string, entries: TranscriptEntry[]): SessionRecord =>
-    update(id, (record) => appendTurns(record, entries));
+    update(id, (record) => bringBack(appendTurns(record, entries), entries));
 
   /** The path a streaming turn takes: it adds lines and rewrites the small record, never reading a transcript. */
   const appendMany = (batches: ReadonlyMap<string, readonly TranscriptEntry[]>): AppendResult =>
@@ -694,7 +743,7 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
             missing.push(id);
             continue;
           }
-          const next = appendTurns({ ...head, turns: [] } as SessionRecord, [...entries]);
+          const next = bringBack(appendTurns({ ...head, turns: [] } as SessionRecord, [...entries]), entries);
           assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
           allOrNothing(turnsPath(id), () => {
             appendLines(turnsPath(id), entries);
@@ -733,10 +782,10 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
       return next;
     });
 
-  const remove = (id: string): boolean =>
+  const remove = (id: string): readonly string[] =>
     locked(() => {
       prepareWrite();
-      if (!readHead(id)) return false;
+      if (!readHead(id)) return [];
       const gone = [id];
       for (const name of readdirSync(dir)) {
         if (name.startsWith('.') || !name.endsWith('.json')) continue;
@@ -744,15 +793,59 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
         if (head && isAgentChild(head) && head.parent === id) gone.push(head.id);
       }
       // The parent last: cut off in between, a subagent without its parent would be left for good.
-      for (const one of gone.reverse()) {
+      for (const one of [...gone].reverse()) {
         rmSync(recordPath(one), { force: true });
         rmSync(turnsPath(one), { force: true });
         rmSync(rewoundPath(one), { force: true });
       }
-      return true;
+      return gone;
     });
 
-  return { all, get, create, update, append, appendMany, truncate, remove };
+  const removeFromCopies = (ids: readonly string[]): readonly string[] =>
+    locked(() => {
+      const parent = dirname(file);
+      if (ids.length === 0 || !existsSync(parent)) return [];
+      const stem = basename(file).replace(/\.json$/, '');
+      const gone = new Set(ids);
+      const left: string[] = [];
+      for (const name of readdirSync(parent)) {
+        const path = join(parent, name);
+        try {
+          if (name.startsWith(`${stem}.v1-backup`) && name.endsWith('.json')) {
+            const raw = readFileSync(path, 'utf8');
+            // Most deletes are of sessions younger than the backup: no parse for those.
+            if (!ids.some((id) => raw.includes(JSON.stringify(id)))) continue;
+            const state = JSON.parse(raw) as StoreFile;
+            const sessions = state.sessions.filter(
+              (record) => !gone.has(record.id) && !(isAgentChild(record) && gone.has(record.parent ?? '')),
+            );
+            if (sessions.length !== state.sessions.length)
+              writeAtomic(path, `${JSON.stringify({ ...state, sessions })}\n`);
+          } else if (name.startsWith(`${basename(dir)}.before-`)) {
+            for (const id of ids)
+              for (const end of ['json', 'jsonl', 'rewound.jsonl'])
+                rmSync(join(path, `${fileKey(id)}.${end}`), { force: true });
+          }
+        } catch {
+          left.push(path);
+        }
+      }
+      return left;
+    });
+
+  return {
+    all,
+    heads,
+    broughtBack: () => returned,
+    get,
+    create,
+    update,
+    append,
+    appendMany,
+    truncate,
+    remove,
+    removeFromCopies,
+  };
 }
 
 /**
@@ -851,6 +944,8 @@ function sanitizeTitles(record: SessionRecord): void {
     delete record.parentDevice;
   if ('agentChild' in record && (record.agentChild !== true || record.parent === undefined))
     delete record.agentChild;
+  if ('archivedAt' in record && (typeof record.archivedAt !== 'string' || record.archivedAt.trim() === ''))
+    delete record.archivedAt;
   // Whatever a hand wrote there, it is read as the stricter of the two.
   if ('supervised' in record) record.supervised = true;
   for (const key of ['wanted', 'reported'] as const) {

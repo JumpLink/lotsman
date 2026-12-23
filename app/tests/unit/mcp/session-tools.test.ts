@@ -896,6 +896,22 @@ export default async () => {
       expect(agents[1]!.models?.map((model) => model.id)).toContain('large');
     });
 
+    await it('leaves archived sessions out, says how many, and lists them when asked', async () => {
+      const away = { ...ownSession('ses_away', 'x'), archivedAt: '2026-12-01T10:00:00.000Z' };
+      const under = { ...ownSession('ses_under', 'x'), parent: 'ses_away' };
+      const r = rig({ records: [ownSession('ses_own_1', 'x'), away, under] });
+      const listed = await r.call('sessions_list');
+      expect(listed.text).toContain('ses_own_1');
+      expect(listed.text).toContain('(2 archived, left out; archived=true lists them)');
+      expect(listed.text).not.toContain('ses_away');
+      expect(listed.data?.['moreArchived']).toBe(2);
+      const archived = (await r.call('sessions_list', { archived: true })).data;
+      expect(((archived?.['sessions'] ?? []) as { id: string }[]).map(({ id }) => id).sort()).toStrictEqual([
+        'ses_away',
+        'ses_under',
+      ]);
+    });
+
     await it('counts only children whose turn runs or waits: not an idle one, not a card, not the main session', async () => {
       const r = rig({ limits: { maxChildren: 1, askBeforeStart: true }, fixture: { holdTurn: true } });
       // A card waiting for the person runs nothing and takes no place.
@@ -1779,6 +1795,17 @@ export default async () => {
       expect(await r.host.startOver('A new topic.')).toBe('ses_beta_3');
       const sent = await r.call('session_send', { id: 'ses_beta_2', message: 'still yours?' }, token);
       expect(sent.ok).toBe(true);
+    });
+
+    await it('a deleted session is held by nobody and told of nowhere', async () => {
+      const r = rig({ mainId: () => 'ses_main_1' });
+      await r.call('session_start', START);
+      await r.host.settle('ses_beta_1');
+      expect(r.desk.noticeHolders()).toStrictEqual(['ses_main_1']);
+      r.desk.forget(new Set(['ses_beta_1']));
+      expect(r.desk.noticeHolders()).toStrictEqual([]);
+      expect(r.desk.holds('ses_beta_1')).toBe(false);
+      expect(JSON.stringify(r.desk.state)).not.toContain('ses_beta_1');
     });
 
     await it('the main session starts over and still holds its children: their notice reaches the new one', async () => {

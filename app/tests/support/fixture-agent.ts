@@ -547,6 +547,8 @@ export class FixtureAgent {
     this.childPrompts.push(entry);
   }
 
+  /** The session of every `session/delete` received, in order. */
+  readonly deletedSessions: string[] = [];
   /** The session of every `session/close` and every `session/cancel` received, in order. */
   readonly closedSessions: string[] = [];
   readonly cancels: string[] = [];
@@ -779,6 +781,8 @@ export class FixtureAgent {
       case CLIENT_METHODS.closeSession:
       case CLIENT_METHODS.deleteSession:
         if (!this.#authenticated) return this.#authRequired(id);
+        if (message.method === CLIENT_METHODS.deleteSession)
+          this.deletedSessions.push(String(params?.['sessionId']));
         if (message.method === CLIENT_METHODS.closeSession) {
           this.closedSessions.push(String(params?.['sessionId']));
           if (this.#options.refuseClose)

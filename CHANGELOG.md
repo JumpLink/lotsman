@@ -6,6 +6,17 @@ and also records changes that are not a release of their own.
 
 ## Unreleased
 
+### Added
+
+- **Archive sessions, and delete them for good** ([ADR 0055](docs/adr/0055-archiving-and-deleting-sessions.md)).
+  Swipe a row, or use its menu: the session leaves the list with everything it started, and *Undo* brings it back.
+  Archived sessions have a page of their own; a message in one, or *Unarchive*, puts it back into the list. *Tidy
+  Up…* in the main menu archives what nobody touched for a while. *Delete…* asks first and then removes the session
+  everywhere Lotsman keeps it, and at the agent where the agent can. Paired devices see the same and may do the same
+  with the right to start sessions. `lotsman sessions --archived` lists them.
+
+- **Search sessions** (Ctrl+F): titles, folders, and what was written in this device's sessions, archived ones too.
+
 ### Removed
 
 - **The messenger.** The chat channel of `lotsman listen`, requests from the chat (`/ask`, `/run`,
