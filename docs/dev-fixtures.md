@@ -107,6 +107,8 @@ chunk at the end of the answer, 2,769 → 554 ms in all.
 
 **"Send now" into the running turn (ADR 0037).** `LOTSMAN_STANDIN_STEER=1` lets the stand-in take a message into its turn, and `LOTSMAN_STANDIN_SCRIPT_MS=<ms>` runs a foreground script in every turn for the message to wait for. `app/tests/probes/steer-running-turn.ts` drives both in the real chat, the waiting line and "Stop and send" included; `PROBE_PNG` and `PROBE_WIDTH` as above. A probe ends in `await loop.runAsync()`, not `loop.run()`: the bundle's top level is a promise job, and a loop nested in one runs no other job.
 
+**"Reset to here" (ADR 0044).** `LOTSMAN_STANDIN_REWIND` lets the stand-in name positions and go back: `1`, or a JSON list of the messages a loaded session already holds. `LOTSMAN_STANDIN_REWIND_FROM=<n>` makes the first ones unreachable, as after a compaction. `app/tests/probes/reset-menu.ts` drives the menu, the question and a reset in the middle of a turn in the real chat, with injected clicks and keys. Two things about the input helper: each run is a keyboard of its own and the window misses its first key, and a mouse held on selectable text selects, so press and hold is tried on a caption. **Not covered headlessly: a finger's long press on the text itself.** The virtual seat has no touch device.
+
 `LOTSMAN_APP_THINKING=1` sends the prompt, `LOTSMAN_APP_PROMPT=<text>` says which. The two rules about *reading* a
 knob — what `LOTSMAN_STANDIN_CHUNKS` does with a number, and that both spellings of "off" are off — are stated
 once, in `AGENTS.md` § Run / build / test, and the front matter above says why they are not here again.
@@ -665,3 +667,20 @@ question. Both runtimes, as in curlew and beifahrer:
 
 If a change makes the Node run impossible, the change is in the wrong file — that dual run is the
 entire point of the `packages/acp` ↔ `app` split.
+
+## Rewind against the real adapter
+
+`app/tests/probes/rewind-real-agent.ts` runs `AgentSession.rewind` against the installed
+`claude-agent-acp` ([ADR 0044](adr/0044-rewind-the-transcript.md)): it stops a running turn and one
+that waits for a permission, asks the agent what it still knows, and loads the exported session file from
+another folder, as the target of a take-over does. A real fallback cannot be provoked; the fixture agent
+stands in for that. It costs a few short
+turns on the person's own login and uses a temp directory for the store. It deletes its session at the end,
+but the adapter keeps Claude Code's transcript file: remove `~/.claude/projects/-tmp-lotsman-rewind-real-*`
+by hand.
+
+```bash
+cd app
+gjsify build tests/probes/rewind-real-agent.ts --app gjs --outfile dist/rewind-real.gjs.mjs
+gjsify run dist/rewind-real.gjs.mjs
+```

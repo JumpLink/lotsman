@@ -83,6 +83,7 @@ import Gtk from '@girs/gtk-4.0';
 import { hostname } from 'node:os';
 
 import {
+  childrenOf,
   isMoved,
   labelOf,
   needsNaming,
@@ -135,6 +136,7 @@ import {
   type TakeOverRequest,
   type TakeOverResult,
   type TakeOverTarget,
+  type TranscriptHistory,
 } from '@lotsman/core';
 import {
   modelInUse,
@@ -172,6 +174,8 @@ import { notRunText, runAction } from '../cli/task-commands.ts';
 import type { McpRequest } from '../../core/mcp-inbox.ts';
 import type { RequestHost, RunRequestHost } from './run-requests.ts';
 import { deskHost, memAvailable } from '../../core/desk-host.ts';
+import { listenPaths } from '../../core/paths.ts';
+import { quotaStore } from '../../core/quota.ts';
 import { ChatPool, type ChatFacts, type RowActivity } from './chat-pool.ts';
 import { beginIn, ContinueSessions, type ContinuePorts } from '../../core/continue-sessions.ts';
 import { withoutMessages } from '../../core/continuation-text.ts';
@@ -408,6 +412,8 @@ export interface MainWindowOptions {
   readonly onPermissionMode?: (mode: PermissionMode) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
+  /** Keep the model and effort the person picked in a session (ADR 0049). */
+  readonly saveWanted?: AgentSessionOptions['saveWanted'];
   /**
    * Continue a session of another device here (ADR 0040). `run` goes through the window's device node,
    * the rest reads and writes the store. Absent: no "Continue on this device" in the rows.
@@ -482,6 +488,8 @@ export interface MainWindowOptions {
   readonly rememberNotice?: (id: NoticeView['id']) => void;
   /** Persist streamed transcript lines. Called once per arriving batch, in order. */
   readonly appendTurns?: (sessionId: string, entries: TranscriptEntry[]) => void;
+  /** The stored transcript, for "Reset to here" (ADR 0044). */
+  readonly history?: TranscriptHistory;
   /**
    * The host's rule about which models a prompt may reach, handed to the widget unchanged.
    *
@@ -609,7 +617,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    * The rate limits each agent last reported, one for all chats in the pool: each chat runs its own
    * process (ADR 0015), but a limit is the account's, so all chats on that agent show it (ADR 0017).
    */
-  readonly #limitMemory = new LimitMemory();
+  readonly #limitMemory = new LimitMemory((news) => quotaStore(listenPaths().stateDir).take(news));
   /** The unsent text of conversations without a chat, put back when they are opened. */
   readonly #drafts: UnsentDrafts;
   /** A new chat started as a sub-session (#319): its parent, written once it has an id. */
@@ -1087,7 +1095,10 @@ export class MainWindow extends Adw.ApplicationWindow {
       newChat,
       ...(options.agentSource ? { agentSource: options.agentSource } : {}),
       ...(options.createSession ? { createSession: options.createSession } : {}),
+      ...(options.saveWanted ? { saveWanted: options.saveWanted } : {}),
       ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
+      ...(options.history ? { history: options.history } : {}),
+      runningChildren: (id) => this.#runningChildren(id),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
       ...(options.contextLimit ? { contextLimit: options.contextLimit, inheritedEnv: process.env } : {}),
       ...(options.newChatAgents ? { newChatAgents: options.newChatAgents } : {}),
@@ -2129,6 +2140,19 @@ export class MainWindow extends Adw.ApplicationWindow {
       running: chat !== undefined && (chat.turnRunning || chat.awaitingPerson),
     });
     return showResetDialog(this, words, () => this.#resetSession(id, null, true));
+  }
+
+  /** Names of the sessions `id` started that work right now, here or in the host process. */
+  #runningChildren(id: string): string[] {
+    const works = (child: string): boolean => {
+      const chat = this.#pool.find(child);
+      if (chat?.turnRunning || chat?.tasksRunning) return true;
+      const status = this.#options.sessionService?.status(child) ?? this.#hostActivity.get(child);
+      return status === 'running';
+    };
+    return childrenOf(this.#records, id)
+      .filter((record) => works(record.id))
+      .map(labelOf);
   }
 
   /** The live chat a message for `id` goes to: the fresh one when `id` was started over, else its own. */

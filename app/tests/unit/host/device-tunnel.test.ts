@@ -26,6 +26,7 @@ import {
   LinkCaller,
   OPENCODE_COMMAND,
   RemoteBackend,
+  RewindInProgressError,
   SessionService,
   allowRights,
   asChatBackend,
@@ -299,6 +300,84 @@ export default async () => {
         expect(await failure(raw.command('setPermissionMode', ['auto']))).toContain('may not drive');
         await backend.shutdown();
 
+        caller.link.close();
+      } finally {
+        await nodes.stop();
+        await service.close(0);
+      }
+    });
+
+    await it('a device sends nothing while the conversation is being reset', async () => {
+      const agent = new FixtureAgent();
+      const service = hostService(agent);
+      const nodes = await twoNodes((origin, deviceId, link) =>
+        serveHostLink(link, { ...hostOptions(service), principal: () => origin.principalOf(deviceId) }),
+      );
+      try {
+        nodes.allow('view', 'start');
+        const caller = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        const { raw } = remote(caller, viewer());
+        await raw.ready;
+        const controller = service.find(STORED)!.controller;
+        const snapshot = { ...controller.snapshot, rewinding: true as const };
+        Object.defineProperty(controller, 'snapshot', { get: () => snapshot, configurable: true });
+        for (const method of ['prompt', 'steer'])
+          expect(await failure(raw.command(method, ['next']))).toBe(new RewindInProgressError().message);
+        Reflect.deleteProperty(controller, 'snapshot');
+        expect(await failure(raw.command('prompt', ['next']))).toBe('');
+        expect(await until(() => agent.prompts.length === 1)).toBe(true);
+        caller.link.close();
+      } finally {
+        await nodes.stop();
+        await service.close(0);
+      }
+    });
+
+    await it('a device resets a chat with the right to drive it, an agent there never does', async () => {
+      const agent = new FixtureAgent();
+      const service = hostService(agent);
+      const nodes = await twoNodes((origin, deviceId, link) =>
+        serveHostLink(link, {
+          ...hostOptions(service),
+          principal: () => origin.principalOf(deviceId),
+          agentReach: () => true,
+        }),
+      );
+      try {
+        nodes.allow('view', 'start');
+        const caller = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        const { raw } = remote(caller, viewer());
+        await raw.ready;
+        const asked: unknown[][] = [];
+        const controller = service.find(STORED)!.controller;
+        const stub = (name: 'rewind' | 'rewindTargets'): void => {
+          Object.defineProperty(controller, name, {
+            value: async (...args: unknown[]) => void asked.push([name, ...args]),
+            configurable: true,
+          });
+        };
+        stub('rewind');
+        stub('rewindTargets');
+        await raw.command('rewindTargets', [true]);
+        await raw.command('rewind', ['c2']);
+        nodes.deny('start');
+        await raw.command('rewindTargets', [false]);
+        for (const start of [true, 1, 'x', {}])
+          expect(await failure(raw.command('rewindTargets', [start]))).toContain('may not drive');
+        expect(await failure(raw.command('rewind', ['c2']))).toContain('may not drive');
+        nodes.allow('start');
+        // An agent speaks for itself from the first call of its own link.
+        const other = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        await other.call('as-agent', { session: 'ses_remote_sender', label: 'Synthetic sender' });
+        const its = remote(other, viewer()).raw;
+        await its.ready;
+        expect(await failure(its.command('rewind', ['c2']))).toContain('an agent does not reset');
+        other.link.close();
+        expect(asked).toStrictEqual([
+          ['rewindTargets', true],
+          ['rewind', 'c2'],
+          ['rewindTargets', false],
+        ]);
         caller.link.close();
       } finally {
         await nodes.stop();

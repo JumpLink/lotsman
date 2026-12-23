@@ -15,6 +15,8 @@ import { createToolServer, type LotsmanPaths } from '@lotsman/core';
 
 import type { ListenPaths } from '../../core/paths.ts';
 import { controlInbox } from '../../core/control-inbox.ts';
+import { freshQuota } from '../../core/quota.ts';
+import { probeOpenCodeLimits } from '../../core/quota-probe.ts';
 import { runInbox } from '../../core/run-inbox.ts';
 import { migrateConfig } from './listen-deps.ts';
 import {
@@ -27,9 +29,9 @@ import {
 
 export const MCP_SERVER_NAME = 'lotsman';
 /** The version of the tool surface, not of the app: bump it when a tool's name or arguments change. */
-const MCP_SERVER_VERSION = '2';
+const MCP_SERVER_VERSION = '3';
 
-const command = (_paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
+const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
   command: 'mcp',
   describe: _("serve Lotsman's tools to an agent over MCP (stdio)"),
   builder: (yargs) => yargs.strict(),
@@ -52,6 +54,7 @@ const command = (_paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         token,
         undefined,
         askOnly,
+        () => freshQuota(listen.stateDir, () => probeOpenCodeLimits(paths)),
       ),
     });
     const lines = createInterface({ input: process.stdin });

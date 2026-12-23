@@ -20,8 +20,10 @@ import { realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 
 import {
+  boundSession,
   listFolders,
   LinkCaller,
+  LimitMemory,
   NodeLock,
   type SessionService,
   connectLink,
@@ -43,6 +45,7 @@ import {
   type LinkServer,
   type LotsmanPaths,
   type NodeKind,
+  transcriptHistory,
 } from '@lotsman/core';
 import {
   LOCAL_PRINCIPAL,
@@ -53,11 +56,13 @@ import {
   type SessionStore,
   type TurnWriter,
   withParent,
+  withWanted,
 } from '@lotsman/session';
 import { _, fmt } from '../i18n.ts';
 
 import { fileConfigCache } from './config-cache.ts';
 import { configCacheFile, listenPaths } from './paths.ts';
+import { quotaStore } from './quota.ts';
 import { agentCallsOpen, remoteAgentReach } from './agent-calls.ts';
 import { devicePaths, readDevices } from './devices-state.ts';
 import { contextLimitSetting, readSettings } from './settings.ts';
@@ -114,6 +119,7 @@ export function hostSessionOptions(
   const writer = shared?.writer ?? createTurnWriter(store);
   const configCache = fileConfigCache(configCacheFile());
   const context = () => gatherResolveContext(paths, false, false);
+  const limitMemory = new LimitMemory((news) => quotaStore(listenPaths().stateDir).take(news));
   return {
     agentReach: remoteAgentReach(
       () => agentCallsOpen(readSettings(paths.settingsFile).settings.agentCalls),
@@ -184,22 +190,24 @@ export function hostSessionOptions(
       if ('problem' in resolved) throw new Error(resolved.problem);
       return {
         spec: { command: resolved.agent.command, source: resolved.agent.source },
-        session: {
-          id: record.id,
-          cwd: record.cwd,
-          agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
-        },
+        session: boundSession(record),
       };
     },
     optionsFor: (spec) => ({
       ...spec,
       inlinePermissions: true,
       configCache,
+      limitMemory,
       inheritedEnv: process.env,
       append: (id, entries) => writer.append(id, entries),
+      history: transcriptHistory(store, writer),
       create: (record) => {
         writer.flush();
         store.create(record);
+      },
+      saveWanted: (id, wanted) => {
+        writer.flush();
+        store.update(id, (record) => withWanted(record, wanted));
       },
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
       resolveAgent: async (id, source) => {
@@ -304,6 +312,23 @@ export async function connectSessionHost(stateDir: string): Promise<LinkCaller |
     return new LinkCaller(await connectLink(address));
   } catch {
     return null;
+  }
+}
+
+/**
+ * Whether another process may be running `sessionId`: `listen`'s host says so itself. A window that hosts
+ * its own sessions cannot be asked, so any open one counts.
+ */
+export async function sessionHeldElsewhere(stateDir: string, sessionId: string): Promise<boolean> {
+  const holder = new NodeLock({ file: hostFiles(stateDir).lock }).holder();
+  if (!holder) return false;
+  const caller = await connectSessionHost(stateDir);
+  if (!caller) return true;
+  try {
+    const live = (await caller.call('list', {})) as readonly { readonly id: string }[];
+    return live.some((entry) => entry.id === sessionId);
+  } finally {
+    caller.link.close();
   }
 }
 

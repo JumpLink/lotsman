@@ -41,6 +41,7 @@ import {
   withNaming,
   withParent,
   withUserTitle,
+  withWanted,
   type AgentSource,
 } from '@lotsman/session';
 
@@ -89,6 +90,7 @@ import {
   type OfferAnswer,
   type SessionOffer,
   type TakeOverHost,
+  transcriptHistory,
 } from '@lotsman/core';
 import { connectSessionHost, holdHostLock, hostSessionOptions } from '../../core/session-host.ts';
 import { nameSession } from '../../core/session-naming.ts';
@@ -156,6 +158,7 @@ import { join } from 'node:path';
 import { answerInbox } from '../../core/answer-inbox.ts';
 import { adapterVersionsFile, configCacheFile, listenPaths, optionsProbeDir } from '../../core/paths.ts';
 import { installAcpTrace } from '../../core/acp-trace.ts';
+import { installSessionScopes } from '../../core/session-scopes.ts';
 import { FileInbox } from '../../core/file-inbox.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { windowDevices } from '../../core/window-node.ts';
@@ -412,6 +415,7 @@ const mcpStore = {
 };
 
 installAcpTrace(listenPaths().stateDir);
+installSessionScopes();
 
 // Where an agent's `lotsman_run` lands: the window asks the person, then runs the task (run-requests.ts).
 const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath: process.execPath });
@@ -961,6 +965,10 @@ const status = await runAdwaitaApp({
         turnWriter.flush();
         sessionStore.create(record);
       },
+      saveWanted: (id, wanted) => {
+        turnWriter.flush();
+        sessionStore.update(id, (record) => withWanted(record, wanted));
+      },
       renameSession: (id, title) => {
         turnWriter.flush();
         return sessionStore.update(id, (record) => withUserTitle(record, title));
@@ -1007,6 +1015,7 @@ const status = await runAdwaitaApp({
         return record && forPrincipal([record], LOCAL_PRINCIPAL)[0];
       },
       appendTurns: (sessionId, entries) => turnWriter.append(sessionId, entries),
+      history: transcriptHistory(sessionStore, turnWriter),
       // ADR 0040: "Continue on this device" in the rows of another device's sessions.
       takeOver: {
         run: (device, request, target) => remoteDevices.takeOver(device, request, target),

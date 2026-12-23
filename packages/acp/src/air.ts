@@ -27,6 +27,9 @@ import type { Meta, SessionId } from './types.ts';
  * - `backgroundSubagents`: the prompt turn ends while background subagents run; their updates and
  *   requests arrive after the prompt response, and `AgentSession` listens for the connection's lifetime.
  *
+ * - `sessionRewind`: adapters before 0.118 mark a cursor as rewindable only for a client that declares it,
+ *   and take the rewind as `_session/rewind` (ADR 0044). It adds no update of its own.
+ *
  * **Declaring any AIR key changes what a permission request carries**: only the call id, the title and
  * a `rawInput` without the file text. That is safe only because `AcpClient` completes each request from
  * the call's earlier updates (`received-calls.ts`). Adding a capability is a decision with an ADR, not a
@@ -36,6 +39,7 @@ export const LOTSMAN_AIR_CAPABILITIES: readonly string[] = [
   'asyncTasks',
   'nativeSubagentSessions',
   'backgroundSubagents',
+  'sessionRewind',
 ];
 
 /**

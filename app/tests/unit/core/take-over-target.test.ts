@@ -111,12 +111,15 @@ export default async () => {
           ...payload().record,
           agentSource: 'bundled',
           extra: 'x',
+          wanted: { effort: 'high', mode: 'bypassPermissions' },
           grants: ['all'],
         } as unknown as SessionRecord,
         '/syn/phone',
       ) as unknown as Record<string, unknown>;
       expect(alien['agentSource']).toBe(undefined);
       expect(alien['extra']).toBe(undefined);
+      // The person's effort comes along; an agent mode is a permission and does not.
+      expect(alien['wanted']).toStrictEqual({ effort: 'high' });
       expect(alien['grants']).toBe(undefined);
       expect(record.principal).toBe('local');
       expect(record.cwd).toBe('/syn/phone');

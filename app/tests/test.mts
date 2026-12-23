@@ -11,6 +11,7 @@ import opencodeShape from './unit/acp/opencode-shape.test.ts';
 import configOptions from './unit/acp/config-options.test.ts';
 import transport from './unit/acp/transport.test.ts';
 import air from './unit/acp/air.test.ts';
+import cursors from './unit/acp/cursors.test.ts';
 import receivedCalls from './unit/acp/received-calls.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
@@ -49,6 +50,7 @@ import modelPolicy from './unit/core/model-policy.test.ts';
 import job from './unit/core/job.test.ts';
 import usage from './unit/core/usage.test.ts';
 import usageState from './unit/core/usage-state.test.ts';
+import quota from './unit/core/quota.test.ts';
 import compaction from './unit/core/compaction.test.ts';
 import contextLimit from './unit/core/context-limit.test.ts';
 import markdown from './unit/core/markdown.test.ts';
@@ -59,6 +61,7 @@ import composerState from './unit/core/composer-state.test.ts';
 import agents from './unit/core/agents.test.ts';
 import cliClaude from './unit/core/cli-claude.test.ts';
 import sandbox from './unit/core/sandbox.test.ts';
+import scope from './unit/core/scope.test.ts';
 import shellPath from './unit/core/shell-path.test.ts';
 import catalog from './unit/core/catalog.test.ts';
 import flatpakModule from './unit/core/flatpak-module.test.ts';
@@ -97,7 +100,10 @@ import permissionMode from './unit/core/permission-mode.test.ts';
 import permission from './unit/core/permission.test.ts';
 import confirmation from './unit/core/confirmation.test.ts';
 import hostTools from './unit/core/host-tools.test.ts';
+import resetMenu from './unit/core/reset-menu.test.ts';
+import rewind from './unit/core/rewind.test.ts';
 import agentSession from './unit/core/agent-session.test.ts';
+import keepOptions from './unit/core/keep-options.test.ts';
 import hostedSession from './unit/host/hosted-session.test.ts';
 import hostCalls from './unit/host/host-calls.test.ts';
 import localLink from './unit/host/local-link.test.ts';
@@ -225,6 +231,9 @@ run({
   configOptions,
   transport,
   air,
+  cursors,
+  resetMenu,
+  rewind,
   receivedCalls,
   sessionModel,
   sessionStore,
@@ -245,6 +254,7 @@ run({
   job,
   usage,
   usageState,
+  quota,
   compaction,
   contextLimit,
   markdown,
@@ -255,6 +265,7 @@ run({
   agents,
   cliClaude,
   sandbox,
+  scope,
   shellPath,
   catalog,
   flatpakModule,
@@ -294,6 +305,7 @@ run({
   confirmation,
   hostTools,
   agentSession,
+  keepOptions,
   hostedSession,
   hostCalls,
   localLink,

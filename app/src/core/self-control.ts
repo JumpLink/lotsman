@@ -19,7 +19,7 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-import type { ConfirmationAction, ConfirmedRun } from '@lotsman/core';
+import { scopeOrPlain, type ConfirmationAction, type ConfirmedRun } from '@lotsman/core';
 
 import { _ } from '../i18n.ts';
 import type { BuildProfile } from './build-profile.ts';
@@ -54,9 +54,7 @@ interface RelaunchFacts {
 const WAIT_PID = `i=0; while [ $i -lt ${EXIT_WAIT_LOOKS} ] && kill -0 "$1" 2>/dev/null; do sleep 0.2; i=$((i+1)); done; shift; exec "$@"`;
 const WAIT_FLATPAK = `i=0; while [ $i -lt ${EXIT_WAIT_LOOKS} ] && flatpak ps --columns=application 2>/dev/null | grep -qx "$1"; do sleep 0.2; i=$((i+1)); done; exec flatpak run "$1"`;
 
-const SCOPE_OR_PLAIN =
-  'if systemd-run --user --scope --quiet true 2>/dev/null; then exec systemd-run --user --scope --quiet ' +
-  '--collect --description="Lotsman (restarted)" "$@"; fi; exec "$@"';
+const SCOPE_OR_PLAIN = scopeOrPlain(['--collect', '--description=Lotsman (restarted)']);
 
 /** How many directories above the bundle are searched for the project's `node_modules/.bin/gjsify`. */
 const LAUNCHER_LOOKS = 3;
@@ -107,7 +105,7 @@ export function relaunchCommand(facts: RelaunchFacts): string[] | null {
   const wrapper = ['setsid', 'sh', '-c', WAIT_PID, 'sh', String(facts.pid), ...self];
   if (!facts.systemdRun) return wrapper;
   // `systemd-run` exists on the PATH but may have no user manager to talk to (a private session bus, a
-  // container): probe once, and fall back to the plain `setsid` start rather than losing the app.
+  // container): `scopeOrPlain` probes once and falls back to the plain `setsid` start rather than losing the app.
   return ['sh', '-c', SCOPE_OR_PLAIN, 'sh', ...wrapper];
 }
 

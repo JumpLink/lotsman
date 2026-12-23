@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 07:53+0100\n"
+"POT-Creation-Date: 2026-12-23 09:42+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -123,7 +123,7 @@ msgstr ""
 "Auch die Sitzung, die dich gestartet hat, „{title}“, wird fortgesetzt und "
 "weiß, dass du weitermachst. Erledige nur deinen eigenen Teil."
 
-#: app/src/core/continue-sessions.ts:72
+#: app/src/core/continue-sessions.ts:76
 msgid ""
 "This session was cut off a second time while Lotsman was going on with it, "
 "so it waits for you."
@@ -131,7 +131,7 @@ msgstr ""
 "Diese Sitzung wurde ein zweites Mal unterbrochen, während Lotsman sie "
 "fortgesetzt hat. Sie wartet jetzt auf dich."
 
-#: app/src/core/continue-sessions.ts:73
+#: app/src/core/continue-sessions.ts:77
 msgid ""
 "This session was cut off more than a day ago, so Lotsman does not go on with "
 "it by itself."
@@ -139,27 +139,27 @@ msgstr ""
 "Diese Sitzung wurde vor mehr als einem Tag unterbrochen. Lotsman setzt sie "
 "deshalb nicht von selbst fort."
 
-#: app/src/core/continue-sessions.ts:173
+#: app/src/core/continue-sessions.ts:181
 msgid "Not continued: you stopped it."
 msgstr "Nicht fortgesetzt: Du hast es gestoppt."
 
-#: app/src/core/continue-sessions.ts:284
+#: app/src/core/continue-sessions.ts:311
 msgid "Lotsman goes on with this session by itself."
 msgstr "Lotsman setzt diese Sitzung von selbst fort."
 
-#: app/src/core/continue-sessions.ts:313
+#: app/src/core/continue-sessions.ts:340
 msgid "Lotsman could not go on with this session: {reason}"
 msgstr "Lotsman konnte diese Sitzung nicht fortsetzen: {reason}"
 
-#: app/src/core/continue-sessions.ts:372
+#: app/src/core/continue-sessions.ts:409
 msgid "its permission mode could not be set"
 msgstr "ihr Berechtigungsmodus ließ sich nicht setzen"
 
-#: app/src/core/continue-sessions.ts:376
+#: app/src/core/continue-sessions.ts:413
 msgid "it cannot take a message now"
 msgstr "sie kann gerade keine Nachricht annehmen"
 
-#: app/src/core/continue-sessions.ts:380
+#: app/src/core/continue-sessions.ts:417
 msgid "its agent did not start"
 msgstr "ihr Agent ist nicht gestartet"
 
@@ -201,16 +201,16 @@ msgstr "Nein"
 msgid "Answer…"
 msgstr "Antworten…"
 
-#: app/src/core/self-control.ts:244
+#: app/src/core/self-control.ts:242
 msgid "Restart Lotsman. Sessions that are working continue afterwards."
 msgstr ""
 "Lotsman neu starten. Sitzungen, die gerade arbeiten, gehen danach weiter."
 
-#: app/src/core/self-control.ts:245
+#: app/src/core/self-control.ts:243
 msgid "Version now"
 msgstr "Aktuelle Version"
 
-#: app/src/core/self-control.ts:276
+#: app/src/core/self-control.ts:274
 msgid "A screenshot of the Lotsman window."
 msgstr "Ein Bildschirmfoto des Lotsman-Fensters."
 
@@ -265,7 +265,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr "Sa"
 
-#: app/src/core/session-host.ts:173 app/src/frontends/gui/window.ts:2612
+#: app/src/core/session-host.ts:179 app/src/frontends/gui/window.ts:2646
+#: app/src/frontends/gui/window.ts:3506
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
 
@@ -308,7 +309,7 @@ msgstr ""
 msgid "{device} did not answer."
 msgstr "{device} hat nicht geantwortet."
 
-#: app/src/core/session-reset.ts:118
+#: app/src/core/session-reset.ts:119
 msgid ""
 "The main session forgets this conversation and starts a fresh one with the "
 "same settings."
@@ -316,14 +317,14 @@ msgstr ""
 "Die Hauptsitzung vergisst dieses Gespräch und beginnt ein neues mit "
 "denselben Einstellungen."
 
-#: app/src/core/session-reset.ts:119
+#: app/src/core/session-reset.ts:120
 msgid ""
 "A fresh conversation with the same agent and settings takes this one’s place."
 msgstr ""
 "Ein neues Gespräch mit demselben Agenten und denselben Einstellungen tritt "
 "an seine Stelle."
 
-#: app/src/core/session-reset.ts:121
+#: app/src/core/session-reset.ts:122
 msgid ""
 "The conversation so far stays in the list as an ordinary session. Sessions "
 "it holds stay with it."
@@ -331,31 +332,31 @@ msgstr ""
 "Das bisherige Gespräch bleibt als gewöhnliche Sitzung in der Liste. Die "
 "Sitzungen, die es hält, bleiben bei ihm."
 
-#: app/src/core/session-reset.ts:122
+#: app/src/core/session-reset.ts:123
 msgid "The conversation so far stays in the list."
 msgstr "Das bisherige Gespräch bleibt in der Liste."
 
-#: app/src/core/session-reset.ts:123
+#: app/src/core/session-reset.ts:124
 msgid "The running answer is stopped."
 msgstr "Die laufende Antwort wird beendet."
 
-#: app/src/core/session-reset.ts:124
+#: app/src/core/session-reset.ts:125
 msgid "Text you have not sent stays in the entry."
 msgstr "Nicht gesendeter Text bleibt im Eingabefeld."
 
-#: app/src/core/session-reset.ts:127
+#: app/src/core/session-reset.ts:128
 msgid "Start the Main Session Over?"
 msgstr "Hauptsitzung neu beginnen?"
 
-#: app/src/core/session-reset.ts:127
+#: app/src/core/session-reset.ts:128
 msgid "Start Over?"
 msgstr "Neu beginnen?"
 
-#: app/src/core/session-reset.ts:129
+#: app/src/core/session-reset.ts:130
 msgid "Start Over"
 msgstr "Neu beginnen"
 
-#: app/src/core/session-reset.ts:130 app/src/frontends/gui/devices-page.ts:203
+#: app/src/core/session-reset.ts:131 app/src/frontends/gui/devices-page.ts:203
 #: app/src/frontends/gui/devices-page.ts:325
 #: app/src/frontends/gui/devices-page.ts:375
 #: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
@@ -484,23 +485,23 @@ msgid "The session moved, but its agent here did not stop: {reason}"
 msgstr ""
 "Die Sitzung ist umgezogen, aber ihr Agent hier wurde nicht beendet: {reason}"
 
-#: app/src/core/take-over-target.ts:109
+#: app/src/core/take-over-target.ts:110
 msgid "The transfer is not for the agent that was asked for."
 msgstr "Die Übertragung gehört nicht zum angefragten Agenten."
 
-#: app/src/core/take-over-target.ts:111
+#: app/src/core/take-over-target.ts:112
 msgid "The agent file does not belong to the agent of the session."
 msgstr "Die Agent-Datei gehört nicht zum Agenten der Sitzung."
 
-#: app/src/core/take-over-target.ts:116
+#: app/src/core/take-over-target.ts:117
 msgid "This device already has a session with that id."
 msgstr "Dieses Gerät hat schon eine Sitzung mit dieser Kennung."
 
-#: app/src/core/take-over-target.ts:123
+#: app/src/core/take-over-target.ts:124
 msgid "The folder {cwd} is not on this device."
 msgstr "Der Ordner {cwd} ist nicht auf diesem Gerät."
 
-#: app/src/core/take-over-target.ts:129
+#: app/src/core/take-over-target.ts:130
 msgid "The folder {cwd} was not allowed."
 msgstr "Der Ordner {cwd} wurde nicht erlaubt."
 
@@ -628,8 +629,8 @@ msgstr ""
 msgid "type the answer in a window"
 msgstr "die Antwort in einem Fenster eingeben"
 
-#: app/src/frontends/cli/answer.ts:80 app/src/frontends/cli/auth.ts:45
-#: app/src/frontends/cli/cancel.ts:30 app/src/frontends/cli/resume.ts:48
+#: app/src/frontends/cli/answer.ts:80 app/src/frontends/cli/auth.ts:46
+#: app/src/frontends/cli/cancel.ts:30 app/src/frontends/cli/resume.ts:50
 #: app/src/frontends/cli/run.ts:27 app/src/frontends/cli/start.ts:57
 msgid "do not echo the agent's log lines"
 msgstr "die Logzeilen des Agenten nicht ausgeben"
@@ -638,50 +639,50 @@ msgstr "die Logzeilen des Agenten nicht ausgeben"
 msgid "either text or --dialog, not both"
 msgstr "entweder Text oder --dialog, nicht beides"
 
-#: app/src/frontends/cli/auth.ts:34
+#: app/src/frontends/cli/auth.ts:35
 msgid ""
 "arrange the login an agent asked for, so a session does not die on -32000"
 msgstr ""
 "den vom Agenten verlangten Login einrichten, damit eine Sitzung nicht mit "
 "-32000 stirbt"
 
-#: app/src/frontends/cli/auth.ts:39
+#: app/src/frontends/cli/auth.ts:40
 msgid ""
 "which agent to log in (default: the bundled copy, else your own install)"
 msgstr ""
 "bei welchem Agenten angemeldet wird (Standard: die mitgelieferte Kopie, "
 "sonst deine eigene Installation)"
 
-#: app/src/frontends/cli/auth.ts:43
+#: app/src/frontends/cli/auth.ts:44
 msgid "Pi: the provider to sign in to (pi auth login <provider>)"
 msgstr "Pi: der Anbieter, bei dem angemeldet wird (pi auth login <provider>)"
 
-#: app/src/frontends/cli/auth.ts:55 app/src/frontends/cli/login.ts:197
+#: app/src/frontends/cli/auth.ts:56 app/src/frontends/cli/login.ts:198
 msgid "  a login here is kept in {data} and is not your own opencode login"
 msgstr ""
 "  ein Login hier wird in {data} gespeichert und ist nicht dein eigener "
 "opencode-Login"
 
-#: app/src/frontends/cli/auth.ts:64
+#: app/src/frontends/cli/auth.ts:65
 msgid "{program} is not on PATH — install it with `{install}`, then try again"
 msgstr ""
 "{program} ist nicht im PATH — installiere es mit `{install}` und versuche es "
 "erneut"
 
-#: app/src/frontends/cli/auth.ts:73 app/src/frontends/cli/login.ts:182
+#: app/src/frontends/cli/auth.ts:74 app/src/frontends/cli/login.ts:183
 msgid ""
 "{program} is not on PATH — install it, or point PATH at it, then try again"
 msgstr ""
 "{program} ist nicht im PATH — installiere es oder ergänze den PATH und "
 "versuche es erneut"
 
-#: app/src/frontends/cli/auth.ts:87 app/src/frontends/cli/cancel.ts:66
-#: app/src/frontends/cli/listen-deps.ts:142 app/src/frontends/cli/resume.ts:97
+#: app/src/frontends/cli/auth.ts:88 app/src/frontends/cli/cancel.ts:66
+#: app/src/frontends/cli/listen-deps.ts:142 app/src/frontends/cli/resume.ts:99
 #: app/src/frontends/cli/start.ts:91
 msgid "  [agent] {line}"
 msgstr "  [agent] {line}"
 
-#: app/src/frontends/cli/auth.ts:90
+#: app/src/frontends/cli/auth.ts:91
 msgid ""
 "\n"
 "{message}"
@@ -689,15 +690,15 @@ msgstr ""
 "\n"
 "{message}"
 
-#: app/src/frontends/cli/auth.ts:95
+#: app/src/frontends/cli/auth.ts:99
 msgid "{title} needs no authentication."
 msgstr "{title} braucht keine Authentifizierung."
 
-#: app/src/frontends/cli/auth.ts:105
+#: app/src/frontends/cli/auth.ts:109
 msgid "signed in — {title} finished its own login"
 msgstr "angemeldet — {title} hat seine eigene Anmeldung abgeschlossen"
 
-#: app/src/frontends/cli/auth.ts:111
+#: app/src/frontends/cli/auth.ts:115
 msgid ""
 "the agent advertised an auth method without an id — nothing lotsman can do "
 "with it"
@@ -705,11 +706,11 @@ msgstr ""
 "der Agent bot eine Anmeldemethode ohne ID an — damit kann lotsman nichts "
 "anfangen"
 
-#: app/src/frontends/cli/auth.ts:121
+#: app/src/frontends/cli/auth.ts:125
 msgid "login command exited with {code} — not authenticated"
 msgstr "Login-Befehl endete mit {code} — nicht angemeldet"
 
-#: app/src/frontends/cli/auth.ts:125
+#: app/src/frontends/cli/auth.ts:129
 msgid "the agent did not accept the login: {message}"
 msgstr "der Agent hat den Login nicht akzeptiert: {message}"
 
@@ -904,7 +905,7 @@ msgstr "listen startet noch"
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:270 app/src/frontends/gui/main.ts:455
+#: app/src/frontends/cli/listen.ts:270 app/src/frontends/gui/main.ts:459
 msgid "This device is still starting. Try again in a moment."
 msgstr "Dieses Gerät startet noch. Versuche es gleich noch einmal."
 
@@ -969,14 +970,14 @@ msgstr "  Antwort aus dem Fenster: {message}"
 msgid "  window answer: {reason}"
 msgstr "  Antwort aus dem Fenster: {reason}"
 
-#: app/src/frontends/cli/login.ts:123
+#: app/src/frontends/cli/login.ts:124
 msgid ""
 "this opencode has no login API (it needs v2) — run `lotsman auth` instead"
 msgstr ""
 "dieses opencode hat keine Login-API (es braucht v2) — führe stattdessen "
 "„lotsman auth“ aus"
 
-#: app/src/frontends/cli/login.ts:128
+#: app/src/frontends/cli/login.ts:129
 msgid ""
 "opencode refused the request ({status}): it wants a password lotsman did not "
 "send — update lotsman and opencode"
@@ -984,11 +985,11 @@ msgstr ""
 "opencode hat die Anfrage abgelehnt ({status}): Es verlangt ein Passwort, das "
 "lotsman nicht gesendet hat — aktualisiere lotsman und opencode"
 
-#: app/src/frontends/cli/login.ts:134
+#: app/src/frontends/cli/login.ts:135
 msgid "could not read the provider list: {message}"
 msgstr "Die Anbieterliste konnte nicht gelesen werden: {message}"
 
-#: app/src/frontends/cli/login.ts:140
+#: app/src/frontends/cli/login.ts:141
 msgid ""
 "opencode returned no providers — it may still be starting or has no "
 "internet; try again in a moment"
@@ -996,7 +997,7 @@ msgstr ""
 "opencode hat keine Anbieter geliefert — es startet vielleicht noch oder hat "
 "kein Internet; versuche es gleich noch einmal"
 
-#: app/src/frontends/cli/login.ts:144
+#: app/src/frontends/cli/login.ts:145
 msgid ""
 "log in to a provider (browser login or API key) through the agent, with no "
 "terminal login"
@@ -1004,45 +1005,45 @@ msgstr ""
 "bei einem Anbieter anmelden (Browser-Login oder API-Schlüssel), über den "
 "Agenten und ohne Terminal-Login"
 
-#: app/src/frontends/cli/login.ts:147
+#: app/src/frontends/cli/login.ts:148
 msgid "which provider; none lists them"
 msgstr "welcher Anbieter; ohne Angabe werden sie aufgelistet"
 
-#: app/src/frontends/cli/login.ts:150
+#: app/src/frontends/cli/login.ts:151
 msgid "which way to log in; needed when there is more than one"
 msgstr "auf welchem Weg angemeldet wird; nötig, wenn es mehrere gibt"
 
-#: app/src/frontends/cli/login.ts:155
+#: app/src/frontends/cli/login.ts:156
 msgid "a field the method asks for, as key=value"
 msgstr "ein Feld, das die Methode verlangt, als key=value"
 
-#: app/src/frontends/cli/login.ts:159
+#: app/src/frontends/cli/login.ts:160
 msgid "which agent (default: the bundled copy, else your own install)"
 msgstr ""
 "welcher Agent (Standard: die mitgelieferte Kopie, sonst deine eigene "
 "Installation)"
 
-#: app/src/frontends/cli/login.ts:241
+#: app/src/frontends/cli/login.ts:242
 msgid "\"{wanted}\" is not a provider lotsman offers a login for. These are:"
 msgstr ""
 "„{wanted}“ ist kein Anbieter, für den lotsman einen Login anbietet. Möglich "
 "sind:"
 
-#: app/src/frontends/cli/login.ts:264
+#: app/src/frontends/cli/login.ts:265
 msgid "{label} needs more before it can start:"
 msgstr "{label} braucht noch Angaben, bevor es starten kann:"
 
-#: app/src/frontends/cli/login.ts:285 app/src/frontends/cli/login.ts:308
+#: app/src/frontends/cli/login.ts:287 app/src/frontends/cli/login.ts:311
 msgid "logged in to {name}."
 msgstr "bei {name} angemeldet."
 
-#: app/src/frontends/cli/login.ts:286 app/src/frontends/cli/login.ts:309
+#: app/src/frontends/cli/login.ts:288 app/src/frontends/cli/login.ts:312
 msgid "  an agent that is already running may need a restart to see it."
 msgstr ""
 "  ein bereits laufender Agent muss eventuell neu gestartet werden, um es zu "
 "sehen."
 
-#: app/src/frontends/cli/login.ts:292
+#: app/src/frontends/cli/login.ts:294
 msgid ""
 "\n"
 "Open {url}"
@@ -1050,23 +1051,23 @@ msgstr ""
 "\n"
 "Öffne {url}"
 
-#: app/src/frontends/cli/login.ts:293
+#: app/src/frontends/cli/login.ts:295
 msgid "  {instructions}"
 msgstr "  {instructions}"
 
-#: app/src/frontends/cli/login.ts:312
+#: app/src/frontends/cli/login.ts:315
 msgid "the login failed: {message}"
 msgstr "der Login ist fehlgeschlagen: {message}"
 
-#: app/src/frontends/cli/login.ts:315
+#: app/src/frontends/cli/login.ts:318
 msgid "the login ran out of time — start it again."
 msgstr "beim Login ist die Zeit abgelaufen — starte ihn erneut."
 
-#: app/src/frontends/cli/login.ts:318
+#: app/src/frontends/cli/login.ts:321
 msgid "cancelled."
 msgstr "abgebrochen."
 
-#: app/src/frontends/cli/mcp.ts:34
+#: app/src/frontends/cli/mcp.ts:36
 msgid "serve Lotsman's tools to an agent over MCP (stdio)"
 msgstr "Lotsmans Werkzeuge einem Agenten über MCP (stdio) anbieten"
 
@@ -1217,38 +1218,38 @@ msgstr "    {line}"
 msgid "    → {resolution}"
 msgstr "    → {resolution}"
 
-#: app/src/frontends/cli/resume.ts:34
+#: app/src/frontends/cli/resume.ts:36
 msgid "reattach a recorded session and optionally run one prompt turn"
 msgstr ""
 "eine aufgezeichnete Sitzung wieder anbinden und optional einen Prompt-Zug "
 "ausführen"
 
-#: app/src/frontends/cli/resume.ts:37
+#: app/src/frontends/cli/resume.ts:39
 msgid "the session id from `lotsman sessions`"
 msgstr "die Sitzungs-ID aus „lotsman sessions“"
 
-#: app/src/frontends/cli/resume.ts:41
+#: app/src/frontends/cli/resume.ts:43
 msgid "the prompt; omit it to reattach and stop"
 msgstr "der Prompt; ohne Angabe wird nur wieder angebunden"
 
-#: app/src/frontends/cli/resume.ts:45
+#: app/src/frontends/cli/resume.ts:47
 msgid ""
 "must match the session's agent; the session's own agent is used when omitted"
 msgstr ""
 "muss zum Agenten der Sitzung passen; ohne Angabe wird der Agent der Sitzung "
 "verwendet"
 
-#: app/src/frontends/cli/resume.ts:47
+#: app/src/frontends/cli/resume.ts:49
 msgid "refuse every tool call without asking"
 msgstr "jeden Werkzeugaufruf ohne Nachfrage ablehnen"
 
-#: app/src/frontends/cli/resume.ts:62
+#: app/src/frontends/cli/resume.ts:64
 msgid "no session with id {id} — `lotsman sessions` lists what lotsman has"
 msgstr ""
 "keine Sitzung mit der ID {id} — „lotsman sessions“ listet auf, was lotsman "
 "kennt"
 
-#: app/src/frontends/cli/resume.ts:143 app/src/frontends/cli/start.ts:146
+#: app/src/frontends/cli/resume.ts:149 app/src/frontends/cli/start.ts:146
 msgid "— {stopReason} —"
 msgstr "— {stopReason} —"
 
@@ -1312,13 +1313,22 @@ msgstr "jeden Werkzeugaufruf ohne Nachfrage ablehnen, auch im Terminal"
 msgid "{agentInfo} — session {sessionId} in {cwd}"
 msgstr "{agentInfo} — Sitzung {sessionId} in {cwd}"
 
-#: app/src/frontends/cli/status.ts:14
+#: app/src/frontends/cli/status.ts:22
 msgid "show running tasks, recent runs and open questions"
 msgstr "laufende Aufgaben, letzte Läufe und offene Fragen anzeigen"
 
-#: app/src/frontends/cli/status.ts:16
+#: app/src/frontends/cli/status.ts:24
 msgid "print the status as JSON"
 msgstr "den Status als JSON ausgeben"
+
+#: app/src/frontends/cli/status.ts:36
+msgid "Memory limit: {session} per session, {all} for all sessions together"
+msgstr ""
+"Speichergrenze: {session} je Sitzung, {all} für alle Sitzungen zusammen"
+
+#: app/src/frontends/cli/status.ts:40
+msgid "Memory limit: none, sessions run without their own group here"
+msgstr "Speichergrenze: keine, Sitzungen laufen hier ohne eigene Gruppe"
 
 #: app/src/frontends/cli/task-commands.ts:65
 msgid "there is no task \"{id}\"; `lotsman tasks` lists them"
@@ -1471,57 +1481,57 @@ msgstr ""
 msgid "Deny"
 msgstr "Ablehnen"
 
-#: app/src/frontends/gui/continue-strip.ts:79
+#: app/src/frontends/gui/continue-strip.ts:84
 msgid "Not Now"
 msgstr "Jetzt nicht"
 
-#: app/src/frontends/gui/continue-strip.ts:80
+#: app/src/frontends/gui/continue-strip.ts:84
 msgid "Continue All"
 msgstr "Alle fortsetzen"
 
-#: app/src/frontends/gui/continue-strip.ts:82
+#: app/src/frontends/gui/continue-strip.ts:87
 msgid "Stop All"
 msgstr "Alle stoppen"
 
-#: app/src/frontends/gui/continue-strip.ts:82
-#: app/src/frontends/gui/window.ts:2589
+#: app/src/frontends/gui/continue-strip.ts:87
+#: app/src/frontends/gui/window.ts:2623
 msgid "OK"
 msgstr "OK"
 
-#: app/src/frontends/gui/continue-strip.ts:84
+#: app/src/frontends/gui/continue-strip.ts:90
 msgid "Stay in Manual"
 msgstr "Manuell lassen"
 
-#: app/src/frontends/gui/continue-strip.ts:85
+#: app/src/frontends/gui/continue-strip.ts:91
 msgid "Use Auto"
 msgstr "Auto nutzen"
 
-#: app/src/frontends/gui/continue-strip.ts:99
+#: app/src/frontends/gui/continue-strip.ts:107
 msgid "{count} session was interrupted"
 msgid_plural "{count} sessions were interrupted"
 msgstr[0] "{count} Sitzung wurde unterbrochen"
 msgstr[1] "{count} Sitzungen wurden unterbrochen"
 
-#: app/src/frontends/gui/continue-strip.ts:100
+#: app/src/frontends/gui/continue-strip.ts:108
 msgid "They were still working when you quit Lotsman."
 msgstr "Beim Beenden von Lotsman wurde noch gearbeitet."
 
-#: app/src/frontends/gui/continue-strip.ts:105
+#: app/src/frontends/gui/continue-strip.ts:113
 msgid "Going on with {count} interrupted session"
 msgid_plural "Going on with {count} interrupted sessions"
 msgstr[0] "{count} unterbrochene Sitzung geht weiter"
 msgstr[1] "{count} unterbrochene Sitzungen gehen weiter"
 
-#: app/src/frontends/gui/continue-strip.ts:114
+#: app/src/frontends/gui/continue-strip.ts:122
 msgid "{started} of {total} started. The next one waits for free memory."
 msgstr ""
 "{started} von {total} gestartet. Die nächste wartet auf freien Speicher."
 
-#: app/src/frontends/gui/continue-strip.ts:115
+#: app/src/frontends/gui/continue-strip.ts:123
 msgid "{started} of {total} started"
 msgstr "{started} von {total} gestartet"
 
-#: app/src/frontends/gui/continue-strip.ts:121
+#: app/src/frontends/gui/continue-strip.ts:129
 msgid "{count} session ran in Auto. Continue it in Auto?"
 msgid_plural "{count} sessions ran in Auto. Continue them in Auto?"
 msgstr[0] "{count} Sitzung lief in Auto. In Auto fortsetzen?"
@@ -1727,13 +1737,13 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:454
+#: app/src/frontends/gui/main.ts:458
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 "Die Sitzungen dieses Geräts laufen in lotsman listen; übernimm sie dort."
 
-#: app/src/frontends/gui/main.ts:658
+#: app/src/frontends/gui/main.ts:662
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2337,8 +2347,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
 #: app/src/frontends/gui/session-list.ts:149
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1935
-#: app/src/frontends/gui/window.ts:2207
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1953
+#: app/src/frontends/gui/window.ts:2241
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2487,7 +2497,7 @@ msgid "From {device} · {size} · {when}"
 msgstr "Von {device} · {size} · {when}"
 
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:673
+#: app/src/frontends/gui/window.ts:681
 msgid "Open"
 msgstr "Öffnen"
 
@@ -2586,7 +2596,7 @@ msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1353
+#: app/src/frontends/gui/window.ts:1364
 msgid "Start"
 msgstr "Starten"
 
@@ -2898,27 +2908,27 @@ msgstr "Kopieren"
 msgid "Only this device"
 msgstr "Nur dieses Gerät"
 
-#: app/src/frontends/gui/window.ts:672
+#: app/src/frontends/gui/window.ts:680
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:1012
+#: app/src/frontends/gui/window.ts:1020
 msgid "Install the {agent} adapter…"
 msgstr "Adapter für {agent} installieren…"
 
-#: app/src/frontends/gui/window.ts:2472
+#: app/src/frontends/gui/window.ts:2506
 msgid "The session moved"
 msgstr "Die Sitzung ist umgezogen"
 
-#: app/src/frontends/gui/window.ts:2479 app/src/frontends/gui/window.ts:2551
+#: app/src/frontends/gui/window.ts:2513 app/src/frontends/gui/window.ts:2585
 msgid "This session cannot move now"
 msgstr "Diese Sitzung kann jetzt nicht umziehen"
 
-#: app/src/frontends/gui/window.ts:2482 app/src/frontends/gui/window.ts:2565
+#: app/src/frontends/gui/window.ts:2516 app/src/frontends/gui/window.ts:2599
 msgid "Did the session move?"
 msgstr "Ist die Sitzung umgezogen?"
 
-#: app/src/frontends/gui/window.ts:2485
+#: app/src/frontends/gui/window.ts:2519
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
@@ -2926,17 +2936,17 @@ msgstr ""
 "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht "
 "dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
 
-#: app/src/frontends/gui/window.ts:2494 app/src/frontends/gui/window.ts:2535
+#: app/src/frontends/gui/window.ts:2528 app/src/frontends/gui/window.ts:2569
 msgid "The session did not move"
 msgstr "Die Sitzung ist nicht umgezogen"
 
-#: app/src/frontends/gui/window.ts:2566
+#: app/src/frontends/gui/window.ts:2600
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 "Dieses Fenster hat den Umzug aus den Augen verloren. Sieh auf {device} nach. "
 "{reason}"
 
-#: app/src/index.ts:70
+#: app/src/index.ts:73
 msgid ""
 "use the directories of this build profile (development: the window of "
 "build:app:dev)"

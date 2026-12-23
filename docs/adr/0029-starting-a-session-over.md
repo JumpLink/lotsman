@@ -76,7 +76,8 @@ tools and voice surface.
 - What a session holds lives in the desk's memory (ADR 0023), so a restarted window still forgets
   it. Starting over does not change that.
 - A retired session (no live chat) starts over with the settings its record names and the agent's
-  defaults for the rest: the model and effort of a conversation are not in the record.
+  defaults for the rest. The model and effort the person picked are among them since
+  [ADR 0049](0049-the-model-and-effort-of-a-session.md).
 - The note is written by a model. It is context for the fresh session, capped, and shown nowhere as
   the person's message.
 

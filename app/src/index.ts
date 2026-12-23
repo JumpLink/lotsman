@@ -33,6 +33,7 @@ import {
   providerCommand,
   questionsCommand,
   resumeCommand,
+  rewindCommand,
   listenCommand,
   sessionsCommand,
   startCommand,
@@ -43,6 +44,7 @@ import { gjsMainLoop, runMain } from './core/main.ts';
 import { migratedPaths } from './core/migrate.ts';
 import { listenPaths } from './core/paths.ts';
 import { installAcpTrace } from './core/acp-trace.ts';
+import { installSessionScopes } from './core/session-scopes.ts';
 
 // The one place the process environment becomes paths; everything below is handed them. The
 // one-time move from the directories lotsman wrote happens here too (`core/migrate.ts`), and its
@@ -55,6 +57,7 @@ useRunProfile(profile);
 const { paths, notes } = migratedPaths(process.env, profile);
 const listen = listenPaths(process.env, dirNameFor(profile));
 installAcpTrace(listen.stateDir);
+installSessionScopes();
 for (const note of notes) console.error(`lotsman: ${note}`);
 
 function reportError(err: unknown): void {
@@ -73,6 +76,7 @@ const parseArgs = () => {
     .command(startCommand(paths))
     .command(sessionsCommand(paths))
     .command(resumeCommand(paths))
+    .command(rewindCommand(paths))
     .command(cancelCommand(paths))
     .command(authCommand(paths))
     .command(loginCommand(paths))

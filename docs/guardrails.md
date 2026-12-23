@@ -13,12 +13,18 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   name is free, never merges two of them, and keeps using the old one — out loud — when the move
   fails. Every `LOTSMAN_*` knob also answers to its `KURIER_*` spelling (`envKnob`), new name wins,
   and a pinned path turns the move off.
+  Lines a rewind dropped stay beside the transcript in `<id>.rewound.jsonl`, same mode, until the session is
+  deleted ([ADR 0044](adr/0044-rewind-the-transcript.md)).
 - **Words typed or queued and not sent** are in `<state dir>/unsent.json`, `0600`, per session id, until
   they are sent or deleted from the entry; the file is removed when nothing is unsent. Backup tier: `state`.
 - **What was unfinished** is in `<state dir>/interrupted.json`, `0600` ([ADR 0045](adr/0045-interrupted-sessions-go-on.md)):
   session ids and times, notices not delivered yet, and messages of other sessions that waited in a queue.
   Never the person's words, never a grant; `ranAuto` only makes the window ask. Gone when nothing runs.
   Backup tier: `derived`.
+- **What providers reported of their allowances** is in `<state dir>/quota/`, `0600`: percentages, times,
+  window and provider names, never a session, an account or an amount of money
+  ([ADR 0046](adr/0046-asking-for-the-allowance.md)). Lotsman asks the agent, never the provider, and
+  never reads the agent's credential for it. Backup tier: `derived`.
 - **`LOTSMAN_ACP_TRACE=1`** writes the ACP wire of every agent this process starts (each line out,
   each line in, the close) to `<state dir>/acp-trace.jsonl`, `0600` in a `0700` directory. Off by
   default, and it holds session text, so it never goes into an issue or a commit: quote the few
@@ -89,6 +95,8 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    **Note ([ADR 0016](adr/0016-agent-tasks-and-air-extensions.md)):** the chat window's AIR
    advertisement in `initialize` is lotsman *writing* `_meta`, and the `async_task_*` and `subagent_*`
    kinds are narrowed by their top-level fields; neither reads the agent's `_meta`.
+   Session cursors (`cursor_update`, `session_rewound`,
+   [ADR 0044](adr/0044-rewind-the-transcript.md)) are read the same way.
    **Amendment ([ADR 0037](adr/0037-steer-a-running-turn.md)):** `_meta.steering.supported` on the
    `initialize` answer is read as a capability, in `packages/acp/src/steering.ts` only. Exactly `true`
    counts; anything else is an agent without it, never an error. It decides how "Send now" delivers a

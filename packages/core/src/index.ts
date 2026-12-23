@@ -215,6 +215,14 @@ export {
   type WantedOptions,
 } from './new-session.ts';
 export {
+  applyWanted,
+  boundSession,
+  unofferedSentence,
+  waitingRow,
+  wantedFieldOf,
+  type WantedField,
+} from './wanted-options.ts';
+export {
   currentSandboxFacts,
   FLATPAK_SPAWN,
   hostCwdArgv,
@@ -225,9 +233,22 @@ export {
   toHostCommand,
   type SandboxFacts,
 } from './agents/sandbox.ts';
+export {
+  nextAgentScope,
+  parseScopeEnd,
+  scopedCommand,
+  scopeOrPlain,
+  scopesWork,
+  setSessionScopes,
+  userUnitFrom,
+  type AgentScope,
+  type ScopeSettings,
+} from './agents/scope.ts';
+export { memoryText, memTotalFrom, sessionLimits, type SessionLimits } from './agents/session-limits.ts';
 export { adoptShellPath, mergePath, readShellPath } from './agents/shell-path.ts';
 export {
   AgentExitError,
+  AgentOutOfMemoryError,
   needsWindowsShell,
   parseHostProbeOutput,
   probeAccepts,
@@ -702,7 +723,6 @@ export {
   type PermissionMode,
 } from './permission-mode.ts';
 export {
-  choicesToApply,
   sanitizeCachedOptions,
   withChoices,
   type ConfigCache,
@@ -829,6 +849,7 @@ export {
   agentStateName,
   exportAgentState,
   importAgentState,
+  parseRewindMark,
   stateAgentOf,
   type StateAgent,
   type StateResult,
@@ -927,6 +948,34 @@ export {
   type UsageState,
   type UsageView,
 } from './usage-state.ts';
+export {
+  OPENCODE_GO_PROVIDER,
+  CLAUDE_PROVIDER,
+  isOpenCodeWhy,
+  openCodeWhyText,
+  parseQuotaReport,
+  quotaBlockFor,
+  quotaBlocks,
+  quotaBlockText,
+  quotaFromLimits,
+  quotaFromOpenCode,
+  quotaFromRefusal,
+  quotaFromStatus,
+  quotaProviderOf,
+  quotaView,
+  WITHOUT_END_MS,
+  type OpenCodeLimits,
+  saysNoFigures,
+  type OpenCodeWhy,
+  type QuotaBlock,
+  type QuotaNews,
+  type QuotaProviderView,
+  type QuotaReport,
+  type QuotaSource,
+  type QuotaState,
+  type QuotaWindow,
+  type QuotaWindowView,
+} from './quota.ts';
 export {
   CLAUDE_AUTO_COMPACT_ENV,
   CONTEXT_LIMIT_PRESETS,
@@ -1434,6 +1483,7 @@ export {
   sendQueue,
   turnRunning,
   type QueuedMessage,
+  type QueueSender,
   type SendQueueOptions,
 } from './send-queue.ts';
 export {
@@ -1523,6 +1573,26 @@ export {
   type ToolServer,
   type ToolServerOptions,
 } from './tool-server.ts';
+export {
+  RewindInProgressError,
+  RewindRefusedError,
+  rewindPoints,
+  transcriptHistory,
+  type RewindPoint,
+  type RewindResult,
+  type TranscriptHistory,
+} from './rewind.ts';
+export {
+  messageIndexOf,
+  messagesFrom,
+  resetChoice,
+  resetQuestion,
+  textToRestore,
+  type ResetChoice,
+  type ResetQuestion,
+  type ResetSurroundings,
+  type RewindTargets,
+} from './reset-menu.ts';
 export { originLine, parseOrigin, type MessageOrigin } from './origin-line.ts';
 export { FILE_MAX_BYTES, FILE_RETENTION_MS, INBOX_MAX_BYTES, displayName, promptOf } from './files.ts';
 export {

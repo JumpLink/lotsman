@@ -46,7 +46,9 @@ import { basename, dirname, join } from 'node:path';
 import { assertScopeIsNotAuthority } from '@lotsman/acp/gate';
 
 import {
+  endsInFailure,
   appendTurns,
+  cleanWanted,
   byRecency,
   type HostRecord,
   type McpCall,
@@ -67,7 +69,22 @@ export interface SessionStore {
    * cost another its lines.
    */
   appendMany(batches: ReadonlyMap<string, readonly TranscriptEntry[]>): string[];
+  /**
+   * Drop the end of a transcript (a rewind, ADR 0044). The dropped lines are kept in `<id>.rewound.jsonl`
+   * until the session is removed. Throws, changing nothing, when the first line to drop is not `first`.
+   */
+  truncate(id: string, cut: TranscriptCut): SessionRecord;
   remove(id: string): boolean;
+}
+
+/** Where to cut a transcript. */
+export interface TranscriptCut {
+  /** How many lines stay. */
+  readonly keep: number;
+  /** The first line to go, as the caller saw it. */
+  readonly first: Pick<TranscriptEntry, 'text' | 'at'>;
+  /** When, ISO 8601. */
+  readonly at: string;
 }
 
 interface StoreFile {
@@ -386,6 +403,8 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
   const dir = sessionsDirOf(file);
   const recordPath = (id: string): string => join(dir, `${fileKey(id)}.json`);
   const turnsPath = (id: string): string => join(dir, `${fileKey(id)}.jsonl`);
+  /** The lines rewinds dropped. No session's own file: `fileKey` encodes every `.` of an id. */
+  const rewoundPath = (id: string): string => join(dir, `${fileKey(id)}.rewound.jsonl`);
 
   /** `sessions.json` as it is: missing, the old store holding every session, or the marker. */
   const readTop = (): { kind: 'none' } | { kind: 'v1'; state: StoreFile } | { kind: 'split' } => {
@@ -532,8 +551,11 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
   const readHeadAt = (stem: string): Omit<SessionRecord, 'turns'> | undefined => {
     const head = readJsonFile<Omit<SessionRecord, 'turns'>>(join(dir, `${stem}.json`));
     if (head === undefined) return undefined;
-    checkRecord({ ...head, turns: [] } as SessionRecord);
-    return head;
+    // The checked copy is what is returned: `checkRecord` drops fields that are not usable, in place.
+    const record = { ...head, turns: [] } as SessionRecord;
+    checkRecord(record);
+    const { turns: _none, ...checked } = record;
+    return checked;
   };
 
   /** The record of `id` without its transcript; `undefined` also when a long id's file is another's. */
@@ -560,10 +582,9 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     return head === undefined ? undefined : readRecordAt(fileKey(id), head, held);
   };
 
-  /** Add lines to the transcript. Starts a new line first when a torn append left the last one open. */
-  const appendLines = (id: string, entries: readonly TranscriptEntry[]): void => {
+  /** Add lines to a transcript file. Starts a new line first when a torn append left the last one open. */
+  const appendLines = (path: string, entries: readonly TranscriptEntry[]): void => {
     if (entries.length === 0) return;
-    const path = turnsPath(id);
     let prefix = '';
     try {
       const size = statSync(path).size;
@@ -641,7 +662,8 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
       // out, not only on the way in.
       assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
       if (next.turns !== current.turns) {
-        if (isAppend(current.turns, next.turns)) appendLines(id, next.turns.slice(current.turns.length));
+        if (isAppend(current.turns, next.turns))
+          appendLines(turnsPath(id), next.turns.slice(current.turns.length));
         else writeAtomic(turnsPath(id), transcriptText(next.turns));
       }
       writeHead(next);
@@ -665,10 +687,36 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
         }
         const next = appendTurns({ ...head, turns: [] } as SessionRecord, [...entries]);
         assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
-        appendLines(id, entries);
+        appendLines(turnsPath(id), entries);
         writeHead(next);
       }
       return missing;
+    });
+
+  const truncate = (id: string, cut: TranscriptCut): SessionRecord =>
+    locked(() => {
+      prepareWrite();
+      const current = readRecord(id, true);
+      if (!current) throw new Error(`no session with id ${id}`);
+      const first = current.turns[cut.keep];
+      if (first === undefined || first.text !== cut.first.text || first.at !== cut.first.at)
+        throw new Error(`the transcript of session ${id} changed, so it was not cut`);
+      // The dropped lines are on disk before the transcript loses them; the rename then swaps the short
+      // transcript in whole. A crash leaves the old transcript or the new one, never a part.
+      appendLines(rewoundPath(id), current.turns.slice(cut.keep));
+      fsyncDir(dir);
+      const next: SessionRecord = {
+        ...current,
+        turns: current.turns.slice(0, cut.keep),
+        updatedAt: cut.at,
+        revision: (current.revision ?? 0) + 1,
+      };
+      if (endsInFailure(next.turns)) next.lastTurnFailed = true;
+      else delete next.lastTurnFailed;
+      writeAtomic(turnsPath(id), transcriptText(next.turns));
+      writeHead(next);
+      fsyncDir(dir);
+      return next;
     });
 
   const remove = (id: string): boolean =>
@@ -677,10 +725,11 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
       if (!readHead(id)) return false;
       rmSync(recordPath(id), { force: true });
       rmSync(turnsPath(id), { force: true });
+      rmSync(rewoundPath(id), { force: true });
       return true;
     });
 
-  return { all, get, create, update, append, appendMany, remove };
+  return { all, get, create, update, append, appendMany, truncate, remove };
 }
 
 /**
@@ -709,9 +758,14 @@ function sanitizeEntry(entry: TranscriptEntry): void {
   if ('agentTitle' in entry && typeof entry.agentTitle !== 'string') delete entry.agentTitle;
   if ('images' in entry && !(Array.isArray(entry.images) && entry.images.every(isEntryImage)))
     delete entry.images;
+  if ('promptRef' in entry && !isPromptRef(entry.promptRef)) delete entry.promptRef;
   if ('failure' in entry && !isTurnFailure(entry.failure)) delete entry.failure;
   if ('picturesLeft' in entry && typeof entry.picturesLeft !== 'number') delete entry.picturesLeft;
   if ('notice' in entry && !isEntryNotice(entry.notice)) delete entry.notice;
+}
+
+function isPromptRef(value: unknown): boolean {
+  return isObject(value) && typeof value.cursor === 'string' && isOptionalString(value.model);
 }
 
 function isEntryNotice(value: unknown): boolean {
@@ -729,7 +783,8 @@ function isTurnFailure(value: unknown): boolean {
     isObject(value) &&
     typeof value.kind === 'string' &&
     isOptionalString(value.reason) &&
-    isOptionalString(value.until)
+    isOptionalString(value.until) &&
+    (value.bytes === undefined || typeof value.bytes === 'number')
   );
 }
 
@@ -758,6 +813,11 @@ function sanitizeTitles(record: SessionRecord): void {
     (typeof record.parentDevice !== 'string' || record.parentDevice === '' || record.parent === undefined)
   )
     delete record.parentDevice;
+  if ('wanted' in record) {
+    const wanted = cleanWanted(record.wanted);
+    if (wanted === null) delete record.wanted;
+    else record.wanted = wanted;
+  }
   if ('movedTo' in record) {
     const to = record.movedTo as unknown;
     const whole =
