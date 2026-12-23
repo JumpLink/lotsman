@@ -434,6 +434,8 @@ export interface MainWindowOptions {
   /** The permission mode a new chat starts with, and where a choice is remembered; handed to the widget. */
   readonly permissionMode?: PermissionMode;
   readonly onPermissionMode?: (mode: PermissionMode) => void;
+  /** The person's choice that sessions go on in Auto after every restart (ADR 0045), read when it matters. */
+  readonly autoAfterRestart?: { readonly on: () => boolean; readonly switchOn: () => void };
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
   /** Keep the model and effort the person picked in a session (ADR 0049). */
@@ -3825,6 +3827,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             id: record.id,
             title: labelOf(record),
             moved: isMoved(record),
+            supervised: record.supervised === true,
             ...(record.parent !== undefined && record.parentDevice === undefined
               ? { parent: record.parent }
               : {}),
@@ -3863,6 +3866,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           : null;
       },
       notContinued: (id, facts) => this.#desk.notContinued(id, facts),
+      autoAfterRestart: () => this.#options.autoAfterRestart?.on() ?? false,
       onChange: () => this.#onActivity(),
       log: (line) => console.log(`lotsman: interrupted sessions: ${line}`),
     };
@@ -3882,10 +3886,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (state.awaited.length === 0) return state;
     const awaited = new Set(state.awaited);
     const holders = this.#records.flatMap(({ id, parent }) => (parent && awaited.has(id) ? [parent] : []));
-    // A retired chat would come back in the default, so that is its mode here.
-    const autoHolders = [...new Set(holders)].filter(
-      (id) => (this.#pool.find(id)?.permissionMode ?? this.#permissionMode) === 'auto',
-    );
+    // Without a chat it would be woken in Auto after a yes, else come back in the default: that is its mode.
+    const modeOf = (id: string) =>
+      this.#pool.find(id)?.permissionMode ??
+      (this.#continue?.restsInAuto(id) ? 'auto' : this.#permissionMode);
+    const autoHolders = [...new Set(holders)].filter((id) => modeOf(id) === 'auto');
     return { ...state, autoHolders };
   }
 
@@ -3916,7 +3921,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         onDecline: () => this.#continue?.declineOffer(),
         onStop: () => this.#continue?.stopAll(),
         onDismiss: () => this.#continue?.dismiss(),
-        onAuto: (yes) => this.#continue?.answerAuto(yes),
+        onAuto: (answer) => {
+          // Only here and in Preferences: a person's tap, never an action or a tool (ADR 0045).
+          if (answer === 'always') this.#options.autoAfterRestart?.switchOn();
+          this.#continue?.answerAuto(answer !== 'no');
+        },
         onOpenLost: (id) => {
           this.#openListed(id);
           this.#continue?.dismissLost(id);

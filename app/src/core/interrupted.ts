@@ -6,7 +6,8 @@
  * with those sessions one after another (`continuation-queue.ts`) or, after a quit, offers to.
  *
  * **A scope, not a grant** (guardrail 1). An entry names what to reopen. `ranAuto` is an observation: it
- * makes the window *ask* whether a session may run in Auto again, and nothing reads it as a yes.
+ * makes the window *ask* whether a session may run in Auto again. Nothing reads it as a yes unless the person
+ * said so for every restart (`autoAfterRestart` in `settings.json`, ADR 0045).
  *
  * **At most once.** An entry is marked `continued` on disk before its prompt goes out. A copy that then
  * dies does not prompt that session again, or a turn that crashes the app would do so on every start.
@@ -53,7 +54,7 @@ export interface InterruptedEntry {
   readonly work: readonly Work[];
   /** Queued messages of other sessions, delivered with the continuation. Never the person's words. */
   readonly messages?: string;
-  /** It ran in Auto mode. Only ever makes the window ask; see the file header. */
+  /** It ran in Auto mode. What follows from it is the person's choice; see the file header. */
   readonly ranAuto?: true;
   /** The work was itself an automatic continuation. */
   readonly continued?: true;
@@ -87,7 +88,7 @@ export interface DeskState {
   readonly awaited: readonly string[];
   /** Notices not delivered yet, by the id of the session they are for (`''`: the main session). */
   readonly notices: Readonly<Record<string, readonly string[]>>;
-  /** Holders of awaited sub-sessions that ran in Auto and were at rest. Like `ranAuto`, only ever a question. */
+  /** Holders of awaited sub-sessions that ran in Auto and were at rest. Read like `ranAuto`. */
   readonly autoHolders?: readonly string[];
 }
 

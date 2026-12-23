@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  autoAfterRestart,
   DEFAULT_SETTINGS,
   desktopMode,
   parseChoiceSpec,
@@ -32,6 +33,7 @@ import {
   type Settings,
   type SettingsProblemKind,
   withAgent,
+  withAutoAfterRestart,
   withDesktopMode,
   withLastCwd,
   withNewChatMemory,
@@ -317,6 +319,21 @@ export default async () => {
       expect('problem' in keyed && keyed.problem.includes('secret-looking')).toBe(true);
       expect('problem' in parseSettings('{"version":1,"speech":{"provider":"cloud"}}')).toBe(true);
       expect('problem' in parseSettings('{"version":1,"speech":{"provider":"pocket","url":3}}')).toBe(true);
+    });
+  });
+
+  await describe('autoAfterRestart', async () => {
+    await it('is off unless the person switched it on, and off leaves no key', async () => {
+      const parsed = parseSettings('{"version":1,"autoAfterRestart":true}');
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(autoAfterRestart(parsed.settings)).toBe(true);
+      expect(autoAfterRestart(withAutoAfterRestart(parsed.settings, false))).toBe(false);
+      expect('autoAfterRestart' in withAutoAfterRestart(parsed.settings, false)).toBe(false);
+      expect(autoAfterRestart(withAutoAfterRestart({ version: 1, agent: null }, true))).toBe(true);
+    });
+
+    await it('refuses anything but true or false', async () => {
+      expect('problem' in parseSettings('{"version":1,"autoAfterRestart":"yes"}')).toBe(true);
     });
   });
 

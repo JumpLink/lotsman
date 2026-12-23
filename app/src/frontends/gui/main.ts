@@ -139,6 +139,8 @@ import {
   withDesktopMode,
   withLastCwd,
   withNewChatMemory,
+  autoAfterRestart,
+  withAutoAfterRestart,
   withPermissionMode,
   withDictationAutoSend,
   withReadAloud,
@@ -885,6 +887,21 @@ const status = await runAdwaitaApp({
           }
         : {}),
       permissionMode: readSettings(paths.settingsFile).settings.permissionMode ?? 'manual',
+      autoAfterRestart: {
+        on: () => autoAfterRestart(readSettings(paths.settingsFile).settings),
+        switchOn: () => {
+          try {
+            saveSettings(
+              paths.settingsFile,
+              withAutoAfterRestart(readSettings(paths.settingsFile).settings, true),
+            );
+          } catch (error) {
+            console.log(
+              `lotsman: could not remember Auto after a restart — ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        },
+      },
       onPermissionMode: (mode: PermissionMode) => {
         try {
           saveSettings(
@@ -1133,6 +1150,12 @@ const status = await runAdwaitaApp({
           },
           agentServers: readOwnServers,
         },
+        loadAutoAfterRestart: () => autoAfterRestart(readSettings(paths.settingsFile).settings),
+        saveAutoAfterRestart: (on) =>
+          saveSettings(
+            paths.settingsFile,
+            withAutoAfterRestart(readSettings(paths.settingsFile).settings, on),
+          ),
         loadMainSession: () =>
           readSettings(paths.settingsFile).settings.mainSession?.[DEFAULT_MAIN_SESSION_KEY] ?? {},
         saveMainSession: (entry) =>

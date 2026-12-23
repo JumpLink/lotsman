@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 14:51+0100\n"
+"POT-Creation-Date: 2026-12-23 16:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -116,47 +116,47 @@ msgid ""
 "that you are. Finish your own part only."
 msgstr ""
 
-#: app/src/core/continue-sessions.ts:96
+#: app/src/core/continue-sessions.ts:105
 msgid ""
 "This session was cut off a second time while Lotsman was going on with it, "
 "so it waits for you."
 msgstr ""
 
-#: app/src/core/continue-sessions.ts:97
+#: app/src/core/continue-sessions.ts:106
 msgid ""
 "This session was cut off more than a day ago, so Lotsman does not go on with "
 "it by itself."
 msgstr ""
 
-#: app/src/core/continue-sessions.ts:186
+#: app/src/core/continue-sessions.ts:195
 msgid "Not continued: you did not want it to go on."
 msgstr ""
 
-#: app/src/core/continue-sessions.ts:206
+#: app/src/core/continue-sessions.ts:211
 msgid "Not continued: you stopped it."
 msgstr ""
 
-#: app/src/core/continue-sessions.ts:360
+#: app/src/core/continue-sessions.ts:414
 msgid "Lotsman goes on with this session by itself."
 msgstr ""
 
-#: app/src/core/continue-sessions.ts:395
+#: app/src/core/continue-sessions.ts:449
 msgid "Lotsman could not go on with this session: {reason}"
 msgstr ""
 
-#: app/src/core/continue-sessions.ts:405
+#: app/src/core/continue-sessions.ts:459
 msgid "It was waiting for your answer: {question}"
 msgstr ""
 
-#: app/src/core/continue-sessions.ts:489
+#: app/src/core/continue-sessions.ts:545
 msgid "its permission mode could not be set"
 msgstr ""
 
-#: app/src/core/continue-sessions.ts:493
+#: app/src/core/continue-sessions.ts:549
 msgid "it cannot take a message now"
 msgstr ""
 
-#: app/src/core/continue-sessions.ts:497
+#: app/src/core/continue-sessions.ts:553
 msgid "its agent did not start"
 msgstr ""
 
@@ -419,8 +419,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:212 app/src/frontends/gui/window.ts:2975
-#: app/src/frontends/gui/window.ts:3840
+#: app/src/core/session-host.ts:213 app/src/frontends/gui/window.ts:2980
+#: app/src/frontends/gui/window.ts:3846
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -612,23 +612,23 @@ msgstr ""
 msgid "The session moved, but its agent here did not stop: {reason}"
 msgstr ""
 
-#: app/src/core/take-over-target.ts:150
+#: app/src/core/take-over-target.ts:152
 msgid "The transfer is not for the agent that was asked for."
 msgstr ""
 
-#: app/src/core/take-over-target.ts:152
+#: app/src/core/take-over-target.ts:154
 msgid "The agent file does not belong to the agent of the session."
 msgstr ""
 
-#: app/src/core/take-over-target.ts:157
+#: app/src/core/take-over-target.ts:159
 msgid "This device already has a session with that id."
 msgstr ""
 
-#: app/src/core/take-over-target.ts:164
+#: app/src/core/take-over-target.ts:166
 msgid "The folder {cwd} is not on this device."
 msgstr ""
 
-#: app/src/core/take-over-target.ts:170
+#: app/src/core/take-over-target.ts:172
 msgid "The folder {cwd} was not allowed."
 msgstr ""
 
@@ -775,8 +775,8 @@ msgid "type the answer in a window"
 msgstr ""
 
 #: app/src/frontends/cli/answer.ts:80 app/src/frontends/cli/auth.ts:46
-#: app/src/frontends/cli/cancel.ts:30 app/src/frontends/cli/resume.ts:56
-#: app/src/frontends/cli/run.ts:27 app/src/frontends/cli/start.ts:59
+#: app/src/frontends/cli/cancel.ts:30 app/src/frontends/cli/resume.ts:57
+#: app/src/frontends/cli/run.ts:27 app/src/frontends/cli/start.ts:60
 msgid "do not echo the agent's log lines"
 msgstr ""
 
@@ -812,8 +812,8 @@ msgid ""
 msgstr ""
 
 #: app/src/frontends/cli/auth.ts:88 app/src/frontends/cli/cancel.ts:75
-#: app/src/frontends/cli/listen-deps.ts:146 app/src/frontends/cli/resume.ts:132
-#: app/src/frontends/cli/start.ts:98
+#: app/src/frontends/cli/listen-deps.ts:146 app/src/frontends/cli/resume.ts:133
+#: app/src/frontends/cli/start.ts:99
 msgid "  [agent] {line}"
 msgstr ""
 
@@ -1019,7 +1019,7 @@ msgstr ""
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:292 app/src/frontends/gui/main.ts:521
+#: app/src/frontends/cli/listen.ts:292 app/src/frontends/gui/main.ts:524
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
@@ -1056,42 +1056,42 @@ msgstr ""
 msgid "Memory is fine again."
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:434 app/src/frontends/cli/listen.ts:482
-#: app/src/frontends/cli/listen.ts:490 app/src/frontends/cli/listen.ts:536
+#: app/src/frontends/cli/listen.ts:435 app/src/frontends/cli/listen.ts:483
+#: app/src/frontends/cli/listen.ts:491 app/src/frontends/cli/listen.ts:537
 msgid "  sessions: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:484
+#: app/src/frontends/cli/listen.ts:485
 msgid "  sessions: a window opened now runs its chats here"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:498
+#: app/src/frontends/cli/listen.ts:499
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:505
+#: app/src/frontends/cli/listen.ts:506
 msgid "  sessions: not hosted ({reason})"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:525
+#: app/src/frontends/cli/listen.ts:526
 msgid "Agent update"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:528
+#: app/src/frontends/cli/listen.ts:529
 msgid "  agent updates: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:548
+#: app/src/frontends/cli/listen.ts:549
 msgid "  stopping: {why}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:557
+#: app/src/frontends/cli/listen.ts:558
 msgid "  window answer: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:560
+#: app/src/frontends/cli/listen.ts:561
 msgid "  window answer: {reason}"
 msgstr ""
 
@@ -1316,38 +1316,38 @@ msgstr ""
 msgid "    → {resolution}"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:42
+#: app/src/frontends/cli/resume.ts:43
 msgid "reattach a recorded session and optionally run one prompt turn"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:45
+#: app/src/frontends/cli/resume.ts:46
 msgid "the session id from `lotsman sessions`"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:49
+#: app/src/frontends/cli/resume.ts:50
 msgid "the prompt; omit it to reattach and stop"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:53
+#: app/src/frontends/cli/resume.ts:54
 msgid ""
 "must match the session's agent; the session's own agent is used when omitted"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:55
+#: app/src/frontends/cli/resume.ts:56
 msgid "refuse every tool call without asking"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:70
+#: app/src/frontends/cli/resume.ts:71
 msgid "no session with id {id} — `lotsman sessions` lists what lotsman has"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:77
+#: app/src/frontends/cli/resume.ts:78
 msgid ""
 "Lotsman may have started this session by itself, so it goes on only in the "
 "window."
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:183 app/src/frontends/cli/start.ts:155
+#: app/src/frontends/cli/resume.ts:185 app/src/frontends/cli/start.ts:157
 msgid "— {stopReason} —"
 msgstr ""
 
@@ -1383,29 +1383,29 @@ msgstr ""
 msgid "whose sessions to list"
 msgstr ""
 
-#: app/src/frontends/cli/start.ts:39
+#: app/src/frontends/cli/start.ts:40
 msgid "open a session with an agent and run one prompt turn"
 msgstr ""
 
-#: app/src/frontends/cli/start.ts:45
+#: app/src/frontends/cli/start.ts:46
 msgid "the prompt; omit it to open a session and stop"
 msgstr ""
 
-#: app/src/frontends/cli/start.ts:49
+#: app/src/frontends/cli/start.ts:50
 msgid ""
 "which agent launcher to start (default: the bundled copy, else your own "
 "install)"
 msgstr ""
 
-#: app/src/frontends/cli/start.ts:53
+#: app/src/frontends/cli/start.ts:54
 msgid "the directory the session runs in (default: the current one)"
 msgstr ""
 
-#: app/src/frontends/cli/start.ts:57
+#: app/src/frontends/cli/start.ts:58
 msgid "refuse every tool call without asking, even on a terminal"
 msgstr ""
 
-#: app/src/frontends/cli/start.ts:113
+#: app/src/frontends/cli/start.ts:114
 msgid "{agentInfo} — session {sessionId} in {cwd}"
 msgstr ""
 
@@ -1572,84 +1572,101 @@ msgstr ""
 msgid "Deny"
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:89
+#: app/src/frontends/gui/continue-strip.ts:94
 msgid "Not Now"
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:89
+#: app/src/frontends/gui/continue-strip.ts:94
 msgid "Continue All"
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:92
+#: app/src/frontends/gui/continue-strip.ts:97
 msgid "Stop All"
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:92
-#: app/src/frontends/gui/window.ts:2950
+#: app/src/frontends/gui/continue-strip.ts:97
+#: app/src/frontends/gui/window.ts:2955
 msgid "OK"
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:95
+#: app/src/frontends/gui/continue-strip.ts:100
 msgid "Stay in Manual"
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:96
+#: app/src/frontends/gui/continue-strip.ts:101
 msgid "Use Auto"
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:101
+#: app/src/frontends/gui/continue-strip.ts:102
+msgid "Always"
+msgstr ""
+
+#: app/src/frontends/gui/continue-strip.ts:107
 msgid "Dismiss"
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:102
+#: app/src/frontends/gui/continue-strip.ts:108
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:715
+#: app/src/frontends/gui/window.ts:719
 msgid "Open"
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:121
+#: app/src/frontends/gui/continue-strip.ts:128
 msgid "A question from “{title}” was not answered"
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:123
+#: app/src/frontends/gui/continue-strip.ts:130
 msgid "It had asked: {question}"
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:127
+#: app/src/frontends/gui/continue-strip.ts:134
 msgid "{count} more question after this one"
 msgid_plural "{count} more questions after this one"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/continue-strip.ts:136
+#: app/src/frontends/gui/continue-strip.ts:143
 msgid "{count} session was interrupted"
 msgid_plural "{count} sessions were interrupted"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/continue-strip.ts:137
+#: app/src/frontends/gui/continue-strip.ts:145
 msgid "They were still working when you quit Lotsman."
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:142
+#: app/src/frontends/gui/continue-strip.ts:146
+msgid "Those that ran in Auto go on in Auto."
+msgstr ""
+
+#: app/src/frontends/gui/continue-strip.ts:152
 msgid "Going on with {count} interrupted session"
 msgid_plural "Going on with {count} interrupted sessions"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/continue-strip.ts:151
+#: app/src/frontends/gui/continue-strip.ts:162
 msgid "{started} of {total} started. The next one waits for free memory."
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:152
+#: app/src/frontends/gui/continue-strip.ts:163
 msgid "{started} of {total} started"
 msgstr ""
 
-#: app/src/frontends/gui/continue-strip.ts:158
+#: app/src/frontends/gui/continue-strip.ts:165
+msgid "In Auto, as before: {titles}"
+msgstr ""
+
+#: app/src/frontends/gui/continue-strip.ts:172
 msgid "{count} session ran in Auto. Continue it in Auto?"
 msgid_plural "{count} sessions ran in Auto. Continue them in Auto?"
 msgstr[0] ""
 msgstr[1] ""
+
+#: app/src/frontends/gui/continue-strip.ts:180
+msgid ""
+"“Always” does the same after every restart. You can change it in Preferences."
+msgstr ""
 
 #: app/src/frontends/gui/devices-page.ts:81
 #: app/src/frontends/gui/take-over-dialogs.ts:212
@@ -1835,16 +1852,16 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:389
+#: app/src/frontends/gui/main.ts:392
 msgid "Can be switched only with Lotsman’s Pi extension"
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:520
+#: app/src/frontends/gui/main.ts:523
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:822
+#: app/src/frontends/gui/main.ts:825
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2004,15 +2021,15 @@ msgid "None in its files"
 msgstr ""
 
 #: app/src/frontends/gui/mcp-page.ts:380
-#: app/src/frontends/gui/preferences.ts:539
-#: app/src/frontends/gui/preferences.ts:572
-#: app/src/frontends/gui/preferences.ts:626
-#: app/src/frontends/gui/preferences.ts:757
-#: app/src/frontends/gui/preferences.ts:875
-#: app/src/frontends/gui/preferences.ts:953
-#: app/src/frontends/gui/preferences.ts:987
-#: app/src/frontends/gui/preferences.ts:1096
-#: app/src/frontends/gui/preferences.ts:1115
+#: app/src/frontends/gui/preferences.ts:543
+#: app/src/frontends/gui/preferences.ts:576
+#: app/src/frontends/gui/preferences.ts:658
+#: app/src/frontends/gui/preferences.ts:789
+#: app/src/frontends/gui/preferences.ts:907
+#: app/src/frontends/gui/preferences.ts:985
+#: app/src/frontends/gui/preferences.ts:1019
+#: app/src/frontends/gui/preferences.ts:1128
+#: app/src/frontends/gui/preferences.ts:1147
 #: app/src/frontends/gui/updates-page.ts:81
 msgid "Could not save your choice: {reason}"
 msgstr ""
@@ -2182,7 +2199,7 @@ msgid "Enter the key for this header, or leave the header empty."
 msgstr ""
 
 #: app/src/frontends/gui/mcp-page.ts:671
-#: app/src/frontends/gui/preferences.ts:1055
+#: app/src/frontends/gui/preferences.ts:1087
 msgid "Could not store the key in the keyring: {reason}"
 msgstr ""
 
@@ -2368,7 +2385,7 @@ msgid "Agents that have ended started these processes, and they still run."
 msgstr ""
 
 #: app/src/frontends/gui/memory-page.ts:297
-#: app/src/frontends/gui/preferences.ts:557
+#: app/src/frontends/gui/preferences.ts:561
 msgid "Sessions"
 msgstr ""
 
@@ -2421,153 +2438,153 @@ msgstr ""
 msgid "There is not enough free space for the speech model."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:143
+#: app/src/frontends/gui/preferences.ts:147
 msgid ""
 "Which voice reads the answers aloud. A server receives the text of every "
 "answer it speaks; a profile marked local-only always uses the local voice."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:148
+#: app/src/frontends/gui/preferences.ts:152
 msgid ""
 "How long a hands-free conversation waits before it sends what you said. A "
 "short answer goes out sooner; a sentence that breaks off in the middle waits "
 "longest, and what you say meanwhile joins the same message."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:160
+#: app/src/frontends/gui/preferences.ts:164
 msgid "Short pause"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:160
+#: app/src/frontends/gui/preferences.ts:164
 msgid "Normal pause"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:160
+#: app/src/frontends/gui/preferences.ts:164
 msgid "Long pause"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:161
+#: app/src/frontends/gui/preferences.ts:165
 msgid "Sends after {finished} s, after an unfinished sentence {unfinished} s."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:171
+#: app/src/frontends/gui/preferences.ts:175
 msgid "Local voice"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:172
+#: app/src/frontends/gui/preferences.ts:176
 msgid "Speaks on this computer. Nothing leaves it."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:176
+#: app/src/frontends/gui/preferences.ts:180
 msgid "Pocket server"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:177
+#: app/src/frontends/gui/preferences.ts:181
 msgid "A Kyutai Pocket TTS server you run, at the address below."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:181
+#: app/src/frontends/gui/preferences.ts:185
 msgid "Mistral (hosted)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:182
+#: app/src/frontends/gui/preferences.ts:186
 msgid ""
 "Voxtral TTS. Mistral receives the text of each answer. Needs an API key."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:188
+#: app/src/frontends/gui/preferences.ts:192
 msgid ""
 "When an agent gives a session no title of its own, a naming agent reads the "
 "first message and the first answer, gives the session a short title and "
 "picks the symbol of its avatar. A name you give a session always wins."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:191
+#: app/src/frontends/gui/preferences.ts:195
 msgid ""
 "A change applies the next time lotsman starts. This window keeps its agent."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:194
+#: app/src/frontends/gui/preferences.ts:198
 msgid ""
 "How lotsman listen shows a question an agent asks. A change applies to the "
 "next question."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:203
+#: app/src/frontends/gui/preferences.ts:207
 msgid "Notification"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:204
+#: app/src/frontends/gui/preferences.ts:208
 msgid "Buttons answer in a window, or allow and decline at once."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:208
+#: app/src/frontends/gui/preferences.ts:212
 msgid "Answer window"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:209
+#: app/src/frontends/gui/preferences.ts:213
 msgid "The window opens as soon as a question arrives."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:215
+#: app/src/frontends/gui/preferences.ts:219
 msgid ""
 "Where Claude Code compacts the conversation on its own. The chat on screen "
 "restarts its agent between turns to use it; other chats use it when their "
 "agent starts next."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:220
+#: app/src/frontends/gui/preferences.ts:224
 msgid ""
 "The session you talk to and that hands work to others. It starts sessions on "
 "its own, at most this many at once. A change applies to its next request."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:261
+#: app/src/frontends/gui/preferences.ts:265
 #: app/src/frontends/gui/window.blp:276
 msgid "Preferences"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:264
-#: app/src/frontends/gui/preferences.ts:271
-#: app/src/frontends/gui/preferences.ts:796
+#: app/src/frontends/gui/preferences.ts:268
+#: app/src/frontends/gui/preferences.ts:275
+#: app/src/frontends/gui/preferences.ts:828
 #: app/src/frontends/gui/remote-sessions.ts:451
 msgid "Agent"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:384
+#: app/src/frontends/gui/preferences.ts:388
 msgid "Could not read the settings: {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:427
+#: app/src/frontends/gui/preferences.ts:431
 msgid "The earlier settings file was moved to {path}."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:435
+#: app/src/frontends/gui/preferences.ts:439
 msgid "Questions"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:467
+#: app/src/frontends/gui/preferences.ts:471
 msgid "Context limit"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:475
+#: app/src/frontends/gui/preferences.ts:479
 msgid "Other limit in tokens, such as 300k"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:509
+#: app/src/frontends/gui/preferences.ts:513
 msgid "Type a number of tokens, such as 300k."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:537
+#: app/src/frontends/gui/preferences.ts:541
 msgid ""
 "A turn is running: the chat on screen uses the new limit from its next start."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:584
+#: app/src/frontends/gui/preferences.ts:588
 msgid "Ask before a session is started"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:586
+#: app/src/frontends/gui/preferences.ts:590
 msgid ""
 "When an agent wants to start a session, show it filled in and run it only "
 "once you send it. A Manual start in one of the folders under Main session "
@@ -2575,160 +2592,171 @@ msgid ""
 "yes too."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:616
+#: app/src/frontends/gui/preferences.ts:619
+msgid "Go on in Auto after a restart"
+msgstr ""
+
+#: app/src/frontends/gui/preferences.ts:621
+msgid ""
+"After a restart or a crash, a session that ran in Auto goes on in Auto "
+"without asking you, even while you are away. A session in Manual stays in "
+"Manual."
+msgstr ""
+
+#: app/src/frontends/gui/preferences.ts:648
 msgid "Name sessions with"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:637
+#: app/src/frontends/gui/preferences.ts:669
 msgid ""
 "The first message and answer of each unnamed session go to {agent}, with its "
 "default model."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:642
+#: app/src/frontends/gui/preferences.ts:674
 msgid ""
 "The first message and answer of each unnamed session go to {agent}, with "
 "{model}."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:648
+#: app/src/frontends/gui/preferences.ts:680
 msgid "Model for the naming agent (empty: the agent's default)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:656
-#: app/src/frontends/gui/preferences.ts:765
+#: app/src/frontends/gui/preferences.ts:688
+#: app/src/frontends/gui/preferences.ts:797
 msgid "Off"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:656
+#: app/src/frontends/gui/preferences.ts:688
 msgid "Sessions keep their first line as the title."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:659
+#: app/src/frontends/gui/preferences.ts:691
 msgid "The session's own agent"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:661
+#: app/src/frontends/gui/preferences.ts:693
 msgid ""
 "The same agent and model as the session, so the text goes nowhere it has not "
 "already gone."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:708
-#: app/src/frontends/gui/preferences.ts:833
+#: app/src/frontends/gui/preferences.ts:740
+#: app/src/frontends/gui/preferences.ts:865
 msgid "{agent} offers no model \"{model}\"."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:714
+#: app/src/frontends/gui/preferences.ts:746
 msgid "{model} is a free hosted model, and a free model never names a session."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:746
+#: app/src/frontends/gui/preferences.ts:778
 msgid "When memory runs low"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:747
+#: app/src/frontends/gui/preferences.ts:779
 msgid "An agent can look for the cause. It asks before it does anything."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:765
+#: app/src/frontends/gui/preferences.ts:797
 msgid "Lotsman only shows what uses the memory."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:766
+#: app/src/frontends/gui/preferences.ts:798
 msgid "Offer it"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:766
+#: app/src/frontends/gui/preferences.ts:798
 msgid "You start it with a button on the page Memory Use."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:768
+#: app/src/frontends/gui/preferences.ts:800
 msgid "Start it by itself"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:769
+#: app/src/frontends/gui/preferences.ts:801
 msgid ""
 "Once each time memory ran low, twice a day at most, and only when there is "
 "room again."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:789
+#: app/src/frontends/gui/preferences.ts:821
 msgid "No agent for this"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:790
+#: app/src/frontends/gui/preferences.ts:822
 msgid ""
 "It takes one that can be told to ask every time. Today that is Claude Code."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:800
+#: app/src/frontends/gui/preferences.ts:832
 msgid "Not available here"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:803
+#: app/src/frontends/gui/preferences.ts:835
 msgid "{agent}, with {model}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:824
+#: app/src/frontends/gui/preferences.ts:856
 msgid "Model (empty: a cheap one)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:838
+#: app/src/frontends/gui/preferences.ts:870
 msgid ""
 "{model} is a free hosted model. The names of your programs do not go to one."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:860
+#: app/src/frontends/gui/preferences.ts:892
 #: app/src/frontends/gui/session-list.ts:159
-#: app/src/frontends/gui/window.blp:294 app/src/frontends/gui/window.ts:2112
-#: app/src/frontends/gui/window.ts:2537
+#: app/src/frontends/gui/window.blp:294 app/src/frontends/gui/window.ts:2117
+#: app/src/frontends/gui/window.ts:2542
 msgid "Main session"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:885
+#: app/src/frontends/gui/preferences.ts:917
 msgid "Folder"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:889
+#: app/src/frontends/gui/preferences.ts:921
 msgid "The folder must be an absolute path."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:894
+#: app/src/frontends/gui/preferences.ts:926
 msgid "Folders it may start sessions in without asking (separated by :)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:901
+#: app/src/frontends/gui/preferences.ts:933
 msgid "Not an absolute path: {path}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:906
+#: app/src/frontends/gui/preferences.ts:938
 msgid "Sessions it may run at once"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:932
+#: app/src/frontends/gui/preferences.ts:964
 msgid "Conversation"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:977
+#: app/src/frontends/gui/preferences.ts:1009
 msgid "Voice"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1017
+#: app/src/frontends/gui/preferences.ts:1049
 msgid "Pocket server address, such as http://192.168.1.20:8020"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1028
+#: app/src/frontends/gui/preferences.ts:1060
 msgid "Voice (empty: the server's default)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1039
-#: app/src/frontends/gui/preferences.ts:1049
+#: app/src/frontends/gui/preferences.ts:1071
+#: app/src/frontends/gui/preferences.ts:1081
 msgid "Mistral API key"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1041
-#: app/src/frontends/gui/preferences.ts:1049
+#: app/src/frontends/gui/preferences.ts:1073
+#: app/src/frontends/gui/preferences.ts:1081
 msgid "Mistral API key (stored in the keyring)"
 msgstr ""
 
@@ -2913,7 +2941,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:467
-#: app/src/frontends/gui/window.ts:1447
+#: app/src/frontends/gui/window.ts:1452
 msgid "Start"
 msgstr ""
 
@@ -3301,61 +3329,61 @@ msgstr ""
 msgid "Only this device"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:714
+#: app/src/frontends/gui/window.ts:718
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:926 app/src/frontends/gui/window.ts:932
+#: app/src/frontends/gui/window.ts:930 app/src/frontends/gui/window.ts:936
 msgid "Details"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:926
+#: app/src/frontends/gui/window.ts:930
 msgid "Got it"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1094
+#: app/src/frontends/gui/window.ts:1098
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2304
+#: app/src/frontends/gui/window.ts:2309
 msgid "Back to {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2334
+#: app/src/frontends/gui/window.ts:2339
 msgid "The chat it belongs to is just being closed. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2347
+#: app/src/frontends/gui/window.ts:2352
 msgid "Tell the subagent “{name}”:"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2751
+#: app/src/frontends/gui/window.ts:2756
 msgid "Subagent of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2833
+#: app/src/frontends/gui/window.ts:2838
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2840 app/src/frontends/gui/window.ts:2912
+#: app/src/frontends/gui/window.ts:2845 app/src/frontends/gui/window.ts:2917
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2843 app/src/frontends/gui/window.ts:2926
+#: app/src/frontends/gui/window.ts:2848 app/src/frontends/gui/window.ts:2931
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2846
+#: app/src/frontends/gui/window.ts:2851
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2855 app/src/frontends/gui/window.ts:2896
+#: app/src/frontends/gui/window.ts:2860 app/src/frontends/gui/window.ts:2901
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2927
+#: app/src/frontends/gui/window.ts:2932
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 

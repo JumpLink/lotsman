@@ -91,7 +91,8 @@ and also records changes that are not a release of their own.
   session that was working, sub-sessions and hidden chats included, two at a time and the open one first.
   After quitting, the next start offers it: *Continue All*. The agents are told what happened and which
   related sessions go on too, and the end of a sub-session still reaches the one that started it. All of
-  them start in Manual; one question asks whether those that ran in Auto may again. *Stop All* ends it
+  them start in Manual; one question asks whether those that ran in Auto may again, and *Always*, there or in
+  Preferences, answers it for every later restart. *Stop All* ends it
   ([ADR 0045](docs/adr/0045-interrupted-sessions-go-on.md)). For the first restart from an older copy, name
   the sessions with `scripts/continue-after-restart.mjs`. Where `lotsman listen` runs the chats and was
   restarted too, the window goes on with them the same way; `listen` does so alone, in Manual, only when no
