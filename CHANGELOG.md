@@ -266,6 +266,9 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **What a finger opens on the message field is above the line**: the bubble with *Paste* and the menu of a long press
+  opened under a phone's keyboard, where only the arrow was to be seen.
+
 - **A chat that went on elsewhere keeps its earlier turns after a reset.** Continued on another device, reset
   to an earlier message and moved once more, it lost everything before the first move. Files moved by an older
   Lotsman are mended when they are read.
