@@ -128,6 +128,20 @@ export default async () => {
       });
     });
 
+    await it('a session with only a background script stays as long when its agent dies', async () => {
+      withDir((dir) => {
+        const journal = new InterruptedJournal(dir, 'v1');
+        journal.sync([idle('a', { tasks: true })], undefined, null, 1000);
+        // The agent is seen dead first, then its task ends.
+        journal.sync([idle('a', { tasks: true, gone: true })], undefined, null, 2000);
+        journal.sync([idle('a', { gone: true })], undefined, null, 2001);
+        const { go } = readInterruption(dir, { now: 2001 });
+        expect(go.map(({ id, work }) => [id, work])).toStrictEqual([['a', ['tasks']]]);
+        journal.sync([idle('a', { gone: true })], undefined, null, 2001 + AGENT_GONE_GRACE_MS);
+        expect(existsSync(interruptedFile(dir))).toBe(false);
+      });
+    });
+
     await it('an agent stopped for memory is not one a shutdown ended', async () => {
       expect(agentDied({ status: 'gone' })).toBe(true);
       expect(agentDied({ status: 'gone', forMemory: true })).toBe(false);

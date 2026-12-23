@@ -239,6 +239,27 @@ export default async () => {
       });
     });
 
+    await it('one that died over background work can be reset as well', async () => {
+      await withChat({}, async ({ session, agent, texts }) => {
+        await session.prompt('three');
+        agent.pushUpdate(ID, {
+          sessionUpdate: 'async_task_spawned',
+          asyncTaskId: 't1',
+          name: 'run the suite',
+          taskType: 'bash',
+        });
+        await settle();
+        expect(session.tasksRunning).toBe(true);
+        agent.vanish('the agent process ended with code 1');
+        expect(session.snapshot.attachment.status).toBe('gone');
+        expect((await session.rewindTargets()).loaded).toBe(false);
+        const { points } = await session.rewindTargets(true);
+        await session.rewind(points.find((point) => point.text === 'two')!.cursorId);
+        expect(texts()).toStrictEqual(['one', '1']);
+        expect(session.snapshot.attachment.status).toBe('attached');
+      });
+    });
+
     await it('and the next message goes to a new one', async () => {
       await withChat({}, async ({ session, agent, texts }) => {
         await session.prompt('three');

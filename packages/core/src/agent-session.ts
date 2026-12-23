@@ -2517,6 +2517,8 @@ export class AgentSession {
     // Nothing the process ran survives it, whether it exited, crashed or was closed.
     client.onClosed((reason) => {
       if (this.#handle?.client === client || this.#handle === null) {
+        // Before its tasks end: a look in between would find a session that finished its work.
+        this.#letGoOfDeadAgent(client, reason);
         this.#stopAllTasks();
         this.#children.clear();
         this.#parents.clear();
@@ -2525,8 +2527,6 @@ export class AgentSession {
           this.#agentProcess = null;
           this.#emit();
         }
-        this.#noteIdleOutOfMemory(reason);
-        this.#letGoOfDeadAgent(client);
       }
     });
   }
@@ -2534,11 +2534,23 @@ export class AgentSession {
   /**
    * An agent that died between turns holds no session any more. Kept, it counted as loaded: a reset was
    * offered and then failed, and so did the next message. A turn's own end is `#reportFailure`'s.
+   *
+   * **`gone` when background work ended with it**: the record of interrupted sessions (ADR 0045) keeps a
+   * session whose agent died at work, as a reboot ends the agents first. At rest there is nothing to keep.
    */
-  #letGoOfDeadAgent(client: AcpClient): void {
+  #letGoOfDeadAgent(client: AcpClient, reason: Error | undefined): void {
     if (this.#turn || this.#handle?.client !== client) return;
+    if (outOfMemoryOf(reason) !== null) {
+      this.#noteIdleOutOfMemory(reason);
+      return;
+    }
+    // Set before the process is let go, which ends its tasks.
+    this.#setAttachment(
+      this.tasksRunning
+        ? { status: 'gone', reason: reason?.message ?? 'the agent process ended' }
+        : { status: 'none' },
+    );
     void this.#retireAfterPrevious();
-    this.#setAttachment({ status: 'none' });
   }
 
   /**
