@@ -332,6 +332,57 @@ export default async () => {
       }
     });
 
+    await it('a device resets a chat with the right to drive it, an agent there never does', async () => {
+      const agent = new FixtureAgent();
+      const service = hostService(agent);
+      const nodes = await twoNodes((origin, deviceId, link) =>
+        serveHostLink(link, {
+          ...hostOptions(service),
+          principal: () => origin.principalOf(deviceId),
+          agentReach: () => true,
+        }),
+      );
+      try {
+        nodes.allow('view', 'start');
+        const caller = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        const { raw } = remote(caller, viewer());
+        await raw.ready;
+        const asked: unknown[][] = [];
+        const controller = service.find(STORED)!.controller;
+        const stub = (name: 'rewind' | 'rewindTargets'): void => {
+          Object.defineProperty(controller, name, {
+            value: async (...args: unknown[]) => void asked.push([name, ...args]),
+            configurable: true,
+          });
+        };
+        stub('rewind');
+        stub('rewindTargets');
+        await raw.command('rewindTargets', [true]);
+        await raw.command('rewind', ['c2']);
+        nodes.deny('start');
+        await raw.command('rewindTargets', [false]);
+        expect(await failure(raw.command('rewindTargets', [true]))).toContain('may not drive');
+        expect(await failure(raw.command('rewind', ['c2']))).toContain('may not drive');
+        nodes.allow('start');
+        // An agent speaks for itself from the first call of its own link.
+        const other = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        await other.call('as-agent', { session: 'ses_remote_sender', label: 'Synthetic sender' });
+        const its = remote(other, viewer()).raw;
+        await its.ready;
+        expect(await failure(its.command('rewind', ['c2']))).toContain('an agent does not reset');
+        other.link.close();
+        expect(asked).toStrictEqual([
+          ['rewindTargets', true],
+          ['rewind', 'c2'],
+          ['rewindTargets', false],
+        ]);
+        caller.link.close();
+      } finally {
+        await nodes.stop();
+        await service.close(0);
+      }
+    });
+
     await it('run where: info needs view, a new session needs start and a folder there (4.5)', async () => {
       const agent = new FixtureAgent();
       const service = hostService(agent);

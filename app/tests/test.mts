@@ -99,6 +99,7 @@ import permissionMode from './unit/core/permission-mode.test.ts';
 import permission from './unit/core/permission.test.ts';
 import confirmation from './unit/core/confirmation.test.ts';
 import hostTools from './unit/core/host-tools.test.ts';
+import resetMenu from './unit/core/reset-menu.test.ts';
 import rewind from './unit/core/rewind.test.ts';
 import agentSession from './unit/core/agent-session.test.ts';
 import hostedSession from './unit/host/hosted-session.test.ts';
@@ -231,6 +232,7 @@ run({
   transport,
   air,
   cursors,
+  resetMenu,
   rewind,
   receivedCalls,
   sessionModel,

@@ -122,6 +122,7 @@ import {
   type RewindResult,
   type TranscriptHistory,
 } from './rewind.ts';
+import type { RewindTargets } from './reset-menu.ts';
 import {
   NO_MCP_TOGGLES,
   activeMcpServers,
@@ -1177,6 +1178,25 @@ export class AgentSession {
     if (this.#session && this.#agentSession !== this.#session.id && !this.#turn)
       await this.#attach(this.#session);
     return this.rewindPoints();
+  }
+
+  /**
+   * What the open session can go back to, for a menu. With `start` the agent is started first when it does
+   * not run; without, nothing is started and `loaded` says whether anybody knows. Plain values: a viewer
+   * in another process asks for it too.
+   */
+  async rewindTargets(start = false): Promise<RewindTargets> {
+    if (start) await this.prepareRewind();
+    const session = this.#session;
+    const client = this.#handle?.client;
+    if (!this.#history) return { loaded: true, offered: false, points: [] };
+    if (!session || !client || this.#agentSession !== session.id)
+      return { loaded: false, offered: false, points: [] };
+    return {
+      loaded: true,
+      offered: client.userMessages(session.id).some((message) => message.cursorId !== null),
+      points: this.rewindPoints(),
+    };
   }
 
   /**

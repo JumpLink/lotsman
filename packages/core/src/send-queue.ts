@@ -108,6 +108,11 @@ export class SendQueue {
     return this.#items.length;
   }
 
+  /** Whether something the person wrote waits here, which a reset would hold back. */
+  get personWaiting(): boolean {
+    return this.#items.some((item) => this.#partsOf(item).some((part) => part.sender === 'person'));
+  }
+
   /** The message that goes out next, ready or not. `null`: nothing will, as everything is held back. */
   get next(): QueuedMessage | null {
     return this.#rewinding ? null : (this.#items.find((item) => !item.unsent) ?? null);

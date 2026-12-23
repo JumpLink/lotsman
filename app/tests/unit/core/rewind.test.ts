@@ -178,6 +178,17 @@ export default async () => {
       });
     });
 
+    await it('tells a menu what is reachable without starting the agent, and starts it when asked', async () => {
+      await withChat({}, async ({ session, agent }) => {
+        expect(await session.rewindTargets()).toStrictEqual({ loaded: false, offered: false, points: [] });
+        expect(session.agentRunning).toBe(false);
+        const { loaded, offered, points } = await session.rewindTargets(true);
+        expect([loaded, offered]).toStrictEqual([true, true]);
+        expect(points.map((point) => point.text)).toStrictEqual(['two']);
+        expect(agent.prompts.length).toBe(0);
+      });
+    });
+
     await it('cuts the agent and the record at the same message, and goes on from there', async () => {
       await withChat({}, async ({ session, agent, store, dir, rewound, texts }) => {
         const file = (id: string): string => readFileSync(join(dir, 'sessions.d', `${id}.jsonl`), 'utf8');

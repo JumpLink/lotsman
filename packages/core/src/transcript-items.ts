@@ -268,6 +268,24 @@ export class TranscriptProjection {
     return this.#items;
   }
 
+  /** The person's newest message as it was recorded, or `null`. */
+  get lastPrompt(): TranscriptEntry | null {
+    for (let index = this.#runs.length - 1; index >= 0; index--)
+      if (this.#runs[index]!.entry.prompt === true) return this.#runs[index]!.entry;
+    return null;
+  }
+
+  /**
+   * Drop the items from `index` on, as a rewind does with the lines behind them. `index` is a message of
+   * the person's, which always starts an item, so no item is left that the record holds only half of.
+   */
+  cut(index: number): void {
+    this.#runs.length = Math.min(this.#runs.length, index);
+    this.#items.length = this.#runs.length;
+    for (const [key, row] of this.#rowOf) if (row >= index) this.#rowOf.delete(key);
+    this.#sealed = false;
+  }
+
   /**
    * Fold `entries` in. Returns the indices of the items that changed or were added, ascending; an index
    * at or past the previous length is a new row.
