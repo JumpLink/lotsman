@@ -3,8 +3,8 @@
  * `task-commands.ts`, the one `lotsman status` and `lotsman tasks` call too, so they cannot answer
  * differently.
  *
- * **Four tools read, one asks.** `lotsman_status`, `lotsman_tasks`, `lotsman_quota` and `lotsman_memory` change
- * nothing. `lotsman_run` runs a task, which can leave the machine, so it never runs one itself: it checks the request and files it in
+ * **Five tools read, one asks.** `lotsman_status`, `lotsman_tasks`, `lotsman_quota`, `lotsman_memory` and
+ * `lotsman_disk` change nothing. `lotsman_run` runs a task, which can leave the machine, so it never runs one itself: it checks the request and files it in
  * the run inbox (`core/run-inbox.ts`); the window takes it, asks the person through the shared
  * confirmation (ADR 0011 step 3) and runs it only after a yes. A headless `lotsman listen` does not:
  * the request waits for a window. Add a tool that changes or sends anything only the same way.
@@ -13,10 +13,12 @@
  * description says, and they name the plain requests a person makes ("what's on today?").
  */
 
-import type { ToolDefinition } from '@lotsman/core';
+import type { FileSystem, ToolDefinition } from '@lotsman/core';
 
 import type { ListenPaths } from '../../core/paths.ts';
 import type { ControlInbox, WaitOptions } from '../../core/control-inbox.ts';
+import { diskReportData, diskReportText } from '../../core/disk-notice.ts';
+import { diskPlaces, readFileSystems } from '../../core/disk-watch.ts';
 import { memoryReport } from '../../core/memory-watch.ts';
 import { reportText } from '../../core/memory-notice.ts';
 import { reportForAgents, type MemoryReport } from '../../core/memory-cause.ts';
@@ -33,6 +35,7 @@ export const TOOL_STATUS = 'lotsman_status';
 export const TOOL_TASKS = 'lotsman_tasks';
 export const TOOL_QUOTA = 'lotsman_quota';
 export const TOOL_MEMORY = 'lotsman_memory';
+export const TOOL_DISK = 'lotsman_disk';
 export const TOOL_RUN = 'lotsman_run';
 export const TOOL_MCP_ADD = 'lotsman_mcp_add';
 export const TOOL_MCP_REQUEST = 'lotsman_mcp_request';
@@ -50,7 +53,7 @@ export const TOOL_ASK_PERSON = 'lotsman_ask_person';
 
 export { MAIN_TOKEN_ENV, SESSION_TOKEN_ENV, TOOLS_SCOPE_ENV } from '../../core/control-inbox.ts';
 
-/** The tools. Four read; `lotsman_run` only proposes — nothing here runs a task, sends a message or changes a file. */
+/** The tools. Five read; `lotsman_run` only proposes — nothing here runs a task, sends a message or changes a file. */
 /**
  * The rule every agent with the session tools has to know (the "Smartphone" session of 2026-12-17
  * started research agents with `setsid nohup claude -p … &` and `opencode run …`: invisible in Lotsman,
@@ -66,7 +69,13 @@ export const SUBAGENT_RULE =
   'can end your own process.';
 
 /** The tools a supervised session has (`TOOLS_SCOPE_ENV=read`, ADR 0053): those that change and ask nothing. */
-const READ_TOOLS: ReadonlySet<string> = new Set([TOOL_STATUS, TOOL_TASKS, TOOL_QUOTA, TOOL_MEMORY]);
+const READ_TOOLS: ReadonlySet<string> = new Set([
+  TOOL_STATUS,
+  TOOL_TASKS,
+  TOOL_QUOTA,
+  TOOL_MEMORY,
+  TOOL_DISK,
+]);
 export const readOnlyTools = (tools: readonly ToolDefinition[]): readonly ToolDefinition[] =>
   tools.filter(({ name }) => READ_TOOLS.has(name));
 
@@ -85,6 +94,7 @@ export function lotsmanTools(
   askOnly = false,
   quota: () => Promise<QuotaAnswer> = async () => storedQuota(listen.stateDir),
   memory: () => Promise<MemoryReport> = () => memoryReport(listen.stateDir),
+  disk: () => Promise<readonly FileSystem[]> = () => readFileSystems(diskPlaces(process.cwd())),
 ): readonly ToolDefinition[] {
   return [
     {
@@ -228,6 +238,19 @@ export function lotsmanTools(
       run: async () => {
         const report = reportForAgents(await memory());
         return { text: reportText(report), data: { ...report } };
+      },
+    },
+    {
+      name: TOOL_DISK,
+      description:
+        "How much disk space is free on the person's device: where their files, the system and temporary files " +
+        'are, and in the folder you work in, each with a state (enough, low, nearly full). Ask before a large ' +
+        'build, download or test run, and when writing fails, so that nothing fills up a disk. Read-only: it ' +
+        'removes nothing and names no files.',
+      inputSchema: NO_ARGUMENTS,
+      run: async () => {
+        const systems = await disk();
+        return { text: diskReportText(systems), data: diskReportData(systems) };
       },
     },
     ...(control ? selfControlTools(control, wait) : []),
