@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 20:09+0100\n"
+"POT-Creation-Date: 2026-12-23 22:09+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -210,7 +210,7 @@ msgstr "Dieser Agent kann einen Chat nicht in einem anderen Ordner fortsetzen."
 msgid "The chat could not be opened in {folder}: {reason}"
 msgstr "Der Chat ließ sich in {folder} nicht öffnen: {reason}"
 
-#: packages/core/src/agent-session.ts:3580
+#: packages/core/src/agent-session.ts:3588
 #: packages/core/src/host/child-chat.ts:217
 msgid "The message did not go through: {reason}"
 msgstr "Die Nachricht ist nicht angekommen: {reason}"
@@ -2378,7 +2378,7 @@ msgstr "Zurück zu {version}…"
 
 #: packages/widget/src/adapter-dialog.ts:254
 #: packages/widget/src/adapter-dialog.ts:259
-#: packages/widget/src/row-menu.ts:109
+#: packages/widget/src/row-menu.ts:113
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -2477,48 +2477,48 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr "Der Chat wurde nicht zurückgesetzt"
 
-#: packages/widget/src/chat.ts:1243
+#: packages/widget/src/chat.ts:1245
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1750
+#: packages/widget/src/chat.ts:1753
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1818
+#: packages/widget/src/chat.ts:1844
 msgid "The chat can go on. Write a message."
 msgstr "Der Chat kann weitergehen. Schreib eine Nachricht."
 
-#: packages/widget/src/chat.ts:2004
+#: packages/widget/src/chat.ts:2030
 msgid "The agent did not stop it."
 msgstr "Der Agent hat es nicht beendet."
 
-#: packages/widget/src/chat.ts:2065
+#: packages/widget/src/chat.ts:2091
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] "Füge das Bild noch einmal an."
 msgstr[1] "Füge die Bilder noch einmal an."
 
-#: packages/widget/src/chat.ts:2124
+#: packages/widget/src/chat.ts:2150
 msgid "Resetting the chat…"
 msgstr "Chat wird zurückgesetzt…"
 
-#: packages/widget/src/chat.ts:2377 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2404 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:2725
+#: packages/widget/src/chat.ts:2752
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:3009
+#: packages/widget/src/chat.ts:3036
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:3120
+#: packages/widget/src/chat.ts:3147
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -3168,13 +3168,22 @@ msgstr "Verwenden"
 msgid "Saved."
 msgstr "Gespeichert."
 
-#: packages/widget/src/row-menu.ts:112
+#: packages/widget/src/row-menu.ts:116 packages/widget/src/select-text.ts:35
+#: packages/widget/src/select-text.ts:48
 msgid "Select text"
 msgstr "Text markieren"
 
-#: packages/widget/src/row-menu.ts:118
+#: packages/widget/src/row-menu.ts:120
 msgid "Reset to here"
 msgstr "Bis hierher zurücksetzen"
+
+#: packages/widget/src/select-text.ts:31
+msgid "Message text"
+msgstr "Text der Nachricht"
+
+#: packages/widget/src/select-text.ts:36
+msgid "Hold a word, then drag the handles"
+msgstr "Wort gedrückt halten, dann an den Griffen ziehen"
 
 #: packages/widget/src/session-info-line.ts:25
 msgid "Did not answer in time"

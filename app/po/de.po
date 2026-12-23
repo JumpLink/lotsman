@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 20:09+0100\n"
+"POT-Creation-Date: 2026-12-23 22:09+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -526,7 +526,7 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr "Sa"
 
-#: app/src/core/session-host.ts:221 app/src/frontends/gui/window.ts:3102
+#: app/src/core/session-host.ts:222 app/src/frontends/gui/window.ts:3102
 #: app/src/frontends/gui/window.ts:3968
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
@@ -1812,74 +1812,74 @@ msgstr "Auto nutzen"
 msgid "Always"
 msgstr "Immer"
 
-#: app/src/frontends/gui/continue-strip.ts:123
+#: app/src/frontends/gui/continue-strip.ts:124
 msgid "Dismiss"
 msgstr "Ausblenden"
 
-#: app/src/frontends/gui/continue-strip.ts:124
+#: app/src/frontends/gui/continue-strip.ts:125
 #: app/src/frontends/gui/received-files.ts:100
 #: app/src/frontends/gui/window.ts:735
 msgid "Open"
 msgstr "Öffnen"
 
-#: app/src/frontends/gui/continue-strip.ts:148
+#: app/src/frontends/gui/continue-strip.ts:149
 msgid "A question from “{title}” was not answered"
 msgstr "Eine Frage aus „{title}“ blieb unbeantwortet"
 
-#: app/src/frontends/gui/continue-strip.ts:150
+#: app/src/frontends/gui/continue-strip.ts:151
 msgid "It had asked: {question}"
 msgstr "Gefragt war: {question}"
 
-#: app/src/frontends/gui/continue-strip.ts:152
+#: app/src/frontends/gui/continue-strip.ts:153
 msgid "Lotsman can create it again, but it will be empty."
 msgstr "Lotsman kann ihn neu anlegen, aber er ist dann leer."
 
-#: app/src/frontends/gui/continue-strip.ts:155
+#: app/src/frontends/gui/continue-strip.ts:156
 msgid "{count} more question after this one"
 msgid_plural "{count} more questions after this one"
 msgstr[0] "Danach noch {count} weitere Frage"
 msgstr[1] "Danach noch {count} weitere Fragen"
 
-#: app/src/frontends/gui/continue-strip.ts:164
+#: app/src/frontends/gui/continue-strip.ts:165
 msgid "{count} session was interrupted"
 msgid_plural "{count} sessions were interrupted"
 msgstr[0] "{count} Sitzung wurde unterbrochen"
 msgstr[1] "{count} Sitzungen wurden unterbrochen"
 
-#: app/src/frontends/gui/continue-strip.ts:166
+#: app/src/frontends/gui/continue-strip.ts:167
 msgid "They were still working when you quit Lotsman."
 msgstr "Beim Beenden von Lotsman wurde noch gearbeitet."
 
-#: app/src/frontends/gui/continue-strip.ts:167
+#: app/src/frontends/gui/continue-strip.ts:168
 msgid "Those that ran in Auto go on in Auto."
 msgstr "Was in Auto lief, läuft in Auto weiter."
 
-#: app/src/frontends/gui/continue-strip.ts:173
+#: app/src/frontends/gui/continue-strip.ts:174
 msgid "Going on with {count} interrupted session"
 msgid_plural "Going on with {count} interrupted sessions"
 msgstr[0] "{count} unterbrochene Sitzung geht weiter"
 msgstr[1] "{count} unterbrochene Sitzungen gehen weiter"
 
-#: app/src/frontends/gui/continue-strip.ts:183
+#: app/src/frontends/gui/continue-strip.ts:184
 msgid "{started} of {total} started. The next one waits for free memory."
 msgstr ""
 "{started} von {total} gestartet. Die nächste wartet auf freien Speicher."
 
-#: app/src/frontends/gui/continue-strip.ts:184
+#: app/src/frontends/gui/continue-strip.ts:185
 msgid "{started} of {total} started"
 msgstr "{started} von {total} gestartet"
 
-#: app/src/frontends/gui/continue-strip.ts:186
+#: app/src/frontends/gui/continue-strip.ts:187
 msgid "In Auto, as before: {titles}"
 msgstr "In Auto, wie vorher: {titles}"
 
-#: app/src/frontends/gui/continue-strip.ts:193
+#: app/src/frontends/gui/continue-strip.ts:194
 msgid "{count} session ran in Auto. Continue it in Auto?"
 msgid_plural "{count} sessions ran in Auto. Continue them in Auto?"
 msgstr[0] "{count} Sitzung lief in Auto. In Auto fortsetzen?"
 msgstr[1] "{count} Sitzungen liefen in Auto. In Auto fortsetzen?"
 
-#: app/src/frontends/gui/continue-strip.ts:201
+#: app/src/frontends/gui/continue-strip.ts:202
 msgid ""
 "“Always” does the same after every restart. You can change it in Preferences."
 msgstr ""
