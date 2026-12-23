@@ -14,12 +14,19 @@ import { createServer, request } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { AgentSession, boundSession, continueAfterLimit, onAccount, type AgentCommand } from '@lotsman/core';
+import {
+  AgentSession,
+  agentCopies,
+  boundSession,
+  continueAfterLimit,
+  onAccount,
+  type AgentCommand,
+} from '@lotsman/core';
 import { appendTurns, withAccount, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
 
 // @ts-expect-error a plain script, without types
 import { fakeApi } from '../../../scripts/probes/mcp-bench.mjs';
-import { accountMover } from '../../src/core/account-state.ts';
+import { accountMover, forgetSetAside, otherAccountsWith } from '../../src/core/account-state.ts';
 
 const home = homedir();
 if (process.env['CLAUDE_CONFIG_DIR'] !== undefined || existsSync(join(home, '.claude')))
@@ -242,6 +249,32 @@ try {
     wordsIn(after),
   );
   await later.shutdown();
+
+  // Deleting it for good (ADR 0055): both accounts have a file by now, and one a copy that was set aside.
+  const traces = () => [own, second].flatMap(filesOf).filter((path) => path.includes(record!.id));
+  const { agentAccount } = record!;
+  const main = { id: 'claude', source: 'host' as const, ...(agentAccount ? { account: agentAccount } : {}) };
+  check(
+    'before the delete each account has a file',
+    otherAccountsWith(settings, main, record!.id).length === 1,
+  );
+  const stayed = await agentCopies({
+    resolve: ({ account }) => ({
+      agent: {
+        command: account === undefined ? command : onAccount(command, entry, second),
+        source: 'host',
+        version: null,
+        isolation: null,
+      },
+    }),
+    alsoOn: ({ id }) => otherAccountsWith(settings, main, id),
+  }).remove([record!]);
+  forgetSetAside(settings, [record!.id]);
+  check(
+    'after it none has',
+    stayed.size === 0 && traces().length === 0,
+    [...stayed.values()].join() || traces().join(),
+  );
 } catch (error) {
   check(
     'the probe ran to its end',
