@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 23:11+0100\n"
+"POT-Creation-Date: 2026-12-23 23:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -593,7 +593,7 @@ msgstr ""
 msgid "This chat goes on with {account}."
 msgstr ""
 
-#: packages/core/src/change-account.ts:144
+#: packages/core/src/change-account.ts:139
 msgid ""
 "You were stopped by a usage limit. This chat now runs on another account. "
 "Continue where you left off."
@@ -613,12 +613,12 @@ msgstr ""
 msgid "Compacting the conversation history failed: {reason}"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:88 packages/core/src/composer-menu.ts:272
+#: packages/core/src/composer-menu.ts:88 packages/core/src/composer-menu.ts:273
 msgid "Options"
 msgstr ""
 
 #: packages/core/src/composer-menu.ts:139
-#: packages/core/src/composer-menu.ts:266 packages/widget/src/config-row.ts:371
+#: packages/core/src/composer-menu.ts:267 packages/widget/src/config-row.ts:371
 #: packages/widget/src/config-row.ts:420
 msgid "Permissions"
 msgstr ""
@@ -639,16 +639,16 @@ msgstr ""
 msgid "Effort"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:231 packages/widget/src/config-row.ts:549
+#: packages/core/src/composer-menu.ts:232 packages/widget/src/config-row.ts:549
 msgid "Account"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:272 packages/widget/src/config-row.ts:478
+#: packages/core/src/composer-menu.ts:273 packages/widget/src/config-row.ts:478
 #: packages/widget/src/config-row.ts:490
 msgid "More options"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:274
+#: packages/core/src/composer-menu.ts:275
 msgid "Session settings"
 msgstr ""
 
@@ -2235,7 +2235,7 @@ msgstr ""
 
 #: packages/widget/src/adapter-dialog.ts:128
 #: packages/widget/src/adapter-dialog.ts:214
-#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2372
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2373
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -2300,31 +2300,31 @@ msgstr ""
 msgid "No prompt has been sent in this session yet. The first one starts it."
 msgstr ""
 
-#: packages/widget/src/chat.blp:173 packages/widget/src/chat.blp:272
+#: packages/widget/src/chat.blp:173 packages/widget/src/chat.blp:279
 msgid "Dismiss"
 msgstr ""
 
-#: packages/widget/src/chat.blp:178 packages/widget/src/chat.blp:277
+#: packages/widget/src/chat.blp:178 packages/widget/src/chat.blp:284
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.blp:264 packages/widget/src/failure-dialog.ts:22
+#: packages/widget/src/chat.blp:271 packages/widget/src/failure-dialog.ts:22
 msgid "Choose another model"
 msgstr ""
 
-#: packages/widget/src/chat.blp:307
+#: packages/widget/src/chat.blp:314
 msgid "The folder of this chat is gone"
 msgstr ""
 
-#: packages/widget/src/chat.blp:355
+#: packages/widget/src/chat.blp:362
 msgid "Choose Another Folder…"
 msgstr ""
 
-#: packages/widget/src/chat.blp:459
+#: packages/widget/src/chat.blp:466
 msgid "Write to its chat instead"
 msgstr ""
 
-#: packages/widget/src/chat.blp:460
+#: packages/widget/src/chat.blp:467
 msgid ""
 "Opens the chat this subagent belongs to. Its agent can pass your message on."
 msgstr ""
@@ -2345,60 +2345,60 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1286
+#: packages/widget/src/chat.ts:1287
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1810
+#: packages/widget/src/chat.ts:1811
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1901
+#: packages/widget/src/chat.ts:1902
 msgid "The chat can go on. Write a message."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2087
+#: packages/widget/src/chat.ts:2088
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2153
+#: packages/widget/src/chat.ts:2154
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:2213
+#: packages/widget/src/chat.ts:2214
 msgid "Resetting the chat…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2215
+#: packages/widget/src/chat.ts:2216
 msgid "Taking the chat to the other account…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2332
+#: packages/widget/src/chat.ts:2333
 msgid "How much it has left is not known."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2371
+#: packages/widget/src/chat.ts:2372
 msgid "The account was not changed"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2550 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2552 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2920
+#: packages/widget/src/chat.ts:2922
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3204
+#: packages/widget/src/chat.ts:3206
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3315
+#: packages/widget/src/chat.ts:3317
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 

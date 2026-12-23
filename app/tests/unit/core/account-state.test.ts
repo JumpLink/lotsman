@@ -17,7 +17,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { accountMover, placeOnAccount } from '../../../src/core/account-state.ts';
+import { accountMover, moveOthersConfirmation, placeOnAccount } from '../../../src/core/account-state.ts';
 
 const ID = 'syn-1';
 const CWD = '/syn/pc';
@@ -174,6 +174,21 @@ export default async () => {
         expect(refusal(() => placeOnAccount(ID, CWD, from, to, at))).toContain('not JSON');
         expect(readFileSync(target, 'utf8')).toBe(row('a', null));
       });
+    });
+  });
+
+  await describe('the other chats at the same limit', async () => {
+    await it('are named, a few of them, with how many more there are', () => {
+      const { heading, body } = moveOthersConfirmation(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+      expect(heading).toContain('7');
+      expect(body.split('\n').filter((line) => line.startsWith('•'))).toStrictEqual([
+        '• A',
+        '• B',
+        '• C',
+        '• D',
+        '• E',
+        '• 2 more',
+      ]);
     });
   });
 

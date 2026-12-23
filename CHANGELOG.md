@@ -66,6 +66,14 @@ and also records changes that are not a release of their own.
   `lotsman start --account` and `lotsman_session_start` offer it, and a session stays on its account
   ([ADR 0056](docs/adr/0056-several-accounts-for-one-agent.md)).
 
+- **Go on with another account when one is used up.** The banner of a used-up limit offers the other account
+  of Claude Code: one press moves the chat there with its whole conversation, and the agent goes on. *Account*
+  in the chat options does the same at any other time. Lotsman says beforehand that the conversation is copied
+  to that account's folder and sent under it, and never moves a chat by itself. When it does not work, the chat
+  stays where it was. Other chats that stopped at the same limit can come along, and an agent can move the
+  sessions below its own with `lotsman_session_account`
+  ([ADR 0056](docs/adr/0056-several-accounts-for-one-agent.md)).
+
 - **Restart Agent in a chat's row menu**, by right click or long press, for a chat whose agent runs: in the
   window, in `lotsman listen` or on a paired device that lets this one start sessions. The conversation is
   loaded again. While the agent answers or runs something in the background, Lotsman first says what is lost
@@ -236,6 +244,11 @@ and also records changes that are not a release of their own.
   one is refused before anything is sent.
 
 ### Fixed
+
+- **A chat that went on elsewhere keeps its earlier turns after a reset.** Continued on another device, reset
+  to an earlier message and moved once more, it lost everything before the first move. Files moved by an older
+  Lotsman are mended when they are read.
+- **A used-up plan of Claude Code shows the limit banner**, with the time it ends when Claude names one.
 
 - **Reading a long line aloud no longer holds up the window.** Many links that never end on one line took four
   times as long for twice the text (0.4 s for 96,000 characters); now it is a few milliseconds.

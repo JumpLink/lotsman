@@ -252,11 +252,18 @@ template $LotsmanChat: Adw.Bin {
               visible: false;
               halign: start;
               margin-top: 6;
-              can-shrink: true;
 
               styles [
                 "suggested-action",
               ]
+
+              // Two lines at 360 px: cut, it would lose the end, which is the account's name.
+              Gtk.Label limitAccountLabel {
+                use-markup: false;
+                wrap: true;
+                wrap-mode: word_char;
+                justify: center;
+              }
             }
 
             // Under the text, not beside it: at 360 px the button left the sentence a few letters a line.

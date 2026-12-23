@@ -109,6 +109,7 @@ Five tools in `lotsman mcp`, offered only to the main session (point 5):
 | `lotsman_session_read` | status (idle/running/waiting for the person/failed/ended), title, and the latest answer, capped at 4 KiB | no |
 | `lotsman_sessions_list` | every session of its profile: id, title, agent, status, whether it holds it | no |
 | `lotsman_session_stop` | cancel the running turn, or end a session it holds | no |
+| `lotsman_session_account` | an idle session below its own goes on with another account of its agent ([ADR 0056](0056-several-accounts-for-one-agent.md)) | refused where a start there would ask the person |
 | `lotsman_session_reset` | start its own conversation over ([ADR 0029](0029-starting-a-session-over.md)) | no |
 
 **Reach.** The main session *holds* the sessions it started and those the person handed to it

@@ -977,6 +977,7 @@ export { agentVersion, packageVersionOf } from './agents/agent-version.ts';
 export {
   agentModeBadge,
   accountRow,
+  COMPOSER_PAGES,
   composerMenu,
   composerSettings,
   currentName,

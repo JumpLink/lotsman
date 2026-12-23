@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 23:11+0100\n"
+"POT-Creation-Date: 2026-12-23 23:48+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -222,7 +222,9 @@ msgstr "Dieser Chat kann nicht mit einem anderen Konto weitergehen."
 msgid ""
 "The agent is still working or waits for your answer. Change the account when "
 "it has finished."
-msgstr "Der Agent arbeitet noch oder wartet auf deine Antwort. Wechsle das Konto, wenn er fertig ist."
+msgstr ""
+"Der Agent arbeitet noch oder wartet auf deine Antwort. Wechsle das Konto, "
+"wenn er fertig ist."
 
 #: packages/core/src/agent-session.ts:2850
 #: packages/core/src/agent-session.ts:2854
@@ -233,7 +235,9 @@ msgstr "Inzwischen wurde ein anderer Chat geöffnet."
 msgid ""
 "The chat could not be opened with {account}, so it stays where it was: "
 "{reason}"
-msgstr "Der Chat ließ sich mit {account} nicht öffnen und bleibt deshalb, wo er war: {reason}"
+msgstr ""
+"Der Chat ließ sich mit {account} nicht öffnen und bleibt deshalb, wo er war: "
+"{reason}"
 
 #: packages/core/src/agent-session.ts:3737
 #: packages/core/src/host/child-chat.ts:217
@@ -642,7 +646,9 @@ msgstr "Kontingent aufgebraucht bis {date}, {time}"
 msgid ""
 "The whole conversation is copied to that account’s folder on this device, "
 "and what the agent sends goes to the provider under that account."
-msgstr "Der ganze Chat wird in den Ordner dieses Kontos auf diesem Gerät kopiert, und was der Agent sendet, geht unter diesem Konto an den Anbieter."
+msgstr ""
+"Der ganze Chat wird in den Ordner dieses Kontos auf diesem Gerät kopiert, "
+"und was der Agent sendet, geht unter diesem Konto an den Anbieter."
 
 #: packages/core/src/change-account.ts:114
 msgid "Go On with {account}"
@@ -652,11 +658,13 @@ msgstr "Weiter mit {account}"
 msgid "This chat goes on with {account}."
 msgstr "Dieser Chat geht mit {account} weiter."
 
-#: packages/core/src/change-account.ts:144
+#: packages/core/src/change-account.ts:139
 msgid ""
 "You were stopped by a usage limit. This chat now runs on another account. "
 "Continue where you left off."
-msgstr "Du wurdest von einem Nutzungslimit gestoppt. Dieser Chat läuft jetzt über ein anderes Konto. Mach dort weiter, wo du aufgehört hast."
+msgstr ""
+"Du wurdest von einem Nutzungslimit gestoppt. Dieser Chat läuft jetzt über "
+"ein anderes Konto. Mach dort weiter, wo du aufgehört hast."
 
 #: packages/core/src/compaction.ts:57
 msgid ""
@@ -673,12 +681,12 @@ msgstr "Komprimieren des Verlaufs fehlgeschlagen."
 msgid "Compacting the conversation history failed: {reason}"
 msgstr "Komprimieren des Verlaufs fehlgeschlagen: {reason}"
 
-#: packages/core/src/composer-menu.ts:88 packages/core/src/composer-menu.ts:272
+#: packages/core/src/composer-menu.ts:88 packages/core/src/composer-menu.ts:273
 msgid "Options"
 msgstr "Optionen"
 
 #: packages/core/src/composer-menu.ts:139
-#: packages/core/src/composer-menu.ts:266 packages/widget/src/config-row.ts:371
+#: packages/core/src/composer-menu.ts:267 packages/widget/src/config-row.ts:371
 #: packages/widget/src/config-row.ts:420
 msgid "Permissions"
 msgstr "Berechtigungen"
@@ -699,16 +707,16 @@ msgstr "Der Agent darf sie in diesem Chat nutzen."
 msgid "Effort"
 msgstr "Aufwand"
 
-#: packages/core/src/composer-menu.ts:231 packages/widget/src/config-row.ts:549
+#: packages/core/src/composer-menu.ts:232 packages/widget/src/config-row.ts:549
 msgid "Account"
 msgstr "Konto"
 
-#: packages/core/src/composer-menu.ts:272 packages/widget/src/config-row.ts:478
+#: packages/core/src/composer-menu.ts:273 packages/widget/src/config-row.ts:478
 #: packages/widget/src/config-row.ts:490
 msgid "More options"
 msgstr "Weitere Optionen"
 
-#: packages/core/src/composer-menu.ts:274
+#: packages/core/src/composer-menu.ts:275
 msgid "Session settings"
 msgstr "Sitzungseinstellungen"
 
@@ -2439,7 +2447,7 @@ msgstr "{program} wird aktualisiert…"
 
 #: packages/widget/src/adapter-dialog.ts:128
 #: packages/widget/src/adapter-dialog.ts:214
-#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2372
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2373
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -2506,31 +2514,31 @@ msgid "No prompt has been sent in this session yet. The first one starts it."
 msgstr ""
 "In dieser Sitzung wurde noch keine Eingabe gesendet. Die erste startet sie."
 
-#: packages/widget/src/chat.blp:173 packages/widget/src/chat.blp:272
+#: packages/widget/src/chat.blp:173 packages/widget/src/chat.blp:279
 msgid "Dismiss"
 msgstr "Schließen"
 
-#: packages/widget/src/chat.blp:178 packages/widget/src/chat.blp:277
+#: packages/widget/src/chat.blp:178 packages/widget/src/chat.blp:284
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.blp:264 packages/widget/src/failure-dialog.ts:22
+#: packages/widget/src/chat.blp:271 packages/widget/src/failure-dialog.ts:22
 msgid "Choose another model"
 msgstr "Anderes Modell wählen"
 
-#: packages/widget/src/chat.blp:307
+#: packages/widget/src/chat.blp:314
 msgid "The folder of this chat is gone"
 msgstr "Der Ordner dieses Chats ist weg"
 
-#: packages/widget/src/chat.blp:355
+#: packages/widget/src/chat.blp:362
 msgid "Choose Another Folder…"
 msgstr "Anderen Ordner wählen…"
 
-#: packages/widget/src/chat.blp:459
+#: packages/widget/src/chat.blp:466
 msgid "Write to its chat instead"
 msgstr "Stattdessen in seinen Chat schreiben"
 
-#: packages/widget/src/chat.blp:460
+#: packages/widget/src/chat.blp:467
 msgid ""
 "Opens the chat this subagent belongs to. Its agent can pass your message on."
 msgstr ""
@@ -2554,60 +2562,60 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr "Der Chat wurde nicht zurückgesetzt"
 
-#: packages/widget/src/chat.ts:1286
+#: packages/widget/src/chat.ts:1287
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1810
+#: packages/widget/src/chat.ts:1811
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1901
+#: packages/widget/src/chat.ts:1902
 msgid "The chat can go on. Write a message."
 msgstr "Der Chat kann weitergehen. Schreib eine Nachricht."
 
-#: packages/widget/src/chat.ts:2087
+#: packages/widget/src/chat.ts:2088
 msgid "The agent did not stop it."
 msgstr "Der Agent hat es nicht beendet."
 
-#: packages/widget/src/chat.ts:2153
+#: packages/widget/src/chat.ts:2154
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] "Füge das Bild noch einmal an."
 msgstr[1] "Füge die Bilder noch einmal an."
 
-#: packages/widget/src/chat.ts:2213
+#: packages/widget/src/chat.ts:2214
 msgid "Resetting the chat…"
 msgstr "Chat wird zurückgesetzt…"
 
-#: packages/widget/src/chat.ts:2215
+#: packages/widget/src/chat.ts:2216
 msgid "Taking the chat to the other account…"
 msgstr "Der Chat zieht zum anderen Konto um …"
 
-#: packages/widget/src/chat.ts:2332
+#: packages/widget/src/chat.ts:2333
 msgid "How much it has left is not known."
 msgstr "Wie viel dort noch übrig ist, ist nicht bekannt."
 
-#: packages/widget/src/chat.ts:2371
+#: packages/widget/src/chat.ts:2372
 msgid "The account was not changed"
 msgstr "Das Konto wurde nicht gewechselt"
 
-#: packages/widget/src/chat.ts:2550 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2552 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:2920
+#: packages/widget/src/chat.ts:2922
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:3204
+#: packages/widget/src/chat.ts:3206
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:3315
+#: packages/widget/src/chat.ts:3317
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "

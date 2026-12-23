@@ -214,7 +214,8 @@ export function composerMenu(
 }
 
 /** A page of the composer's menu: what the settings sheet's rows open, and what a hook can ask for. */
-export type ComposerPage = 'model' | 'effort' | 'account' | 'mode' | 'more';
+export const COMPOSER_PAGES = ['model', 'effort', 'account', 'mode', 'more'] as const;
+export type ComposerPage = (typeof COMPOSER_PAGES)[number];
 
 /** One row of the settings sheet's first page: a name, the current value, and the page it opens. */
 export interface ComposerSettingsRow {

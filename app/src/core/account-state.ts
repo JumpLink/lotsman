@@ -30,7 +30,7 @@ import {
 } from '@lotsman/core';
 import type { AgentRef } from '@lotsman/session';
 
-import { _, fmt } from '../i18n.ts';
+import { _, _n, fmt } from '../i18n.ts';
 import { stateRootsOf } from './agent-accounts.ts';
 import {
   claudeDirOf,
@@ -42,6 +42,7 @@ import {
   type AgentStateRoots,
 } from './agent-state-files.ts';
 import { quotaStore } from './quota.ts';
+import type { ResetConfirmation } from './session-reset.ts';
 import { readSettings } from './settings.ts';
 
 /** More than crosses to another device: this one goes from folder to folder on one disk. */
@@ -149,6 +150,29 @@ export function accountChoicesFor(
     model,
     quotaView(quotaStore(stateDir).read(), now),
   );
+}
+
+const TITLES_SHOWN = 5;
+
+/** The question after one chat left a used-up account, about the others that stand there. */
+export function moveOthersConfirmation(titles: readonly string[]): ResetConfirmation {
+  const count = titles.length;
+  const more = count - TITLES_SHOWN;
+  const names = titles.slice(0, TITLES_SHOWN).map((title) => `• ${title}`);
+  if (more > 0) names.push(`• ${fmt(_n('{n} more', '{n} more', more), { n: String(more) })}`);
+  return {
+    heading: fmt(_n('{n} More Chat Stopped at This Limit', '{n} More Chats Stopped at This Limit', count), {
+      n: String(count),
+    }),
+    body: [
+      _(
+        'Move them to the same account and go on? What they hold is copied and sent under that account, too.',
+      ),
+      names.join('\n'),
+    ].join('\n\n'),
+    confirm: _('Move and Go On'),
+    cancel: _('Not Now'),
+  };
 }
 
 /** `AgentSessionOptions.toAccount` with the accounts of the person's settings. */

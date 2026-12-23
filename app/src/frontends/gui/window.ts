@@ -188,6 +188,7 @@ import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
 import { MemoryAgent, type MemoryAgentPorts } from '../../core/memory-agent.ts';
 import { memoryNotice, type TitleOf } from '../../core/memory-notice.ts';
+import { moveOthersConfirmation } from '../../core/account-state.ts';
 import { ContinuationQueue } from '../../core/continuation-queue.ts';
 import { roomForSession } from '../../core/memory-watch.ts';
 import type { McpRequest } from '../../core/mcp-inbox.ts';
@@ -2928,19 +2929,17 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** One chat was moved off a used-up account: the others that stand there, with one press for all of them. */
   #offerToMoveOthers(from: AgentRef, account: string | null): void {
-    const count = this.#stoppedAtLimit(from).length;
-    if (count === 0) return;
-    const toast = new Adw.Toast({
-      title: fmt(_n('{n} more chat stopped at this limit', '{n} more chats stopped at this limit', count), {
-        n: String(count),
-      }),
-      buttonLabel: _('Move and Go On'),
-      timeout: 0,
-      useMarkup: false,
-    });
-    // Asked again on the press: one may have been moved or answered meanwhile.
-    toast.connect('button-clicked', () => this.#moveAll(this.#stoppedAtLimit(from), account));
-    this._toasts.add_toast(toast);
+    const stopped = this.#stoppedAtLimit(from);
+    if (stopped.length === 0) return;
+    const titles = this.#records.filter(({ id }) => stopped.includes(id)).map(labelOf);
+    showResetDialog(
+      this,
+      moveOthersConfirmation(titles),
+      // Asked again on the press: one may have been moved or answered meanwhile.
+      () => this.#moveAll(this.#stoppedAtLimit(from), account),
+      undefined,
+      Adw.ResponseAppearance.SUGGESTED,
+    );
   }
 
   /** The chat of a session that goes to another account; opened for it, unseen, when there is none. */

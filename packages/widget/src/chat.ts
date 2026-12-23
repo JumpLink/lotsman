@@ -53,6 +53,7 @@ import {
 } from '@lotsman/session';
 
 import {
+  COMPOSER_PAGES,
   composerView,
   WINDOW_SCOPE,
   _,
@@ -689,6 +690,7 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _limitBody: Gtk.Label;
   declare readonly _limitAccountNote: Gtk.Label;
   declare readonly _limitAccount: Gtk.Button;
+  declare readonly _limitAccountLabel: Gtk.Label;
   declare readonly _limitChooseModel: Gtk.Button;
   /** The chat's folder is gone. Shown by `#renderMissingFolder` only. */
   declare readonly _folderNotice: Gtk.Box;
@@ -2324,7 +2326,7 @@ export class LotsmanChat extends Adw.Bin {
     const offer = notice.usage ? accountToGoOnWith(this.#accounts()) : null;
     this._limitAccount.visible = this._limitAccountNote.visible = offer !== null;
     if (offer !== null) {
-      this._limitAccount.label = goOnWithLabel(offer);
+      this._limitAccountLabel.label = goOnWithLabel(offer);
       this._limitAccount.sensitive = !this.#agent.snapshot.changingAccount && !this.turnRunning;
       this._limitAccountNote.label =
         offer.allowance === 'unknown'
@@ -2945,8 +2947,8 @@ export class LotsmanChat extends Adw.Bin {
   /** Open one page of the composer's menu without a pointer — `LOTSMAN_APP_MENU`. */
   openComposerMenu(page: string): boolean {
     if (page === 'options') return this.#config.openOptions();
-    if (page !== 'model' && page !== 'effort' && page !== 'more' && page !== 'mode') return false;
-    return this.#config.openPage(page);
+    const known = COMPOSER_PAGES.find((one) => one === page);
+    return known !== undefined && this.#config.openPage(known);
   }
 
   /**
@@ -3714,6 +3716,7 @@ GObject.registerClass(
       'limitBody',
       'limitAccountNote',
       'limitAccount',
+      'limitAccountLabel',
       'limitChooseModel',
       'limitDismiss',
       'folderNotice',

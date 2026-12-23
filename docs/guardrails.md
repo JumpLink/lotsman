@@ -34,7 +34,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   Backup tier: `derived`.
 - **A further account of an agent** is a name and a folder in `settings.json`
   ([ADR 0056](adr/0056-several-accounts-for-one-agent.md)). Lotsman never reads a credential in that folder, and a
-  session of an account that is gone starts nothing, never on another login.
+  session of an account that is gone starts nothing, never on another login. A session goes to another account
+  only when a person chooses it, or an agent for a session below its own under the rules of a start. The copied
+  file carries no login, account or organisation.
 - **What providers reported of their allowances** is in `<state dir>/quota/`, `0600`: percentages, times,
   window and provider names, and the id the person gave a further account (`claude@work`), never a session,
   whose account it is or an amount of money ([ADR 0046](adr/0046-asking-for-the-allowance.md)). Lotsman asks the agent, never the provider, and
