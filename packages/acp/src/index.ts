@@ -14,6 +14,7 @@ export * from './methods.ts';
 export * from './narrow.ts';
 export * from './air.ts';
 export * from './cursors.ts';
+export * from './notice.ts';
 export * from './received-calls.ts';
 export * from './jsonrpc.ts';
 export * from './transport.ts';

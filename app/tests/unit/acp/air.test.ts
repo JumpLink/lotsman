@@ -19,7 +19,16 @@ export default async () => {
       const fixture = new FixtureAgent();
       const client = new AcpClient({ transport: fixture.transport, airExtensions: true });
       await client.initialize();
-      const sent = fixture.calls('initialize')[0]?.params as { clientCapabilities: { _meta?: unknown } };
+      const sent = fixture.calls('initialize')[0]?.params as {
+        clientCapabilities: { _meta?: unknown; session?: unknown };
+      };
+      // The chat draws notices (ADR 0043); a client that does not gets them in the answer.
+      expect(sent.clientCapabilities.session).toStrictEqual({
+        configOptions: { boolean: {} },
+        notices: {},
+        cursors: {},
+        rewind: {},
+      });
       expect(sent.clientCapabilities._meta).toStrictEqual({
         jetbrains: {
           air: {
@@ -35,8 +44,11 @@ export default async () => {
       const fixture = new FixtureAgent();
       const client = new AcpClient({ transport: fixture.transport });
       await client.initialize();
-      const sent = fixture.calls('initialize')[0]?.params as { clientCapabilities: { _meta?: unknown } };
+      const sent = fixture.calls('initialize')[0]?.params as {
+        clientCapabilities: { _meta?: unknown; session?: unknown };
+      };
       expect(sent.clientCapabilities._meta).toBe(undefined);
+      expect(sent.clientCapabilities.session).toStrictEqual({ configOptions: { boolean: {} } });
     });
 
     await it('the chat controller asks for them', async () => {

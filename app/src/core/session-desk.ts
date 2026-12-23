@@ -53,7 +53,7 @@ import {
   type WireEntry,
   type WireSession,
 } from '@lotsman/core';
-import { labelOf, type SessionRecord } from '@lotsman/session';
+import { failureAtEnd, labelOf, type SessionRecord } from '@lotsman/session';
 
 import { proofMatches, type ControlRequest, type ControlResponse } from './control-inbox.ts';
 import type { TokenScope } from './main-session.ts';
@@ -537,10 +537,38 @@ function offerText(offer: AgentOffer): string {
   return parts.join('\n');
 }
 
+/**
+ * Why a turn brought no answer, as a caller may hear it: a closed set, so that nothing out of a record can
+ * put words into another agent's notice.
+ */
+const TURN_FAILURE_KINDS = [
+  'usage-limit',
+  'rate-limit',
+  'model',
+  'quota',
+  'key',
+  'refusal',
+  'empty',
+  'error',
+] as const;
+type TurnFailureKind = (typeof TURN_FAILURE_KINDS)[number];
+
+/** The failed turn a session ended in, or `null`. The agent stays attached, so only the record says so. */
+function turnFailureOf(
+  record: SessionRecord | undefined,
+): { readonly kind: TurnFailureKind | 'unknown'; readonly until: string | null } | null {
+  const failure = record ? failureAtEnd(record.turns) : null;
+  if (failure === null) return null;
+  return {
+    kind: TURN_FAILURE_KINDS.find((kind) => kind === failure.kind) ?? 'unknown',
+    until: failure.until ?? null,
+  };
+}
+
 export type NoticeEvent =
   | { readonly type: 'finished' }
   | { readonly type: 'waiting' }
-  | { readonly type: 'failed'; readonly kind: FailureKind | 'unknown' };
+  | { readonly type: 'failed'; readonly kind: FailureKind | TurnFailureKind | 'unknown' };
 
 /** What a status change means for a notice; `null` when it means nothing. */
 export function noticeFor(before: SessionStatus | undefined, after: LiveSession | null): NoticeEvent | null {
@@ -841,10 +869,14 @@ export class SessionDesk {
     }
     if (!this.#interested(id) || this.#ended.has(id)) return;
     const live = now;
-    const event = noticeFor(this.#seen.get(id), live);
+    let event = noticeFor(this.#seen.get(id), live);
     this.#seen.set(id, live?.status ?? 'idle');
     if (event === null) return;
     const record = this.#host.records().find((candidate) => candidate.id === id);
+    // Over is not answered: a limit, a refusal or an empty turn leaves the agent idle. The record also tells
+    // a used-up allowance from a short limit.
+    const failure = event.type === 'waiting' ? null : turnFailureOf(record);
+    if (failure !== null) event = { type: 'failed', kind: failure.kind };
     const holder = this.#held.get(id) ?? MAIN;
     const lines = this.#notices.get(holder) ?? new Map<string, string>();
     lines.set(id, noticeLine(record ? labelOf(record) : id, event));
@@ -1526,6 +1558,8 @@ export class SessionDesk {
         data: { status: 'ended', id: open.target },
       };
     const read = this.#read(caller, { id: open.target });
+    // `failed` stays: the turn is over and there is no answer to it.
+    if (read.data?.['status'] === 'failed') return read;
     return { ...read, data: { ...read.data, status: 'answered' } };
   }
 
@@ -1575,9 +1609,11 @@ export class SessionDesk {
     }
   }
 
-  #status(id: string): SessionStatus {
+  /** What `id` is doing; an idle session whose last turn brought no answer has failed. */
+  #status(id: string, record: SessionRecord | undefined): SessionStatus {
     if (this.#ended.has(id)) return 'ended';
-    return this.#host.live(id)?.status ?? 'idle';
+    const status = this.#host.live(id)?.status ?? 'idle';
+    return status === 'idle' && turnFailureOf(record) !== null ? 'failed' : status;
   }
 
   /** What `caller` may read and list: the main session everything, any other session its own subtree. */
@@ -1612,7 +1648,12 @@ export class SessionDesk {
     };
     const record = this.#host.records().find((candidate) => candidate.id === id);
     if (!record || !this.#visible(caller, id)) return refused(`No session ${id} in your reach.`);
-    const status = this.#status(id);
+    const status = this.#status(id, record);
+    const failure = status === 'failed' ? turnFailureOf(record) : null;
+    // The kind and the end of a limit, never the provider's words: those are the session's text.
+    const why = failure
+      ? { failure: failure.kind, ...(failure.until !== null ? { until: failure.until } : {}) }
+      : {};
     const title = labelOf(record);
     const model = caller.main
       ? this.#host.mainModel()
@@ -1620,12 +1661,15 @@ export class SessionDesk {
         ? null
         : (this.#host.modelOf?.(caller.id) ?? caller.model ?? null);
     const withheld = this.#host.dataTier(id) !== 'public' && (model === null || isFreeModel(model));
-    const head = `Session ${title} (${id}): ${status}.`;
+    const kind = failure
+      ? ` (${failure.kind}${failure.until !== null ? ` until ${failure.until}` : ''})`
+      : '';
+    const head = `Session ${title} (${id}): ${status}${kind}.`;
     if (withheld)
       return {
         ok: true,
         text: `${head} Its text is withheld: the session may hold private data and you run on a free or unknown model.`,
-        data: { id, title, status, held: this.#held.get(id) === caller.key, withheld: true },
+        data: { id, title, status, ...why, held: this.#held.get(id) === caller.key, withheld: true },
       };
     if (typeof traceCount === 'number') {
       const lines = this.#host.trace?.(id, traceCount, filter) ?? null;
@@ -1657,6 +1701,7 @@ export class SessionDesk {
         id,
         title,
         status,
+        ...why,
         held: this.#held.get(id) === caller.key,
         answer: answer.text,
         truncated: answer.truncated,
@@ -1676,7 +1721,7 @@ export class SessionDesk {
           id: record.id,
           title: labelOf(record),
           agent: record.agent,
-          status: this.#status(record.id),
+          status: this.#status(record.id, record),
           held: this.#held.get(record.id) === caller.key,
           ...(holder !== null ? { parent: holder } : {}),
         };

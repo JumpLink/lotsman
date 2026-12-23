@@ -28,6 +28,8 @@ export interface ChatFacts {
   readonly started: boolean;
   /** A failure the chat held back while hidden; it is shown when the chat is shown. */
   readonly unseenFailure: boolean;
+  /** Its last turn brought no answer (`endsInFailure`). Only a mark: what keeps a chat is `unseenFailure`. */
+  readonly failed?: boolean;
   /**
    * Background jobs or subagents still run (ADR 0016). A background subagent outlives its turn and may
    * still ask the person; retiring the chat would end its agent and the work with it.
@@ -49,11 +51,12 @@ export interface ChatFacts {
 }
 
 /** The sidebar's mark for one conversation. `waiting` wins: a question is what needs the person. */
-export type RowActivity = 'running' | 'waiting';
+export type RowActivity = 'running' | 'waiting' | 'failed';
 
 export function rowActivity(facts: ChatFacts): RowActivity | null {
   if (facts.waiting) return 'waiting';
-  return facts.running ? 'running' : null;
+  if (facts.running) return 'running';
+  return facts.failed ? 'failed' : null;
 }
 
 /**

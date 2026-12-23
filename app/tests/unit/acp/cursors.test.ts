@@ -126,7 +126,12 @@ export default async () => {
         const sent = agent.calls('initialize')[0]!.params as { clientCapabilities: { session: unknown } };
         return sent.clientCapabilities.session;
       };
-      expect(await declared(true)).toStrictEqual({ configOptions: { boolean: {} }, cursors: {}, rewind: {} });
+      expect(await declared(true)).toStrictEqual({
+        configOptions: { boolean: {} },
+        notices: {},
+        cursors: {},
+        rewind: {},
+      });
       expect(await declared(false)).toStrictEqual({ configOptions: { boolean: {} } });
     });
 

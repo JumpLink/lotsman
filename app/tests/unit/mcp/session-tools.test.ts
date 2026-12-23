@@ -1183,6 +1183,36 @@ export default async () => {
       expect(all.text).toContain('under ses_beta_1');
     });
 
+    await it('tells the caller that a child was refused or limited, and which', async () => {
+      const refused = rig({ mainModel: 'paid-model', fixture: { stopReason: 'refusal' } });
+      await refused.call('session_start', START);
+      await refused.host.settle('ses_beta_1');
+      expect(refused.desk.takeNotices()).toContain(': failed: refusal.');
+      const read = await refused.call('session_read', { id: 'ses_beta_1' });
+      expect(read.data?.['status']).toBe('failed');
+      expect(read.data?.['failure']).toBe('refusal');
+      expect(read.text).toContain('failed (refusal)');
+      const asked = await refused.call('session_ask', { id: 'ses_beta_1', question: 'Again?' });
+      expect(asked.data?.['status']).toBe('failed');
+
+      const promptError = {
+        code: -32_603,
+        message: 'Internal error: Synthetic words of the provider.',
+        data: { errorName: 'provider.go-limit', status: 429, retryAfterMs: 1_291_403_000 },
+      };
+      const limited = rig({ mainModel: 'paid-model', fixture: { promptError } });
+      await limited.call('session_start', START);
+      await limited.host.settle('ses_beta_1');
+      const notice = limited.desk.takeNotices();
+      expect(notice).toContain(': failed: usage-limit.');
+      expect(notice).not.toContain('Synthetic words');
+      const status = await limited.call('session_read', { id: 'ses_beta_1' });
+      expect(status.data?.['failure']).toBe('usage-limit');
+      expect(typeof status.data?.['until']).toBe('string');
+      const list = await limited.call('sessions_list');
+      expect(list.text).toContain('failed');
+    });
+
     await it("a child's notice goes to its parent, not to the main session", async () => {
       const r = rig({ mainModel: 'paid-model' });
       await r.call('session_start', START);

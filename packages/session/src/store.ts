@@ -46,6 +46,7 @@ import { basename, dirname, join } from 'node:path';
 import { assertScopeIsNotAuthority } from '@lotsman/acp/gate';
 
 import {
+  endsInFailure,
   appendTurns,
   byRecency,
   type HostRecord,
@@ -706,6 +707,8 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
         updatedAt: cut.at,
         revision: (current.revision ?? 0) + 1,
       };
+      if (endsInFailure(next.turns)) next.lastTurnFailed = true;
+      else delete next.lastTurnFailed;
       writeAtomic(turnsPath(id), transcriptText(next.turns));
       writeHead(next);
       fsyncDir(dir);
@@ -752,10 +755,32 @@ function sanitizeEntry(entry: TranscriptEntry): void {
   if ('images' in entry && !(Array.isArray(entry.images) && entry.images.every(isEntryImage)))
     delete entry.images;
   if ('promptRef' in entry && !isPromptRef(entry.promptRef)) delete entry.promptRef;
+  if ('failure' in entry && !isTurnFailure(entry.failure)) delete entry.failure;
+  if ('picturesLeft' in entry && typeof entry.picturesLeft !== 'number') delete entry.picturesLeft;
+  if ('notice' in entry && !isEntryNotice(entry.notice)) delete entry.notice;
 }
 
 function isPromptRef(value: unknown): boolean {
   return isObject(value) && typeof value.cursor === 'string' && isOptionalString(value.model);
+}
+
+function isEntryNotice(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    typeof value.title === 'string' &&
+    isOptionalString(value.detail) &&
+    isOptionalString(value.severity) &&
+    isOptionalString(value.model)
+  );
+}
+
+function isTurnFailure(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    typeof value.kind === 'string' &&
+    isOptionalString(value.reason) &&
+    isOptionalString(value.until)
+  );
 }
 
 function isEntryImage(value: unknown): boolean {
@@ -776,6 +801,7 @@ function isEntryImage(value: unknown): boolean {
  */
 function sanitizeTitles(record: SessionRecord): void {
   if (!record || typeof record !== 'object') return;
+  if ('lastTurnFailed' in record && record.lastTurnFailed !== true) delete record.lastTurnFailed;
   if ('parent' in record && (typeof record.parent !== 'string' || record.parent === '')) delete record.parent;
   if (
     'parentDevice' in record &&

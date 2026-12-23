@@ -713,6 +713,27 @@ export default async () => {
       });
     });
 
+    await it('says how what is left ended: a cut takes a failed turn with it, or lays one bare', async () => {
+      await withTempDir(async (dir) => {
+        const store = seeded(dir);
+        const failed: TranscriptEntry = {
+          kind: 'system',
+          text: 'no answer',
+          at: AT,
+          failure: { kind: 'empty' },
+        };
+        store.append('a', [failed]);
+        expect(store.get('a')?.lastTurnFailed).toBe(true);
+        store.truncate('a', { keep: 2, first: line('3'), at: later });
+        expect('lastTurnFailed' in store.get('a')!).toBe(false);
+        store.append('a', [failed]);
+        store.append('a', [line('5')]);
+        expect('lastTurnFailed' in store.get('a')!).toBe(false);
+        store.truncate('a', { keep: 3, first: line('5'), at: later });
+        expect(store.get('a')?.lastTurnFailed).toBe(true);
+      });
+    });
+
     await it('changes nothing when the transcript is not the one the caller read', async () => {
       await withTempDir(async (dir) => {
         const store = seeded(dir);

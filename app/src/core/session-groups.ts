@@ -32,6 +32,7 @@
  */
 
 import { _, _p } from '../i18n.ts';
+import { dayAndMonth } from '@lotsman/core';
 import { byRecency, type SessionRecord } from '@lotsman/session';
 
 export type SessionGroupLabel = 'today' | 'yesterday' | 'this-week' | 'earlier';
@@ -63,22 +64,6 @@ const weekdays = (): readonly string[] => [
   _p('weekday', 'Thu'),
   _p('weekday', 'Fri'),
   _p('weekday', 'Sat'),
-];
-
-/** Short month names, indexed by `getMonth()`. */
-const months = (): readonly string[] => [
-  _p('month', 'Jan'),
-  _p('month', 'Feb'),
-  _p('month', 'Mar'),
-  _p('month', 'Apr'),
-  _p('month', 'May'),
-  _p('month', 'Jun'),
-  _p('month', 'Jul'),
-  _p('month', 'Aug'),
-  _p('month', 'Sep'),
-  _p('month', 'Oct'),
-  _p('month', 'Nov'),
-  _p('month', 'Dec'),
 ];
 
 /**
@@ -169,9 +154,7 @@ export function timeLabelOf(updatedAt: string, now: Date): string {
       // this one. It was an ISO date, which sorts well and reads like a log file. Local parts, not
       // `toISOString()`: that would be UTC, and a session from late last night would show tomorrow.
       // The catalogue's own names rather than `Intl`: GJS and Node do not carry the same locale data.
-      const day = _p('date', '{day} {month}')
-        .replace('{day}', `${at.getDate()}`)
-        .replace('{month}', months()[at.getMonth()] ?? '');
+      const day = dayAndMonth(at);
       return at.getFullYear() === now.getFullYear() ? day : `${day} ${at.getFullYear()}`;
     }
   }

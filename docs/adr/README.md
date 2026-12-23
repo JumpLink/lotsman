@@ -51,4 +51,5 @@ parts stays **Accepted** and names the record and the parts.
 | [0040](0040-continuing-a-session-on-another-device.md) | Continuing a session on another device | Accepted |
 | [0041](0041-messenger-removed.md) | The messenger is removed, to be designed again | Accepted |
 | [0042](0042-one-file-per-session.md) | One file per session, the transcript appended | Proposed |
+| [0043](0043-session-notices.md) | Session notices and a model the agent moves to | Proposed |
 | [0044](0044-rewind-the-transcript.md) | Rewind the transcript | Accepted |
