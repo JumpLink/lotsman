@@ -791,7 +791,9 @@ function isEntryNotice(value: unknown): boolean {
     typeof value.title === 'string' &&
     isOptionalString(value.detail) &&
     isOptionalString(value.severity) &&
-    isOptionalString(value.model)
+    isOptionalString(value.model) &&
+    isOptionalString(value.effort) &&
+    isOptionalString(value.before)
   );
 }
 

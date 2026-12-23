@@ -4,7 +4,7 @@
  * a chat its agent never reported on names none; one that ran shows what it ran on in a second chat over the
  * same store, which is what a restart leaves, and before anything is sent. Exits 1 on a failure.
  *
- * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{unknown,unknown-sheet,ran,default,default-list}.png`;
+ * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{unknown,unknown-sheet,ran,back,default,default-list}.png`;
  * `PROBE_WIDTH` is the window's width (default 360).
  *
  * ```sh
@@ -164,6 +164,23 @@ void (async () => {
   check('with the picked effort', seen.includes('High'), seen);
   await shoot(window, 'ran');
   await closeSheet();
+
+  // It ran on another model before that, and nobody picked one: said in the chat, once.
+  const back = () => texts(chat).filter((text) => text.includes('model-001'));
+  store.update('ses_probe_ran', (r) => withReported(r, { model: `${MODEL}001`, effort: 'high' }));
+  chat = open('ses_probe_ran', newChat);
+  const running = async (text: string): Promise<void> => {
+    chat.send(text);
+    await pause(300);
+    for (let i = 0; i < 300 && chat.turnRunning; i += 1) await pause(50);
+  };
+  await running('two');
+  check('came back on another model: one line with both', back().length === 1, back());
+  check('that names the one it runs on', back()[0]?.includes('model-000') === true, back());
+  await shoot(window, 'back');
+  await running('three');
+  check('and not again', back().length === 1, back());
+  await chat.shutdown();
 
   chat = open('ses_probe_default', withDefault);
   seen = await settings(chat);

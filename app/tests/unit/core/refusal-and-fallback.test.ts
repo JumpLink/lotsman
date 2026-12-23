@@ -11,6 +11,7 @@ import {
   foldLastMessage,
   limitNotice,
   linksIn,
+  cameBackEntry,
   modelSwapEntry,
   noticeEntry,
   noticeOnRecord,
@@ -123,6 +124,13 @@ export default async () => {
         model: 'Small',
         detail: 'Switched\n\nWhy it did.',
       });
+    });
+
+    await it('found after a new start, it takes in no notice', async () => {
+      const back = cameBackEntry(AT, 's', 'model', 'Large', 'Small');
+      const rows = toTranscriptItems([notice, back]);
+      expect(rows.length).toBe(2);
+      expect(rows[1]?.kind === 'system' && rows[1].notice?.before).toBe('Large');
     });
 
     await it('is a row of its own without one, and a notice stays one without a swap', async () => {

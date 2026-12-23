@@ -302,7 +302,8 @@ export default async function run(): Promise<void> {
       expect(await until(() => !child.turnRunning)).toBe(true);
       expect(h.agent.childPrompts).toStrictEqual([]);
       expect(ends(h)).toStrictEqual(['completed', 'stopped']);
-      expect(backend.turnRunning).toBe(false);
+      // The window hears of it over the link, after the host.
+      expect(await until(() => !backend.turnRunning)).toBe(true);
       caller.link.close();
       await h.close();
     });
