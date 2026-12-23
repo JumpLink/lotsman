@@ -57,6 +57,10 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         type: 'boolean',
         describe: _('refuse every tool call without asking, even on a terminal'),
       })
+      .option('account', {
+        type: 'string',
+        describe: _('which of the agent’s accounts, by its id in the settings'),
+      })
       .option('quiet', { type: 'boolean', describe: _("do not echo the agent's log lines") })
       .strict(),
   handler: async (argv) => {
@@ -67,7 +71,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     const quiet = pickArgv<boolean>(raw, 'quiet') === true;
     const text = prompt.join(' ').trim();
 
-    const resolved = agentForNew(paths, pickArgv<string>(raw, 'agent'));
+    const resolved = agentForNew(paths, pickArgv<string>(raw, 'agent'), pickArgv<string>(raw, 'account'));
     if (!resolved) return;
     const launcher = resolved.command;
     const terminal = processTerminal();
@@ -123,6 +127,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
           id: session.sessionId,
           agent: launcher.id,
           agentSource: resolved.source,
+          agentAccount: launcher.account,
           cwd,
           prompt: text,
           at: at(),

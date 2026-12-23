@@ -9,13 +9,16 @@
  * with its own XDG directories (`isolation.ts`) so it never touches the person's opencode config.
  */
 
+import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 
 import { NO_AGENT_REMEDY } from '../empty-state.ts';
+import { accountFolder, accountsOf, onAccount, type AgentAccounts } from './accounts.ts';
 import { BUNDLED_AGENTS, bundledProgram, type BundledAgent } from './catalog.ts';
 import { resolveAgent, type AgentDetection } from './detect.ts';
 import type { AgentChoice } from './choice.ts';
 import { customProvidersEnv } from '../custom/file.ts';
+import { _, fmt } from '../i18n.ts';
 import { isolationEnv, type IsolationDirs } from './isolation.ts';
 import { LAUNCHERS } from './launcher.ts';
 import type { AgentCommand } from './stdio.ts';
@@ -68,6 +71,11 @@ export interface ResolveContext {
    * `choose again with \`lotsman agents --use\``, a host app that embeds the widget passes its own or none.
    */
   readonly remedy?: string;
+  /** The person's further accounts (ADR 0056). Absent: every agent has its own login only. */
+  readonly accounts?: AgentAccounts;
+  readonly home?: string;
+  /** Whether a folder is surely not there. */
+  readonly folderGone?: (path: string) => boolean;
 }
 
 /** What a detection stands for, or `null` when it names a launcher or catalog entry we lack. */
@@ -134,9 +142,39 @@ export type RecordedResolution = { readonly agent: ResolvedAgent } | { readonly 
  * `host`, which is what every record written before the field existed was.
  *
  * An agent is never swapped for another one either: the history of a session belongs to the agent that
- * held it.
+ * held it. The same goes for its `account`: one that is not in the settings, or whose folder is gone, is a
+ * `problem`. Starting on the agent's own login instead would send the conversation to another subscription.
  */
 export function resolveRecorded(
+  id: string,
+  source: ResolvedSource | undefined,
+  context: ResolveContext,
+  account?: string,
+): RecordedResolution {
+  const found = resolveCopy(id, source, context);
+  if (account === undefined || 'problem' in found) return found;
+  const entry = accountsOf(context.accounts, id).find((candidate) => candidate.id === account);
+  if (!entry || found.agent.source !== 'host')
+    return {
+      problem: fmt(
+        _(
+          'The account “{account}” of {agent} is not in the settings, so nothing was started on another one.',
+        ),
+        { account, agent: id },
+      ),
+    };
+  const folder = accountFolder(entry, context.home ?? homedir());
+  if (context.folderGone?.(folder))
+    return {
+      problem: fmt(_('The folder of the account “{account}” is not there: {folder}'), {
+        account: entry.name,
+        folder,
+      }),
+    };
+  return { agent: { ...found.agent, command: onAccount(found.agent.command, entry, folder) } };
+}
+
+function resolveCopy(
   id: string,
   source: ResolvedSource | undefined,
   context: ResolveContext,
@@ -191,6 +229,7 @@ export function sameCommand(a: AgentCommand, b: AgentCommand): boolean {
   const env = (command: AgentCommand) => JSON.stringify(Object.entries(command.env ?? {}).sort());
   return (
     a.id === b.id &&
+    a.account === b.account &&
     a.program === b.program &&
     JSON.stringify(a.args) === JSON.stringify(b.args) &&
     (a.bundled ?? false) === (b.bundled ?? false) &&

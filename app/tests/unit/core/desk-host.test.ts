@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
+import type { SessionConfigOption } from '@lotsman/acp/types';
 import { newSession } from '@lotsman/session';
 
 import { deskHost, type DeskWindow } from '../../../src/core/desk-host.ts';
@@ -62,6 +63,24 @@ export default async () => {
       expect(context.exists('/tmp')).toBe(true);
       expect(context.exists('/tmp/lotsman-no-such-dir-synthetic')).toBe(false);
       expect(host.dataTier('ses_any')).toBe('private');
+    });
+
+    await it('takes the agent’s own mode from the account that starts, not from another one (ADR 0056)', async () => {
+      const mode = {
+        id: 'mode',
+        name: 'Mode',
+        category: 'mode',
+        type: 'select',
+        currentValue: 'loose',
+        options: [{ value: 'loose', name: 'Loose' }],
+      } as unknown as SessionConfigOption;
+      const host = deskHost({
+        ...window({}, []),
+        offered: (_id, account) => (account === undefined ? [mode] : null),
+      });
+      const spec = { agent: { id: 'claude' }, mode: 'manual', cwd: '/synthetic' } as const;
+      expect(host.agentMode(spec)).toBe('loose');
+      expect(host.agentMode({ ...spec, agent: { id: 'claude', account: 'work' } })).toBe(null);
     });
 
     await it('knows a session’s servers from its chat, else its record; an old record had all (ADR 0052)', async () => {

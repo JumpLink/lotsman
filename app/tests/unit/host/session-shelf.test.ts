@@ -317,10 +317,15 @@ export default async () => {
     const record = (id: string, agent = 'opencode'): SessionHead =>
       newSession({ id, agent, cwd: '/fixture', at: AT });
     const portsOf = (agents: FixtureAgent[], capable: boolean): AgentCopiesPorts => ({
-      resolve: (id) =>
+      resolve: ({ id, account }) =>
         id === 'opencode'
           ? {
-              agent: { command: OPENCODE_COMMAND, source: 'host', version: null, isolation: null },
+              agent: {
+                command: { ...OPENCODE_COMMAND, ...(account ? { account } : {}) },
+                source: 'host',
+                version: null,
+                isolation: null,
+              },
             }
           : { problem: `no ${id} here` },
       open: async (options) => {
@@ -346,6 +351,23 @@ export default async () => {
       expect((await copies.remove([record('a'), record('b')])).size).toBe(0);
       expect(agents.length).toBe(2);
       expect(agents[1]!.deletedSessions).toStrictEqual(['a', 'b']);
+    });
+
+    await it('go at the account that holds the session, each asked on its own', async () => {
+      const agents: FixtureAgent[] = [];
+      const asked: string[] = [];
+      const ports = portsOf(agents, true);
+      const copies = agentCopies({
+        ...ports,
+        resolve: (agent) => {
+          asked.push(agent.account ?? 'own');
+          return ports.resolve(agent);
+        },
+      });
+      const work = { ...record('b'), agentAccount: 'work' };
+      await copies.remove([record('a'), work]);
+      expect(asked.sort()).toStrictEqual(['own', 'work']);
+      expect(agents.map((agent) => agent.deletedSessions.join()).sort()).toStrictEqual(['a', 'b']);
     });
 
     await it('stay where the agent cannot delete or is not here, with the reason', async () => {

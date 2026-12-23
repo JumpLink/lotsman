@@ -39,10 +39,9 @@
  */
 
 import { modelInUse } from '../model-policy.ts';
-import type { AgentSessionEvents, AgentSessionOptions, AgentSnapshot } from '../agent-session.ts';
+import type { AgentSessionEvents, AgentSessionOptions, AgentSnapshot, NewChatRef } from '../agent-session.ts';
 import { EVENT_OFFER, OP_TAKE_OFFERS, callDevices, isDeviceOp, type DeviceDesk } from './device-desk.ts';
 import type { BoundSession } from '../agent-session.ts';
-import type { AgentSource } from '@lotsman/session';
 import type { DeviceRight } from '../devices.ts';
 import type { PermissionQuestion } from '../permission.ts';
 import { callHost, isHostOp, mayCall, type CheckOp, type Principal } from './host-calls.ts';
@@ -180,7 +179,7 @@ export interface HostServerOptions {
   readonly shelf?: SessionShelf;
   readonly startFor?: (request: { readonly agent: string; readonly cwd: string }) => {
     readonly spec: HostSessionSpec;
-    readonly agent: { readonly id: string; readonly source: AgentSource };
+    readonly agent: NewChatRef;
     readonly cwd: string;
   };
 }

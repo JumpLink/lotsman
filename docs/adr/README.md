@@ -64,3 +64,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0053](0053-finding-what-uses-the-memory.md) | Finding what uses the memory | Accepted (part 1) |
 | [0054](0054-updating-the-agents.md) | Updating the agents, not only their adapters; by itself where the person chose that | Accepted |
 | [0055](0055-archiving-and-deleting-sessions.md) | Archiving and deleting sessions | Accepted |
+| [0056](0056-several-accounts-for-one-agent.md) | Several accounts for one agent | Accepted (slice 1) |

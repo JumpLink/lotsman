@@ -8,7 +8,7 @@
 
 import { homedir } from 'node:os';
 
-import type { SessionHead } from '@lotsman/session';
+import { agentRefOf, type AgentRef, type SessionHead } from '@lotsman/session';
 
 import { _ } from '../i18n.ts';
 import type { RecordedResolution } from '../agents/resolve.ts';
@@ -19,13 +19,15 @@ import type { AgentCopies } from './session-shelf.ts';
 const AGENT_WAIT_MS = 30_000;
 
 export interface AgentCopiesPorts {
-  readonly resolve: (id: string, source: SessionHead['agentSource']) => RecordedResolution;
+  /** The agent on the account that holds the session (ADR 0056): another login does not know it. */
+  readonly resolve: (agent: AgentRef) => RecordedResolution;
   readonly open?: ThrowawayAgent['open'];
   readonly timeoutMs?: number;
 }
 
 const describe = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-const keyOf = (record: SessionHead): string => `${record.agent}:${record.agentSource ?? 'host'}`;
+const keyOf = (record: SessionHead): string =>
+  JSON.stringify([record.agent, record.agentSource ?? 'host', record.agentAccount ?? null]);
 
 export function agentCopies(ports: AgentCopiesPorts): AgentCopies {
   /** What each agent said. Kept for this process: an answer costs an agent start. */
@@ -35,7 +37,7 @@ export function agentCopies(ports: AgentCopiesPorts): AgentCopies {
     record: SessionHead,
     work: Parameters<typeof withThrowawayAgent<T>>[1],
   ): Promise<T> => {
-    const found = ports.resolve(record.agent, record.agentSource);
+    const found = ports.resolve(agentRefOf(record));
     // Not `found.problem`: how to install it is no answer to why a copy stayed.
     if ('problem' in found) throw new Error(_('it is not installed here'));
     return withThrowawayAgent(

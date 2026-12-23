@@ -31,6 +31,7 @@ import {
   type AgentUpdateMode,
   CHANNEL_NAMES,
   MIN_CONTEXT_LIMIT,
+  parseAgentAccounts,
   parseContextLimit,
   parseNewSessionMemory,
   parsePermissionMode,
@@ -39,6 +40,7 @@ import {
   DEFAULT_PATIENCE,
   isPatience,
   type Patience,
+  type AgentAccounts,
   type AgentChoice,
   type SpeechProviderSettings,
   type ChannelName,
@@ -151,6 +153,11 @@ export interface Settings {
   /** What Lotsman does about newer versions of the agents (ADR 0054). Absent: `DEFAULT_AGENT_UPDATES`. */
   readonly agentUpdates?: AgentUpdateMode;
   /**
+   * Further accounts of an agent by agent id and account id (ADR 0056): a name and the agent's folder for it,
+   * never a credential. Absent: every agent has its own login only.
+   */
+  readonly agentAccounts?: AgentAccounts;
+  /**
    * Which sessions get the session tools (ADR 0023): `all` (every session, each with its own token),
    * `main` (only the main session, as ADR 0021 had it) or `off`. Absent: `all`.
    */
@@ -249,7 +256,8 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'sessionTools' &&
       key !== 'naming' &&
       key !== 'memoryAgent' &&
-      key !== 'agentUpdates'
+      key !== 'agentUpdates' &&
+      key !== 'agentAccounts'
     )
       return { problem: unknownField('', key), kind };
   }
@@ -313,6 +321,8 @@ export function parseSettings(raw: string): ParsedSettings {
   const agentUpdates = AGENT_UPDATE_MODES.find((mode) => mode === value['agentUpdates']);
   if (value['agentUpdates'] !== undefined && agentUpdates === undefined)
     return { problem: '"agentUpdates" must be "off", "tell" or "auto"', kind };
+  const agentAccounts = parseAgentAccounts(value['agentAccounts']);
+  if (typeof agentAccounts === 'string') return { problem: agentAccounts, kind };
   const sessionTools = value['sessionTools'];
   if (
     sessionTools !== undefined &&
@@ -351,6 +361,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(naming ? { naming } : {}),
       ...(memoryAgent ? { memoryAgent } : {}),
       ...(agentUpdates ? { agentUpdates } : {}),
+      ...(agentAccounts ? { agentAccounts } : {}),
     },
   });
   const agent = value['agent'];

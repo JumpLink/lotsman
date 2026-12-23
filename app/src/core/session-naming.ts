@@ -27,7 +27,13 @@ import {
   type NamingSetting,
 } from '@lotsman/core';
 import type { SessionConfigOption } from '@lotsman/acp/types';
-import { needsNaming, type AgentSource, type SessionRecord } from '@lotsman/session';
+import {
+  agentRefOf,
+  needsNaming,
+  type AgentRef,
+  type AgentSource,
+  type SessionRecord,
+} from '@lotsman/session';
 
 /** A naming job is short; one that takes longer than this is given up, and the session stays unnamed. */
 export const NAMING_TIMEOUT_MS = 60_000;
@@ -35,7 +41,11 @@ export const NAMING_TIMEOUT_MS = 60_000;
 export interface NamingDeps {
   readonly setting: NamingSetting | undefined;
   /** The command for an agent, as a chat would start it; `null` when it is not available here. */
-  readonly resolve: (agentId: string, source: AgentSource | undefined) => Promise<AgentCommand | null>;
+  readonly resolve: (
+    agentId: string,
+    source: AgentSource | undefined,
+    account?: string,
+  ) => Promise<AgentCommand | null>;
   /** The model a session's own agent runs on now, for `{ agent: 'session' }`; `null` when not known. */
   readonly sessionModel: (sessionId: string) => string | null;
   /** The host's own policy, applied on top of the refusal of free hosted models. */
@@ -67,13 +77,14 @@ export function namingAgentOf(
   record: SessionRecord,
   setting: NamingSetting,
   sessionModel: (sessionId: string) => string | null,
-): { id: string; source: AgentSource | undefined; model: string | undefined } | null {
+): (AgentRef & { model: string | undefined }) | null {
   if (setting.agent === 'off') return null;
   if (setting.agent === 'session') {
     const model = sessionModel(record.id) ?? undefined;
-    return { id: record.agent, source: record.agentSource, model };
+    // On its own account too: the opening of a chat goes to no other subscription.
+    return { ...agentRefOf(record), model };
   }
-  return { id: setting.agent, source: undefined, model: 'model' in setting ? setting.model : undefined };
+  return { id: setting.agent, model: 'model' in setting ? setting.model : undefined };
 }
 
 /**
@@ -93,7 +104,7 @@ export async function nameSession(record: SessionRecord, deps: NamingDeps): Prom
   const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
   let command: AgentCommand | null;
   try {
-    command = await deps.resolve(agent.id, agent.source);
+    command = await deps.resolve(agent.id, agent.source, agent.account);
   } catch (error) {
     return giveUp(`agent ${agent.id}: ${reason(error)}`);
   }

@@ -39,6 +39,8 @@ import { _, fmt } from '../i18n.ts';
 export interface TakeOverTargetPorts {
   /** The launcher ids this device can start. */
   agents(): readonly string[];
+  /** Whether this device has that account of the agent (ADR 0056). */
+  hasAccount(agent: string, account: string): boolean;
   /** The card: the old agent's report (`null` without a round), accepted or declined by the person. */
   review(report: string | null): Promise<'accept' | 'decline'>;
   isFolder(path: string): boolean;
@@ -64,6 +66,7 @@ export interface TakeOverTargetPorts {
     cwd: string,
     id: string,
     replace: boolean,
+    account?: string,
   ): StateResult<{ path: string; backup?: string }>;
   unfileState(path: string, backup?: string): void;
   /** Open the session on its agent (`session/load`) and send `note` as the first message. */
@@ -75,8 +78,8 @@ export interface TakeOverTargetPorts {
 /**
  * The record as this device holds it. Built from a list of fields, not from a copy: what the other device
  * wrote in a field this list does not know does not come along. Its own principal, no tree on another
- * device, no mark, and the agent is the one of this device's list (`agentSource` is not carried). `mcp` is
- * what `adoptedServers` left of its server names.
+ * device, no mark, and the agent is the one of this device's list (`agentSource` is not carried; the account
+ * is, once `adopt` has found it here). `mcp` is what `adoptedServers` left of its server names.
  */
 export function adoptedRecord(record: SessionRecord, cwd: string, mcp: readonly string[]): SessionRecord {
   const base: SessionRecord = {
@@ -95,6 +98,7 @@ export function adoptedRecord(record: SessionRecord, cwd: string, mcp: readonly 
     const value = record[key];
     if (typeof value === 'string') base[key] = value;
   }
+  if (typeof record.agentAccount === 'string') base.agentAccount = record.agentAccount;
   // The one mark that comes along: it only takes away, so any value of it counts (ADR 0053).
   if ('supervised' in record) base.supervised = true;
   // The model and the effort only: a permission mode another device wrote there is dropped (ADR 0049).
@@ -152,6 +156,14 @@ export function takeOverTarget(ports: TakeOverTargetPorts, ask: TakeOverAsk): Ta
         throw new Error(_('The transfer is not for the agent that was asked for.'));
       if (state && state.agent !== stateAgentOf(record.agent))
         throw new Error(_('The agent file does not belong to the agent of the session.'));
+      // Never on another login instead: the conversation belongs to the account it was held on.
+      const account = record.agentAccount;
+      if (account !== undefined && !ports.hasAccount(record.agent, account))
+        throw new Error(
+          fmt(_('This device has no account “{account}” for the agent of the session.'), {
+            account: String(account),
+          }),
+        );
       const previous = ports.record(record.id);
       // Only a session that this very device took away comes back over its old record and file.
       // Any other record with the id is another conversation, and is not ours to replace.
@@ -177,7 +189,14 @@ export function takeOverTarget(ports: TakeOverTargetPorts, ask: TakeOverAsk): Ta
           : servers.on;
       filed = { id: record.id, previous, started: false };
       if (state) {
-        const placed = ports.fileState(state.agent, state.text, cwd, record.id, previous !== undefined);
+        const placed = ports.fileState(
+          state.agent,
+          state.text,
+          cwd,
+          record.id,
+          previous !== undefined,
+          account,
+        );
         if (!placed.ok) throw new Error(placed.reason);
         filed.state = placed.backup === undefined ? { path: placed.path } : placed;
       }

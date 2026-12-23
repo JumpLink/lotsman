@@ -61,7 +61,7 @@ export interface DeskWindow {
   end: SessionHost['end'];
   mainModel(): string | null;
   modelOf(id: string): string | null;
-  offered(agentId: string): readonly SessionConfigOption[] | null;
+  offered: SessionHost['offered'];
   rename(id: string, title: string): void;
   reset(id: string, note: string | null): void;
 }
@@ -132,13 +132,13 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
     room: roomForSession,
     // The mode the agent last offered as current, from the cache the New chat card reads. None known
     // asks: the strict answer.
-    agentMode: (spec: NewSessionSpec) => agentModeOf(window.offered(spec.agent.id)),
+    agentMode: (spec: NewSessionSpec) => agentModeOf(window.offered(spec.agent.id, spec.agent.account)),
     mainModel: () => window.mainModel(),
     modelOf: (id) => window.modelOf(id),
     // A window session has no profile, so none is public: a free main model never reads its text.
     dataTier: () => 'private',
     trace: (id, last, filter) => readTrace(listenPaths().stateDir, id, last, filter),
-    offered: (agentId) => window.offered(agentId),
+    offered: (agentId, account) => window.offered(agentId, account),
     quota: () => quotaView(quotaStore(listenPaths().stateDir).read(), Date.now()),
     rename: (id, title) => window.rename(id, title),
     reset: (id, note) => window.reset(id, note),

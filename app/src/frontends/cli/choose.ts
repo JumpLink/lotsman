@@ -9,9 +9,9 @@
 
 import { _, fmt } from '../../i18n.ts';
 import {
+  FIRST_ACCOUNT,
   NO_AGENT_MESSAGE,
   describeResolved,
-  gatherResolveContext,
   requireLauncher,
   resolveDefaultWithNote,
   resolveRecorded,
@@ -20,6 +20,7 @@ import {
   type ResolvedAgent,
   type ResolvedSource,
 } from '@lotsman/core';
+import { resolveContext } from '../../core/agent-accounts.ts';
 import { contextLimitSetting, readSettings } from '../../core/settings.ts';
 
 import { err } from './output.ts';
@@ -35,8 +36,21 @@ function announce(paths: LotsmanPaths, agent: ResolvedAgent): ResolvedAgent {
   return { ...agent, command: withContextLimit(agent.command, limit) };
 }
 
-/** An agent for a new session, or for `auth`: the explicit launcher, else the default resolution. */
-export function agentForNew(paths: LotsmanPaths, explicit: string | undefined): ResolvedAgent | null {
+/**
+ * An agent for a new session, or for `auth`: the explicit launcher, else the default resolution. `account`
+ * is one of its further accounts (ADR 0056), and goes with an explicit launcher.
+ */
+export function agentForNew(
+  paths: LotsmanPaths,
+  explicit: string | undefined,
+  account?: string,
+): ResolvedAgent | null {
+  if (account !== undefined && account !== FIRST_ACCOUNT) {
+    if (explicit) return agentForRecorded(paths, explicit, 'host', account);
+    err(_('--account goes with --agent: name the agent it belongs to'));
+    process.exitCode = 1;
+    return null;
+  }
   if (explicit) {
     const command = requireLauncher(explicit);
     const limit = contextLimitSetting(readSettings(paths.settingsFile).settings, command.id);
@@ -45,7 +59,7 @@ export function agentForNew(paths: LotsmanPaths, explicit: string | undefined): 
   const { settings, problem } = readSettings(paths.settingsFile);
   if (problem) err(fmt(_('  {problem}'), { problem }));
   const { agent: found, note } = resolveDefaultWithNote(
-    { ...gatherResolveContext(paths), remedy: `choose again with \`lotsman agents --use\`` },
+    { ...resolveContext(paths), remedy: `choose again with \`lotsman agents --use\`` },
     settings.agent,
   );
   if (note) err(fmt(_('  {note}'), { note }));
@@ -65,9 +79,10 @@ export function agentForRecorded(
   paths: LotsmanPaths,
   id: string,
   source: ResolvedSource | undefined,
+  account?: string,
 ): ResolvedAgent | null {
   requireLauncher(id);
-  const found = resolveRecorded(id, source, gatherResolveContext(paths));
+  const found = resolveRecorded(id, source, resolveContext(paths), account);
   if ('problem' in found) {
     err(found.problem);
     process.exitCode = 1;

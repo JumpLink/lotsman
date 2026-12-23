@@ -56,7 +56,12 @@ export interface TakeOverSourcePorts {
   /** Write the record's mark; throws when it cannot be written. */
   mark(id: string, change: (record: SessionRecord) => SessionRecord): void;
   /** The agent's own session file, filtered for the road. */
-  readState(agent: StateAgent, cwd: string, sessionId: string): StateResult<{ text: string }>;
+  readState(
+    agent: StateAgent,
+    cwd: string,
+    sessionId: string,
+    account?: string,
+  ): StateResult<{ text: string }>;
   now(): string;
 }
 
@@ -117,7 +122,7 @@ export function takeOverHost(ports: TakeOverSourcePorts): TakeOverHost {
       const record = need(id);
       const agent = stateAgentOf(record.agent);
       if (agent === null) return { record, state: null };
-      const state = ports.readState(agent, record.cwd, id);
+      const state = ports.readState(agent, record.cwd, id, record.agentAccount);
       if (!state.ok) throw new Error(state.reason);
       return { record, state: { agent, text: state.text } };
     },

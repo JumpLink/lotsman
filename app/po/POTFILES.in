@@ -1,5 +1,6 @@
 app/src/core/acp-trace.ts
 app/src/core/action-log.ts
+app/src/core/agent-accounts.ts
 app/src/core/agent-calls.ts
 app/src/core/agent-state-files.ts
 app/src/core/agent-use.ts

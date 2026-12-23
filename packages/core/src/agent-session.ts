@@ -71,6 +71,8 @@ import {
   asAgentChild,
   cleanMcp,
   cleanWanted,
+  agentRefOf,
+  type AgentRef,
   type AgentSource,
   type FolderNews,
   type HostRecord,
@@ -90,6 +92,7 @@ import {
   type PromptImage,
 } from './prompt-images.ts';
 
+import { agentKey } from './agents/accounts.ts';
 import { sameCommand, type RecordedResolution } from './agents/resolve.ts';
 import type { AgentCommand, AgentOutOfMemoryError } from './agents/stdio.ts';
 import {
@@ -550,7 +553,7 @@ export interface BoundSession {
    * The agent the record names, with the copy that held it. Absent for a caller that has none (a test);
    * then the window's own command is used. `source` absent means `host`, like the record's field.
    */
-  readonly agent?: { readonly id: string; readonly source?: AgentSource };
+  readonly agent?: AgentRef;
   /** The model and effort the person picked for it (ADR 0049), as its record holds them. */
   readonly wanted?: WantedOptions;
   /** What its agent last said it runs on (ADR 0049). Shown while no agent runs, never sent. */
@@ -588,12 +591,24 @@ const NOT_ASKING = (): string =>
     'This session must ask before the agent does anything, and the agent could not be set to ask. Nothing was sent.',
   );
 
+/** The agent a new chat was told to start on. */
+export interface NewChatRef extends AgentRef {
+  readonly source: AgentSource;
+}
+
+/** The command for an agent, on the copy and the account a session or a new chat names. */
+export type ResolveAgent = (
+  id: string,
+  source: AgentSource | undefined,
+  account?: string,
+) => Promise<RecordedResolution>;
+
 /** A conversation that has a directory and no session yet. `pending` is what tells it from a `BoundSession`. */
 interface PendingConversation {
   readonly pending: true;
   readonly cwd: string;
   /** The agent this new chat was told to start on; absent means the window's own. */
-  readonly agent?: { readonly id: string; readonly source: AgentSource };
+  readonly agent?: NewChatRef;
   readonly supervised?: true;
 }
 
@@ -675,7 +690,7 @@ export interface AgentSessionOptions {
    * prompt of such a session, never on selecting it. Absent means every session uses `command` — which
    * is also how a pinned dev agent (`LOTSMAN_APP_AGENT`) wins over a fixture record naming another agent.
    */
-  readonly resolveAgent?: (id: string, source: AgentSource | undefined) => Promise<RecordedResolution>;
+  readonly resolveAgent?: ResolveAgent;
   /**
    * The context limit the person set for an agent (ADR 0020), `null` for the agent's default. Asked each
    * time a process starts, so a change reaches the next start; a running process keeps the limit it was
@@ -1355,9 +1370,20 @@ export class AgentSession {
     );
   }
 
-  /** Whose limits the chat on screen shows: the agent its conversation runs on. */
+  /** Whose limits the chat on screen shows: the agent and the account its conversation runs on. */
   #limitAgent(): string {
-    return this.#session?.agent?.id ?? this.#pending?.agent?.id ?? this.#command.id;
+    return this.#keyOf(this.#session?.agent ?? this.#pending?.agent);
+  }
+
+  /** The agent and the account of a chat, or the window's own (`agentKey`). */
+  #keyOf(agent: AgentRef | undefined): string {
+    return agentKey(agent?.id ?? this.#command.id, (agent ?? this.#command).account);
+  }
+
+  /** What the agent last offered on this account, else on any: a new account has not answered yet. */
+  #cachedOptions(agent: AgentRef | undefined): SessionConfigOption[] | null {
+    const cache = this.#configCache;
+    return cache?.read(this.#keyOf(agent)) ?? cache?.read(agent?.id ?? this.#command.id) ?? null;
   }
 
   /**
@@ -1454,7 +1480,7 @@ export class AgentSession {
     if (session === null) return { options: this.#configOptions ?? this.#cachedForNewChat() };
     const wanted = this.#wanted.get(session.id) ?? {};
     if (this.#agentSession !== session.id) {
-      const cached = this.#configCache?.read(session.agent?.id ?? this.#command.id) ?? null;
+      const cached = this.#cachedOptions(session.agent);
       if (cached === null || session.agentChild) return { options: null };
       return waitingRow(cached, wanted, this.#reported.get(session.id));
     }
@@ -1465,8 +1491,8 @@ export class AgentSession {
   }
 
   /** The cached options of the agent `pending` starts on, without choices: the ids the row picks were made against. */
-  #cachedForPending(pending: { readonly agent?: { readonly id: string } }): SessionConfigOption[] | null {
-    return this.#configCache?.read(pending.agent?.id ?? this.#command.id) ?? null;
+  #cachedForPending(pending: { readonly agent?: AgentRef }): SessionConfigOption[] | null {
+    return this.#cachedOptions(pending.agent);
   }
 
   /**
@@ -1475,8 +1501,8 @@ export class AgentSession {
    */
   #cachedForNewChat(): SessionConfigOption[] | null {
     const pending = this.#pending;
-    if (!pending || !this.#configCache) return null;
-    const cached = this.#configCache.read(pending.agent?.id ?? this.#command.id);
+    if (!pending) return null;
+    const cached = this.#cachedOptions(pending.agent);
     if (cached === null) return null;
     return withChoices(cached, mergedChoices(cached, this.#pendingWanted, this.#pendingChoices));
   }
@@ -1568,7 +1594,7 @@ export class AgentSession {
    * the old failure would otherwise disable Send for the rest of the window. A `model` refusal is not
    * (the agent answered, and its dialog has its own button), and neither is an agent that exited.
    */
-  startConversation(cwd: string, agent?: { readonly id: string; readonly source: AgentSource }): void {
+  startConversation(cwd: string, agent?: NewChatRef): void {
     // A running turn is stopped the way the Stop button stops it, before the pane is emptied.
     this.#leaveTurn(null);
     this.confirmations.expireAll('session-ended');
@@ -1621,7 +1647,7 @@ export class AgentSession {
    * Name the agent the waiting new chat starts on, before its first prompt. Does nothing once the
    * conversation has a session: an existing chat keeps the agent that holds its history.
    */
-  chooseNewChatAgent(agent: { readonly id: string; readonly source: AgentSource } | null): void {
+  chooseNewChatAgent(agent: NewChatRef | null): void {
     const pending = this.#pending;
     if (!pending) return;
     this.#pending = {
@@ -2535,6 +2561,7 @@ export class AgentSession {
         ? await this.#commandFor({ id: '', cwd: pending.cwd, agent: chosen }, this.#resolveAgent!)
         : this.#command;
       const source = chosen ? chosen.source : this.#source;
+      const account = command.account;
       const handle = await this.#connect(command);
       if (this.#cancelRequested) {
         this.#endBeforeSending();
@@ -2572,6 +2599,7 @@ export class AgentSession {
         id: answer.sessionId,
         agent: command.id,
         agentSource: source,
+        agentAccount: account,
         cwd: pending.cwd,
         prompt: body,
         at,
@@ -2590,7 +2618,7 @@ export class AgentSession {
       const session: BoundSession = {
         id: answer.sessionId,
         cwd: pending.cwd,
-        agent: { id: record.agent, source },
+        agent: { ...agentRefOf(record), source },
         ...(pending.supervised ? { supervised: true } : {}),
       };
       if (current) {
@@ -2600,7 +2628,7 @@ export class AgentSession {
       if (current) this.#modeBySession.set(session.id, this.#permissionMode);
       this.#agentSession = session.id;
       this.#opened.add(session.id);
-      this.#agentOf.set(session.id, { id: record.agent, source });
+      this.#agentOf.set(session.id, { ...agentRefOf(record), source });
       // The announcement may have come in before the window knew this session was its own.
       this.#sessionCwd.set(session.id, pending.cwd);
       this.#rememberCommands(session.id);
@@ -2759,7 +2787,11 @@ export class AgentSession {
     session: BoundSession,
     resolve: NonNullable<AgentSessionOptions['resolveAgent']>,
   ): Promise<AgentCommand> {
-    const resolution = await resolve(session.agent?.id ?? this.#command.id, session.agent?.source);
+    const resolution = await resolve(
+      session.agent?.id ?? this.#command.id,
+      session.agent?.source,
+      session.agent?.account,
+    );
     // A copy that is gone is a sentence naming why, never a quiet fall to the other one.
     if ('problem' in resolution) throw new Error(resolution.problem);
     return resolution.agent.command;
@@ -2919,7 +2951,7 @@ export class AgentSession {
 
   /** The names in the agent's files that Lotsman has no server for; read once per agent and folder. */
   #ownNames(agent: AgentCommand, cwd: string): readonly string[] {
-    const key = [agent.id, agent.env?.['HOME'] ?? '', cwd].join('\n');
+    const key = [agent.id, agent.account ?? '', agent.env?.['HOME'] ?? '', cwd].join('\n');
     let names = this.#ownMcpNames.get(key);
     if (!names) {
       names = (this.#ownMcpServers?.(agent, cwd) ?? [])
@@ -3020,8 +3052,12 @@ export class AgentSession {
     const cwd = this.#mcpCwd();
     if (mark === null || cwd === null || this.#isSupervised(shown) || !this.#canHoldOwnMcp(agentId))
       return null;
-    const agent = [this.#handleCommand, this.#command].find((command) => command?.id === agentId);
-    const names = this.#ownNames(agent ?? { id: agentId, title: agentId, program: agentId, args: [] }, cwd);
+    const ref = shown === null ? this.#pending?.agent : this.#session?.agent;
+    const { account } = ref ?? this.#handleCommand ?? this.#command;
+    const agent = [this.#handleCommand, this.#command].find(
+      (command) => command?.id === agentId && command.account === account,
+    ) ?? { id: agentId, title: agentId, program: agentId, args: [], ...(account ? { account } : {}) };
+    const names = this.#ownNames(agent, cwd);
     return names.length === 0 ? null : { mark, agent: agentLabel(agentId), names };
   }
 
@@ -3478,6 +3514,7 @@ export class AgentSession {
       id,
       agent: agent.id,
       agentSource: agent.source ?? 'host',
+      agentAccount: agent.account,
       cwd,
       prompt: '',
       at,
@@ -3508,7 +3545,7 @@ export class AgentSession {
     if (prompt === null) return;
     session.prompt = null;
     session.told = true;
-    const from = this.#handleCommand?.title ?? this.#handleAgent();
+    const from = this.#handleCommand?.title ?? this.#command.id;
     this.#tellSubagent(id, session, [
       { kind: 'user', text: `${originLine(from)}\n${prompt}`, at: this.#now(), sessionId: id, prompt: true },
     ]);
@@ -3967,7 +4004,8 @@ export class AgentSession {
 
   /** The command the process was started from: that is the login a limit is about. */
   #handleAgent(): string {
-    return this.#handleCommand?.id ?? this.#command.id;
+    const { id, account } = this.#handleCommand ?? this.#command;
+    return agentKey(id, account);
   }
 
   /** Fold a `usage_update` of a held session; redraw only when something the view reads moved. */
@@ -3987,7 +4025,7 @@ export class AgentSession {
    * command: a limit the old login reported may belong to another account (subscription vs API key).
    */
   #forgetLimits(): void {
-    if (this.#handleCommand) this.#limitMemory.forget(this.#handleCommand.id);
+    if (this.#handleCommand) this.#limitMemory.forget(this.#handleAgent());
   }
 
   #emitUsage(): void {
@@ -4563,7 +4601,14 @@ export class AgentSession {
     this.#emitConfig();
     this.#forgetTasks(session.id);
     this.#sessionCwd.set(session.id, session.cwd);
-    this.#agentOf.set(session.id, session.agent ?? { id: this.#command.id, source: this.#source });
+    this.#agentOf.set(
+      session.id,
+      session.agent ?? {
+        id: this.#command.id,
+        source: this.#source,
+        ...(this.#command.account === undefined ? {} : { account: this.#command.account }),
+      },
+    );
     let answer: Awaited<ReturnType<AgentClientHandle['client']['reattach']>>;
     this.#loading = session.id;
     try {
@@ -4698,7 +4743,7 @@ export class AgentSession {
     // is sent. Written for the command that gave it.
     if (cache && list !== null && this.#handleCommand && this.#configCache) {
       try {
-        this.#configCache.write(this.#handleCommand.id, list);
+        this.#configCache.write(this.#handleAgent(), list);
       } catch (error) {
         this.#events.onNotice?.(`the options cache could not be written: ${describe(error)}`);
       }

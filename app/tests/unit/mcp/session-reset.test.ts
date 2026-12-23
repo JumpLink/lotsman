@@ -67,6 +67,13 @@ export default async () => {
       });
     });
 
+    await it('stays on the account of the session (ADR 0056)', async () => {
+      expect(resetSpec({ ...record, agentAccount: 'work' }, null, 'manual').agent).toStrictEqual({
+        id: 'alpha',
+        account: 'work',
+      });
+    });
+
     await it('a retired session starts on the fallback mode and names no model: the agent’s own default decides', async () => {
       expect(resetSpec(record, null, 'manual')).toStrictEqual({
         agent: { id: 'alpha' },

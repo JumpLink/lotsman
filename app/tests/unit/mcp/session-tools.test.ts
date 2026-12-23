@@ -795,6 +795,37 @@ export default async () => {
       expect((await r.call('sessions_list')).ok).toBe(true);
     });
 
+    await it('starts on the account it is told, else on the one of the starting session (ADR 0056)', async () => {
+      const agents = [
+        { id: 'alpha', source: 'host' as const, label: 'Alpha' },
+        { id: 'alpha', source: 'host' as const, label: 'Alpha · Work', account: 'work' },
+        { id: 'beta', source: 'host' as const, label: 'Beta' },
+      ];
+      const starter = { ...ownSession('ses_main', 'main words'), agentAccount: 'work' };
+      const r = rig({ agents, records: [starter], mainId: () => 'ses_main' });
+      const now = Date.now();
+      r.host.quota = () => quotaView([quotaFromRefusal('alpha@work', 'vendor/large', 7200, now)], now);
+      const listed = await r.call('sessions_list');
+      expect(listed.text).toContain('alpha, account "work" (Alpha · Work)');
+      const offers = listed.data?.['agents'] as { account?: string; usedUp?: string[] }[];
+      expect(offers.map(({ account, usedUp }) => [account, usedUp?.length ?? 0])).toStrictEqual([
+        [undefined, 0],
+        ['work', 1],
+        [undefined, 0],
+      ]);
+      const start = async (settings: Record<string, unknown>) => {
+        const answer = await r.call('session_start', { settings: { cwd: ROOT, ...settings }, prompt: 'Go.' });
+        if (!answer.ok) return answer.text;
+        const id = answer.data?.['id'] as string;
+        return r.host.record(id)?.agentAccount;
+      };
+      expect(await start({ agent: 'alpha' })).toBe('work');
+      expect(await start({ agent: 'alpha', account: 'default' })).toBe(undefined);
+      expect(await start({ agent: 'beta' })).toBe(undefined);
+      expect(await start({ agent: 'alpha', account: 'gone' })).toContain('it has: default, work');
+      expect(r.host.opened.map(({ account }) => account)).toStrictEqual(['work', undefined, undefined]);
+    });
+
     await it('lists the agents with their models, efforts and modes, and not the main session itself', async () => {
       const main = ownSession('ses_main', 'main words');
       const r = rig({ records: [main, ownSession('ses_own_1', 'x')], offered: { beta: ALIASED } });

@@ -37,6 +37,7 @@ import { resolve } from 'node:path';
 import type { SessionConfigOption } from '@lotsman/acp/types';
 import {
   memoryText,
+  agentKey,
   askResult,
   isFreeModel,
   markedAgent,
@@ -203,7 +204,7 @@ export interface SessionHost {
    * What an agent last offered (its cached configuration answer: models, efforts, its own modes), or
    * `null` when it has never answered here. A start's model and effort are matched against it.
    */
-  offered(agentId: string): readonly SessionConfigOption[] | null;
+  offered(agentId: string, account?: string): readonly SessionConfigOption[] | null;
   /** What is remembered of the providers' allowances (ADR 0046). Absent: no hint is given. */
   quota?(): readonly QuotaProviderView[];
   /** Store a session's title, as the person's own rename does. Used for a start's `title`. */
@@ -225,7 +226,11 @@ export interface SessionHost {
    */
   mcpOf?(id: string | null): readonly string[] | null;
   /** The servers `agentId`'s own files name for a session in `cwd` (ADR 0052 point 8). Absent: not known. */
-  ownMcp?(agentId: string, cwd: string): readonly { readonly name: string; readonly source: string }[];
+  ownMcp?(
+    agentId: string,
+    cwd: string,
+    account?: string,
+  ): readonly { readonly name: string; readonly source: string }[];
   /** False when `agentId` starts those whatever Lotsman says. Absent: it keeps to the switch. */
   canHoldOwnMcp?(agentId: string): boolean;
   /**
@@ -552,6 +557,8 @@ export function startFailureKind(error: unknown): FailureKind | null {
 /** What one agent offers a start, as `lotsman_sessions_list` tells the main session. */
 export interface AgentOffer {
   readonly id: string;
+  /** One of the agent's further accounts (ADR 0056), as a start names it. Absent: the agent's own login. */
+  readonly account?: string;
   readonly label: string;
   /** `null`: the agent has not answered here yet, or has no such choice. */
   readonly models: readonly OfferedValue[] | null;
@@ -574,11 +581,12 @@ function defaultModelOf(options: readonly SessionConfigOption[] | null): string 
 
 /** What an agent offers, from its cached answer. */
 export function agentOffer(
-  agent: { readonly id: string; readonly label: string },
+  agent: { readonly id: string; readonly label: string; readonly account?: string },
   options: readonly SessionConfigOption[] | null,
 ): AgentOffer {
   return {
     id: agent.id,
+    ...(agent.account === undefined ? {} : { account: agent.account }),
     label: agent.label,
     models: offeredValues(options, 'model'),
     efforts: offeredValues(options, 'effort'),
@@ -594,7 +602,8 @@ const valueList = (values: readonly OfferedValue[]): string =>
 
 /** One agent's lines in the list's text. */
 function offerText(offer: AgentOffer): string {
-  const head = `${offer.id} (${offer.label})`;
+  const account = offer.account === undefined ? '' : `, account "${offer.account}"`;
+  const head = `${offer.id}${account} (${offer.label})`;
   const usedUp = (offer.usedUp ?? []).map((line) => `  LIMIT: ${line}`);
   if (offer.models === null && offer.efforts === null)
     return [
@@ -670,6 +679,7 @@ function deviceText(device: DeskDevice): string {
 function describeSpec(spec: NewSessionSpec): string {
   return [
     spec.agent.id,
+    ...(spec.agent.account === undefined ? [] : [`account ${spec.agent.account}`]),
     spec.model ? `model ${spec.model}` : 'its default model',
     ...(spec.effort ? [`effort ${spec.effort}`] : []),
     `${spec.mode} mode`,
@@ -682,6 +692,7 @@ function describeSpec(spec: NewSessionSpec): string {
 function specData(spec: NewSessionSpec): Record<string, unknown> {
   return {
     agent: spec.agent.id,
+    ...(spec.agent.account === undefined ? {} : { account: spec.agent.account }),
     ...(spec.model ? { model: spec.model } : {}),
     ...(spec.effort ? { effort: spec.effort } : {}),
     mode: spec.mode,
@@ -1254,11 +1265,12 @@ export class SessionDesk {
     const from = this.#host.records().find((record) => record.id === caller.id);
     const same = this.#mcpOf(caller).includes(ownMcpMark(agentId)) && (!from || from.agent === agentId);
     const held = this.#host.canHoldOwnMcp?.(agentId) ?? true;
-    const named = (cwd: string) => this.#host.ownMcp?.(agentId, cwd) ?? [];
-    const has = same && from ? named(from.cwd) : [];
+    const named = (cwd: string, account: string | undefined) =>
+      this.#host.ownMcp?.(agentId, cwd, account) ?? [];
+    const has = same && from ? named(from.cwd, from.agentAccount) : [];
     // The same name in another file may be another program, and an agent can write a file. A name Lotsman
     // decides about is no reason, unless the agent does not keep to that.
-    const missing = named(spec.cwd)
+    const missing = named(spec.cwd, spec.agent.account)
       .filter(({ name, source }) => !has.some((entry) => entry.name === name && entry.source === source))
       .filter(({ name }) => !held || !offers.some((offer) => offer.name === name))
       .map(({ name }) => name);
@@ -1383,7 +1395,7 @@ export class SessionDesk {
       return this.#startOn(caller, args['device'], args['settings'], prompt);
     }
     const context = this.#host.specContext();
-    const checked = validateNewSessionSpec(args['settings'] ?? {}, context);
+    const checked = validateNewSessionSpec(this.#onStartersAccount(caller, args['settings'] ?? {}), context);
     if (!checked.ok) return refused(`Refused: ${checked.problems.join('; ')}.`);
     const maxDepth = this.#limits.maxDepth ?? DEFAULT_MAX_DEPTH;
     if (this.#depth(caller.key) + 1 > maxDepth)
@@ -1432,8 +1444,9 @@ export class SessionDesk {
           ...(this.#realpath ? { realpath: this.#realpath } : {}),
         }));
     // A hint, never a refusal: the figures may be old, and a provider may let a turn through anyway.
-    const model = spec.model ?? defaultModelOf(this.#host.offered(spec.agent.id));
-    const block = this.#quotaHint(() => quotaBlockFor(this.#quotaViews(), spec.agent.id, model), null);
+    const model = spec.model ?? defaultModelOf(this.#host.offered(spec.agent.id, spec.agent.account));
+    const login = agentKey(spec.agent.id, spec.agent.account);
+    const block = this.#quotaHint(() => quotaBlockFor(this.#quotaViews(), login, model), null);
     const usedUp = block ? quotaBlockText(block) : null;
     const hint = block
       ? ` Warning: ${usedUp}. ${block.onlyIf === undefined ? 'Its' : 'If so, its'} turns will likely fail until then; lotsman_quota shows the rest.`
@@ -1535,6 +1548,18 @@ export class SessionDesk {
         hint,
       data: { status: 'started', id, ...specData(spec), ...(root ? { root: true } : {}), ...quotaData },
     };
+  }
+
+  /**
+   * A start that names no account gets its starter's, on the same agent (ADR 0056): work a session hands on
+   * stays with the subscription it was given to.
+   */
+  #onStartersAccount(caller: Caller, settings: unknown): unknown {
+    if (typeof settings !== 'object' || settings === null || 'account' in settings) return settings;
+    const from = this.#host.records().find((record) => record.id === caller.id);
+    if (from?.agentAccount === undefined || (settings as { agent?: unknown }).agent !== from.agent)
+      return settings;
+    return { ...settings, account: from.agentAccount };
   }
 
   /**
@@ -1735,7 +1760,7 @@ export class SessionDesk {
    * checked; its wish goes through and is matched the same way once it answers (`resolveWanted`).
    */
   #matchOffered(spec: NewSessionSpec): NewSessionSpec | string {
-    const options = this.#host.offered(spec.agent.id);
+    const options = this.#host.offered(spec.agent.id, spec.agent.account);
     if (options === null) return spec;
     const controls = projectConfigOptions([...options]);
     const out: { -readonly [K in keyof NewSessionSpec]: NewSessionSpec[K] } = { ...spec };
@@ -2121,6 +2146,7 @@ export class SessionDesk {
           id: record.id,
           title: labelOf(record),
           agent: record.agent,
+          ...(record.agentAccount === undefined ? {} : { account: record.agentAccount }),
           status: this.#status(record.id, record),
           held: this.#held.get(record.id) === caller.key,
           ...(holder !== null ? { parent: holder } : {}),
@@ -2130,9 +2156,9 @@ export class SessionDesk {
     const left = visible.length - sessions.length;
     const views = this.#quotaHint(() => this.#quotaViews(), []);
     const agents = this.#host.specContext().agents.map((agent) => {
-      const offer = agentOffer(agent, this.#host.offered(agent.id));
+      const offer = agentOffer(agent, this.#host.offered(agent.id, agent.account));
       const models = offer.models?.map((model) => model.id);
-      const usedUp = quotaBlocks(views, agent.id, models).map(quotaBlockText);
+      const usedUp = quotaBlocks(views, agentKey(agent.id, agent.account), models).map(quotaBlockText);
       return {
         ...offer,
         ...(usedUp.length > 0 ? { usedUp } : {}),

@@ -104,7 +104,7 @@ This is `app/tests/examples/embed.ts`, which is type-checked with the app. Each 
 | `newChat` | `{ cwd: string; home: string \| null } \| null` | Where a new chat runs, and the home it is abbreviated against (`~/…`). `null`: no directory was found; `newChat()` does nothing and `hasNewChat` is `false`. |
 | `createSession` | `(record: SessionRecord) => void` | Write a new conversation's record. `SessionStore.create`. |
 | `appendTurns` | `(sessionId, entries) => void` | Persist streamed transcript lines, once per arriving batch, in order. `SessionStore.append`. |
-| `resolveAgent` | `(id, source) => Promise<RecordedResolution>` | The agent a stored session names, on the copy that held it: `resolveRecorded`. Leave out to run every session on `agent`. |
+| `resolveAgent` | `(id, source, account?) => Promise<RecordedResolution>` | The agent a stored session names, on the copy and the account that held it: `resolveRecorded`. Leave out to run every session on `agent`. |
 | `mcpServers` | `readonly McpServer[]` | Your MCP servers, sent unchanged in `session/new` and on reattach. Never read by lotsman past `type`. |
 | `noAgent` | `{ kind: 'no-agent', … }` | Nothing was found: Send is off, and `showNoAgent()` shows the `noAgentPage`. Take the value from `emptyStateView`. |
 | `closedPage` | `Gtk.Widget` | Your "nothing is open" page. Absent: that state renders nothing. |

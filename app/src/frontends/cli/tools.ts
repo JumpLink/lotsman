@@ -464,6 +464,13 @@ export function sessionTools(
             description: 'What the session starts with. Omitted fields take the defaults.',
             properties: {
               agent: { type: 'string', description: 'The launcher id, such as "opencode" or "claude".' },
+              account: {
+                type: 'string',
+                description:
+                  'Which of the agent’s accounts, when lotsman_sessions_list shows more than one: its id, or ' +
+                  '"default" for the agent’s own login. Omitted: your own account on the same agent, else ' +
+                  'the agent’s own login.',
+              },
               model: { type: 'string', description: 'A model the agent offers: its id or its name.' },
               effort: { type: 'string', description: 'An effort the agent offers: its id or its name.' },
               mode: {

@@ -79,8 +79,27 @@ risk. It is not legal advice, and nothing here is promised to users: ask Anthrop
   every folder above it, from plugins and from claude.ai connectors. Lotsman writes the SDK options
   `strictMcpConfig` or `settings.deniedMcpServers` into `_meta.claudeCode.options` of every session call, so a
   server that is off in Lotsman stays off ([ADR 0052](adr/0052-which-mcp-servers-a-session-starts-with.md) point 8).
-- **Skills.** The adapter reads `<cwd>/.claude/skills` and `$CLAUDE_CONFIG_DIR/skills`. Lotsman sets no
-  `CLAUDE_CONFIG_DIR`, so the person's own skills apply; a profile has no skills-path field (ADR 0007, M2).
+- **Skills.** The adapter reads `<cwd>/.claude/skills` and `$CLAUDE_CONFIG_DIR/skills`. Lotsman sets
+  `CLAUDE_CONFIG_DIR` only for a further account (below), so the person's own skills apply; a profile has no skills-path field (ADR 0007, M2).
+
+## A second account
+
+Claude Code keeps a login, its settings, skills and transcripts in one folder. A second login lives in another
+folder, and Lotsman starts the agent there when a chat is on that account
+([ADR 0056](adr/0056-several-accounts-for-one-agent.md)):
+
+1. Sign in once in a terminal: `CLAUDE_CONFIG_DIR=~/.claude-work claude auth login`. A folder that is signed in
+   already can be used as it is.
+2. Name it in `~/.config/lotsman/settings.json`, and restart Lotsman (the window and `lotsman listen`):
+
+   ```json
+   "agentAccounts": { "claude": [{ "id": "work", "name": "Work", "folder": "~/.claude-work" }] }
+   ```
+
+New chat then offers *Claude Code* and *Claude Code · Work*. On the command line it is
+`lotsman start --agent claude --account work`, and `lotsman auth --agent claude --account work` signs in again.
+The chat stays on its account. When the account or its folder is gone, the chat says so and starts nothing.
+Skills and settings are not shared between the folders.
 
 ## Open: billing
 
