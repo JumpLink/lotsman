@@ -89,9 +89,10 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    [ADR 0044](adr/0044-rewind-the-transcript.md)) are read the same way.
    **Amendment ([ADR 0037](adr/0037-steer-a-running-turn.md)):** `_meta.steering.supported` on the
    `initialize` answer is read as a capability, in `packages/acp/src/steering.ts` only. Exactly `true`
-   counts; anything else is an agent without it, never an error. `_meta.lotsman.background` beside it is
-   lotsman's own key, written by its lines in Claude's adapter (ADR 0037, point 9), never by an agent. It decides how "Send now" delivers a
-   message the person sent, and grants nothing.
+   counts; anything else is an agent without it, never an error. `_meta.lotsman.background` beside it,
+   and on a steering answer, is lotsman's own key, written by its lines in Claude's adapter (ADR 0037,
+   point 9), never by an agent. It decides how "Send now" delivers a message the person sent and what the
+   transcript says about the script, and grants nothing.
    **Amendment ([ADR 0017](adr/0017-usage-indicator.md)):** the usage indicator reads exactly one key of
    the agent's `_meta`, `_claude/rateLimit`, for display only. Every field is narrowed on its own; a
    missing, malformed or unknown value is skipped, never an error, and no other key is read.

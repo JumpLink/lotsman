@@ -682,3 +682,17 @@ cd app
 gjsify build tests/probes/rewind-real-agent.ts --app gjs --outfile dist/rewind-real.gjs.mjs
 gjsify run dist/rewind-real.gjs.mjs
 ```
+
+## "Send now" against the real adapter
+
+`app/tests/probes/steer-background-real-agent.ts` steers a message into a running command of the installed
+`claude-agent-acp` ([ADR 0037](adr/0037-steer-a-running-turn.md), point 9), twice at once: 0.3 s after the
+command's input, where it must run to its end in the foreground, and 5 s after, where it must go on in the
+background. Run it after an update of the adapter. It costs four short turns, uses a temp directory and
+deletes its sessions; remove `~/.claude/projects/-tmp-lotsman-steer-real-*` by hand.
+
+```bash
+cd app
+gjsify build tests/probes/steer-background-real-agent.ts --app gjs --outfile dist/steer-background-real.gjs.mjs
+gjsify run dist/steer-background-real.gjs.mjs
+```

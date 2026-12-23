@@ -60,8 +60,9 @@ risk. It is not legal advice, and nothing here is promised to users: ask Anthrop
 
 5. **One change to the running adapter, none to Claude Code.** Lotsman loads a few lines into the adapter's
    Node process (through its environment, nothing on disk) so that "Send now" can move a running script to
-   the background ([ADR 0037](adr/0037-steer-a-running-turn.md), point 9). `LOTSMAN_CLAUDE_BACKGROUND=0`
-   starts it untouched.
+   the background ([ADR 0037](adr/0037-steer-a-running-turn.md), point 9). They read which commands
+   the adapter knows to be running, and send nothing anywhere. `LOTSMAN_CLAUDE_BACKGROUND=0` starts it
+   untouched.
 
 ## What differs from opencode
 
