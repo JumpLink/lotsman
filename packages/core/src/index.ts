@@ -293,6 +293,7 @@ export {
   findNewChatAgent,
   needsPicker,
   newChatAgents,
+  newChatLabel,
   withAccounts,
   withoutAccounts,
   type NewChatAgent,
@@ -827,6 +828,19 @@ export {
   type MissingFolder,
 } from './restore-folder.ts';
 export {
+  accountChoices,
+  accountConsequence,
+  accountEntry,
+  accountNamed,
+  accountToGoOnWith,
+  allowanceLine,
+  continueAfterLimit,
+  goOnWithLabel,
+  onAccountRef,
+  type AccountChoice,
+  type AccountMove,
+} from './change-account.ts';
+export {
   isLimitNoticeKind,
   limitNotice,
   limitNoticeDue,
@@ -978,6 +992,8 @@ export {
 export { agentVersion, packageVersionOf } from './agents/agent-version.ts';
 export {
   agentModeBadge,
+  accountRow,
+  COMPOSER_PAGES,
   composerMenu,
   composerSettings,
   currentName,
@@ -1084,6 +1100,7 @@ export {
 export {
   AGENT_STATE_MAX,
   agentStateDir,
+  claudeMessageIds,
   agentStateName,
   exportAgentState,
   importAgentState,

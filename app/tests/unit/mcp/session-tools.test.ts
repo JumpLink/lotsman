@@ -57,6 +57,7 @@ import { parseSettings } from '../../../src/core/settings.ts';
 import type { ListenPaths } from '../../../src/core/paths.ts';
 import {
   lotsmanTools,
+  TOOL_SESSION_ACCOUNT,
   TOOL_SESSION_ASK,
   TOOL_SESSION_READ,
   TOOL_ASK_PERSON,
@@ -210,6 +211,7 @@ export default async () => {
           'sessions_list',
           'session_stop',
           'session_reset',
+          'session_account',
           'person_ask',
           'mcp_request',
           'session_ask',
@@ -287,6 +289,7 @@ export default async () => {
           TOOL_SESSION_READ,
           TOOL_SESSIONS_LIST,
           TOOL_SESSION_STOP,
+          TOOL_SESSION_ACCOUNT,
           TOOL_SESSION_RESET,
         ]);
         for (const name of main) expect(SELF_APPROVAL.test(name)).toBe(false);
@@ -824,6 +827,47 @@ export default async () => {
       expect(await start({ agent: 'beta' })).toBe(undefined);
       expect(await start({ agent: 'alpha', account: 'gone' })).toContain('it has: default, work');
       expect(r.host.opened.map(({ account }) => account)).toStrictEqual(['work', undefined, undefined]);
+    });
+
+    await it('moves only a session below the caller to another account, under the rules of a start (ADR 0056)', async () => {
+      const agents = [
+        { id: 'alpha', source: 'host' as const, label: 'Alpha' },
+        { id: 'alpha', source: 'host' as const, label: 'Alpha · Work', account: 'work' },
+      ];
+      const moves: [string, string | null][] = [];
+      const r = rig({ agents, records: [ownSession('ses_own', 'the words of a person')] });
+      const host: SessionHost = r.host;
+      host.changeAccount = async (id, account) => void moves.push([id, account]);
+      const settings = { agent: 'alpha', cwd: ROOT };
+      const started = await r.call('session_start', { settings, prompt: 'Go.' });
+      const id = started.data?.['id'] as string;
+      await r.host.settle(id);
+      const now = Date.now();
+      host.quota = () => quotaView([quotaFromRefusal('alpha@work', null, 7200, now)], now);
+      const moved = await r.call('session_account', { id, account: 'work' });
+      expect(moved.ok).toBe(true);
+      expect(moved.text).toContain('used up');
+      expect(moves).toStrictEqual([[id, 'work']]);
+      const no = async (args: Record<string, unknown>) => (await r.call('session_account', args)).ok;
+      expect(await no({ id: 'ses_own', account: 'work' })).toBe(false);
+      expect(await no({ id, account: 'gone' })).toBe(false);
+      expect(await no({ id })).toBe(false);
+      // The account it is on: nothing to do, and nothing done.
+      expect(await no({ id, account: 'default' })).toBe(true);
+      // Servers the caller does not have would start there: a start would ask the person, so this is theirs.
+      host.mcpOf = () => ['@alpha'];
+      host.ownMcp = (_agent, _cwd, account) =>
+        account === 'work' ? [{ name: 'syn', source: '/syn/b' }] : [];
+      const asks = await r.call('session_account', { id, account: 'work' });
+      expect([asks.ok, asks.text.includes('ask the person')]).toStrictEqual([false, true]);
+      delete host.ownMcp;
+      host.changeAccount = async () => {
+        throw new Error('it could not be loaded there');
+      };
+      expect((await r.call('session_account', { id, account: 'work' })).text).toContain(
+        'could not be loaded',
+      );
+      expect(moves.length).toBe(1);
     });
 
     await it('lists the agents with their models, efforts and modes, and not the main session itself', async () => {

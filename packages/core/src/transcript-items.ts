@@ -418,8 +418,9 @@ export class TranscriptProjection {
     if (!last) return false;
     const own = entry.notice;
     const swapped = own?.model !== undefined && own.before === undefined;
-    if (swapped && last.entry.notice && last.entry.notice.model === undefined) {
-      const { title, detail } = last.entry.notice;
+    const said = last.entry.notice;
+    if (swapped && said && said.model === undefined && said.account === undefined) {
+      const { title, detail } = said;
       const why = [title, detail].filter(Boolean).join('\n\n');
       const notice = { ...own, detail: why };
       this.#runs[index] = { ...last, chunks: [entry.text], entry: { ...entry, notice } };
@@ -431,14 +432,14 @@ export class TranscriptProjection {
     // A notice may have come between the explanation and the end of the turn.
     let at = index;
     while (this.#runs[at]?.kind === 'system' && this.#runs[at]?.entry.failure === undefined) at--;
-    const said = this.#runs[at];
-    if (said?.kind !== 'agent' || said.chunks.at(-1) !== reason) return false;
+    const run = this.#runs[at];
+    if (run?.kind !== 'agent' || run.chunks.at(-1) !== reason) return false;
     dirty.add(at);
-    if (said.chunks.slice(0, -1).join('').trim() === '') {
+    if (run.chunks.slice(0, -1).join('').trim() === '') {
       this.#runs[at] = { kind: 'system', at: entry.at, chunks: [entry.text], entry, call: null };
       return true;
     }
-    said.chunks.pop();
+    run.chunks.pop();
     return false;
   }
 }

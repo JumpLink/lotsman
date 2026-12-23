@@ -326,7 +326,14 @@ export function works(hosted: HostedSession): boolean {
 
 function busy(hosted: HostedSession): boolean {
   const c = hosted.controller;
-  return c.turnRunning || c.tasksRunning || c.snapshot.rewinding === true || hosted.openCards.length > 0;
+  const { rewinding, changingAccount } = c.snapshot;
+  return (
+    c.turnRunning ||
+    c.tasksRunning ||
+    rewinding === true ||
+    changingAccount === true ||
+    hosted.openCards.length > 0
+  );
 }
 
 export function statusOf(hosted: HostedSession): LiveStatus {

@@ -44,6 +44,7 @@ packages/core/src/agent-tasks.ts
 packages/core/src/auth.ts
 packages/core/src/barge-in.ts
 packages/core/src/bytes-base64.ts
+packages/core/src/change-account.ts
 packages/core/src/compaction.ts
 packages/core/src/composer-menu.ts
 packages/core/src/composer-state.ts

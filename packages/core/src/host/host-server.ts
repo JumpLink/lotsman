@@ -414,6 +414,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       onConversation: (record, current) => emit('onConversation', [record, current]),
       onRewound: (sessionId, result) => emit('onRewound', [sessionId, result]),
       onFolder: (sessionId, cwd) => emit('onFolder', [sessionId, cwd]),
+      onAccount: (sessionId, account) => emit('onAccount', [sessionId, account]),
       onPermissionSettled: (question, option) => emit('onPermissionSettled', [question, option]),
       // A link that drops is a viewer that never answered: the card waits for another (guardrail 2).
       onPermission: (question) =>

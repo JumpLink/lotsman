@@ -238,6 +238,34 @@ template $LotsmanChat: Adw.Bin {
               xalign: 0;
             }
 
+            // The way on with another account of the agent (ADR 0056), and what it does.
+            Gtk.Label limitAccountNote {
+              visible: false;
+              use-markup: false;
+              wrap: true;
+              wrap-mode: word_char;
+              xalign: 0;
+              margin-top: 6;
+            }
+
+            Gtk.Button limitAccount {
+              visible: false;
+              halign: start;
+              margin-top: 6;
+
+              styles [
+                "suggested-action",
+              ]
+
+              // Two lines at 360 px: cut, it would lose the end, which is the account's name.
+              Gtk.Label limitAccountLabel {
+                use-markup: false;
+                wrap: true;
+                wrap-mode: word_char;
+                justify: center;
+              }
+            }
+
             // Under the text, not beside it: at 360 px the button left the sentence a few letters a line.
             Gtk.Button limitChooseModel {
               label: _("Choose another model");

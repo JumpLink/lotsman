@@ -75,7 +75,7 @@ import { ShelfActions } from '../../core/shelf-actions.ts';
 import { TranscriptSearch } from '../../core/transcript-search.ts';
 import { descendantsOf } from '../../core/tree-collapse.ts';
 import type { AgentCallLimits } from '../../core/agent-calls.ts';
-import { _, fmt } from '../../i18n.ts';
+import { _, _n, fmt } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
 import Gio from '@girs/gio-2.0';
@@ -87,11 +87,15 @@ import Gtk from '@girs/gtk-4.0';
 import { hostname } from 'node:os';
 
 import {
+  archivedIds,
+  agentRefOf,
   childrenOf,
   isAgentChild,
   isMoved,
   labelOf,
   needsNaming,
+  withAccount,
+  type AgentRef,
   type AgentSource,
   type SessionRecord,
   type TranscriptEntry,
@@ -103,9 +107,12 @@ import {
   CommandMemory,
   displayCwd,
   LimitMemory,
+  limitNoticeDue,
+  noticeOnRecord,
   loginUnavailableReason,
   windowCanSignIn,
   parseConfigOptionSpec,
+  type AccountChoice,
   type AdapterOffer,
   type AgentCommand,
   type ConfirmationAction,
@@ -188,6 +195,8 @@ import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
 import { MemoryAgent, type MemoryAgentPorts } from '../../core/memory-agent.ts';
 import { memoryNotice, type TitleOf } from '../../core/memory-notice.ts';
+import { moveOthersConfirmation } from '../../core/account-state.ts';
+import { ContinuationQueue } from '../../core/continuation-queue.ts';
 import { roomForSession } from '../../core/memory-watch.ts';
 import type { McpRequest } from '../../core/mcp-inbox.ts';
 import type { RequestHost, RunRequestHost } from './run-requests.ts';
@@ -471,6 +480,11 @@ export interface MainWindowOptions {
   readonly saveReported?: AgentSessionOptions['saveReported'];
   /** Keep where a session runs after its folder was gone (`withFolder`, ADR 0045). */
   readonly saveFolder?: AgentSessionOptions['saveFolder'];
+  /** Take a session's files to another account of its agent, and keep which one has it (ADR 0056). */
+  readonly toAccount?: AgentSessionOptions['toAccount'];
+  readonly saveAccount?: AgentSessionOptions['saveAccount'];
+  /** The accounts the agent of a session has, with what is known of their allowance. */
+  readonly accountsFor?: (agent: AgentRef, model: string | null) => readonly AccountChoice[];
   /** Keep which MCP servers a session has on (ADR 0052). Names only. */
   readonly saveMcp?: AgentSessionOptions['saveMcp'];
   /**
@@ -1254,6 +1268,11 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.saveReported ? { saveReported: options.saveReported } : {}),
       ...(options.saveFolder ? { saveFolder: options.saveFolder } : {}),
       onFolder: (id, cwd) => this.#onFolder(id, cwd),
+      ...(options.toAccount ? { toAccount: options.toAccount } : {}),
+      ...(options.saveAccount ? { saveAccount: options.saveAccount } : {}),
+      ...(options.accountsFor ? { accountsFor: options.accountsFor } : {}),
+      onAccount: (id, account) => this.#onAccount(id, account),
+      onLeftLimit: (from, account) => this.#offerToMoveOthers(from, account),
       onFolderBack: (id) => this.#continue?.folderBack(id) ?? false,
       ...(options.saveMcp ? { saveMcp: options.saveMcp } : {}),
       ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
@@ -1788,6 +1807,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           return chat.mcpChangeWaits ? 'waits' : 'on';
         },
         shows: (id) => this.#liveChat(id) !== undefined,
+        changeAccount: async (id, account) => (await this.#chatToMove(id)).moveToAccount(account),
         // A top-level session on purpose (`root`) gets no parent; otherwise the asking session, or the pin.
         start: (spec, prompt, ask, parent, root, asksFor) =>
           this.#proposeStart(spec, prompt, ask, root ? null : (parent ?? this.#mainPin), asksFor),
@@ -3208,6 +3228,88 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#nameContent(record);
   }
 
+  /** The same for its account. */
+  #onAccount(id: string, account: string | null): void {
+    const listed = this.#records.find((record) => record.id === id);
+    if (!listed || (listed.agentAccount ?? null) === account) return;
+    const record = withAccount(listed, account);
+    this.#records = this.#records.map((each) => (each.id === id ? record : each));
+    this.#sessions.setSessions(this.#records);
+    if (this.#pool.visible?.openSessionId === id) this.#setOpenRecord(record);
+  }
+
+  /** The chats that a used-up allowance of `from` stopped and that still stand there. */
+  #stoppedAtLimit(from: AgentRef): string[] {
+    const archived = archivedIds(this.#records);
+    return this.#records.flatMap((listed) => {
+      // Put away by the person: a message would bring it back.
+      if (archived.has(listed.id)) return [];
+      const failed = this.#lastTurnFailed.get(listed.id) ?? listed.lastTurnFailed === true;
+      if (!failed || isAgentChild(listed) || isMoved(listed) || this.#pool.find(listed.id)?.turnRunning)
+        return [];
+      const own = agentRefOf(listed);
+      if (
+        own.id !== from.id ||
+        own.account !== from.account ||
+        (own.source ?? 'host') !== (from.source ?? 'host')
+      )
+        return [];
+      // The list has no transcripts, and only one says why the turn failed.
+      const notice = noticeOnRecord(this.#fresh(listed).turns, Date.now());
+      return notice?.usage && limitNoticeDue(notice, new Set(), Date.now()) ? [listed.id] : [];
+    });
+  }
+
+  /** One chat was moved off a used-up account: the others that stand there, with one press for all of them. */
+  #offerToMoveOthers(from: AgentRef, account: string | null): void {
+    const stopped = this.#stoppedAtLimit(from);
+    if (stopped.length === 0) return;
+    const titles = this.#records.filter(({ id }) => stopped.includes(id)).map(labelOf);
+    showResetDialog(
+      this,
+      moveOthersConfirmation(titles),
+      // Asked again on the press: one may have been moved or answered meanwhile.
+      () => this.#moveAll(this.#stoppedAtLimit(from), account),
+      undefined,
+      Adw.ResponseAppearance.SUGGESTED,
+    );
+  }
+
+  /** The chat of a session that goes to another account; opened for it, unseen, when there is none. */
+  async #chatToMove(id: string): Promise<LotsmanChat> {
+    // One that is still shutting down would be a second agent on the session.
+    await [...this.#retiring].find(([chat]) => chat.openSessionId === id)?.[1];
+    const listed = this.#records.find((record) => record.id === id);
+    if (this.#closing || !listed) throw new Error(`no session ${id}`);
+    return this.#liveChat(id) ?? this.#openStored(this.#fresh(listed));
+  }
+
+  /** A few at a time and only while there is memory, like sessions that go on after a restart (ADR 0045). */
+  #moveAll(ids: readonly string[], account: string | null): void {
+    let failed = 0;
+    const queue: ContinuationQueue = new ContinuationQueue({
+      room: () => roomForSession().enough,
+      start: async (id) => {
+        const chat = await this.#chatToMove(id);
+        if (!(await chat.goOnWithAccount(account))) throw new Error(`session ${id} stayed on its account`);
+      },
+      onFailed: (id, error) => {
+        failed += 1;
+        console.log(`lotsman: ${id} — ${error instanceof Error ? error.message : String(error)}`);
+      },
+      onChange: () => {
+        this.#onActivity();
+        if (queue.left > 0 || failed === 0) return;
+        const title = fmt(_n('{n} chat stayed where it was', '{n} chats stayed where they were', failed), {
+          n: String(failed),
+        });
+        failed = 0;
+        this._toasts.add_toast(new Adw.Toast({ title, useMarkup: false }));
+      },
+    });
+    queue.add(ids);
+  }
+
   #nameContent(record: SessionRecord): void {
     this._contentPage.title = labelOf(record);
     this._contentTitle.title = labelOf(record);
@@ -4558,7 +4660,7 @@ function factsOf(
   return {
     ...window,
     sessionId: chat.openSessionId,
-    running: holds && chat.turnRunning,
+    running: holds && (chat.turnRunning || chat.snapshot.changingAccount === true),
     waiting: holds && chat.awaitingPerson,
     queued: chat.queued,
     draft: chat.unsent.trim() !== '',

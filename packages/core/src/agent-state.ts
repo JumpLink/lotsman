@@ -27,12 +27,14 @@ export const AGENT_STATE_MAX = 64 * 1024 * 1024;
  * What of a Claude Code file is the conversation, by `type`. `attachment` is not: its lines carry the
  * organisation (`credential_org`), the system prompt and the tool list (`prompt_snapshot`), the
  * environment, settings and hook output. A `system` line only as the marker of a compaction, because the
- * others carry hook commands. Anything else is not copied, and neither is a line type a newer version adds.
+ * others carry hook commands. An `assistant` line that reports a refusal of the API ("You've hit your limit")
+ * is the agent's own remark: it is kept from the model by a key that does not cross. Anything else is not copied, and neither is a line type a newer version adds.
  */
 function claudeKeeps(row: Record<string, unknown>): boolean {
   switch (row['type']) {
-    case 'user':
     case 'assistant':
+      return row['isApiErrorMessage'] !== true;
+    case 'user':
     case 'ai-title':
     case 'last-prompt':
       return true;
@@ -97,10 +99,10 @@ const textOf = (rows: readonly Record<string, unknown>[]): string =>
   `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`;
 
 /** Whether `text` is over the cap in bytes (a UTF-16 length undercounts), without encoding what is surely under. */
-function overCap(text: string): boolean {
-  if (text.length > AGENT_STATE_MAX) return true;
-  if (text.length * 3 <= AGENT_STATE_MAX) return false;
-  return new TextEncoder().encode(text).length > AGENT_STATE_MAX;
+function overCap(text: string, max: number): boolean {
+  if (text.length > max) return true;
+  if (text.length * 3 <= max) return false;
+  return new TextEncoder().encode(text).length > max;
 }
 
 /** An absolute folder with no `.`/`..` segment, doubled or trailing slash, or control character. */
@@ -148,6 +150,50 @@ function isPrompt(row: Row): boolean {
     Array.isArray(content) &&
     content.some((part) => (part as { type?: unknown } | null)?.type === 'tool_result')
   );
+}
+
+/**
+ * `rows` with a message whose parent is not in the file put behind the message before it. Files moved by a
+ * Lotsman up to 0.8.0 have such gaps, one per turn (`relinked`): a walk up the parents would end at the first
+ * one, and the turns before it would be lost with the next rewind.
+ */
+function withoutGaps(rows: readonly Row[]): Row[] {
+  const known = new Set<unknown>(rows.map((row) => row['uuid']));
+  let before: unknown = null;
+  return rows.map((row) => {
+    if (!isMessage(row)) return row;
+    const parent = parentOf(row);
+    const gap = typeof parent === 'string' && !known.has(parent) && before !== null;
+    const whole = gap ? { ...row, parentUuid: before } : row;
+    before = row['uuid'];
+    return whole;
+  });
+}
+
+/** `kept`, with whatever pointed at a row of `rows` that stays behind pointing at the next one above it. */
+function relinked(kept: readonly Row[], rows: readonly Row[]): Row[] {
+  const parents = new Map<unknown, unknown>();
+  for (const row of rows)
+    if (typeof row['uuid'] === 'string') parents.set(row['uuid'], parentOf(row) ?? null);
+  const there = new Set<unknown>(kept.map((row) => row['uuid']));
+  const above = (id: unknown): unknown => {
+    const seen = new Set<unknown>();
+    let at = id;
+    while (typeof at === 'string' && !there.has(at) && parents.has(at) && !seen.has(at)) {
+      seen.add(at);
+      at = parents.get(at);
+    }
+    return at;
+  };
+  return kept.map((row) => {
+    const links = ['parentUuid', 'logicalParentUuid', 'leafUuid'].filter(
+      (key) => typeof row[key] === 'string',
+    );
+    const moved = links.filter((key) => above(row[key]) !== row[key]);
+    return moved.length === 0
+      ? row
+      : { ...row, ...Object.fromEntries(moved.map((key) => [key, above(row[key])])) };
+  });
 }
 
 /**
@@ -203,19 +249,29 @@ export function exportAgentState(
   agent: StateAgent,
   text: string,
   rewound: RewindMark | null = null,
+  maxBytes: number = AGENT_STATE_MAX,
 ): StateResult<{ text: string }> {
-  if (overCap(text)) return fail('the agent’s session file is too large to move');
+  if (overCap(text, maxBytes)) return fail('the agent’s session file is too large to move');
   const rows = rowsOf(text);
   if (rows === null) return fail('the agent’s session file has a line that is not JSON');
   if (agent === 'pi') {
     if (rows[0]?.['type'] !== 'session') return fail('the Pi session file does not start with its header');
     return { ok: true, text };
   }
-  const live = rewound ? keptAfterRewind(rows, rewound) : rows;
+  const whole = withoutGaps(rows);
+  const live = rewound ? keptAfterRewind(whole, rewound) : whole;
   if (live === null) return fail('the chat was reset, and what was dropped then could not be told apart');
-  const kept = live.filter(claudeKeeps).map(keysOf);
+  const kept = relinked(live.filter(claudeKeeps), whole).map(keysOf);
   if (kept.length === 0) return fail('the Claude Code session file holds no conversation');
   return { ok: true, text: textOf(kept) };
+}
+
+/** The ids of the messages in a Claude Code file, dropped turns included; `null` when it cannot be read. */
+export function claudeMessageIds(text: string): ReadonlySet<string> | null {
+  const rows = rowsOf(text);
+  if (rows === null) return null;
+  const ids = rows.filter((row) => row['type'] === 'user' || row['type'] === 'assistant');
+  return new Set(ids.flatMap(({ uuid }) => (typeof uuid === 'string' ? [uuid] : [])));
 }
 
 /** The folder an agent keeps the sessions run in `cwd` under. */
@@ -240,9 +296,10 @@ export function importAgentState(
   text: string,
   cwd: string,
   sessionId?: string,
+  maxBytes: number = AGENT_STATE_MAX,
 ): StateResult<{ dir: string; name: string; text: string }> {
   if (!plainFolder(cwd)) return fail('the working folder on this device is not a plain absolute path');
-  if (overCap(text)) return fail('the agent’s session file is too large to move');
+  if (overCap(text, maxBytes)) return fail('the agent’s session file is too large to move');
   const rows = rowsOf(text);
   if (rows === null || rows.length === 0) return fail('the agent’s session file could not be read');
   if (agent === 'pi') {

@@ -33,6 +33,9 @@ export declare const InternalChildren: [
   'limitNotice',
   'limitHeading',
   'limitBody',
+  'limitAccountNote',
+  'limitAccount',
+  'limitAccountLabel',
   'limitChooseModel',
   'limitDismiss',
   'folderNotice',
@@ -69,6 +72,9 @@ export interface Children {
   _limitNotice: Gtk.Box;
   _limitHeading: Gtk.Label;
   _limitBody: Gtk.Label;
+  _limitAccountNote: Gtk.Label;
+  _limitAccount: Gtk.Button;
+  _limitAccountLabel: Gtk.Label;
   _limitChooseModel: Gtk.Button;
   _limitDismiss: Gtk.Button;
   _folderNotice: Gtk.Box;

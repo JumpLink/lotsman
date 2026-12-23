@@ -14,6 +14,7 @@
  */
 
 import { ownServersOf, resolveContext } from './agent-accounts.ts';
+import { accountMover, forgetSetAside, otherAccountsWith } from './account-state.ts';
 import { mcpSwitches } from './mcp-switches.ts';
 import { FileInbox } from './file-inbox.ts';
 import { questionBook } from './question-state.ts';
@@ -62,6 +63,7 @@ import {
 } from '@lotsman/core';
 import type { McpServer } from '@lotsman/acp/types';
 import {
+  agentRefOf,
   LOCAL_PRINCIPAL,
   createSessionStore,
   createTurnWriter,
@@ -73,6 +75,7 @@ import {
   withParent,
   withMcp,
   withReported,
+  withAccount,
   withFolder,
   withWanted,
 } from '@lotsman/session';
@@ -192,10 +195,11 @@ export function hostSessionOptions(
           questions.read().some((q) => q.sessionId === id && q.origin === undefined && isOpen(q, new Date())),
         agents: agentCopies({
           resolve: ({ id, source, account }) => resolveRecorded(id, source, context(), account),
+          alsoOn: (record) => otherAccountsWith(paths.settingsFile, agentRefOf(record), record.id),
         }),
         forget: (ids) => {
           forget?.(new Set(ids));
-          return forgetSessions(stateDir, ids);
+          return [...forgetSetAside(paths.settingsFile, ids), ...forgetSessions(stateDir, ids)];
         },
         log: (line) => console.log(`lotsman: sessions — ${line}`),
       });
@@ -295,6 +299,11 @@ export function hostSessionOptions(
       saveFolder: (id, cwd, news) => {
         writer.flush();
         store.update(id, (record) => withFolder(record, cwd, news));
+      },
+      toAccount: accountMover(paths.settingsFile),
+      saveAccount: (id, account) => {
+        writer.flush();
+        store.update(id, (record) => withAccount(record, account));
       },
       saveMcp: (id, names) => {
         writer.flush();

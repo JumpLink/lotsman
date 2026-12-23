@@ -34,6 +34,23 @@ const failed = line('system', 'x', { failure: { kind: 'usage-limit', reason: REA
 
 export default async () => {
   await describe('turn failure', async () => {
+    await it('reads the answer Claude’s adapter gives when the plan refused the turn', async () => {
+      const now = Date.parse('2026-10-01T12:00:00.000Z');
+      const data = { errorKind: 'rate_limit', resetsAt: '2026-10-01T14:00:00.000Z', poolId: 'plan' };
+      const refused = new RpcError({ code: -32003, message: 'Quota exceeded', data });
+      expect(rateLimitOf(refused, now)).toStrictEqual({ retryAfterSeconds: 7200, usage: true });
+      const over = new RpcError({
+        code: -32003,
+        message: 'Quota exceeded',
+        data: { errorKind: 'rate_limit' },
+      });
+      expect(rateLimitOf(over, now)).toStrictEqual({ retryAfterSeconds: null, usage: true });
+      const burst = new RpcError({ code: -32603, message: 'busy', data: { errorKind: 'rate_limit' } });
+      expect(rateLimitOf(burst, now)).toStrictEqual({ retryAfterSeconds: null, usage: false });
+      const other = new RpcError({ code: -32603, message: 'busy', data: { errorKind: 'server_error' } });
+      expect(rateLimitOf(other, now)).toBe(null);
+    });
+
     await it('reads retryAfterMs and tells a used-up limit from a short rate limit', async () => {
       expect(rateLimitOf(new RpcError(goLimit))).toStrictEqual({ retryAfterSeconds: 1_291_403, usage: true });
       const short = new RpcError({

@@ -902,7 +902,8 @@ function isEntryNotice(value: unknown): boolean {
     isOptionalString(value.severity) &&
     isOptionalString(value.model) &&
     isOptionalString(value.effort) &&
-    isOptionalString(value.before)
+    isOptionalString(value.before) &&
+    isOptionalString(value.account)
   );
 }
 

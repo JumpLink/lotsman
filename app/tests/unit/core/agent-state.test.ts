@@ -117,6 +117,26 @@ export default async () => {
         expect(result.text.includes(word)).toBe(false);
     });
 
+    await it('leaves behind what Claude Code itself wrote about a refusal, and closes the gap', async () => {
+      const row = (type: string, uuid: string, parentUuid: string | null, more: object = {}) => ({
+        type,
+        uuid,
+        parentUuid,
+        sessionId: 'synthetic-1',
+        message: { role: type, content: uuid },
+        ...more,
+      });
+      const refused = row('assistant', 'limit', 'u1', { isApiErrorMessage: true });
+      const read = exportAgentState(
+        'claude',
+        lines(row('user', 'u1', null), refused, row('user', 'u2', 'limit')),
+      );
+      expect(read.ok && parse(read.text).map((one) => [one['uuid'], one['parentUuid']])).toStrictEqual([
+        ['u1', null],
+        ['u2', 'u1'],
+      ]);
+    });
+
     await it('keeps of a Claude Code line only the keys of the conversation', async () => {
       const result = exportAgentState('claude', CLAUDE);
       if (!result.ok) throw new Error(result.reason);
@@ -253,6 +273,47 @@ export default async () => {
       expect(read(later, mark)).toStrictEqual(['u1', 'a1', 'u2', 'a2', 'sub', 'at a2']);
       // Without a rewind the file goes as before.
       expect(read(file, null).length).toBe(7);
+    });
+
+    await it('keeps the line of parents whole over what stays behind, and mends one with gaps', async () => {
+      const row = (type: string, uuid: string, parentUuid: string | null) => ({
+        type,
+        uuid,
+        parentUuid,
+        sessionId: 'synthetic-1',
+        message: { role: type, content: `says ${uuid}` },
+      });
+      const turns = [
+        row('user', 'u1', null),
+        row('attachment', 'x1', 'u1'),
+        row('assistant', 'a1', 'x1'),
+        row('attachment', 'x2', 'a1'),
+        { type: 'last-prompt', leafUuid: 'x2', sessionId: 'synthetic-1' },
+        row('user', 'u2', 'x2'),
+        row('attachment', 'x3', 'u2'),
+        row('assistant', 'a2', 'x3'),
+      ];
+      const links = (read: ReturnType<typeof exportAgentState>) =>
+        read.ok ? parse(read.text).map((one) => one['parentUuid'] ?? one['leafUuid'] ?? null) : read.reason;
+      const once = exportAgentState('claude', lines(...turns));
+      expect(links(once)).toStrictEqual([null, 'u1', 'a1', 'a1', 'u2']);
+      // As an earlier Lotsman moved it: the rows between are gone, and nothing says what they hung on.
+      const gaps = turns.filter(({ type }) => type !== 'attachment');
+      const more = [row('user', 'u3', 'a2'), row('assistant', 'a3', 'u3')];
+      const mark = { resumeSessionAt: 'a2', droppedPromptUuid: 'u3' };
+      expect(links(exportAgentState('claude', lines(...gaps, ...more), mark))).toStrictEqual([
+        null,
+        'u1',
+        'a1',
+        'u2',
+        'a2',
+      ]);
+      // Back to before a turn that itself has a gap: its answer goes with it.
+      const early = exportAgentState('claude', lines(...gaps), {
+        resumeSessionAt: 'a1',
+        droppedPromptUuid: 'u2',
+      });
+      expect(links(early)).toStrictEqual([null, 'u1', 'a1']);
     });
 
     await it('leaves every earlier rewind behind too, also one to the same place', async () => {

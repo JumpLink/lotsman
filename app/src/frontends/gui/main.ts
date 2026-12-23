@@ -43,6 +43,7 @@ import {
   withUserTitle,
   withMcp,
   withReported,
+  withAccount,
   withFolder,
   withWanted,
   type AgentSource,
@@ -112,6 +113,7 @@ import {
   type SessionShelf,
 } from '@lotsman/core';
 import { connectSessionHost, holdHostLock, hostSessionOptions, resumeFor } from '../../core/session-host.ts';
+import { accountChoicesFor, accountMover } from '../../core/account-state.ts';
 import { nameSession } from '../../core/session-naming.ts';
 import {
   ownServersOf,
@@ -1092,6 +1094,7 @@ const status = await runAdwaitaApp({
           }
         : {}),
       ...(!hooks.agent && needsPicker(startupChoices) ? { newChatAgents: startupChoices } : {}),
+      accountsFor: (ref, model) => accountChoicesFor(paths.settingsFile, listenPaths().stateDir, ref, model),
       ...(startupAdapters.length > 0 ? { adapterOffers: startupAdapters } : {}),
       ...(hooks.agent
         ? {}
@@ -1245,6 +1248,11 @@ const status = await runAdwaitaApp({
       saveFolder: (id, cwd, news) => {
         turnWriter.flush();
         sessionStore.update(id, (record) => withFolder(record, cwd, news));
+      },
+      toAccount: accountMover(paths.settingsFile),
+      saveAccount: (id, account) => {
+        turnWriter.flush();
+        sessionStore.update(id, (record) => withAccount(record, account));
       },
       saveMcp: (id, names) => {
         turnWriter.flush();

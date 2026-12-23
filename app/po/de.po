@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 23:21+0100\n"
+"POT-Creation-Date: 2026-12-23 23:56+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -15,6 +15,51 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: app/src/core/account-state.ts:210
+msgid "{n} more"
+msgid_plural "{n} more"
+msgstr[0] "{n} weiterer"
+msgstr[1] "{n} weitere"
+
+#: app/src/core/account-state.ts:212
+msgid "{n} More Chat Stopped at This Limit"
+msgid_plural "{n} More Chats Stopped at This Limit"
+msgstr[0] "{n} weiterer Chat steht an diesem Limit"
+msgstr[1] "{n} weitere Chats stehen an diesem Limit"
+
+#: app/src/core/account-state.ts:217
+msgid ""
+"Move them to the same account and go on? What they hold is copied and sent "
+"under that account, too."
+msgstr ""
+"Zum selben Konto umziehen und weitermachen? Auch ihr Inhalt wird kopiert und "
+"unter diesem Konto gesendet."
+
+#: app/src/core/account-state.ts:221
+msgid "Move and Go On"
+msgstr "Umziehen und weiter"
+
+#: app/src/core/account-state.ts:222
+#: app/src/frontends/gui/continue-strip.ts:102
+msgid "Not Now"
+msgstr "Jetzt nicht"
+
+#: app/src/core/account-state.ts:233
+msgid "This agent has one account."
+msgstr "Dieser Agent hat ein Konto."
+
+#: app/src/core/account-state.ts:243
+msgid ""
+"That account had a copy of this chat that had gone on by itself. It is kept "
+"as {path}."
+msgstr ""
+"Dieses Konto hatte eine Kopie des Chats, die für sich weitergegangen war. "
+"Sie bleibt erhalten als {path}."
+
+#: app/src/core/account-state.ts:249
+msgid "The chat could not be taken to {account}: {reason}"
+msgstr "Der Chat konnte nicht zu {account} umziehen: {reason}"
 
 #: app/src/core/agent-accounts.ts:68
 msgid "The account “{account}” is not in the settings."
@@ -532,8 +577,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr "Sa"
 
-#: app/src/core/session-host.ts:257 app/src/frontends/gui/window.ts:3441
-#: app/src/frontends/gui/window.ts:4307
+#: app/src/core/session-host.ts:261 app/src/frontends/gui/window.ts:3543
+#: app/src/frontends/gui/window.ts:4409
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
 
@@ -1328,7 +1373,7 @@ msgstr "listen startet noch"
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:294 app/src/frontends/gui/main.ts:543
+#: app/src/frontends/cli/listen.ts:294 app/src/frontends/gui/main.ts:545
 msgid "This device is still starting. Try again in a moment."
 msgstr "Dieses Gerät startet noch. Versuche es gleich noch einmal."
 
@@ -1900,7 +1945,7 @@ msgstr "die Aufgaben als JSON ausgeben"
 #: app/src/frontends/gui/answer-window.ts:47
 #: app/src/frontends/gui/delete-dialog.ts:79
 #: app/src/frontends/gui/devices-page.ts:185
-#: app/src/frontends/gui/reset-dialog.ts:42
+#: app/src/frontends/gui/reset-dialog.ts:43
 #: app/src/frontends/gui/take-over-dialogs.ts:203
 msgid "Close"
 msgstr "Schließen"
@@ -1946,15 +1991,11 @@ msgid "Deny"
 msgstr "Ablehnen"
 
 #: app/src/frontends/gui/continue-strip.ts:102
-msgid "Not Now"
-msgstr "Jetzt nicht"
-
-#: app/src/frontends/gui/continue-strip.ts:102
 msgid "Continue All"
 msgstr "Alle fortsetzen"
 
 #: app/src/frontends/gui/continue-strip.ts:106
-#: app/src/frontends/gui/window.ts:3416
+#: app/src/frontends/gui/window.ts:3518
 msgid "OK"
 msgstr "OK"
 
@@ -1976,7 +2017,7 @@ msgstr "Ausblenden"
 
 #: app/src/frontends/gui/continue-strip.ts:125
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:763
+#: app/src/frontends/gui/window.ts:777
 msgid "Open"
 msgstr "Öffnen"
 
@@ -2258,17 +2299,17 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:410
+#: app/src/frontends/gui/main.ts:412
 msgid "Can be switched only with Lotsman’s Pi extension"
 msgstr "Nur mit Lotsmans Pi-Erweiterung schaltbar"
 
-#: app/src/frontends/gui/main.ts:542
+#: app/src/frontends/gui/main.ts:544
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 "Die Sitzungen dieses Geräts laufen in lotsman listen; übernimm sie dort."
 
-#: app/src/frontends/gui/main.ts:858
+#: app/src/frontends/gui/main.ts:860
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2357,7 +2398,7 @@ msgstr "Standardmäßig nur Lotsman"
 msgid "Only Lotsman on"
 msgstr "Nur Lotsman an"
 
-#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:2545
+#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:2565
 msgid "Undo"
 msgstr "Rückgängig"
 
@@ -3208,8 +3249,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:890
 #: app/src/frontends/gui/session-list.ts:211
-#: app/src/frontends/gui/window.blp:345 app/src/frontends/gui/window.ts:2218
-#: app/src/frontends/gui/window.ts:2979
+#: app/src/frontends/gui/window.blp:345 app/src/frontends/gui/window.ts:2238
+#: app/src/frontends/gui/window.ts:2999
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -3447,7 +3488,7 @@ msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
 #: app/src/frontends/gui/remote-sessions.ts:500
-#: app/src/frontends/gui/window.ts:1536
+#: app/src/frontends/gui/window.ts:1555
 msgid "Start"
 msgstr "Starten"
 
@@ -3489,7 +3530,7 @@ msgstr "Leer lassen, um wieder „{title}“ zu verwenden."
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: app/src/frontends/gui/reset-dialog.ts:41
+#: app/src/frontends/gui/reset-dialog.ts:42
 msgid "The agent was not restarted"
 msgstr "Der Agent wurde nicht neu gestartet"
 
@@ -3563,7 +3604,7 @@ msgstr "Archivieren"
 
 #: app/src/frontends/gui/session-list.ts:163
 #: app/src/frontends/gui/window.blp:189 app/src/frontends/gui/window.blp:440
-#: app/src/frontends/gui/window.ts:2639
+#: app/src/frontends/gui/window.ts:2659
 msgid "Unarchive"
 msgstr "Zurückholen"
 
@@ -3978,57 +4019,63 @@ msgstr "Aufräumen …"
 msgid "Only this device"
 msgstr "Nur dieses Gerät"
 
-#: app/src/frontends/gui/window.ts:762
+#: app/src/frontends/gui/window.ts:776
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:1000 app/src/frontends/gui/window.ts:1006
+#: app/src/frontends/gui/window.ts:1014 app/src/frontends/gui/window.ts:1020
 msgid "Details"
 msgstr "Details"
 
-#: app/src/frontends/gui/window.ts:1000
+#: app/src/frontends/gui/window.ts:1014
 msgid "Got it"
 msgstr "Verstanden"
 
-#: app/src/frontends/gui/window.ts:1172
+#: app/src/frontends/gui/window.ts:1186
 msgid "Install the {agent} adapter…"
 msgstr "Adapter für {agent} installieren…"
 
-#: app/src/frontends/gui/window.ts:2413
+#: app/src/frontends/gui/window.ts:2433
 msgid "Session ID copied"
 msgstr "Sitzungs-ID kopiert"
 
-#: app/src/frontends/gui/window.ts:2435
+#: app/src/frontends/gui/window.ts:2455
 msgid "Back to {parent}"
 msgstr "Zurück zu {parent}"
 
-#: app/src/frontends/gui/window.ts:2465
+#: app/src/frontends/gui/window.ts:2485
 msgid "The chat it belongs to is just being closed. Try again in a moment."
 msgstr ""
 "Der Chat, zu dem er gehört, wird gerade geschlossen. Versuche es gleich noch "
 "einmal."
 
-#: app/src/frontends/gui/window.ts:2478
+#: app/src/frontends/gui/window.ts:2498
 msgid "Tell the subagent “{name}”:"
 msgstr "Sag dem Subagenten „{name}“:"
 
-#: app/src/frontends/gui/window.ts:3215
+#: app/src/frontends/gui/window.ts:3303
+msgid "{n} chat stayed where it was"
+msgid_plural "{n} chats stayed where they were"
+msgstr[0] "{n} Chat blieb, wo er war"
+msgstr[1] "{n} Chats blieben, wo sie waren"
+
+#: app/src/frontends/gui/window.ts:3317
 msgid "Subagent of {parent}"
 msgstr "Subagent von {parent}"
 
-#: app/src/frontends/gui/window.ts:3299
+#: app/src/frontends/gui/window.ts:3401
 msgid "The session moved"
 msgstr "Die Sitzung ist umgezogen"
 
-#: app/src/frontends/gui/window.ts:3306 app/src/frontends/gui/window.ts:3378
+#: app/src/frontends/gui/window.ts:3408 app/src/frontends/gui/window.ts:3480
 msgid "This session cannot move now"
 msgstr "Diese Sitzung kann jetzt nicht umziehen"
 
-#: app/src/frontends/gui/window.ts:3309 app/src/frontends/gui/window.ts:3392
+#: app/src/frontends/gui/window.ts:3411 app/src/frontends/gui/window.ts:3494
 msgid "Did the session move?"
 msgstr "Ist die Sitzung umgezogen?"
 
-#: app/src/frontends/gui/window.ts:3312
+#: app/src/frontends/gui/window.ts:3414
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
@@ -4036,11 +4083,11 @@ msgstr ""
 "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht "
 "dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
 
-#: app/src/frontends/gui/window.ts:3321 app/src/frontends/gui/window.ts:3362
+#: app/src/frontends/gui/window.ts:3423 app/src/frontends/gui/window.ts:3464
 msgid "The session did not move"
 msgstr "Die Sitzung ist nicht umgezogen"
 
-#: app/src/frontends/gui/window.ts:3393
+#: app/src/frontends/gui/window.ts:3495
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 "Dieses Fenster hat den Umzug aus den Augen verloren. Sieh auf {device} nach. "

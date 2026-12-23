@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 23:21+0100\n"
+"POT-Creation-Date: 2026-12-23 23:56+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -124,71 +124,96 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:588
+#: packages/core/src/agent-session.ts:593
 msgid ""
 "Lotsman may start this session by itself, so it asks you every time. That "
 "cannot be changed here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:591
+#: packages/core/src/agent-session.ts:596
 msgid ""
 "This session must ask before the agent does anything, and the agent could "
 "not be set to ask. Nothing was sent."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1905 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:1929 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1922
+#: packages/core/src/agent-session.ts:1931
+msgid "The chat is on its way to another account."
+msgstr ""
+
+#: packages/core/src/agent-session.ts:1948
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1927
+#: packages/core/src/agent-session.ts:1953
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1942
+#: packages/core/src/agent-session.ts:1968
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2009
+#: packages/core/src/agent-session.ts:2035
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2010
+#: packages/core/src/agent-session.ts:2036
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2015
+#: packages/core/src/agent-session.ts:2041
 msgid "Still running: {names}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2716
+#: packages/core/src/agent-session.ts:2742
 msgid "Its folder cannot be changed now."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2722
+#: packages/core/src/agent-session.ts:2748
 msgid "The folder cannot be created here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2727
+#: packages/core/src/agent-session.ts:2753
 msgid "The folder could not be created: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2733
+#: packages/core/src/agent-session.ts:2759
 msgid "This agent cannot go on with a chat in another folder."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2751
+#: packages/core/src/agent-session.ts:2777
 msgid "The chat could not be opened in {folder}: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3625
+#: packages/core/src/agent-session.ts:2806
+msgid "This chat cannot go on with another account."
+msgstr ""
+
+#: packages/core/src/agent-session.ts:2816
+msgid ""
+"The agent is still working or waits for your answer. Change the account when "
+"it has finished."
+msgstr ""
+
+#: packages/core/src/agent-session.ts:2850
+#: packages/core/src/agent-session.ts:2854
+msgid "Another chat was opened meanwhile."
+msgstr ""
+
+#: packages/core/src/agent-session.ts:2863
+msgid ""
+"The chat could not be opened with {account}, so it stays where it was: "
+"{reason}"
+msgstr ""
+
+#: packages/core/src/agent-session.ts:3737
 #: packages/core/src/host/child-chat.ts:217
 msgid "The message did not go through: {reason}"
 msgstr ""
@@ -538,6 +563,42 @@ msgstr ""
 msgid "Stopped"
 msgstr ""
 
+#: packages/core/src/change-account.ts:97
+msgid "Has allowance left"
+msgstr ""
+
+#: packages/core/src/change-account.ts:98
+msgid "Allowance not known"
+msgstr ""
+
+#: packages/core/src/change-account.ts:99
+msgid "Allowance used up"
+msgstr ""
+
+#: packages/core/src/change-account.ts:101
+msgid "Allowance used up until {date}, {time}"
+msgstr ""
+
+#: packages/core/src/change-account.ts:110
+msgid ""
+"The whole conversation is copied to that account’s folder on this device, "
+"and what the agent sends goes to the provider under that account."
+msgstr ""
+
+#: packages/core/src/change-account.ts:114
+msgid "Go On with {account}"
+msgstr ""
+
+#: packages/core/src/change-account.ts:124
+msgid "This chat goes on with {account}."
+msgstr ""
+
+#: packages/core/src/change-account.ts:139
+msgid ""
+"You were stopped by a usage limit. This chat now runs on another account. "
+"Continue where you left off."
+msgstr ""
+
 #: packages/core/src/compaction.ts:57
 msgid ""
 "Compacting the conversation history… This can take a few minutes; stopping "
@@ -552,38 +613,42 @@ msgstr ""
 msgid "Compacting the conversation history failed: {reason}"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:84 packages/core/src/composer-menu.ts:252
+#: packages/core/src/composer-menu.ts:88 packages/core/src/composer-menu.ts:273
 msgid "Options"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:135
-#: packages/core/src/composer-menu.ts:246 packages/widget/src/config-row.ts:350
-#: packages/widget/src/config-row.ts:398
+#: packages/core/src/composer-menu.ts:139
+#: packages/core/src/composer-menu.ts:267 packages/widget/src/config-row.ts:371
+#: packages/widget/src/config-row.ts:420
 msgid "Permissions"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:143
+#: packages/core/src/composer-menu.ts:147
 msgid "Lotsman tools"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:143
+#: packages/core/src/composer-menu.ts:147
 msgid "Tools: {name}"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:144
+#: packages/core/src/composer-menu.ts:148
 msgid "Lets the agent use them in this chat."
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:157
+#: packages/core/src/composer-menu.ts:165
 msgid "Effort"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:252 packages/widget/src/config-row.ts:453
-#: packages/widget/src/config-row.ts:465
+#: packages/core/src/composer-menu.ts:232 packages/widget/src/config-row.ts:549
+msgid "Account"
+msgstr ""
+
+#: packages/core/src/composer-menu.ts:273 packages/widget/src/config-row.ts:478
+#: packages/widget/src/config-row.ts:490
 msgid "More options"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:254
+#: packages/core/src/composer-menu.ts:275
 msgid "Session settings"
 msgstr ""
 
@@ -984,119 +1049,119 @@ msgid ""
 "chat can go on once there is a folder again."
 msgstr ""
 
-#: packages/core/src/failure.ts:308
+#: packages/core/src/failure.ts:316
 msgid "The provider did not say when the limit ends."
 msgstr ""
 
-#: packages/core/src/failure.ts:315
+#: packages/core/src/failure.ts:323
 msgid "The limit ends in {days} day ({date})."
 msgid_plural "The limit ends in {days} days ({date})."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/failure.ts:323
+#: packages/core/src/failure.ts:331
 msgid "The limit ends in about {duration} (around {time})."
 msgstr ""
 
-#: packages/core/src/failure.ts:523
+#: packages/core/src/failure.ts:531
 msgid "The agent wants you to log in first"
 msgstr ""
 
-#: packages/core/src/failure.ts:525
+#: packages/core/src/failure.ts:533
 msgid ""
 "It cannot answer a prompt until somebody has logged in. Everything else "
 "keeps working; the prompt on screen was not sent."
 msgstr ""
 
-#: packages/core/src/failure.ts:535
+#: packages/core/src/failure.ts:543
 msgid "The model refused the request"
 msgstr ""
 
-#: packages/core/src/failure.ts:543
+#: packages/core/src/failure.ts:551
 msgid ""
 "The provider turned this request down. It may be limited by region or rate, "
 "or it may need a login. Choose another model, or run lotsman auth in a "
 "terminal."
 msgstr ""
 
-#: packages/core/src/failure.ts:552
+#: packages/core/src/failure.ts:560
 msgid "This model is not allowed here"
 msgstr ""
 
-#: packages/core/src/failure.ts:560
+#: packages/core/src/failure.ts:568
 msgid ""
 "The app this chat is part of does not allow its data to be sent to this "
 "model, so the prompt was not sent. Choose another model from the list and "
 "send it again."
 msgstr ""
 
-#: packages/core/src/failure.ts:570
+#: packages/core/src/failure.ts:578
 msgid "The provider account has no credit"
 msgstr ""
 
-#: packages/core/src/failure.ts:574
+#: packages/core/src/failure.ts:582
 msgid ""
 "You are logged in, but the provider refused this request because the account "
 "has no credit. Choose a model that is free, or add credit at the provider."
 msgstr ""
 
-#: packages/core/src/failure.ts:582
+#: packages/core/src/failure.ts:590
 msgid "The provider is limiting requests"
 msgstr ""
 
-#: packages/core/src/failure.ts:584
+#: packages/core/src/failure.ts:592
 msgid ""
 "This is temporary. Wait until the limit ends, or choose another model for "
 "the next message."
 msgstr ""
 
-#: packages/core/src/failure.ts:591
+#: packages/core/src/failure.ts:599
 msgid "This agent cannot reopen this session"
 msgstr ""
 
-#: packages/core/src/failure.ts:593
+#: packages/core/src/failure.ts:601
 msgid ""
 "It advertises neither session/load nor session/resume, so there is no way "
 "for lotsman to attach it to a conversation that already exists. Start a new "
 "chat to continue; the conversation is not shown as an empty transcript."
 msgstr ""
 
-#: packages/core/src/failure.ts:603
+#: packages/core/src/failure.ts:611
 msgid "The agent is not installed"
 msgstr ""
 
-#: packages/core/src/failure.ts:604
+#: packages/core/src/failure.ts:612
 msgid ""
 "Lotsman could not find the agent program on this computer, so nothing was "
 "started."
 msgstr ""
 
-#: packages/core/src/failure.ts:611
+#: packages/core/src/failure.ts:619
 msgid "Node.js is missing or too old"
 msgstr ""
 
-#: packages/core/src/failure.ts:614
+#: packages/core/src/failure.ts:622
 msgid ""
 "This agent runs on Node.js {version} or newer. Install or update Node.js, "
 "then start a new chat."
 msgstr ""
 
-#: packages/core/src/failure.ts:623
+#: packages/core/src/failure.ts:631
 msgid "The agent is built for another processor"
 msgstr ""
 
-#: packages/core/src/failure.ts:625
+#: packages/core/src/failure.ts:633
 msgid ""
 "The program cannot run on this computer, for example an x86-64 build on an "
 "arm64 device. Install the build for this machine (uname -m names it) and try "
 "again."
 msgstr ""
 
-#: packages/core/src/failure.ts:633
+#: packages/core/src/failure.ts:641
 msgid "The API key was refused"
 msgstr ""
 
-#: packages/core/src/failure.ts:635
+#: packages/core/src/failure.ts:643
 msgid ""
 "The provider rejected the API key this agent uses. Check the key in the "
 "environment the agent starts in, or sign in again, then send the prompt "
@@ -1170,7 +1235,7 @@ msgstr ""
 msgid "Waiting… {text}"
 msgstr ""
 
-#: packages/core/src/host/agent-copies.ts:42
+#: packages/core/src/host/agent-copies.ts:44
 msgid "it is not installed here"
 msgstr ""
 
@@ -1219,19 +1284,19 @@ msgid ""
 "nothing was approved."
 msgstr ""
 
-#: packages/core/src/limit-notice.ts:53 packages/core/src/turn-failure.ts:95
+#: packages/core/src/limit-notice.ts:55 packages/core/src/turn-failure.ts:95
 msgid "The model declined this message"
 msgstr ""
 
-#: packages/core/src/limit-notice.ts:54
+#: packages/core/src/limit-notice.ts:56
 msgid "Choose another model and send it again."
 msgstr ""
 
-#: packages/core/src/limit-notice.ts:60 packages/core/src/turn-failure.ts:86
+#: packages/core/src/limit-notice.ts:62 packages/core/src/turn-failure.ts:86
 msgid "Usage limit reached"
 msgstr ""
 
-#: packages/core/src/limit-notice.ts:63
+#: packages/core/src/limit-notice.ts:65
 msgid "Choose another model to go on now."
 msgstr ""
 
@@ -1942,7 +2007,7 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:636
+#: packages/core/src/transcript-items.ts:637
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""
@@ -2174,7 +2239,7 @@ msgstr ""
 
 #: packages/widget/src/adapter-dialog.ts:128
 #: packages/widget/src/adapter-dialog.ts:214
-#: packages/widget/src/chat-reset.ts:181
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2373
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -2239,31 +2304,31 @@ msgstr ""
 msgid "No prompt has been sent in this session yet. The first one starts it."
 msgstr ""
 
-#: packages/widget/src/chat.blp:173 packages/widget/src/chat.blp:251
+#: packages/widget/src/chat.blp:173 packages/widget/src/chat.blp:279
 msgid "Dismiss"
 msgstr ""
 
-#: packages/widget/src/chat.blp:178 packages/widget/src/chat.blp:256
+#: packages/widget/src/chat.blp:178 packages/widget/src/chat.blp:284
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.blp:243 packages/widget/src/failure-dialog.ts:22
+#: packages/widget/src/chat.blp:271 packages/widget/src/failure-dialog.ts:22
 msgid "Choose another model"
 msgstr ""
 
-#: packages/widget/src/chat.blp:286
+#: packages/widget/src/chat.blp:314
 msgid "The folder of this chat is gone"
 msgstr ""
 
-#: packages/widget/src/chat.blp:334
+#: packages/widget/src/chat.blp:362
 msgid "Choose Another Folder…"
 msgstr ""
 
-#: packages/widget/src/chat.blp:438
+#: packages/widget/src/chat.blp:466
 msgid "Write to its chat instead"
 msgstr ""
 
-#: packages/widget/src/chat.blp:439
+#: packages/widget/src/chat.blp:467
 msgid ""
 "Opens the chat this subagent belongs to. Its agent can pass your message on."
 msgstr ""
@@ -2284,48 +2349,60 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1257
+#: packages/widget/src/chat.ts:1287
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1775
+#: packages/widget/src/chat.ts:1811
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1866
+#: packages/widget/src/chat.ts:1902
 msgid "The chat can go on. Write a message."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2052
+#: packages/widget/src/chat.ts:2088
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2113
+#: packages/widget/src/chat.ts:2154
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:2172
+#: packages/widget/src/chat.ts:2214
 msgid "Resetting the chat…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2426 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2216
+msgid "Taking the chat to the other account…"
+msgstr ""
+
+#: packages/widget/src/chat.ts:2333
+msgid "How much it has left is not known."
+msgstr ""
+
+#: packages/widget/src/chat.ts:2372
+msgid "The account was not changed"
+msgstr ""
+
+#: packages/widget/src/chat.ts:2552 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2793
+#: packages/widget/src/chat.ts:2922
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3077
+#: packages/widget/src/chat.ts:3206
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3188
+#: packages/widget/src/chat.ts:3317
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -2460,15 +2537,15 @@ msgstr ""
 msgid "Sends in {seconds} s"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:75
+#: packages/widget/src/config-row.ts:79
 msgid "Chat options"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:425
+#: packages/widget/src/config-row.ts:447
 msgid "Agent mode"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:524
+#: packages/widget/src/config-row.ts:580
 msgid "Search"
 msgstr ""
 

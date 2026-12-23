@@ -98,7 +98,10 @@ folder, and Lotsman starts the agent there when a chat is on that account
 
 New chat then offers *Claude Code* and *Claude Code · Work*. On the command line it is
 `lotsman start --agent claude --account work`, and `lotsman auth --agent claude --account work` signs in again.
-The chat stays on its account. When the account or its folder is gone, the chat says so and starts nothing.
+The chat stays on its account until you move it: under the chat options, *Account*, or with one press in the
+banner of a used-up limit. The conversation is copied to the folder of the other account, and what the agent sends
+goes to the provider under that account. Whether it may is for you to know. The old file stays where it was.
+When the account or its folder is gone, the chat says so and starts nothing.
 Skills and settings are not shared between the folders.
 
 ## Open: billing

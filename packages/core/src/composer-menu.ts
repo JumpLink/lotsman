@@ -14,6 +14,7 @@ import { _, fmt } from './i18n.ts';
 import { isAgentDefault, MODEL_CATEGORY, shownName } from './config.ts';
 import type { ConfigRowControl, ConfigRowSwitch, ConfigRowView } from './config-row.ts';
 import type { McpToggle, McpTogglesView } from './mcp-toggles.ts';
+import type { AccountChoice } from './change-account.ts';
 import { permissionModeName, type PermissionMode } from './permission-mode.ts';
 
 /** The agent's category for an effort / thinking-level option. */
@@ -51,6 +52,8 @@ export interface ComposerMenu {
   /** The agent's effort option, shown as its own row under the model list. */
   readonly effort: ConfigRowControl | null;
   readonly more: ComposerMore;
+  /** The accounts the session can be on (ADR 0056), its own included; empty when there is one. */
+  readonly accounts: readonly AccountChoice[];
   /** The agent's own `mode` option: shown in the mode sheet under lotsman's permission mode, never as a second mode button. */
   readonly agentMode: ConfigRowControl | null;
   /** Whether "more options" has anything on it. */
@@ -72,6 +75,7 @@ export const NO_COMPOSER_MENU: ComposerMenu = {
   model: null,
   effort: null,
   more: { selects: [], switches: [], tools: [] },
+  accounts: [],
   agentMode: null,
   hasMore: false,
   label: '',
@@ -148,8 +152,12 @@ function toolRow(toggle: McpToggle, selectable: boolean, waiting: boolean): Comp
   };
 }
 
-export function composerMenu(view: ConfigRowView, mcp: McpTogglesView): ComposerMenu {
-  if (!view.visible && !mcp.visible) return NO_COMPOSER_MENU;
+export function composerMenu(
+  view: ConfigRowView,
+  mcp: McpTogglesView,
+  accounts: readonly AccountChoice[] = [],
+): ComposerMenu {
+  if (!view.visible && !mcp.visible && accounts.length === 0) return NO_COMPOSER_MENU;
   const model = view.controls.find((control) => control.category === MODEL_CATEGORY) ?? null;
   // The effort is only a row under a model button; with no model it is one option among the others.
   const found =
@@ -171,6 +179,7 @@ export function composerMenu(view: ConfigRowView, mcp: McpTogglesView): Composer
       model: null,
       effort: null,
       more,
+      accounts,
       agentMode,
       hasMore,
       label,
@@ -191,6 +200,7 @@ export function composerMenu(view: ConfigRowView, mcp: McpTogglesView): Composer
     model,
     effort,
     more,
+    accounts,
     agentMode,
     hasMore,
     label,
@@ -204,13 +214,22 @@ export function composerMenu(view: ConfigRowView, mcp: McpTogglesView): Composer
 }
 
 /** A page of the composer's menu: what the settings sheet's rows open, and what a hook can ask for. */
-export type ComposerPage = 'model' | 'effort' | 'mode' | 'more';
+export const COMPOSER_PAGES = ['model', 'effort', 'account', 'mode', 'more'] as const;
+export type ComposerPage = (typeof COMPOSER_PAGES)[number];
 
 /** One row of the settings sheet's first page: a name, the current value, and the page it opens. */
 export interface ComposerSettingsRow {
   readonly page: ComposerPage;
   readonly title: string;
   readonly value: string | null;
+}
+
+/** The row that opens the accounts, and the one the session is on; `null` with nothing to choose. */
+export function accountRow(
+  menu: ComposerMenu,
+): { readonly title: string; readonly value: string | null } | null {
+  if (menu.accounts.length === 0) return null;
+  return { title: _('Account'), value: menu.accounts.find(({ current }) => current)?.label ?? null };
 }
 
 /**
@@ -239,6 +258,8 @@ export function composerSettings(menu: ComposerMenu, mode: PermissionMode | null
   if (menu.effort !== null) {
     rows.push({ page: 'effort', title: menu.effort.name, value: valueText(menu.effort) });
   }
+  const account = accountRow(menu);
+  if (account !== null) rows.push({ page: 'account', ...account });
   if (mode !== null) {
     const button = modeButton(mode, menu.agentMode);
     rows.push({

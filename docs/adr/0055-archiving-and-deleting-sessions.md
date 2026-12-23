@@ -75,7 +75,7 @@ sessions out unless it is asked for them.
 | its id in the last run of a task and in the memory reports | `runs.json`, `memory-*.json` |
 | its lines in the debug log of the agents' traffic | `acp-trace*.jsonl` |
 | pictures a device sent ahead for it | `devices/inbox/` |
-| the agent's transcript, where the agent can delete | the agent's own store |
+| the agent's transcript, where the agent can delete, on every account in the settings that has one, and a copy that was set aside ([0056](0056-several-accounts-for-one-agent.md)) | the agent's own store |
 
 | Stays | Why |
 |---|---|
@@ -83,6 +83,7 @@ sessions out unless it is asked for them.
 | its id in `listen.log` | a log line without text |
 | what other sessions said about it | their transcripts are theirs |
 | a copy on a device that is not reachable now | the question names the devices |
+| a copy on an account that is no longer in the settings | nothing says where its folder is |
 | what the provider stored | not ours to reach |
 
 A late write cannot bring it back: the store creates no record for an id it does not know, and the turn writer

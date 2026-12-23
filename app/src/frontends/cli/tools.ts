@@ -45,6 +45,7 @@ export const TOOL_SESSION_ASK = 'lotsman_session_ask';
 export const TOOL_SESSIONS_LIST = 'lotsman_sessions_list';
 export const TOOL_SESSION_STOP = 'lotsman_session_stop';
 export const TOOL_SESSION_RESET = 'lotsman_session_reset';
+export const TOOL_SESSION_ACCOUNT = 'lotsman_session_account';
 export const TOOL_ASK_PERSON = 'lotsman_ask_person';
 
 export { MAIN_TOKEN_ENV, SESSION_TOKEN_ENV, TOOLS_SCOPE_ENV } from '../../core/control-inbox.ts';
@@ -624,6 +625,29 @@ export function sessionTools(
         additionalProperties: false,
       },
       run: (args) => ask('session_stop', args),
+    },
+    {
+      name: TOOL_SESSION_ACCOUNT,
+      description:
+        'Move a session below you to another account of its own agent, with its whole conversation, for ' +
+        'example when lotsman_quota says that the allowance of its account is used up. The rules of a start on ' +
+        'that account apply. Its turn must have ended. Nothing is sent to it: tell it to go on with ' +
+        'lotsman_session_send.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          id,
+          account: {
+            type: 'string',
+            description:
+              'The account, as lotsman_sessions_list names it, or "default" for the agent’s own login.',
+          },
+        },
+        required: ['id', 'account'],
+        additionalProperties: false,
+      },
+      // The agent is started there and loads the whole conversation.
+      run: (args) => ask('session_account', args, START_WAIT),
     },
     {
       name: TOOL_SESSION_RESET,

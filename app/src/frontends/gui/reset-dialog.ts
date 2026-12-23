@@ -21,11 +21,12 @@ export function showResetDialog(
   words: ResetConfirmation,
   onReset: () => void,
   onKeep: () => void = () => undefined,
+  appearance: Adw.ResponseAppearance = Adw.ResponseAppearance.DESTRUCTIVE,
 ): Adw.AlertDialog {
   const dialog = new Adw.AlertDialog({ heading: words.heading, body: words.body });
   dialog.add_response(CANCEL, words.cancel);
   dialog.add_response(RESET, words.confirm);
-  dialog.set_response_appearance(RESET, Adw.ResponseAppearance.DESTRUCTIVE);
+  dialog.set_response_appearance(RESET, appearance);
   dialog.set_default_response(CANCEL);
   dialog.set_close_response(CANCEL);
   dialog.connect('response', (_dialog: Adw.AlertDialog, response: string) => {

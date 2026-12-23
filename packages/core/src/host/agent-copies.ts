@@ -21,23 +21,22 @@ const AGENT_WAIT_MS = 30_000;
 export interface AgentCopiesPorts {
   /** The agent on the account that holds the session (ADR 0056): another login does not know it. */
   readonly resolve: (agent: AgentRef) => RecordedResolution;
+  /** Further accounts of its agent that have a file of the session: the ones it was on before it moved. */
+  readonly alsoOn?: (record: SessionHead) => readonly AgentRef[];
   readonly open?: ThrowawayAgent['open'];
   readonly timeoutMs?: number;
 }
 
 const describe = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-const keyOf = (record: SessionHead): string =>
-  JSON.stringify([record.agent, record.agentSource ?? 'host', record.agentAccount ?? null]);
+const keyOf = ({ id, source, account }: AgentRef): string =>
+  JSON.stringify([id, source ?? 'host', account ?? null]);
 
 export function agentCopies(ports: AgentCopiesPorts): AgentCopies {
   /** What each agent said. Kept for this process: an answer costs an agent start. */
   const known = new Map<string, Promise<boolean | null>>();
 
-  const withAgent = <T>(
-    record: SessionHead,
-    work: Parameters<typeof withThrowawayAgent<T>>[1],
-  ): Promise<T> => {
-    const found = ports.resolve(agentRefOf(record));
+  const withAgent = <T>(agent: AgentRef, work: Parameters<typeof withThrowawayAgent<T>>[1]): Promise<T> => {
+    const found = ports.resolve(agent);
     // Not `found.problem`: how to install it is no answer to why a copy stayed.
     if ('problem' in found) throw new Error(_('it is not installed here'));
     return withThrowawayAgent(
@@ -52,32 +51,38 @@ export function agentCopies(ports: AgentCopiesPorts): AgentCopies {
     );
   };
 
-  const ask = async (record: SessionHead): Promise<boolean | null> => {
+  const ask = async (agent: AgentRef): Promise<boolean | null> => {
     try {
-      return await withAgent(record, async (client) => client.supportsDeleteSession);
+      return await withAgent(agent, async (client) => client.supportsDeleteSession);
     } catch {
-      known.delete(keyOf(record));
+      known.delete(keyOf(agent));
       return null;
     }
   };
 
   return {
     deletes: (record) => {
-      const key = keyOf(record);
-      const asked = known.get(key) ?? ask(record);
+      const agent = agentRefOf(record);
+      const key = keyOf(agent);
+      const asked = known.get(key) ?? ask(agent);
       known.set(key, asked);
       return asked;
     },
     remove: async (records) => {
       const kept = new Map<string, string>();
-      const groups = new Map<string, SessionHead[]>();
-      for (const record of records) groups.set(keyOf(record), [...(groups.get(keyOf(record)) ?? []), record]);
+      const groups = new Map<string, { readonly agent: AgentRef; readonly ids: string[] }>();
+      for (const record of records)
+        for (const agent of [agentRefOf(record), ...(ports.alsoOn?.(record) ?? [])]) {
+          const group = groups.get(keyOf(agent)) ?? { agent, ids: [] };
+          group.ids.push(record.id);
+          groups.set(keyOf(agent), group);
+        }
       await Promise.all(
-        [...groups.values()].map(async (group) => {
-          const waiting = new Set(group.map(({ id }) => id));
+        [...groups.values()].map(async ({ agent, ids }) => {
+          const waiting = new Set(ids);
           try {
-            await withAgent(group[0]!, async (client) => {
-              for (const { id } of group) {
+            await withAgent(agent, async (client) => {
+              for (const id of ids) {
                 try {
                   await client.deleteSession({ sessionId: id });
                 } catch (error) {

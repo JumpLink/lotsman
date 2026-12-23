@@ -1,3 +1,4 @@
+app/src/core/account-state.ts
 app/src/core/acp-trace.ts
 app/src/core/action-log.ts
 app/src/core/agent-accounts.ts

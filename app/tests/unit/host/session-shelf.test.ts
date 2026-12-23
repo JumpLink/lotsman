@@ -370,6 +370,24 @@ export default async () => {
       expect(agents.map((agent) => agent.deletedSessions.join()).sort()).toStrictEqual(['a', 'b']);
     });
 
+    await it('go at every account that has a file of the session', async () => {
+      const agents: FixtureAgent[] = [];
+      const asked: string[] = [];
+      const ports = portsOf(agents, true);
+      const copies = agentCopies({
+        ...ports,
+        resolve: (agent) => {
+          asked.push(agent.account ?? 'own');
+          return ports.resolve(agent);
+        },
+        alsoOn: ({ id, agent }) => (id === 'b' ? [{ id: agent, source: 'host' }] : []),
+      });
+      const moved = { ...record('b'), agentAccount: 'work' };
+      expect((await copies.remove([record('a'), moved])).size).toBe(0);
+      expect(asked.sort()).toStrictEqual(['own', 'work']);
+      expect(agents.map((agent) => agent.deletedSessions.join()).sort()).toStrictEqual(['a,b', 'b']);
+    });
+
     await it('stay where the agent cannot delete or is not here, with the reason', async () => {
       const copies = agentCopies(portsOf([], false));
       expect(await copies.deletes(record('a'))).toBe(false);

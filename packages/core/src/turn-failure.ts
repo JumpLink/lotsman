@@ -235,9 +235,12 @@ export function saysSomething(update: { readonly sessionUpdate: string }): boole
  */
 export function noticeOnRecord(turns: readonly TranscriptEntry[], nowMs: number): LimitNotice | null {
   if (!endsInFailure(turns)) return null;
-  const entry = [...turns].reverse().find((line) => line.failure !== undefined);
+  const at = turns.map((line) => line.failure !== undefined).lastIndexOf(true);
+  const entry = turns[at];
   const failure = entry?.failure;
   if (!entry || !failure) return null;
+  // The session went to another account since: whatever that one refused is over.
+  if (turns.slice(at).some((line) => line.notice?.account !== undefined)) return null;
   if (failure.kind === 'refusal') return limitNotice('refusal', '', entry.at, null);
   const usage = failure.kind === 'usage-limit';
   const kind = usage || failure.kind === 'rate-limit' ? 'rate-limit' : 'model';
