@@ -257,6 +257,50 @@ export default async () => {
       expect(shown(session, 'mode')).toBe('build');
     });
 
+    await it('a mode queued behind a set when the agent dies is not given to the next one', async () => {
+      const notices: string[] = [];
+      const { session, agents } = chat([{ holdConfigAnswer: true }, {}], {
+        events: {
+          onSnapshot: () => undefined,
+          onEntries: () => undefined,
+          onNotice: (line) => void notices.push(line),
+        },
+      });
+      session.bind(A);
+      await session.prompt('one');
+      const effort = session.setConfigOption('effort', 'high');
+      const mode = session.setConfigOption('mode', 'plan');
+      await until(() => asked(agents[0]).includes('effort=high'));
+      agents[0]!.vanish();
+      await Promise.all([effort, mode]);
+      await session.restartAgent();
+      await session.prompt('two');
+      expect(asked(agents[1])).toStrictEqual(['effort=high', 'prompt']);
+      expect(shown(session, 'mode')).toBe('build');
+      expect(notices.some((line) => line.includes('mode=plan'))).toBe(true);
+    });
+
+    await it('nor when the session is loaded again on the same process', async () => {
+      const { session, agents } = chat([{ holdConfigAnswer: true }]);
+      session.bind(A);
+      await session.prompt('one');
+      const effort = session.setConfigOption('effort', 'high');
+      const mode = session.setConfigOption('mode', 'plan');
+      await until(() => asked(agents[0]).includes('effort=high'));
+      session.bind(B);
+      await session.prompt('b');
+      agents[0]!.releaseConfigAnswer();
+      await Promise.all([effort, mode]);
+      session.bind(A);
+      const again = session.prompt('two');
+      await until(() => {
+        agents[0]!.releaseConfigAnswer();
+        return asked(agents[0]).filter((line) => line === 'prompt').length === 3;
+      });
+      await again;
+      expect(asked(agents[0]).includes('mode=plan')).toBe(false);
+    });
+
     await it('a refused pick is undone, and the row says so', async () => {
       const { session, agents, saved } = chat([{}, { refuseConfigOptions: ['effort'] }]);
       session.bind(A);

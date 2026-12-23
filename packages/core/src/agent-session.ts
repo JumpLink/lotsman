@@ -2633,6 +2633,7 @@ export class AgentSession {
     this.#configBySession.clear();
     // Whatever was in the air went with the process; its wishes are due again at the next reattach.
     this.#settling.clear();
+    for (const sessionId of this.#due.keys()) this.#dropOthers(sessionId);
     this.#clearConfigRow();
     this.#emitConfig();
     this.#stopAllTasks();
@@ -3033,6 +3034,7 @@ export class AgentSession {
     this.#agentSession = session.id;
     this.#mcpHeld.set(session.id, mcpServerNames(this.#activeMcp(session.id)));
     this.#emitMcp();
+    this.#dropOthers(session.id);
     // **Once per reattach, before the prompt.** Marked first, so the row never shows the agent's default
     // in between. Nothing else re-applies a wish: a model the agent moves to later stays for as long as this
     // process holds the session, or the two would take turns for ever (ADR 0049).
@@ -3241,6 +3243,19 @@ export class AgentSession {
     let due = this.#due.get(sessionId);
     if (!due) this.#due.set(sessionId, (due = { fields: new Map(), others: new Map() }));
     return due;
+  }
+
+  /**
+   * Picks that are not kept end with the process, and with the load of the session, they were made for. A
+   * `mode` still queued then would otherwise reach the next agent: a permission given to one process and
+   * carried to another (ADR 0049, guardrail 1).
+   */
+  #dropOthers(sessionId: SessionId): void {
+    const others = this.#due.get(sessionId)?.others;
+    if (!others || others.size === 0) return;
+    const names = [...others].map(([id, value]) => `${id}=${String(value)}`).join(', ');
+    others.clear();
+    this.#events.onNotice?.(`not sent, the agent they were picked for is gone: ${names}`);
   }
 
   /** What the person wants is due again: a process that just took the session over knows none of it. */

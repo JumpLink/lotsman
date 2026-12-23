@@ -61,4 +61,5 @@ same: the host stores the pick. `lotsman resume` asks for the stored values befo
   becomes the fresh session's wish.
 - A chat opened with an agent that never answered on this machine still has no row before its first prompt.
 - Other options (an agent's mode, a switch) apply to the running process only, and are its defaults again
-  after the next start.
+  after the next start. One still waiting for its turn when the process ends is dropped and named in the
+  log, never given to the next process.
