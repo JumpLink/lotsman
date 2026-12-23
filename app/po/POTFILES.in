@@ -21,6 +21,9 @@ app/src/core/desktop-channel.ts
 app/src/core/device-choice.ts
 app/src/core/devices-state.ts
 app/src/core/died-at-work.ts
+app/src/core/disk-notice.ts
+app/src/core/disk-script.ts
+app/src/core/disk-watch.ts
 app/src/core/end-agent.ts
 app/src/core/ended-agents.ts
 app/src/core/file-inbox.ts
@@ -81,6 +84,7 @@ app/src/core/update-lock.ts
 app/src/core/update-records.ts
 app/src/core/update-service.ts
 app/src/core/window-node.ts
+app/src/core/worktree-desk.ts
 app/src/frontends/cli/agents.ts
 app/src/frontends/cli/answer.ts
 app/src/frontends/cli/auth.ts
@@ -117,6 +121,7 @@ app/src/frontends/gui/delete-dialog.ts
 app/src/frontends/gui/devices-page.ts
 app/src/frontends/gui/dictation-engine.ts
 app/src/frontends/gui/dictation-hook.ts
+app/src/frontends/gui/disk-page.ts
 app/src/frontends/gui/echo-cancel.ts
 app/src/frontends/gui/hold-actions.ts
 app/src/frontends/gui/hooks.ts

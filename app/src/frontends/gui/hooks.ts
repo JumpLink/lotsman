@@ -308,6 +308,15 @@ export interface LotsmanHooks extends FrameworkHooks {
   /** `LOTSMAN_APP_MEMORY_PAGE` — open *Memory Use* through `win.memory`, as the menu and the banner do. */
   memoryPage?: boolean;
 
+  /**
+   * `LOTSMAN_APP_DISK` — show the banner of a device that is short of disk space (ADR 0057) without being it:
+   * `low` or `full`, with invented numbers and worktrees on the page behind it. Nothing is removed there.
+   */
+  disk?: string;
+
+  /** `LOTSMAN_APP_DISK_PAGE` — open *Disk Use* through `win.disk`, as the menu and the banner do. */
+  diskPage?: boolean;
+
   /** `LOTSMAN_APP_NO_AGENT` — force the nothing-found resolution; beats `LOTSMAN_APP_AGENT`. */
   noAgent?: boolean;
 
@@ -437,6 +446,8 @@ export function readHooks(env: Record<string, string | undefined> = process.env)
     noticeDismiss: hookFlag(env, 'NOTICE_DISMISS'),
     memory: hookValue(env, 'MEMORY'),
     memoryPage: hookFlag(env, 'MEMORY_PAGE'),
+    disk: hookValue(env, 'DISK'),
+    diskPage: hookFlag(env, 'DISK_PAGE'),
     noAgent: hookFlag(env, 'NO_AGENT'),
     noOptionsProbe: hookFlag(env, 'NO_OPTIONS_PROBE'),
     // A list for `SWITCH`'s reason, and read here for the same one. `main.ts` turns it into a

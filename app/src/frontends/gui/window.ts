@@ -137,6 +137,8 @@ import {
   type LiveEntry,
   MEMORY_FINE,
   type MemoryWatchState,
+  diskNotice,
+  type LowDisk,
   liveActivity,
   parseOrigin,
   PERSON_LINE,
@@ -198,6 +200,7 @@ import { memoryNotice, type TitleOf } from '../../core/memory-notice.ts';
 import { moveOthersConfirmation } from '../../core/account-state.ts';
 import { ContinuationQueue } from '../../core/continuation-queue.ts';
 import { roomForSession } from '../../core/memory-watch.ts';
+import { usedLately, type SessionFolder } from '../../core/worktree-desk.ts';
 import type { McpRequest } from '../../core/mcp-inbox.ts';
 import type { RequestHost, RunRequestHost } from './run-requests.ts';
 import { deskHost } from '../../core/desk-host.ts';
@@ -279,6 +282,7 @@ import {
 import { deviceChoices, type DeviceChoice } from '../../core/device-choice.ts';
 import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
+import { showDiskUse, type DiskHost } from './disk-page.ts';
 import { showMemoryUse, type MemoryUseHost } from './memory-page.ts';
 import { showReceivedFiles } from './received-files.ts';
 import { showDeleteDialog, showDeleteLeftovers } from './delete-dialog.ts';
@@ -405,6 +409,8 @@ export interface MainWindowOptions {
   readonly memoryState?: () => MemoryWatchState | Promise<MemoryWatchState>;
   /** What uses the memory (ADR 0053), for *Memory Use*. Absent: no entry, and the banner only closes. */
   readonly memoryUse?: MemoryUseHost;
+  /** The free disk space and what agents left on it (ADR 0057). Absent: no banner and no entry. */
+  readonly disk?: DiskHost;
   /** The agent that looks for the cause (ADR 0053); the window adds the start. */
   readonly memoryAgent?: Omit<MemoryAgentPorts, 'start'>;
   /** What a session gets that must ask before every act, instead of `mcpServers`. */
@@ -780,6 +786,9 @@ export class MainWindow extends Adw.ApplicationWindow {
   });
   readonly #memoryBanner = new Adw.Banner({ revealed: false, useMarkup: false });
   #memoryText: string | null = null;
+  readonly #diskBanner = new Adw.Banner({ revealed: false, useMarkup: false });
+  /** Which disk at which stage the banner speaks of; the amount in its line does not change every minute. */
+  #diskTold: string | null = null;
   /** What Lotsman updated by itself (ADR 0054), until the person has read it. */
   readonly #updates: ProgramUpdates | null;
   readonly #updatesBanner = new Adw.Banner({ revealed: false, useMarkup: false });
@@ -1017,6 +1026,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.activate_action('memory', null);
     });
     content.append(this.#memoryBanner);
+    this.#diskBanner.buttonLabel = _('Details');
+    this.#diskBanner.connect('button-clicked', () => this.activate_action('disk', null));
+    content.append(this.#diskBanner);
     this.#updatesBanner.buttonLabel = _('Details');
     this.#updatesBanner.connect('button-clicked', () => {
       this.#updatesBanner.revealed = false;
@@ -1126,6 +1138,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installOnlyHere();
     this.#installReceivedFiles();
     this.#installMemoryUse();
+    this.#installDiskUse();
     this.#installSearch(app);
     if (options.shelf) this.#installShelf(options.shelf);
     // The voice belongs to the chat on screen: a hold or a listen never reaches a hidden one.
@@ -2170,6 +2183,50 @@ export class MainWindow extends Adw.ApplicationWindow {
       }),
     );
     this.add_action(action);
+  }
+
+  /** `win.disk` (ADR 0057): what takes the disk space, from the banner's button and the main menu. */
+  #installDiskUse(): void {
+    const { disk } = this.#options;
+    if (!disk) return;
+    const action = new Gio.SimpleAction({ name: 'disk' });
+    action.connect('activate', () => {
+      disk.told();
+      this.#showDisk(null);
+      showDiskUse(this, {
+        host: disk,
+        sessions: () => this.#sessionFolders(),
+        titleOf: this.#titleOf,
+        open: (id) => {
+          const record = this.#sessions.select(id);
+          if (record) this.#open(record);
+        },
+      });
+    });
+    this.add_action(action);
+    disk.follow((low) => this.#showDisk(low));
+  }
+
+  /** One quiet line per time that space runs out; read once, it stays away until there was room again. */
+  #showDisk(low: LowDisk | null): void {
+    if (this.#closing) return;
+    const key = low && `${low.stage} ${low.mount}`;
+    if (key === this.#diskTold) return;
+    this.#diskTold = key;
+    if (low) this.#diskBanner.title = diskNotice(low);
+    this.#diskBanner.revealed = low !== null;
+  }
+
+  /** Every session with its folder, the last used first, and whether that folder is still needed for it. */
+  #sessionFolders(): SessionFolder[] {
+    const now = Date.now();
+    return [...(this.#options.shelf?.heads() ?? this.#records)]
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map(({ id, cwd, updatedAt }) => ({
+        id,
+        cwd,
+        goesOn: this.#worksOrWaits(id) || this.#hostAgents.has(id) || usedLately(updatedAt, now),
+      }));
   }
 
   /** The search as a session of its own in the list, named, and never on screen by itself. */
@@ -3927,6 +3984,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (hooks.memoryPage === true) {
       console.log('lotsman: LOTSMAN_APP_MEMORY_PAGE — opening Memory Use');
       this.activate_action('memory', null);
+    }
+    if (hooks.diskPage === true) {
+      console.log('lotsman: LOTSMAN_APP_DISK_PAGE — opening Disk Use');
+      this.activate_action('disk', null);
     }
     if (hooks.noticeDismiss === true) {
       if (this.#notice) {

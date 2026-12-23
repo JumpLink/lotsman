@@ -125,6 +125,9 @@ import { askToStart } from './ask-start.ts';
 import { offerNeedsYes } from '../../core/session-offer.ts';
 import { remoteSource } from '../../core/remote-source.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
+import { stagedDisk, stagedFileSystems, stagedWorktrees } from '../../core/disk-notice.ts';
+import { readFileSystems, startDiskWatch } from '../../core/disk-watch.ts';
+import { lookAtWorktrees, measureWorktrees, removeWorktree } from '../../core/worktree-desk.ts';
 import { incidentStore, parseMemoryReport } from '../../core/memory-cause.ts';
 import { stagedLeftOvers, stagedMemory, stagedReport } from '../../core/memory-notice.ts';
 import {
@@ -178,6 +181,7 @@ import { runAnswerWindow } from './answer-window.ts';
 import { ACCENT, accentCss } from './accent.ts';
 import { APP_CSS } from './css.ts';
 import { readHooks } from './hooks.ts';
+import type { DiskHost } from './disk-page.ts';
 import type { MemoryUseHost } from './memory-page.ts';
 import { modelPolicyFromHook } from './model-policy-hook.ts';
 import { dictationFromHook } from './dictation-hook.ts';
@@ -692,6 +696,36 @@ const memoryUse: MemoryUseHost = {
   leftOvers: async () => stagedLeftOvers(hooks.memory) ?? readLeftOvers(endedAgents()),
   endLeftOvers: async (chosen) => (stagedLeftOvers(hooks.memory) ? 0 : endLeftOvers(chosen, endedAgents())),
 };
+// The window looks at the disk itself, also when `listen` hosts: the look is one `df`, and only a window can say
+// it to somebody (ADR 0057).
+let tellDisk: Parameters<DiskHost['follow']>[0] = () => {};
+const diskStaged = stagedDisk(hooks.disk);
+const diskWatch = diskStaged
+  ? null
+  : startDiskWatch({
+      stateDir: listenPaths().stateDir,
+      log: (line) => console.log(`lotsman: ${line}`),
+      onNotice: (low) => tellDisk(low),
+    });
+const diskHost: DiskHost = {
+  follow: (listener) => {
+    tellDisk = listener;
+    listener(diskStaged ?? diskWatch?.notice ?? null);
+  },
+  told: () => diskWatch?.told(),
+  fileSystems: async () =>
+    diskStaged ? stagedFileSystems(diskStaged) : ((await diskWatch?.look()) ?? readFileSystems()),
+  look: async (sessions, signal, onProgress) =>
+    diskStaged
+      ? { worktrees: stagedWorktrees(sessions), more: false }
+      : lookAtWorktrees({ sessions, signal, onProgress }),
+  measure: async (paths, onSize, signal) =>
+    diskStaged
+      ? paths.forEach((path, at) => onSize(path, (at + 3) * 217_000_000))
+      : measureWorktrees(paths, onSize, signal),
+  remove: async (shown, sessions) =>
+    diskStaged ? { removed: false, because: [] } : removeWorktree(shown, sessions),
+};
 // Read each time: whoever runs the sessions, `listen` or this window, writes it.
 const endedAgents = (): ReadonlySet<string> => new Set(readEndedAgents(listenPaths().stateDir));
 keepEndedAgents(listenPaths().stateDir, (line) => console.log(`lotsman: ${line}`));
@@ -893,6 +927,8 @@ const status = await runAdwaitaApp({
         : (id, stop) => sessionService.restart(id, stop),
       memoryState,
       memoryUse,
+      // Where there is no `/proc`, nothing could be told of a worktree.
+      ...(process.platform === 'linux' ? { disk: diskHost } : {}),
       supervisedMcpServers: () => readOnlyMcpServers(paths.settingsFile),
       memoryAgent: {
         setting: () => memoryAgentSetting(readSettings(paths.settingsFile).settings),
