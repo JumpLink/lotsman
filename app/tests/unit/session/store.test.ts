@@ -20,6 +20,7 @@ import {
   labelOf,
   newSession,
   withUserTitle,
+  withWanted,
   type TranscriptEntry,
 } from '@lotsman/session';
 
@@ -266,6 +267,25 @@ export default async () => {
         writeFileSync(onDisk, JSON.stringify({ ...head, userTitle: 7 }));
         expect(createSessionStore(file).get('a')?.userTitle).toBe(undefined);
         expect(createSessionStore(file).all()[0]?.userTitle).toBe(undefined);
+      });
+    });
+
+    await it('keeps the picked model and effort, drops the field with the last one, and never reads a mode', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const onDisk = join(dir, 'sessions.d', 'a.json');
+        const store = createSessionStore(file);
+        store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        const picked = store.update('a', (record) => withWanted(record, { model: 'm', effort: 'high' }));
+        // A setting is not something that was said: the list does not move.
+        expect(picked?.updatedAt).toBe(AT);
+        expect(createSessionStore(file).get('a')?.wanted).toStrictEqual({ model: 'm', effort: 'high' });
+        const raw = readFileSync(onDisk, 'utf8');
+        expect(raw.includes('"effort"')).toBe(true);
+        writeFileSync(onDisk, raw.replace('"effort"', '"mode"'));
+        expect(createSessionStore(file).get('a')?.wanted).toStrictEqual({ model: 'm' });
+        store.update('a', (record) => withWanted(record, {}));
+        expect(readFileSync(onDisk, 'utf8').includes('wanted')).toBe(false);
       });
     });
 
