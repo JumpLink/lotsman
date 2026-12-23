@@ -135,6 +135,7 @@ import {
   startMemoryWatch,
 } from '../../core/memory-watch.ts';
 import { memoryAgents, memorySearchStore, type MemoryAgentChoice } from '../../core/memory-agent.ts';
+import { endOnHost } from '../../core/end-agent.ts';
 import { keepEndedAgents, readEndedAgents } from '../../core/ended-agents.ts';
 import { ensureDir } from '../../core/private-file.ts';
 import { migratedPaths } from '../../core/migrate.ts';
@@ -872,6 +873,7 @@ const status = await runAdwaitaApp({
       ...(remoteHost
         ? {
             hostCancel: (id: string) => void remoteHost.call('cancel', { id }).catch(() => undefined),
+            hostEnd: (id: string) => endOnHost((op, args) => remoteHost.call(op, args), id),
             hostVouch: async (request: ControlRequest) =>
               vouchedOf(
                 await remoteHost.call('vouch', { request: { id: request.id, proof: request.proof } }),
