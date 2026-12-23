@@ -23,6 +23,8 @@ app/src/core/main-session.ts
 app/src/core/main.ts
 app/src/core/mcp-inbox.ts
 app/src/core/mcp-oauth.ts
+app/src/core/memory-notice.ts
+app/src/core/memory-watch.ts
 app/src/core/migrate.ts
 app/src/core/notices.ts
 app/src/core/own-mcp.ts

@@ -30,7 +30,8 @@ import { join } from 'node:path';
 import { agentModeOf } from './main-session.ts';
 import { listenPaths } from './paths.ts';
 import { quotaStore } from './quota.ts';
-import { memAvailableFrom, type DeskDevice, type LiveSession, type SessionHost } from './session-desk.ts';
+import { roomForSession } from './memory-watch.ts';
+import { type DeskDevice, type LiveSession, type SessionHost } from './session-desk.ts';
 
 /** What only a window can do for the desk. */
 export interface DeskWindow {
@@ -75,14 +76,6 @@ function isFolder(path: string): boolean {
   }
 }
 
-function memAvailable(): number | null {
-  try {
-    return memAvailableFrom(readFileSync('/proc/meminfo', 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
 export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
   return {
     records: () => window.records(),
@@ -110,7 +103,7 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
     ...(window.readOn ? { readOn: window.readOn } : {}),
     cancel: (id) => window.cancelChat(id) ?? host?.cancel(id) ?? false,
     end: (id) => window.end(id),
-    memAvailableKiB: memAvailable,
+    room: roomForSession,
     // The mode the agent last offered as current, from the cache the New chat card reads. None known
     // asks: the strict answer.
     agentMode: (spec: NewSessionSpec) => agentModeOf(window.offered(spec.agent.id)),

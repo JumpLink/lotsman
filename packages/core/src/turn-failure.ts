@@ -57,11 +57,13 @@ export function failureText(failure: TurnFailure): { readonly title: string; rea
     };
   }
   if (failure.kind === 'memory') {
-    const again = _('Your next message starts the agent again.');
-    const used = failure.bytes === undefined ? null : memoryText(failure.bytes);
+    const size = failure.bytes === undefined ? null : memoryText(failure.bytes);
     return {
-      title: failureTitle(failure.kind),
-      detail: used === null ? again : `${fmt(_('The session used {size}.'), { size: used })} ${again}`,
+      title:
+        size === null
+          ? failureTitle(failure.kind)
+          : fmt(_('Stopped because memory ran out ({size})'), { size }),
+      detail: _('Your next message starts the agent again.'),
     };
   }
   const until = failure.until === undefined ? null : new Date(failure.until);
@@ -96,6 +98,24 @@ function failureTitle(kind: string): string {
     default:
       return _('The agent answered with an error');
   }
+}
+
+/** Whether what the conversation ends in is a stop for memory: its work goes on, it is not asked again. */
+export function stoppedForMemory(
+  turns: readonly { readonly kind: string; readonly failure?: TurnFailure }[],
+): boolean {
+  const last = [...turns].reverse().find((line) => line.failure !== undefined);
+  return last?.failure?.kind === 'memory';
+}
+
+/**
+ * What "Continue" sends after a stop for memory. A plain message in the person's name, so the agent also
+ * learns why its work ended.
+ */
+export function continueAfterMemory(): string {
+  return _(
+    'You were stopped because memory ran out. Continue where you left off, and use less memory at a time.',
+  );
 }
 
 /** What a chat last sent itself, for "Send again"; `recorded` once its line is in the conversation. */

@@ -22,10 +22,11 @@ import {
 import { promptBlocks, type PromptImage } from './prompt-images.ts';
 import { classifyAuthMethods } from '@lotsman/acp/gate';
 
+import { trackAgent } from './agents/agent-group.ts';
 import { nextAgentScope } from './agents/scope.ts';
-import { stdioTransport, type AgentCommand } from './agents/stdio.ts';
+import { StdioChannel, type AgentCommand } from './agents/stdio.ts';
 import { acpTraceSink } from './acp-trace.ts';
-import { tracedTransport } from '@lotsman/acp/transport';
+import { channelTransport, tracedTransport } from '@lotsman/acp/transport';
 import { describeAuthMethods } from './auth.ts';
 import { AUTH_COMMAND, AuthRequiredError } from './failure.ts';
 
@@ -78,7 +79,7 @@ export interface OpenAgentOptions {
  */
 export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle> {
   const logLines: string[] = [];
-  const raw = stdioTransport({
+  const channel = new StdioChannel({
     command: options.command,
     scope: nextAgentScope(),
     onStderr: (line) => {
@@ -86,6 +87,8 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
       options.onLog?.(line);
     },
   });
+  trackAgent(channel);
+  const raw = channelTransport(channel);
   const trace = acpTraceSink();
   const transport = trace ? tracedTransport(raw, trace, options.command.id) : raw;
   const client = new AcpClient({

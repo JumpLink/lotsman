@@ -36,6 +36,7 @@ import { resolve } from 'node:path';
 
 import type { SessionConfigOption } from '@lotsman/acp/types';
 import {
+  memoryText,
   askResult,
   isFreeModel,
   quotaBlockFor,
@@ -61,6 +62,7 @@ import { failureAtEnd, labelOf, type SessionRecord } from '@lotsman/session';
 
 import { proofMatches, type ControlRequest, type ControlResponse } from './control-inbox.ts';
 import type { TokenScope } from './main-session.ts';
+import type { SessionRoom } from './memory-watch.ts';
 import type { MainSessionSettings } from './settings.ts';
 
 /** What `lotsman_session_read` and `lotsman_sessions_list` say a session is doing. */
@@ -161,8 +163,8 @@ export interface SessionHost {
   listOn?(device: string): Promise<readonly WireSession[]>;
   /** The latest window of a session on paired device `device` (`s.read`). */
   readOn?(device: string, id: string): Promise<readonly WireEntry[]>;
-  /** `MemAvailable` in KiB, or `null` when it cannot be read. */
-  memAvailableKiB(): number | null;
+  /** Whether the device has the memory for one more session (ADR 0050). */
+  room(): SessionRoom;
   /**
    * The mode the agent's own mode option would start a child in (its cached current value), or `null`
    * when the window cannot tell. Only read to decide whether a start asks.
@@ -250,8 +252,6 @@ interface Caller {
 
 /** Longer parent chains than this are a bug, not a tree; the walk stops rather than loop. */
 const MAX_WALK = 64;
-/** A start is refused below this much `MemAvailable`: 1 GiB, in KiB. */
-export const MIN_MEM_AVAILABLE_KIB = 1024 * 1024;
 /** `lotsman_session_read` with `trace`: at most this many lines, and this many bytes of them. */
 export const TRACE_MAX_LINES = 500;
 const TRACE_CAP_BYTES = 64 * 1024;
@@ -380,12 +380,6 @@ export function startAsksPerson(
   if (spec.mode !== 'manual') return true;
   if (facts.agentMode === null || isBypassMode(facts.agentMode)) return true;
   return !insideRoots(spec.cwd, facts.roots, facts.realpath);
-}
-
-/** `MemAvailable` from `/proc/meminfo`, in KiB, or `null` when the text has none. */
-export function memAvailableFrom(meminfo: string): number | null {
-  const match = /^MemAvailable:\s+(\d+)\s*kB/m.exec(meminfo);
-  return match ? Number(match[1]) : null;
 }
 
 /** The text of the latest answer: the agent lines after the last prompt, chunks joined, runs apart. */
@@ -1108,11 +1102,13 @@ export class SessionDesk {
   #roomFor(key: string): string | null {
     if (this.#running(key) >= this.#limits.maxChildren)
       return `Refused: the limit of ${this.#limits.maxChildren} running sessions is reached. Wait until one is done, or stop one.`;
-    const free = this.#host.memAvailableKiB();
-    if (free === null) return 'Refused: the free memory cannot be read, so no session is started.';
-    if (free < MIN_MEM_AVAILABLE_KIB)
-      return `Refused: only ${Math.floor(free / 1024)} MiB of memory are free; a session needs at least 1 GiB.`;
-    return null;
+    const { enough, available } = this.#host.room();
+    if (enough) return null;
+    if (available === null) return 'Refused: the free memory cannot be read, so no session is started.';
+    return (
+      `Refused: this device is short of memory (${memoryText(available)} available), so no session starts ` +
+      'by itself. Try again when others are done, or do the work in this session.'
+    );
   }
 
   async #start(caller: Caller, args: Record<string, unknown>): Promise<ControlResponse> {

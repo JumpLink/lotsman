@@ -49,6 +49,7 @@ import type { HostedSession, HostedView, ViewerEvents } from './hosted-session.t
 import { CHAT_BACKEND_GETTERS, CHAT_BACKEND_METHODS, type HostSessionSpec } from './remote-backend.ts';
 import type { Frame, FrameLink } from './local-link.ts';
 import type { SessionService } from './session-service.ts';
+import { MEMORY_FINE, type MemoryWatchState } from '../memory/watchdog.ts';
 import { pipeLinks } from './tunnel.ts';
 import { originLine } from '../origin-line.ts';
 import { Buffer } from 'node:buffer';
@@ -165,6 +166,8 @@ export interface HostServerOptions {
     servers: NonNullable<AgentSessionOptions['mcpServers']>,
     request: unknown,
   ) => string | null;
+  /** What the memory watchdog of this process says (ADR 0050), for a window whose sessions run here. */
+  readonly memory?: () => MemoryWatchState;
   readonly startFor?: (request: { readonly agent: string; readonly cwd: string }) => {
     readonly spec: HostSessionSpec;
     readonly agent: { readonly id: string; readonly source: AgentSource };
@@ -454,6 +457,10 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
           };
       }
       return null;
+    }
+    if (op === 'memory') {
+      if (principalOf().kind !== 'person') throw new Error('only a window of this machine asks that');
+      return options.memory?.() ?? MEMORY_FINE;
     }
     if (op === 'info') {
       check('read');
