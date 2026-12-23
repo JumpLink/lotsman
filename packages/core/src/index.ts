@@ -127,36 +127,77 @@ export {
 } from './agents/adapter-setup.ts';
 export {
   adapterPackageFor,
-  adapterUpdateOutcomeView,
-  adapterUpdateQuestionView,
-  adapterUpdateRowView,
-  adapterUpdates,
   installedPackageVersion,
   isNewerVersion,
   LATEST_CHECK_INTERVAL_MS,
   latestAdapterVersions,
   compareAdapterStamps,
   staleAdapterNotice,
-  updateAdapter,
-  type AdapterUpdate,
   type StaleAdapterView,
   type AdapterVersionStamp,
-  type AdapterUpdateOptions,
   type LatestVersionsCache,
   type LatestVersionsDeps,
 } from './agents/adapter-update.ts';
+export { lastChecked, registryOf, versionInAnswer } from './agents/latest-versions.ts';
 export {
-  adapterStamps,
-  gatherAdapterUpdates,
-  registryOf,
+  classifyInstall,
+  KNOWN_PROGRAMS,
+  knownProgramName,
+  type InstallOwner,
+  type KnownProgram,
+  type ProgramFacts,
+  type ProgramInstall,
+} from './agents/program-install.ts';
+export {
+  chatUpdates,
+  selectPrograms,
+  updatePlan,
+  versionIn,
+  versionSource,
+  type ProgramState,
+  type UpdateCommand,
+  type UpdatePlan,
+  type VersionSource,
+} from './agents/program-update.ts';
+export {
+  gatherPrograms,
+  packageBehind,
+  programStamps,
+  programVersion,
+  shimTarget,
   type AdapterStamp,
-} from './agents/adapter-versions.ts';
+  type ProgramLookup,
+} from './agents/program-probe.ts';
 export {
-  runAdapterInstall,
-  runAdapterUpdate,
-  type AdapterInstallDeps,
-  type AdapterInstallRun,
-} from './agents/adapter-run.ts';
+  runBack,
+  runUpdate,
+  type BackResult,
+  type CommandRunner,
+  type UpdateResult,
+} from './agents/update-run.ts';
+export {
+  checkAnswers,
+  programUpdater,
+  shellRunner,
+  type ProgramUpdater,
+  type UpdateRun,
+} from './agents/program-updater.ts';
+export {
+  agentUpdateNote,
+  backOutcomeView,
+  ownerLine,
+  programLabel,
+  programRowView,
+  recordLine,
+  updateOfferView,
+  updateOutcomeView,
+  updateQuestionView,
+  updateRecord,
+  type UpdateOutcomeView,
+  type UpdateQuestionView,
+  type UpdateRecord,
+} from './agents/program-view.ts';
+export { runAdapterInstall, type AdapterInstallDeps, type AdapterInstallRun } from './agents/adapter-run.ts';
 export {
   runSignIn,
   signInCommandFor,

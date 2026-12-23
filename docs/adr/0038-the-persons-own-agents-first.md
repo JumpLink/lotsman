@@ -61,6 +61,9 @@ The next release has to work on two machines: one with no agent at all, one with
 
 ## Amendment (2026-12-22): an adapter behind the registry is offered an update
 
+> The update itself is now [ADR 0054](0054-updating-the-agents.md): agents too, by whoever installed them, checked
+> by an answer instead of the exit code, and shown in Preferences.
+
 `claude-agent-acp` ships its own Claude Agent SDK, and that SDK holds the model list. Updating Claude
 Code leaves it alone, so new models stayed invisible in Lotsman until the adapter itself was updated, and
 nothing said so ([#433](https://github.com/JumpLink/lotsman/issues/433)). Now:

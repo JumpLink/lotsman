@@ -101,7 +101,6 @@ import {
   windowCanSignIn,
   parseConfigOptionSpec,
   type AdapterOffer,
-  type AdapterUpdate,
   type AgentCommand,
   type ConfirmationAction,
   type EmptyStateView,
@@ -226,6 +225,7 @@ import {
 } from '../../core/session-desk.ts';
 import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
+import type { ProgramUpdates } from './program-updates.ts';
 import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
 import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.ts';
@@ -410,6 +410,8 @@ export interface MainWindowOptions {
   readonly newChatAgents?: readonly NewChatAgent[];
   /** An agent's adapter was just installed or updated from this window. */
   readonly onAdapterChanged?: (agentId: string) => void;
+  /** The agents' versions and updates (ADR 0054), shown on the new chat card. Absent: none are offered. */
+  readonly updates?: ProgramUpdates;
   /** Agents installed without their adapter; see `LotsmanChatOptions.adapterOffers`. */
   readonly adapterOffers?: readonly AdapterOffer[];
   /** Called with the folder a new conversation was made in, so the host can remember it. */
@@ -749,8 +751,6 @@ export class MainWindow extends Adw.ApplicationWindow {
   #selfControlSource: number | null = null;
   /** "Restart now" after an adapter install; set once self-control is served, else the dialog has no button. */
   #restartApp: (() => void) | null = null;
-  /** The adapters the registry is ahead of (issue #433); see `setAdapterUpdates`. */
-  #adapterUpdates: readonly AdapterUpdate[] = [];
   /** When each agent's adapter last changed while this window ran; see `adapterChanged`. */
   readonly #adapterChanges = new Map<string, string>();
   #selfControl: SelfControlHost | null = null;
@@ -820,6 +820,14 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     this.#loadSessions = options.loadSessions;
     this.#options = options;
+    const { updates } = options;
+    if (updates) {
+      updates.listen(() => {
+        for (const chat of this.#pool.all) chat.setUpdates(updates.offers);
+      });
+      updates.changed = (agentId) => this.adapterChanged(agentId);
+      this.connect('destroy', () => updates.dispose());
+    }
     this.#drafts = new UnsentDrafts(options.unsentDir);
     this.#permissionMode = options.permissionMode;
     this.#newSessionMemory = options.newSessionMemory ?? EMPTY_NEW_SESSION_MEMORY;
@@ -1239,10 +1247,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         if (chat) this.#settleReset(chat, record.id);
       },
       onActivity: () => this.#onActivity(),
-      onAdapterUpdated: (agentId) => {
-        this.setAdapterUpdates(this.#adapterUpdates.filter((update) => update.id !== agentId));
-        this.adapterChanged(agentId);
-      },
+      ...(options.updates ? { onUpdate: (state) => options.updates!.ask(this, state) } : {}),
       onAdapterInstalled: (agentId) => this.adapterChanged(agentId),
     });
     chat = built;
@@ -1251,7 +1256,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (token !== null) this.#tokens.set(built, token);
     if (main) this.#mainChats.add(built);
     built.setForeground(false);
-    built.setAdapterUpdates(this.#adapterUpdates);
+    if (options.updates) built.setUpdates(options.updates.offers);
     for (const [agentId, at] of this.#adapterChanges) built.markAdapterChanged(agentId, at);
     this.#stack.add_child(built);
     this.#pool.add(built);
@@ -1268,15 +1273,6 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#adapterChanges.set(agentId, at);
     for (const chat of this.#pool.all) chat.markAdapterChanged(agentId, at);
     this.#options.onAdapterChanged?.(agentId);
-  }
-
-  /**
-   * The adapters the registry is ahead of (issue #433), from the host's check after startup. Given to every
-   * chat's new-chat card now, and to each chat built later.
-   */
-  setAdapterUpdates(updates: readonly AdapterUpdate[]): void {
-    this.#adapterUpdates = updates;
-    for (const chat of this.#pool.all) chat.setAdapterUpdates(updates);
   }
 
   /** Put `chat` on screen; the one it replaces goes quiet and keeps running. */

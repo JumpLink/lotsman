@@ -42,6 +42,13 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Agents and updates.** Preferences → Agent → *Agents and updates* lists each agent and its adapter with
+  the installed version, who installed it, the newer version and how the last update went; `lotsman agents`
+  prints the same. *Update…* and `lotsman agents --update <id>` now update Claude Code, OpenCode and Pi
+  themselves, not only their adapters, with the tool that installed them, and never to an older version.
+  Afterwards Lotsman checks that the agent answers and offers the way back when it does not
+  ([ADR 0054](docs/adr/0054-updating-the-agents.md)).
+
 - **Choose which MCP servers new sessions start with.** Each server in Preferences → MCP servers has a switch
   "on in new sessions"; one tap leaves only Lotsman's own on ([ADR
   0052](docs/adr/0052-which-mcp-servers-a-session-starts-with.md)). Servers you already have stay on; one you

@@ -65,8 +65,33 @@ export async function refreshAgentOptions(probe: OptionsProbe): Promise<ProbeOut
   }
 }
 
-async function askOptions(probe: OptionsProbe): Promise<SessionConfigOption[]> {
-  if (probe.signal?.aborted) throw new Error('stopped');
+function askOptions(probe: OptionsProbe): Promise<SessionConfigOption[]> {
+  return withThrowawayAgent(probe, async (client) => {
+    const answer = await client.newSession({ cwd: probe.cwd, mcpServers: [] });
+    // The answer is what was wanted: a refused close only means the process end does the closing.
+    if (client.supportsCloseSession) {
+      await client.closeSession({ sessionId: answer.sessionId }).catch(() => undefined);
+    }
+    return sanitizeCachedOptions(answer.configOptions) ?? [];
+  });
+}
+
+export interface ThrowawayAgent {
+  readonly command: AgentCommand;
+  readonly signal?: AbortSignal;
+  readonly timeoutMs?: number;
+  readonly open?: typeof openAgent;
+}
+
+/**
+ * Start an agent, shake hands, do `work` and end the process, whatever happens. Every permission request
+ * is refused. Rejects with what went wrong, a timeout and a stop included.
+ */
+export async function withThrowawayAgent<T>(
+  agent: ThrowawayAgent,
+  work: (client: AgentHandle['client']) => Promise<T>,
+): Promise<T> {
+  if (agent.signal?.aborted) throw new Error('stopped');
   let kill: (() => void | Promise<void>) | null = null;
   // Called once, by whoever gets there first; everybody waits for the same end.
   let killing: Promise<void> | null = null;
@@ -82,32 +107,26 @@ async function askOptions(probe: OptionsProbe): Promise<SessionConfigOption[]> {
     };
   });
   const abort = (): void => stop(new Error('stopped'));
-  probe.signal?.addEventListener('abort', abort);
-  const timer = setTimeout(() => stop(new Error('timed out')), probe.timeoutMs ?? PROBE_TIMEOUT_MS);
+  agent.signal?.addEventListener('abort', abort);
+  const timer = setTimeout(() => stop(new Error('timed out')), agent.timeoutMs ?? PROBE_TIMEOUT_MS);
 
-  const work = async (): Promise<SessionConfigOption[]> => {
-    handle = await (probe.open ?? openAgent)({
-      command: probe.command,
+  const run = async (): Promise<T> => {
+    handle = await (agent.open ?? openAgent)({
+      command: agent.command,
       gate: DENY_EVERYTHING,
       onSpawn: (close) => {
         kill = close;
         if (stopped) void reap();
       },
     });
-    const { client } = handle;
-    const answer = await client.newSession({ cwd: probe.cwd, mcpServers: [] });
-    // The answer is what was wanted: a refused close only means the process end does the closing.
-    if (client.supportsCloseSession) {
-      await client.closeSession({ sessionId: answer.sessionId }).catch(() => undefined);
-    }
-    return sanitizeCachedOptions(answer.configOptions) ?? [];
+    return work(handle.client);
   };
 
   try {
-    return await Promise.race([work(), interrupted]);
+    return await Promise.race([run(), interrupted]);
   } finally {
     clearTimeout(timer);
-    probe.signal?.removeEventListener('abort', abort);
+    agent.signal?.removeEventListener('abort', abort);
     // With no handle yet (stopped or refused during `initialize`) the spawn closer waits for the process.
     const opened = handle as AgentHandle | null;
     await (opened ? opened.close() : reap());
