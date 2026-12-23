@@ -1417,9 +1417,11 @@ export class LotsmanChat extends Adw.Bin {
     return this.#agent.permissionMode;
   }
 
-  /** The permission mode of the open session only, never the next chat's default (`AgentSession.setSessionMode`). */
-  setSessionMode(mode: PermissionMode): void {
-    this.#agent.setSessionMode(mode);
+  /** The permission mode of the open session only, never the next chat's default (`AgentSession.setSessionMode`).
+   *  Resolves once it is set: a session in a host answers over its link, and one that refuses rejects. */
+  async setSessionMode(mode: PermissionMode): Promise<void> {
+    // `ChatBackend` types the in-process call; a remote one hands back the host's answer.
+    await (this.#agent.setSessionMode(mode) as void | Promise<void>);
   }
 
   /** The MCP servers switched off in this conversation. */

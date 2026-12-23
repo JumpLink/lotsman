@@ -1756,6 +1756,12 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** Send for the desk: to the live chat, or to a retired one reopened hidden (`session/load`). */
   #sendTo(id: string, text: string, interrupt = false): 'sent' | 'queued' | 'steering' | 'interrupting' {
+    // A session the last copy left is woken by the rules of ADR 0045, whoever writes to it.
+    if (this.#continue?.holds(id)) {
+      this.#desk.holdMessage(id, text);
+      return 'queued';
+    }
+    if (this.#continue?.wake(id, text)) return 'sent';
     let chat = this.#liveChat(id);
     if (!chat) {
       if ([...this.#retiring.keys()].some((retiring) => retiring.openSessionId === id))
@@ -1794,6 +1800,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #openStored(record: SessionRecord): LotsmanChat {
     const chat = this.#chatFor(record.id);
     chat.open(record);
+    if (this.#continue?.staysManual(record.id)) void chat.setSessionMode('manual').catch(() => {});
     const draft = this.#drafts.take(record.id);
     if (draft !== '') chat.restoreDraft(draft);
     return chat;
@@ -2139,10 +2146,13 @@ export class MainWindow extends Adw.ApplicationWindow {
   /**
    * Whether a fresh chat without a session must stay although nothing shows it: it is the main
    * session, it carries a note, or the desk still ties sessions to the one it replaced. Any other is a
-   * new chat the person left, and goes like one; the conversation it replaced is in the list.
+   * new chat the person left, and goes like one; the conversation it replaced is in the list. One whose
+   * session is being continued stays as well: it is idle until its mode is confirmed (ADR 0045).
    */
   #holdsPlace(chat: LotsmanChat): boolean {
     if (this.#diedAtWork.has(chat)) return true;
+    const id = chat.openSessionId;
+    if (id !== null && this.#continue?.beginning(id)) return true;
     const slot = this.#resetSlots.get(chat);
     if (!slot) return false;
     return this.#mainChats.has(chat) || this.#carry.has(chat) || this.#desk.tied(slot.from);
@@ -3464,12 +3474,23 @@ export class MainWindow extends Adw.ApplicationWindow {
         await [...this.#retiring].find(([chat]) => chat.openSessionId === id)?.[1];
         if (this.#closing) return;
         const listed = this.#records.find((record) => record.id === id);
-        const chat = this.#liveChat(id) ?? (listed ? this.#openStored(this.#fresh(listed)) : null);
-        if (!chat) throw new Error(`no session ${id}`);
+        if (!listed) throw new Error(`no session ${id}`);
+        // Read again: it may have moved to another device while it waited here.
+        const record = this.#fresh(listed);
+        if (isMoved(record))
+          throw new Error(
+            fmt(_('This session continues on {device}.'), { device: record.movedTo?.name ?? '?' }),
+          );
+        const chat = this.#liveChat(id) ?? this.#openStored(record);
         await beginIn(chat, text, auto);
       },
       running: (id) => this.#pool.find(id)?.turnRunning === true,
-      setMode: (id, mode) => this.#pool.find(id)?.setSessionMode(mode),
+      setMode: (id, mode) =>
+        void this.#pool
+          .find(id)
+          ?.setSessionMode(mode)
+          .catch(() => {}),
+      open: (id) => this.#liveChat(id) !== undefined,
       cancel: (id) => this.#pool.find(id)?.stop(),
       note: (id, text) => this.#noteIn(id, text),
       takeNotices: (id) => this.#desk.takeNotices(id),

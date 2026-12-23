@@ -694,6 +694,8 @@ export class SessionDesk {
    * until they send.
    */
   readonly #pendingStarts = new Map<string, number>();
+  /** Keys held messages apart; never shown. */
+  #heldMessages = 0;
   /** Keys asked starts' "set aside" notices apart; never shown. */
   #declined = 0;
   /** Hops, cycles, rate and queue of agent messages (ADR 0035 §5). */
@@ -917,6 +919,18 @@ export class SessionDesk {
       if (kept.size > 0) this.#notices.set(key, kept);
     }
     if (this.#notices.size > 0) this.#onNotice?.();
+  }
+
+  /**
+   * Keep an agent's message for `id` with its notices: `id` waits to be continued (ADR 0045), and the message
+   * must not start it before its turn, nor in another mode.
+   */
+  holdMessage(id: string, text: string): void {
+    const key = this.#keyOf(id);
+    const lines = this.#notices.get(key) ?? new Map<string, string>();
+    lines.set(` message ${++this.#heldMessages}`, text);
+    this.#notices.set(key, lines);
+    this.#onNotice?.();
   }
 
   /**

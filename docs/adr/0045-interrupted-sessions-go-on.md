@@ -80,8 +80,11 @@ the open session was continued in Auto, unasked, even if it had been in Manual i
 every hidden session would be the pre-authorized session guardrail 1 forbids.
 
 - **Every session Lotsman continues starts in Manual**, whatever the default is. The mode is set and
-  confirmed before the prompt goes out; if it cannot be confirmed, nothing is sent. The same holds for a
-  parent at rest that a child's notice wakes.
+  confirmed by whoever runs the session before the prompt goes out; if it is not, nothing is sent. The same
+  holds for a parent at rest that a child's notice wakes.
+- **Another agent's message is not the person's word.** One for a session that still waits is kept with its
+  notices and goes along when its turn comes. One for a session that was not continued, or whose chat was
+  closed since, wakes it in Manual. Only the person going on themselves, or a yes, ends this.
 - **One question for all of them:** *5 sessions ran in Auto. Continue them in Auto?*, with their names. No
   answer, or *Stay in Manual*, leaves them in Manual. A yes covers the named sessions, in memory, for as
   long as their chats live. The next restart asks again.
@@ -118,8 +121,8 @@ sessions themselves are only read. The next start treats the record as a restart
 - `turn-running.json` is gone. One that an older copy left is read once.
 - After a start with many sessions there may be many permission cards, because all begin in Manual. The
   question about Auto is above them.
-- An agent that sends a message to a stored session (`lotsman_session_send`) still opens it in the default
-  mode, as before. That is not a continuation and is not changed here.
+- An agent that sends a message (`lotsman_session_send`) to a stored session the restart did not cut off
+  still opens it in the default mode, as before. That is not a continuation and is not changed here.
 - Commands an agent had running are gone. Only the agent can tell whether to run them again.
 - The check with the real window: `scripts/probes/continue-sessions.mjs`
   ([dev-fixtures](../dev-fixtures.md)).

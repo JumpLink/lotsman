@@ -256,6 +256,16 @@ export default async () => {
       expect(next.takeNotices('ses_parent')).toContain('Child');
     });
 
+    await it('messages for a session that waits to be continued are kept, each of them', async () => {
+      const next = desk(null);
+      next.holdMessage('ses_parent', 'First synthetic message.');
+      next.holdMessage('ses_parent', 'Second synthetic message.');
+      expect(next.state.notices['ses_parent']?.length).toBe(2);
+      const text = next.takeNotices('ses_parent') ?? '';
+      expect(text).toContain('First');
+      expect(text).toContain('Second');
+    });
+
     await it('undelivered notices come back beside newer ones', async () => {
       const next = desk(null);
       next.restoreNotices({ ses_parent: ['Synthetic notice.'] });

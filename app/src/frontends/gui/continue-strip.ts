@@ -38,8 +38,13 @@ class Card {
     cssClasses: ['caption'],
   });
 
-  constructor(buttons: readonly Gtk.Button[]) {
-    const row = new Gtk.Box({ spacing: 8, homogeneous: true });
+  /** `stacked`: one button per row, for labels a narrow sidebar would cut off side by side. */
+  constructor(buttons: readonly Gtk.Button[], stacked = false) {
+    const row = new Gtk.Box({
+      orientation: stacked ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL,
+      spacing: 8,
+      homogeneous: true,
+    });
     for (const button of buttons) row.append(button);
     for (const child of [this.#title, this.#body, row]) this.widget.append(child);
   }
@@ -75,15 +80,18 @@ export class ContinueStrip {
   readonly #auto: Card;
 
   constructor(actions: ContinueStripActions) {
-    this.#offer = new Card([
-      button(_('Not Now'), actions.onDecline),
-      button(_('Continue All'), actions.onContinue),
-    ]);
+    this.#offer = new Card(
+      [button(_('Not Now'), actions.onDecline), button(_('Continue All'), actions.onContinue)],
+      true,
+    );
     this.#progress = new Card([button(_('Stop All'), actions.onStop), button(_('OK'), actions.onDismiss)]);
-    this.#auto = new Card([
-      button(_('Stay in Manual'), () => actions.onAuto(false), false),
-      button(_('Use Auto'), () => actions.onAuto(true), false),
-    ]);
+    this.#auto = new Card(
+      [
+        button(_('Stay in Manual'), () => actions.onAuto(false), false),
+        button(_('Use Auto'), () => actions.onAuto(true), false),
+      ],
+      true,
+    );
     for (const card of [this.#auto, this.#offer, this.#progress]) this.widget.append(card.widget);
   }
 

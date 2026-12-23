@@ -52,6 +52,7 @@ function world(records: readonly ContinueRecord[], over: Partial<ContinuePorts> 
   const calls: string[] = [];
   const sent = new Map<string, string>();
   const running = new Set<string>();
+  const chats = new Set<string>();
   const notices = new Map<string, string>();
   const gates = new Map<string, () => void>();
   const ports: ContinuePorts = {
@@ -70,12 +71,14 @@ function world(records: readonly ContinueRecord[], over: Partial<ContinuePorts> 
       return new Promise((done) =>
         gates.set(id, () => {
           running.add(id);
+          chats.add(id);
           done();
         }),
       );
     },
     running: (id) => running.has(id),
     setMode: (id, mode) => void calls.push(`${mode} ${id}`),
+    open: (id) => chats.has(id),
     cancel: (id) => {
       running.delete(id);
       calls.push(`cancel ${id}`);
@@ -95,7 +98,7 @@ function world(records: readonly ContinueRecord[], over: Partial<ContinuePorts> 
     gates.get(id)?.();
     await settle();
   };
-  return { it: new ContinueSessions(ports), calls, sent, running, notices, up };
+  return { it: new ContinueSessions(ports), calls, sent, running, chats, notices, up };
 }
 
 const begun = (calls: readonly string[]) => calls.filter((call) => call.startsWith('begin'));
@@ -108,6 +111,8 @@ export default async () => {
       await settle();
       expect(begun(w.calls)).toStrictEqual(['begin a', 'begin b']);
       expect([...w.it.marks().keys()]).toStrictEqual(['a', 'b', 'c', 'd']);
+      // Their chats are idle until the mode is confirmed; the window keeps them meanwhile.
+      expect(['a', 'b', 'c'].map((id) => w.it.beginning(id))).toStrictEqual([true, true, false]);
       await w.up('b');
       expect(begun(w.calls)).toStrictEqual(['begin a', 'begin b', 'begin c']);
       expect(w.it.view.progress?.started).toBe(1);
@@ -115,6 +120,18 @@ export default async () => {
       expect(begun(w.calls).length).toBe(4);
       expect(w.it.marks().size).toBe(0);
       expect(w.calls.indexOf('continuing a') < w.calls.indexOf('begin a')).toBe(true);
+    });
+
+    await it('leaves one alone that moved to another device while it waited', async () => {
+      const records = ['a', 'b', 'c'].map((id) => record(id));
+      const w = world(records);
+      w.it.take(left({ go: ['a', 'b', 'c'].map((id) => cut(id)) }));
+      await settle();
+      records[2] = record('c', { moved: true });
+      await w.up('a');
+      expect(begun(w.calls)).toStrictEqual(['begin a', 'begin b']);
+      expect(w.calls).toContain('drop c');
+      expect(w.it.marks().has('c')).toBe(false);
     });
 
     await it('waits for memory instead of failing, and looks again', async () => {
@@ -269,6 +286,38 @@ export default async () => {
       expect(w.it.wake('p', 'c is done')).toBe(false);
     });
 
+    await it('a message from an agent does not start a waiting session, nor any of them in the default', async () => {
+      const w = world(['a', 'b', 'c', 'old', 'other'].map((id) => record(id)));
+      w.it.take(left({ go: ['a', 'b', 'c'].map((id) => cut(id)), skipped: [{ id: 'old', why: 'old' }] }));
+      await settle();
+      // In the line: the window keeps the message with its notices.
+      expect(w.it.holds('c')).toBe(true);
+      expect(w.it.wake('c', 'a word')).toBe(false);
+      // Not continued by itself, but a message wakes it, in Manual.
+      expect(w.it.wake('old', 'a word')).toBe(true);
+      // Never touched by this start: as ever.
+      expect(w.it.wake('other', 'a word')).toBe(false);
+      expect(begun(w.calls)).toStrictEqual(['begin a', 'begin b', 'begin old']);
+    });
+
+    await it('one whose chat was retired comes back in Manual until a yes', async () => {
+      const w = world([record('a')]);
+      w.it.take(left({ go: [cut('a', { ranAuto: true })] }));
+      await settle();
+      await w.up('a');
+      expect(w.it.wake('a', 'to the open chat')).toBe(false);
+      expect(w.it.staysManual('a')).toBe(true);
+      w.running.delete('a');
+      w.chats.delete('a');
+      expect(w.it.wake('a', 'its child is done')).toBe(true);
+      await w.up('a');
+      expect(begun(w.calls)).toStrictEqual(['begin a', 'begin a']);
+      w.it.answerAuto(true);
+      w.chats.delete('a');
+      expect(w.it.staysManual('a')).toBe(false);
+      expect(w.it.wake('a', 'after the yes')).toBe(false);
+    });
+
     await it('a no leaves them in Manual', async () => {
       const w = world(records);
       w.it.take(both);
@@ -327,7 +376,7 @@ export default async () => {
         turnRunning: false,
         streamed: 0,
         sendReason: undefined,
-        setSessionMode(mode: 'manual' | 'auto') {
+        async setSessionMode(mode: 'manual' | 'auto') {
           log.push(mode);
           chat.permissionMode = mode;
         },
@@ -349,7 +398,26 @@ export default async () => {
     });
 
     await it('sends nothing when the mode did not take', async () => {
-      const { chat, log } = fake({ setSessionMode: () => {} });
+      const { chat, log } = fake({ setSessionMode: async () => {} });
+      let error = '';
+      await beginIn(chat, 'go on', false, now).catch((reason: Error) => (error = reason.message));
+      expect(error).toContain('permission mode');
+      expect(log.length).toBe(0);
+    });
+
+    await it('sends nothing when the host refuses the mode, although the chat reads Manual', async () => {
+      const { chat, log } = fake({
+        permissionMode: 'manual',
+        setSessionMode: () => Promise.reject(new Error('unknown command')),
+      });
+      let error = '';
+      await beginIn(chat, 'go on', false, now).catch((reason: Error) => (error = reason.message));
+      expect(error).toContain('permission mode');
+      expect(log.length).toBe(0);
+    });
+
+    await it('sends nothing before the host has answered', async () => {
+      const { chat, log } = fake({ permissionMode: 'manual', setSessionMode: () => new Promise(() => {}) });
       let error = '';
       await beginIn(chat, 'go on', false, now).catch((reason: Error) => (error = reason.message));
       expect(error).toContain('permission mode');

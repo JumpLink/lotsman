@@ -6,7 +6,9 @@
  * back; it decides nothing.
  *
  * **Permissions.** Every session is begun in Manual, whatever the stored default is. Only `answerAuto(true)`,
- * the person's own tap in this run, puts the sessions it named into Auto, and only in memory.
+ * the person's own tap in this run, puts the sessions it named into Auto, and only in memory. A message
+ * from another agent or a notice is no such tap: while the person has not gone on with a session themselves,
+ * whatever wakes it goes through `holds` and `wake`.
  */
 
 import { _, fmt } from '../i18n.ts';
@@ -37,6 +39,8 @@ export interface ContinuePorts {
   running(id: string): boolean;
   /** The mode of a session's chat, for as long as that chat lives; nothing without a chat. */
   setMode(id: string, mode: 'manual' | 'auto'): void;
+  /** It has a chat now. */
+  open(id: string): boolean;
   /** Stop its turn, like the Stop button. */
   cancel(id: string): void;
   /** A line in the chat that is not a message. */
@@ -89,7 +93,9 @@ export class ContinueSessions {
   readonly #resting = new Set<string>();
   /** Those of them that ran in Auto. */
   readonly #restingAuto = new Set<string>();
-  /** Being woken by a notice right now. */
+  /** Everything the last copy left, until the person goes on with it themselves: never woken in a default. */
+  readonly #guarded = new Set<string>();
+  /** Being woken by a notice or a message right now. */
   readonly #waking = new Set<string>();
   #ended: Interruption['ended'] = 'died';
   #dismissed = false;
@@ -125,10 +131,12 @@ export class ContinueSessions {
     const offer = [...left.offer, ...(quit ? told : [])].filter(here);
     for (const entry of [...go, ...offer]) this.#entries.set(entry.id, entry);
     for (const { id } of offer) this.#offered.add(id);
+    for (const { id } of [...go, ...offer, ...left.skipped.filter(here)]) this.#guarded.add(id);
     for (const id of [...left.awaited, ...[...go, ...offer, ...left.skipped].map((entry) => entry.id)]) {
       const holder = records.get(id)?.parent;
       if (holder === undefined || this.#entries.has(holder) || !here({ id: holder })) continue;
       this.#resting.add(holder);
+      this.#guarded.add(holder);
       this.#ports.setMode(holder, 'manual');
       if (left.autoHolders.includes(holder)) this.#restingAuto.add(holder);
     }
@@ -196,21 +204,35 @@ export class ContinueSessions {
     return this.#offered.has(id) || this.#queue.stateOf(id) !== null || this.#waking.has(id);
   }
 
+  /** `id` is being started right now: its chat is idle until the mode is confirmed, and must stay. */
+  beginning(id: string): boolean {
+    return this.#queue.stateOf(id) === 'starting' || this.#waking.has(id);
+  }
+
   /** Where the person went on themselves, the mode is theirs again and there is nothing left to ask. */
   observe(): void {
-    for (const id of this.#resting)
-      if (this.#ports.running(id)) {
+    for (const id of this.#guarded)
+      if (!this.#started.has(id) && !this.holds(id) && this.#ports.running(id)) {
+        this.#guarded.delete(id);
         this.#resting.delete(id);
         this.#autoOpen.delete(id);
       }
   }
 
+  /** `id` was continued without a yes for Auto: a chat opened for it again starts in Manual. */
+  staysManual(id: string): boolean {
+    return this.#started.has(id) && !this.#autoYes.has(id);
+  }
+
   /**
-   * A notice for `id`: `true` when it is delivered here, because `id` rested when the last copy ended.
-   * Nobody opened it, so it starts in Manual like every other one, not in the stored default.
+   * A notice or an agent's message for `id`: `true` when it is delivered here, because the last copy left
+   * `id` and nobody has gone on with it. It starts in Manual like every other one, not in the stored default.
    */
   wake(id: string, text: string): boolean {
-    if (!this.#resting.delete(id)) return false;
+    if (!this.#guarded.has(id) || this.holds(id)) return false;
+    // Its mode is set already, and the chat still has it; after a yes the default applies again.
+    if (this.#started.has(id) && (this.#ports.open(id) || this.#autoYes.has(id))) return false;
+    this.#resting.delete(id);
     this.#waking.add(id);
     void this.#ports
       .begin(id, text, this.#autoYes.has(id))
@@ -263,9 +285,14 @@ export class ContinueSessions {
 
   async #start(id: string): Promise<void> {
     const entry = this.#entries.get(id);
+    // Moved to another device while it waited: it goes on there, and nothing is written here.
+    if (this.#ports.records().find((record) => record.id === id)?.moved) {
+      this.#forget(id);
+      return;
+    }
     // The person was faster: their turn runs, and a second prompt would only get in its way.
     if (!entry || this.#ports.running(id)) {
-      this.#autoOpen.delete(id);
+      this.#guarded.delete(id);
       this.#forget(id);
       return;
     }
@@ -346,7 +373,8 @@ export interface ContinueChat {
   /** Lines the agent has sent so far. */
   readonly streamed: number;
   readonly sendReason: string | undefined;
-  setSessionMode(mode: 'manual' | 'auto'): void;
+  /** Resolves once whoever runs the session has taken it. */
+  setSessionMode(mode: 'manual' | 'auto'): Promise<void>;
   send(text: string): 'sent' | 'queued' | 'ignored';
 }
 
@@ -357,8 +385,9 @@ const START_WAIT_MS = 45_000;
 const LOOK_MS = 200;
 
 /**
- * Put `chat` into the mode, send, and wait until its agent is at work. **The mode first, and seen**: a host
- * that does not know the command would otherwise run the turn in the stored default, which may be Auto.
+ * Put `chat` into the mode, send, and wait until its agent is at work. **The mode first, and confirmed**: a
+ * host that does not know the command would otherwise run the turn in the stored default, which may be Auto.
+ * `permissionMode` alone does not confirm it: a chat in `lotsman listen` reads Manual until its host answers.
  */
 export async function beginIn(
   chat: ContinueChat,
@@ -367,9 +396,17 @@ export async function beginIn(
   sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)),
 ): Promise<void> {
   const mode = auto ? 'auto' : 'manual';
-  chat.setSessionMode(mode);
-  for (let waited = 0; chat.permissionMode !== mode; waited += LOOK_MS) {
-    if (waited >= MODE_WAIT_MS) throw new Error(_('its permission mode could not be set'));
+  let answer: 'none' | 'taken' | 'refused' = 'none';
+  chat.setSessionMode(mode).then(
+    () => (answer = 'taken'),
+    () => (answer = 'refused'),
+  );
+  // An in-process chat has answered by the next microtask.
+  await Promise.resolve();
+  const confirmed = (): boolean => answer === 'taken' && chat.permissionMode === mode;
+  for (let waited = 0; !confirmed(); waited += LOOK_MS) {
+    if (waited >= MODE_WAIT_MS || (answer as string) === 'refused')
+      throw new Error(_('its permission mode could not be set'));
     await sleep(LOOK_MS);
   }
   const before = chat.streamed;
