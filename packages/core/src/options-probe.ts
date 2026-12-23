@@ -85,6 +85,8 @@ export interface ThrowawayAgent {
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
   readonly open?: typeof openAgent;
+  /** See `OpenAgentOptions.whileUpdating`. */
+  readonly whileUpdating?: boolean;
 }
 
 /**
@@ -120,6 +122,7 @@ export async function withThrowawayAgent<T>(
     handle = await (agent.open ?? openAgent)({
       command: agent.command,
       gate: DENY_EVERYTHING,
+      ...(agent.whileUpdating ? { whileUpdating: true } : {}),
       mcpHold: hold,
       onSpawn: (close) => {
         kill = close;

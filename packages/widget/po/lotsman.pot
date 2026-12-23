@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 14:11+0100\n"
+"POT-Creation-Date: 2026-12-23 14:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -37,7 +37,7 @@ msgid ""
 msgstr ""
 
 #: packages/core/src/agents/adapter-setup.ts:119
-#: packages/core/src/agents/program-view.ts:155
+#: packages/core/src/agents/program-view.ts:167
 #: packages/widget/src/adapter-dialog.ts:189
 #: packages/widget/src/chat-reset.ts:157
 #: packages/widget/src/login-dialog.ts:213
@@ -92,28 +92,28 @@ msgid ""
 "yourself:"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:162
+#: packages/core/src/agents/adapter-update.ts:184
 msgid "Another version of the adapter for {agent} is installed"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:163
+#: packages/core/src/agents/adapter-update.ts:185
 msgid "Another version of {agent} is installed"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:166
+#: packages/core/src/agents/adapter-update.ts:188
 msgid ""
 "This chat still runs the one it started with, so new models may be missing. "
 "Restarting the agent keeps the conversation, but ends its background scripts "
 "and watchers."
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:170
+#: packages/core/src/agents/adapter-update.ts:192
 msgid ""
 "This chat still runs the one it started with, so new models may be missing. "
 "Restarting the agent keeps the conversation."
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:173
+#: packages/core/src/agents/adapter-update.ts:195
 msgid "Restart agent"
 msgstr ""
 
@@ -124,47 +124,47 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:520
+#: packages/core/src/agent-session.ts:521
 msgid ""
 "Lotsman may start this session by itself, so it asks you every time. That "
 "cannot be changed here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:523
+#: packages/core/src/agent-session.ts:524
 msgid ""
 "This session must ask before the agent does anything, and the agent could "
 "not be set to ask. Nothing was sent."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1663 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:1664 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1680
+#: packages/core/src/agent-session.ts:1681
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1685
+#: packages/core/src/agent-session.ts:1686
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1700
+#: packages/core/src/agent-session.ts:1701
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1767
+#: packages/core/src/agent-session.ts:1768
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1768
+#: packages/core/src/agent-session.ts:1769
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1773
+#: packages/core/src/agent-session.ts:1774
 msgid "Still running: {names}"
 msgstr ""
 
@@ -175,211 +175,263 @@ msgid ""
 "in its environment. lotsman never sees or stores it."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:40
+#: packages/core/src/agents/program-view.ts:46
 msgid "{agent} adapter"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:48
+#: packages/core/src/agents/program-view.ts:54
 msgid "Installed with its own installer"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:50
+#: packages/core/src/agents/program-view.ts:56
 msgid "Installed with npm"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:52
+#: packages/core/src/agents/program-view.ts:58
 msgid "Installed with pnpm"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:54
+#: packages/core/src/agents/program-view.ts:60
 msgid "Installed with Volta"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:56
+#: packages/core/src/agents/program-view.ts:62
 msgid "Comes with Lotsman and is updated with it"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:58
+#: packages/core/src/agents/program-view.ts:64
 msgid ""
 "Installed for the whole computer. Your software manager or administrator "
 "updates it"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:60
+#: packages/core/src/agents/program-view.ts:66
 msgid "Installed with {manager}. Update it there"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:62
+#: packages/core/src/agents/program-view.ts:68
 msgid ""
 "Lotsman cannot tell how it was installed. Update it the way you installed it"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:68
+#: packages/core/src/agents/program-view.ts:74
 msgid "Version unknown"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:69
+#: packages/core/src/agents/program-view.ts:75
 msgid "{installed} → {latest}"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:70
+#: packages/core/src/agents/program-view.ts:76
 msgid "{version}, up to date"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:77
+#: packages/core/src/agents/program-view.ts:83
 msgid "Updated from {from} to {to} on {day}"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:79
+#: packages/core/src/agents/program-view.ts:85
 msgid "Update on {day} left it at {from}"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:81
+#: packages/core/src/agents/program-view.ts:87
 msgid "Update on {day}: the new version did not work"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:83
+#: packages/core/src/agents/program-view.ts:89
 msgid "Update on {day} did not finish"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:85
+#: packages/core/src/agents/program-view.ts:91
 msgid "Went back from {from} to {to} on {day}"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:100
+#: packages/core/src/agents/program-view.ts:110
 msgid "Updates itself, unless you turned that off"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:103
+#: packages/core/src/agents/program-view.ts:115
 msgid "Adapter"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:105
-#: packages/core/src/agents/program-view.ts:130
+#: packages/core/src/agents/program-view.ts:117
+#: packages/core/src/agents/program-view.ts:142
 msgid "Update…"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:116
+#: packages/core/src/agents/program-view.ts:128
 msgid ""
 "Chats in Lotsman run the Claude Code inside the adapter. Updating Claude "
 "Code itself changes only your terminal."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:121
+#: packages/core/src/agents/program-view.ts:133
 msgid ""
 "Chats in Lotsman run Claude Code {version}, which comes inside the adapter. "
 "Updating Claude Code itself changes only your terminal."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:146
+#: packages/core/src/agents/program-view.ts:158
 msgid ""
 "This changes Claude Code in your terminal. Chats in Lotsman run the copy "
 "inside the adapter."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:147
+#: packages/core/src/agents/program-view.ts:159
 msgid ""
 "Chats that are open keep the version they started with until their agent "
 "restarts."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:149
+#: packages/core/src/agents/program-view.ts:161
 msgid "Update {program}?"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:150
+#: packages/core/src/agents/program-view.ts:162
 msgid "Installed is {installed}, available is {latest}."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:153
+#: packages/core/src/agents/program-view.ts:165
 msgid "Lotsman runs this command and then checks that the new version works:"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:156
+#: packages/core/src/agents/program-view.ts:168
 msgid "Update"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:179
+#: packages/core/src/agents/program-view.ts:191
 msgid "{program} updated"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:181
+#: packages/core/src/agents/program-view.ts:193
 msgid "Version {version} is installed and answers. New chats use it."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:182
+#: packages/core/src/agents/program-view.ts:194
 msgid "Version {version} is installed and starts. Your terminal uses it."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:190
+#: packages/core/src/agents/program-view.ts:202
 msgid "{program} was not updated"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:193
+#: packages/core/src/agents/program-view.ts:205
 msgid ""
 "The updater finished without an error, but version {version} is still the "
 "one that starts. It may follow another release channel, or have updated "
 "another copy. Lotsman starts {path}."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:203
+#: packages/core/src/agents/program-view.ts:215
 msgid "{program} does not work after the update"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:206
+#: packages/core/src/agents/program-view.ts:218
 msgid "The new version does not start."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:207
+#: packages/core/src/agents/program-view.ts:219
 msgid "Version {version} is installed, but it does not answer: {reason}"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:212
+#: packages/core/src/agents/program-view.ts:224
 msgid "Its installer has no way back to version {version}."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:213
+#: packages/core/src/agents/program-view.ts:225
 msgid "You can go back to version {version}."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:217
+#: packages/core/src/agents/program-view.ts:229
 msgid "Go back to {version}"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:221
+#: packages/core/src/agents/program-view.ts:233
 msgid "{program} was not found"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:222
+#: packages/core/src/agents/program-view.ts:234
 msgid ""
 "Lotsman could not start the updater. You can run this command in a terminal "
 "yourself:"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:228
+#: packages/core/src/agents/program-view.ts:240
 msgid "The update did not finish"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:230
+#: packages/core/src/agents/program-view.ts:242
 msgid ""
 "Version {version} is still installed. You can run this command in a terminal "
 "to see why:"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:247
+#: packages/core/src/agents/program-view.ts:259
 msgid "{program} is back at {version}"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:248
+#: packages/core/src/agents/program-view.ts:260
 msgid "The earlier version is installed and works."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:253
+#: packages/core/src/agents/program-view.ts:265
 msgid "{program} could not go back"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:254
+#: packages/core/src/agents/program-view.ts:266
 msgid "You can run this command in a terminal yourself:"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:289
+msgid "{program} was updated from {from} to {to}."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:295
+msgid "{program} {tried} did not work. Lotsman went back to {version}."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:301
+msgid "{program} does not work after the update to {tried}."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:304
+msgid ""
+"{program} could not be updated to {tried}. Version {version} is still "
+"installed."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:342
+msgid "Off"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:343
+msgid "Lotsman looks for new versions only when you press Check now."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:347
+msgid "Tell me"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:348
+msgid "Once a day Lotsman looks for new versions and shows them."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:352
+msgid "By itself"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:354
+msgid ""
+"Lotsman installs a version that is at least a day old while the agent rests, "
+"and goes back if it does not work."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:365
+msgid "Only with the button: your npm settings have an age rule of their own"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:366
+msgid "Only with the button: its installer cannot do it safely alone"
 msgstr ""
 
 #: packages/core/src/agent-tasks.ts:369
@@ -1759,15 +1811,15 @@ msgstr ""
 msgid "Subagent stopped after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task/run.ts:62
+#: packages/core/src/task/run.ts:63
 msgid "the agent asked a question that was not recorded"
 msgstr ""
 
-#: packages/core/src/task/run.ts:64
+#: packages/core/src/task/run.ts:65
 msgid "a request was declined"
 msgstr ""
 
-#: packages/core/src/task/run.ts:84
+#: packages/core/src/task/run.ts:85
 msgid "there is no task \"{id}\"; `lotsman tasks` lists them"
 msgstr ""
 

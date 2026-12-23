@@ -14,7 +14,14 @@ import { dirname, join } from 'node:path';
 
 import { fetchPackument, parseNpmrc, registryFor, type NpmrcConfig } from '@gjsify/npm-registry';
 
-import { latestAdapterVersions, type LatestVersionsCache } from './adapter-update.ts';
+import {
+  isNewerVersion,
+  LATEST_CHECK_INTERVAL_MS,
+  latestAdapterVersions,
+  type KnownReleases,
+  type LatestVersionsCache,
+  type Release,
+} from './adapter-update.ts';
 import { versionIn, type VersionSource } from './program-update.ts';
 
 const ADDRESS: Readonly<Record<'claude' | 'opencode' | 'pi', string>> = {
@@ -55,17 +62,31 @@ function readCache(file: string): LatestVersionsCache | null {
     for (const [name, version] of Object.entries(parsed.versions)) {
       if (typeof version === 'string') versions[name] = version;
     }
-    return { checkedAt: parsed.checkedAt, versions };
+    const releases = readReleases(parsed.releases);
+    return { checkedAt: parsed.checkedAt, versions, ...(releases ? { releases } : {}) };
   } catch {
     return null;
   }
+}
+
+function readReleases(value: unknown): Record<string, KnownReleases> | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const out: Record<string, KnownReleases> = {};
+  for (const [name, entry] of Object.entries(value as Record<string, Partial<KnownReleases> | null>)) {
+    if (typeof entry?.askedAt !== 'number' || !Array.isArray(entry.list)) continue;
+    const list = (entry.list as Partial<Release>[]).flatMap(({ version, at }) =>
+      typeof version === 'string' && typeof at === 'number' ? [{ version, at }] : [],
+    );
+    out[name] = { askedAt: entry.askedAt, list };
+  }
+  return out;
 }
 
 /** Atomic and quiet: a cache that cannot be written only means the sources are asked again next time. */
 function writeCache(file: string, entry: LatestVersionsCache): void {
   try {
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-    const temp = `${file}.tmp`;
+    const temp = `${file}.${process.pid}.tmp`;
     writeFileSync(temp, `${JSON.stringify(entry)}\n`, { mode: 0o600 });
     renameSync(temp, file);
   } catch {
@@ -77,6 +98,23 @@ function writeCache(file: string, entry: LatestVersionsCache): void {
 function userNpmrc(env: NodeJS.ProcessEnv): NpmrcConfig | undefined {
   const text = readText(env['npm_config_userconfig'] || join(homedir(), '.npmrc'));
   return text === null ? undefined : parseNpmrc(text);
+}
+
+/**
+ * Whether the person's npm settings already say how old a release has to be (`before`, `min-release-age`), in
+ * the environment, the user config or the global one of `prefix`. Only that is looked for.
+ */
+export function hasOwnAgeRule(prefix: string | null, env: NodeJS.ProcessEnv = process.env): boolean {
+  // npm takes its variables in any case, and `-` for `_`.
+  const set = new Map(
+    Object.entries(env).map(([name, value]) => [name.toLowerCase().replaceAll('-', '_'), value]),
+  );
+  if (set.has('npm_config_before') || set.has('npm_config_min_release_age')) return true;
+  const files = [
+    set.get('npm_config_userconfig') || join(homedir(), '.npmrc'),
+    set.get('npm_config_globalconfig') || (prefix === null ? null : join(prefix, 'etc', 'npmrc')),
+  ].filter((file) => file !== null);
+  return files.some((file) => /^[ \t]*(before|min-release-age)[ \t]*=/m.test(readText(file) ?? ''));
 }
 
 /**
@@ -150,4 +188,102 @@ export async function latestVersions(
 /** When the sources were last asked, or `null`. */
 export function lastChecked(cacheFile: string): number | null {
   return readCache(cacheFile)?.checkedAt ?? null;
+}
+
+/** How many releases per program are kept: enough to find one that is old enough. */
+const RELEASES_KEPT = 20;
+
+/** A registry's document with its times is megabytes for a package with many releases. */
+const RELEASES_TIMEOUT_MS = 30_000;
+
+/** The part of a registry's full document that is read. */
+export interface PackageTimes {
+  readonly versions: Readonly<Record<string, { readonly deprecated?: unknown }>>;
+  readonly time?: Readonly<Record<string, string>>;
+}
+
+/** The finished releases of a package that were not withdrawn, newest last. */
+export function releasesOf(document: PackageTimes): Release[] {
+  return Object.entries(document.versions)
+    .flatMap(([version, { deprecated }]) => {
+      const at = Date.parse(document.time?.[version] ?? '');
+      return deprecated || version.includes('-') || Number.isNaN(at) ? [] : [{ version, at }];
+    })
+    .sort((a, b) => (isNewerVersion(a.version, b.version) ? 1 : -1))
+    .slice(-RELEASES_KEPT);
+}
+
+export interface ReleaseLookup {
+  readonly cacheFile: string;
+  readonly now?: number;
+  readonly env?: NodeJS.ProcessEnv;
+  /** Ask again, also about a release that is known: it may have been withdrawn since. */
+  readonly force?: boolean;
+  /** Injected for tests. */
+  readonly releases?: (source: VersionSource) => Promise<readonly Release[]>;
+}
+
+/** OpenCode's service names only its newest release; the package it names there lists all, with their times. */
+const OPENCODE_PACKAGE = '@opencode/cli';
+
+/**
+ * The releases with their times, for an update nobody presses a button for. Asked only for a program whose
+ * newest version is newer than the installed one, and once per release: a list with its times is megabytes.
+ *
+ * The list is the whole truth: what it no longer holds was withdrawn. So with `force`, right before something
+ * is installed, a source that does not answer has no releases, whatever was known before.
+ */
+export async function releasesFor(
+  sources: readonly { readonly source: VersionSource; readonly latest: string }[],
+  lookup: ReleaseLookup,
+): Promise<Map<string, readonly Release[]>> {
+  const env = lookup.env ?? process.env;
+  const now = lookup.now ?? Date.now();
+  const cache = readCache(lookup.cacheFile);
+  const known: Record<string, KnownReleases> = { ...cache?.releases };
+  const ask =
+    lookup.releases ??
+    (async (source: VersionSource): Promise<readonly Release[]> => {
+      const name = source.kind === 'package' ? source.name : OPENCODE_PACKAGE;
+      const npmrc = userNpmrc(env);
+      const document = await fetchPackument(name, {
+        npmrc,
+        registry: registryOf(name, npmrc, env),
+        retries: 0,
+        timeoutMs: RELEASES_TIMEOUT_MS,
+        fullMetadata: true,
+      });
+      return releasesOf(document as PackageTimes);
+    });
+  const out = new Map<string, readonly Release[]>();
+  let changed = false;
+  for (const { source, latest } of sources) {
+    const name = sourceName(source);
+    const before = known[name];
+    // A list without the newest version is a registry that lags behind: asked again tomorrow, not every hour.
+    const fresh =
+      before !== undefined &&
+      (before.list.some(({ version }) => version === latest) ||
+        Math.abs(now - before.askedAt) < LATEST_CHECK_INTERVAL_MS);
+    if (fresh && !lookup.force) {
+      out.set(name, before.list);
+      continue;
+    }
+    try {
+      const list = await ask(source);
+      out.set(name, list);
+      known[name] = { askedAt: now, list };
+      changed = true;
+    } catch {
+      // No age, no update by itself; asked again next time.
+    }
+  }
+  if (changed && cache) writeCache(lookup.cacheFile, { ...cache, releases: known });
+  return out;
+}
+
+/** Whether the daily question is due, for a window that stays open for days. */
+export function checkIsDue(cacheFile: string, now: number = Date.now()): boolean {
+  const at = lastChecked(cacheFile);
+  return at === null || now - at >= LATEST_CHECK_INTERVAL_MS || at > now;
 }

@@ -14,9 +14,25 @@ import { dirname, join, resolve } from 'node:path';
 import { installedPackage } from './adapter-update.ts';
 import { agentVersion } from './agent-version.ts';
 import { bundledProgram, type BundledAgent } from './catalog.ts';
-import { latestVersions, readText, sourceName, type LatestLookup } from './latest-versions.ts';
+import {
+  hasOwnAgeRule,
+  latestVersions,
+  readText,
+  releasesFor,
+  sourceName,
+  type LatestLookup,
+  type ReleaseLookup,
+} from './latest-versions.ts';
 import { classifyInstall, KNOWN_PROGRAMS, type KnownProgram, type ProgramFacts } from './program-install.ts';
-import { updatePlan, updatesItself, versionIn, versionSource, type ProgramState } from './program-update.ts';
+import {
+  unattendedPlan,
+  updatePlan,
+  updatesItself,
+  versionIn,
+  versionSource,
+  type ProgramState,
+  type VersionSource,
+} from './program-update.ts';
 import { whichAsync } from './stdio.ts';
 
 function attempt<T>(read: () => T): T | null {
@@ -136,12 +152,14 @@ export async function programVersion(
 const spokenVersion = (known: KnownProgram, path: string): Promise<string | null> =>
   agentVersion({ id: known.agentId, title: known.program, program: path, args: [] }, path, false);
 
-export interface ProgramLookup extends LatestLookup, ProgramReader {
+export interface ProgramLookup extends LatestLookup, ProgramReader, Pick<ReleaseLookup, 'releases'> {
   /** Lotsman's own copies (`effectiveCatalog`); those that exist are listed. */
   readonly bundled?: readonly BundledAgent[];
   readonly home?: string | null;
-  /** Do not ask for newer versions: only what is installed. */
+  /** Ask nobody for newer versions: only what is installed. */
   readonly offline?: boolean;
+  /** Also look up how old the newer releases are, for updates "by itself". */
+  readonly ages?: boolean;
 }
 
 /** Every known program that is installed. Never rejects. */
@@ -173,9 +191,36 @@ export async function gatherPrograms(lookup: ProgramLookup): Promise<ProgramStat
       carries: known.key === 'claude:adapter' && facts.package ? carriedClaude(facts.package.manifest) : null,
       updatesItself: updatesItself(known, install),
       plan: updatePlan({ known, path: facts.path, version, install, packageName, latest: newest, home }),
+      packageName,
+      ...(install.owner === 'npm' && hasOwnAgeRule(install.prefix, lookup.env) ? { ownAgeRule: true } : {}),
     };
   });
-  return [...states, ...bundledStates(lookup.bundled ?? [])];
+  const aged = lookup.ages ? await withReleases(states, sources, lookup) : states;
+  return [...aged, ...bundledStates(lookup.bundled ?? [])];
+}
+
+/** With the releases of every program Lotsman could update by itself to the newest one. */
+async function withReleases(
+  states: readonly ProgramState[],
+  sources: readonly (VersionSource | null)[],
+  lookup: ProgramLookup,
+): Promise<ProgramState[]> {
+  const wanted = states.map((state, index) => {
+    const source = sources[index] ?? null;
+    const { latest } = state;
+    return source !== null && latest !== null && unattendedPlan(state, latest) !== null
+      ? { source, latest }
+      : null;
+  });
+  const releases = await releasesFor(
+    wanted.filter((it) => it !== null),
+    lookup,
+  ).catch(() => new Map<string, never>());
+  return states.map((state, index) => {
+    const it = wanted[index];
+    const found = it ? releases.get(sourceName(it.source)) : undefined;
+    return found ? { ...state, releases: found } : state;
+  });
 }
 
 function bundledStates(catalog: readonly BundledAgent[]): ProgramState[] {

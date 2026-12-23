@@ -4,6 +4,7 @@ packages/core/src/agents/adapter-setup.ts
 packages/core/src/agents/adapter-update.ts
 packages/core/src/agents/agent-group.ts
 packages/core/src/agents/agent-version.ts
+packages/core/src/agents/auto-update.ts
 packages/core/src/agents/catalog.ts
 packages/core/src/agents/choice.ts
 packages/core/src/agents/claude-background.ts
@@ -165,6 +166,7 @@ packages/core/src/scroll.ts
 packages/core/src/send-now.ts
 packages/core/src/send-queue.ts
 packages/core/src/sentence-chunker.ts
+packages/core/src/session-meta.ts
 packages/core/src/slash-commands.ts
 packages/core/src/speakable.ts
 packages/core/src/spoken-messages.ts

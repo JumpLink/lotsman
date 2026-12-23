@@ -36,6 +36,9 @@ export function readUpdateRecords(file: string): UpdateRecords {
       outcome: entry.outcome!,
       from: entry.from,
       to: typeof entry.to === 'string' ? entry.to : null,
+      ...(entry.byItself === true ? { byItself: true as const } : {}),
+      ...(entry.untold === true ? { untold: true as const } : {}),
+      ...(typeof entry.tried === 'string' ? { tried: entry.tried } : {}),
     };
   }
   return out;
@@ -44,4 +47,15 @@ export function readUpdateRecords(file: string): UpdateRecords {
 export function saveUpdateRecord(file: string, key: string, record: UpdateRecord): void {
   const next = { ...readUpdateRecords(file), [key]: record };
   writePrivateFile(file, `${JSON.stringify(next, null, 2)}\n`, 'agent-updates');
+}
+
+/** The person has read about these. A record that is newer than what was shown keeps its mark. */
+export function markTold(file: string, keys: readonly string[], shown: UpdateRecords): void {
+  const records = readUpdateRecords(file);
+  const next = Object.entries(records).map(([key, record]): [string, UpdateRecord] => {
+    if (!keys.includes(key) || record.at !== shown[key]?.at) return [key, record];
+    const { untold: _told, ...rest } = record;
+    return [key, rest];
+  });
+  writePrivateFile(file, `${JSON.stringify(Object.fromEntries(next), null, 2)}\n`, 'agent-updates');
 }
