@@ -834,10 +834,11 @@ function sanitizeTitles(record: SessionRecord): void {
     delete record.agentChild;
   // Whatever a hand wrote there, it is read as the stricter of the two.
   if ('supervised' in record) record.supervised = true;
-  if ('wanted' in record) {
-    const wanted = cleanWanted(record.wanted);
-    if (wanted === null) delete record.wanted;
-    else record.wanted = wanted;
+  for (const key of ['wanted', 'reported'] as const) {
+    if (!(key in record)) continue;
+    const values = cleanWanted(record[key]);
+    if (values === null) delete record[key];
+    else record[key] = values;
   }
   if ('mcp' in record) {
     const mcp = cleanMcp(record.mcp);

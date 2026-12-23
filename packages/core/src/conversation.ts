@@ -8,6 +8,7 @@
 
 import {
   newSession,
+  withReported,
   withWanted,
   type AgentSource,
   type SessionRecord,
@@ -38,6 +39,8 @@ export interface ConversationInput {
   readonly supportsResumeSession: boolean;
   /** The model and effort the person asked for on the new chat's card, or a start's spec (ADR 0049). */
   readonly wanted?: WantedSettings;
+  /** What the agent said it runs on, for a caller that asks for nothing else (`lotsman start`). */
+  readonly reported?: WantedSettings;
   readonly supervised?: true;
   /** The names of the MCP servers it starts with (ADR 0052). Absent: the caller gave the agent no list. */
   readonly mcp?: readonly string[];
@@ -57,7 +60,8 @@ export function conversationRecord(input: ConversationInput): SessionRecord {
     ...(input.supervised ? { supervised: true } : {}),
     ...(input.mcp ? { mcp: input.mcp } : {}),
   });
-  return input.wanted ? withWanted(record, input.wanted) : record;
+  const chosen = input.wanted ? withWanted(record, input.wanted) : record;
+  return input.reported ? withReported(chosen, input.reported) : chosen;
 }
 
 /**

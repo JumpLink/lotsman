@@ -313,6 +313,8 @@ export interface LotsmanChatOptions {
   readonly createSession?: (record: SessionRecord) => void;
   /** Keep the model and effort the person picked in a session (`withWanted`, ADR 0049). */
   readonly saveWanted?: AgentSessionOptions['saveWanted'];
+  /** Keep the model and effort the agent last reported for a session (`withReported`, ADR 0049). */
+  readonly saveReported?: AgentSessionOptions['saveReported'];
   /** Persists which MCP servers a session has on; see `AgentSessionOptions`. */
   readonly saveMcp?: AgentSessionOptions['saveMcp'];
   /** Persist streamed transcript lines. Called once per arriving batch, in order. */
@@ -990,6 +992,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.createSession ? { create: options.createSession } : {}),
       ...(options.history ? { history: options.history } : {}),
       ...(options.saveWanted ? { saveWanted: options.saveWanted } : {}),
+      ...(options.saveReported ? { saveReported: options.saveReported } : {}),
       ...(options.saveMcp ? { saveMcp: options.saveMcp } : {}),
       ...(options.agentSource ? { source: options.agentSource } : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),

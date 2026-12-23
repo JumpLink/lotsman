@@ -21,6 +21,7 @@ import {
   newSession,
   withUserTitle,
   withMcp,
+  withReported,
   withWanted,
   type TranscriptEntry,
 } from '@lotsman/session';
@@ -287,6 +288,28 @@ export default async () => {
         expect(createSessionStore(file).get('a')?.wanted).toStrictEqual({ model: 'm' });
         store.update('a', (record) => withWanted(record, {}));
         expect(readFileSync(onDisk, 'utf8').includes('wanted')).toBe(false);
+      });
+    });
+
+    await it('keeps what the agent last reported beside the pick, without moving the session', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const onDisk = join(dir, 'sessions.d', 'a.json');
+        const store = createSessionStore(file);
+        store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        expect(createSessionStore(file).get('a')?.reported).toBe(undefined);
+        store.update('a', (record) => withWanted(record, { effort: 'high' }));
+        const seen = store.update('a', (record) => withReported(record, { model: 'm', effort: 'low' }));
+        expect(seen?.updatedAt).toBe(AT);
+        const read = createSessionStore(file).get('a');
+        expect(read?.reported).toStrictEqual({ model: 'm', effort: 'low' });
+        expect(read?.wanted).toStrictEqual({ effort: 'high' });
+        // Written by hand: a mode is dropped, and something that is no object costs only the field.
+        const raw = JSON.parse(readFileSync(onDisk, 'utf8'));
+        writeFileSync(onDisk, JSON.stringify({ ...raw, reported: { model: 'm', mode: 'plan' } }));
+        expect(createSessionStore(file).get('a')?.reported).toStrictEqual({ model: 'm' });
+        writeFileSync(onDisk, JSON.stringify({ ...raw, reported: 'm' }));
+        expect(createSessionStore(file).get('a')?.reported).toBe(undefined);
       });
     });
 

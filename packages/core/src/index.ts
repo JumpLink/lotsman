@@ -317,6 +317,7 @@ export {
 export {
   applyWanted,
   boundSession,
+  reportedIn,
   unofferedSentence,
   waitingRow,
   wantedFieldOf,
@@ -918,6 +919,7 @@ export {
   currentName,
   distinctDetail,
   modeButton,
+  valueText,
   EFFORT_CATEGORY,
   NO_COMPOSER_MENU,
   type ComposerMenu,

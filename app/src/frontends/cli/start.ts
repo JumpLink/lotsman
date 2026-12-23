@@ -18,6 +18,7 @@ import {
   conversationRecord,
   installInterruptHandler,
   openAgent,
+  reportedIn,
   sessionMeta,
   runTurn,
   toTranscript,
@@ -125,6 +126,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
           cwd,
           prompt: text,
           at: at(),
+          reported: reportedIn(session.configOptions),
           supportsLoadSession: agent.client.supportsLoadSession,
           supportsResumeSession: agent.client.supportsResumeSession,
           // The names it started with, so a resume or a window gives it the same (ADR 0052).
