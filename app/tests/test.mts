@@ -28,6 +28,7 @@ import sessionOffer from './unit/core/session-offer.test.ts';
 import takeOverLink from './unit/core/take-over-link.test.ts';
 import takeOverSource from './unit/core/take-over-source.test.ts';
 import takeOverTarget from './unit/core/take-over-target.test.ts';
+import accountEdit from './unit/core/account-edit.test.ts';
 import accountState from './unit/core/account-state.test.ts';
 import accountUsage from './unit/core/account-usage.test.ts';
 import changeAccountTest from './unit/core/change-account.test.ts';
@@ -244,6 +245,7 @@ run({
   turnSilence,
   remoteSourceTests,
   agentState,
+  accountEdit,
   accountState,
   accountUsage,
   changeAccountTest,

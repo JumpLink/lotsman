@@ -280,6 +280,16 @@ export default async () => {
           expect(() => host.resume('ses_work')).toThrow();
           settle(undefined);
           expect(() => host.resume('ses_work')).toThrow();
+          // Added while this host runs, as Preferences of a window beside `lotsman listen` does.
+          const offered = () => host.info().agents?.map(({ id }) => id) ?? [];
+          expect(offered().includes('claude:host:work')).toBe(false);
+          mkdirSync(folder);
+          settle({ claude: [{ id: 'new', name: 'New', folder }] });
+          expect(offered().includes('claude:host:new')).toBe(true);
+          expect(
+            host.startFor({ agent: 'claude:host:new', cwd: dir }).spec.command.env?.['CLAUDE_CONFIG_DIR'],
+          ).toBe(folder);
+          expect(() => host.resume('ses_work')).toThrow();
           expect(envOf('ses_own')).toBe(undefined);
         } finally {
           if (path === undefined) delete process.env['PATH'];

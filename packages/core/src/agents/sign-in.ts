@@ -46,6 +46,28 @@ export function signInCommandFor(agent: AgentCommand, options: SignInOptions = {
   return null;
 }
 
+/** How long the agent may take to say whether it is signed in. */
+const STATUS_WAIT_MS = 20_000;
+
+/**
+ * Whether the agent is signed in on its account, `null` when it could not say. `claude auth status` answers with
+ * its exit code; what it prints has the account's address in it, and nobody reads it. Never rejects.
+ */
+export function signedIn(
+  agent: AgentCommand,
+  deps: RunSignInDeps & { readonly timeoutMs?: number } = {},
+): Promise<boolean | null> {
+  const login = signInCommandFor(agent);
+  if (login === null || agent.id !== CLAUDE_COMMAND.id) return Promise.resolve(null);
+  const run = runSignIn({ ...login, args: ['auth', 'status'] }, deps);
+  const timer = setTimeout(() => run.cancel(), deps.timeoutMs ?? STATUS_WAIT_MS);
+  return run.done.then((result) => {
+    clearTimeout(timer);
+    if (result.kind === 'signed-in') return true;
+    return result.kind === 'failed' && result.code === 1 ? false : null;
+  });
+}
+
 /** Whether a window can offer a Sign in button for this agent without asking for anything first. */
 export function windowCanSignIn(agent: AgentCommand): boolean {
   return agent.id === CLAUDE_COMMAND.id;
@@ -90,12 +112,14 @@ export function runSignIn(command: AgentCommand, deps: RunSignInDeps = {}): Sign
     }
     child.on('error', (error: NodeJS.ErrnoException) => {
       resolve(
-        error.code === 'ENOENT' ? { kind: 'missing', program: command.program } : { kind: 'failed', code: 1 },
+        error.code === 'ENOENT'
+          ? { kind: 'missing', program: command.program }
+          : { kind: 'failed', code: 126 },
       );
     });
     child.on('exit', (code) => {
       if (cancelled) resolve({ kind: 'cancelled' });
-      else resolve(code === 0 ? { kind: 'signed-in' } : { kind: 'failed', code: code ?? 1 });
+      else resolve(code === 0 ? { kind: 'signed-in' } : { kind: 'failed', code: code ?? 126 });
     });
   });
   return {

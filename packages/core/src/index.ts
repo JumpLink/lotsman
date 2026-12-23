@@ -257,8 +257,10 @@ export {
 export { runAdapterInstall, type AdapterInstallDeps, type AdapterInstallRun } from './agents/adapter-run.ts';
 export {
   runSignIn,
+  signedIn,
   signInCommandFor,
   windowCanSignIn,
+  type RunSignInDeps,
   type SignInOptions,
   type SignInResult,
   type SignInRun,
@@ -292,11 +294,13 @@ export {
   agentLabel,
   findNewChatAgent,
   needsPicker,
+  agentsNow,
   newChatAgents,
   newChatLabel,
   withAccounts,
   withoutAccounts,
   type NewChatAgent,
+  type NewChatAgents,
 } from './agents/new-chat.ts';
 export {
   FIRST_ACCOUNT,
@@ -829,6 +833,7 @@ export {
 } from './restore-folder.ts';
 export {
   accountChoices,
+  accountStates,
   accountConsequence,
   accountEntry,
   accountNamed,
@@ -840,6 +845,13 @@ export {
   type AccountChoice,
   type AccountMove,
 } from './change-account.ts';
+export {
+  accountNameProblem,
+  accountSlug,
+  folderForAccount,
+  newAccountId,
+  withClaudeAccounts,
+} from './agents/account-edit.ts';
 export { usageSections, type UsageSection } from './account-usage.ts';
 export {
   isLimitNoticeKind,

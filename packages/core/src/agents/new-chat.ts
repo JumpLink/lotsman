@@ -52,6 +52,12 @@ export function newChatAgents(context: ResolveContext, setting: AgentChoice | nu
   return withAccounts(list, context.accounts);
 }
 
+/** The agents a surface offers: a list, or what looks them up, when an account may come or go meanwhile. */
+export type NewChatAgents = readonly NewChatAgent[] | (() => readonly NewChatAgent[]);
+
+export const agentsNow = (agents: NewChatAgents | undefined): readonly NewChatAgent[] =>
+  typeof agents === 'function' ? agents() : (agents ?? []);
+
 /** `list` with the further accounts of each agent behind it. A bundled copy keeps one login of its own. */
 export function withAccounts(
   list: readonly NewChatAgent[],

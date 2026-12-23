@@ -90,6 +90,8 @@ export {
   type ProviderSettingsPageOptions,
 } from './provider-settings.ts';
 // The page behind `LotsmanChat.sessionInfoPage()`, for a host that has the servers but no chat.
+// The agent's own login (ADR 0031) from a host's own settings.
+export { SignInDialog, type SignInDialogHooks } from './sign-in-dialog.ts';
 export { AskCards, buildAskCard, type AskEnd } from './ask-card.ts';
 // A session of another device, read only, with the same question cards (ADR 0034).
 export { LotsmanReader, type ReaderCard } from './reader.ts';

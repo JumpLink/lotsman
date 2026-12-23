@@ -179,7 +179,9 @@ import {
   type McpServer,
   type AdapterOffer,
   type ProgramState,
+  agentsNow,
   type NewChatAgent,
+  type NewChatAgents,
   type NewSessionMemory,
   type NewSessionSpec,
   type ProfileSession,
@@ -302,8 +304,9 @@ export interface LotsmanChatOptions {
   /**
    * The agents a new chat may start on, the default first. With fewer than two entries no picker is
    * drawn. Takes effect only together with `resolveAgent`, which is what turns a choice into a command.
+   * A function is asked for each new chat, and by `refreshNewChatAgents`.
    */
-  readonly newChatAgents?: readonly NewChatAgent[];
+  readonly newChatAgents?: NewChatAgents;
   /**
    * Agents installed on this machine without their ACP adapter (ADR 0038 point 2, `adaptersToInstall`).
    * The new chat card lists them with Install…; the adapter is installed only after the person said yes.
@@ -926,7 +929,8 @@ export class LotsmanChat extends Adw.Bin {
   /** The session on screen, or `null` while none is. */
   #openRecord: SessionRecord | null = null;
   readonly #newChat: LotsmanChatOptions['newChat'];
-  readonly #newChatAgents: readonly NewChatAgent[];
+  #newChatAgents: readonly NewChatAgent[];
+  readonly #agentsNow: () => readonly NewChatAgent[];
   /** The folder the person last chose in this widget and used. */
   #lastCwd: string | null = null;
   /** The waiting chat's folder is the person's own choice. */
@@ -1028,7 +1032,8 @@ export class LotsmanChat extends Adw.Bin {
     });
     this._newChatCardHost.child = this.#card.widget;
     this.#adapterOffers = options.adapterOffers ?? [];
-    this.#newChatAgents = options.resolveAgent && options.newChatAgents ? options.newChatAgents : [];
+    this.#agentsNow = () => (options.resolveAgent ? agentsNow(options.newChatAgents) : []);
+    this.#newChatAgents = this.#agentsNow();
     this.#gate = options.gate;
     this.#publish = options.publishQuestion;
     this.#publishAsk = options.publishAsk;
@@ -1584,7 +1589,7 @@ export class LotsmanChat extends Adw.Bin {
     // The card starts on what New chat remembered: the agent used last (while it is still offered)
     // and that agent's model and effort, which the agent's answer still has to confirm.
     const memory = this.#newSessionMemory();
-    const agents = this.#newChatAgents;
+    const agents = (this.#newChatAgents = this.#agentsNow());
     this.#newChatAgentIndex = defaultAgentIndex(agents, memory);
     const chosen = agents[this.#newChatAgentIndex];
     if (chosen) {
@@ -1764,6 +1769,38 @@ export class LotsmanChat extends Adw.Bin {
     this.#transcript.setAgentName(this.#nameOf(chosen));
     this.#agent.chooseNewChatOptions(rememberedFor(this.#newSessionMemory(), chosen.id));
     this.#renderCard();
+  }
+
+  /**
+   * An account came, went or got another name (ADR 0056). A waiting new chat keeps its choice while that is
+   * offered; else it is back on the default, never quietly on another account of the same agent.
+   */
+  refreshNewChatAgents(): void {
+    const before = this.#newChatAgents[this.#newChatAgentIndex];
+    const agents = (this.#newChatAgents = this.#agentsNow());
+    if (this.#waitingCwd !== null && agents.length > 0) {
+      const kept = before ? findNewChatAgent(agents, before) : -1;
+      this.#newChatAgentIndex = Math.max(0, kept);
+      this.#card.setAgents(
+        agents.map((entry) => entry.label),
+        this.#newChatAgentIndex,
+      );
+      if (kept < 0) this.#chooseNewChatAgent(0);
+      else this.#renderCard();
+    }
+    this.#config.refresh();
+    this.#renderLimitNotice();
+  }
+
+  /**
+   * A login on `account` of `agentId` went through outside this chat. An agent that does nothing starts again, so
+   * that it reads it; one that works is left alone.
+   */
+  accountSignedIn(agentId: string, account: string | null): void {
+    const own = this.#openRecord ? agentRefOf(this.#openRecord) : null;
+    if (own?.id !== agentId || (own.account ?? null) !== account) return;
+    if (this.#agent.agentRunning && !this.turnRunning && !this.#agent.tasksRunning)
+      void this.#agent.restartAgent({ loginOf: agentKey(agentId, account ?? undefined) });
   }
 
   /** The cache of what agents offer changed outside this chat: redraw the row and the card. */
