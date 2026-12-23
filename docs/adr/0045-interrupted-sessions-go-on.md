@@ -104,10 +104,20 @@ every hidden session would be the pre-authorized session guardrail 1 forbids.
 
 ### `lotsman listen`
 
-`listen` keeps continuing the turns it ran, from `hosted-turns.json`, in the same line and with the same
-words. While the window is connected to `listen` it leaves those alone. If the window hosts the sessions
-itself, it first takes them out of that journal, under its lock, so only one of the two can continue them.
-`listen` cannot show a question, so its rule stays: only the development profile continues by itself.
+`listen` writes down the turns it runs (`hosted-turns.json`). When it was restarted, **a window that starts as
+well goes on with them**, not `listen`: only the window can ask about Auto, show the progress and stop them,
+and hand the agents their tools with a token it knows. The chats still run in `listen`.
+
+- `listen` keeps the turns for 30 s and starts none. A window asks for them over the local link (`turns`),
+  writes them on its own record and says so (`turns.taken`). If it goes away before that, `listen` has them
+  back. A turn is with one of the two, never with both. A paired device cannot ask for them.
+- **Without a window `listen` goes on alone**, in the same line and with the same words. Each session is in
+  Manual, whatever `settings.json` says, and a card is published as a question. Its agent has the person's
+  MCP servers and Lotsman's own; one that needs the keyring or a sign-in is left out. A window opened later
+  does not ask about Auto for these: the person switches a chat themselves.
+- The default profile still does not go on alone. The turns wait there for a window, up to a day.
+- A window that hosts its chats itself takes the turns out of that file, under its lock.
+- If only the window restarts, the turns were never cut off, and nothing is continued.
 
 ### The first restart
 

@@ -45,6 +45,7 @@ import type { DeviceRight } from '../devices.ts';
 import type { PermissionQuestion } from '../permission.ts';
 import { callHost, isHostOp, mayCall, type CheckOp, type Principal } from './host-calls.ts';
 import { RewindInProgressError } from '../rewind.ts';
+import type { TurnOffer } from './left-turns.ts';
 import type { HostedSession, HostedView, ViewerEvents } from './hosted-session.ts';
 import { CHAT_BACKEND_GETTERS, CHAT_BACKEND_METHODS, type HostSessionSpec } from './remote-backend.ts';
 import type { Frame, FrameLink } from './local-link.ts';
@@ -168,6 +169,8 @@ export interface HostServerOptions {
   ) => string | null;
   /** What the memory watchdog of this process says (ADR 0050), for a window whose sessions run here. */
   readonly memory?: () => MemoryWatchState;
+  /** The turns this host found cut off, for a window that goes on with them (ADR 0045). */
+  readonly turns?: TurnOffer;
   readonly startFor?: (request: { readonly agent: string; readonly cwd: string }) => {
     readonly spec: HostSessionSpec;
     readonly agent: { readonly id: string; readonly source: AgentSource };
@@ -288,6 +291,8 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   const contexts = new WeakMap<HostedSession, string | null>();
   /** What each open ask is, so a device's reply is checked as what it answers. */
   const askKinds = new Map<string, { event: string; question?: PermissionQuestion; sub: number }>();
+  /** Set while this link was given the cut-off turns and has not said that it has them on record. */
+  let holdsTurns = false;
   /** Set while this link is a window that takes offered sessions. */
   let unwatchOffers: (() => void) | null = null;
   let nextSub = 1;
@@ -462,6 +467,17 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       if (principalOf().kind !== 'person') throw new Error('only a window of this machine asks that');
       return options.memory?.() ?? MEMORY_FINE;
     }
+    if (op === 'turns' || op === 'turns.taken') {
+      if (principalOf().kind !== 'person') throw new Error('only a window of this machine takes turns');
+      if (op === 'turns') {
+        const turns = options.turns?.offer() ?? [];
+        holdsTurns ||= turns.length > 0;
+        return turns as unknown;
+      }
+      if (holdsTurns) options.turns?.taken();
+      holdsTurns = false;
+      return true;
+    }
     if (op === 'info') {
       check('read');
       if (!options.info) throw new Error('this host offers no new sessions');
@@ -581,10 +597,11 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       if (live && live !== viewer.hosted) {
         viewer.view.detach();
         const own = viewer.hosted;
-        if (own.viewers === 0 && own.controller.snapshot.sessionId === null)
-          await options.service.release(own);
+        // Before anything is awaited: the calls right behind this one are meant for the joined session.
         const joined: Viewer = { ...viewer, hosted: live, view: live.attach(viewer.events) };
         viewers.set(viewer.sub, joined);
+        if (own.viewers === 0 && own.controller.snapshot.sessionId === null)
+          await options.service.release(own);
         link.send({ sub: viewer.sub, event: 'state', data: backendState(joined.view) });
         return null;
       }
@@ -739,6 +756,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   });
   link.onClose(() => {
     unwatchOffers?.();
+    if (holdsTurns) options.turns?.back();
     for (const viewer of viewers.values()) viewer.view.detach();
     viewers.clear();
   });

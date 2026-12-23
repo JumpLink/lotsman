@@ -81,6 +81,7 @@ import {
   WindowQuestions,
   envKnob,
   SessionService,
+  parseLeftTurns,
   remoteBackends,
   callHost,
   parseLiveEntries,
@@ -562,7 +563,14 @@ const memoryState = async (): Promise<MemoryWatchState> => {
 };
 if (remoteHost) console.log('lotsman: sessions run in lotsman listen');
 // Where an agent's `lotsman_screenshot` / `lotsman_restart` land, and the restart this copy resumes from.
-const selfControl = selfControlHost(listenPaths(), remoteHost !== null);
+const selfControl = selfControlHost(
+  listenPaths(),
+  remoteHost && {
+    // An older `listen` does not know the call and goes on with them itself.
+    turns: parseLeftTurns(await remoteHost.call('turns').catch(() => [])),
+    taken: () => void remoteHost.call('turns.taken').catch(() => undefined),
+  },
+);
 // Other devices' sessions through `listen`'s node over the same link, while it holds the node (ADR 0034 §8).
 const listenDevices = remoteHost ? linkedDevices(remoteHost) : null;
 // `listen` gets the offers while it holds the node, and hands them to this window. An older one cannot.

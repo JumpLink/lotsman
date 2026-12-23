@@ -4,17 +4,20 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { SessionService } from '@lotsman/core';
+import { SessionService, type LeftTurn } from '@lotsman/core';
 
 import { AGENT_GONE_GRACE_MS } from '../../../src/core/interrupted.ts';
 import {
-  claimTurns,
   TurnJournal,
-  continueTurns,
+  LeftTurns,
   journalFile,
-  takeInterrupted,
+  takeTurns,
   type TurnSource,
 } from '../../../src/core/host-turns.ts';
+
+/** What may be continued unasked, by id. */
+const takeInterrupted = (dir: string, now?: number): string[] =>
+  takeTurns(dir, now).flatMap(({ id, continued }) => (continued ? [] : [id]));
 
 const running = (...ids: string[]): TurnSource[] =>
   ids.map((id) => ({
@@ -126,57 +129,188 @@ export default async () => {
     await it('a turn that waits for its place stays on record, whatever runs meanwhile', async () => {
       withDir((dir) => {
         const journal = new TurnJournal(dir);
-        journal.hold(['a', 'b'], 1000);
+        journal.hold([
+          { id: 'a', at: 1000 },
+          { id: 'b', at: 1000 },
+        ]);
         journal.continuing('a', 1100);
         journal.sync(running('a'), 2000);
         expect(takeInterrupted(dir, 3000)).toStrictEqual(['b']);
       });
     });
 
-    await it('a window that hosts takes over only what is still there', async () => {
+    await it('it says which turns ran in Auto, as they are now', async () => {
       withDir((dir) => {
-        new TurnJournal(dir).sync(running('a'), 1000);
-        expect(claimTurns(dir, ['a', 'ended'], 2000)).toStrictEqual(['a']);
-        expect(claimTurns(dir, ['a'], 2000)).toStrictEqual([]);
+        const journal = new TurnJournal(dir);
+        const inMode = (permissionMode: string): TurnSource[] => [
+          { controller: { ...running('a')[0]!.controller, permissionMode } },
+        ];
+        journal.sync(inMode('manual'), 1000);
+        journal.sync(inMode('auto'), 2000);
+        expect(takeTurns(dir, 3000)).toStrictEqual([{ id: 'a', at: 1000, ranAuto: true }]);
+        journal.sync(inMode('manual'), 4000);
+        expect(takeTurns(dir, 5000)).toStrictEqual([{ id: 'a', at: 1000 }]);
       });
     });
 
-    await it('continues each session with no viewer, and skips one that cannot be opened', async () => {
-      const prompts: string[] = [];
-      let bound = '';
-      const service = new SessionService({
-        build: () =>
-          ({
-            snapshot: { sessionId: null, attachment: { status: 'attached' } },
-            bind: (session: { id: string }) => (bound = session.id),
-            prompt: async (text: string) => void prompts.push(`${bound}: ${text}`),
-          }) as never,
+    await it('a turn a window goes on with is a continuation, the one after it is not', async () => {
+      withDir((dir) => {
+        const journal = new TurnJournal(dir);
+        journal.hold([{ id: 'a', at: 1000 }]);
+        journal.handOver('a');
+        expect(existsSync(journalFile(dir))).toBe(false);
+        journal.sync(running('a'), 2000);
+        expect(takeTurns(dir, 3000)).toStrictEqual([{ id: 'a', at: 2000, continued: true }]);
+        journal.sync([], 4000);
+        journal.sync(running('a'), 5000);
+        expect(takeTurns(dir, 6000)).toStrictEqual([{ id: 'a', at: 5000 }]);
       });
-      const log: string[] = [];
-      const dir = mkdtempSync(join(tmpdir(), 'turns-'));
-      try {
-        const queue = continueTurns(['moved', 'a'], {
-          service,
-          journal: new TurnJournal(dir),
-          optionsFor: () => ({}) as never,
-          resume: (id) => {
-            if (id === 'moved') throw new Error('it continues elsewhere');
-            return { spec: {} as never, session: { id } as never };
-          },
-          text: (id) => `go on, ${id}`,
-          room: () => true,
-          log: (line) => log.push(line),
-        });
-        while (queue.left > 0) await new Promise<void>((done) => setTimeout(done, 5));
+    });
+
+    await it('continues each session with no viewer, in Manual, and skips one that cannot be opened', async () => {
+      await withTurns(['moved', 'a'], {}, async ({ left, prompts, service, log, dir }) => {
+        left.begin(0);
+        await until(() => prompts.length === 1 && left.left === 0);
         // Marked before its prompt went out, and the one that could not be opened is off the record.
         expect(takeInterrupted(dir)).toStrictEqual([]);
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
-      expect(prompts.join()).toBe('a: go on, a');
-      expect(service.all.length).toBe(1);
-      expect(service.all[0]!.viewers).toBe(0);
-      expect(log.some((line) => line.includes('it continues elsewhere'))).toBe(true);
+        expect(prompts).toStrictEqual(['a manual: go on, a']);
+        expect(service.all.length).toBe(1);
+        expect(service.all[0]!.viewers).toBe(0);
+        expect(log.some((line) => line.includes('it continues elsewhere'))).toBe(true);
+      });
+    });
+
+    await it('a chat opened in Auto and not spoken to is gone on with, in Manual', async () => {
+      await withTurns(['a'], {}, async ({ left, prompts, service }) => {
+        const { view } = service.host({ permissionMode: 'auto', events: SILENT } as never);
+        view.bind({ id: 'a' } as never);
+        left.begin(0);
+        await until(() => prompts.length === 1);
+        expect(prompts).toStrictEqual(['a manual: go on, a']);
+        expect(service.all.length).toBe(1);
+      });
+    });
+  });
+
+  await describe('host-turns: a window takes them over', async () => {
+    await it('it gets all of them, and the host starts none', async () => {
+      await withTurns(['a', 'b'], {}, async ({ left, prompts, dir }) => {
+        left.begin(20);
+        expect(left.offer().map(({ id }) => id)).toStrictEqual(['a', 'b']);
+        // A second window finds nothing while the first one has not answered.
+        expect(left.offer().length).toBe(0);
+        await wait(60);
+        expect(prompts.length).toBe(0);
+        // Still on this record: a host that ends now loses none.
+        expect(existsSync(journalFile(dir))).toBe(true);
+        left.taken();
+        expect(existsSync(journalFile(dir))).toBe(false);
+        await wait(20);
+        expect(prompts.length).toBe(0);
+        expect(left.offer().length).toBe(0);
+      });
+    });
+
+    await it('a window that goes away before it has them gives them back', async () => {
+      await withTurns(['a'], {}, async ({ left, prompts }) => {
+        left.begin(20);
+        left.offer();
+        await wait(40);
+        left.back();
+        await until(() => prompts.length === 1);
+      });
+    });
+
+    await it('a window that comes late gets what still waits', async () => {
+      await withTurns(['a'], { room: () => false }, async ({ left, prompts }) => {
+        left.begin(0);
+        await wait(20);
+        expect(left.offer().map(({ id }) => id)).toStrictEqual(['a']);
+        left.taken();
+        expect(prompts.length).toBe(0);
+      });
+    });
+
+    await it('the default profile never goes on alone, and hands them over all the same', async () => {
+      await withTurns(['a'], { alone: false }, async ({ left, prompts }) => {
+        left.begin(0);
+        await wait(20);
+        expect(prompts.length).toBe(0);
+        expect(left.offer().length).toBe(1);
+        left.back();
+        await wait(20);
+        expect(prompts.length).toBe(0);
+      });
+    });
+
+    await it('one that was a continuation already is only handed over', async () => {
+      await withTurns([], { turns: [{ id: 'a', at: 1, continued: true }] }, async ({ left, prompts }) => {
+        left.begin(0);
+        await wait(20);
+        expect(prompts.length).toBe(0);
+        expect(left.offer()).toStrictEqual([{ id: 'a', at: 1, continued: true }]);
+      });
     });
   });
 };
+
+const SILENT = { onSnapshot: () => undefined, onEntries: () => undefined };
+const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+async function until(ready: () => boolean): Promise<void> {
+  for (const end = Date.now() + 5000; !ready(); await wait(5))
+    if (Date.now() > end) throw new Error('waited in vain');
+}
+
+/** The turns of `ids` left to a host whose chats only write down what they are told, and in which mode. */
+async function withTurns(
+  ids: readonly string[],
+  options: Partial<Pick<ConstructorParameters<typeof LeftTurns>[1], 'room' | 'alone'>> & {
+    readonly turns?: readonly LeftTurn[];
+  },
+  run: (made: {
+    left: LeftTurns;
+    prompts: string[];
+    service: SessionService;
+    log: string[];
+    dir: string;
+  }) => Promise<void>,
+): Promise<void> {
+  const { turns, ...ports } = options;
+  const prompts: string[] = [];
+  const log: string[] = [];
+  const service = new SessionService({
+    build: ({ permissionMode }) => {
+      const chat = {
+        snapshot: { sessionId: null as string | null, attachment: { status: 'attached' } },
+        turnRunning: false,
+        permissionMode: permissionMode ?? 'manual',
+        bind: (session: { id: string }) => (chat.snapshot.sessionId = session.id),
+        setSessionMode: (mode: 'manual' | 'auto') => (chat.permissionMode = mode),
+        prompt: async (text: string) =>
+          void prompts.push(`${chat.snapshot.sessionId} ${chat.permissionMode}: ${text}`),
+      };
+      return chat as never;
+    },
+  });
+  const dir = mkdtempSync(join(tmpdir(), 'turns-'));
+  const left = new LeftTurns(turns ?? ids.map((id) => ({ id, at: Date.now() })), {
+    service,
+    journal: new TurnJournal(dir),
+    optionsFor: () => ({}) as never,
+    resume: (id) => {
+      if (id === 'moved') throw new Error('it continues elsewhere');
+      return { spec: {} as never, session: { id } as never };
+    },
+    text: (id) => `go on, ${id}`,
+    room: () => true,
+    alone: true,
+    log: (line) => log.push(line),
+    ...ports,
+  });
+  try {
+    await run({ left, prompts, service, log, dir });
+  } finally {
+    left.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}

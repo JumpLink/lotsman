@@ -59,7 +59,8 @@ import { questionBook } from '../../core/question-state.ts';
 import { err, pickArgv } from './output.ts';
 import { readConfig, runDeps, trackedAgents } from './listen-deps.ts';
 import { hostSessionOptions, startSessionHost, type RunningHost } from '../../core/session-host.ts';
-import { TurnJournal, continueTurns, takeInterrupted } from '../../core/host-turns.ts';
+import { serversWithoutWindow, withOwnToken } from '../../core/listen-mcp.ts';
+import { LeftTurns, TurnJournal, WINDOW_WAIT_MS, takeTurns } from '../../core/host-turns.ts';
 import { continuationText, relativesOf } from '../../core/continuation-text.ts';
 import { memoryNotice } from '../../core/memory-notice.ts';
 import { roomForSession, startMemoryWatch } from '../../core/memory-watch.ts';
@@ -361,7 +362,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     // The session host of this profile (plan session-host 3.7): a window connects and its chats run
     // here, so they outlive it. Never taken from a window that hosts its own.
     let journal: TurnJournal | null = null;
-    let continuation: ReturnType<typeof continueTurns> | null = null;
+    let leftTurns: LeftTurns | null = null;
     // Before anything can start an agent, a turn that is continued included.
     memoryWatch = startMemoryWatch({
       service: { restIdle: async () => (await sessionHost?.service.restIdle()) ?? 0 },
@@ -372,11 +373,39 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       log: (line) => err(fmt(_('  memory: {line}'), { line })),
     });
     const hostOptions = hostSessionOptions(paths);
+    const service = new SessionService();
+    // Taken whoever hosts: left on disk while a window hosts, they would be continued by some later start,
+    // long after the person went on with them.
+    const interrupted = takeTurns(listen.stateDir);
+    const turnJournal = new TurnJournal(listen.stateDir);
+    // The default profile asks before a cut-off turn goes on (ADR 0014), and nothing here can ask.
+    const alone = !restartNeedsConfirmation(runProfile());
+    const mcp = interrupted.length > 0 && alone ? await serversWithoutWindow(paths.settingsFile) : [];
+    const records = hostOptions.records();
+    const all = new Set(interrupted.map(({ id }) => id));
+    const left = new LeftTurns(interrupted, {
+      service,
+      journal: turnJournal,
+      optionsFor: (spec) =>
+        hostOptions.optionsFor({ ...spec, mcpServers: withOwnToken(mcp, paths.settingsFile) }),
+      resume: hostOptions.resume,
+      // systemd stops and starts `listen`; from here the two look the same, so no "you asked for it".
+      text: (id) =>
+        continuationText({
+          version: builtVersion ?? 'unknown',
+          ended: 'died',
+          work: ['turn'],
+          ...relativesOf(id, records, all),
+        }),
+      room: () => roomForSession().enough,
+      alone,
+      log: (line) => err(fmt(_('  sessions: {line}'), { line })),
+    });
     try {
       const started = await startSessionHost({
         kind: 'listen',
         stateDir: listen.stateDir,
-        service: new SessionService(),
+        service,
         optionsFor: hostOptions.optionsFor,
         devices: () => (nodeRunning ? deviceDesk : null),
         resume: hostOptions.resume,
@@ -387,25 +416,17 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         agentReach: hostOptions.agentReach,
         deviceName: hostOptions.deviceName,
         memory: () => memoryWatch?.state() ?? MEMORY_FINE,
+        turns: left,
         deviceRights: (id) => {
           const device = readDevices(devicePaths(listen.stateDir)).get(id);
           return device && device.revokedAt === undefined ? knownRights(device) : null;
         },
       });
-      // Taken whoever hosts: left on disk while a window hosts, they would be continued by some later start,
-      // long after the person went on with them. The default profile asks before a cut-off turn goes on
-      // (ADR 0014), and nothing here can ask.
-      const interrupted = takeInterrupted(listen.stateDir);
-      const continues = 'host' in started && !restartNeedsConfirmation(runProfile());
-      if (!continues)
-        for (const id of interrupted)
-          err(fmt(_('  sessions: {line}'), { line: `${id}: cut off, not continued` }));
       if ('host' in started) {
         sessionHost = started.host;
-        const hosted = started.host.service;
         serveTunnel = (deviceId, link) =>
           serveHostLink(link, {
-            service: hosted,
+            service,
             optionsFor: hostOptions.optionsFor,
             resume: hostOptions.resume,
             info: hostOptions.info,
@@ -417,7 +438,6 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
             takeImage: hostOptions.takeImage,
             principal: () => peer.node.principalOf(deviceId),
           });
-        const service = started.host.service;
         // A card of a session no window shows is published as a question, so a device or
         // `lotsman answer` can decide it (a window that views the session publishes its own).
         const windowQuestions = new WindowQuestions({
@@ -429,27 +449,17 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
           log: (line) => err(fmt(_('  sessions: {line}'), { line })),
         });
         err(_('  sessions: a window opened now runs its chats here'));
-        journal = new TurnJournal(listen.stateDir);
-        if (continues && interrupted.length > 0) {
-          const records = hostOptions.records();
-          const all = new Set(interrupted);
-          continuation = continueTurns(interrupted, {
-            service,
-            journal,
-            optionsFor: hostOptions.optionsFor,
-            resume: hostOptions.resume,
-            // systemd stops and starts `listen`; from here the two look the same, so no "you asked for it".
-            text: (id) =>
-              continuationText({
-                version: builtVersion ?? 'unknown',
-                ended: 'died',
-                work: ['turn'],
-                ...relativesOf(id, records, all),
-              }),
-            room: () => roomForSession().enough,
-            log: (line) => err(fmt(_('  sessions: {line}'), { line })),
-          });
-        }
+        journal = turnJournal;
+        leftTurns = left;
+        left.begin();
+        if (left.left > 0)
+          err(
+            fmt(_('  sessions: {line}'), {
+              line: alone
+                ? `${left.left} cut off; a window goes on with them, or listen in ${WINDOW_WAIT_MS / 1000} s`
+                : `${left.left} cut off; they wait for a window`,
+            }),
+          );
       } else
         err(
           fmt(_('  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not hosting'), {
@@ -480,7 +490,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       // One last look, then no more: ending the agents ends their turns, and those are the ones to continue.
       recordTurns();
       journal?.freeze();
-      continuation?.stop();
+      leftTurns?.stop();
       err(fmt(_('  stopping: {why}'), { why }));
       wake?.();
     };

@@ -19,6 +19,7 @@ import {
   UnwatchedCards,
   WindowQuestions,
   liveActivity,
+  parseLeftTurns,
   parseLiveEntries,
   writeHostFile,
   type DeviceRight,
@@ -125,6 +126,53 @@ export default async () => {
       await turn;
       expect(await until(() => !backend.turnRunning)).toBe(true);
       expect(stored.some((e) => e.kind === 'user')).toBe(true);
+      caller.link.close();
+      await service.close(0);
+      await server.close();
+    });
+
+    await it('the calls right behind a bind reach the session it joins', async () => {
+      const { service, server, caller } = await hostAndWindow(new FixtureAgent());
+      const command = OPENCODE_COMMAND;
+      const { hosted, view } = service.host({ command, permissionMode: 'auto', events: viewer().events });
+      view.bind({ id: 'ses_live', cwd: '/fixture' });
+      const chat = remoteBackends(caller)({ command, permissionMode: 'auto', events: viewer().events });
+      chat.bind({ id: 'ses_live', cwd: '/fixture' });
+      await chat.setSessionMode('manual');
+      expect(hosted.controller.permissionMode).toBe('manual');
+      expect(chat.permissionMode).toBe('manual');
+      expect(service.all.length).toBe(1);
+      caller.link.close();
+      await service.close(0);
+      await server.close();
+    });
+
+    await it('a window takes the cut-off turns; one that goes before it has them gives them back', async () => {
+      const seen: string[] = [];
+      const turns = {
+        offer: () => [{ id: 'a', at: 1, ranAuto: true as const }],
+        taken: () => void seen.push('taken'),
+        back: () => void seen.push('back'),
+      };
+      const { service, server, caller } = await hostAndWindow(new FixtureAgent(), { turns });
+      expect(parseLeftTurns(await caller.call('turns'))).toStrictEqual([{ id: 'a', at: 1, ranAuto: true }]);
+      await caller.call('turns.taken');
+      caller.link.close();
+      const second = new LinkCaller(await connectLink(server.address));
+      await second.call('turns');
+      second.link.close();
+      expect(await until(() => seen.length === 2)).toBe(true);
+      expect(seen).toStrictEqual(['taken', 'back']);
+      await service.close(0);
+      await server.close();
+    });
+
+    await it('a device takes no turns', async () => {
+      const principal = () => ({ kind: 'device' as const, id: 'phone', rights: ['view', 'start'] as const });
+      const { service, server, caller } = await hostAndWindow(new FixtureAgent(), { principal });
+      let refused = '';
+      await caller.call('turns').catch((error: Error) => (refused = error.message));
+      expect(refused).toContain('only a window');
       caller.link.close();
       await service.close(0);
       await server.close();
