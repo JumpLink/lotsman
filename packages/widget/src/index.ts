@@ -107,4 +107,4 @@ export {
 // The stylesheet is installed by `LotsmanChat` itself; only the class-name map is public, for a host
 // that styles its own widgets next to the chat (lotsman's app reuses `calm`).
 export { CSS } from './css.ts';
-export type { NewChatDeviceLabel } from './new-chat-card.ts';
+export type { McpDefaultsKeeper, NewChatDeviceLabel } from './new-chat-card.ts';

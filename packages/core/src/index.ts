@@ -460,6 +460,7 @@ export {
   SessionService,
   statusOf,
   type LiveStatus,
+  type RestartOutcome,
   type SessionServiceOptions,
 } from './host/session-service.ts';
 export {

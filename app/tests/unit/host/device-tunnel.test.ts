@@ -264,6 +264,11 @@ export default async () => {
           'does not open',
         );
         expect(await failure(raw.command('restartAgent', []))).toContain('may not do that');
+        // The row's "Restart Agent" goes to the host, which checks the right on every call (#433).
+        expect(await caller.call('restart', { id: STORED })).toBe('none');
+        nodes.deny('start');
+        expect(await failure(caller.call('restart', { id: STORED, stop: true }))).toContain('may not drive');
+        nodes.allow('start');
         expect(await failure(raw.command('bind', [{ id: 'ses_other', cwd: '/x' }]))).toContain('follows');
         expect(await failure(caller.call('devices.peers'))).toContain('reaches no other device');
 

@@ -131,6 +131,8 @@ interface HarnessOptions extends FixtureAgentOptions {
    * the synthetic process a restart reaches.
    */
   respawn?: FixtureAgentOptions;
+  /** How long a close waits for the turn; default the controller's own. */
+  closeGraceMs?: number;
   /** Refuse every `open` after the first: the fixture has one transport, so a second process cannot be real. */
   failAfterFirstOpen?: boolean;
   mcpServers?: McpServer[];
@@ -256,6 +258,7 @@ function harness(options: HarnessOptions = {}): Harness {
     ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
     ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
     ...(options.folderGone ? { folderGone: options.folderGone } : {}),
+    ...(options.closeGraceMs === undefined ? {} : { closeGraceMs: options.closeGraceMs }),
     // The gate lotsman passes is the gate the client answers with, so the refusal assertions are about
     // the wire and not about a local array — that is what makes guardrail 2 a measurement.
     open: async (openOptions) => {
@@ -776,6 +779,70 @@ export default async () => {
       const second = h.agents.at(-1)!;
       expect(second.sent.map((entry) => entry.method)).toContain('session/load');
       expect(second.sent.map((entry) => entry.method)).not.toContain('session/prompt');
+    });
+
+    await it('restartAgent leaves a running turn alone unless it is told to stop it', async () => {
+      const h = harness({ holdTurn: true, respawn: {} });
+      const sent = h.session.prompt('a long question');
+      await h.flush();
+      expect(await h.session.restartAgent({ reattach: true })).toBe(false);
+      expect(h.session.turnRunning).toBe(true);
+      expect(h.agent.calls('session/cancel').length).toBe(0);
+
+      expect(await h.session.restartAgent({ reattach: true, stop: true })).toBe(true);
+      await sent;
+      expect(h.agent.calls('session/cancel').length).toBe(1);
+      expect(h.closed()).toBe(1);
+      expect(h.opened.length).toBe(2);
+      expect(h.session.snapshot.state).toBe('stopped');
+      expect(h.session.agentRunning).toBe(true);
+      expect(h.agents.at(-1)!.sent.map((entry) => entry.method)).toContain('session/load');
+    });
+
+    await it('ends an agent that does not answer the cancel after the grace time', async () => {
+      const h = harness({ holdTurn: true, ignoreCancel: true, respawn: {}, closeGraceMs: 20 });
+      const sent = h.session.prompt('a long question');
+      await h.flush();
+      expect(await h.session.restartAgent({ reattach: true, stop: true })).toBe(true);
+      await sent;
+      expect(h.closed()).toBe(1);
+      expect(h.opened.length).toBe(2);
+      expect(h.session.turnRunning).toBe(false);
+      expect(h.session.snapshot.state).toBe('stopped');
+    });
+
+    await it('a message sent while the turn is being stopped goes to the new process', async () => {
+      const h = harness({ holdTurn: true, respawn: {} });
+      const sent = h.session.prompt('a long question');
+      await h.flush();
+      const restarted = h.session.restartAgent({ reattach: true, stop: true });
+      await sent;
+      await h.session.prompt('next');
+      expect(await restarted).toBe(true);
+      expect(h.opened.length).toBe(2);
+      expect(h.agent.calls('session/prompt').length).toBe(1);
+      expect(h.agents.at(-1)!.calls('session/prompt').length).toBe(1);
+    });
+
+    await it('takes down a question that waits outside a turn before it restarts', async () => {
+      const asked: PermissionQuestion[] = [];
+      const h = harness({
+        respawn: {},
+        onPermission: (question) => {
+          asked.push(question);
+          return new Promise(() => undefined);
+        },
+      });
+      await h.session.prompt('hello');
+      void h.agent.requestPermission({
+        sessionId: SESSION.id,
+        toolCall: { toolCallId: 'call_outside', title: 'a tool' },
+        options: [{ optionId: 'allow', name: 'Allow once', kind: 'allow_once' }],
+      });
+      await h.flush();
+      expect(h.session.permissionWaiting).toBe(true);
+      expect(await h.session.restartAgent({ reattach: true, stop: true })).toBe(true);
+      expect(h.session.permissionWaiting).toBe(false);
     });
 
     await it('serializes overlapping restarts: none returns, and no prompt spawns, before the old process ends', async () => {

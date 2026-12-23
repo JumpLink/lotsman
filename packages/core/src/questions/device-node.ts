@@ -260,6 +260,8 @@ export interface SessionSource {
   record?(sessionId: string): SessionRecord | undefined;
   /** Whether a turn runs in this session now; absent: never said. */
   running?(sessionId: string): boolean;
+  /** Whether an agent of its own runs for this session, working or not; absent: never said. */
+  agentRuns?(sessionId: string): boolean;
 }
 
 /** Whether a device is connected to this node now, and when it was last seen: what the Devices page shows. */
@@ -552,7 +554,8 @@ export class DeviceNode {
     const device = this.#options.devices.get(who.id);
     if (!device || device.revokedAt !== undefined) throw new RpcError('forbidden', 'device is revoked');
     // The same table the session host checks (`mayCall`), so 4.8's `s.prompt`/`s.cancel` are rows of it.
-    if (!mayCall({ kind: 'device', id: device.id, rights: knownRights(device) }, 'list').ok)
+    const principal = { kind: 'device', id: device.id, rights: knownRights(device) } as const;
+    if (!mayCall(principal, 'list').ok)
       throw new RpcError(
         'forbidden',
         fmt(_('{device} does not show its sessions to you'), { device: this.#options.name }),
@@ -567,12 +570,14 @@ export class DeviceNode {
           .map((q) => q.sessionId),
       );
       const running = this.#options.sessions?.running;
+      const restarts = mayCall(principal, 'restart').ok ? this.#options.sessions?.agentRuns : undefined;
       return {
         sessions: wireListed(records).map((record) =>
           toWireSession(
             record,
             waiting.has(record.id) ? 'waiting' : running?.(record.id) ? 'running' : undefined,
             device.id,
+            restarts?.(record.id) === true,
           ),
         ),
       };

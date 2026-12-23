@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 18:25+0100\n"
+"POT-Creation-Date: 2026-12-23 19:11+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -136,39 +136,39 @@ msgid ""
 "not be set to ask. Nothing was sent."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1811 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:1845 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1828
+#: packages/core/src/agent-session.ts:1862
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1833
+#: packages/core/src/agent-session.ts:1867
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1848
+#: packages/core/src/agent-session.ts:1882
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1915
+#: packages/core/src/agent-session.ts:1949
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1916
+#: packages/core/src/agent-session.ts:1950
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1921
+#: packages/core/src/agent-session.ts:1955
 msgid "Still running: {names}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3419
+#: packages/core/src/agent-session.ts:3453
 #: packages/core/src/host/child-chat.ts:217
 msgid "The message did not go through: {reason}"
 msgstr ""
@@ -1415,40 +1415,40 @@ msgstr ""
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:509
+#: packages/core/src/questions/device-node.ts:511
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:532
+#: packages/core/src/questions/device-node.ts:534
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:558
+#: packages/core/src/questions/device-node.ts:561
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:752
+#: packages/core/src/questions/device-node.ts:757
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:773
+#: packages/core/src/questions/device-node.ts:778
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:957
+#: packages/core/src/questions/device-node.ts:962
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:959
+#: packages/core/src/questions/device-node.ts:964
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:960
+#: packages/core/src/questions/device-node.ts:965
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:980
+#: packages/core/src/questions/device-node.ts:985
 msgid "the device that asked it is revoked"
 msgstr ""
 
@@ -2216,44 +2216,44 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1194
+#: packages/widget/src/chat.ts:1202
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1681
+#: packages/widget/src/chat.ts:1689
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1875
+#: packages/widget/src/chat.ts:1883
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1936
+#: packages/widget/src/chat.ts:1944
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:1995
+#: packages/widget/src/chat.ts:2003
 msgid "Resetting the chat…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2247 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2255 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2592
+#: packages/widget/src/chat.ts:2600
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2876
+#: packages/widget/src/chat.ts:2884
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2987
+#: packages/widget/src/chat.ts:2995
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -2628,65 +2628,69 @@ msgstr ""
 msgid "Zoom In"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:63
+#: packages/widget/src/new-chat-card.ts:74
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:65
+#: packages/widget/src/new-chat-card.ts:76
 msgid "It asks for MCP servers it does not have itself: {names}."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:99
+#: packages/widget/src/new-chat-card.ts:103
+msgid "Use as Default for New Chats"
+msgstr ""
+
+#: packages/widget/src/new-chat-card.ts:114
 msgid "Settings for this chat"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:103
+#: packages/widget/src/new-chat-card.ts:118
 #: packages/widget/src/session-info-view.ts:60
 msgid "MCP servers"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:104
+#: packages/widget/src/new-chat-card.ts:119
 msgid ""
 "The ones switched on start with this chat. You can change that later too."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:109
+#: packages/widget/src/new-chat-card.ts:129
 msgid "Not set up yet"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:110
+#: packages/widget/src/new-chat-card.ts:130
 msgid "Installed on this device, but Lotsman cannot start them yet."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:114
+#: packages/widget/src/new-chat-card.ts:134
 msgid "Updates"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:115
+#: packages/widget/src/new-chat-card.ts:135
 msgid "New models of an agent often need a newer version."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:168
+#: packages/widget/src/new-chat-card.ts:188
 msgid "Device"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:169
-#: packages/widget/src/new-chat-card.ts:175
 #: packages/widget/src/new-chat-card.ts:189
+#: packages/widget/src/new-chat-card.ts:195
+#: packages/widget/src/new-chat-card.ts:209
 msgid "Where the agent runs"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:243
+#: packages/widget/src/new-chat-card.ts:263
 msgid ""
 "Set them before the first message. Model and effort can still change later."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:312
-#: packages/widget/src/new-chat-card.ts:323
+#: packages/widget/src/new-chat-card.ts:344
+#: packages/widget/src/new-chat-card.ts:355
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:348
+#: packages/widget/src/new-chat-card.ts:380
 msgid "Choose the working folder for this chat"
 msgstr ""
 

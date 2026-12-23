@@ -93,6 +93,11 @@ export class HostedSession {
     return [...this.#cards.keys()];
   }
 
+  /** What its agent runs in the background, by the name the chat shows. */
+  get runningTasks(): readonly string[] {
+    return (this.#cache.tasks?.running ?? []).map((task) => task.title);
+  }
+
   /** The permission question still open with this id, or `null`. */
   card(questionId: string): PermissionQuestion | null {
     return this.#cards.get(questionId)?.question ?? null;

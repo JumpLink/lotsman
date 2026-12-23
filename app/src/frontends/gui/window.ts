@@ -166,6 +166,7 @@ import {
   type ScrollAreaOptions,
   type SpeechEngine,
   type VoiceSetup,
+  type McpDefaultsKeeper,
 } from '@lotsman/widget';
 import {
   APP_NAME,
@@ -218,6 +219,7 @@ import {
   type ResetSlot,
 } from '../../core/session-reset.ts';
 import { endAgentConfirmation } from '../../core/end-agent.ts';
+import { restartAgent, restartConfirmation, restartProblem } from '../../core/restart-agent.ts';
 import {
   DEFAULT_MAIN_SESSION_KEY,
   type MainSessionSettings,
@@ -258,7 +260,7 @@ import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
 import { showMemoryUse, type MemoryUseHost } from './memory-page.ts';
 import { showReceivedFiles } from './received-files.ts';
 import { showRenameDialog } from './rename-dialog.ts';
-import { showResetDialog } from './reset-dialog.ts';
+import { showResetDialog, showRestartProblem } from './reset-dialog.ts';
 import { SessionList } from './session-list.ts';
 import Template from './window.blp';
 
@@ -373,6 +375,8 @@ export interface MainWindowOptions {
    * of this window on it (one `listen` hosts, or one a closed window left running) still gets its mark.
    */
   readonly hostLive?: () => Promise<readonly LiveEntry[]>;
+  /** Start a session's agent again on that host (#433); `stop`: the person agreed to what is lost. */
+  readonly hostRestart?: (id: string, stop: boolean) => Promise<unknown>;
   /** What the memory watchdog of the process that runs the sessions says (ADR 0050); read with `hostLive`. */
   readonly memoryState?: () => MemoryWatchState | Promise<MemoryWatchState>;
   /** What uses the memory (ADR 0053), for *Memory Use*. Absent: no entry, and the banner only closes. */
@@ -494,6 +498,8 @@ export interface MainWindowOptions {
   readonly mcpServers?: readonly McpServer[];
   /** The names of those a new chat starts with (ADR 0052), read whenever one is made. Absent: all. */
   readonly mcpDefaults?: () => readonly string[];
+  /** Lets the person keep the new-chat card's switches as those names. */
+  readonly mcpDefaultsKeeper?: McpDefaultsKeeper;
   /** Every server name Lotsman decides about, and what an agent's own files name (ADR 0052 point 8). */
   readonly mcpKnown?: AgentSessionOptions['mcpKnown'];
   readonly ownMcpServers?: AgentSessionOptions['ownMcpServers'];
@@ -575,6 +581,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   static readonly GTypeName = 'LotsmanMainWindow';
 
   /** The split view, and the breakpoint target. `window.blp` owns the widths. */
+  declare readonly _toasts: Adw.ToastOverlay;
   declare readonly _split: Adw.NavigationSplitView;
   /**
    * The sidebar pane and its `Adw.WindowTitle`, both named in the template and both titled here.
@@ -648,6 +655,8 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   readonly #commandMemory = new CommandMemory();
   #permissionMode: PermissionMode | undefined;
+  /** The mode a session had when its chat was retired. */
+  readonly #lastMode = new Map<string, PermissionMode>();
   #newSessionMemory: NewSessionMemory;
   #readAloud: boolean | undefined;
   #dictationAutoSend: boolean | undefined;
@@ -735,6 +744,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #renameAction: Gio.SimpleAction | null = null;
   /** `win.take-over` and `win.take-over-quick`, switched with the remote session on screen. */
   readonly #takeOverActions: Gio.SimpleAction[] = [];
+  #copyIdAction: Gio.SimpleAction | null = null;
   /** Sessions of this device the person is moving away now: one dialog and one offer each. */
   readonly #movingAway = new Set<string>();
   /** The pulls that run here, by device, and which device has to wait before it offers again. */
@@ -771,6 +781,10 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #awaited: string[] = [];
   /** What the host said runs or waits, by session id; this window's own chats win over it. */
   #hostActivity: ReturnType<typeof liveActivity> = new Map();
+  /** The sessions there whose agent runs, busy or not: their rows offer to restart it. */
+  #hostAgents: ReadonlySet<string> = new Set();
+  /** Rows whose agent is being restarted, or asked about. */
+  readonly #restarting = new Set<string>();
   #hostTimer = 0;
   readonly #diedAtWork = new DiedAtWork<LotsmanChat>();
   readonly #graceSources = new Set<number>();
@@ -902,7 +916,10 @@ export class MainWindow extends Adw.ApplicationWindow {
         : {}),
       ...(options.priel ? { priel: options.priel, onRefresh: () => this.#refreshSessions() } : {}),
       ...(options.renameSession ? { onRename: (record: SessionRecord) => this.#rename(record.id) } : {}),
+      onCopyId: (id: string) => this.#copySessionId(id),
       onEndAgent: (record: SessionRecord) => this.#confirmEndAgent(record.id),
+      onRestartAgent: (record: SessionRecord, origin?: RemoteOrigin) =>
+        void this.#restartAgent(record.id, origin),
       ...(options.newChat !== null
         ? { onReset: (record: SessionRecord) => void this.#confirmReset(record.id) }
         : {}),
@@ -1036,6 +1053,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installReset();
     this.#installOpenParent();
     this.#installTakeOver();
+    this.#installCopyId();
     this.#installMainSession();
     this.#installOnlyHere();
     this.#installReceivedFiles();
@@ -1239,11 +1257,14 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(this.#permissionMode ? { permissionMode: this.#permissionMode } : {}),
       onPermissionMode: (mode) => {
         this.#permissionMode = mode;
+        const id = chat?.openSessionId;
+        if (mode === 'manual' && id) this.#continue?.choseManual(id);
         options.onPermissionMode?.(mode);
       },
       ...(mcpServers ? { mcpServers } : {}),
       ...(options.supervisedMcpServers ? { supervisedMcpServers: options.supervisedMcpServers() } : {}),
       ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults() } : {}),
+      ...(options.mcpDefaultsKeeper ? { mcpDefaultsKeeper: options.mcpDefaultsKeeper } : {}),
       ...(options.mcpKnown ? { mcpKnown: options.mcpKnown } : {}),
       ...(options.ownMcpServers ? { ownMcpServers: options.ownMcpServers } : {}),
       ...(options.canHoldOwnMcp ? { canHoldOwnMcp: options.canHoldOwnMcp } : {}),
@@ -1488,6 +1509,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         ...this.#pool.activity(),
       ]),
       this.#pool.endable(),
+      this.#hostAgents,
     );
     const view = this.#continue?.view;
     if (view) for (const strip of this.#continueStrips) strip.show(view);
@@ -1515,11 +1537,15 @@ export class MainWindow extends Adw.ApplicationWindow {
             .map(({ id }) => id)
             .filter((id) => !this.#records.some((record) => record.id === id) && !asked.has(id));
           for (const entry of entries) asked.add(entry.id);
+          const agents = new Set(entries.flatMap((entry) => (entry.agent ? [entry.id] : [])));
           const same =
             next.size === this.#hostActivity.size &&
-            [...next].every(([id, mark]) => this.#hostActivity.get(id) === mark);
+            [...next].every(([id, mark]) => this.#hostActivity.get(id) === mark) &&
+            agents.size === this.#hostAgents.size &&
+            [...agents].every((id) => this.#hostAgents.has(id));
           const ended = [...this.#hostActivity.keys()].filter((id) => !next.has(id));
           this.#hostActivity = next;
+          this.#hostAgents = agents;
           // A session no chat here holds reports to whoever started it through this look alone.
           for (const id of this.#awaited.splice(0)) {
             this.#desk.awaitEnd(id);
@@ -1605,6 +1631,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#carry.delete(chat);
     const id = chat.openSessionId;
     if (keepDraft && id !== null) this.#drafts.keep(id, chat.unsent);
+    if (id !== null) this.#lastMode.set(id, chat.permissionMode);
     const done = chat
       .shutdown()
       .catch((error: unknown) =>
@@ -1943,7 +1970,13 @@ export class MainWindow extends Adw.ApplicationWindow {
   #openStored(record: SessionRecord): LotsmanChat {
     const chat = this.#chatFor(record);
     chat.open(record);
-    if (this.#continue?.staysManual(record.id)) void chat.setSessionMode('manual').catch(() => {});
+    // What a notice would wake it in is what the person sees when they open it first.
+    const mode = this.#continue?.staysManual(record.id)
+      ? 'manual'
+      : this.#continue?.restsInAuto(record.id)
+        ? 'auto'
+        : null;
+    if (mode !== null) void chat.setSessionMode(mode).catch(() => {});
     const draft = this.#drafts.take(record.id);
     if (draft !== '') chat.restoreDraft(draft);
     return chat;
@@ -2291,8 +2324,30 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (open) void this.#takeOverFrom(open.origin, open.record, round);
   }
 
-  /** Switch the take-over entries with what is on screen. */
+  /** `win.copy-id`: the header menu's "Copy Session ID", for the session on screen, wherever it runs. */
+  #installCopyId(): void {
+    const action = new Gio.SimpleAction({ name: 'copy-id', enabled: this.#idOnScreen() !== null });
+    action.connect('activate', () => {
+      const id = this.#idOnScreen();
+      if (id !== null) this.#copySessionId(id);
+    });
+    this.add_action(action);
+    this.#copyIdAction = action;
+  }
+
+  #idOnScreen(): string | null {
+    return this.#openRecord?.id ?? this.#remoteSessions?.current()?.sessionId ?? null;
+  }
+
+  /** To name a session to an agent, which finds it by this id (`lotsman_session_read`). */
+  #copySessionId(id: string): void {
+    this.get_clipboard().set(id);
+    this._toasts.add_toast(new Adw.Toast({ title: _('Session ID copied'), timeout: 2 }));
+  }
+
+  /** Switch the entries of the session menu with what is on screen. */
   #syncTakeOver(): void {
+    if (this.#copyIdAction) this.#copyIdAction.enabled = this.#idOnScreen() !== null;
     const on = this.#openRemote() !== null;
     for (const action of this.#takeOverActions) action.enabled = on;
   }
@@ -2300,6 +2355,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #setOpenRecord(record: SessionRecord | null): void {
     this.#openRecord = record;
     if (this.#renameAction) this.#renameAction.enabled = record !== null;
+    if (this.#copyIdAction) this.#copyIdAction.enabled = this.#idOnScreen() !== null;
     const subagent = record !== null && isAgentChild(record);
     if (this.#resetAction) this.#resetAction.enabled = record !== null && !subagent;
     this._parentButton.visible = subagent;
@@ -2436,6 +2492,40 @@ export class MainWindow extends Adw.ApplicationWindow {
           console.log(`lotsman: ending an agent — ${error instanceof Error ? error.message : String(error)}`),
         );
     });
+  }
+
+  /**
+   * "Restart Agent" in a row's menu (#433), on the host that runs the session: this window's, `listen`'s, or
+   * another device's. The host starts it again, so every window on the session sees the same.
+   */
+  async #restartAgent(id: string, origin?: RemoteOrigin): Promise<void> {
+    const { hostLive, hostRestart } = this.#options;
+    const host = origin
+      ? this.#remoteSessions?.restartHost(origin.device)
+      : hostLive && hostRestart && { live: hostLive, restart: hostRestart };
+    const target = origin?.sessionId ?? id;
+    // Twice from a menu is one restart, and one question.
+    if (!host || this.#restarting.has(id)) return;
+    this.#restarting.add(id);
+    try {
+      const outcome = await restartAgent(
+        host,
+        target,
+        (loss) =>
+          new Promise((resolve) =>
+            showResetDialog(
+              this,
+              restartConfirmation(loss),
+              () => resolve(true),
+              () => resolve(false),
+            ),
+          ),
+      );
+      const problem = outcome === 'declined' ? null : restartProblem(outcome);
+      if (problem !== null && !this.#closing) showRestartProblem(this, problem);
+    } finally {
+      this.#restarting.delete(id);
+    }
   }
 
   /** Names of the sessions `id` started that work right now, here or in the host process. */
@@ -3888,10 +3978,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (state.awaited.length === 0) return state;
     const awaited = new Set(state.awaited);
     const holders = this.#records.flatMap(({ id, parent }) => (parent && awaited.has(id) ? [parent] : []));
-    // Without a chat it would be woken in Auto after a yes, else come back in the default: that is its mode.
+    // Never the default of new chats: this may decide that it goes on in Auto (ADR 0045).
     const modeOf = (id: string) =>
       this.#pool.find(id)?.permissionMode ??
-      (this.#continue?.restsInAuto(id) ? 'auto' : this.#permissionMode);
+      (this.#continue?.restsInAuto(id) ? 'auto' : this.#lastMode.get(id));
     const autoHolders = [...new Set(holders)].filter((id) => modeOf(id) === 'auto');
     return { ...state, autoHolders };
   }
@@ -4140,6 +4230,7 @@ GObject.registerClass(
     // `declare readonly _x` fields above are the matching half: with a literal list there is no
     // generated `Children` type to spread.
     InternalChildren: [
+      'toasts',
       'split',
       'sidebarPage',
       'sidebarTitle',

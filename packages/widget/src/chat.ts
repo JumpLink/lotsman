@@ -195,7 +195,12 @@ import { Composer } from './composer.ts';
 import type { BarAction } from './message-bar.ts';
 import { installWidgetCss } from './css.ts';
 import { ConfigRow } from './config-row.ts';
-import { NewChatCardView, proposalCaption, type NewChatDeviceLabel } from './new-chat-card.ts';
+import {
+  NewChatCardView,
+  proposalCaption,
+  type McpDefaultsKeeper,
+  type NewChatDeviceLabel,
+} from './new-chat-card.ts';
 import { UsageIndicator } from './usage-indicator.ts';
 import { FailureDialog } from './failure-dialog.ts';
 import { SignInDialog } from './sign-in-dialog.ts';
@@ -374,6 +379,8 @@ export interface LotsmanChatOptions {
   readonly supervisedMcpServers?: readonly McpServer[];
   /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
   readonly mcpDefaults?: readonly string[];
+  /** Lets the person keep the new-chat card's switches as those names. Absent: the card does not offer it. */
+  readonly mcpDefaultsKeeper?: McpDefaultsKeeper;
   /** Every server name the host decides about, and the agents' own servers: see `AgentSessionOptions`. */
   readonly mcpKnown?: AgentSessionOptions['mcpKnown'];
   readonly ownMcpServers?: AgentSessionOptions['ownMcpServers'];
@@ -927,6 +934,7 @@ export class LotsmanChat extends Adw.Bin {
       },
       onFolder: () => this.#chooseFolder(),
       onMcpToggle: (name, on) => this.#agent.setMcpServer(name, on),
+      ...(options.mcpDefaultsKeeper ? { mcpDefaults: options.mcpDefaultsKeeper } : {}),
       onDevice: (index) => {
         if (index <= 0) return;
         this.#devices.onNewChatDevice?.(index);

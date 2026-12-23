@@ -56,6 +56,8 @@ export interface WireSession {
    */
   readonly parentDevice?: string;
   readonly activity?: RemoteActivity;
+  /** Its agent runs, and the device that asked for the list may restart it (#433). */
+  readonly mayRestart?: true;
   /**
    * Set when another device took this session over (ADR 0040): where it went. `device` is `here` for
    * the device that asked for the list, otherwise a paired device's id. Display only.
@@ -101,11 +103,15 @@ function lastSegment(path: string): string {
   return parts[parts.length - 1] ?? '';
 }
 
-/** `reader` is the asking device's id: a parent there is sent as `PARENT_ON_READER`. */
+/**
+ * `reader` is the asking device's id: a parent there is sent as `PARENT_ON_READER`. `mayRestart`: that
+ * device may restart the agent, which runs.
+ */
 export function toWireSession(
   record: SessionRecord,
   activity?: RemoteActivity,
   reader?: string,
+  mayRestart = false,
 ): WireSession {
   const parentDevice =
     record.parent === undefined || record.parentDevice === undefined
@@ -123,6 +129,7 @@ export function toWireSession(
     ...(parentDevice !== undefined ? { parentDevice } : {}),
     ...(isAgentChild(record) ? { agentChild: true as const } : {}),
     ...(activity !== undefined ? { activity } : {}),
+    ...(mayRestart ? { mayRestart: true as const } : {}),
     ...(record.movedTo !== undefined
       ? {
           movedTo: {
@@ -305,6 +312,7 @@ export function parseWireSessions(value: unknown): WireSession[] | null {
         : {}),
       ...(isText(v['parent'], 200) && v['agentChild'] === true ? { agentChild: true as const } : {}),
       ...(activity ? { activity } : {}),
+      ...(v['mayRestart'] === true ? { mayRestart: true as const } : {}),
       ...wireMovedTo(v['movedTo']),
       // An icon off the list is dropped, not refused: the row keeps its hashed symbol.
       ...(isAvatarGlyph(v['icon']) ? { icon: v['icon'] } : {}),

@@ -19,7 +19,7 @@ import type { DeviceRight } from '../devices.ts';
 import { RewindInProgressError } from '../rewind.ts';
 import { subagentNoStop, subagentReadOnly } from '../composer-state.ts';
 import type { HostedSession } from './hosted-session.ts';
-import { statusOf, type LiveStatus, type SessionService } from './session-service.ts';
+import { runsAgent, statusOf, type LiveStatus, type SessionService } from './session-service.ts';
 
 export type Principal =
   | { readonly kind: 'person' }
@@ -37,7 +37,7 @@ export type Principal =
       readonly rights: readonly DeviceRight[];
     };
 
-export const HOST_OPS = ['list', 'prompt', 'cancel', 'stop', 'answer'] as const;
+export const HOST_OPS = ['list', 'prompt', 'cancel', 'stop', 'restart', 'answer'] as const;
 export type HostOp = (typeof HOST_OPS)[number];
 
 export function isHostOp(value: unknown): value is HostOp {
@@ -64,11 +64,12 @@ export function mayCall(principal: Principal, op: CheckOp, card?: CardKind): Dec
   if (principal.kind === 'session') {
     if (op === 'answer' && card !== 'ask') return { ok: false, why: 'an agent never answers a permission' };
     if (op === 'answer') return { ok: false, why: 'only the person answers a question' };
+    if (op === 'restart') return { ok: false, why: 'only the person restarts an agent' };
     return OK;
   }
   if (principal.kind === 'agent') {
     if (op === 'answer') return { ok: false, why: 'an agent never answers a card' };
-    if (op === 'stop' || op === 'config' || op === 'start')
+    if (op === 'stop' || op === 'restart' || op === 'config' || op === 'start')
       return { ok: false, why: 'an agent on another device may not do that here' };
   }
   const has = (right: DeviceRight): boolean => principal.rights.includes(right);
@@ -79,6 +80,7 @@ export function mayCall(principal: Principal, op: CheckOp, card?: CardKind): Dec
     case 'prompt':
     case 'cancel':
     case 'stop':
+    case 'restart':
     case 'config':
     case 'resume':
     case 'start':
@@ -97,6 +99,10 @@ export interface LiveEntry {
   readonly status: LiveStatus;
   readonly viewers: number;
   readonly cards: readonly string[];
+  /** An agent process of its own runs, so it can be restarted. Absent: none, or an older host. */
+  readonly agent?: true;
+  /** What that agent runs in the background, by name. Absent: nothing. */
+  readonly tasks?: readonly string[];
 }
 
 export type CallResult =
@@ -122,7 +128,16 @@ export async function callHost(
     const live: LiveEntry[] = [];
     for (const hosted of service.all) {
       const id = hosted.controller.snapshot.sessionId;
-      if (id) live.push({ id, status: statusOf(hosted), viewers: hosted.viewers, cards: hosted.openCards });
+      if (!id) continue;
+      const tasks = hosted.runningTasks;
+      live.push({
+        id,
+        status: statusOf(hosted),
+        viewers: hosted.viewers,
+        cards: hosted.openCards,
+        ...(runsAgent(hosted) ? { agent: true as const } : {}),
+        ...(tasks.length > 0 ? { tasks } : {}),
+      });
     }
     return done(live);
   }
@@ -153,6 +168,11 @@ export async function callHost(
       }
       await service.end(id);
       return done(true);
+    }
+    case 'restart': {
+      const allowed = mayCall(principal, op);
+      if (!allowed.ok) return fail(allowed.why);
+      return done(await service.restart(id, args['stop'] === true));
     }
     case 'answer':
       return answer(hosted, principal, args);
@@ -224,10 +244,17 @@ export function parseLiveEntries(value: unknown): LiveEntry[] {
     const status = v['status'];
     if (typeof v['id'] !== 'string' || v['id'] === '') continue;
     if (status !== 'idle' && status !== 'running' && status !== 'waiting' && status !== 'failed') continue;
-    const cards = Array.isArray(v['cards'])
-      ? v['cards'].filter((c): c is string => typeof c === 'string')
-      : [];
-    out.push({ id: v['id'], status, viewers: typeof v['viewers'] === 'number' ? v['viewers'] : 0, cards });
+    const texts = (list: unknown): string[] =>
+      Array.isArray(list) ? list.filter((one): one is string => typeof one === 'string') : [];
+    const tasks = texts(v['tasks']);
+    out.push({
+      id: v['id'],
+      status,
+      viewers: typeof v['viewers'] === 'number' ? v['viewers'] : 0,
+      cards: texts(v['cards']),
+      ...(v['agent'] === true ? { agent: true as const } : {}),
+      ...(tasks.length > 0 ? { tasks } : {}),
+    });
   }
   return out;
 }

@@ -205,6 +205,19 @@ export class ContinueSessions {
     this.#ports.onChange();
   }
 
+  /** The person chose Manual in the chat of `id` themselves: that ends every yes for it. */
+  choseManual(id: string): void {
+    const open = this.#autoOpen.delete(id);
+    this.#autoYes.delete(id);
+    this.#restingAuto.delete(id);
+    const entry = this.#entries.get(id);
+    if (entry?.ranAuto) {
+      const { ranAuto: _was, ...rest } = entry;
+      this.#entries.set(id, rest);
+    }
+    if (open) this.#ports.onChange();
+  }
+
   /** Stop all of it: nothing more starts, and what was started here is stopped. */
   stopAll(): void {
     for (const id of this.#queue.stop()) {
@@ -442,6 +455,8 @@ export class ContinueSessions {
     const asked = this.#entries.get(id)?.asked;
     this.#ports.log(`${id}: not continued: ${reason}`);
     this.#autoOpen.delete(id);
+    // It did not go on, so whatever wakes it later does so in Manual.
+    this.#autoYes.delete(id);
     this.#leave(
       id,
       error instanceof MissingFolderError

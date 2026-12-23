@@ -378,6 +378,19 @@ export default async () => {
       });
     });
 
+    await it('its mode is what `listen` says, not what the last window wrote', async () => {
+      withDir((dir) => {
+        new InterruptedJournal(dir, 'v0', true).sync(
+          [{ id: 'a', turn: true, tasks: false, messages: '', auto: true, gone: false }],
+          undefined,
+          null,
+          900,
+        );
+        const left = readInterruption(dir, { now: 1000, turns: [{ id: 'a', at: 950 }] });
+        expect(left.go.map(({ id, ranAuto }) => [id, ranAuto])).toStrictEqual([['a', undefined]]);
+      });
+    });
+
     await it('a session no chat of the last window held is handed over as well', async () => {
       withDir((dir) => {
         const left = readInterruption(dir, { now: 1000, turns: [{ id: 'hidden', at: 900, ranAuto: true }] });

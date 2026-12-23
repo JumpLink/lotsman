@@ -23,7 +23,12 @@ import {
 } from '@lotsman/core';
 
 import { ownServers } from '../../../../pi-extension/extension.ts';
-import { mcpHoldFor, mcpSwitchesOf, recordedNames } from '../../../src/core/mcp-switches.ts';
+import {
+  mcpHoldFor,
+  mcpSwitchesOf,
+  recordedNames,
+  withDefaultsFrom,
+} from '../../../src/core/mcp-switches.ts';
 
 /** Files by path; every other one is missing. */
 const disk =
@@ -283,6 +288,26 @@ export default async () => {
       expect(claude(['lotsman'], ['lotsman']).off).toStrictEqual(['mail', 'notes', 'retired']);
       expect(claude([], null).off).toStrictEqual(['retired']);
       expect(mcpHoldFor(switches, PI_COMMAND, '/syn/none', []).own).toBe(false);
+    });
+
+    await it('takes the new-chat card’s switches as the defaults, and only what they name', async () => {
+      const on = (name: string) => ({ name, on: true });
+      const off = (name: string) => ({ name, on: false });
+      const whole = { version: 1 as const, agent: null, ...settings };
+      // Lotsman's own server has no default to set: switched off here, it is on in the next chat.
+      const same = [off('mail'), on('notes'), off('lotsman'), on('@claude')];
+      expect(withDefaultsFrom(whole, [], same)).toBe(whole);
+      const next = withDefaultsFrom(whole, [], [on('mail'), off('notes'), on('lotsman'), off('@claude')]);
+      expect(mcpSwitchesOf(next, []).defaults).toStrictEqual(['mail', 'lotsman', '@opencode']);
+      expect(next.mcpServers?.map((server) => server.name)).toStrictEqual(['mail', 'notes', 'retired']);
+      expect(next.agentMcp).toStrictEqual({ pi: false, claude: false });
+      expect(mcpSwitchesOf(withDefaultsFrom(next, [], same), []).defaults).toStrictEqual(switches.defaults);
+      // One that a package brings gets a note of the person's own.
+      const system = [{ name: 'packaged', command: 'x', args: [] }];
+      expect(withDefaultsFrom(whole, system, [off('packaged')]).mcpServers?.at(-1)).toStrictEqual({
+        name: 'packaged',
+        defaultOn: false,
+      });
     });
   });
 };
