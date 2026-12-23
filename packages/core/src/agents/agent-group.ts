@@ -31,6 +31,7 @@ export interface AgentGroup extends WatchedGroup {
 
 const live = new Set<AgentGroup>();
 const listeners = new Set<() => void>();
+const endListeners = new Set<(id: string) => void>();
 
 export const liveAgentGroups = (): readonly AgentGroup[] => [...live];
 
@@ -38,6 +39,12 @@ export const liveAgentGroups = (): readonly AgentGroup[] => [...live];
 export function onAgentStart(listener: () => void): () => void {
   listeners.add(listener);
   return () => void listeners.delete(listener);
+}
+
+/** Called with the id of every agent this process sees end. What it started may live on. Returns what ends that. */
+export function onAgentEnd(listener: (id: string) => void): () => void {
+  endListeners.add(listener);
+  return () => void endListeners.delete(listener);
 }
 
 /** Keep `channel`'s agent in the list for as long as it lives. */
@@ -55,7 +62,10 @@ export function trackAgent(channel: StdioChannel): AgentGroup {
     },
   };
   live.add(group);
-  channel.onEnd(() => live.delete(group));
+  channel.onEnd(() => {
+    live.delete(group);
+    for (const listener of endListeners) listener(group.id);
+  });
   for (const listener of listeners) listener();
   return group;
 }

@@ -251,6 +251,7 @@ export {
   groupsFromProc,
   liveAgentGroups,
   measureAgents,
+  onAgentEnd,
   onAgentStart,
   type AgentGroup,
 } from './agents/agent-group.ts';
@@ -292,7 +293,9 @@ export {
   type ProgramMemory,
   type SessionMemory,
 } from './memory/cause.ts';
+export { parseMemoryCause } from './memory/cause.ts';
 export { lookAtMemory, type MemoryLookOptions, type SessionOfGroup } from './memory/look.ts';
+export { endLeftOvers, leftOversFrom, readLeftOvers, type LeftOver } from './memory/leftovers.ts';
 export { canSupervise } from './supervised.ts';
 export { memoryText, memTotalFrom, sessionLimits, type SessionLimits } from './agents/session-limits.ts';
 export { adoptShellPath, mergePath, readShellPath } from './agents/shell-path.ts';
