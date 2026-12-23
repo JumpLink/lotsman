@@ -13,6 +13,7 @@
  */
 
 import {
+  namesFor,
   stateAgentOf,
   type StateAgent,
   type StateResult,
@@ -109,7 +110,13 @@ export function adoptedServers(
   offers: readonly McpOffer[],
 ): { readonly on: readonly string[]; readonly asks: readonly string[] } {
   const names = cleanMcp(record.mcp);
-  const had = offers.filter((offer) => (names === null ? offer.on : names.includes(offer.name)));
+  const mine = namesFor(
+    record.agent,
+    offers.map((offer) => offer.name),
+  );
+  const had = offers
+    .filter((offer) => mine.includes(offer.name))
+    .filter((offer) => (names === null ? offer.on : names.includes(offer.name)));
   return {
     on: had.filter((offer) => offer.on).map((offer) => offer.name),
     asks: had.filter((offer) => !offer.on).map((offer) => offer.name),

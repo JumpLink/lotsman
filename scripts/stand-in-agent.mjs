@@ -56,6 +56,7 @@
  * | `LOTSMAN_STANDIN_TASKS`          | unset   | The first turn leaves a stoppable background script and a watcher behind; so many ms later the watcher wakes the agent. |
  * | `LOTSMAN_STANDIN_SUBAGENTS`      | unset   | The first turn starts two subagents the way opencode does: child sessions that outlive the turn. So many ms later one asks to write a file and ends, and the other fails. Each says what it does, and `session/close` with its id stops it. After `session/resume` each takes a prompt, running or ended. |
  * | `LOTSMAN_STANDIN_UNIQUE_ID`      | unset   | Name the first session after the process (`ses_standin_p<pid>`): a window starts one process per chat, and a session started over needs a second id. |
+ * | `LOTSMAN_STANDIN_TOOL`           | unset   | `<tool> <json>`: the first turn starts the `lotsman` server of its list and calls that tool; every turn says which servers the session has. |
  *
  * ```sh
  * LOTSMAN_SESSIONS_FILE=<file> LOTSMAN_APP_SESSION=<id> LOTSMAN_APP_AGENT=stand-in \
@@ -70,6 +71,7 @@
  * Exit code 0 on a normal shutdown, 3 for the deliberate mid-turn exit, so a test can tell them apart.
  */
 
+import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
 const DELAY_MS = number('LOTSMAN_STANDIN_DELAY_MS', 350);
@@ -110,6 +112,7 @@ const STEER = flag('LOTSMAN_STANDIN_STEER');
 const STEER_BACKGROUND = process.env.LOTSMAN_STANDIN_STEER === 'background';
 const TASKS_MS = number('LOTSMAN_STANDIN_TASKS', 0);
 const SUBAGENTS_MS = number('LOTSMAN_STANDIN_SUBAGENTS', 0);
+const TOOL = process.env.LOTSMAN_STANDIN_TOOL?.trim() ?? '';
 const SCRIPT_MS = number('LOTSMAN_STANDIN_SCRIPT_MS', 0);
 
 /**
@@ -398,6 +401,7 @@ input.on('line', (line) => {
   if (typeof message !== 'object' || message === null || message.method === undefined) return;
   if (message.id === undefined && !CLIENT_NOTIFICATIONS.has(message.method)) return;
   const { id, method, params = {} } = message;
+  if (Array.isArray(params.mcpServers)) servers = params.mcpServers;
   switch (method) {
     case 'initialize':
       clientNotices = params.clientCapabilities?.session?.notices != null;
@@ -530,6 +534,59 @@ async function rewindTo(id, params) {
 }
 
 /** One prompt turn, streamed with a pause between notifications. */
+/** The servers of the last session call, as the client sent them. */
+let servers = [];
+let toolCalled = false;
+
+/** `LOTSMAN_STANDIN_TOOL`: what the session has, and once what the tool answered, as the agent's words. */
+async function sayTool(sessionId) {
+  const say = (text) =>
+    notify(sessionId, {
+      sessionUpdate: 'agent_message_chunk',
+      messageId: 'msg_standin_tool',
+      content: { type: 'text', text: `${text}\n\n` },
+    });
+  say(`My MCP servers: ${servers.map((server) => server.name).join(', ') || 'none'}.`);
+  if (toolCalled) return;
+  toolCalled = true;
+  const [, name, args] = TOOL.match(/^(\S+)\s*(.*)$/);
+  say(await callTool(name, args === '' ? {} : JSON.parse(args)).catch((error) => String(error)));
+}
+
+/** One tool call to the `lotsman` server of the list, over a process of its own, as a real agent makes it. */
+async function callTool(name, args) {
+  const own = servers.find((server) => server.name === 'lotsman');
+  if (!own) return 'There is no lotsman server in this session.';
+  const env = Object.fromEntries((own.env ?? []).map((entry) => [entry.name, entry.value]));
+  const child = spawn(own.command, own.args ?? [], {
+    env: { ...process.env, ...env },
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  try {
+    return await new Promise((resolve, reject) => {
+      child.on('error', reject);
+      child.on('exit', (code) => reject(new Error(`lotsman mcp exited with ${code}`)));
+      const post = (message) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
+      createInterface({ input: child.stdout }).on('line', (line) => {
+        const message = JSON.parse(line);
+        if (message.id === 1) {
+          post({ method: 'notifications/initialized' });
+          post({ id: 2, method: 'tools/call', params: { name, arguments: args } });
+        } else if (message.id === 2)
+          resolve(message.result?.content?.[0]?.text ?? message.error?.message ?? 'no answer');
+      });
+      const clientInfo = { name: 'stand-in', version: '0' };
+      post({
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo },
+      });
+    });
+  } finally {
+    child.kill();
+  }
+}
+
 async function runTurn(id, sessionId, prompt) {
   const token = { cancelled: false, released: null, steered: [] };
   turn = token;
@@ -602,6 +659,7 @@ async function runTurn(id, sessionId, prompt) {
       });
     }
 
+    if (TOOL) await sayTool(sessionId);
     const answer = MARKDOWN
       ? MARKDOWN_ANSWER.match(/[^]{1,12}/g)
       : RICH

@@ -16,8 +16,8 @@ import { STAND_IN_AGENT_ID } from './agents/dev-agent.ts';
 interface AskingAgent {
   /** The value of the agent's own mode option that asks before it acts. Absent: it has no other. */
   readonly mode?: string;
-  /** What opens its session without the person's stored rules, hooks and servers. */
-  readonly meta?: Readonly<Record<string, unknown>>;
+  /** The SDK options that open its session without the person's stored rules, hooks and servers. */
+  readonly options?: Readonly<Record<string, unknown>>;
 }
 
 const ASKING: ReadonlyMap<string, AskingAgent> = new Map<string, AskingAgent>([
@@ -25,11 +25,7 @@ const ASKING: ReadonlyMap<string, AskingAgent> = new Map<string, AskingAgent>([
     'claude',
     {
       mode: 'default',
-      meta: {
-        claudeCode: {
-          options: { settingSources: [], strictMcpConfig: true, allowDangerouslySkipPermissions: false },
-        },
-      },
+      options: { settingSources: [], strictMcpConfig: true, allowDangerouslySkipPermissions: false },
     },
   ],
   [STAND_IN_AGENT_ID, {}],
@@ -37,8 +33,9 @@ const ASKING: ReadonlyMap<string, AskingAgent> = new Map<string, AskingAgent>([
 
 export const canSupervise = (agentId: string): boolean => ASKING.has(agentId);
 
-export const supervisedMeta = (agentId: string): Readonly<Record<string, unknown>> | undefined =>
-  ASKING.get(agentId)?.meta;
+/** What `sessionMeta` puts into every call that opens its session. */
+export const supervisedOptions = (agentId: string): Readonly<Record<string, unknown>> =>
+  ASKING.get(agentId)?.options ?? {};
 
 /**
  * The mode option to move to the value that asks, `null` when it is there already or the agent has none.

@@ -106,6 +106,31 @@ export {
   type PiMcpServer,
 } from './agents/pi.ts';
 export {
+  canHoldOwnMcp,
+  holdsOwnMcp,
+  markedAgent,
+  mcpFixedAtStart,
+  mcpHoldOf,
+  namesFor,
+  onlyTheList,
+  OWN_MCP_AGENTS,
+  ownMcpMark,
+  PI_OWN_MCP_ENV,
+  withMcpHold,
+  type KnownMcp,
+  type McpHold,
+} from './agents/own-mcp.ts';
+export {
+  claudeFolderMcp,
+  claudeMcp,
+  opencodeMcp,
+  ownMcpServers,
+  parseJsonc,
+  piHasExtension,
+  serverEntries,
+  type AgentMcpEntry,
+} from './agents/own-mcp-files.ts';
+export {
   adapterSetupFor,
   installCommandFor,
   needsNode,
@@ -339,6 +364,7 @@ export { parseMemoryCause } from './memory/cause.ts';
 export { lookAtMemory, type MemoryLookOptions, type SessionOfGroup } from './memory/look.ts';
 export { endLeftOvers, leftOversFrom, readLeftOvers, type LeftOver } from './memory/leftovers.ts';
 export { canSupervise } from './supervised.ts';
+export { sessionMeta, type SessionMeta } from './session-meta.ts';
 export { memoryText, memTotalFrom, sessionLimits, type SessionLimits } from './agents/session-limits.ts';
 export { adoptShellPath, mergePath, readShellPath } from './agents/shell-path.ts';
 export {
@@ -885,11 +911,14 @@ export {
   activeMcpServers,
   mcpServerNames,
   mcpTogglesView,
+  mcpTitle,
+  ownMcpTitle,
   resumePending,
   toggleMcpServer,
   type McpOn,
   type McpToggle,
   type McpTogglesView,
+  type OwnMcpToggle,
 } from './mcp-toggles.ts';
 export {
   FREE_MODEL_WARNING,

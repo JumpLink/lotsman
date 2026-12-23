@@ -14,7 +14,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { standInCommand } from '@lotsman/core';
+import { mcpTitle, standInCommand } from '@lotsman/core';
 import type { SessionRecord } from '@lotsman/session';
 
 import { LotsmanChat } from '../../../packages/widget/src/chat.ts';
@@ -46,7 +46,9 @@ function all<T extends Gtk.Widget>(root: Gtk.Widget, is: (w: Gtk.Widget) => w is
 /** The server switches of the open sheet: name, on, usable. */
 const sheetRows = (window: Adw.Window) =>
   all(window, (w): w is Adw.SwitchRow => w instanceof Adw.SwitchRow && w.get_mapped())
-    .filter((row) => ['notes', 'mail', 'calendar', 'Lotsman'].some((name) => row.title.includes(name)))
+    .filter((row) =>
+      ['notes', 'mail', 'calendar', 'Lotsman', 'Claude'].some((name) => row.title.includes(name)),
+    )
     .map((row) => [row.title, row.active, row.sensitive] as const);
 
 let failed = false;
@@ -69,13 +71,19 @@ void (async () => {
   const created: SessionRecord[] = [];
   const saved: (readonly string[])[] = [];
   const cwd = mkdtempSync(join(tmpdir(), 'lotsman-mcp-new-chat-'));
-  const agent = standInCommand(join(GLib.get_current_dir(), 'scripts', 'stand-in-agent.mjs'));
+  // The stand-in under Claude's id: an agent whose own servers can be switched has one more row.
+  const agent = {
+    ...standInCommand(join(GLib.get_current_dir(), 'scripts', 'stand-in-agent.mjs')),
+    id: 'claude',
+  };
+  const own = { agent: 'claude', where: 'npx', enabled: true, folder: '/synthetic' };
   const chat = new LotsmanChat({
     agent,
     agentSource: 'host',
     newChat: { cwd, home: null },
     mcpServers: ['notes', 'mail', 'calendar', 'lotsman'].map(inert),
-    mcpDefaults: ['lotsman', 'notes'],
+    mcpDefaults: ['lotsman', 'notes', '@claude'],
+    ownMcpServers: () => ['files', 'wiki'].map((name) => ({ ...own, name })),
     createSession: (record) => void created.push(record),
     saveMcp: (_id, names) => void saved.push(names),
   });
@@ -93,6 +101,7 @@ void (async () => {
     ['mail', false],
     ['calendar', false],
     ['lotsman', true],
+    [mcpTitle('@claude'), true],
   ]);
   const scroller = all(
     chat,
@@ -105,6 +114,7 @@ void (async () => {
     all(chat, (w): w is Adw.SwitchRow => w instanceof Adw.SwitchRow).find((r) => r.title === title)!;
   row('mail').active = true;
   row('notes').active = false;
+  row(mcpTitle('@claude')).active = false;
   chat.send('eins');
   for (let i = 0; i < 300 && (created.length === 0 || chat.turnRunning); i += 1) await pause(50);
   check('the record names what it started with', created[0]?.mcp, ['mail', 'lotsman']);
@@ -114,15 +124,19 @@ void (async () => {
   // Where the person does the same: the options sheet of the composer.
   check('the options page opens', chat.openComposerMenu('more'), true);
   await pause(400);
-  check('it has a usable switch per server', sheetRows(window).filter(([, , usable]) => usable).length, 4);
+  check('it has a usable switch per server', sheetRows(window).filter(([, , usable]) => usable).length, 5);
   await shoot(window, 'sheet');
   window.visibleDialog?.force_close();
 
   chat.newChat();
-  check('the next new chat is on the defaults again', chat.mcpServersOn, ['notes', 'lotsman']);
-  const spec = { agent: { id: agent.id }, mode: 'manual' as const, cwd, mcp: ['lotsman', 'mail'] };
-  check('a proposal fills the card', chat.proposeNewChat(spec, 'Read the invoice.', false, ['mail']), true);
-  check('with exactly its servers', chat.mcpServersOn, ['mail', 'lotsman']);
+  check('the next new chat is on the defaults again', chat.mcpServersOn, ['notes', 'lotsman', '@claude']);
+  const spec = { agent: { id: agent.id }, mode: 'manual' as const, cwd, mcp: ['lotsman', 'mail', '@claude'] };
+  check(
+    'a proposal fills the card',
+    chat.proposeNewChat(spec, 'Read the invoice.', false, ['mail', '@claude']),
+    true,
+  );
+  check('with exactly its servers', chat.mcpServersOn, ['mail', 'lotsman', '@claude']);
   await shoot(window, 'proposal');
   window.destroy();
   loop.quit();

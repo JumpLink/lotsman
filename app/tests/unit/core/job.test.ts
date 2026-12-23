@@ -17,10 +17,12 @@ import { AcpClient } from '@lotsman/acp/client';
 import type { PermissionOption } from '@lotsman/acp/types';
 
 import {
+  CLAUDE_COMMAND,
   JobError,
   OPENCODE_COMMAND,
   jobPrompt,
   runJob,
+  sessionMeta,
   type JobLogEntry,
   type JobOptions,
   type ModelDecision,
@@ -187,6 +189,14 @@ export default async function job(): Promise<void> {
       const params = h.agent.calls('session/new')[0]?.params as { mcpServers: unknown[]; cwd: string };
       expect(params.mcpServers).toStrictEqual([]);
       expect(params.cwd).toBe('/fixture');
+    });
+
+    await it('tells Claude which of its own servers stay off', async () => {
+      const h = harness({ chunks: [`{"merchant":"${SECRET_ANSWER}"}`] });
+      const mcpHold = { own: false, ours: [], off: [], named: [] };
+      await runJob(h.options({ command: CLAUDE_COMMAND, mcpHold }));
+      const params = h.agent.calls('session/new')[0]?.params as { _meta?: unknown };
+      expect(params._meta).toStrictEqual(sessionMeta('claude', { hold: mcpHold })._meta);
     });
   });
 

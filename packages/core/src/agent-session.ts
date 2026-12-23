@@ -171,6 +171,7 @@ import {
   toggleMcpServer,
   type McpOn,
   type McpTogglesView,
+  type OwnMcpToggle,
 } from './mcp-toggles.ts';
 import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
@@ -241,9 +242,22 @@ import {
 import { COMPACTION_RUNNING, type Compaction, foldCompaction, isCompactCommand } from './compaction.ts';
 import { contextLimitOf, withContextLimit } from './context-limit.ts';
 import { withClaudeBackground } from './agents/claude-background.ts';
+import type { AgentMcpEntry } from './agents/own-mcp-files.ts';
+import {
+  holdsOwnMcp,
+  markedAgent,
+  mcpFixedAtStart,
+  mcpHoldOf,
+  namesFor,
+  ownMcpMark,
+  type KnownMcp,
+  type McpHold,
+} from './agents/own-mcp.ts';
+import { agentLabel } from './agents/new-chat.ts';
 import { takesMcpFromEnv, withMcpEnv } from './agents/pi.ts';
 import { AGENT_MODE_CATEGORY } from './composer-menu.ts';
-import { canSupervise, modeToSet, onceOnly, supervisedMeta } from './supervised.ts';
+import { sessionMeta, type SessionMeta } from './session-meta.ts';
+import { canSupervise, modeToSet, onceOnly } from './supervised.ts';
 import {
   agentExitedEntry,
   agentStatus,
@@ -661,6 +675,19 @@ export interface AgentSessionOptions {
   /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
   readonly mcpDefaults?: readonly string[];
   /**
+   * Every server name the host decides about, also one that is not in `mcpServers` now (switched off for
+   * good, a missing key): none of them starts from an agent's own file while it is off. Read per start.
+   */
+  readonly mcpKnown?: () => readonly KnownMcp[];
+  /**
+   * The servers an agent's own files name for a session in a folder (`ownMcpServers`). With it the session
+   * has one more switch, over those servers together (`ownMcpMark`), and `mcpDefaults` says whether it is
+   * on. Absent: an agent starts its own servers as it likes.
+   */
+  readonly ownMcpServers?: (agent: AgentCommand, cwd: string) => readonly AgentMcpEntry[];
+  /** False for an agent that starts its own servers whatever it is told (Pi without the extension): no switch. */
+  readonly canHoldOwnMcp?: (agentId: string) => boolean;
+  /**
    * The embedding host's rule about which models a prompt may reach (`model-policy.ts`). Absent means
    * every model the agent offers is allowed, which is lotsman's own window and the CLI.
    *
@@ -754,6 +781,11 @@ export class AgentSession {
   readonly #mcpServers: McpServer[] | undefined;
   readonly #mcpDefaults: McpOn;
   readonly #saveMcp: NonNullable<AgentSessionOptions['saveMcp']>;
+  readonly #mcpKnown: NonNullable<AgentSessionOptions['mcpKnown']>;
+  readonly #ownMcpServers: AgentSessionOptions['ownMcpServers'];
+  readonly #canHoldOwnMcp: NonNullable<AgentSessionOptions['canHoldOwnMcp']>;
+  /** What the agent's own files name, per agent and folder, so drawing a switch reads no file. */
+  readonly #ownMcpNames = new Map<string, readonly string[]>();
   /** Servers switched on, per conversation; `#mcpOnPending` is the one that has no session yet. */
   readonly #mcpOn = new Map<SessionId, McpOn>();
   #mcpOnPending: McpOn = null;
@@ -1050,6 +1082,9 @@ export class AgentSession {
     this.#mcpDefaults = options.mcpDefaults ? new Set(options.mcpDefaults) : null;
     this.#mcpOnPending = this.#mcpDefaults;
     this.#saveMcp = options.saveMcp ?? (() => {});
+    this.#mcpKnown = options.mcpKnown ?? (() => []);
+    this.#ownMcpServers = options.ownMcpServers;
+    this.#canHoldOwnMcp = options.canHoldOwnMcp ?? (() => true);
     this.#modelPolicy = options.modelPolicy;
     this.#turnContext = options.turnContext;
     this.#hostTools = options.hostTools;
@@ -1454,6 +1489,7 @@ export class AgentSession {
     this.#pendingChoices = new Map();
     this.#pendingWanted = {};
     this.#emitConfig();
+    this.#emitMcp();
     this.#emitCommands();
   }
 
@@ -1548,6 +1584,8 @@ export class AgentSession {
     const pending = this.#pending;
     if (!pending) return;
     this.#pending = { ...pending, cwd };
+    // The folder decides which servers the agent's own files name.
+    this.#emitMcp();
   }
 
   /**
@@ -2296,6 +2334,9 @@ export class AgentSession {
       // Taken once: a switch flipped while the agent answers belongs to the next turn.
       const mcp = this.#activeMcp(null);
       const mcpOn = this.#mcpOnPending;
+      const mcpNames = this.#mcpNames(null, command.id);
+      // A name that has no server today stays on record: it was switched on, and a key may be missing only now.
+      const recorded = mcpOn === null || pending.supervised ? mcpNames : this.#mcpRecord(command.id, mcpOn);
       const answer = await withAuthHint('session/new', () =>
         handle.client.newSession({
           cwd: pending.cwd,
@@ -2326,7 +2367,7 @@ export class AgentSession {
         wanted,
         ...(pending.supervised ? { supervised: true } : {}),
         // Also when there are none: a record without the field means every server (ADR 0052).
-        mcp: mcpServerNames(mcp),
+        mcp: recorded,
       });
       try {
         this.#create(record);
@@ -2351,12 +2392,13 @@ export class AgentSession {
       this.#sessionCwd.set(session.id, pending.cwd);
       this.#rememberCommands(session.id);
       if (current) this.#emitCommands();
-      this.#mcpHeld.set(session.id, mcpServerNames(mcp));
-      this.#mcpOn.set(session.id, new Set(mcpServerNames(mcp)));
+      this.#mcpHeld.set(session.id, mcpNames);
+      this.#mcpOn.set(session.id, new Set(recorded));
       if (current) {
         const flipped = this.#mcpOnPending;
         this.#mcpOnPending = this.#mcpDefaults;
-        if (flipped !== mcpOn && flipped !== null) this.#storeMcp(session.id, flipped);
+        if (flipped !== mcpOn && flipped !== null)
+          this.#storeMcp(session.id, new Set(this.#mcpRecord(command.id, flipped)));
       }
       this.#turnSession = session.id;
       // Persisted only; the surface drew this line before the handshake began.
@@ -2476,7 +2518,7 @@ export class AgentSession {
       handle.client.supportsResumeSession &&
       // An agent may start its own process again for it, and work in the background would go with it.
       !this.tasksRunning &&
-      resumePending(this.#mcpHeld.get(session.id) ?? null, this.#activeMcp(session.id))
+      resumePending(this.#mcpHeld.get(session.id) ?? null, this.#mcpNames(session.id, session.agent?.id))
     );
   }
 
@@ -2490,7 +2532,7 @@ export class AgentSession {
         ...this.#sessionMeta(session.id, this.#agentIdOf(session)),
       }),
     );
-    this.#mcpHeld.set(session.id, mcpServerNames(active));
+    this.#mcpHeld.set(session.id, this.#mcpNames(session.id, session.agent?.id));
     if (answer.configOptions) {
       // A resume may start the agent's own process again, on its defaults.
       this.#markWanted(session.id);
@@ -2510,10 +2552,103 @@ export class AgentSession {
     return this.#isSupervised(sessionId) ? this.#supervisedMcpServers : (this.#mcpServers ?? []);
   }
 
-  /** What a supervised session is opened with, each time. */
-  #sessionMeta(sessionId: SessionId | null, agentId: string): { _meta?: Record<string, unknown> } {
-    const meta = this.#isSupervised(sessionId) ? supervisedMeta(agentId) : undefined;
-    return meta ? { _meta: { ...meta } } : {};
+  /** What every call that opens a conversation tells the agent beside its servers. */
+  #sessionMeta(sessionId: SessionId | null, agentId: string): SessionMeta {
+    const command = { ...(this.#handleCommand ?? this.#command), id: agentId };
+    return sessionMeta(agentId, {
+      hold: this.#mcpHold(sessionId, command),
+      supervised: this.#isSupervised(sessionId),
+    });
+  }
+
+  /**
+   * What a conversation has: its servers that are there, and the mark of the agent's own ones when those
+   * start. The held list, the record and the comparison all speak of this.
+   */
+  #mcpNames(sessionId: SessionId | null, agentId = this.#mcpAgent(sessionId)): string[] {
+    const names = mcpServerNames(this.#activeMcp(sessionId));
+    if (this.#ownMcpMark(agentId) === null) return names;
+    return this.#ownMcpOn(sessionId, agentId) || !this.#canHoldOwnMcp(agentId)
+      ? [...names, ownMcpMark(agentId)]
+      : names;
+  }
+
+  /** What a new session keeps on record: every name that is on, without the marks of other agents. */
+  #mcpRecord(agentId: string, on: ReadonlySet<string>): string[] {
+    const mark = this.#ownMcpMark(agentId);
+    const offered = mcpServerNames(this.#mcpServers ?? []).filter((name) => on.has(name));
+    // In the order of the list the agent was handed; a name without a server comes after it.
+    return namesFor(agentId, [...new Set([...offered, ...on])]).filter(
+      (name) => name === mark || markedAgent(name) === null,
+    );
+  }
+
+  /** The agent of a conversation; the live process's where the record names none. */
+  #mcpAgent(sessionId: SessionId | null): string {
+    const of = sessionId === null ? this.#pending?.agent : this.#session?.agent;
+    return of?.id ?? this.#handleCommand?.id ?? this.#command.id;
+  }
+
+  /** The mark of the agent's own servers, or `null` where nobody can switch them. */
+  #ownMcpMark(agentId: string): string | null {
+    return this.#ownMcpServers && holdsOwnMcp(agentId) ? ownMcpMark(agentId) : null;
+  }
+
+  #ownMcpOn(sessionId: SessionId | null, agentId: string): boolean {
+    // A supervised one has what its host named and nothing else, whatever the switches say.
+    if (this.#isSupervised(sessionId)) return false;
+    const on = this.#mcpOnOf(sessionId);
+    return on === null || this.#ownMcpMark(agentId) === null || on.has(ownMcpMark(agentId));
+  }
+
+  /** The names in the agent's files that Lotsman has no server for; read once per agent and folder. */
+  #ownNames(agent: AgentCommand, cwd: string): readonly string[] {
+    const key = [agent.id, agent.env?.['HOME'] ?? '', cwd].join('\n');
+    let names = this.#ownMcpNames.get(key);
+    if (!names) {
+      names = (this.#ownMcpServers?.(agent, cwd) ?? [])
+        .filter((entry) => entry.enabled)
+        .map((entry) => entry.name);
+      this.#ownMcpNames.set(key, names);
+    }
+    const known = new Set([
+      ...mcpServerNames(this.#mcpServers ?? []),
+      ...this.#mcpKnown().map(({ name }) => name),
+    ]);
+    return names.filter((name) => !known.has(name));
+  }
+
+  /** What the agent's own files may start in a conversation (ADR 0052 point 8). */
+  #mcpHold(sessionId: SessionId | null, command: AgentCommand): McpHold {
+    const known = this.#mcpKnown();
+    const list = mcpServerNames(this.#activeMcp(sessionId));
+    const on = this.#isSupervised(sessionId) ? new Set(list) : this.#mcpOnOf(sessionId);
+    const more = mcpServerNames(this.#mcpServers ?? []).filter(
+      (name) => !known.some((entry) => entry.name === name),
+    );
+    return mcpHoldOf({
+      agentId: command.id,
+      // A host that gave no `ownMcpServers` has no such switch: the agent's own ones start as ever.
+      on:
+        this.#ownMcpOn(sessionId, command.id) && on !== null ? new Set([...on, ownMcpMark(command.id)]) : on,
+      list,
+      known: [...known, ...more.map((name) => ({ name, offered: true }))],
+      // Read anew: what was drawn a while ago may not be what the file says now.
+      named: () => (this.#ownMcpServers?.(command, this.#mcpCwd() ?? '/') ?? []).map(({ name }) => name),
+    });
+  }
+
+  #mcpCwd(): string | null {
+    return this.#session?.cwd ?? this.#pending?.cwd ?? null;
+  }
+
+  /** What the process on screen would be started with that it then keeps (`mcpFixedAtStart`). */
+  #mcpFixed(agentId: string): string[] | null {
+    const shown = this.#session?.id ?? null;
+    const names = this.#mcpNames(shown, agentId);
+    // They start too where nobody can switch them, and then no list has their mark.
+    const own = this.#ownMcpOn(shown, agentId) ? [ownMcpMark(agentId)] : [];
+    return mcpFixedAtStart(agentId, [...new Set([...names, ...own])], this.#mcpCwd());
   }
 
   #mcpOnOf(sessionId: SessionId | null): McpOn {
@@ -2542,15 +2677,36 @@ export class AgentSession {
   get mcpToggles(): McpTogglesView {
     const shown = this.#session?.id ?? null;
     const servers = this.#serversOf(shown);
-    if (servers.length === 0) return NO_MCP_TOGGLES;
+    const own = this.#ownMcpToggle(shown);
+    const alsoOn = own === null ? this.#mcpNames(shown).filter((name) => markedAgent(name) !== null) : [];
+    if (servers.length === 0 && own === null)
+      return alsoOn.length > 0 ? { ...NO_MCP_TOGGLES, alsoOn } : NO_MCP_TOGGLES;
     return mcpTogglesView({
+      alsoOn,
       servers,
+      ...(own ? { own } : {}),
       on: this.#mcpOnOf(shown),
       agentHolds: shown !== null && this.#agentSession === shown,
       resume: this.#handle ? this.#handle.client.supportsResumeSession : null,
-      respawn: this.#mcpSpawned !== null && this.#handle?.client.supportsLoadSession === true,
+      // Only an agent that has the whole list from its start gets any change this way.
+      respawn:
+        this.#handleCommand !== null &&
+        takesMcpFromEnv(this.#handleCommand) &&
+        this.#handle?.client.supportsLoadSession === true,
       waiting: this.#mcpWaits(),
     });
+  }
+
+  /** The switch over the agent's own servers: there when its files name one that Lotsman has not. */
+  #ownMcpToggle(shown: SessionId | null): OwnMcpToggle | null {
+    const agentId = this.#mcpAgent(shown);
+    const mark = this.#ownMcpMark(agentId);
+    const cwd = this.#mcpCwd();
+    if (mark === null || cwd === null || this.#isSupervised(shown) || !this.#canHoldOwnMcp(agentId))
+      return null;
+    const agent = [this.#handleCommand, this.#command].find((command) => command?.id === agentId);
+    const names = this.#ownNames(agent ?? { id: agentId, title: agentId, program: agentId, args: [] }, cwd);
+    return names.length === 0 ? null : { mark, agent: agentLabel(agentId), names };
   }
 
   /** Switch one server for the conversation on screen. Applies from the next turn. */
@@ -2558,7 +2714,8 @@ export class AgentSession {
     if (!this.mcpToggles.selectable) return;
     const shown = this.#session?.id ?? null;
     const servers = this.#serversOf(shown);
-    const next = toggleMcpServer(servers, this.#mcpOnOf(shown), name, on);
+    const mark = this.#isSupervised(shown) ? null : this.#ownMcpMark(this.#mcpAgent(shown));
+    const next = toggleMcpServer(servers, this.#mcpOnOf(shown), name, on, mark);
     if (shown === null) this.#mcpOnPending = next;
     else if (next !== null) this.#storeMcp(shown, next);
     this.#emitMcp();
@@ -2570,7 +2727,7 @@ export class AgentSession {
     return (
       shown !== null &&
       this.tasksRunning &&
-      resumePending(this.#mcpHeld.get(shown) ?? null, this.#activeMcp(shown))
+      resumePending(this.#mcpHeld.get(shown) ?? null, this.#mcpNames(shown))
     );
   }
 
@@ -3526,13 +3683,14 @@ export class AgentSession {
       this.#forgetLimits();
       this.#retireAfterPrevious();
     }
-    // An agent whose list is fixed at start (Pi) gets a changed one as a new process; the session is loaded
-    // again below, by `#bindAgent`. Not while work runs in the background: it would end with the process.
+    // An agent whose list, or whose own servers, are fixed at start (Pi, opencode) gets a change as a new
+    // process; the session is loaded again below, by `#bindAgent`. Not while work runs in the background: it
+    // would end with the process.
     if (
       this.#handle &&
       this.#handle.client.supportsLoadSession &&
       !this.tasksRunning &&
-      resumePending(this.#mcpSpawned, this.#activeMcp(this.#session?.id ?? null))
+      resumePending(this.#mcpSpawned, this.#mcpFixed(command.id) ?? [])
     )
       this.#retireAfterPrevious();
     // A loop: a restart may queue another retirement while this one is awaited.
@@ -3546,11 +3704,13 @@ export class AgentSession {
     const connecting = (async () => {
       this.#setAttachment({ status: 'attaching' });
       const mcp = this.#activeMcp(this.#session?.id ?? null);
+      const fixed = this.#mcpFixed(command.id);
       const plain = withClaudeBackground(command, this.#inheritedEnv);
       const handle = await this.#open({
         // Only the process sees the server list; `#handleCommand` stays the launcher, so a toggle never
         // reads as a different agent and retires the process.
         command: withMcpEnv(plain, mcp),
+        mcpHold: this.#mcpHold(this.#session?.id ?? null, command),
         gate: this.#gate(),
         concurrentPermissions: this.#inlinePermissions,
         // The AIR task and subagent updates (ADR 0016): this controller maps each child session to its
@@ -3574,7 +3734,7 @@ export class AgentSession {
         close: handle.close,
         ...(handle.agentGroup === undefined ? {} : { agentGroup: handle.agentGroup }),
       };
-      this.#mcpSpawned = takesMcpFromEnv(command) ? mcpServerNames(mcp) : null;
+      this.#mcpSpawned = fixed;
       this.#watchTasks(handle.client);
       this.#handleCommand = command;
       this.#agentName = handle.agentInfo;
@@ -4080,7 +4240,7 @@ export class AgentSession {
     }
     this.#agentSession = session.id;
     this.#opened.add(session.id);
-    this.#mcpHeld.set(session.id, mcpServerNames(this.#activeMcp(session.id)));
+    this.#mcpHeld.set(session.id, this.#mcpNames(session.id, session.agent?.id));
     this.#emitMcp();
     this.#dropOthers(session.id);
     // **Once per reattach, before the prompt.** Marked first, so the row never shows the agent's default

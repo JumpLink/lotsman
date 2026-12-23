@@ -4,6 +4,7 @@ import { AcpClient } from '@lotsman/acp/client';
 import type { PermissionOption } from '@lotsman/acp/types';
 
 import {
+  CLAUDE_COMMAND,
   OPENCODE_COMMAND,
   answerQuestion,
   cancelOrphanedPermissions,
@@ -12,6 +13,7 @@ import {
   precheckText,
   runRequest,
   runTask,
+  sessionMeta,
   type Question,
   type RunDeps,
   type SkillTask,
@@ -198,6 +200,55 @@ export default async () => {
       expect(run.status).toBe('failed');
       expect(run.status === 'failed' && run.reason).toBe(LOCKED);
       expect(h.agents.length).toBe(0);
+    });
+  });
+
+  await describe('the servers of an agent’s own files (ADR 0052 point 8)', async () => {
+    await it('stay off in every way a task opens a session', async () => {
+      const hold = { own: false, ours: [], off: [], named: [] };
+      const off = sessionMeta('claude', { hold })._meta;
+      const claude = (config: Fixture, agent: FixtureAgentOptions = {}) => {
+        const h = harness(config, agent);
+        (h as { deps: RunDeps }).deps = {
+          ...h.deps,
+          commandFor: () => CLAUDE_COMMAND,
+          mcpHold: () => hold,
+        };
+        return h;
+      };
+      const told = (h: Harness, method: string) =>
+        h.agents.flatMap((agent) =>
+          agent.calls(method).map(({ params }) => (params as { _meta?: unknown })._meta),
+        );
+
+      const checked = claude(config({ task: { precheck: 'Anything new?' } }), { chunks: ['WORK'] });
+      await runConfigured(checked.deps);
+      expect(told(checked, 'session/new')).toStrictEqual([off, off]);
+
+      for (const [agent, method] of [
+        [{}, 'session/load'],
+        [{ omitLoadSession: true }, 'session/resume'],
+      ] as const) {
+        const asked = claude(config(), { chunks: ['Shall I?'], ...agent });
+        await runConfigured(asked.deps);
+        await answerQuestion('A1', 'yes', asked.deps);
+        expect(told(asked, method)).toStrictEqual([off]);
+      }
+
+      const request = claude(config());
+      await runRequest(
+        {
+          profile: 'p',
+          cwd: '/fixture',
+          rights: 'read',
+          text: 'Hello',
+          sessionId: null,
+          mcpServers: [],
+          preamble: '',
+        },
+        request.deps,
+      );
+      expect(told(request, 'session/new')).toStrictEqual([off]);
     });
   });
 

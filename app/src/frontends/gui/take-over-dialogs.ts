@@ -8,6 +8,8 @@
 import Adw from '@girs/adw-1';
 import Gtk from '@girs/gtk-4.0';
 
+import { mcpTitle } from '@lotsman/core';
+
 import type { MoveTarget } from '../../core/session-offer.ts';
 import { _, fmt } from '../../i18n.ts';
 
@@ -140,7 +142,7 @@ export async function askServersAllowed(parent: Gtk.Widget, names: readonly stri
     heading: _('Give the Session These MCP Servers?'),
     body: fmt(
       _('It had {names} on the other device. Here they are off by default. Without them it still moves.'),
-      { names: names.join(', ') },
+      { names: names.map(mcpTitle).join(', ') },
     ),
   });
   dialog.set_body_use_markup(false);

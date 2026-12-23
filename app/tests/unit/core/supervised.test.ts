@@ -121,6 +121,35 @@ export default async () => {
       ).toStrictEqual([]);
     });
 
+    await it('keeps its strict settings beside the switch for the agent’s own servers', async () => {
+      const strict = {
+        settingSources: [],
+        strictMcpConfig: true,
+        allowDangerouslySkipPermissions: false,
+        settings: { disableClaudeAiConnectors: true },
+      };
+      const options = (params: Record<string, unknown> | undefined) =>
+        (params?.['_meta'] as { claudeCode: { options: unknown } } | undefined)?.claudeCode.options;
+      // Also where the person has those servers on for every session.
+      for (const mcpDefaults of [undefined, ['person-server', '@claude'], []]) {
+        const files = [{ agent: 'claude', name: 'files', where: 'x', enabled: true }];
+        const own = { ...(mcpDefaults ? { mcpDefaults } : {}), ownMcpServers: () => files };
+        const h = await fresh({}, own);
+        expect(options(h.sent('session/new')[0])).toStrictEqual(strict);
+        expect(h.created[0]!.mcp).toStrictEqual(['lotsman']);
+        expect(h.session.mcpToggles.toggles.some(({ name }) => name === '@claude')).toBe(false);
+        for (const [method, capabilities] of [
+          ['session/load', undefined],
+          ['session/resume', { loadSession: false, sessionCapabilities: { resume: {} } }],
+        ] as const) {
+          const again = open(capabilities ? { capabilities } : {}, own);
+          again.session.bind(boundSession(h.created[0]!));
+          await again.session.prompt('go on');
+          expect(options(again.sent(method)[0])).toStrictEqual(strict);
+        }
+      }
+    });
+
     await it('cannot be moved to Auto, by any of the ways there are', async () => {
       const h = await fresh();
       h.session.setPermissionMode('auto');

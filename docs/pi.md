@@ -68,7 +68,10 @@ for the session and removes the variable, so the commands Pi runs do not inherit
 The `lotsman` server is registered with `exposure: "direct"`, so its tools are declared one by one
 and need no `codemode`. In a terminal the variable is unset and the extension does nothing. SSE servers are left out: Pi has no
 SSE transport. The list is fixed when the process starts, so a server switched on or off in a running
-chat restarts the process before the next message and loads the session again. Why this way:
+chat restarts the process before the next message and loads the session again. Pi's own
+servers (`mcp.json`) are kept off by the same extension: `LOTSMAN_MCP_OWN` says whether they start at all and
+which names Lotsman decides about. Without the extension Lotsman cannot switch them, and the page says so. An
+older copy of the extension ignores the variable. Why this way:
 [ADR 0026](adr/0026-mcp-servers-for-pi.md), [ADR 0052](adr/0052-which-mcp-servers-a-session-starts-with.md).
 
 ## Pi customises itself

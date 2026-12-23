@@ -13,6 +13,7 @@
  * No `gi://`.
  */
 
+import { mcpSwitches } from './mcp-switches.ts';
 import { FileInbox } from './file-inbox.ts';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -20,6 +21,8 @@ import { realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 
 import {
+  canHoldOwnMcp,
+  ownMcpServers,
   boundSession,
   storedSubagent,
   subagentReadOnly,
@@ -218,6 +221,11 @@ export function hostSessionOptions(
     },
     optionsFor: (spec) => ({
       ...spec,
+      // A session a device started brings no list of its own; these say what the agent's files may start.
+      mcpDefaults: spec.mcpDefaults ?? mcpSwitches(paths.settingsFile).defaults,
+      mcpKnown: () => mcpSwitches(paths.settingsFile).known,
+      ownMcpServers,
+      canHoldOwnMcp,
       inlinePermissions: true,
       configCache,
       limitMemory,
