@@ -255,6 +255,7 @@ async function main(): Promise<void> {
   label('line 2')?.grab_focus();
   await key(MENU_KEY);
   await soon('an older row has the menu', () => subtitle().includes('Starts the agent'));
+  await closeMenu();
 
   await chat.shutdown();
   window.destroy();
