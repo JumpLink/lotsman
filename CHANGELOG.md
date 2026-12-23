@@ -85,6 +85,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **The session list no longer loses its left edge.** A nested sub-session or one that waits for you asked for
+  more width than the sidebar, or a phone, has. Such rows now shorten their text instead.
 - **No lines are lost when two Lotsman processes save at once.** On GJS a lock released at the wrong moment
   was read as "permission denied", and that save was dropped.
 - **Read-aloud named the pipes of some tables**: one column, no outer pipes, single dashes, a pipe inside a

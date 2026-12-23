@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 23:35+0100\n"
+"POT-Creation-Date: 2026-12-23 07:42+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -2492,31 +2492,31 @@ msgstr "Erneut senden"
 msgid "Show earlier messages"
 msgstr "Frühere Nachrichten anzeigen"
 
-#: packages/widget/src/transcript-view.ts:1197
+#: packages/widget/src/transcript-view.ts:1196
 msgid "Waiting for approval"
 msgstr "Wartet auf Freigabe"
 
-#: packages/widget/src/transcript-view.ts:1282
+#: packages/widget/src/transcript-view.ts:1281
 msgid "From {session} on {device}"
 msgstr "Von {session} auf {device}"
 
-#: packages/widget/src/transcript-view.ts:1307
+#: packages/widget/src/transcript-view.ts:1306
 msgid "Image in your message"
 msgstr "Bild in deiner Nachricht"
 
-#: packages/widget/src/transcript-view.ts:1409
+#: packages/widget/src/transcript-view.ts:1408
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 
-#: packages/widget/src/transcript-view.ts:1450
+#: packages/widget/src/transcript-view.ts:1449
 msgid "Read more on {site}"
 msgstr "Mehr dazu auf {site}"
 
-#: packages/widget/src/transcript-view.ts:1455
+#: packages/widget/src/transcript-view.ts:1454
 msgid "Explanation from the agent"
 msgstr "Erklärung des Agenten"
 
-#: packages/widget/src/transcript-view.ts:1470
+#: packages/widget/src/transcript-view.ts:1469
 msgid "Now running on {model}"
 msgstr "Läuft jetzt mit {model}"
 

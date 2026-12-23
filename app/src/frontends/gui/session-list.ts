@@ -739,10 +739,9 @@ export function activitySlot(): Gtk.Stack {
   const slot = new Gtk.Stack({ visible: false, valign: Gtk.Align.CENTER, hhomogeneous: false });
   slot.add_named(new Gtk.Box(), 'none');
   slot.add_named(new Gtk.Spinner({ widthRequest: 16, heightRequest: 16 }), 'running');
-  // "Waits for you": a permission request or an agent's question (ADR 0032) is open in this session.
-  const waits = new Gtk.Box({ spacing: 4 });
-  waits.append(new Gtk.Image({ iconName: 'dialog-question-symbolic', cssClasses: ['accent'] }));
-  waits.append(new Gtk.Label({ label: _('waits for you'), cssClasses: ['accent', 'caption'] }));
+  // "Waits for you": a permission request or an agent's question (ADR 0032) is open in this session. The
+  // icon alone, like a messenger's badge: the words took the title's place. They are the tooltip.
+  const waits = new Gtk.Image({ iconName: 'dialog-question-symbolic', cssClasses: ['accent'] });
   slot.add_named(waits, 'waiting');
   const failed = new Gtk.Image({ iconName: 'dialog-warning-symbolic', cssClasses: ['warning'] });
   slot.add_named(failed, 'failed');
@@ -766,6 +765,13 @@ export function showActivity(slot: Gtk.Stack, activity: RowActivity | null): voi
  * the label here is the agent's own words — an answer containing `<` or `&` would render as nothing,
  * or as something else. A plain label has no markup unless asked for.
  */
+
+/**
+ * How far a sub-session sits in from its parent (ADR 0023). Two steps at most: every step comes off the
+ * title, and a row that needs more than the sidebar's 260 px cuts off the whole list's left edge
+ * (`tests/probes/session-row-width.ts`). The parent itself is in the row's description.
+ */
+const indentOf = (depth: number): number => 12 * Math.min(depth, 2);
 
 function buildRow(
   node: TreeRow,
@@ -818,15 +824,8 @@ function buildRow(
     // of the list's own 8 px puts the text on the group headers' 12 px line.
     marginTop: 10,
     marginBottom: 10,
-    // A sub-session is indented under its parent, one step per level (ADR 0023).
-    marginStart: 4 + 28 * node.depth,
     marginEnd: 4,
   });
-  if (node.depth > 0) {
-    const mark = new Gtk.Image({ iconName: 'mail-reply-sender-symbolic', cssClasses: [CSS.dim] });
-    mark.tooltipText = _('Started by an agent');
-    head.prepend(mark);
-  }
   // The expander: a real button, so Tab reaches it and Space/Enter toggle it. Collapsed by default;
   // the list owns the state and sets `active` / the label in `#applyCollapse`.
   let expander: Gtk.ToggleButton | null = null;
@@ -860,8 +859,7 @@ function buildRow(
   avatar.update_property([Gtk.AccessibleProperty.LABEL], ['']);
   const outer = new Gtk.Box({ spacing: 10 });
   outer.append(avatar);
-  box.marginStart = 0;
-  outer.marginStart = 4 + 28 * node.depth;
+  outer.marginStart = 4 + indentOf(node.depth);
   outer.append(box);
 
   // The bins go directly into the row, as Priel asks, so the row is what they mark.

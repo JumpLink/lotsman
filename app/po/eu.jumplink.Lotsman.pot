@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 20:53+0100\n"
+"POT-Creation-Date: 2026-12-22 23:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2335,7 +2335,7 @@ msgid "Start a chat with the + button above. Your sessions are listed here."
 msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:569
-#: app/src/frontends/gui/session-list.ts:804
+#: app/src/frontends/gui/session-list.ts:810
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
 msgstr[0] ""
@@ -2355,27 +2355,19 @@ msgid_plural "{count} sub-sessions wait for you"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/session-list.ts:745
-msgid "waits for you"
-msgstr ""
-
-#: app/src/frontends/gui/session-list.ts:827
-msgid "Started by an agent"
-msgstr ""
-
-#: app/src/frontends/gui/session-list.ts:876
+#: app/src/frontends/gui/session-list.ts:874
 msgid "Sub-session of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:884
+#: app/src/frontends/gui/session-list.ts:882
 msgid "On {device}"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:885
+#: app/src/frontends/gui/session-list.ts:883
 msgid "On {device}, offline"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:894
+#: app/src/frontends/gui/session-list.ts:892
 msgid "{device} (offline)"
 msgstr ""
 
