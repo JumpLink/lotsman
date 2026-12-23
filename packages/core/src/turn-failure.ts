@@ -94,6 +94,14 @@ export function pictureCount(prompt: TranscriptEntry): number {
 }
 
 /**
+ * Whether the entry is the message that started a turn, which is what "Send again" repeats. One added to a
+ * running turn (ADR 0037) is not: alone it would leave out the question, and it has a button of its own.
+ */
+export function startsTurn(entry: TranscriptEntry): boolean {
+  return entry.prompt === true && entry.steered !== true;
+}
+
+/**
  * What is left of `sent` when `prompt` is recorded: marked as recorded if it is that message, `null` if
  * another viewer of the session wrote it. Two messages can look the same (a picture without words), so
  * once ours is recorded the next one is never taken for it.

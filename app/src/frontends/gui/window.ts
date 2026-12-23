@@ -1716,7 +1716,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /** Send for the desk: to the live chat, or to a retired one reopened hidden (`session/load`). */
-  #sendTo(id: string, text: string, interrupt = false): 'sent' | 'queued' | 'interrupting' {
+  #sendTo(id: string, text: string, interrupt = false): 'sent' | 'queued' | 'steering' | 'interrupting' {
     let chat = this.#liveChat(id);
     if (!chat) {
       if ([...this.#retiring.keys()].some((retiring) => retiring.openSessionId === id))
@@ -1732,7 +1732,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     // The chat's own "Send now": the same cancel as Stop, and the queue keeps its order.
     // `interrupting` only when a cancel went out: a dictation of the person still being transcribed
     // at the head of the line is waited for, and the message is then what it is, queued.
-    if (interrupt && sent === 'queued' && chat.sendNow() === 'interrupting') return 'interrupting';
+    if (interrupt && sent === 'queued') {
+      const how = chat.sendNow();
+      if (how === 'interrupting' || how === 'steering') return how;
+    }
     return sent;
   }
 
@@ -3250,7 +3253,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    *
    * **Through the composer's handler, not the controller.** See `hooks.ts`: the ordering the screenshot
    * has to show — the permission dialog dismissed with `turn-cancelled` first, then the cancel sent — is
-   * the *surface's* contribution, and bypassing it would photograph the controller. `LotsmanChat.stop()`
+   * the *surface's* contribution, and bypassing it would photograph the controller. `pressAction()`
    * is the composer's own Stop, which is why this is still a press rather than a cancel.
    */
   #applyStopHook(hooks: LotsmanHooks): void {
@@ -3280,7 +3283,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     if (hooks.stop === true) {
       console.log('lotsman: LOTSMAN_APP_STOP — pressing Stop');
-      this.#chat.stop();
+      this.#chat.pressAction();
     }
   }
 

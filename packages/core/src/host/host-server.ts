@@ -234,6 +234,8 @@ export function parseHostInfo(value: unknown): HostInfo | null {
 /** The commands a device may send on a session it follows, and the right each one is checked as. */
 const DEVICE_COMMANDS: Readonly<Record<string, CheckOp>> = {
   prompt: 'prompt',
+  // A message into the running turn (ADR 0037) is a message: the same right, the same checks.
+  steer: 'prompt',
   stop: 'cancel',
   setConfigOption: 'config',
   setConfigSwitch: 'config',
@@ -629,7 +631,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     if (method === 'dismissPermission') return null;
     const fn = (viewer.view as unknown as Record<string, (...a: unknown[]) => unknown>)[method]!;
     let value: unknown;
-    if (method === 'prompt') {
+    if (method === 'prompt' || method === 'steer') {
       if (typeof list[0] !== 'string' || list[0].trim() === '') throw new Error('no text');
       const principal = principalOf();
       const from =
@@ -645,16 +647,28 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         },
         from !== null,
       );
-      if (viewer.hosted.controller.turnRunning) throw new Error('a turn is running; cancel it or wait');
+      // Its message would go into a turn someone else started, unasked; it waits for the turn like a prompt.
+      if (method === 'steer' && principal.kind === 'agent')
+        throw new Error('an agent on another device may not add to a running turn');
+      if (method === 'prompt' && viewer.hosted.controller.turnRunning)
+        throw new Error('a turn is running; cancel it or wait');
       // An agent's message carries the line this machine writes (ADR 0035 §2): the device name is this
       // host's own, so a remote agent cannot claim to be someone else.
       if (principal.kind === 'agent') {
         reach(viewer.hosted.controller.snapshot.sessionId ?? '');
         const device = options.deviceName?.(principal.device) ?? 'another device';
-        list = [`${originLine(agentLabel, device)}\n${list[0]}`];
+        list = [`${originLine(agentLabel, device)}\n${list[0]}`, list[1], null, list[3]];
+      }
+      // `again` is a claim (its messages are in the record already); the session checks it against its own.
+      const again = Array.isArray(list[3]) ? list[3].filter((one) => typeof one === 'string') : [];
+      const rest = method === 'prompt' ? [null, again] : [null, typeof list[3] === 'string' ? list[3] : null];
+      if (method === 'steer') {
+        value = await fn(list[0], images, ...rest);
+        link.send({ sub: viewer.sub, event: 'state', data: backendState(viewer.view) });
+        return value;
       }
       // Not awaited: the call says it went out. The turn's end is a state frame like every change.
-      void Promise.resolve(fn(list[0], images))
+      void Promise.resolve(fn(list[0], images, ...rest))
         .catch(() => undefined)
         .finally(() => link.send({ sub: viewer.sub, event: 'state', data: backendState(viewer.view) }));
       value = 'sent';

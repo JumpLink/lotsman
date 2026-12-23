@@ -8,7 +8,9 @@ import {
   AgentSession,
   LinkCaller,
   OPENCODE_COMMAND,
+  RemoteBackend,
   SessionService,
+  asChatBackend,
   connectLink,
   listenLink,
   readHostFile,
@@ -19,6 +21,7 @@ import {
   liveActivity,
   parseLiveEntries,
   writeHostFile,
+  type DeviceRight,
   type Question,
   type AgentSessionOptions,
   type AgentSnapshot,
@@ -210,6 +213,80 @@ export default async () => {
       fresh.link.close();
       await service.close(0);
       await server.close();
+    });
+  });
+
+  await describe('local-link — a message into the running turn (ADR 0037)', async () => {
+    const steering = async (rights: readonly DeviceRight[] | null, agentOf?: string) => {
+      const agent = new FixtureAgent({ steering: true, holdTurn: true });
+      const { service, server, caller, stored } = await hostAndWindow(agent, {
+        principal: () =>
+          rights === null
+            ? { kind: 'person' }
+            : agentOf
+              ? { kind: 'agent', device: agentOf, session: 'ses_fixture_elsewhere', rights }
+              : { kind: 'device', id: 'dev_fixture', rights },
+        agentReach: () => true,
+      });
+      const { hosted: live } = service.host({
+        command: OPENCODE_COMMAND,
+        append: (_id, entries) => void stored.push(...entries),
+        events: { onSnapshot: () => undefined, onEntries: () => undefined },
+      });
+      live.controller.bind({ id: 'ses_fixture_link_steer', cwd: '/fixture' });
+      void live.controller.prompt('first');
+      await until(() => live.controller.snapshot.canSteer === true);
+      const v = viewer();
+      const raw = new RemoteBackend(
+        caller,
+        { command: OPENCODE_COMMAND, events: v.events },
+        { attach: 'ses_fixture_link_steer' },
+      );
+      await raw.ready;
+      const end = async () => {
+        agent.releaseTurn();
+        caller.link.close();
+        await service.close(0);
+        await server.close();
+      };
+      return { agent, backend: asChatBackend(raw), stored, end };
+    };
+
+    await it('a viewer elsewhere steers, and hears that the message waits for a tool', async () => {
+      for (const rights of [null, ['view', 'start'] as const]) {
+        const h = await steering(rights);
+        expect(h.backend.snapshot.canSteer).toBe(true);
+        h.agent.pushUpdate('ses_fixture_link_steer', {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'a',
+          title: 'sleep 25',
+          kind: 'execute',
+          status: 'in_progress',
+        });
+        expect(await h.backend.steer('and this', [], null, 'x')).toBe('injected');
+        expect(h.agent.steers.length).toBe(1);
+        expect(h.backend.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 25', unread: ['x'] });
+        expect(h.stored.filter((e) => e.kind === 'user').length).toBe(2);
+        await h.end();
+      }
+    });
+
+    await it('an agent on another device adds nothing to a turn, whatever its device may do', async () => {
+      const h = await steering(['view', 'start'], 'dev_fixture');
+      let refused = '';
+      await h.backend.steer('and this').catch((error: Error) => (refused = error.message));
+      expect(refused).toContain('may not add to a running turn');
+      expect(h.agent.steers.length).toBe(0);
+      await h.end();
+    });
+
+    await it('a device that may only view steers nothing', async () => {
+      const h = await steering(['view']);
+      let refused = '';
+      await h.backend.steer('and this').catch((error: Error) => (refused = error.message));
+      expect(refused).toContain('may not drive');
+      expect(h.agent.steers.length).toBe(0);
+      await h.end();
     });
   });
 

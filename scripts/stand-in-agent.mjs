@@ -49,6 +49,8 @@
  * | `LOTSMAN_STANDIN_FALLBACK`       | unset   | Another model answers instead of the first: `persistent` moves the session to it (`config_option_update`), `once` only says so. The notice is a `notice` for a client that announced `session.notices`, else a quote in the answer. |
  * | `LOTSMAN_STANDIN_NO_RESUME`      | unset   | Offer neither `loadSession` nor `resume` — trap 2, the refusal dialog. |
  * | `LOTSMAN_STANDIN_SESSION_ID`     | `ses_standin_0001` | The id `session/new` answers first; two processes standing for two launchers need two. |
+ * | `LOTSMAN_STANDIN_STEER`          | unset   | Offer `_session/steering` (ADR 0037): a message joins the turn and is answered at its next step. |
+ * | `LOTSMAN_STANDIN_SCRIPT_MS`      | unset   | Run a foreground script this long in every turn, so a steered message has something to wait for. |
  * | `LOTSMAN_STANDIN_UNIQUE_ID`      | unset   | Name the first session after the process (`ses_standin_p<pid>`): a window starts one process per chat, and a session started over needs a second id. |
  *
  * ```sh
@@ -98,6 +100,8 @@ const PROMPT_ERROR = process.env.LOTSMAN_STANDIN_PROMPT_ERROR?.trim() ?? '';
 const REFUSAL = flag('LOTSMAN_STANDIN_REFUSAL');
 const FALLBACK = process.env.LOTSMAN_STANDIN_FALLBACK?.trim() ?? '';
 const NO_RESUME = flag('LOTSMAN_STANDIN_NO_RESUME');
+const STEER = flag('LOTSMAN_STANDIN_STEER');
+const SCRIPT_MS = number('LOTSMAN_STANDIN_SCRIPT_MS', 0);
 
 /**
  * The configuration this script offers, built once here and then rewritten by every set.
@@ -130,6 +134,9 @@ function newSessionId() {
   return sessionsCreated === 1 ? SESSION_ID : `${SESSION_ID}_${sessionsCreated}`;
 }
 const TOOL_CALL_ID = 'standin_read_1';
+const SCRIPT_COMMAND = './run-the-long-tests.sh --all --verbose';
+let scripts = 0;
+let turns = 0;
 
 /**
  * The measured `initialize` answer (`AGENTS.md`, "The measured handshake"), with this script's own
@@ -155,6 +162,7 @@ const AGENT_INFO = {
   // The unauthenticated case is `FixtureAgent({ requireAuth: true })` in the unit suite.
   authMethods: [],
   agentInfo: { name: 'LotsmanStandIn', version: '0.1.0' },
+  ...(STEER ? { _meta: { steering: { supported: true } } } : {}),
 };
 
 /**
@@ -402,6 +410,12 @@ input.on('line', (line) => {
     case 'session/prompt':
       void runTurn(id, String(params.sessionId ?? SESSION_ID), params.prompt ?? []);
       return;
+    case '_session/steering': {
+      if (!STEER) return replyError(id, -32_601, 'the stand-in agent does not steer');
+      if (!turn || turn.cancelled) return reply(id, { outcome: 'promptRequired', reason: 'noRunningTurn' });
+      turn.steered.push((params.prompt ?? []).map((block) => block.text ?? '').join(' '));
+      return reply(id, { outcome: 'injected' });
+    }
     default:
       return replyError(id, -32_601, `the stand-in agent implements no method "${method}"`);
   }
@@ -414,8 +428,9 @@ input.on('close', () => {
 
 /** One prompt turn, streamed with a pause between notifications. */
 async function runTurn(id, sessionId, prompt) {
-  const token = { cancelled: false, released: null };
+  const token = { cancelled: false, released: null, steered: [] };
   turn = token;
+  turns += 1;
   try {
     if (PROMPT_AUTH) {
       // **Issue #2's exact wire shape, and the reason this knob exists at all.** Measured 2026-10-02
@@ -495,8 +510,14 @@ async function runTurn(id, sessionId, prompt) {
         await flushStdout();
         process.exit(3);
       }
-      notify(sessionId, updateFor(step));
+      const update = updateFor(step);
+      // As a real agent: one id per answer, and a new one once it has read a message added to the turn.
+      if (update.content) update.messageId = `standin_answer_${turns}`;
+      notify(sessionId, update);
     }
+
+    if (SCRIPT_MS > 0 && !token.cancelled) await runScript(sessionId, token);
+    readSteered(sessionId, token);
 
     if (PERMISSION && !token.cancelled) {
       // **Mid-turn, after some work has streamed, and before the answer.** Where the question lands in
@@ -558,6 +579,43 @@ async function runTurn(id, sessionId, prompt) {
   } finally {
     turn = null;
   }
+}
+
+/** A foreground script: its call stays open until it ends or the turn is cancelled, which kills it. */
+async function runScript(sessionId, token) {
+  const toolCallId = `standin_script_${++scripts}`;
+  notify(sessionId, {
+    sessionUpdate: 'tool_call',
+    toolCallId,
+    title: SCRIPT_COMMAND,
+    kind: 'execute',
+    status: 'in_progress',
+    rawInput: { command: SCRIPT_COMMAND },
+  });
+  await new Promise((resolve) => {
+    const timer = setTimeout(resolve, SCRIPT_MS);
+    token.released = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+  });
+  token.released = null;
+  notify(sessionId, {
+    sessionUpdate: 'tool_call_update',
+    toolCallId,
+    status: token.cancelled ? 'failed' : 'completed',
+  });
+}
+
+/** A real agent reads a steered message between two steps, so after the script and never during it. */
+function readSteered(sessionId, token) {
+  if (token.cancelled) return;
+  for (const text of token.steered.splice(0))
+    notify(sessionId, {
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: `\n\nRead in this turn: "${text}".` },
+      messageId: `standin_read_${scripts}`,
+    });
 }
 
 /**
