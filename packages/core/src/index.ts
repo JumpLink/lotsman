@@ -233,9 +233,22 @@ export {
   toHostCommand,
   type SandboxFacts,
 } from './agents/sandbox.ts';
+export {
+  nextAgentScope,
+  parseScopeEnd,
+  scopedCommand,
+  scopeOrPlain,
+  scopesWork,
+  setSessionScopes,
+  userUnitFrom,
+  type AgentScope,
+  type ScopeSettings,
+} from './agents/scope.ts';
+export { memoryText, memTotalFrom, sessionLimits, type SessionLimits } from './agents/session-limits.ts';
 export { adoptShellPath, mergePath, readShellPath } from './agents/shell-path.ts';
 export {
   AgentExitError,
+  AgentOutOfMemoryError,
   needsWindowsShell,
   parseHostProbeOutput,
   probeAccepts,

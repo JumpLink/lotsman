@@ -783,7 +783,8 @@ function isTurnFailure(value: unknown): boolean {
     isObject(value) &&
     typeof value.kind === 'string' &&
     isOptionalString(value.reason) &&
-    isOptionalString(value.until)
+    isOptionalString(value.until) &&
+    (value.bytes === undefined || typeof value.bytes === 'number')
   );
 }
 
