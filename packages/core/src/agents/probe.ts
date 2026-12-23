@@ -4,8 +4,9 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { BUNDLED_AGENTS, bundledProgram, type BundledAgent } from './catalog.ts';
 import { detectAgents, parseVersionOutput, type AgentFacts } from './detect.ts';
@@ -14,7 +15,7 @@ import { effectiveCatalog } from './install.ts';
 import { adapterSetupFor } from './host-agents.ts';
 import { isolationDirs } from './isolation.ts';
 import { LAUNCHERS } from './launcher.ts';
-import type { CwdFacts } from '../cwd.ts';
+import { shortLived, type CwdFacts, type ShortLived } from '../cwd.ts';
 import type { LotsmanPaths } from '../paths.ts';
 import type { ResolveContext } from './resolve.ts';
 import {
@@ -182,6 +183,21 @@ export function folderGone(
     const code = (error as { code?: unknown }).code;
     return code === 'ENOENT' || code === 'ENOTDIR';
   }
+}
+
+/** `shortLived` on this machine. */
+export function shortLivedFolder(path: string, env: NodeJS.ProcessEnv = process.env): ShortLived | null {
+  return shortLived(path, {
+    temporary: [tmpdir(), '/tmp', '/var/tmp', env['XDG_CACHE_HOME'] || join(homedir(), '.cache')],
+    gitAt: (dir) => {
+      const git = join(dir, '.git');
+      try {
+        return statSync(git).isDirectory() ? 'folder' : readFileSync(git, 'utf8');
+      } catch {
+        return null;
+      }
+    },
+  });
 }
 
 /** Node's major version on this machine, `null` when `node` is not found or answers nothing readable. */

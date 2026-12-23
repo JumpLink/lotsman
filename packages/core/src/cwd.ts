@@ -32,6 +32,27 @@ export function resolveCwd(env: Record<string, string | undefined>, facts: CwdFa
   return null;
 }
 
+/** Why a folder may be gone before its chat is: it is temporary, or a linked git worktree. */
+export type ShortLived = 'temporary' | 'worktree';
+
+export interface ShortLivedFacts {
+  /** Folders whose content something tidies up. */
+  readonly temporary: readonly string[];
+  /** `.git` in a folder: what the file says, `'folder'` for a folder, `null` when there is none. */
+  readonly gitAt: (dir: string) => string | null;
+}
+
+/** Whether a chat in `path` is likely to lose its folder. Only a hint for the person: nothing is refused. */
+export function shortLived(path: string, facts: ShortLivedFacts): ShortLived | null {
+  if (facts.temporary.some((dir) => path === dir || path.startsWith(`${dir}/`))) return 'temporary';
+  for (let dir = path; dir !== ''; dir = dir.slice(0, dir.lastIndexOf('/'))) {
+    const git = facts.gitAt(dir);
+    // The nearest one decides. A submodule has such a file too, but it points to `modules`.
+    if (git !== null) return /^gitdir:.*\/worktrees\/[^/]+\/?\s*$/.test(git) ? 'worktree' : null;
+  }
+  return null;
+}
+
 /**
  * The path as a person reads it: home abbreviated to `~`. A path that merely starts with the same
  * letters (`/home/alice2`) is not under `/home/alice`, so the boundary is checked.
