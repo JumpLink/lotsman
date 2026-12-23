@@ -1094,7 +1094,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.history ? { history: options.history } : {}),
       runningChildren: (id) => this.#runningChildren(id),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
-      ...(options.contextLimit ? { contextLimit: options.contextLimit, inheritedEnv: process.env } : {}),
+      ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
+      inheritedEnv: process.env,
       ...(options.newChatAgents ? { newChatAgents: options.newChatAgents } : {}),
       ...(options.adapterOffers?.length ? { adapterOffers: options.adapterOffers } : {}),
       // After an adapter install: the same restart `lotsman_restart` does, on the person's own click.

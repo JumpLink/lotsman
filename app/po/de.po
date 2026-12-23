@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 09:36+0100\n"
+"POT-Creation-Date: 2026-12-23 09:37+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -218,7 +218,7 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr "Sa"
 
-#: app/src/core/session-host.ts:168 app/src/frontends/gui/window.ts:2609
+#: app/src/core/session-host.ts:168 app/src/frontends/gui/window.ts:2610
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
 
@@ -2232,8 +2232,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
 #: app/src/frontends/gui/session-list.ts:150
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1909
-#: app/src/frontends/gui/window.ts:2204
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1910
+#: app/src/frontends/gui/window.ts:2205
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2481,7 +2481,7 @@ msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1341
+#: app/src/frontends/gui/window.ts:1342
 msgid "Start"
 msgstr "Starten"
 
@@ -2801,19 +2801,19 @@ msgstr "Ein anderes Gespräch wartet auf dich"
 msgid "Install the {agent} adapter…"
 msgstr "Adapter für {agent} installieren…"
 
-#: app/src/frontends/gui/window.ts:2469
+#: app/src/frontends/gui/window.ts:2470
 msgid "The session moved"
 msgstr "Die Sitzung ist umgezogen"
 
-#: app/src/frontends/gui/window.ts:2476 app/src/frontends/gui/window.ts:2548
+#: app/src/frontends/gui/window.ts:2477 app/src/frontends/gui/window.ts:2549
 msgid "This session cannot move now"
 msgstr "Diese Sitzung kann jetzt nicht umziehen"
 
-#: app/src/frontends/gui/window.ts:2479 app/src/frontends/gui/window.ts:2562
+#: app/src/frontends/gui/window.ts:2480 app/src/frontends/gui/window.ts:2563
 msgid "Did the session move?"
 msgstr "Ist die Sitzung umgezogen?"
 
-#: app/src/frontends/gui/window.ts:2482
+#: app/src/frontends/gui/window.ts:2483
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
@@ -2821,17 +2821,17 @@ msgstr ""
 "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht "
 "dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
 
-#: app/src/frontends/gui/window.ts:2491 app/src/frontends/gui/window.ts:2532
+#: app/src/frontends/gui/window.ts:2492 app/src/frontends/gui/window.ts:2533
 msgid "The session did not move"
 msgstr "Die Sitzung ist nicht umgezogen"
 
-#: app/src/frontends/gui/window.ts:2563
+#: app/src/frontends/gui/window.ts:2564
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 "Dieses Fenster hat den Umzug aus den Augen verloren. Sieh auf {device} nach. "
 "{reason}"
 
-#: app/src/frontends/gui/window.ts:2586
+#: app/src/frontends/gui/window.ts:2587
 msgid "OK"
 msgstr "OK"
 
@@ -2842,12 +2842,6 @@ msgid ""
 msgstr ""
 "die Verzeichnisse dieses Build-Profils verwenden (development: das Fenster "
 "von build:app:dev)"
-
-#~ msgid "waits for you"
-#~ msgstr "wartet auf dich"
-
-#~ msgid "Started by an agent"
-#~ msgstr "Von einem Agenten gestartet"
 
 #~ msgctxt "month"
 #~ msgid "Jan"
@@ -2900,6 +2894,12 @@ msgstr ""
 #~ msgctxt "date"
 #~ msgid "{day} {month}"
 #~ msgstr "{day}. {month}"
+
+#~ msgid "waits for you"
+#~ msgstr "wartet auf dich"
+
+#~ msgid "Started by an agent"
+#~ msgstr "Von einem Agenten gestartet"
 
 #~ msgid "chat requests not started: {problem}"
 #~ msgstr "Chat-Anfragen nicht gestartet: {problem}"

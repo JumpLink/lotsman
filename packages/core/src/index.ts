@@ -1496,6 +1496,7 @@ export {
   STEER_MAYBE_UNREAD_LINE,
   STEER_UNREAD_LINE,
   steeredCaption,
+  MOVE_TO_BACKGROUND_MS,
   steerWaitLine,
   stopAndSendHint,
   stopAndSendLabel,
@@ -1617,4 +1618,6 @@ export {
   OPENCODE_COMPACTION_KEY,
 } from './compaction.ts';
 
+export { withClaudeBackground } from './agents/claude-background.ts';
+export { onlyCommand } from './agent-tasks.ts';
 export { endedNotes, taskNoteLine, taskNoteRecord, wokeNote } from './task-note.ts';

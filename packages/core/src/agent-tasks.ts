@@ -266,6 +266,18 @@ export function mergeCallFacts(prev: CallFacts | undefined, update: SessionUpdat
 }
 
 /**
+ * The one command that runs now, or `null`. **Exactly one call may be open.** Measured with two: the first
+ * went to the background and the second, still waiting its turn, was dropped. And only a command whose
+ * input is complete: before that the agent is still writing it, and would be cut off instead.
+ */
+export function onlyCommand(calls: ReadonlyMap<string, CallFacts> | undefined): string | null {
+  if (calls?.size !== 1) return null;
+  const [[id, { kind, rawInput }]] = [...calls] as [[string, CallFacts]];
+  const command = (rawInput as { command?: unknown } | null | undefined)?.command;
+  return kind === 'execute' && typeof command === 'string' && command !== '' ? id : null;
+}
+
+/**
  * A `tool_call`/`tool_call_update` folded into the list: a subagent call starts a task, its updates move
  * it. Every other update returns the list unchanged (the same array, so a caller can skip a redraw).
  */

@@ -69,6 +69,31 @@ capability means reading `_meta`, which guardrail 4 forbids except for display.
 8. **On a paired device** a person's message steers with the right `start`, like a prompt. An agent there
    may not: the turn is not its own, and the desk refuses it.
 
+9. **Claude's running script goes on in the background** (added 2026-12-22). Claude Code moves a command
+   there when a message comes with priority `now`; the adapter can send one but offers no way to ask for it.
+   So lotsman loads a few lines into the adapter's process that let its own `_meta.lotsman.background` ask,
+   and that announce themselves in the `initialize` answer
+   (`packages/core/src/agents/claude-background.ts`). An adapter that looks different is left alone and
+   steers the plain way, with the line of point 6.
+   - Asked for only while **exactly one** call is open and it is a complete command. While Claude writes,
+     the same message cuts its answer off; with two commands, the second is dropped unrun. Both measured.
+   - Used only for a command that **has started**. Before that the message would drop it: measured 0.1 to
+     0.6 s after its input was complete, and later while a permission check ran. The ACP wire says nothing
+     between a command's input and its result, but the adapter hears `task_started`, about 3 s into the
+     command. So the request names the call, the lines look it up in the adapter's `liveBackgroundTasks`,
+     and the answer says whether the command moves. If not, the message waits as in point 6; no delay is
+     guessed.
+   - The transcript says that the script goes on, or that it failed or was not run to its end. Nothing ends
+     in silence, however late it comes. After 10 s without either, only the waiting line gives up, and
+     "Stop and send" comes back.
+   - Claude Code itself stops a moved command after 30 minutes in the background, plus the timeout it was
+     started with. The transcript then says "stopped" (ADR 0016).
+   - Off with `LOTSMAN_CLAUDE_BACKGROUND=0` (or `false`). To be removed when the adapter takes the wish itself.
+
+   Considered: a fork of the adapter (a release to follow every few days), the SDK's `backgroundTasks()`
+   (measured: it moved nothing, with and without the call's id), patching the installed file (it is the
+   person's), and a wrapper program (needs the adapter's path on the host, from inside a Flatpak).
+
 ## Consequences
 
 - Send now no longer throws away a turn on opencode and pi.

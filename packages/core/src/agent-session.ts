@@ -92,6 +92,7 @@ import {
   isTaskOver,
   markStopping,
   mergeCallFacts,
+  onlyCommand,
   type CallFacts,
   stopRunning,
   type AgentTask,
@@ -205,6 +206,7 @@ import {
 } from './confirmation.ts';
 import { endedNotes, taskNoteRecord, wokeNote, type WokeContext } from './task-note.ts';
 import {
+  MOVE_TO_BACKGROUND_MS,
   SENT_AGAIN_LINE,
   STEER_MAYBE_UNREAD_LINE,
   STEER_UNREAD_LINE,
@@ -223,6 +225,7 @@ import {
 } from './usage-state.ts';
 import { COMPACTION_RUNNING, type Compaction, foldCompaction, isCompactCommand } from './compaction.ts';
 import { contextLimitOf, withContextLimit } from './context-limit.ts';
+import { withClaudeBackground } from './agents/claude-background.ts';
 import { withMcpEnv } from './agents/pi.ts';
 import {
   agentExitedEntry,
@@ -545,6 +548,8 @@ export interface AgentSessionOptions {
   readonly open?: (options: OpenAgentOptions) => Promise<AgentHandle>;
   /** Node's major version on this machine, `null` if absent (`gatherNodeMajor`); asked only after a Node-based adapter failed to start. */
   readonly nodeMajor?: () => number | null;
+  /** How long the line says that a command moves to the background. Default `MOVE_TO_BACKGROUND_MS`. */
+  readonly moveWaitMs?: number;
   /** How long a close waits for a cancelled turn. Default `CLOSE_GRACE_MS`. */
   readonly closeGraceMs?: number;
   /**
@@ -631,6 +636,7 @@ export class AgentSession {
   readonly #open: (options: OpenAgentOptions) => Promise<AgentHandle>;
   readonly #nodeMajor: (() => number | null) | undefined;
   readonly #closeGraceMs: number;
+  readonly #moveWaitMs: number;
   readonly #mcpServers: McpServer[] | undefined;
   /** Servers switched off, per conversation; `#mcpOffPending` is the one that has no session yet. */
   readonly #mcpOff = new Map<SessionId, Set<string>>();
@@ -694,6 +700,18 @@ export class AgentSession {
   #turnNote: string | null = null;
   /** Messages added to the running turn that wait for a tool to end (ADR 0037). */
   readonly #steerWaits = new SteerWaits();
+  /** The command a message is sending to the background, until its call has ended. */
+  #moving: {
+    readonly call: string;
+    readonly title: string;
+    /** The agent's side said that it is on its way. Before that nothing is claimed about the command. */
+    sure: boolean;
+    /** The line over the composer says so; it gives up after a while, what is recorded does not. */
+    shown: boolean;
+    moved: boolean;
+    failed: boolean;
+  } | null = null;
+  #movingTimer: ReturnType<typeof setTimeout> | null = null;
   /** The messages a turn left unread, by id; only these may be sent `again`. */
   readonly #unread = new Map<string, UnreadMessage>();
   /** Those of them a surface still offers to send again: until the next prompt. */
@@ -898,6 +916,7 @@ export class AgentSession {
     this.#now = options.now ?? (() => new Date().toISOString());
     this.#open = options.open ?? ((openOptions) => openAgent(openOptions));
     this.#closeGraceMs = options.closeGraceMs ?? CLOSE_GRACE_MS;
+    this.#moveWaitMs = options.moveWaitMs ?? MOVE_TO_BACKGROUND_MS;
     this.#mcpServers = options.mcpServers ? [...options.mcpServers] : undefined;
     this.#modelPolicy = options.modelPolicy;
     this.#turnContext = options.turnContext;
@@ -970,6 +989,7 @@ export class AgentSession {
     if (wait === null || this.#cancelRequested || session !== this.#turnSession) return null;
     if (wait === 'turn') return { for: 'turn', unread };
     const tool = this.#callFacts.get(session)?.get(wait.call)?.title ?? '';
+    if (this.#moving?.shown && this.#moving.call === wait.call) return { for: 'background', tool, unread };
     return { for: 'tool', tool, unread, ...(wait.sure ? {} : { maybe: true as const }) };
   }
 
@@ -1777,6 +1797,7 @@ export class AgentSession {
       this.#turnNote = null;
       this.#turnSession = null;
       this.#steeredTexts = [];
+      this.#endMoving();
       const unread = this.#steerWaits.clear();
       const steered = this.#steered;
       this.#steered = new Map();
@@ -1844,16 +1865,30 @@ export class AgentSession {
     const turn = this.#turn;
     this.#steerWaits.ask(message, this.#callFacts.get(sessionId)?.keys() ?? []);
     const question = this.#askDepth > 0;
+    // While a question is open the command waits for the person, not the message for the command.
+    const command =
+      handle.client.supportsBackground && this.#state !== 'waiting-for-you'
+        ? onlyCommand(this.#callFacts.get(sessionId))
+        : null;
+    if (command !== null) this.#startMoving(command, this.#callFacts.get(sessionId)?.get(command)?.title);
     const cuts = this.#cuts.get(sessionId);
     let outcome: SteerOutcome;
     try {
-      outcome = await handle.client.steer({ sessionId, prompt: promptBlocks(sent, images) });
+      const request = { sessionId, prompt: promptBlocks(sent, images) };
+      if (command === null) outcome = await handle.client.steer(request);
+      else {
+        const answer = await handle.client.steerToBackground(request, command);
+        outcome = answer.outcome;
+        this.#sureMoving(sessionId, command, answer.moving);
+      }
     } catch (error) {
+      if (!this.#moving?.sure) this.#endMoving();
       this.#steerWaits.refused(message);
       this.#events.onNotice?.(`the message was not added to the running turn: ${describe(error)}`);
       return 'failed';
     }
     if (outcome !== 'injected') {
+      if (!this.#moving?.sure) this.#endMoving();
       this.#steerWaits.refused(message);
       return outcome;
     }
@@ -1885,6 +1920,50 @@ export class AgentSession {
       this.#emit();
     }
     return outcome;
+  }
+
+  /** A command is asked to go to the background. Until the agent's side agrees (`#sureMoving`) it is not said. */
+  #startMoving(call: string, title = ''): void {
+    // A second message while the same command is on its way changes nothing about it.
+    if (this.#moving?.call === call) return;
+    this.#endMoving();
+    this.#moving = { call, title, sure: false, shown: false, moved: false, failed: false };
+  }
+
+  /**
+   * The answer: it moves, or the message was added plainly because the command has not started. After
+   * `MOVE_TO_BACKGROUND_MS` only the waiting line gives up: the move or the loss is recorded whenever it comes.
+   */
+  #sureMoving(sessionId: SessionId, call: string, moving: boolean): void {
+    // An earlier message's "no" has cleared it, and the command started meanwhile.
+    if (moving && this.#moving === null && this.#callFacts.get(sessionId)?.has(call))
+      this.#startMoving(call, this.#callFacts.get(sessionId)?.get(call)?.title);
+    const now = this.#moving;
+    if (now?.call !== call || now.sure) return;
+    if (!moving || now.failed) {
+      this.#endMoving();
+      if (moving && !now.moved && !this.#cancelRequested) this.#noteMove(sessionId, 'lost', now.title);
+      return;
+    }
+    now.sure = now.shown = true;
+    this.#movingTimer = setTimeout(() => {
+      now.shown = false;
+      this.#emit();
+    }, this.#moveWaitMs);
+  }
+
+  #endMoving(): void {
+    if (this.#movingTimer !== null) clearTimeout(this.#movingTimer);
+    this.#movingTimer = null;
+    this.#moving = null;
+  }
+
+  /** What became of the command: said in the transcript, because "Send now" is what moved or ended it. */
+  #noteMove(sessionId: SessionId, event: 'moved' | 'lost', title: string): void {
+    const task = { event, title } as const;
+    this.#record(sessionId, [
+      { kind: 'system', text: taskNoteRecord(task), at: this.#now(), sessionId, task },
+    ]);
   }
 
   #steerIdUsed(id: string): boolean {
@@ -2377,6 +2456,12 @@ export class AgentSession {
       }
       const task = narrowAsyncTaskNotification(message.params);
       if (task) {
+        const { update } = task;
+        const moving = this.#moving;
+        if (moving && update.sessionUpdate === 'async_task_spawned' && update.toolCallId === moving.call) {
+          moving.moved = true;
+          if (task.sessionId === this.#turnSession) this.#noteMove(task.sessionId, 'moved', update.name);
+        }
         this.#takeAsyncTask(task.sessionId, task.update);
         return;
       }
@@ -2528,6 +2613,16 @@ export class AgentSession {
     // A finished call is let go of: its task, if it was one, is over, and nothing else needs its fields.
     if (update.status === 'completed' || update.status === 'failed') {
       calls.delete(update.toolCallId);
+      if (this.#moving?.call === update.toolCallId) {
+        const { moved, sure, title } = this.#moving;
+        const lost = !moved && update.status === 'failed' && !this.#cancelRequested;
+        // Failed while the agent is still being asked: whose doing that was, its answer says.
+        if (lost && !sure) this.#moving.failed = true;
+        else {
+          this.#endMoving();
+          if (lost) this.#noteMove(sessionId, 'lost', title);
+        }
+      }
       // A cancel ends the call as well, and then no next step reads the message.
       if (!this.#cancelRequested && this.#steerWaits.ended(update.toolCallId)) this.#emit();
     } else if (facts) {
@@ -2763,7 +2858,10 @@ export class AgentSession {
       const handle = await this.#open({
         // Only the process sees the server list; `#handleCommand` stays the launcher, so a toggle never
         // reads as a different agent and retires the process.
-        command: withMcpEnv(command, this.#activeMcp(this.#session?.id ?? null)),
+        command: withMcpEnv(
+          withClaudeBackground(command, this.#inheritedEnv),
+          this.#activeMcp(this.#session?.id ?? null),
+        ),
         gate: this.#gate(),
         concurrentPermissions: this.#inlinePermissions,
         // The AIR task and subagent updates (ADR 0016): this controller maps each child session to its

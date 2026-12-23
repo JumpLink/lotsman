@@ -89,7 +89,8 @@ export function wokeNote(
 type Translate = (msgid: string) => string;
 const same: Translate = (msgid) => msgid;
 
-function line(note: TaskNote, _: Translate): string {
+/** `null`: a note of a newer Lotsman, which only its stored text can say. */
+function line(note: TaskNote, _: Translate): string | null {
   if (note.event === 'woke') {
     if (note.reason) return fmt(_('The agent continues by itself: {reason}'), { reason: note.reason });
     if (note.watcher === undefined) return _('The agent continues by itself.');
@@ -97,6 +98,9 @@ function line(note: TaskNote, _: Translate): string {
       ? _('A watcher reported something, and the agent continues.')
       : fmt(_('The watcher “{title}” reported something, and the agent continues.'), { title: note.watcher });
   }
+  if (note.event === 'moved') return fmt(_('The script goes on in the background: {title}'), note);
+  if (note.event === 'lost') return fmt(_('The script failed or was not run to its end: {title}'), note);
+  if (note.event !== 'ended') return null;
   const facts = { title: note.title, time: taskElapsed(note.from, note.to, _) };
   switch (`${note.kind} ${note.state}`) {
     case 'script completed':
@@ -115,12 +119,14 @@ function line(note: TaskNote, _: Translate): string {
       return fmt(_('Background task finished after {time}: {title}'), facts);
     case 'background failed':
       return fmt(_('Background task failed after {time}: {title}'), facts);
-    default:
+    case 'background stopped':
       return fmt(_('Background task stopped after {time}: {title}'), facts);
+    default:
+      return null;
   }
 }
 
 /** For the person, in their language. */
-export const taskNoteLine = (note: TaskNote): string => line(note, _);
+export const taskNoteLine = (note: TaskNote): string | null => line(note, _);
 /** For the record, in English like every system line. */
-export const taskNoteRecord = (note: TaskNote): string => line(note, same);
+export const taskNoteRecord = (note: TaskNote): string => line(note, same) ?? '';

@@ -51,7 +51,7 @@
  * | `LOTSMAN_STANDIN_REWIND_FROM`    | `1`     | The first message that can be gone back to, counted from 0; the ones before are as after a compaction. |
  * | `LOTSMAN_STANDIN_NO_RESUME`      | unset   | Offer neither `loadSession` nor `resume` — trap 2, the refusal dialog. |
  * | `LOTSMAN_STANDIN_SESSION_ID`     | `ses_standin_0001` | The id `session/new` answers first; two processes standing for two launchers need two. |
- * | `LOTSMAN_STANDIN_STEER`          | unset   | Offer `_session/steering` (ADR 0037): a message joins the turn and is answered at its next step. |
+ * | `LOTSMAN_STANDIN_STEER`          | unset   | Offer `_session/steering` (ADR 0037): a message joins the turn and is answered at its next step. `background`: it sends the running script to the background, as Claude does. |
  * | `LOTSMAN_STANDIN_SCRIPT_MS`      | unset   | Run a foreground script this long in every turn, so a steered message has something to wait for. |
  * | `LOTSMAN_STANDIN_TASKS`          | unset   | The first turn leaves a stoppable background script and a watcher behind; so many ms later the watcher wakes the agent. |
  * | `LOTSMAN_STANDIN_UNIQUE_ID`      | unset   | Name the first session after the process (`ses_standin_p<pid>`): a window starts one process per chat, and a session started over needs a second id. |
@@ -106,6 +106,7 @@ const NO_RESUME = flag('LOTSMAN_STANDIN_NO_RESUME');
 const REWIND = flag('LOTSMAN_STANDIN_REWIND');
 const REWIND_FROM = number('LOTSMAN_STANDIN_REWIND_FROM', 1);
 const STEER = flag('LOTSMAN_STANDIN_STEER');
+const STEER_BACKGROUND = process.env.LOTSMAN_STANDIN_STEER === 'background';
 const TASKS_MS = number('LOTSMAN_STANDIN_TASKS', 0);
 const SCRIPT_MS = number('LOTSMAN_STANDIN_SCRIPT_MS', 0);
 
@@ -170,7 +171,14 @@ const AGENT_INFO = {
   // The unauthenticated case is `FixtureAgent({ requireAuth: true })` in the unit suite.
   authMethods: [],
   agentInfo: { name: 'LotsmanStandIn', version: '0.1.0' },
-  ...(STEER ? { _meta: { steering: { supported: true } } } : {}),
+  ...(STEER
+    ? {
+        _meta: {
+          steering: { supported: true },
+          ...(STEER_BACKGROUND ? { lotsman: { background: true } } : {}),
+        },
+      }
+    : {}),
 };
 
 /**
@@ -427,7 +435,11 @@ input.on('line', (line) => {
       if (!STEER) return replyError(id, -32_601, 'the stand-in agent does not steer');
       if (!turn || turn.cancelled) return reply(id, { outcome: 'promptRequired', reason: 'noRunningTurn' });
       turn.steered.push((params.prompt ?? []).map((block) => block.text ?? '').join(' '));
-      return reply(id, { outcome: 'injected' });
+      // As lotsman's lines in Claude's adapter: only a command that has started moves, and the answer says so.
+      const moves = STEER_BACKGROUND && params._meta?.lotsman?.background && turn.toBackground;
+      reply(id, { outcome: 'injected', ...(moves ? { _meta: { lotsman: { background: true } } } : {}) });
+      if (moves) moves();
+      return;
     }
     case '_session/async_task/stop': {
       const known = params.asyncTaskId === 'standin_script' && backgroundScript;
@@ -700,18 +712,35 @@ async function runScript(sessionId, token) {
     status: 'in_progress',
     rawInput: { command: SCRIPT_COMMAND },
   });
+  let moved = false;
   await new Promise((resolve) => {
     const timer = setTimeout(resolve, SCRIPT_MS);
+    // Measured on Claude: the task is announced first, a second later the call is done with.
+    token.toBackground = () => {
+      clearTimeout(timer);
+      moved = true;
+      backgroundScript = true;
+      const task = { asyncTaskId: 'standin_script', toolCallId };
+      notify(sessionId, {
+        sessionUpdate: 'async_task_spawned',
+        ...task,
+        name: SCRIPT_COMMAND,
+        taskType: 'shell',
+        canStop: true,
+      });
+      setTimeout(resolve, 900);
+    };
     token.released = () => {
       clearTimeout(timer);
       resolve();
     };
   });
   token.released = null;
+  token.toBackground = null;
   notify(sessionId, {
     sessionUpdate: 'tool_call_update',
     toolCallId,
-    status: token.cancelled ? 'failed' : 'completed',
+    status: token.cancelled && !moved ? 'failed' : 'completed',
   });
 }
 

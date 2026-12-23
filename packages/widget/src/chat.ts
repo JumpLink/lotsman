@@ -1668,7 +1668,7 @@ export class LotsmanChat extends Adw.Bin {
     this._steerNotice.visible = line !== null && (own || !lost);
     if (line === null) return;
     this._steerLabel.label = line;
-    this._steerStop.visible = own;
+    this._steerStop.visible = own && wait?.for !== 'background';
     this._steerStop.label = lost ? sendAgainLabel() : stopAndSendLabel();
     this._steerStop.tooltipText = lost ? sendAgainHint() : stopAndSendHint();
   }
