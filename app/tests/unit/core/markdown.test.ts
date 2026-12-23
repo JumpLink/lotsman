@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@gjsify/unit';
+import { readFileSync } from 'node:fs';
 
 import {
   fitColumns,
@@ -58,6 +59,15 @@ const EVERYTHING = [
   '---',
   'The end.',
 ].join('\n');
+
+/** The time this thread has worked, so waiting for a busy computer does not count; the clock without `/proc`. */
+function busyMs(): number {
+  try {
+    return Number(readFileSync('/proc/self/schedstat', 'utf8').split(' ')[0]) / 1e6;
+  } catch {
+    return performance.now();
+  }
+}
 
 export default async function markdown(): Promise<void> {
   await describe('inlineMarkup: agent text as safe Pango markup', async () => {
@@ -204,30 +214,56 @@ export default async function markdown(): Promise<void> {
     });
 
     await it('reads a long line of anything in linear time', async () => {
-      const inputs: Record<string, string> = {
-        backticks: Array.from({ length: 300 }, (_, i) => '`'.repeat(i + 1)).join(' '),
-        'paired backticks': '`a` ``b`` '.repeat(5000),
-        brackets: '['.repeat(50_000),
-        'open links': '[a](https://e.org/('.repeat(3000),
-        'open titles': '[a](https://e.org/ "'.repeat(3000),
-        links: '[a](https://e.org/) '.repeat(3000),
-        'heading spaces': `# x${' '.repeat(50_000)}y`,
-        'heading hashes': `# ${'x #'.repeat(15_000)}y`,
-        spaces: `${' '.repeat(50_000)}x`,
-        separators: `# ${' '.repeat(50_000)}\u2028`,
-        code: `\` ${'a'.repeat(50_000)}\``,
-        row: `|${'`a '.repeat(15_000)}|\n|-|`,
+      const fill = (unit: string, length: number): string => unit.repeat(Math.ceil(length / unit.length));
+      /** Runs of one backtick, two, three, and so on: none closes another. */
+      const backticks = (length: number): string => {
+        const runs: string[] = [];
+        for (let left = length; left > 0; left -= runs.length + 1) runs.push('`'.repeat(runs.length + 1));
+        return runs.join(' ');
       };
-      for (const [name, text] of Object.entries(inputs)) {
-        // Milliseconds when linear, seconds when not. The best of three: a busy machine can stall one run.
-        let ms = Infinity;
-        for (let run = 0; run < 3 && ms >= 400; run++) {
-          const started = Date.now();
+      const inputs: Record<string, (length: number) => string> = {
+        backticks,
+        'paired backticks': (length) => fill('`a` ``b`` ', length),
+        brackets: (length) => fill('[', length),
+        'open links': (length) => fill('[a](https://e.org/(', length),
+        'open titles': (length) => fill('[a](https://e.org/ "', length),
+        'open images': (length) => fill('![a](', length),
+        'open tags': (length) => fill('<a ', length),
+        'open addresses': (length) => `${fill('<https://e.org/', length)} >`,
+        links: (length) => fill('[a](https://e.org/) ', length),
+        'heading spaces': (length) => `# x${fill(' ', length)}y`,
+        'heading hashes': (length) => `# ${fill('x #', length)}y`,
+        spaces: (length) => `${fill(' ', length)}x`,
+        separators: (length) => `# ${fill(' ', length)}\u2028`,
+        code: (length) => `\` ${fill('a', length)}\``,
+        row: (length) => `|${fill('`a ', length)}|\n|-|`,
+      };
+      const PARTS = 8;
+      const LENGTH = 48_000;
+      const time = (text: string, times: number): number => {
+        const started = busyMs();
+        for (let run = 0; run < times; run++) {
           markdownBlocks(text);
           speakableText(text);
-          ms = Date.now() - started;
+          speakableText(text, { dropInlineCode: true, dropPaths: true });
         }
-        expect(ms < 400 ? name : `${name}: ${ms} ms`).toBe(name);
+        return busyMs() - started;
+      };
+      for (const [name, input] of Object.entries(inputs)) {
+        // The same amount of text, in short pieces and in one: equally long when linear, `PARTS` times as long
+        // when quadratic. No limit in milliseconds, so a slow computer changes nothing.
+        const short = input(LENGTH / PARTS);
+        const long = input(LENGTH);
+        time(short, PARTS);
+        let pieces = Infinity;
+        let whole = Infinity;
+        // The best of a few: a garbage collection hits one side alone. The millisecond is for tiny times.
+        for (let run = 0; run < 6 && !(run > 0 && whole < pieces * 3 + 1); run++) {
+          pieces = Math.min(pieces, time(short, PARTS));
+          whole = Math.min(whole, time(long, 1));
+        }
+        const linear = whole < pieces * 3 + 1;
+        expect(linear ? name : `${name}: ${whole} ms in one, ${pieces} ms in pieces`).toBe(name);
       }
     });
   });
