@@ -43,7 +43,6 @@ import {
   composerSettings,
   configSelection,
   emptyConfigRow,
-  isConfigChange,
   modeButton,
   NO_COMPOSER_MENU,
   NO_MCP_TOGGLES,
@@ -507,9 +506,8 @@ export class ConfigRow {
           control.placeholder === null ? index : index + 1,
         );
         close();
-        if (selection && isConfigChange(this.#view, selection.controlId, selection.value)) {
-          this.#onSelect(selection.controlId, selection.value);
-        }
+        // The current value too: picking it keeps for this chat what the agent chose until now (ADR 0049).
+        if (selection) this.#onSelect(selection.controlId, selection.value);
       });
       rows.push({ row, text: `${value.name} ${value.value}`.toLowerCase() });
       list.append(row);
