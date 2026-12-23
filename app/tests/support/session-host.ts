@@ -24,6 +24,7 @@ import {
 import type { SessionConfigOption } from '@lotsman/acp/types';
 import { appendTurns, type SessionRecord } from '@lotsman/session';
 
+import type { SessionRoom } from '../../src/core/memory-watch.ts';
 import type { DeskDevice, LiveSession, SessionDesk, SessionHost } from '../../src/core/session-desk.ts';
 import { carryOverContext } from '../../src/core/session-reset.ts';
 
@@ -49,7 +50,7 @@ export interface TestSessionHostOptions {
   readonly records?: readonly SessionRecord[];
   readonly defaultCwd: string;
   readonly exists?: (path: string) => boolean;
-  readonly memAvailableKiB?: number | null;
+  readonly room?: SessionRoom;
   readonly agentMode?: string | null;
   readonly mainModel?: string | null;
   readonly dataTier?: (id: string) => 'private' | 'public' | null;
@@ -119,13 +120,13 @@ export class TestSessionHost implements SessionHost {
   readOn?: SessionHost['readOn'] = () => Promise.resolve(this.remoteEntries);
   /** The production host map: every child is a hosted session, as in the window and `listen`. */
   readonly service = new SessionService();
-  memAvailable: number | null;
+  memory: SessionRoom;
   #started = 0;
 
   constructor(options: TestSessionHostOptions) {
     this.#options = options;
     this.#records = [...(options.records ?? [])];
-    this.memAvailable = options.memAvailableKiB === undefined ? 4 * 1024 * 1024 : options.memAvailableKiB;
+    this.memory = options.room ?? { enough: true, available: 4 * 1024 ** 3 };
   }
 
   records(): readonly SessionRecord[] {
@@ -299,8 +300,8 @@ export class TestSessionHost implements SessionHost {
     await this.#children.get(id)?.turn;
   }
 
-  memAvailableKiB(): number | null {
-    return this.memAvailable;
+  room(): SessionRoom {
+    return this.memory;
   }
 
   agentMode(): string | null {

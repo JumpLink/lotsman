@@ -73,7 +73,9 @@ export default async () => {
     await it('read the device and name an amount', () => {
       expect(memTotalFrom('MemTotal:       65697000 kB\nMemFree: 1 kB\n')).toBe(65697000 * 1024);
       expect(memTotalFrom('nothing here')).toBe(null);
-      expect(memoryText(14 * GIB)).toBe('14.0 GB');
+      expect(memoryText(14 * GIB)).toBe('14 GB');
+      expect(memoryText(15.7 * GIB)).toBe('15.7 GB');
+      expect(memoryText(300 * MIB)).toBe('300 MB');
     });
   });
 
@@ -111,7 +113,7 @@ export default async () => {
       });
       expect(failureKind(error, { promptSent: true })).toBe('memory');
       expect(failureKind(error, { promptSent: false })).toBe('memory');
-      expect(failureText({ kind: 'memory', bytes: 14 * GIB }).detail).toContain('14.0 GB');
+      expect(failureText({ kind: 'memory', bytes: 14 * GIB }).title).toContain('(14 GB)');
     });
 
     await it('starts the program plainly where there is no user manager', () => {

@@ -43,8 +43,6 @@ import {
   isBypassMode,
   latestAnswer,
   mainSessionLimits,
-  memAvailableFrom,
-  MIN_MEM_AVAILABLE_KIB,
   noticeFor,
   SessionDesk,
   startAsksPerson,
@@ -364,9 +362,7 @@ export default async () => {
       expect(insideRoots('/synthetic/outside/a', ['/synthetic/link'], realpath)).toBe(true);
     });
 
-    await it('reads MemAvailable, and the limits from the settings', async () => {
-      expect(memAvailableFrom('MemTotal: 8000 kB\nMemAvailable:    2048000 kB\n')).toBe(2048000);
-      expect(memAvailableFrom('MemTotal: 8000 kB\n')).toBe(null);
+    await it('reads the limits from the settings', async () => {
       expect(mainSessionLimits(undefined)).toStrictEqual({
         roots: [],
         maxChildren: DEFAULT_MAX_CHILDREN,
@@ -810,11 +806,11 @@ export default async () => {
       expect((await r.call('session_start', { ...START, settings: { agent: 'gamma' } })).ok).toBe(false);
       expect((await r.call('session_start', { ...START, extra: 1 })).ok).toBe(false);
       expect((await r.call('session_start', { settings: START.settings, prompt: ' ' })).ok).toBe(false);
-      r.host.memAvailable = MIN_MEM_AVAILABLE_KIB - 1;
-      expect((await r.call('session_start', START)).text).toContain('memory');
-      r.host.memAvailable = null;
+      r.host.memory = { enough: false, available: 900 * 1024 ** 2 };
+      expect((await r.call('session_start', START)).text).toContain('900 MB');
+      r.host.memory = { enough: false, available: null };
       expect((await r.call('session_start', START)).ok).toBe(false);
-      r.host.memAvailable = MIN_MEM_AVAILABLE_KIB;
+      r.host.memory = { enough: true, available: 2 * 1024 ** 3 };
       const none = rig({ limits: { maxChildren: 0 } });
       expect((await none.call('session_start', START)).text).toContain('limit of 0');
       expect(r.host.opened.length).toBe(0);
@@ -1662,7 +1658,7 @@ export default async () => {
           send: () => (status === 'idle' ? 'sent' : 'queued'),
           cancel: () => false,
           end: () => Promise.resolve(),
-          memAvailableKiB: () => null,
+          room: () => ({ enough: false, available: null }),
           agentMode: () => null,
           mainModel: () => 'paid-model',
           dataTier: () => 'public',

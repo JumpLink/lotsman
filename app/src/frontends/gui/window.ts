@@ -119,6 +119,8 @@ import {
   type SessionService,
   type ChatBackendFactory,
   type LiveEntry,
+  MEMORY_FINE,
+  type MemoryWatchState,
   liveActivity,
   type Naming,
   agentLabel,
@@ -167,6 +169,7 @@ import {
 import type { AppDictation } from './dictation-hook.ts';
 import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
+import { memoryNotice } from '../../core/memory-notice.ts';
 import type { McpRequest } from '../../core/mcp-inbox.ts';
 import type { RequestHost, RunRequestHost } from './run-requests.ts';
 import { buildProfile } from '../../core/build-profile.ts';
@@ -354,6 +357,8 @@ export interface MainWindowOptions {
    * of this window on it (one `listen` hosts, or one a closed window left running) still gets its mark.
    */
   readonly hostLive?: () => Promise<readonly LiveEntry[]>;
+  /** What the memory watchdog of the process that runs the sessions says (ADR 0050); read with `hostLive`. */
+  readonly memoryState?: () => MemoryWatchState | Promise<MemoryWatchState>;
   /** Cancel a turn the host runs for a session no chat here holds (`listen`'s, over the link). */
   readonly hostCancel?: (id: string) => void;
   /** Which session on `listen`'s host filed a control request, by its proof (#353); see `SessionHost.vouch`. */
@@ -673,6 +678,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     revealed: false,
     useMarkup: false,
   });
+  readonly #memoryBanner = new Adw.Banner({ buttonLabel: _('Got it'), revealed: false, useMarkup: false });
+  #memoryText: string | null = null;
   /**
    * The session on screen, or `null` while none is. The window's own copy, because what it needs is
    * the *record* (`labelOf` for the content page's title), while the widget exposes the id.
@@ -849,6 +856,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#stack.visibleChildName = 'closed';
     this.#waitingBanner.connect('button-clicked', () => this.#openWaiting());
     const content = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+    this.#memoryBanner.connect('button-clicked', () => (this.#memoryBanner.revealed = false));
+    content.append(this.#memoryBanner);
     content.append(this.#waitingBanner);
     content.append(this.#stack);
     if (options.remoteQuestions) {
@@ -904,7 +913,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         () => (tick(), GLib.SOURCE_CONTINUE),
       );
     }
-    if (options.hostLive) this.#watchHost(options.hostLive);
+    if (options.hostLive) this.#watchHost(options.hostLive, options.memoryState);
     if (this.#remoteQuestions || this.#remoteSessions) {
       const sidebar = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
       this.#sessions.widget.vexpand = true;
@@ -1363,7 +1372,10 @@ export class MainWindow extends Adw.ApplicationWindow {
    * Ask the host every 2 s which sessions run or wait. A live id the list does not have yet (started in
    * `listen` after this window read the store) reloads the list once.
    */
-  #watchHost(read: () => Promise<readonly LiveEntry[]>): void {
+  #watchHost(
+    read: () => Promise<readonly LiveEntry[]>,
+    memory: MainWindowOptions['memoryState'] = () => MEMORY_FINE,
+  ): void {
     let busy = false;
     const asked = new Set<string>();
     const tick = (): void => {
@@ -1385,6 +1397,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           if (unknown) this.#refreshSessions();
           if (!same) this.#showActivity();
         })
+        .then(async () => this.#showMemory(await memory()))
         .catch(() => undefined)
         .finally(() => (busy = false));
     };
@@ -1920,6 +1933,16 @@ export class MainWindow extends Adw.ApplicationWindow {
         );
       }
     }
+  }
+
+  /** One quiet line while memory is short. Dismissed, it comes back only when it has something else to say. */
+  #showMemory(state: MemoryWatchState): void {
+    if (this.#closing) return;
+    const text = memoryNotice(state);
+    if (text === this.#memoryText) return;
+    this.#memoryText = text;
+    if (text !== null) this.#memoryBanner.title = text;
+    this.#memoryBanner.revealed = text !== null;
   }
 
   #showNotice(view: NoticeView, remember: ((id: NoticeView['id']) => void) | undefined): void {

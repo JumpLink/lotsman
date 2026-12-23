@@ -643,6 +643,19 @@ export default async () => {
       expect(h.closed()).toBe(closedBefore + 1);
     });
 
+    await it('an agent that rests for memory starts again with the next message, in the same session', async () => {
+      const h = harness({ respawn: {} });
+      await h.session.prompt('hello');
+      const id = h.session.snapshot.sessionId;
+      expect(h.session.agentRunning).toBe(true);
+      expect(await h.session.restartAgent({ keepLimits: true })).toBe(true);
+      expect(h.session.agentRunning).toBe(false);
+      expect(h.session.snapshot.sessionId).toBe(id);
+      await h.session.prompt('again');
+      expect(h.session.agentRunning).toBe(true);
+      expect(h.session.snapshot.sessionId).toBe(id);
+    });
+
     await it('says which agent process runs since when, and forgets it when the process is retired', async () => {
       const h = harness();
       expect(h.session.snapshot.agentProcess ?? null).toBe(null);

@@ -3,7 +3,14 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { AgentSession, NodeLock, OPENCODE_COMMAND, SessionService } from '@lotsman/core';
+import {
+  AgentSession,
+  NodeLock,
+  OPENCODE_COMMAND,
+  parseMemoryState,
+  SessionService,
+  STAGE,
+} from '@lotsman/core';
 
 import {
   connectSessionHost,
@@ -31,11 +38,13 @@ export default async () => {
         stateDir,
         service: new SessionService(),
         optionsFor,
+        memory: () => ({ stage: STAGE.tight, idleEnded: 0, elsewhere: false }),
       });
       if (!('host' in started)) throw new Error('listen did not host');
       const caller = await connectSessionHost(stateDir);
       expect(caller).not.toBe(null);
       expect(await caller!.call('list')).toStrictEqual([]);
+      expect(parseMemoryState(await caller!.call('memory')).stage).toBe(STAGE.tight);
       caller!.link.close();
       await started.host.close(0);
       expect(existsSync(hostFiles(stateDir).address)).toBe(false);
