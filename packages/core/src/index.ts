@@ -215,6 +215,14 @@ export {
   type WantedOptions,
 } from './new-session.ts';
 export {
+  applyWanted,
+  boundSession,
+  unofferedSentence,
+  waitingRow,
+  wantedFieldOf,
+  type WantedField,
+} from './wanted-options.ts';
+export {
   currentSandboxFacts,
   FLATPAK_SPAWN,
   hostCwdArgv,
@@ -701,7 +709,6 @@ export {
   type PermissionMode,
 } from './permission-mode.ts';
 export {
-  choicesToApply,
   sanitizeCachedOptions,
   withChoices,
   type ConfigCache,

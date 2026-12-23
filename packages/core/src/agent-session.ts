@@ -52,7 +52,14 @@ import type {
   SessionUpdate,
   StopReason,
 } from '@lotsman/acp/types';
-import type { AgentSource, HostRecord, SessionRecord, TranscriptEntry, TurnFailure } from '@lotsman/session';
+import {
+  cleanWanted,
+  type AgentSource,
+  type HostRecord,
+  type SessionRecord,
+  type TranscriptEntry,
+  type TurnFailure,
+} from '@lotsman/session';
 
 import {
   acceptsImages,
@@ -84,32 +91,42 @@ import {
 import type { TurnState } from './composer-state.ts';
 import {
   applyConfigUpdate,
-  configAfterSet,
   configRequest,
   configRowInput,
   isConfigChange,
   isSwitchChange,
   configSwitchRequest,
+  REFUSED,
   type ConfigRowView,
 } from './config-row.ts';
 import { OUTSIDE_ALLOW_ALWAYS, outsideCandidate, outsideReadRequest, readTextSlice } from './outside-read.ts';
 import { autoAllowOption, DEFAULT_PERMISSION_MODE, type PermissionMode } from './permission-mode.ts';
-import { choicesToApply, withChoices, type ConfigCache } from './config-cache.ts';
+import { withChoices, type ConfigCache } from './config-cache.ts';
 import { _, fmt } from './i18n.ts';
 import {
+  controlFor,
+  resolveOffered,
   resolveWanted,
   specChoices,
-  unofferedWanted,
   wantedFromChoices,
   type UnofferedWish,
   type WantedOptions,
 } from './new-session.ts';
+import {
+  isAgentDefault,
+  unofferedSentence,
+  waitingRow,
+  WANTED_FIELDS,
+  wantedFieldOf,
+  type WantedField,
+} from './wanted-options.ts';
 import { CommandMemory, NO_COMMANDS, slashCommandsOf, type SlashCommand } from './slash-commands.ts';
 import {
   currentLabel,
   findControl,
   MODEL_CATEGORY,
   projectConfigOptions,
+  configValue,
   type ConfigControl,
 } from './config.ts';
 import {
@@ -364,6 +381,22 @@ export interface BoundSession {
    * then the window's own command is used. `source` absent means `host`, like the record's field.
    */
   readonly agent?: { readonly id: string; readonly source?: AgentSource };
+  /** The model and effort the person picked for it (ADR 0049), as its record holds them. */
+  readonly wanted?: WantedOptions;
+}
+
+/**
+ * What still has to be put to the agent of one session (ADR 0049): the person's picks, and after a
+ * reattach everything they want. Emptied by `#settle`, which is the only sender.
+ */
+interface DueOptions {
+  /**
+   * Which wishes to send; the value is read from `#wanted` when its turn comes. `undo` is what a refusal
+   * puts back, for a pick; `null` is a wish on record, which a refusal does not touch.
+   */
+  readonly fields: Map<WantedField, { readonly undo: string | undefined } | null>;
+  /** Picks of any other option, by control id. In memory only, for this process only. */
+  readonly others: Map<string, string | boolean>;
 }
 
 /** A conversation that has a directory and no session yet. `pending` is what tells it from a `BoundSession`. */
@@ -427,6 +460,11 @@ export interface AgentSessionOptions {
   readonly append?: (sessionId: SessionId, entries: TranscriptEntry[]) => void;
   /** Persist a new conversation's record. `SessionStore.create`; a throw is a failed start. */
   readonly create?: (record: SessionRecord) => void;
+  /**
+   * Persist what the person wants for a session (`withWanted`), whenever it changes. A throw is a notice:
+   * the wish still holds for as long as this controller lives.
+   */
+  readonly saveWanted?: (sessionId: SessionId, wanted: WantedOptions) => void;
   /** Which copy `command` is, for the record a new conversation writes. Default `host`. */
   readonly source?: AgentSource;
   /**
@@ -506,6 +544,7 @@ export class AgentSession {
   /** Whether the host passed an `append`; without one a host entry would be drawn and never stored. */
   readonly #persists: boolean;
   readonly #create: (record: SessionRecord) => void;
+  readonly #saveWanted: NonNullable<AgentSessionOptions['saveWanted']>;
   readonly #source: AgentSource;
   readonly #resolveAgent: AgentSessionOptions['resolveAgent'];
   readonly #contextLimit: AgentSessionOptions['contextLimit'];
@@ -643,10 +682,12 @@ export class AgentSession {
    *
    * **Held, never derived and never persisted.** `session/new`, `session/load` / `session/resume`, a
    * `config_option_update` and the answer to a set all carry the **full** list, so the last one wins
-   * and there is never a merge to get wrong. Nothing about it is written to disk: a model lotsman
-   * remembered across a restart would be a preference lotsman invented, and the agent's `currentValue`
-   * is the truth on every reattach. Before the agent has answered this is `null`, not `[]`, because
-   * "nothing yet" and "nothing to offer" must not draw the same thing.
+   * and there is never a merge to get wrong. Nothing in it is written to disk: a value the agent chose
+   * stays the agent's to choose again. What the *person* picked is another thing and is kept, in
+   * `#wanted`; a fresh process knows nothing of it and starts on its own defaults, so it is asked for
+   * those values again (ADR 0049), and its `currentValue` is still the truth about what runs. Before the
+   * agent has answered this is `null`, not `[]`, because "nothing yet" and "nothing to offer" must not
+   * draw the same thing.
    */
   #configOptions: SessionConfigOption[] | null = null;
   /** What the person picked on a new chat's cached row; sent after `session/new`, then forgotten. */
@@ -688,18 +729,21 @@ export class AgentSession {
   readonly #sessionCwd = new Map<SessionId, string>();
   /** What `onCommands` last carried, so a bind that changes nothing says nothing. */
   #shownCommands: readonly SlashCommand[] = NO_COMMANDS;
-  /** True while a `session/set_config_option` is in flight, so the row goes insensitive. */
-  #configBusy = false;
+  /** The model and effort the person picked, per session: the record's `wanted`, as last saved. */
+  readonly #wanted = new Map<SessionId, WantedOptions>();
+  readonly #due = new Map<SessionId, DueOptions>();
   /**
-   * Which session the in-flight set was sent for, and the token that says "still mine".
-   *
-   * **A set outlives the binding that started it.** `session/set_config_option` is a round trip, and
-   * the person can click another session row while it is in the air — so the answer has to be able to
-   * ask "was this sent for the session on screen?" and get an answer that is not "it was sent". With
-   * `null` when nothing is in flight, one field answers both questions: *whose* set is this, and *is it
-   * still the one that matters*.
+   * The sessions whose due options are being sent, each with the process they go to. **One set at a time
+   * per session**: a pick made meanwhile joins `#due` and the same loop sends it. By session, because a set
+   * outlives the binding that started it: the person can open another conversation while it is in the air,
+   * and that one's row must neither wait for it nor show its answer.
    */
-  #configSetSession: SessionId | null = null;
+  readonly #settling = new Map<
+    SessionId,
+    { readonly handle: AgentClientHandle; readonly done: Promise<UnofferedWish[]> }
+  >();
+  /** The last option list pushed while a set was in the air, for an answer that carries none. */
+  #heldOptions: SessionConfigOption[] | null = null;
   /** The refusal sentence from the last failed set, cleared by the next set and by any new answer. */
   #configError: string | null = null;
 
@@ -739,6 +783,7 @@ export class AgentSession {
     this.#append = options.append ?? (() => {});
     this.#persists = options.append !== undefined;
     this.#create = options.create ?? (() => {});
+    this.#saveWanted = options.saveWanted ?? (() => {});
     this.#source = options.source ?? 'host';
     this.#resolveAgent = options.resolveAgent;
     this.#contextLimit = options.contextLimit;
@@ -890,12 +935,32 @@ export class AgentSession {
    * second truth about what the agent offers.
    */
   get configRow(): ConfigRowView {
+    const shown = this.#rowSession();
     return configRowInput({
-      options: this.#configOptions ?? this.#cachedForNewChat(),
-      busy: this.#configBusy,
+      options: this.#shownOptions(),
+      busy: shown !== null && this.#settling.has(shown),
       error: this.#configError,
       modelPolicy: this.#modelPolicy,
     });
+  }
+
+  /**
+   * The options the row draws. The agent's own, once it holds the session on screen, with what is still
+   * being sent shown as chosen: the row would otherwise jump to the agent's default and back on every
+   * reattach. Before that, what the agent last offered (`waitingRow`), so a pick can be made and wait.
+   */
+  #shownOptions(): SessionConfigOption[] | null {
+    const session = this.#session;
+    if (session === null) return this.#configOptions ?? this.#cachedForNewChat();
+    const wanted = this.#wanted.get(session.id) ?? {};
+    if (this.#agentSession !== session.id) {
+      const cached = this.#configCache?.read(session.agent?.id ?? this.#command.id) ?? null;
+      return cached === null ? null : waitingRow(cached, wanted);
+    }
+    const due = this.#due.get(session.id);
+    if (this.#configOptions === null || due === undefined) return this.#configOptions;
+    const sending = Object.fromEntries([...due.fields.keys()].map((field) => [field, wanted[field]]));
+    return withChoices(this.#configOptions, specChoices(this.#configOptions, sending));
   }
 
   /** The cached options of the agent `pending` starts on, without choices: the ids the row picks were made against. */
@@ -949,6 +1014,10 @@ export class AgentSession {
     this.#pending = null;
     // Opening a chat is a try again, as New chat is: each prompt resolves its session's agent anew.
     this.#forgiveStartFailure();
+    // What this controller saved is newer than a record read before it.
+    if (session !== null && !this.#wanted.has(session.id)) {
+      this.#wanted.set(session.id, cleanWanted(session.wanted) ?? {});
+    }
     this.#permissionMode = (session && this.#modeBySession.get(session.id)) ?? this.#defaultPermissionMode;
     this.#events.onPermissionMode?.(this.#permissionMode, false);
     // **The row follows the agent, and the cache makes coming back possible.** The options on screen
@@ -1114,21 +1183,10 @@ export class AgentSession {
     }
   }
 
-  /**
-   * Empty the row and cancel the bookkeeping a set in flight is holding.
-   *
-   * **`#configBusy` goes too, and that is not a detail.** A set is a round trip, so the person can
-   * click another session while one is in the air; leaving the new row insensitive until an answer
-   * arrives for the *old* session would lock the row for as long as that agent takes — or for ever, if
-   * the answer is the thing that never arrives. Clearing it here is what lets the new session's row be
-   * used at all; the token (`#configSetSession = null`) is what lets the abandoned answer recognise
-   * itself as abandoned.
-   */
+  /** Empty the row. A set in flight goes on: it belongs to its session, not to the row (`#settling`). */
   #clearConfigRow(): void {
     this.#configOptions = null;
     this.#configError = null;
-    this.#configBusy = false;
-    this.#configSetSession = null;
   }
 
   /**
@@ -1414,6 +1472,15 @@ export class AgentSession {
         handle.client.newSession({ cwd: pending.cwd, mcpServers: this.#activeMcp(null) }),
       );
       const at = this.#now();
+      // By identity: a New chat pressed during the handshake replaced `#pending`, and the window is
+      // then showing another empty chat that this session must not take over — nor its wishes.
+      const current = this.#pending === pending;
+      const fresh = Array.isArray(answer.configOptions) ? answer.configOptions : null;
+      const cached = this.#cachedForPending(pending);
+      // Matched against the answer (`resolveWanted`), so "Fable 5.2" goes out as the agent's own id.
+      const wanted = current
+        ? resolveWanted(fresh, wantedFromChoices(cached, this.#pendingChoices, this.#pendingWanted))
+        : {};
       const record = conversationRecord({
         id: answer.sessionId,
         agent: command.id,
@@ -1423,6 +1490,7 @@ export class AgentSession {
         at,
         supportsLoadSession: handle.client.supportsLoadSession,
         supportsResumeSession: handle.client.supportsResumeSession,
+        wanted,
       });
       try {
         this.#create(record);
@@ -1434,9 +1502,6 @@ export class AgentSession {
         cwd: pending.cwd,
         agent: { id: record.agent, source },
       };
-      // By identity: a New chat pressed during the handshake replaced `#pending`, and the window is
-      // then showing another empty chat that this session must not take over.
-      const current = this.#pending === pending;
       if (current) {
         this.#session = session;
         this.#pending = null;
@@ -1462,33 +1527,23 @@ export class AgentSession {
           ...(this.#turnImages.length > 0 ? { images: previewsOf(this.#turnImages) } : {}),
         },
       ]);
-      // Only the chat that is still waiting owns the wishes: a New chat pressed during the handshake
-      // has reset them for its own card.
-      const fresh = Array.isArray(answer.configOptions) ? answer.configOptions : null;
-      // Matched against the answer (`resolveWanted`), so "Fable 5.2" goes out as the agent's own id.
-      const wanted = current
-        ? resolveWanted(
-            fresh,
-            wantedFromChoices(this.#cachedForPending(pending), this.#pendingChoices, this.#pendingWanted),
-          )
-        : {};
-      const choices = current ? mergedChoices(fresh, wanted, this.#pendingChoices) : new Map();
+      this.#wanted.set(session.id, wanted);
+      const due = this.#dueOf(session.id);
       if (current) {
+        for (const [id, value] of this.#pendingChoices) {
+          if (wantedFieldOf(cached, id) === null) due.others.set(id, value);
+        }
         this.#pendingChoices = new Map();
         this.#pendingWanted = {};
       }
-      const unoffered = unofferedWanted(fresh, wanted);
-      this.#startedWith = Object.fromEntries(
-        (['model', 'effort'] as const)
-          .filter((field) => wanted[field] !== undefined && !unoffered.some((wish) => wish.field === field))
-          .map((field) => [field, wanted[field]]),
-      ) as WantedOptions;
+      this.#markWanted(session.id);
       this.#takeConfigOptions(answer.configOptions, session.id, { cache: true });
-      await this.#applyChoices(answer.configOptions, choices, session.id);
-      if (unoffered.length > 0 && this.#agentSession === session.id) {
-        this.#configError = unofferedSentence(unoffered);
-        this.#emitConfig();
-      }
+      const unoffered = this.#isDue(session.id) ? await this.#settle(session.id) : [];
+      this.#startedWith = Object.fromEntries(
+        WANTED_FIELDS.filter(
+          (field) => wanted[field] !== undefined && !unoffered.some((wish) => wish.field === field),
+        ).map((field) => [field, this.#wanted.get(session.id)?.[field] ?? wanted[field]]),
+      ) as WantedOptions;
       this.#events.onConversation?.(record, current);
       this.#emit();
       this.#emitMcp();
@@ -1584,7 +1639,12 @@ export class AgentSession {
       handle.client.resumeSession({ sessionId: session.id, cwd: session.cwd, mcpServers: active }),
     );
     this.#mcpHeld.set(session.id, mcpServerNames(active));
-    if (answer.configOptions) this.#takeConfigOptions(answer.configOptions, session.id);
+    if (answer.configOptions) {
+      // A resume may start the agent's own process again, on its defaults.
+      this.#markWanted(session.id);
+      this.#takeConfigOptions(answer.configOptions, session.id);
+      if (this.#isDue(session.id)) await this.#settle(session.id);
+    }
     this.#emitMcp();
   }
 
@@ -2066,6 +2126,8 @@ export class AgentSession {
     this.#agentSession = null;
     this.#mcpHeld.clear();
     this.#configBySession.clear();
+    // Whatever was in the air went with the process; its wishes are due again at the next reattach.
+    this.#settling.clear();
     this.#clearConfigRow();
     this.#emitConfig();
     this.#stopAllTasks();
@@ -2445,11 +2507,14 @@ export class AgentSession {
    * `reattach`, not a prompt aimed at the wrong conversation.
    */
   async #bindAgent(handle: AgentClientHandle, session: BoundSession): Promise<void> {
-    if (this.#agentSession === session.id) return;
+    if (this.#agentSession === session.id) {
+      // A pick still on its way goes out before the prompt. No tick when there is none.
+      if (this.#isDue(session.id)) await this.#settle(session.id);
+      return;
+    }
     // Cleared *before* the request, not after: the agent is between sessions while the load is in
     // flight (that replay takes seconds on a cold agent), and the old row must not sit there through
-    // it. An answer that never arrives leaves the row empty, which is the honest state — there is no
-    // agent answer to show. The old session's list is not lost, though: `#configBySession` still has it.
+    // it. Until the answer arrives the row is the waiting one (`#shownOptions`), or none. The old session's list is not lost, though: `#configBySession` still has it.
     this.#clearConfigRow();
     this.#emitConfig();
     this.#forgetTasks(session.id);
@@ -2463,7 +2528,12 @@ export class AgentSession {
     this.#agentSession = session.id;
     this.#mcpHeld.set(session.id, mcpServerNames(this.#activeMcp(session.id)));
     this.#emitMcp();
+    // **Once per reattach, before the prompt.** Marked first, so the row never shows the agent's default
+    // in between. Nothing else re-applies a wish: a model the agent moves to later stays for as long as this
+    // process holds the session, or the two would take turns for ever (ADR 0049).
+    this.#markWanted(session.id);
     this.#takeConfigOptions(answer.configOptions, session.id);
+    if (this.#isDue(session.id)) await this.#settle(session.id);
   }
 
   /**
@@ -2471,7 +2541,10 @@ export class AgentSession {
    * something to the row. `applyConfigUpdate` returns `undefined` for every other update, which is
    * what makes this safe to call for each of them without filtering first.
    *
-   * **An update arriving while a set is in flight is dropped, and the set's answer wins.** Both carry
+   * **It never touches what the person wants** (`#wanted`): this is the agent's own word, its fallback to
+   * another model included (ADR 0043).
+   *
+   * **An update arriving while a set is in flight is held back, and the set's answer wins.** Both carry
    * the same thing — the agent's options — and the answer is the one the schema says is the state
    * *after* the change, so it is the later word on the wire about the value the person just picked.
    * Applying the update first would put the row on an intermediate state and then move it again a
@@ -2481,12 +2554,16 @@ export class AgentSession {
    * that window is not shown until the next answer or the next `session/load`. Correcting it would
    * need a merge between a notification and an answer about a list neither of them is authoritative
    * for, and the whole rule in this file is that the agent's full list is the truth — so the whole
-   * list wins, and it is the later one.
+   * list wins, and it is the later one. An answer without a list, or a refusal, says nothing about the
+   * options; then the held update is the latest word and is taken.
    */
   #takeConfigUpdate(update: SessionUpdate): void {
-    if (this.#configBusy) return;
     const next = applyConfigUpdate(this.#configOptions, update);
     if (next === undefined) return;
+    if (this.#agentSession !== null && this.#settling.has(this.#agentSession)) {
+      this.#heldOptions = next;
+      return;
+    }
     this.#takeConfigOptions(next, this.#agentSession);
   }
 
@@ -2551,10 +2628,11 @@ export class AgentSession {
     // row is allowed to be about: it takes *both* the window's binding and the agent's, so an answer
     // that arrives after the person clicked away cannot repopulate the row they left.
     if (sessionId !== null && sessionId !== this.#rowSession()) return;
+    // An answer that moved something clears the refusal: a sentence saying "that did not change" under a
+    // dropdown showing the value it *did* change to is a contradiction on screen. One that repeats what
+    // is there (Claude and opencode push the list again after a set) must not wipe a sentence nobody read.
+    if (!sameValues(this.#configOptions, list)) this.#configError = null;
     this.#configOptions = list;
-    // Any new answer clears the refusal: a sentence saying "that did not change" under a dropdown
-    // showing the value it *did* change to is a contradiction on screen.
-    this.#configError = null;
     this.#emitConfig();
   }
 
@@ -2565,16 +2643,11 @@ export class AgentSession {
    * keeps the two in step; lotsman uses only the option door, because the `mode` option is the one the
    * row draws and a second path is a second way for the row and the agent to disagree.
    *
-   * **Three refusals before anything is sent, and none of them is defensive.**
-   *
-   * - `isConfigChange` drops a re-selection of the value that is already current. The row is rebuilt on
-   *   every answer and `notify::selected` fires on that rebuild, so without this the row would send the
-   *   value it has just displayed.
-   * - `configRequest` drops a value the agent did not offer, so a stale id — from a dev hook, from a
-   *   list that has moved on, from a bug — is never put on the wire.
-   * - `!handle || sessionId === null` drops a set with no agent behind it. The process starts on the
-   *   first prompt (plan §6), so the row is empty then and there is nothing on screen to press, and a
-   *   set without a session would have to name none.
+   * **A pick is never dropped without a trace** (ADR 0049). It goes out now, or after the set that is in
+   * the air, or with the next prompt when no agent holds the session yet; and one the agent does not offer
+   * is said on the row. The model and the effort are also kept for this session (`#want`), including when
+   * the value is the one already in use: the person chose it now, where before the agent had. Any other
+   * option re-selected at its current value sends nothing.
    *
    * **A refusal is both shown and logged, and the two say different things.** The row gets a fixed
    * English sentence — "the agent did not change this, its previous value is still in use" — because
@@ -2584,33 +2657,110 @@ export class AgentSession {
    * the log rather than in a caption under a model dropdown.
    */
   async setConfigOption(controlId: string, value: string): Promise<void> {
-    const view = this.configRow;
-    // A set in flight refuses a second one, which is what makes "no queue in the GUI" true at the layer
-    // that decides rather than a promise the widget keeps. Two sets against one option list is a race
-    // whose loser is whichever answer arrives last, and the person would see a value they did not pick.
-    if (view.busy) return;
-    if (!isConfigChange(view, controlId, value)) return;
-    if (this.#choosingBeforeStart()) {
-      const control = findControl(projectConfigOptions(this.#cachedForNewChat()), controlId);
-      if (!control || configRequest(control, value) === null) return;
-      this.#pendingChoices.set(controlId, value);
+    const options = this.#shownOptions();
+    const control = findControl(projectConfigOptions(options), controlId);
+    if (!control) {
+      this.#events.onNotice?.(`"${controlId}" was not set to "${value}": no such option is known here yet`);
+      return;
+    }
+    if (configRequest(control, value) === null) {
+      this.#configError = unofferedSentence([value]);
       this.#emitConfig();
       return;
     }
-    await this.#sendConfig(controlId, configRequest(this.#configControl(controlId), value));
+    if (this.#choosingBeforeStart()) {
+      this.#pendingChoices.set(controlId, value);
+      this.#configError = null;
+      this.#emitConfig();
+      return;
+    }
+    const session = this.#session;
+    if (session === null) return;
+    const field = wantedFieldOf(options, controlId);
+    if (field !== null) this.#want(session.id, field, value);
+    else if (!this.#pickOther(session.id, controlId, value, isConfigChange(this.configRow, controlId, value)))
+      return;
+    await this.#settleOrWait(session.id, field === 'model');
   }
 
-  /** Flip a boolean option (a switch). Same refusals and same single door as `setConfigOption`. */
+  /** Flip a boolean option (a switch). Same single door as `setConfigOption`; never kept for the session. */
   async setConfigSwitch(controlId: string, on: boolean): Promise<void> {
-    const view = this.configRow;
-    if (view.busy) return;
-    if (!isSwitchChange(view, controlId, on)) return;
+    const changes = isSwitchChange(this.configRow, controlId, on);
     if (this.#choosingBeforeStart()) {
+      if (!changes) return;
       this.#pendingChoices.set(controlId, on);
       this.#emitConfig();
       return;
     }
-    await this.#sendConfig(controlId, configSwitchRequest(this.#configControl(controlId), on));
+    const session = this.#session;
+    if (session === null || !this.#pickOther(session.id, controlId, on, changes)) return;
+    await this.#settleOrWait(session.id, false);
+  }
+
+  /** Queue a pick that is not kept. While a set is in the air "no change" is not known, so it is queued too. */
+  #pickOther(sessionId: SessionId, controlId: string, value: string | boolean, changes: boolean): boolean {
+    if (this.#agentSession !== sessionId || (!changes && !this.#settling.has(sessionId))) return false;
+    this.#dueOf(sessionId).others.set(controlId, value);
+    return true;
+  }
+
+  /** The person picked `value` for `field`: keep it for this session, and have it sent. */
+  #want(sessionId: SessionId, field: WantedField, value: string): void {
+    const wanted = this.#wanted.get(sessionId) ?? {};
+    const { fields } = this.#dueOf(sessionId);
+    const before = fields.get(field);
+    fields.set(field, { undo: before ? before.undo : wanted[field] });
+    this.#storeWanted(sessionId, { ...wanted, [field]: value });
+  }
+
+  #storeWanted(sessionId: SessionId, wanted: WantedOptions): void {
+    const before = this.#wanted.get(sessionId) ?? {};
+    this.#wanted.set(sessionId, wanted);
+    if (WANTED_FIELDS.every((field) => before[field] === wanted[field])) return;
+    try {
+      this.#saveWanted(sessionId, wanted);
+    } catch (error) {
+      this.#events.onNotice?.(`the chosen model and effort could not be saved: ${describe(error)}`);
+    }
+  }
+
+  /** `wanted` with `field` set, or without it for `undefined`. */
+  #rewant(sessionId: SessionId, field: WantedField, value: string | undefined): void {
+    const { [field]: _old, ...rest } = this.#wanted.get(sessionId) ?? {};
+    this.#storeWanted(sessionId, value === undefined ? rest : { ...rest, [field]: value });
+  }
+
+  #dueOf(sessionId: SessionId): DueOptions {
+    let due = this.#due.get(sessionId);
+    if (!due) this.#due.set(sessionId, (due = { fields: new Map(), others: new Map() }));
+    return due;
+  }
+
+  /** Everything the person wants is due again: a process that just took the session over knows none of it. */
+  #markWanted(sessionId: SessionId): void {
+    const wanted = this.#wanted.get(sessionId) ?? {};
+    const { fields } = this.#dueOf(sessionId);
+    for (const field of WANTED_FIELDS) {
+      if (wanted[field] !== undefined && !fields.has(field)) fields.set(field, null);
+    }
+  }
+
+  #isDue(sessionId: SessionId): boolean {
+    const due = this.#due.get(sessionId);
+    return this.#settling.has(sessionId) || (due !== undefined && due.fields.size + due.others.size > 0);
+  }
+
+  /** Send a pick now when the agent holds the session; else show it waiting. Starts nothing. */
+  async #settleOrWait(sessionId: SessionId, model: boolean): Promise<void> {
+    if (this.#handle && this.#agentSession === sessionId) {
+      await this.#settle(sessionId);
+      return;
+    }
+    this.#configError = null;
+    // The banner was about the model the person just left.
+    if (model) this.#limitNotices.delete(sessionId);
+    this.#emit();
+    this.#emitConfig();
   }
 
   get permissionMode(): PermissionMode {
@@ -2652,66 +2802,157 @@ export class AgentSession {
     return this.#pending !== null && this.#configOptions === null && this.#cachedForNewChat() !== null;
   }
 
-  /** Send what the person picked before the agent existed, as far as the agent still offers it. */
-  async #applyChoices(
-    fresh: SessionConfigOption[] | null | undefined,
-    choices: ReadonlyMap<string, string | boolean>,
-    sessionId: SessionId,
-  ): Promise<void> {
-    if (!Array.isArray(fresh) || choices.size === 0 || this.#agentSession !== sessionId) return;
-    for (const { id, value } of choicesToApply(fresh, choices)) {
-      // Past `setConfigOption`: that one reads "no session yet" off `#pending`, which may by now be a
-      // different new chat. The agent that answered is the one these go to.
-      const control = this.#configControl(id);
-      await this.#sendConfig(
-        id,
-        typeof value === 'boolean' ? configSwitchRequest(control, value) : configRequest(control, value),
-      );
+  /**
+   * Send what is due for a session, one set at a time, until nothing is: **the model first**, because the
+   * effort levels on offer depend on it, then the effort, then the rest. Joins the loop that already runs.
+   * Resolves with the wishes the agent did not offer; they stay on record, since it may offer them again.
+   */
+  #settle(sessionId: SessionId): Promise<UnofferedWish[]> {
+    const handle = this.#handle;
+    if (!handle || this.#agentSession !== sessionId) return Promise.resolve([]);
+    const running = this.#settling.get(sessionId);
+    if (running) {
+      this.#emitConfig();
+      return running.done;
     }
+    let finish!: (unoffered: UnofferedWish[]) => void;
+    const done = new Promise<UnofferedWish[]>((resolve) => (finish = resolve));
+    this.#settling.set(sessionId, { handle, done });
+    void this.#sendDue(sessionId, handle)
+      .catch((error: unknown) => {
+        // Only a surface's callback can throw here. A prompt waits on this promise, so it must settle.
+        this.#events.onNotice?.(`the chosen options were not all sent: ${describe(error)}`);
+        if (this.#settling.get(sessionId)?.handle === handle) this.#settling.delete(sessionId);
+        return [];
+      })
+      .then(finish);
+    return done;
   }
 
-  async #sendConfig(controlId: string, request: ReturnType<typeof configRequest>): Promise<void> {
-    const handle = this.#handle;
-    const sessionId = this.#agentSession;
-    if (request === null || !handle || sessionId === null) return;
-
-    this.#configBusy = true;
-    this.#configSetSession = sessionId;
-    this.#configError = null;
+  async #sendDue(sessionId: SessionId, handle: AgentClientHandle): Promise<UnofferedWish[]> {
+    const mine = (): boolean => this.#handle === handle && this.#agentSession === sessionId;
+    const shown = (): boolean => this.#rowSession() === sessionId;
+    const due = this.#dueOf(sessionId);
+    const unoffered: UnofferedWish[] = [];
+    const missing: string[] = [];
+    let refused = false;
+    if (shown()) this.#configError = null;
     this.#emitConfig();
-    // **Whether this answer is still wanted.** `#configSetSession` is cleared by `bind` and by
-    // `#bindAgent` — both of which mean "the row is now about something else" — and `#agentSession` is
-    // what the row is for. Either one changing means this answer belongs to a session the person has
-    // navigated away from, and drawing it would put session A's model picker over session B's
-    // conversation. On success the check lives in `#takeConfigOptions`, which caches the answer against
-    // the session it was about and draws it only when that session is still the one on screen — so an
-    // answer that arrives late is kept where it belongs and shown nowhere it does not.
-    const stillMine = (): boolean => this.#configSetSession === sessionId && this.#agentSession === sessionId;
+    while (mine()) {
+      const controls = projectConfigOptions(this.#configBySession.get(sessionId));
+      const field = WANTED_FIELDS.find((candidate) => due.fields.has(candidate));
+      if (field === undefined) {
+        const other = due.others.entries().next().value;
+        if (other === undefined) break;
+        const [id, value] = other;
+        due.others.delete(id);
+        const control = findControl(controls, id);
+        const request =
+          control === undefined
+            ? null
+            : typeof value === 'boolean'
+              ? configSwitchRequest(control, value)
+              : configRequest(control, value);
+        if (!control || request === null) missing.push(String(value));
+        else if (control.currentValue !== value) {
+          if ((await this.#sendConfig(sessionId, handle, control, value, true)) !== 'set') refused = true;
+        }
+        continue;
+      }
+      const wish = this.#wanted.get(sessionId)?.[field];
+      const pick = due.fields.get(field) ?? null;
+      const control = controlFor(controls, field);
+      const value = wish === undefined ? null : resolveOffered(control, wish);
+      if (wish === undefined || !control || value === null) {
+        due.fields.delete(field);
+        // An agent without a "default" entry has nothing to hand back.
+        if (wish !== undefined && isAgentDefault(wish)) this.#rewant(sessionId, field, undefined);
+        else if (wish !== undefined) unoffered.push({ field, value: wish });
+        continue;
+      }
+      const before = control.currentValue;
+      let outcome: 'set' | 'refused' | 'lost' = 'set';
+      if (before !== value) {
+        outcome = await this.#sendConfig(sessionId, handle, control, value, pick !== null);
+        // The process went away: the wish waits for the next one.
+        if (outcome === 'lost') break;
+        const now = controlFor(projectConfigOptions(this.#configBySession.get(sessionId)), field);
+        // Answered without an error, and nothing moved: a refusal in other words.
+        if (outcome === 'set' && now?.currentValue === before) outcome = 'refused';
+        else if (outcome === 'set' && now && now.currentValue !== value) missing.push(wish);
+        // The effort is the new model's now: its own default, unless the person wants another.
+        if (outcome === 'set' && field === 'model' && this.#wanted.get(sessionId)?.effort !== undefined) {
+          if (!due.fields.has('effort')) due.fields.set('effort', null);
+        }
+      }
+      const kept = isAgentDefault(value) ? undefined : value;
+      if (this.#wanted.get(sessionId)?.[field] !== wish) {
+        // Picked again while this one was in the air: still due, and what was just set is what a refusal
+        // of the new one goes back to.
+        if (outcome === 'set') due.fields.set(field, { undo: kept });
+        continue;
+      }
+      due.fields.delete(field);
+      if (outcome === 'set') this.#rewant(sessionId, field, kept);
+      else {
+        refused = true;
+        if (pick !== null) {
+          this.#rewant(sessionId, field, pick.undo);
+          // A pick refused right after a reattach: the wish it replaced has not been put to this process.
+          if (pick.undo !== undefined) due.fields.set(field, null);
+        }
+      }
+    }
+    if (this.#settling.get(sessionId)?.handle === handle) this.#settling.delete(sessionId);
+    if (shown() && mine()) {
+      const names = [...unoffered.map((wish) => wish.value), ...missing];
+      if (refused) this.#configError = _(REFUSED);
+      else if (names.length > 0) this.#configError = unofferedSentence(names);
+    }
+    this.#emitConfig();
+    return unoffered;
+  }
+
+  /**
+   * One `session/set_config_option`, and what its answer does. `'refused'` is the agent's own no, `'lost'`
+   * a connection that ended first. The agent's words go to the log; the row gets a sentence (`REFUSED`).
+   */
+  async #sendConfig(
+    sessionId: SessionId,
+    handle: AgentClientHandle,
+    control: ConfigControl,
+    value: string | boolean,
+    picked: boolean,
+  ): Promise<'set' | 'refused' | 'lost'> {
+    this.#heldOptions = null;
     try {
-      const answer = await handle.client.setConfigOption({ sessionId, configId: controlId, value: request });
-      this.#takeConfigOptions(answer.configOptions, sessionId);
-      // The dialog's own remedy was taken: what it said was about the model the person just left.
-      if (stillMine()) {
-        this.#forgetRefusal();
+      const answer = await handle.client.setConfigOption({
+        sessionId,
+        configId: control.id,
+        value: configValue(control, value),
+      });
+      if (this.#handle !== handle) return 'lost';
+      const known = this.#configBySession.get(sessionId) ?? [];
+      this.#takeConfigOptions(
+        Array.isArray(answer.configOptions)
+          ? answer.configOptions
+          : (this.#heldOptions ?? withChoices(known, new Map([[control.id, value]]))),
+        // Filed for the session it was about, and drawn only while that one is on screen.
+        sessionId,
+      );
+      if (picked) {
+        // The dialog's own remedy was taken: what it said was about the model the person just left.
+        if (this.#rowSession() === sessionId) this.#forgetRefusal();
         // The banner was about the model just left; another option (a mode, an effort) keeps it.
-        if (this.#configControl(controlId).category === 'model') this.#limitNotices.delete(sessionId);
-        this.#emit();
+        if (control.category === MODEL_CATEGORY) this.#limitNotices.delete(sessionId);
       }
+      this.#emit();
+      return 'set';
     } catch (error) {
-      // The refusal is turned into the row by `configAfterSet`, which keeps the controls exactly as
-      // the agent last answered them and supplies the sentence. Only the sentence is written back:
-      // `#configOptions` is deliberately not touched, because a refusal is not an answer and an agent
-      // that said no has told us nothing new about what it offers.
-      if (stillMine()) this.#configError = configAfterSet(this.configRow, error as Error).error;
       this.#events.onNotice?.(`session/set_config_option was refused: ${describe(error)}`);
-    } finally {
-      // Only our own bookkeeping is cleared. A set that a session switch has already disowned must not
-      // un-insensitize a *different* set that the new session has since started.
-      if (this.#configSetSession === sessionId) {
-        this.#configSetSession = null;
-        this.#configBusy = false;
-      }
-      this.#emitConfig();
+      if (this.#handle !== handle || !(error instanceof RpcError)) return 'lost';
+      if (this.#heldOptions !== null) this.#takeConfigOptions(this.#heldOptions, sessionId);
+      return 'refused';
     }
   }
 
@@ -2730,30 +2971,6 @@ export class AgentSession {
   #rowSession(): SessionId | null {
     const shown = this.#session?.id ?? null;
     return shown !== null && shown === this.#agentSession ? shown : null;
-  }
-
-  /**
-   * The projected control for an id, or a control that cannot be set.
-   *
-   * **`configRequest` takes the `ConfigControl` and not the `ConfigRowControl` on purpose.** The
-   * request payload needs the protocol-projected form — the value list `core/config.ts` validated — and
-   * this re-projects the agent's last answer rather than reaching into a widget for it. The fallback
-   * control is the honest "nothing here" for `configRequest`, which refuses it because no value of it is
-   * on offer; there is no throw, because a set arriving for a control the agent dropped is a thing a
-   * window should survive.
-   */
-  #configControl(controlId: string): ConfigControl {
-    const found = findControl(projectConfigOptions(this.#configOptions), controlId);
-    return (
-      found ?? {
-        kind: 'switch',
-        id: controlId,
-        name: controlId,
-        description: null,
-        category: null,
-        currentValue: false,
-      }
-    );
   }
 
   /**
@@ -3018,10 +3235,13 @@ function mergedChoices(
   return out;
 }
 
-/** The row's caption for wishes the agent did not offer. Its own value is in use, and the row shows it. */
-function unofferedSentence(unoffered: readonly UnofferedWish[]): string {
-  const names = unoffered.map((wish) => wish.value).join(', ');
-  return fmt(_('The agent does not offer {values}; its own choice is in use.'), { values: names });
+/** Whether two option lists have the same options at the same values. */
+function sameValues(a: SessionConfigOption[] | null, b: SessionConfigOption[] | null): boolean {
+  if (a === null || b === null || a.length !== b.length) return a === b;
+  return a.every((option, index) => {
+    const other = b[index];
+    return other?.id === option.id && other.currentValue === option.currentValue;
+  });
 }
 
 function describe(error: unknown): string {
