@@ -78,6 +78,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    rule** ([ADR 0013](adr/0013-permission-mode-per-chat.md)): only because the person chose it, only
    `allow_once` for read/search/fetch/think/edit/move, never an `*_always`, every answer visible in the
    transcript; execute, delete and unknown kinds are still asked. The mode is never in a session record.
+   **A session Lotsman may start by itself is always asked ([ADR 0053](adr/0053-finding-what-uses-the-memory.md)):**
+   no Auto, no stored grant, no `*_always`, and only on an agent that can be held in a mode that asks. The mark
+   `supervised` on its record only takes away.
    **Subagents ([ADR 0016](adr/0016-agent-tasks-and-air-extensions.md)):** a request from a subagent's
    child session is asked in the parent's chat, labelled with the subagent's name, also outside a turn
    and never by Auto; one from a session the chat does not hold is answered `cancelled`. An AIR request

@@ -1451,6 +1451,7 @@ export class AgentSession {
       projectConfigOptions(this.#configBySession.get(sessionId) ?? null);
     const due = modeToSet(agentId, controls());
     if (!due) return;
+    if (due === 'unknown') throw new Error(NOT_ASKING());
     await this.#sendConfig(sessionId, handle, due.control, due.value, false);
     if (modeToSet(agentId, controls())) throw new Error(NOT_ASKING());
   }

@@ -610,9 +610,14 @@ const memoryState = async (): Promise<MemoryWatchState> => {
   if (remoteHost) return parseMemoryState(await remoteHost.call('memory'));
   return memoryWatch?.state() ?? MEMORY_FINE;
 };
-/** The agents a new chat offers, with what each said it has; in a dev run the stand-in under their names. */
+/** The agents a new chat offers, with what each said it has; in a dev run the stand-in. */
 const memoryAgentChoices = (): readonly MemoryAgentChoice[] =>
-  (hooks.agent ? STAND_IN_CHOICES : startupChoices).map(({ id, source, label }) => ({
+  (!hooks.agent
+    ? startupChoices
+    : hooks.agentChoices
+      ? STAND_IN_CHOICES
+      : [{ id: agent.command.id, source: 'host' as const, label: agent.command.title }]
+  ).map(({ id, source, label }) => ({
     id,
     source,
     label,

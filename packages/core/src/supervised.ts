@@ -40,16 +40,18 @@ export const canSupervise = (agentId: string): boolean => ASKING.has(agentId);
 export const supervisedMeta = (agentId: string): Readonly<Record<string, unknown>> | undefined =>
   ASKING.get(agentId)?.meta;
 
-/** The mode option to move to the value that asks, `null` when it is there already or the agent has none. */
+/**
+ * The mode option to move to the value that asks, `null` when it is there already or the agent has none.
+ * `'unknown'`: it has such modes and does not show them, so it cannot be held to one.
+ */
 export function modeToSet(
   agentId: string,
   controls: readonly ConfigControl[],
-): { readonly control: ConfigControl; readonly value: string } | null {
+): { readonly control: ConfigControl; readonly value: string } | 'unknown' | null {
   const value = ASKING.get(agentId)?.mode;
   if (value === undefined) return null;
   const control = controls.find((one) => one.category === AGENT_MODE_CATEGORY);
-  // An agent that has such modes and does not show them cannot be held to one.
-  if (!control) throw new Error(`${agentId} does not say which mode it is in`);
+  if (!control) return 'unknown';
   return control.currentValue === value ? null : { control, value };
 }
 

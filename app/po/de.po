@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 13:42+0100\n"
+"POT-Creation-Date: 2026-12-23 13:45+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1446,8 +1446,12 @@ msgstr ""
 "kennt"
 
 #: app/src/frontends/cli/resume.ts:72
-msgid "Lotsman may have started this session by itself, so it goes on only in the window."
-msgstr "Lotsman hat diese Sitzung vielleicht von selbst gestartet, deshalb geht sie nur im Fenster weiter."
+msgid ""
+"Lotsman may have started this session by itself, so it goes on only in the "
+"window."
+msgstr ""
+"Lotsman hat diese Sitzung vielleicht von selbst gestartet, deshalb geht sie "
+"nur im Fenster weiter."
 
 #: app/src/frontends/cli/resume.ts:164 app/src/frontends/cli/start.ts:147
 msgid "— {stopReason} —"
@@ -1943,7 +1947,7 @@ msgid ""
 msgstr ""
 "Die Sitzungen dieses Geräts laufen in lotsman listen; übernimm sie dort."
 
-#: app/src/frontends/gui/main.ts:775
+#: app/src/frontends/gui/main.ts:780
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
