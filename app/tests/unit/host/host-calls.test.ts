@@ -13,6 +13,7 @@ import {
   type Principal,
 } from '@lotsman/core';
 
+import { endOnHost } from '../../../src/core/end-agent.ts';
 import { FixtureAgent } from '../../support/fixture-agent.ts';
 
 const PERSON: Principal = { kind: 'person' };
@@ -162,6 +163,28 @@ export default async () => {
       expect((await callHost(svc, device('view'), 'stop', { id })).ok).toBe(false);
       expect(await callHost(svc, PERSON, 'stop', { id })).toStrictEqual({ ok: true, value: true });
       expect(svc.find(id)).toBe(undefined);
+    });
+
+    await it('a window that watches ends the session itself, also one that is at work or gone', async () => {
+      const { svc, id } = await asking();
+      const link = async (op: 'stop', args: { readonly id: string }): Promise<unknown> => {
+        const answer = await callHost(svc, PERSON, op, args);
+        if (!answer.ok) throw new Error(answer.error);
+        return answer.value;
+      };
+      // What a viewer's going leaves behind: the host retires only what is at rest.
+      expect(await svc.retireIdle()).toBe(0);
+      expect(svc.find(id) !== undefined).toBe(true);
+      await endOnHost(link, id);
+      expect(svc.find(id)).toBe(undefined);
+      await endOnHost(link, id);
+      let said = '';
+      await endOnHost(async () => Promise.reject(new Error('the link closed')), id).catch(
+        (error: unknown) => {
+          said = String(error);
+        },
+      );
+      expect(said).toContain('the link closed');
     });
 
     await it('a restart keeps the session and its viewers, and needs a word when work would be lost', async () => {

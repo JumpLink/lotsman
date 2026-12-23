@@ -1898,6 +1898,19 @@ export default async () => {
       });
     });
 
+    await it('a session whose end failed can be ended again', async () => {
+      const r = rig({ mainModel: 'paid-model' });
+      const id = (await r.call('session_start', START)).data?.['id'] as string;
+      await r.host.settle(id);
+      const end = r.host.end;
+      r.host.end = async () => Promise.reject(new Error('the link closed'));
+      const failed = await r.call('session_stop', { id, end: true }).catch(() => ({ ok: false }));
+      expect(failed.ok).toBe(false);
+      r.host.end = end;
+      const ended = await r.call('session_stop', { id, end: true });
+      expect(ended.text).toBe(`Ended session ${id}.`);
+    });
+
     await it('stop cancels the running turn of a held child, and the end of that turn is its notice', async () => {
       const r = rig({ fixture: { holdTurn: true }, mainModel: 'paid-model' });
       const started = await r.call('session_start', START);

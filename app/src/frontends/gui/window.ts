@@ -411,6 +411,8 @@ export interface MainWindowOptions {
   readonly supervisedMcpServers?: () => readonly McpServer[];
   /** Cancel a turn the host runs for a session no chat here holds (`listen`'s, over the link). */
   readonly hostCancel?: (id: string) => void;
+  /** End a session on that host, its agent and background work included. Settles when it is over. */
+  readonly hostEnd?: (id: string) => Promise<void>;
   /** Which session on `listen`'s host filed a control request, by its proof (#353); see `SessionHost.vouch`. */
   readonly hostVouch?: SessionHost['vouch'];
   /** The files paired devices sent (ADR 0036 §3), for *Received Files*. Absent: no device node, no entry. */
@@ -2046,10 +2048,13 @@ export class MainWindow extends Adw.ApplicationWindow {
   async #endSession(id: string): Promise<void> {
     this.#resetWishes.delete(id);
     const chat = this.#liveChat(id);
-    if (!chat) return;
-    if (chat === this.#pool.visible) this.#showPage('closed');
-    this.#retire(chat);
-    await this.#retiring.get(chat);
+    if (chat) {
+      if (chat === this.#pool.visible) this.#showPage('closed');
+      this.#retire(chat);
+      await this.#retiring.get(chat);
+    }
+    // With the sessions in `listen` the chat was a viewer, and its going ends nothing that is at work.
+    await this.#options.hostEnd?.(id);
   }
 
   // ─── the main session (ADR 0021 stage 3) ────────────────────────────────────────────────────
