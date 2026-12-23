@@ -97,6 +97,8 @@ import {
   sendQueue,
   IMAGES_REFUSED_PREFIX,
   type PromptImage,
+  type RewindResult,
+  type TranscriptHistory,
   spokenMessages,
   type SpokenMessages,
   turnRunning,
@@ -169,6 +171,7 @@ import {
   type TurnState,
 } from '@lotsman/core';
 
+import { ChatReset } from './chat-reset.ts';
 import { Composer } from './composer.ts';
 import type { BarAction } from './message-bar.ts';
 import { installWidgetCss } from './css.ts';
@@ -187,6 +190,7 @@ import { PermissionCards } from './permission-card.ts';
 import { createProviderSettingsPage } from './provider-settings.ts';
 import { SessionInfoPage } from './session-info-view.ts';
 import type { ToolPresenter } from './tool-line.ts';
+import { RowMenu } from './row-menu.ts';
 import { TranscriptView, type ScrollerFactory, type TextGuard } from './transcript-view.ts';
 import type { KeyboardInsetTargets } from './keyboard-inset.ts';
 import Template from './chat.blp';
@@ -292,6 +296,10 @@ export interface LotsmanChatOptions {
   readonly createSession?: (record: SessionRecord) => void;
   /** Persist streamed transcript lines. Called once per arriving batch, in order. */
   readonly appendTurns?: (sessionId: string, entries: TranscriptEntry[]) => void;
+  /** The stored transcript, for "Reset to here" (`transcriptHistory`, ADR 0044). Absent: no reset. */
+  readonly history?: TranscriptHistory;
+  /** Names of the sessions this one started that still work: a reset does not stop them, and says so. */
+  readonly runningChildren?: (sessionId: string) => readonly string[];
   /**
    * The agent a stored session names, on the copy that held it — `resolveRecorded`. Left out when the
    * host pins one agent for everything, so a fixture record naming another is still answered by it.
@@ -727,6 +735,10 @@ export class LotsmanChat extends Adw.Bin {
   #lastPrompt: TranscriptEntry | null = null;
   #lastSent: SentMessage<PromptImage> | null = null;
   #turnFailed = false;
+  readonly #reset: ChatReset;
+  /** The backend resets the conversation, and whether it did before it said it was over. */
+  #rewinding = false;
+  #rewound = false;
   /** Takes the limit banner down when the limit the provider named is over. */
   #limitTimer = 0;
   /** How long the running turn has said nothing (`core/turn-silence.ts`); its note replaces "Working". */
@@ -889,6 +901,7 @@ export class LotsmanChat extends Adw.Bin {
       inlinePermissions: true,
       ...(options.appendTurns ? { append: options.appendTurns } : {}),
       ...(options.createSession ? { create: options.createSession } : {}),
+      ...(options.history ? { history: options.history } : {}),
       ...(options.agentSource ? { source: options.agentSource } : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
       ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
@@ -912,6 +925,7 @@ export class LotsmanChat extends Adw.Bin {
         onImagesRefused: (text) => this.#composer.insertAtCursor(text),
         onConversation: (record, current) => this.#onConversation(record, current),
         onNotice: (message) => this.#onNotice(message),
+        onRewound: (sessionId, result) => this.#onRewound(sessionId, result),
         // Kept so a host's close path can end a process that exists while the handshake is still
         // running and no turn has been awaited. `shutdown()` already ends it; this is the same
         // closer, held so that path is not the only thing that knows a process exists.
@@ -1057,11 +1071,11 @@ export class LotsmanChat extends Adw.Bin {
             : {}),
           ...(options.conversation!.patience ? { patience: options.conversation!.patience } : {}),
           // The microphone stays open while the agent works; silence does not count then.
-          busy: () => turnRunning(this.#agent.snapshot.state) || this.#queue.size > 0,
+          busy: () => turnRunning(this.#agent.snapshot.state) || this.#queue.next !== null,
           // Said through read-aloud's own gate, and only when the turn goes out now: a queued
           // message waits behind a running turn, and a filler word there would talk over the answer.
           acknowledge: (text) => {
-            if (!turnRunning(this.#agent.snapshot.state) && this.#queue.size === 0) {
+            if (!turnRunning(this.#agent.snapshot.state) && this.#queue.next === null) {
               this.#readAloud?.acknowledge(text);
             }
           },
@@ -1102,6 +1116,11 @@ export class LotsmanChat extends Adw.Bin {
       onNotice: (text) => this.#briefHint(text),
       onQueueRemove: (id) => this.#spoken.remove(id),
       onQueueEdit: (id) => this.#spoken.edit(id),
+      onQueueSend: (id) => {
+        if (this.#unavailable !== undefined) return;
+        this.#transcript.followEnd();
+        this.#queue.sendUnsent(id, this.#agent.snapshot.state);
+      },
       onQueueClear: () => this.#spoken.clear(),
       onQueueSendNow: () => void this.sendNow(),
       ...(this.#dictation && options.onDictationAutoSend
@@ -1138,6 +1157,29 @@ export class LotsmanChat extends Adw.Bin {
             onConversationTap: () => this.#handsFree?.keepAlive(),
           }
         : {}),
+    });
+    this.#reset = new ChatReset({
+      parent: this,
+      backend: () => this.#agent,
+      items: () => this.#transcript.items,
+      sessionId: () => this.openSessionId,
+      surroundings: () => ({
+        working: this.#agent.turnRunning || this.#agent.tasksRunning,
+        queued: this.#queue.personWaiting,
+        children: options.runningChildren?.(this.openSessionId ?? '') ?? [],
+      }),
+      restore: (text, pictures) => {
+        if (text !== '') this.#composer.insertAtCursor(text);
+        if (pictures > 0) this.#attachAgain(pictures);
+      },
+      hint: (text) => this.#briefHint(text),
+    });
+    new RowMenu(this.#transcript, {
+      anchor: this,
+      scrollArea: options.scrollArea,
+      offersReset: () => this.#unavailable === undefined && this.openSessionId !== null,
+      resetRow: (index) => this.#reset.row(index),
+      reset: (index) => void this.#reset.reset(index),
     });
     this.#composer.setCommands(this.#agent.commands);
     if (this.#handsFree) void this.#handsFree.refresh();
@@ -1217,6 +1259,7 @@ export class LotsmanChat extends Adw.Bin {
   open(record: SessionRecord): void {
     // A login dialog is about the agent as it was; leaving for another session closes it.
     this.#login.close();
+    this.#reset.close();
     // And the voice stops with it: an answer read on over the conversation that replaced it is the
     // same lie the stale failure dialog below is closed for, with no way to see where it came from.
     this.#readAloud?.stop();
@@ -1529,7 +1572,12 @@ export class LotsmanChat extends Adw.Bin {
     this.#lastSent = { text, images };
     // A conversation says "spoken aloud" for every turn already (`turnContext`); one marker is enough.
     const note = dictated && this.#handsFree?.active !== true ? DICTATED_TURN_CONTEXT : null;
-    void this.#agent.prompt(text, images, note);
+    this.#agent.prompt(text, images, note).catch((error: unknown) => {
+      // Reset from another window in the same moment: the message was not taken, so it is not lost here.
+      if ((error as { code?: unknown } | null)?.code !== 'rewinding') throw error;
+      this.#composer.insertAtCursor(text);
+      this.#composer.restoreImages(images);
+    });
   }
 
   /**
@@ -1542,12 +1590,35 @@ export class LotsmanChat extends Adw.Bin {
     const pictures = picturesToResend(prompt, this.#lastSent);
     if (pictures === null) {
       if (prompt.text !== '') this.#composer.insertAtCursor(prompt.text);
-      const count = pictureCount(prompt);
-      this.#briefHint(_n('Attach the picture again.', 'Attach the pictures again.', count));
+      this.#attachAgain(pictureCount(prompt));
       return;
     }
     this.#transcript.followEnd();
     this.#queue.submit(prompt.text, this.#agent.snapshot.state, pictures);
+  }
+
+  #attachAgain(count: number): void {
+    this.#briefHint(_n('Attach the picture again.', 'Attach the pictures again.', count));
+  }
+
+  /**
+   * The conversation went back to an earlier message (ADR 0044), from here or from another window: its
+   * rows go, and with them everything on screen that was about them.
+   */
+  #onRewound(sessionId: string, result: RewindResult): void {
+    if (sessionId !== this.openSessionId) return;
+    this.#rewound = true;
+    this.#readAloud?.stop();
+    this.#permissions.close();
+    this.#asks.close('the chat was reset to an earlier message');
+    this.#transcript.cutAt(result.point.at);
+    const { items } = this.#transcript;
+    this.#turnFailed = endsInFailure(items);
+    this.#recordedNotice = null;
+    this.#lastPrompt = this.#transcript.lastPrompt;
+    this.#lastSent = null;
+    this.#silence.seed([]);
+    this._stack.visibleChildName = items.length === 0 ? 'empty' : 'open';
   }
 
   /** Whether the last turn brought no answer and nobody has spoken since. */
@@ -1568,12 +1639,19 @@ export class LotsmanChat extends Adw.Bin {
   #onSnapshot(snapshot: AgentSnapshot): void {
     const input = composerInput(snapshot, this.#unavailable);
     this.#composer.setInput(input);
+    // What waits is held from the first moment of a reset, the stopped turn's end included.
+    if (snapshot.rewinding && !this.#rewinding) {
+      this.#rewound = false;
+      this.#queue.rewinding();
+    }
+    const rewindOver = this.#rewinding && !snapshot.rewinding;
+    this.#rewinding = snapshot.rewinding === true;
     // The turn's sentence sits under the newest bubble now, not under the entry.
     // A new turn starts with the person's prompt (`#onEntries`), an opened session from its history
     // (`open`); back from a question, only the count starts again.
     if (snapshot.state === 'thinking' && this.#noteState === 'waiting-for-you') this.#silence.resumed();
     this.#noteState = snapshot.state;
-    this.#noteBase = composerView(input).turnNote;
+    this.#noteBase = snapshot.rewinding ? _('Resetting the chat…') : composerView(input).turnNote;
     this.#renderTurnNote();
     this.#transcript.setStreaming(turnRunning(snapshot.state));
     if (snapshot.attachment.status === 'gone') {
@@ -1587,6 +1665,7 @@ export class LotsmanChat extends Adw.Bin {
     // Deferred: draining sends a prompt, which moves the state inside this very snapshot callback.
     const state = snapshot.state;
     GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      if (rewindOver) this.#queue.rewindEnded(this.#rewound, state);
       this.#queue.turnEnded(state);
       return GLib.SOURCE_REMOVE;
     });
@@ -2248,7 +2327,7 @@ export class LotsmanChat extends Adw.Bin {
    */
   send(text: string): 'sent' | 'queued' | 'ignored' {
     if (this.#unavailable) return 'ignored';
-    return this.#queue.submit(text, this.#agent.snapshot.state);
+    return this.#queue.submit(text, this.#agent.snapshot.state, [], false, 'session');
   }
 
   /**

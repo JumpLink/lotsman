@@ -34,6 +34,7 @@
  */
 
 import Adw from '@girs/adw-1';
+import type Gdk from '@girs/gdk-4.0';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 
@@ -573,14 +574,23 @@ class MenuButton {
 /**
  * Show a menu over `anchor`: a popover on a wide window, a bottom sheet on a narrow one. `fill` gets the
  * navigation view to add the first page to, and the one function that closes whichever shell is up.
+ * `at`, in the anchor's coordinates, makes the popover a context menu: under the pointer, not over a button.
  */
-export function openMenu(anchor: Gtk.Widget, fill: (close: Close, nav: Adw.NavigationView) => void): void {
+export function openMenu(
+  anchor: Gtk.Widget,
+  fill: (close: Close, nav: Adw.NavigationView) => void,
+  at?: Gdk.Rectangle,
+): void {
   const nav = new Adw.NavigationView();
   const width = anchor.get_root()?.get_width() ?? 0;
   if (width >= WIDE_WINDOW_PX) {
     const popover = new Gtk.Popover({ child: nav, position: Gtk.PositionType.TOP, hasArrow: false });
     nav.widthRequest = MENU_WIDTH_PX;
     popover.set_parent(anchor);
+    if (at) {
+      popover.position = Gtk.PositionType.BOTTOM;
+      popover.set_pointing_to(at);
+    }
     popover.connect('closed', () => popover.unparent());
     fill(() => popover.popdown(), nav);
     popover.popup();
