@@ -23,6 +23,8 @@ import {
   unofferedSentence,
   withAuthHint,
   type LotsmanPaths,
+  folderGone,
+  missingFolderText,
 } from '@lotsman/core';
 import { createSessionStore, isAgentChild } from '@lotsman/session';
 import type { TranscriptEntry } from '@lotsman/session';
@@ -88,6 +90,11 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     }
     if (isAgentChild(record)) {
       err(subagentReadOnly());
+      process.exitCode = 1;
+      return;
+    }
+    if (folderGone(record.cwd)) {
+      err(missingFolderText(record.cwd));
       process.exitCode = 1;
       return;
     }

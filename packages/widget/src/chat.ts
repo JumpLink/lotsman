@@ -77,6 +77,7 @@ import {
   type Compaction,
   loginUnavailableReason,
   windowCanSignIn,
+  folderGone,
   gatherNodeMajor,
   onboardingView,
   openLoginSession,
@@ -972,6 +973,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#agent = (options.backend ?? ownAgentSession)({
       command: options.agent,
       nodeMajor: gatherNodeMajor,
+      folderGone,
       ...(options.configCache ? { configCache: options.configCache } : {}),
       ...(options.limitMemory ? { limitMemory: options.limitMemory } : {}),
       ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),

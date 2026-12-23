@@ -175,7 +175,7 @@ import {
 } from './mcp-toggles.ts';
 import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
-import { failureKind, outOfMemoryOf, rateLimitOf, rateLimitSentence } from './failure.ts';
+import { failureKind, MissingFolderError, outOfMemoryOf, rateLimitOf, rateLimitSentence } from './failure.ts';
 import {
   agentReason,
   foldLastMessage,
@@ -646,6 +646,11 @@ export interface AgentSessionOptions {
    */
   readonly contextLimit?: (agentId: string) => number | null;
   /**
+   * Whether a session's folder is surely not there (`folderGone`). Asked before an agent is started for it.
+   * Absent: never asked, and the agent finds out.
+   */
+  readonly folderGone?: (path: string) => boolean;
+  /**
    * The environment lotsman runs in, which the agent inherits: a context limit exported in the shell is
    * in effect too, so the indicator measures against it. Absent: none.
    */
@@ -770,6 +775,7 @@ export class AgentSession {
   readonly #source: AgentSource;
   readonly #resolveAgent: AgentSessionOptions['resolveAgent'];
   readonly #contextLimit: AgentSessionOptions['contextLimit'];
+  readonly #folderGone: (path: string) => boolean;
   readonly #inheritedEnv: Readonly<Record<string, string | undefined>>;
   readonly #now: () => string;
   /** The running agent process; see `AgentSnapshot.agentProcess`. */
@@ -1072,6 +1078,7 @@ export class AgentSession {
     this.#source = options.source ?? 'host';
     this.#resolveAgent = options.resolveAgent;
     this.#contextLimit = options.contextLimit;
+    this.#folderGone = options.folderGone ?? (() => false);
     this.#inheritedEnv = options.inheritedEnv ?? {};
     this.#now = options.now ?? (() => new Date().toISOString());
     this.#open = options.open ?? ((openOptions) => openAgent(openOptions));
@@ -1637,6 +1644,7 @@ export class AgentSession {
   /** Start the agent if it is not running and have it load `session`. Nothing while a turn runs. */
   async #attach(session: BoundSession): Promise<void> {
     if (session.agentChild) throw new Error(`session ${session.id} belongs to its parent's agent`);
+    this.#checkFolder(session);
     const resolve = session.agent ? this.#resolveAgent : undefined;
     const handle = await this.#connect(resolve ? await this.#commandFor(session, resolve) : this.#command);
     if (this.#turn || this.#session?.id !== session.id) return;
@@ -2318,6 +2326,7 @@ export class AgentSession {
       // A chosen agent is resolved the way a recorded one is (copy and all); a copy that is gone is a
       // sentence, never a quiet start on the other agent.
       const chosen = pending.agent && this.#resolveAgent ? pending.agent : null;
+      if (this.#folderGone(pending.cwd)) throw new MissingFolderError(pending.cwd, 'new');
       const command = chosen
         ? await this.#commandFor({ id: '', cwd: pending.cwd, agent: chosen }, this.#resolveAgent!)
         : this.#command;
@@ -2443,6 +2452,15 @@ export class AgentSession {
     }
   }
 
+  /**
+   * Said before a process is started for it: the agent would refuse the session in words of its own, if it
+   * says anything at all. One that has the session loaded goes on; what it needs is its business.
+   */
+  #checkFolder(session: BoundSession): void {
+    if (this.#processAlive && this.#agentSession === session.id) return;
+    if (this.#folderGone(session.cwd)) throw new MissingFolderError(session.cwd);
+  }
+
   /** The agent a session needs: its own copy when the window can tell, else the window's. */
   async #commandFor(
     session: BoundSession,
@@ -2470,6 +2488,7 @@ export class AgentSession {
       if (this.#attaching !== null) await this.#attaching.catch(() => undefined);
       // No resolver means one command for the whole window, and no extra await: the turn's timing is
       // measured in microtask ticks by the tests that pin it.
+      this.#checkFolder(session);
       const resolve = session.agent ? this.#resolveAgent : undefined;
       const handle = await this.#connect(resolve ? await this.#commandFor(session, resolve) : this.#command);
       // Stop pressed during the handshake: no prompt was sent, so there is nothing to cancel and
@@ -3312,6 +3331,7 @@ export class AgentSession {
     const attaching = (async () => {
       if (held) return held.client;
       if (this.#attachment.status === 'gone') this.#attachment = { status: 'none' };
+      this.#checkFolder(parent);
       const resolve = parent.agent ? this.#resolveAgent : undefined;
       const handle = await this.#connect(resolve ? await this.#commandFor(parent, resolve) : this.#command);
       await this.#bindAgent(handle, parent);

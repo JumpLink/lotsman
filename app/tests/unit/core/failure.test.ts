@@ -4,6 +4,10 @@
  * Both runtimes, no display. The whole point of the module is that these two questions are answered
  * before any widget exists, so this file is where they are answered twice over.
  */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { RpcError, UnsupportedCapabilityError } from '@lotsman/acp';
 import { describe, expect, it } from '@gjsify/unit';
 
@@ -16,6 +20,9 @@ import {
   windowCanSignIn,
   CLAUDE_COMMAND,
   AuthRequiredError,
+  folderGone,
+  MissingFolderError,
+  missingFolderText,
   failureAction,
   failureKind,
   failureNotice,
@@ -431,6 +438,35 @@ export default async function failure(): Promise<void> {
       const slow = runSignIn({ id: 'x', title: 'X', program: 'sleep', args: ['30'] });
       slow.cancel();
       expect((await slow.done).kind).toBe('cancelled');
+    });
+  });
+
+  await describe('failure — a folder that is gone', async () => {
+    const HOST = { flatpakInfoExists: false };
+    const FLATPAK = { flatpakInfoExists: true };
+
+    await it('is claimed only when it is plainly not there', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'folder-'));
+      try {
+        writeFileSync(join(dir, 'file'), '');
+        expect(folderGone(dir, HOST)).toBe(false);
+        expect(folderGone(join(dir, 'gone'), HOST)).toBe(true);
+        expect(folderGone(join(dir, 'file'), HOST)).toBe(true);
+        expect(folderGone(join(dir, 'file', 'below'), HOST)).toBe(true);
+        // In a sandbox only the home folder is the host's.
+        expect(folderGone(join(dir, 'gone'), FLATPAK, '/home/synthetic')).toBe(false);
+        expect(folderGone(join(dir, 'gone'), FLATPAK, dir)).toBe(true);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    await it('is a kind of its own, with the folder and a way on in its words', async () => {
+      const error = new MissingFolderError('/synthetic/tree');
+      expect(failureKind(error, { promptSent: false })).toBe('folder');
+      expect(missingFolderText('/home/a/tree', 'session', '/home/a')).toContain('~/tree');
+      expect(error.message).toContain('/synthetic/tree');
+      expect(new MissingFolderError('/synthetic/tree', 'new').message).toContain('another folder');
     });
   });
 }

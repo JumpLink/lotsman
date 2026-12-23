@@ -471,7 +471,9 @@ export function noticeLine(title: string, event: NoticeEvent): string {
     case 'waiting':
       return `Session ${title}: waiting for the person.`;
     case 'failed':
-      return `Session ${title}: failed: ${event.kind}.`;
+      return event.kind === 'folder'
+        ? `Session ${title}: failed: its folder is no longer there, so its agent was not started. Start a new session in a folder that exists, or put the folder back and send it a message.`
+        : `Session ${title}: failed: ${event.kind}.`;
   }
 }
 
@@ -516,6 +518,7 @@ const FAILURE_KINDS: Readonly<Record<FailureKind, true>> = {
   arch: true,
   key: true,
   memory: true,
+  folder: true,
   start: true,
 };
 

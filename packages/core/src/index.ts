@@ -265,6 +265,7 @@ export {
 } from './agents/sign-in.ts';
 export {
   gatherAgentFacts,
+  folderGone,
   gatherNodeMajor,
   gatherAgentFactsAsync,
   gatherCwdFacts,
@@ -719,6 +720,8 @@ export {
 export {
   AUTH_COMMAND,
   AuthRequiredError,
+  MissingFolderError,
+  missingFolderText,
   failureAction,
   failureKind,
   outOfMemoryOf,

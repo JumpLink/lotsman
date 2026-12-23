@@ -52,6 +52,7 @@ import {
   type LotsmanPaths,
   type NodeKind,
   transcriptHistory,
+  folderGone,
 } from '@lotsman/core';
 import {
   LOCAL_PRINCIPAL,
@@ -244,6 +245,7 @@ export function hostSessionOptions(
         writer.flush();
         store.update(id, (record) => withMcp(record, names));
       },
+      folderGone,
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
       resolveAgent: async (id, source) => {
         try {
