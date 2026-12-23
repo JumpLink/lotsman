@@ -43,6 +43,7 @@ import {
   quotaBlocks,
   quotaBlockText,
   type QuotaProviderView,
+  PARENT_ON_READER,
   parsePersonAsk,
   type PersonAskOutcome,
   type PersonAsk,
@@ -1494,7 +1495,7 @@ export class SessionDesk {
 
   /**
    * `send`, `ask`, `read` and `list` with `device` (ADR 0035 §3). The device decides reach and rights;
-   * here only the caller's own limits apply, and an interrupt never crosses. Its text counts as private:
+   * here the caller's own limits apply first, and an interrupt never crosses. Its text counts as private:
    * this side cannot know that device's data tier.
    */
   async #onDevice(
@@ -1509,7 +1510,8 @@ export class SessionDesk {
       const extra = onlyKeys(rest, []);
       if (extra) return refused(extra);
       if (!this.#host.listOn) return refused(`Refused: ${device.name} cannot be listed from here.`);
-      const sessions = await this.#host.listOn(device.id);
+      const all = await this.#host.listOn(device.id);
+      const sessions = caller.main || this.#open ? all : startedFrom(caller.id, all);
       const rows = sessions.map((row) => `${row.id}  ${row.activity ?? 'idle'}  ${row.agent}  ${row.label}`);
       return {
         ok: true,
@@ -1523,6 +1525,8 @@ export class SessionDesk {
     if (kind === 'session_read') {
       const id = this.#idOf(rest, ['id']);
       if (!this.#host.readOn) return refused(`Refused: ${device.name} cannot be read from here.`);
+      const barred = caller.main ? null : await this.#remoteRefusal(caller, device, id);
+      if (barred) return barred;
       const entries = await this.#host.readOn(device.id, id);
       const model = caller.main
         ? this.#host.mainModel()
@@ -1550,6 +1554,8 @@ export class SessionDesk {
     if (caller.id === null)
       return refused('Refused: this session has no id yet; send its first message first.');
     if (!this.#host.talkOn) return refused(`Refused: ${device.name} cannot be reached from here.`);
+    const barred = await this.#remoteRefusal(caller, device, id);
+    if (barred) return barred;
     const to = `${device.id}/${id}`;
     const limit = this.#calls.check(caller.key, to);
     if (limit) return refused(limit);
@@ -1584,6 +1590,19 @@ export class SessionDesk {
           : `Session ${id} on ${device.name}:\n${answer.text}`,
       data: { status: 'answered', id, device: device.id, answer: answer.text, truncated: answer.truncated },
     };
+  }
+
+  /**
+   * Why `caller` does not reach `id` on `device`, or `null`. With agent calls off a session reaches only what
+   * it started, on another device as here: the device answers for its own rights, not for this switch.
+   */
+  async #remoteRefusal(caller: Caller, device: DeskDevice, id: string): Promise<ControlResponse | null> {
+    if (this.#open) return null;
+    const listed = (await this.#host.listOn?.(device.id)) ?? [];
+    if (startedFrom(caller.id, listed).some((session) => session.id === id)) return null;
+    return refused(
+      `Refused: session ${id} on ${device.name} is not one you or your children started. You reach only your own subtree.`,
+    );
   }
 
   #notStarted(key: string, line: string): void {
@@ -2111,4 +2130,18 @@ export class SessionDesk {
       data: { id, status: cancelled ? 'cancelled' : 'idle' },
     };
   }
+}
+
+/** The sessions of another device that the session `caller` started there, with everything beneath them. */
+function startedFrom(caller: string | null, sessions: readonly WireSession[]): WireSession[] {
+  if (caller === null) return [];
+  const byId = new Map(sessions.map((session) => [session.id, session]));
+  return sessions.filter((session) => {
+    let at: WireSession | undefined = session;
+    for (let step = 0; at !== undefined && step < MAX_WALK; step++) {
+      if (at.parentDevice !== undefined) return at.parentDevice === PARENT_ON_READER && at.parent === caller;
+      at = at.parent === undefined ? undefined : byId.get(at.parent);
+    }
+    return false;
+  });
 }

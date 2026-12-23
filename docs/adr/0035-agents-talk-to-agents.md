@@ -160,3 +160,10 @@ What does not change:
 - A device's rights still gate a remote agent (§3).
 - Outside its own subtree an agent may only cancel a turn its own message started. Ending and
   starting over stay with the subtree (ADR 0023).
+
+## Amendment (2026-12-23): the switch counts on other devices too
+
+With `agentCalls.open: false` a session reached every session of a paired device, because only that device
+checked. Now this side checks too: a session lists, reads and messages there only what it started and what is
+beneath it (`parentDevice` on the wire). The main session reads all of them, as it does here. With the switch
+on, nothing changes.
