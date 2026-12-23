@@ -40,7 +40,27 @@ AIR client that keeps no session index, and deletes for every other. Whether an 
 the question is shown, and the question says that the agent keeps its copy where it cannot. If the call fails,
 the person is told; the session is deleted from Lotsman all the same.
 
-**Who may.** A person; a paired device with the right to start sessions here. No agent, neither here nor on
+**A session that moved** (ADR 0040) left a copy on the device it came from. Archive and delete take that copy
+along, or a deleted session would come back into the list as it. Only a copy whose own record says that it went
+to that very device: ids are each device's own to choose, so the same id proves nothing.
+
+**In the window.** The list leaves archived sessions out. A row above it leads to them, with their number, and
+only while there are any; the main menu has the same entry always. Swiping a row towards the start archives it, as
+in messengers, with an undo; rename, which was there, stays in the menu. The row goes at once and comes back if its
+device says no. An archived session opens as it was, under a banner that brings it back. *Tidy Up…* lists what
+nobody touched for two weeks (or one, or a month, or three), all ticked, and archives it in one go: suggesting is
+the app's part, deciding the person's, so nothing is archived by itself.
+
+**Search** goes over the list and the archive alike, by title, folder and agent, and through what was written in
+this device's sessions. Transcripts are read between frames and nothing is kept of them: an index would be a second
+copy of every conversation, to be cleaned on every delete. What tools printed is not searched. Another device's
+sessions are found by title only, because their messages are not here.
+
+**A window learns of a change** it did not make from `shelf.changes`, a number the holding process counts up with
+every archive, delete and message that brings one back. The window asks for it on its two-second look, and compares
+the records only when it is another one.
+
+**Who may. A person; a paired device with the right to start sessions here. No agent, neither here nor on
 another device: the session tools have no way to delete or archive, and `lotsman_sessions_list` leaves archived
 sessions out unless it is asked for them.
 
@@ -72,6 +92,7 @@ or from `listen` reaches it too.
 ## Consequences
 
 - An older Lotsman shows archived sessions in the list, and drops the mark on none of its writes.
+- Archives and searches with more than 60 rows build the next ones on request.
 - An older device does not know the mark: its list stays complete, and it is not offered archive or delete.
 - Cleaning the copies of the old store reads a file as large as the store was, so several sessions are deleted
   in one go.

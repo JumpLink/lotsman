@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 22:09+0100\n"
+"POT-Creation-Date: 2026-12-23 23:11+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1278,6 +1278,10 @@ msgstr "Gespräch nach Stille beendet."
 msgid "Waiting… {text}"
 msgstr "Warte… {text}"
 
+#: packages/core/src/host/agent-copies.ts:40
+msgid "it is not installed here"
+msgstr "er ist hier nicht installiert"
+
 #: packages/core/src/hosted-speech.ts:89
 msgid "Type the address of the Pocket server."
 msgstr "Gib die Adresse des Pocket-Servers ein."
@@ -1599,28 +1603,28 @@ msgstr "Die Antwort wurde angenommen; die Sitzung läuft weiter"
 msgid "{device} does not show its sessions to you"
 msgstr "{device} zeigt dir seine Sitzungen nicht"
 
-#: packages/core/src/questions/device-node.ts:757
+#: packages/core/src/questions/device-node.ts:760
 msgid "{device} is not connected; the question stays open"
 msgstr "{device} ist nicht verbunden; die Frage bleibt offen"
 
-#: packages/core/src/questions/device-node.ts:778
+#: packages/core/src/questions/device-node.ts:781
 msgid "{id} was answered on {device}"
 msgstr "{id} wurde auf {device} beantwortet"
 
-#: packages/core/src/questions/device-node.ts:962
+#: packages/core/src/questions/device-node.ts:965
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr "beantwortet auf {device}"
 
-#: packages/core/src/questions/device-node.ts:964
+#: packages/core/src/questions/device-node.ts:967
 msgid "expired on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgelaufen"
 
-#: packages/core/src/questions/device-node.ts:965
+#: packages/core/src/questions/device-node.ts:968
 msgid "cancelled on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgebrochen"
 
-#: packages/core/src/questions/device-node.ts:985
+#: packages/core/src/questions/device-node.ts:988
 msgid "the device that asked it is revoked"
 msgstr "das Gerät, das sie gestellt hat, wurde widerrufen"
 

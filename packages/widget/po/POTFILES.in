@@ -75,6 +75,7 @@ packages/core/src/free-models.ts
 packages/core/src/hands-free.ts
 packages/core/src/hands-free-view.ts
 packages/core/src/hold-gesture.ts
+packages/core/src/host/agent-copies.ts
 packages/core/src/host/chat-backend.ts
 packages/core/src/host/child-chat.ts
 packages/core/src/host/device-desk.ts
@@ -87,6 +88,7 @@ packages/core/src/host/left-turns.ts
 packages/core/src/host/local-link.ts
 packages/core/src/host/remote-backend.ts
 packages/core/src/host/session-service.ts
+packages/core/src/host/session-shelf.ts
 packages/core/src/host-tools.ts
 packages/core/src/host/tunnel.ts
 packages/core/src/host/unwatched-cards.ts
