@@ -54,6 +54,27 @@ export default async () => {
       });
     });
 
+    await it('a session at rest that waits for background work is found again, until that work ends', async () => {
+      withDir((dir) => {
+        const waiting = (tasksRunning: boolean): TurnSource[] => [
+          {
+            controller: {
+              turnSessionId: null,
+              tasksRunning,
+              permissionMode: 'auto',
+              snapshot: { sessionId: 'a', attachment: { status: 'attached' } },
+            },
+          },
+        ];
+        const journal = new TurnJournal(dir);
+        journal.sync(running('a'), 1000);
+        journal.sync(waiting(true), 2000);
+        expect(takeTurns(dir, 3000)).toStrictEqual([{ id: 'a', at: 1000, ranAuto: true, tasksOnly: true }]);
+        journal.sync(waiting(false), 4000);
+        expect(existsSync(journalFile(dir))).toBe(false);
+      });
+    });
+
     await it('a session stopped for memory is off the record at once', async () => {
       withDir((dir) => {
         const journal = new TurnJournal(dir);

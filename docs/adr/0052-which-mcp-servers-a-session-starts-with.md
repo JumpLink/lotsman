@@ -153,8 +153,9 @@ Lotsman's own server is the only one on by default, and each session can still b
 - An older Lotsman refuses a `settings.json` with `defaultOn` or `agentMcp`. Restart the window and `lotsman listen` together.
 - `lotsman start` and `lotsman resume` in a terminal hand out Lotsman's own server and, on resume, what the
   record names, minus servers that need the keyring or a sign-in. `lotsman listen` alone has the same gap.
-- A session a paired device starts on this computer still gets no servers from Lotsman while it runs there.
-  Its record names the defaults, so it has them once it is opened in the window.
+- A chat a paired device opens or starts on this computer has this computer's servers, by the same switches.
+  *Amended 2026-12-23:* it had none, and since whoever opens a chat first starts its agent, one opened from the
+  phone had none in the window either, not even Lotsman's own. Run by `lotsman listen` it has the gap above.
 - Tasks and `lotsman start` follow the switches too: a server that is off by default does not start from an
   agent's file, unless the task names it itself. The helper sessions of Lotsman (a session's name, an agent's
   options) start with no server at all.

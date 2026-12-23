@@ -35,12 +35,15 @@ export default async () => {
     await it('has the person’s own servers, without one that needs the keyring', async () => {
       const mcpServers = [
         { name: 'notes', command: 'notes-mcp', args: [] },
+        { name: 'open', url: 'https://open.example.org' },
         { name: 'signed-in', url: 'https://mcp.example.org', auth: 'oauth' },
+        { name: 'with-key', url: 'https://key.example.org', secretHeaders: ['Authorization'] },
+        { name: 'unused', command: 'unused-mcp', args: [], enabled: false },
       ];
       await withSettings({ mcpServers }, async (file) => {
-        const names = (await serversWithoutWindow(file)).map(({ name }) => name);
-        expect(names.includes('notes')).toBe(true);
-        expect(names.includes('signed-in')).toBe(false);
+        const names = serversWithoutWindow(file).map(({ name }) => name);
+        const mine = mcpServers.map(({ name }) => name).filter((name) => names.includes(name));
+        expect(mine).toStrictEqual(['notes', 'open']);
       });
     });
 

@@ -499,6 +499,7 @@ export {
   deviceCard,
   parseHostInfo,
   serveHostLink,
+  vouchedIn,
   type HostInfo,
   type HostServerOptions,
   type StartRequest,

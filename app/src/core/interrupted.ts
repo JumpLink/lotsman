@@ -242,7 +242,7 @@ export interface TakeOptions {
    * The turns `listen` left, now this window's: `listen` offered them, or does not run and they came out of
    * its journal. One that is not here has ended, is still running, or was continued by `listen`.
    */
-  readonly turns?: readonly Omit<InterruptedEntry, 'work'>[];
+  readonly turns?: readonly (Omit<InterruptedEntry, 'work'> & { readonly tasksOnly?: true })[];
 }
 
 /**
@@ -263,8 +263,18 @@ export function readInterruption(stateDir: string, options: TakeOptions = {}): I
   for (const [id, turn] of turns) {
     // From here on it is this window's, wherever it runs: a next copy must not take it for `listen`'s. Its mode
     // is what `listen` says: it may have changed since the window wrote its record.
-    const { inListen: _was, ranAuto: _then, ...known } = sessions.get(id) ?? { ...turn, work: [] };
-    const work = WORK.filter((kind) => kind === 'turn' || known.work.includes(kind));
+    const {
+      inListen: _was,
+      ranAuto: _then,
+      ...known
+    } = sessions.get(id) ?? {
+      id,
+      at: turn.at,
+      ...(turn.continued ? { continued: true as const } : {}),
+      work: [],
+    };
+    const cut: Work = turn.tasksOnly ? 'tasks' : 'turn';
+    const work = WORK.filter((kind) => kind === cut || (kind !== 'turn' && known.work.includes(kind)));
     sessions.set(id, {
       ...known,
       work,

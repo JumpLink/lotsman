@@ -288,6 +288,24 @@ interface Viewer {
   readonly events: ViewerEvents;
 }
 
+/** The live session of `service` that filed `request`, by the token in its agent's servers, or `null`. */
+export function vouchedIn(
+  service: SessionService,
+  vouch: NonNullable<HostServerOptions['vouch']>,
+  request: unknown,
+): { readonly id: string | null; readonly scope: string; readonly model: string | null } | null {
+  for (const hosted of service.all) {
+    const scope = hosted.mcpServers ? vouch(hosted.mcpServers, request) : null;
+    if (scope !== null)
+      return {
+        id: hosted.controller.snapshot.sessionId,
+        scope,
+        model: modelInUse(hosted.controller.configOptions),
+      };
+  }
+  return null;
+}
+
 /** Serve one link until it closes. */
 export function serveHostLink(link: FrameLink, options: HostServerOptions): void {
   const viewers = new Map<number, Viewer>();
@@ -457,16 +475,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     if (op === 'vouch') {
       if (principalOf().kind !== 'person') throw new Error('only a window of this machine asks that');
       if (!options.vouch) return null;
-      for (const hosted of options.service.all) {
-        const scope = hosted.mcpServers ? options.vouch(hosted.mcpServers, args['request']) : null;
-        if (scope !== null)
-          return {
-            id: hosted.controller.snapshot.sessionId,
-            scope,
-            model: modelInUse(hosted.controller.configOptions),
-          };
-      }
-      return null;
+      return vouchedIn(options.service, options.vouch, args['request']);
     }
     if (op === 'memory') {
       if (principalOf().kind !== 'person') throw new Error('only a window of this machine asks that');
