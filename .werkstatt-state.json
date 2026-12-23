@@ -32,6 +32,11 @@
       "recreate": "The last ten times memory ran low, with program names, numbers and session ids (ADR 0053). Lost, the page and lotsman_memory show none until the next time. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
     },
     {
+      "path": "disk-told.json",
+      "class": "derived",
+      "recreate": "Which file system's low space the person was told of, by mount point and stage (ADR 0057). Lost, they are told once more. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
+    },
+    {
       "path": "memory-searches.json",
       "class": "derived",
       "recreate": "Which times of low memory an agent looked at, with the main cause and the session id (ADR 0053). Lost, a cause may be looked at once more. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."

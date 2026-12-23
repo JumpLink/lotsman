@@ -71,6 +71,8 @@ import leftOvers from './unit/core/leftovers.test.ts';
 import memoryAgent from './unit/core/memory-agent.test.ts';
 import supervised from './unit/core/supervised.test.ts';
 import memoryWatch from './unit/core/memory-watch.test.ts';
+import diskSpace from './unit/core/disk-space.test.ts';
+import worktrees from './unit/core/worktrees.test.ts';
 import shellPath from './unit/core/shell-path.test.ts';
 import catalog from './unit/core/catalog.test.ts';
 import flatpakModule from './unit/core/flatpak-module.test.ts';
@@ -301,6 +303,8 @@ run({
   memoryAgent,
   supervised,
   memoryWatch,
+  diskSpace,
+  worktrees,
   shellPath,
   catalog,
   flatpakModule,
