@@ -121,6 +121,9 @@ export function stopAllConfirmation(count: number): ResetConfirmation {
   };
 }
 
+/** Its own work was cut off, as opposed to one that only has something to read. */
+const wasCut = ({ work }: InterruptedEntry): boolean => work.includes('turn') || work.includes('tasks');
+
 export class ContinueSessions {
   readonly #ports: ContinuePorts;
   readonly #queue: ContinuationQueue;
@@ -428,21 +431,16 @@ export class ContinueSessions {
       this.#ports.journal.drop(id);
       throw new MissingFolderError(folder);
     }
-    const cut = entry.work.includes('turn') || entry.work.includes('tasks');
-    const parts = [
-      cut ? this.#text(entry) : '',
-      entry.messages ?? '',
-      this.#ports.takeNotices(id) ?? '',
-    ].filter((part) => part !== '');
-    if (parts.length === 0) {
+    const text = this.#textFor(entry);
+    if (text === '') {
       this.#forget(id);
       return;
     }
     // Before anything is sent: a crash from here on does not continue it a second time.
     this.#ports.journal.continuing(id);
-    if (cut) this.#ports.note(id, _('Lotsman goes on with this session by itself.'));
+    if (wasCut(entry)) this.#ports.note(id, _('Lotsman goes on with this session by itself.'));
     try {
-      await this.#ports.begin(id, parts.join('\n\n'), this.#autoYes.has(id));
+      await this.#ports.begin(id, text, this.#autoYes.has(id));
       this.#started.add(id);
       if (this.#stopped.delete(id)) {
         this.#ports.cancel(id);
@@ -453,6 +451,17 @@ export class ContinueSessions {
     } finally {
       this.#ports.journal.settled(id);
     }
+  }
+
+  /** Everything `entry` goes on with, its notices taken; empty for nothing. */
+  #textFor(entry: InterruptedEntry): string {
+    return [
+      wasCut(entry) ? this.#text(entry) : '',
+      entry.messages ?? '',
+      this.#ports.takeNotices(entry.id) ?? '',
+    ]
+      .filter((part) => part !== '')
+      .join('\n\n');
   }
 
   #text(entry: InterruptedEntry): string {

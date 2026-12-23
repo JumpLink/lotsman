@@ -1702,8 +1702,18 @@ export class LotsmanChat extends Adw.Bin {
 
   /** Ask for a folder through `Gtk.FileDialog` (a portal inside a Flatpak) and move the waiting chat there. */
   #chooseFolder(): void {
-    const chat = this.#newChat;
-    if (!chat || this.#waitingCwd === null) return;
+    if (!this.#newChat || this.#waitingCwd === null) return;
+    this.#askFolder((path) => {
+      if (this.#waitingCwd === null) return;
+      this.#waitingCwd = path;
+      this.#cwdChosen = true;
+      this.#agent.chooseNewChatFolder(path);
+      this.#renderCard();
+    });
+  }
+
+  /** `chosen` is not called when the person closes the dialog. */
+  #askFolder(chosen: (path: string) => void): void {
     const dialog = new Gtk.FileDialog({ title: _('Choose the working folder') });
     const root = this.get_root();
     dialog.select_folder(root instanceof Gtk.Window ? root : null, null, (_source, result) => {
@@ -1711,14 +1721,9 @@ export class LotsmanChat extends Adw.Bin {
       try {
         path = dialog.select_folder_finish(result)?.get_path() ?? null;
       } catch {
-        // Dismissed: the folder stays as it was.
         return;
       }
-      if (!path || this.#waitingCwd === null) return;
-      this.#waitingCwd = path;
-      this.#cwdChosen = true;
-      this.#agent.chooseNewChatFolder(path);
-      this.#renderCard();
+      if (path) chosen(path);
     });
   }
 
@@ -1853,6 +1858,11 @@ export class LotsmanChat extends Adw.Bin {
       this.#attachAgain(one.pictures);
       return;
     }
+    this.#promptEarlier(earlier);
+  }
+
+  /** A turn of earlier messages only. */
+  #promptEarlier(earlier: EarlierMessages): void {
     this.#transcript.followEnd();
     this.#readAloud?.stop();
     this.#lastSent = null;
