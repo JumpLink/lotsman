@@ -1,6 +1,6 @@
 /**
  * The strip about interrupted sessions (ADR 0045): that they go on, with a way to stop them all; after a
- * quit, the offer to go on; and the one question about Auto. It draws `ContinueView` and reports taps.
+ * quit, the offer to go on; the one question about Auto; and a question that was lost with its session. It draws `ContinueView` and reports taps.
  *
  * **Never a `Gio.Action`.** A window's actions are on the session bus, where an agent could activate them;
  * the Auto question grants something, so only its own buttons answer it. No button there is suggested
@@ -20,6 +20,8 @@ export interface ContinueStripActions {
   readonly onStop: () => void;
   readonly onDismiss: () => void;
   readonly onAuto: (yes: boolean) => void;
+  readonly onOpenLost: (id: string) => void;
+  readonly onDismissLost: (id: string) => void;
 }
 
 /** One card: text over its buttons, so it holds at the phone's 360 px. */
@@ -78,8 +80,15 @@ export class ContinueStrip {
   readonly #offer: Card;
   readonly #progress: Card;
   readonly #auto: Card;
+  readonly #lost: Card;
+  /** Whose question the card shows. */
+  #lostId = '';
 
-  constructor(actions: ContinueStripActions) {
+  readonly #overChat: boolean;
+
+  /** `overChat`: it stands over a conversation, where there is room for one thing to decide, not two. */
+  constructor(actions: ContinueStripActions, overChat = false) {
+    this.#overChat = overChat;
     this.#offer = new Card(
       [button(_('Not Now'), actions.onDecline), button(_('Continue All'), actions.onContinue)],
       true,
@@ -92,16 +101,41 @@ export class ContinueStrip {
       ],
       true,
     );
-    for (const card of [this.#auto, this.#offer, this.#progress]) this.widget.append(card.widget);
+    this.#lost = new Card([
+      button(_('Dismiss'), () => actions.onDismissLost(this.#lostId)),
+      button(_('Open'), () => actions.onOpenLost(this.#lostId)),
+    ]);
+    for (const card of [this.#auto, this.#offer, this.#lost, this.#progress]) this.widget.append(card.widget);
   }
 
   show(view: ContinueView): void {
     this.#offer.show(view.offered > 0 ? offerText(view.offered) : null);
     this.#progress.show(view.progress ? progressText(view.progress) : null);
     this.#auto.show(view.auto ? autoText(view.auto) : null);
-    this.widget.visible = view.offered > 0 || view.progress !== null || view.auto !== null;
+    const busy = this.#overChat && (view.auto !== null || view.offered > 0);
+    const [lost] = busy ? [] : view.lost;
+    this.#lostId = lost?.id ?? '';
+    this.#lost.show(lost ? lostText(lost, view.lost.length - 1) : null);
+    this.widget.visible =
+      view.offered > 0 || view.progress !== null || view.auto !== null || lost !== undefined;
   }
 }
+
+/** One at a time: with ten of them the list below would be pushed off a phone's screen. */
+const lostText = ({ title, asked, why }: ContinueView['lost'][number], more: number) => ({
+  title: fmt(_('A question from “{title}” was not answered'), { title }),
+  body: [
+    fmt(_('It had asked: {question}'), { question: asked }),
+    why,
+    ...(more > 0
+      ? [
+          fmt(_n('{count} more question after this one', '{count} more questions after this one', more), {
+            count: more,
+          }),
+        ]
+      : []),
+  ].join('\n'),
+});
 
 const offerText = (count: number) => ({
   title: fmt(_n('{count} session was interrupted', '{count} sessions were interrupted', count), { count }),

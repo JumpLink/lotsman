@@ -281,6 +281,80 @@ export default async () => {
     });
   });
 
+  await describe('interrupted: a question the person had not answered', async () => {
+    const asks = (id: string, over: Partial<LiveWork> = {}) => live(id, { asked: 'EnterWorktree', ...over });
+    const LOST = { id: 'gone', asked: 'EnterWorktree', why: 'Its folder is gone.', at: 500 };
+
+    await it('is on record with its session, and only while it is open', async () => {
+      withDir((dir) => {
+        const journal = new InterruptedJournal(dir, 'v1');
+        journal.sync([asks('a'), live('b')], undefined, null, 1000);
+        expect(readInterruption(dir, { now: 1001 }).go.map(({ asked }) => asked)).toStrictEqual([
+          'EnterWorktree',
+          undefined,
+        ]);
+        journal.sync([live('a'), live('b')], undefined, null, 2000);
+        expect(readInterruption(dir, { now: 2001 }).go.some(({ asked }) => asked !== undefined)).toBe(false);
+      });
+    });
+
+    await it('stays when the agent dies before the window', async () => {
+      withDir((dir) => {
+        const journal = new InterruptedJournal(dir, 'v1');
+        journal.sync([asks('a')], undefined, null, 1000);
+        journal.sync([idle('a', { gone: true })], undefined, null, 1500);
+        expect(readInterruption(dir, { now: 1501 }).go[0]?.asked).toBe('EnterWorktree');
+      });
+    });
+
+    await it('is still known when the continuation is cut off as well', async () => {
+      withDir((dir) => {
+        const first = new InterruptedJournal(dir, 'v1');
+        first.sync([asks('a')], undefined, null, 1000);
+        const second = new InterruptedJournal(dir, 'v2');
+        second.carry(readInterruption(dir, { now: 1100 }).go, 1100);
+        second.continuing('a', 1200);
+        expect(readInterruption(dir, { now: 1300 }).skipped).toStrictEqual([
+          { id: 'a', why: 'twice', asked: 'EnterWorktree' },
+        ]);
+      });
+    });
+
+    await it('comes with a turn that listen left', async () => {
+      withDir((dir) => {
+        const left = readInterruption(dir, { now: 1100, turns: [{ id: 'a', at: 1000, asked: 'Bash' }] });
+        expect(left.go[0]?.asked).toBe('Bash');
+      });
+    });
+
+    await it('one that was lost stays over restarts until it is dealt with', async () => {
+      withDir((dir) => {
+        const first = new InterruptedJournal(dir, 'v1');
+        first.keepLost([LOST], 1000);
+        first.sync([live('a')], undefined, null, 1100);
+        first.end('quit', 1200);
+        const left = readInterruption(dir, { now: 1300 });
+        expect(left.lost).toStrictEqual([LOST]);
+        const second = new InterruptedJournal(dir, 'v2');
+        second.keepLost(left.lost, 1400);
+        expect(readInterruption(dir, { now: 1500 }).lost).toStrictEqual([LOST]);
+        second.keepLost([], 1600);
+        expect(existsSync(interruptedFile(dir))).toBe(false);
+      });
+    });
+
+    await it('is an observation in the file, never a grant', async () => {
+      withDir((dir) => {
+        const journal = new InterruptedJournal(dir, 'v1');
+        journal.keepLost([LOST], 1000);
+        journal.sync([asks('a')], undefined, null, 1100);
+        const file = JSON.parse(readFileSync(interruptedFile(dir), 'utf8'));
+        for (const entry of [...file.sessions, ...file.lost]) assertScopeIsNotAuthority(entry);
+        expect(statSync(interruptedFile(dir)).mode & 0o777).toBe(0o600);
+      });
+    });
+  });
+
   await describe('interrupted: one side only continues', async () => {
     const hosted = (dir: string) =>
       new InterruptedJournal(dir, 'v1', true).sync([live('a'), live('b')], undefined, null, 1000);

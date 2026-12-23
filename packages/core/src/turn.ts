@@ -206,6 +206,8 @@ export interface AgentStatus {
   readonly attached: boolean;
   /** The sentence on screen, or `''` when there is nothing to say (an attached, idle agent). */
   readonly note: string;
+  /** `note` is said nowhere else, so it stands under the entry although a prompt can be sent. */
+  readonly sayNote?: true;
 }
 
 /**
@@ -258,8 +260,11 @@ export function agentStatus(attachment: AgentAttachment): AgentStatus {
           attachment.kind === 'quota' ||
           attachment.kind === 'rate-limit' ||
           attachment.kind === 'denied' ||
-          attachment.kind === 'key',
+          attachment.kind === 'key' ||
+          // The next message looks again: the folder may be back.
+          attachment.kind === 'folder',
         note: attachment.message,
+        ...(attachment.kind === 'folder' ? { sayNote: true as const } : {}),
       };
   }
 }

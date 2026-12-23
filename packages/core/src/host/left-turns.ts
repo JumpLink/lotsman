@@ -12,6 +12,8 @@ export interface LeftTurn {
   readonly ranAuto?: true;
   /** It was a continuation already. */
   readonly continued?: true;
+  /** What it had asked the person, unanswered (`questionLine`). For their eyes and the agent's, never an answer. */
+  readonly asked?: string;
 }
 
 /** The host's side of the handover. A turn is with the host or with one window, never with both. */
@@ -29,7 +31,7 @@ export function parseLeftTurns(value: unknown): LeftTurn[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item): LeftTurn[] => {
     if (typeof item !== 'object' || item === null) return [];
-    const { id, at, ranAuto, continued } = item as Record<string, unknown>;
+    const { id, at, ranAuto, continued, asked } = item as Record<string, unknown>;
     if (typeof id !== 'string' || id === '' || typeof at !== 'number') return [];
     return [
       {
@@ -37,6 +39,7 @@ export function parseLeftTurns(value: unknown): LeftTurn[] {
         at,
         ...(ranAuto === true ? { ranAuto: true as const } : {}),
         ...(continued === true ? { continued: true as const } : {}),
+        ...(typeof asked === 'string' && asked !== '' ? { asked } : {}),
       },
     ];
   });

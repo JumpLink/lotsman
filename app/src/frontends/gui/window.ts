@@ -142,6 +142,7 @@ import {
   type TakeOverResult,
   type TakeOverTarget,
   type TranscriptHistory,
+  folderGone,
 } from '@lotsman/core';
 import {
   modelInUse,
@@ -195,6 +196,8 @@ import {
   serveSelfControl,
   type SelfControlHost,
   type SelfControlSurface,
+  recordUnfinished,
+  type Unfinished,
 } from './self-control-host.ts';
 import {
   MAIN_SESSION_ROLE,
@@ -3134,6 +3137,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       // Both answers are `cancelled` over the wire, and only one of them says which ending this was.
       // Every live chat, not just the visible one: a hidden chat's question is just as open.
       const chats = [...this.#pool.all];
+      // While the questions are still open: the last look may be older than the newest of them.
+      if (this.#selfControl) recordUnfinished(this.#selfControl, this.#unfinished());
       for (const chat of chats) {
         chat.dismissPermission('window-closed');
         chat.closePermission();
@@ -3743,11 +3748,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       // The conversation an agent restarting Lotsman talks through: the one running chat, else the
       // visible one (ADR 0015).
       openSessionId: () => this.#pool.selfControlChat()?.openSessionId ?? null,
-      unfinished: () => ({
-        sessions: this.#pool.all.flatMap((chat) => workOf(chat) ?? []),
-        desk: this.#deskState(),
-        open: this.#pool.visible?.openSessionId ?? null,
-      }),
+      unfinished: () => this.#unfinished(),
       unsent: {
         read: () => this.#pool.selfControlChat()?.unsent ?? '',
         drop: () => this.#pool.selfControlChat()?.dropUnsent(),
@@ -3854,9 +3855,24 @@ export class MainWindow extends Adw.ApplicationWindow {
       cancel: (id) => this.#pool.find(id)?.stop(),
       note: (id, text) => this.#noteIn(id, text),
       takeNotices: (id) => this.#desk.takeNotices(id),
-      notContinued: (id) => this.#desk.notContinued(id),
+      missingFolder: (id) => {
+        const cwd = this.#records.find((record) => record.id === id)?.cwd;
+        // An agent that runs has the session, wherever its folder went.
+        return cwd !== undefined && this.#pool.find(id)?.agentRunning !== true && folderGone(cwd)
+          ? cwd
+          : null;
+      },
+      notContinued: (id, facts) => this.#desk.notContinued(id, facts),
       onChange: () => this.#onActivity(),
       log: (line) => console.log(`lotsman: interrupted sessions: ${line}`),
+    };
+  }
+
+  #unfinished(): Unfinished {
+    return {
+      sessions: this.#pool.all.flatMap((chat) => workOf(chat) ?? []),
+      desk: this.#deskState(),
+      open: this.#pool.visible?.openSessionId ?? null,
     };
   }
 
@@ -3894,13 +3910,21 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** The strip about interrupted sessions, one per pane: on a collapsed window only one pane shows. */
   #continueStrip(content: boolean): Gtk.Widget {
-    const strip = new ContinueStrip({
-      onContinue: () => this.#continue?.acceptOffer(),
-      onDecline: () => this.#continue?.declineOffer(),
-      onStop: () => this.#continue?.stopAll(),
-      onDismiss: () => this.#continue?.dismiss(),
-      onAuto: (yes) => this.#continue?.answerAuto(yes),
-    });
+    const strip = new ContinueStrip(
+      {
+        onContinue: () => this.#continue?.acceptOffer(),
+        onDecline: () => this.#continue?.declineOffer(),
+        onStop: () => this.#continue?.stopAll(),
+        onDismiss: () => this.#continue?.dismiss(),
+        onAuto: (yes) => this.#continue?.answerAuto(yes),
+        onOpenLost: (id) => {
+          this.#openListed(id);
+          this.#continue?.dismissLost(id);
+        },
+        onDismissLost: (id) => this.#continue?.dismissLost(id),
+      },
+      content,
+    );
     this.#continueStrips.push(strip);
     // Side by side with the list it would say everything twice.
     const bin = new Adw.Bin({ child: strip.widget, visible: !content });
@@ -4026,6 +4050,7 @@ function workOf(chat: LotsmanChat): LiveWork | null {
       .join('\n\n'),
     auto: chat.permissionMode === 'auto',
     gone: agentDied(chat.snapshot.attachment),
+    asked: chat.waitingQuestion,
   };
 }
 

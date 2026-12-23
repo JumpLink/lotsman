@@ -22,7 +22,7 @@ sessions, quitting is how one updates or shuts down, not a decision about each o
 
 ### What counts as unfinished
 
-The window keeps `interrupted.json` in the state directory (`0600`, ids and times), in step with its chats
+The window keeps `interrupted.json` in the state directory (`0600`: ids, times and the one line of an open question), in step with its chats
 on the control poll. A session is in it while
 
 - its turn runs,
@@ -71,13 +71,57 @@ check the state before repeating anything. A parent is told which of its sub-ses
 id, and not to start their work again. A child is told that its parent goes on too. Waiting messages and
 notices come in the same prompt. The end of a child still reaches a parent that was at rest.
 
+### A question nobody answered
+
+A session may be waiting for the person when Lotsman ends: a permission, a question of
+`lotsman_ask_person`, a confirmation. The agent that asked is gone, and its question with it. That is right
+and stays so: **the old question is never shown again as if it could be answered, never answered and never
+taken for a yes** (guardrail 2). What was missing is that anybody says so.
+
+- **It is on record.** `asked` holds the question in one line of at most 200 characters, beside the session,
+  in `interrupted.json` and in `hosted-turns.json`, for as long as the question is open. Like `ranAuto` it is
+  an observation. It is text of a session, in a `0600` file in the state directory, and in no log.
+- **A session that goes on is told.** The continuation names the question, says that it was not answered,
+  that this is not a yes, and that it may ask again.
+- **A session that does not go on leaves a card**, above the list and, on a narrow window, above the chat:
+  which session, what it had asked and why it stands still, with *Open* and *Dismiss*. That covers a start
+  that failed, one too old, one cut off twice, and one the person stopped or declined. The card stays, over
+  further restarts too, until the session is opened, the card is dismissed or the session works again. Only
+  one shows at a time, with the number of the others.
+- **Its parent is told** that a question was open and must not be taken for a yes. Not which question: no
+  text of a sub-session goes into a notice.
+
+### A folder that is gone
+
+A session's folder may be gone by the next start, most often a git worktree that was removed. The agent then
+refused the session in its own words after it had been started, and the parent read `failed: start`.
+
+Lotsman now looks before it starts an agent for a session, whether for a continuation, a message of the
+person or one of another agent. If the folder is not there, no agent starts, and the chat, the card and the
+parent all say which folder it is and what helps. It is a failure of its own kind (`folder`). *Send* stays
+usable, because the next message looks again. An attempt that never began does not count as one, so
+nothing is marked `continued`. `listen` on its own leaves such a turn for a window. Only a plain "not there"
+counts: a disk that does not answer is not a deleted folder, and in a Flatpak nothing is claimed outside the
+home folder.
+
+**The way on is the person's or the parent's**: put the folder back and send a message, or start over in
+another folder. Two shortcuts were left out on purpose:
+
+- *Create the folder again.* An empty folder is not the worktree. The agent would find none of its files and
+  might write them anew in a place that belongs to no branch.
+- *Load the session from another folder.* `session/load` takes a `cwd`, and the stand-in agent loads a session
+  with a different one. That shows only that the protocol allows it. It has **not been tried with a real
+  agent**. Claude Code files its sessions by folder, so it probably does not find one from elsewhere. If it is
+  measured one day, the chat could offer *Continue in Another Folder*, but only for agents where it works.
+
 ### One after the other
 
 The session that was on screen is first. Two agents start at a time; the next one starts when one of them
 has said something, or after 45 s. While the device is short of memory
 ([ADR 0050](0050-reacting-when-memory-runs-low.md), the rule `lotsman_session_start` has) the
 line waits and looks again. A session that cannot go on says why in its chat, has a mark in the list until
-it is opened, and its parent is told. The others are not held up. *Stop All* ends the line and stops what
+it is opened, and its parent is told. A session whose folder is gone is sorted out before the first one starts,
+so no parent is told that it goes on. The others are not held up. *Stop All* ends the line and stops what
 it started.
 
 ### Permissions

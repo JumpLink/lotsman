@@ -267,6 +267,18 @@ export default async () => {
       expect(text).toContain('Second');
     });
 
+    await it('a parent learns that the folder is gone and that a question was open, not which', async () => {
+      const next = desk(null);
+      next.notContinued('ses_child', { folder: '/synthetic/tree', asked: true });
+      const text = next.takeNotices('ses_parent') ?? '';
+      expect(text).toContain('ses_child');
+      expect(text).toContain('/synthetic/tree');
+      expect(text).toContain('was not answered');
+      expect(text).toContain('new session');
+      next.notContinued('ses_child', { asked: true });
+      expect((next.takeNotices('ses_parent') ?? '').includes('folder')).toBe(false);
+    });
+
     await it('undelivered notices come back beside newer ones', async () => {
       const next = desk(null);
       next.restoreNotices({ ses_parent: ['Synthetic notice.'] });

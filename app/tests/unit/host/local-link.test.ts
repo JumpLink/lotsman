@@ -229,6 +229,8 @@ export default async () => {
       const view = asChatBackend(remote);
       expect(await until(() => second.asked.length === 1)).toBe(true);
       expect(view.permissionWaiting).toBe(true);
+      expect(view.waitingQuestion).toBe(service.find('ses_fixture_link_2')?.controller.waitingQuestion);
+      expect((view.waitingQuestion ?? '').length > 0).toBe(true);
       // A third viewer that opens the live record by id joins it instead of starting a second agent.
       const third = viewer();
       const joiner = remoteBackends(again)({ command: OPENCODE_COMMAND, events: third.events });

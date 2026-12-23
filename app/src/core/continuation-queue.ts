@@ -67,6 +67,14 @@ export class ContinuationQueue {
     this.#total += fresh.length;
   }
 
+  /** Give up the place of `id`, which has not begun. */
+  release(id: string): void {
+    const at = this.#waiting.indexOf(id);
+    if (at === -1) return;
+    this.#waiting.splice(at, 1);
+    this.#total -= 1;
+  }
+
   add(ids: readonly string[]): void {
     this.reserve(ids);
     this.#pump();

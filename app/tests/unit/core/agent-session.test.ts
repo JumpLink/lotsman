@@ -25,6 +25,7 @@ import {
   CommandMemory,
   OPENCODE_COMMAND,
   PI_COMMAND,
+  agentStatus,
   composerView,
   failureNotice,
   failureToShow,
@@ -158,6 +159,8 @@ interface HarnessOptions extends FixtureAgentOptions {
   cwd?: string;
   /** The window's shared command memory, to cover a second chat on the same agent. */
   commandMemory?: CommandMemory;
+  /** The folders that are not there; default none, as `/fixture` never is. */
+  folderGone?: (path: string) => boolean;
   /** The window's command; default opencode. */
   command?: AgentCommand;
   /** The person's context limit per agent (ADR 0020). */
@@ -252,6 +255,7 @@ function harness(options: HarnessOptions = {}): Harness {
     ...(options.turnContext ? { turnContext: options.turnContext } : {}),
     ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
     ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
+    ...(options.folderGone ? { folderGone: options.folderGone } : {}),
     // The gate lotsman passes is the gate the client answers with, so the refusal assertions are about
     // the wire and not about a local array — that is what makes guardrail 2 a measurement.
     open: async (openOptions) => {
@@ -371,6 +375,71 @@ export default async () => {
       await h.session.prompt('hello');
       expect(h.session.agentRunning).toBe(true);
       expect(h.spawnCloserUsed()).toBe(false); // Registered, not yet used — nothing has closed it.
+    });
+  });
+
+  await describe('agent-session — a folder that is gone', async () => {
+    await it('starts no agent, says which folder, and a message sent again is delivered once it is back', async () => {
+      let gone = true;
+      const h = harness({ folderGone: (path) => gone && path === SESSION.cwd });
+      await h.session.prompt('hello');
+      expect(h.opened.length).toBe(0);
+      const failed = h.session.snapshot.attachment;
+      expect(failed.status === 'failed' ? failed.kind : failed.status).toBe('folder');
+      expect(failed.status === 'failed' && failed.message.includes(SESSION.cwd)).toBe(true);
+      expect(failureToShow(failed, null)).toBe(null);
+      const view = composerView({
+        state: h.session.snapshot.state,
+        agent: agentStatus(failed),
+        sessionId: SESSION.id,
+      });
+      expect(view.buttonEnabled).toBe(true);
+      expect(view.status).toContain(SESSION.cwd);
+      gone = false;
+      await h.session.prompt('hello again');
+      expect(h.opened.length).toBe(1);
+      expect(h.agent.prompts.length).toBe(1);
+      expect(h.session.snapshot.attachment.status).toBe('attached');
+    });
+
+    await it('is not asked about while the agent holds the session', async () => {
+      let gone = false;
+      const h = harness({ folderGone: () => gone });
+      await h.session.prompt('first');
+      gone = true;
+      await h.session.prompt('second');
+      expect(h.agent.prompts.length).toBe(2);
+    });
+
+    await it('a new chat says so as well, and goes on in the folder chosen next', async () => {
+      const h = harness({ bind: false, folderGone: (path) => path === '/gone' });
+      h.session.startConversation('/gone');
+      await h.session.prompt('hello');
+      expect(h.opened.length).toBe(0);
+      expect(h.created.length).toBe(0);
+      const failed = h.session.snapshot.attachment;
+      expect(failed.status === 'failed' ? failed.kind : failed.status).toBe('folder');
+      h.session.chooseNewChatFolder('/fixture');
+      await h.session.prompt('hello');
+      expect(h.created[0]?.cwd).toBe('/fixture');
+    });
+  });
+
+  await describe('agent-session — the question that waits', async () => {
+    await it('is named in one line while it is open', async () => {
+      let answer: (id: string | null) => void = () => {};
+      const h = harness({
+        permissionOptions: [{ optionId: 'once', kind: 'allow_once', name: 'Allow once' }],
+        onPermission: () => new Promise((resolve) => (answer = resolve)),
+      });
+      expect(h.session.waitingQuestion).toBe(null);
+      const turn = h.session.prompt('hello');
+      await h.waitUntil(() => h.session.permissionWaiting);
+      expect((h.session.waitingQuestion ?? '').length > 0).toBe(true);
+      expect(h.session.waitingQuestion!.includes('\n')).toBe(false);
+      answer(null);
+      await turn;
+      expect(h.session.waitingQuestion).toBe(null);
     });
   });
 

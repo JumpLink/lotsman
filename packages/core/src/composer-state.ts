@@ -250,7 +250,14 @@ export function composerView(input: ComposerInput): ComposerView {
   }
 
   // idle, attached, with a session to send to.
-  return { action: 'send', buttonEnabled: true, entryEditable: true, reason: '', status: '', turnNote: '' };
+  return {
+    action: 'send',
+    buttonEnabled: true,
+    entryEditable: true,
+    reason: '',
+    status: agent.sayNote ? agent.note : '',
+    turnNote: '',
+  };
 }
 
 /** Stop (or Send now, its queued form) is offered only where a turn is actually running. */

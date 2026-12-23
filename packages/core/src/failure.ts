@@ -34,6 +34,8 @@
  *   and the window would otherwise show an empty transcript with no explanation, which plan §6 calls
  *   out by name ("shown as a refusal, not as an empty transcript"). It gets a dialog too, because the
  *   caption under the entry is not enough for a window whose transcript is empty.
+ * - `folder` — the session's folder is not there, so no agent was started. The person can put it back and
+ *   send again, so Send stays usable and the sentence stands under the entry. **No dialog.**
  * - `start` — the agent never got going: a bad command, a handshake timeout, an unknown protocol
  *   version. The composer's caption already says it, it is not permanent, and a modal the person must
  *   dismiss before they can read the log is noise. **No dialog.**
@@ -67,6 +69,9 @@
  * error, and a banner alone was lost with the hidden chat that held it.
  */
 
+import { homedir } from 'node:os';
+
+import { displayCwd } from './cwd.ts';
 import { dayAndMonth } from './day.ts';
 import { _, _n, fmt } from './i18n.ts';
 import { isAuthRequired, RpcError, UnsupportedCapabilityError } from '@lotsman/acp';
@@ -89,6 +94,7 @@ export type FailureKind =
   | 'arch'
   | 'key'
   | 'memory'
+  | 'folder'
   | 'start';
 
 /** The oldest Node the Node-based adapters (`claude-agent-acp`, `pi-acp`) run on. */
@@ -176,6 +182,37 @@ export class AuthRequiredError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);
     this.name = 'AuthRequiredError';
+  }
+}
+
+/**
+ * What is wrong and what helps, in one place: the entry of the chat, a line in its transcript and the
+ * sidebar all say it. `what`: a stored session, or a chat that has no session yet.
+ */
+export function missingFolderText(
+  cwd: string,
+  what: 'session' | 'new' = 'session',
+  home: string | null = homedir(),
+): string {
+  const folder = displayCwd(cwd, home);
+  return what === 'new'
+    ? fmt(_('The folder {folder} is not there, so no agent was started. Choose another folder.'), { folder })
+    : fmt(
+        _(
+          'The folder {folder} is no longer there, so the agent was not started. Put it back and send a message, or start this session over in another folder.',
+        ),
+        { folder },
+      );
+}
+
+/** The session's folder is not there. Thrown before any process exists. */
+export class MissingFolderError extends Error {
+  readonly cwd: string;
+
+  constructor(cwd: string, what: 'session' | 'new' = 'session') {
+    super(missingFolderText(cwd, what));
+    this.name = 'MissingFolderError';
+    this.cwd = cwd;
   }
 }
 
@@ -314,6 +351,7 @@ export function failureKind(error: unknown, context: FailureContext): FailureKin
   // so no branch below it can have anything to say about it. Ordering it first keeps that true even
   // if a host's policy throws something that happens to look like an `RpcError` further down.
   if (error instanceof ModelDeniedError) return 'denied';
+  if (error instanceof MissingFolderError) return 'folder';
   if (outOfMemoryOf(error) !== null) return 'memory';
   if (isQuotaExhausted(error)) return 'quota';
   if (rateLimitOf(error) !== null) return 'rate-limit';
@@ -602,6 +640,7 @@ export function failureNotice(kind: FailureKind, agent?: { readonly id: string }
       };
     // The caption under the entry names it, and the next message starts the agent again.
     case 'memory':
+    case 'folder':
     case 'start':
       return null;
   }

@@ -68,16 +68,27 @@ export interface SelfControlHost {
   readonly lastOpen: () => string | null;
 }
 
+/** Every session's unfinished work, what the desk still owes, and the session on screen (ADR 0045). */
+export interface Unfinished {
+  readonly sessions: readonly LiveWork[];
+  readonly desk: DeskState;
+  readonly open: string | null;
+}
+
+/** Keep the record in step. A failed write is a line in the log: it must stop neither the inbox nor a close. */
+export function recordUnfinished(host: SelfControlHost, { sessions, desk, open }: Unfinished): void {
+  try {
+    host.journal.sync(sessions, desk, open);
+  } catch (error) {
+    console.log(`lotsman: unfinished work — ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
 /** What the window lets the host do. A picture, the open session, the shared confirmation and a close. */
 export interface SelfControlSurface {
   readonly widget: Gtk.Widget;
   openSessionId(): string | null;
-  /** Every session's unfinished work, what the desk still owes, and the session on screen (ADR 0045). */
-  unfinished(): {
-    readonly sessions: readonly LiveWork[];
-    readonly desk: DeskState;
-    readonly open: string | null;
-  };
+  unfinished(): Unfinished;
   /** What is queued or typed and not sent: read into the resume record, dropped once the relaunch started. */
   readonly unsent: { read(): string; drop(): void };
   confirm<T>(action: ConfirmationAction, run: () => T): Promise<ConfirmedRun<T>>;
@@ -224,6 +235,8 @@ function spawnDetached(argv: string[]): void {
 
 /** Save the resume record, start a new copy and quit this one: what `lotsman_restart` and "Restart now" do. */
 export function restartLotsman(host: SelfControlHost, surface: SelfControlSurface): string {
+  // The question about this very restart was answered a moment ago: it is not one that gets lost.
+  recordUnfinished(host, surface.unfinished());
   return performRestart({
     stateDir: host.stateDir,
     sessionId: surface.openSessionId(),
@@ -260,13 +273,8 @@ export function serveSelfControl(host: SelfControlHost, surface: SelfControlSurf
     restart: () => restartLotsman(host, surface),
   };
   return GLib.timeout_add(GLib.PRIORITY_DEFAULT, CONTROL_POLL_MS, () => {
-    // The same tick keeps the record of unfinished work in step; a failed write must not stop the inbox.
-    try {
-      const { sessions, desk, open } = surface.unfinished();
-      host.journal.sync(sessions, desk, open);
-    } catch (error) {
-      console.log(`lotsman: unfinished work — ${error instanceof Error ? error.message : String(error)}`);
-    }
+    // The same tick keeps the record of unfinished work in step.
+    recordUnfinished(host, surface.unfinished());
     for (const request of host.inbox.take()) {
       void handleControl(request, deps).catch((error: unknown) =>
         console.log(
