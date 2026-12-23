@@ -25,8 +25,13 @@ export function packageVersionOf(path: string): string | null {
 }
 
 /** `path`'s version without blocking; `null` when neither way tells. Inside a Flatpak it asks the host. */
-export function agentVersion(command: AgentCommand, path: string): Promise<string | null> {
-  const fromPackage = packageVersionOf(path);
+export function agentVersion(
+  command: AgentCommand,
+  path: string,
+  /** `false` asks the program itself in any case: does it start? */
+  trustPackage = true,
+): Promise<string | null> {
+  const fromPackage = trustPackage ? packageVersionOf(path) : null;
   if (fromPackage !== null) return Promise.resolve(fromPackage);
   const run = toHostCommand({ ...command, program: path, args: ['--version'] }, currentSandboxFacts());
   return new Promise((resolve) => {

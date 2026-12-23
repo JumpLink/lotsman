@@ -19,24 +19,31 @@ import {
   BUNDLED_AGENTS,
   DEFAULT_AGENT,
   LAUNCHERS,
-  adapterPackageFor,
   adaptersToInstall,
   NO_AGENT_REMEDY,
   describeChoice,
   detectAgents,
   distFor,
   effectiveCatalog,
-  gatherAdapterUpdates,
   gatherAgentFacts,
+  gatherPrograms,
   installAgent,
   isInstalled,
   launcherIds,
+  KNOWN_PROGRAMS,
+  ownerLine,
+  programName,
+  programUpdater,
+  recordLine,
   resolveAgent,
-  runAdapterUpdate,
-  type AdapterUpdate,
+  selectPrograms,
+  updateRecord,
   type AgentCommand,
   type AgentDetection,
   type LotsmanPaths,
+  type ProgramState,
+  type ProgramUpdater,
+  type UpdateRecord,
 } from '@lotsman/core';
 import {
   parseChoiceSpec,
@@ -47,7 +54,13 @@ import {
 } from '../../core/settings.ts';
 
 import { err, out, pickArgv } from './output.ts';
-import { adapterVersionsFile } from '../../core/paths.ts';
+import { adapterVersionsFile, listenPaths, optionsProbeDir } from '../../core/paths.ts';
+import {
+  readUpdateRecords,
+  saveUpdateRecord,
+  updateRecordsFile,
+  type UpdateRecords,
+} from '../../core/update-records.ts';
 
 const SOURCE_LABEL = { host: 'host', bundled: 'bundled', none: 'not found' } as const;
 
@@ -56,7 +69,6 @@ export function agentsReport(
   launchers: readonly AgentCommand[],
   detections: readonly AgentDetection[],
   chosen: AgentDetection | null,
-  updates: readonly AdapterUpdate[] = [],
 ): string[] {
   const rows = [['AGENT', 'PROGRAM', 'SOURCE', 'STATE', 'COMMAND']];
   // Installed without its ACP adapter (ADR 0038 point 2): a third case next to "there" and "not found",
@@ -83,13 +95,6 @@ export function agentsReport(
       .join(' ')
       .trimEnd(),
   );
-  // An adapter behind the registry hides the agent's newer models (issue #433): said, with both ways out.
-  for (const update of updates) {
-    lines.push(
-      `update available: ${update.id} adapter ${update.installed} → ${update.latest} ` +
-        `(lotsman agents --update ${update.id}, or: ${update.command})`,
-    );
-  }
   lines.push('');
   lines.push(
     chosen
@@ -97,6 +102,37 @@ export function agentsReport(
       : `lotsman would use: none — no agent is available — ${NO_AGENT_REMEDY}`,
   );
   return lines;
+}
+
+/**
+ * The agents' own programs and their adapters (ADR 0054): version, what is newer and who updates it, one
+ * line each. Pure.
+ */
+export function versionsReport(states: readonly ProgramState[], records: UpdateRecords = {}): string[] {
+  if (states.length === 0) return [];
+  const rows = states.map((state) => {
+    const { known, plan, version, latest } = state;
+    const facts = [
+      plan
+        ? `update available: ${plan.from} → ${plan.to} (lotsman agents --update ${known.key}, or: ${plan.command.display})`
+        : latest === null
+          ? null
+          : 'up to date',
+      ownerLine(state),
+      state.updatesItself ? 'updates itself, unless you turned that off' : null,
+      state.carries === null ? null : `runs Claude Code ${state.carries}, the one inside it, in every chat`,
+      records[known.key] ? recordLine(records[known.key]!) : null,
+    ];
+    return [known.key, version ?? 'unknown', facts.filter((fact) => fact !== null).join('; ')];
+  });
+  const widths = [0, 1].map((column) => Math.max(...rows.map((row) => row[column]!.length)));
+  return [
+    'versions:',
+    ...rows.map(
+      ([key, version, facts]) => `  ${key!.padEnd(widths[0]!)}  ${version!.padEnd(widths[1]!)}  ${facts}`,
+    ),
+    '',
+  ];
 }
 
 /** Where the setting lives and what it says, as text. Pure: the file's content is an argument. */
@@ -165,54 +201,119 @@ async function installFromCatalog(paths: LotsmanPaths, id: string, yes: boolean)
   }
 }
 
+export interface UpdateTerminal {
+  readonly updater: ProgramUpdater;
+  readonly confirm: (question: string) => Promise<boolean>;
+  readonly record: (key: string, record: UpdateRecord) => void;
+}
+
 /**
- * `--update <id>`: bring that agent's adapter to the registry's latest version (issue #433). npm changes
- * the person's own packages, so they are asked first with the exact command; `--yes` skips the question.
- * Returns the exit code.
+ * `--update <id>`: bring that agent and its adapter to their newest versions (ADR 0054), or only one of
+ * them with `<id>:adapter`. It changes the person's own programs, so they are asked first with the exact
+ * command, once per program; `--yes` skips that question. The way back is always asked: a yes to an update
+ * is not one to a downgrade. Returns the exit code.
  */
-async function updateFromRegistry(
-  updates: readonly AdapterUpdate[],
-  id: string,
+export async function updatePrograms(
+  states: readonly ProgramState[],
+  selector: string,
   yes: boolean,
+  terminal: UpdateTerminal,
 ): Promise<number> {
-  if (adapterPackageFor(id) === null) {
-    err(fmt(_('{id} has no npm adapter to update'), { id }));
-    return 1;
-  }
-  const update = updates.find((candidate) => candidate.id === id);
-  if (!update) {
-    out(fmt(_('no newer adapter for {id} is known'), { id }));
-    return 0;
-  }
-  const question = fmt(_('Update the {id} adapter from {installed} to {latest} with "{command}"?'), {
-    id,
-    installed: update.installed,
-    latest: update.latest,
-    command: update.command,
-  });
-  if (!yes && !(await confirm(question))) {
-    err(_('nothing was updated; pass --yes to confirm without asking'));
-    return 1;
-  }
-  const result = await runAdapterUpdate(update).done;
-  if (result?.ok) {
-    out(fmt(_('updated the {id} adapter to {latest}'), { id, latest: update.latest }));
-    return 0;
-  }
-  if (result?.ok === false && result.kind === 'elsewhere') {
+  const known = KNOWN_PROGRAMS.some((entry) => entry.key === selector || entry.agentId === selector);
+  if (!known) {
     err(
-      fmt(_('npm finished, but lotsman starts the {id} adapter from {path}, which npm did not change'), {
-        id,
-        path: update.path,
+      fmt(_('no agent called {id}; try one of: {ids}'), {
+        id: selector,
+        ids: KNOWN_PROGRAMS.map((entry) => entry.key).join(', '),
       }),
     );
     return 1;
   }
-  err(
-    result?.ok === false && result.kind === 'no-npm'
-      ? fmt(_('npm was not found; run this yourself: {command}'), { command: update.command })
-      : fmt(_('the update did not finish; run this yourself: {command}'), { command: update.command }),
-  );
+  const selected = selectPrograms(states, selector);
+  if (selected.length === 0) {
+    err(fmt(_('{id} is not installed'), { id: selector }));
+    return 1;
+  }
+  let code = 0;
+  for (const state of selected) code = Math.max(code, await updateOne(state, yes, terminal));
+  return code;
+}
+
+async function updateOne(state: ProgramState, yes: boolean, terminal: UpdateTerminal): Promise<number> {
+  const { plan, known } = state;
+  const name = programName(known);
+  if (plan === null) {
+    out(
+      state.latest === null
+        ? `${name} ${state.version ?? ''}: ${ownerLine(state)}`
+        : fmt(_('{name} {version} is up to date'), { name, version: state.version ?? '' }),
+    );
+    return 0;
+  }
+  const question = fmt(_('Update {name} from {from} to {to} with "{command}"?'), {
+    name,
+    from: plan.from,
+    to: plan.to,
+    command: plan.command.display,
+  });
+  if (!yes && !(await terminal.confirm(question))) {
+    err(fmt(_('{name} was not updated; pass --yes to confirm without asking'), { name }));
+    return 1;
+  }
+  const result = await terminal.updater.update(state, plan).done;
+  const record = updateRecord(result, new Date().toISOString());
+  if (record) terminal.record(known.key, record);
+  switch (result.kind) {
+    case 'updated':
+      out(fmt(_('updated {name} from {from} to {to}'), { name, from: result.from, to: result.to }));
+      return 0;
+    case 'unchanged':
+      err(
+        fmt(_('the updater finished, but {path} is still {version}'), {
+          path: state.path,
+          version: result.from,
+        }),
+      );
+      return 1;
+    case 'no-program':
+      err(
+        fmt(_('{program} was not found; run this yourself: {command}'), {
+          program: result.program,
+          command: plan.command.display,
+        }),
+      );
+      return 1;
+    case 'failed':
+    case 'cancelled':
+      err(
+        fmt(_('the update did not finish; run this yourself: {command}'), { command: plan.command.display }),
+      );
+      return 1;
+    case 'broken':
+      err(
+        fmt(_('{name} does not work after the update: {reason}'), {
+          name,
+          reason: result.reason,
+        }),
+      );
+  }
+  if (plan.back === null) return 1;
+  const back = fmt(_('Go back to {version} with "{command}"?'), {
+    version: plan.from,
+    command: plan.back.display,
+  });
+  if (!(await terminal.confirm(back))) {
+    err(fmt(_('to go back yourself: {command}'), { command: plan.back.display }));
+    return 1;
+  }
+  const returned = await terminal.updater.back(state, plan).done;
+  const at = new Date().toISOString();
+  if (returned.ok) {
+    terminal.record(known.key, { at, outcome: 'reverted', from: result.to ?? plan.to, to: plan.from });
+    out(fmt(_('{name} is back at {version}'), { name, version: plan.from }));
+  } else {
+    err(fmt(_('going back did not work; run this yourself: {command}'), { command: plan.back.display }));
+  }
   return 1;
 }
 
@@ -231,7 +332,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       })
       .option('update', {
         type: 'string',
-        describe: _('update the npm adapter of an agent to its latest version (claude, pi)'),
+        describe: _('update an agent and its adapter: <id>, or only <id>:adapter (opencode, claude, pi)'),
       })
       .option('yes', {
         type: 'boolean',
@@ -282,21 +383,29 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       catalog,
       bundledAvailable: (id) => facts.find((fact) => fact.id === id)?.bundledExists === true,
     });
-    let updates = await gatherAdapterUpdates(detections, adapterVersionsFile());
+    const records = updateRecordsFile(listenPaths().stateDir);
+    const look = { cacheFile: adapterVersionsFile(), bundled: catalog };
+    let states = await gatherPrograms(look);
     const update = pickArgv<string>(argv as Record<string, unknown>, 'update');
     if (update !== undefined) {
-      const code = await updateFromRegistry(
-        updates,
+      const code = await updatePrograms(
+        states,
         update,
         pickArgv<boolean>(argv as Record<string, unknown>, 'yes') === true,
+        {
+          updater: programUpdater({ cwd: optionsProbeDir() }),
+          confirm,
+          record: (key, record) => saveUpdateRecord(records, key, record),
+        },
       );
       if (code !== 0) {
         process.exitCode = code;
         return;
       }
-      updates = updates.filter((entry) => entry.id !== update);
+      states = await gatherPrograms(look);
     }
-    for (const line of agentsReport(LAUNCHERS, detections, chosen, updates)) out(line);
+    for (const line of versionsReport(states, readUpdateRecords(records))) out(line);
+    for (const line of agentsReport(LAUNCHERS, detections, chosen)) out(line);
     for (const line of settingsReport(file, settings, problem)) out(line);
     if (note) err(note);
     err(_('* the default for --agent'));

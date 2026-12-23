@@ -146,7 +146,7 @@ import {
   unsentImagesLine,
   type McpServer,
   type AdapterOffer,
-  type AdapterUpdate,
+  type ProgramState,
   type NewChatAgent,
   type NewSessionMemory,
   type NewSessionSpec,
@@ -271,10 +271,11 @@ export interface LotsmanChatOptions {
    */
   readonly restartApp?: () => (() => void) | null;
   /**
-   * An adapter update offered through `setAdapterUpdates` succeeded (issue #433). The host drops it from
-   * every chat's card; without this hook only a restart would stop the offer.
+   * Update… on the new chat card, for one of the programs given to `setUpdates` (ADR 0054). The host asks
+   * and runs it (`AdapterDialog.askUpdate`), because one update at a time holds for the whole window, not
+   * for a chat. Without it no update is offered.
    */
-  readonly onAdapterUpdated?: (agentId: string) => void;
+  readonly onUpdate?: (state: ProgramState) => void;
   /** An adapter install offered through `adapterOffers` succeeded. */
   readonly onAdapterInstalled?: (agentId: string) => void;
   /**
@@ -876,8 +877,7 @@ export class LotsmanChat extends Adw.Bin {
           installed: () => options.onAdapterInstalled?.(offer.id),
         });
       },
-      onUpdateAdapter: (update) =>
-        this.#adapterDialog.askUpdate(this, update, () => options.onAdapterUpdated?.(update.id)),
+      ...(options.onUpdate ? { onUpdate: options.onUpdate } : {}),
     });
     this._newChatCardHost.child = this.#card.widget;
     this.#adapterOffers = options.adapterOffers ?? [];
@@ -1526,11 +1526,11 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * The adapters the registry is ahead of (issue #433), offered on the new-chat card with Update…. Set by
-   * the host whenever its check answers, which is after the window is drawn: the check may go to the network.
+   * The agents and adapters with a newer version (ADR 0054), offered on the new-chat card with Update…. Set
+   * by the host whenever its check answers, which is after the window is drawn: it may go to the network.
    */
-  setAdapterUpdates(updates: readonly AdapterUpdate[]): void {
-    this.#card.setAdapterUpdates(updates);
+  setUpdates(updates: readonly ProgramState[]): void {
+    this.#card.setUpdates(updates);
   }
 
   /** Redraw the card from the composer's sheet as it stands. Only while a new chat is waiting. */
@@ -1939,7 +1939,7 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * The adapter of `agentId` changed at `at` (ISO): installed, updated here, or found changed on disk. A
+   * A program of `agentId` changed at `at` (ISO): installed, updated here, or found changed on disk. A
    * chat whose agent process is older says so (`staleAdapterNotice`) until its agent restarts.
    */
   markAdapterChanged(agentId: string, at: string): void {

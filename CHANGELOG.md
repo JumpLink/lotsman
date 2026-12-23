@@ -42,6 +42,13 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Agents and updates.** Preferences → Agent → *Agents and updates* lists each agent and its adapter with
+  the installed version, who installed it, the newer version and how the last update went; `lotsman agents`
+  prints the same. *Update…* and `lotsman agents --update <id>` now update Claude Code, OpenCode and Pi
+  themselves, not only their adapters, with the tool that installed them, and never to an older version.
+  Afterwards Lotsman checks that the agent answers and offers the way back when it does not
+  ([ADR 0054](docs/adr/0054-updating-the-agents.md)).
+
 - **Every interrupted session goes on.** After a restart, a crash or a reboot, Lotsman continues every
   session that was working, sub-sessions and hidden chats included, two at a time and the open one first.
   After quitting, the next start offers it: *Continue All*. The agents are told what happened and which

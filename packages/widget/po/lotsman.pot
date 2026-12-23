@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 10:03+0100\n"
+"POT-Creation-Date: 2026-12-23 12:23+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,27 +18,27 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: packages/core/src/agents/adapter-setup.ts:105
+#: packages/core/src/agents/adapter-setup.ts:93
 msgid "Needs its adapter"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:105
+#: packages/core/src/agents/adapter-setup.ts:93
 msgid "Install…"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:122
+#: packages/core/src/agents/adapter-setup.ts:110
 msgid "Install the adapter for {agent}?"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:125
+#: packages/core/src/agents/adapter-setup.ts:113
 msgid ""
 "Lotsman talks to {agent} through an adapter. Lotsman installs it with npm "
 "into your own npm packages, with this command:"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:131
-#: packages/core/src/agents/adapter-update.ts:181
-#: packages/widget/src/adapter-dialog.ts:130
+#: packages/core/src/agents/adapter-setup.ts:119
+#: packages/core/src/agents/program-view.ts:155
+#: packages/widget/src/adapter-dialog.ts:189
 #: packages/widget/src/chat-reset.ts:157
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
@@ -47,111 +47,73 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:132
+#: packages/core/src/agents/adapter-setup.ts:120
 msgid "Install"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:151
+#: packages/core/src/agents/adapter-setup.ts:139
 msgid "Adapter installed"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:153
+#: packages/core/src/agents/adapter-setup.ts:141
 msgid "Start Lotsman again to use {agent}."
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:155
+#: packages/core/src/agents/adapter-setup.ts:143
 msgid "Restart now"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:155
+#: packages/core/src/agents/adapter-setup.ts:143
 msgid "Later"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:160
+#: packages/core/src/agents/adapter-setup.ts:148
 msgid "npm was not found"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:162
+#: packages/core/src/agents/adapter-setup.ts:150
 msgid ""
 "Install Node.js with npm, or run this command in a terminal yourself, then "
 "start Lotsman again:"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:169
+#: packages/core/src/agents/adapter-setup.ts:157
 msgid "The installation did not finish"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:172
+#: packages/core/src/agents/adapter-setup.ts:160
 msgid ""
 "npm could not be started. You can run this command in a terminal yourself:"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:173
+#: packages/core/src/agents/adapter-setup.ts:161
 msgid ""
 "npm ended with exit code {code}. You can run this command in a terminal "
 "yourself:"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:161
-msgid "Adapter {installed} → {latest}"
-msgstr ""
-
-#: packages/core/src/agents/adapter-update.ts:165
-msgid "Update…"
-msgstr ""
-
-#: packages/core/src/agents/adapter-update.ts:172
-msgid "Update the adapter for {agent}?"
-msgstr ""
-
-#: packages/core/src/agents/adapter-update.ts:175
-msgid ""
-"The adapter for {agent} is version {installed}; version {latest} is "
-"available. New models of {agent} only show up once its adapter knows them. "
-"Lotsman updates it with npm, with this command:"
-msgstr ""
-
-#: packages/core/src/agents/adapter-update.ts:182
-msgid "Update"
-msgstr ""
-
-#: packages/core/src/agents/adapter-update.ts:196
-msgid "The adapter Lotsman starts was not updated"
-msgstr ""
-
-#: packages/core/src/agents/adapter-update.ts:199
-msgid ""
-"npm finished, but Lotsman starts the adapter for {agent} from {path}, which "
-"npm did not change. Update it with the tool that installed it, or remove it "
-"so the npm copy is found."
-msgstr ""
-
-#: packages/core/src/agents/adapter-update.ts:210
-msgid "Adapter updated"
-msgstr ""
-
-#: packages/core/src/agents/adapter-update.ts:211
-msgid "New chats with {agent} use adapter {latest}."
-msgstr ""
-
-#: packages/core/src/agents/adapter-update.ts:295
+#: packages/core/src/agents/adapter-update.ts:162
 msgid "Another version of the adapter for {agent} is installed"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:300
+#: packages/core/src/agents/adapter-update.ts:163
+msgid "Another version of {agent} is installed"
+msgstr ""
+
+#: packages/core/src/agents/adapter-update.ts:166
 msgid ""
 "This chat still runs the one it started with, so new models may be missing. "
 "Restarting the agent keeps the conversation, but ends its background scripts "
 "and watchers."
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:304
+#: packages/core/src/agents/adapter-update.ts:170
 msgid ""
 "This chat still runs the one it started with, so new models may be missing. "
 "Restarting the agent keeps the conversation."
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:307
+#: packages/core/src/agents/adapter-update.ts:173
 msgid "Restart agent"
 msgstr ""
 
@@ -199,6 +161,213 @@ msgid ""
 "Pi signs in through its own login: run `lotsman auth --agent pi --provider "
 "<id>` (it starts `pi auth login <id>`), or set the API key of your provider "
 "in its environment. lotsman never sees or stores it."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:40
+msgid "{agent} adapter"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:48
+msgid "Installed with its own installer"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:50
+msgid "Installed with npm"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:52
+msgid "Installed with pnpm"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:54
+msgid "Installed with Volta"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:56
+msgid "Comes with Lotsman and is updated with it"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:58
+msgid ""
+"Installed for the whole computer. Your software manager or administrator "
+"updates it"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:60
+msgid "Installed with {manager}. Update it there"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:62
+msgid ""
+"Lotsman cannot tell how it was installed. Update it the way you installed it"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:68
+msgid "Version unknown"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:69
+msgid "{installed} → {latest}"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:70
+msgid "{version}, up to date"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:77
+msgid "Updated from {from} to {to} on {day}"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:79
+msgid "Update on {day} left it at {from}"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:81
+msgid "Update on {day}: the new version did not work"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:83
+msgid "Update on {day} did not finish"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:85
+msgid "Went back from {from} to {to} on {day}"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:100
+msgid "Updates itself, unless you turned that off"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:103
+msgid "Adapter"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:105
+#: packages/core/src/agents/program-view.ts:130
+msgid "Update…"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:116
+msgid ""
+"Chats in Lotsman run the Claude Code inside the adapter. Updating Claude "
+"Code itself changes only your terminal."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:121
+msgid ""
+"Chats in Lotsman run Claude Code {version}, which comes inside the adapter. "
+"Updating Claude Code itself changes only your terminal."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:146
+msgid ""
+"This changes Claude Code in your terminal. Chats in Lotsman run the copy "
+"inside the adapter."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:147
+msgid ""
+"Chats that are open keep the version they started with until their agent "
+"restarts."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:149
+msgid "Update {program}?"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:150
+msgid "Installed is {installed}, available is {latest}."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:153
+msgid "Lotsman runs this command and then checks that the new version works:"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:156
+msgid "Update"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:179
+msgid "{program} updated"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:181
+msgid "Version {version} is installed and answers. New chats use it."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:182
+msgid "Version {version} is installed and starts. Your terminal uses it."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:190
+msgid "{program} was not updated"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:193
+msgid ""
+"The updater finished without an error, but version {version} is still the "
+"one that starts. It may follow another release channel, or have updated "
+"another copy. Lotsman starts {path}."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:203
+msgid "{program} does not work after the update"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:206
+msgid "The new version does not start."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:207
+msgid "Version {version} is installed, but it does not answer: {reason}"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:212
+msgid "Its installer has no way back to version {version}."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:213
+msgid "You can go back to version {version}."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:217
+msgid "Go back to {version}"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:221
+msgid "{program} was not found"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:222
+msgid ""
+"Lotsman could not start the updater. You can run this command in a terminal "
+"yourself:"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:228
+msgid "The update did not finish"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:230
+msgid ""
+"Version {version} is still installed. You can run this command in a terminal "
+"to see why:"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:247
+msgid "{program} is back at {version}"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:248
+msgid "The earlier version is installed and works."
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:253
+msgid "{program} could not go back"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:254
+msgid "You can run this command in a terminal yourself:"
 msgstr ""
 
 #: packages/core/src/agent-tasks.ts:309
@@ -1349,58 +1518,58 @@ msgid ""
 "summarized the chat."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:83
+#: packages/core/src/reset-menu.ts:82
 msgid "This is the first message. Start a new chat instead."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:98
+#: packages/core/src/reset-menu.ts:97
 msgid "Starts the chat over. The old one stays in the list."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:101
+#: packages/core/src/reset-menu.ts:100
 msgid "Starts the agent to find the place."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:150
+#: packages/core/src/reset-menu.ts:149
 msgid "{count} message is removed."
 msgid_plural "This message and all after it are removed, {count} in total."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/reset-menu.ts:160
+#: packages/core/src/reset-menu.ts:159
 msgid "“{message}” is removed."
 msgid_plural ""
 "“{message}” and everything after it are removed, {count} messages in total."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/reset-menu.ts:166
+#: packages/core/src/reset-menu.ts:165
 msgid "Files that were changed stay as they are."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:168
+#: packages/core/src/reset-menu.ts:167
 msgid "What the agent is doing now is stopped."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:174
+#: packages/core/src/reset-menu.ts:173
 msgid "Keep running: {names} and {count} more."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:175
+#: packages/core/src/reset-menu.ts:174
 msgid "Keeps running: {names}."
 msgid_plural "Keep running: {names}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/reset-menu.ts:180
+#: packages/core/src/reset-menu.ts:179
 msgid "Your waiting messages stay here and are not sent."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:181
+#: packages/core/src/reset-menu.ts:180
 msgid "Reset to here?"
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:181
+#: packages/core/src/reset-menu.ts:180
 msgid "Reset"
 msgstr ""
 
@@ -1805,15 +1974,16 @@ msgstr ""
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:66
+#: packages/widget/src/adapter-dialog.ts:91
 msgid "Installing the adapter…"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:84
-msgid "Updating the adapter…"
+#: packages/widget/src/adapter-dialog.ts:112
+msgid "Updating {program}…"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:160
+#: packages/widget/src/adapter-dialog.ts:128
+#: packages/widget/src/adapter-dialog.ts:214
 #: packages/widget/src/chat-reset.ts:181
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
@@ -1824,8 +1994,12 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:190
-#: packages/widget/src/adapter-dialog.ts:195
+#: packages/widget/src/adapter-dialog.ts:139
+msgid "Going back to {version}…"
+msgstr ""
+
+#: packages/widget/src/adapter-dialog.ts:254
+#: packages/widget/src/adapter-dialog.ts:259
 #: packages/widget/src/row-menu.ts:109
 msgid "Copy"
 msgstr ""
@@ -2345,11 +2519,11 @@ msgid "Installed on this device, but Lotsman cannot start them yet."
 msgstr ""
 
 #: packages/widget/src/new-chat-card.ts:102
-msgid "Adapter updates"
+msgid "Updates"
 msgstr ""
 
 #: packages/widget/src/new-chat-card.ts:103
-msgid "New models of an agent show up once its adapter knows them."
+msgid "New models of an agent often need a newer version."
 msgstr ""
 
 #: packages/widget/src/new-chat-card.ts:156
