@@ -1309,6 +1309,13 @@ export class Composer {
     this.#activate();
   }
 
+  /** The beginning of a message, as given: the person goes on right behind it. */
+  startDraft(text: string): void {
+    this.#bar.setText(text);
+    this.#bar.buffer.place_cursor(this.#bar.buffer.get_end_iter());
+    this.#bar.grabFocus();
+  }
+
   /** Empty the entry. The *caller* decides whether to. */
   clearDraft(): void {
     this.#bar.setText('');

@@ -203,6 +203,11 @@ export interface SubagentSpawned {
    * agent that offers that. Absent: the announcement offers neither.
    */
   readonly stop?: 'cancel' | 'close';
+  /**
+   * How a client writes to it. `resume`: `session/resume` with the child's id, for an agent that offers that, and
+   * then an ordinary `session/prompt`. Absent: the agent takes nothing for it.
+   */
+  readonly write?: 'resume';
 }
 
 /**

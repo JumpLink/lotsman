@@ -1,6 +1,6 @@
 # 51. Subagents of every agent
 
-- Status: **Accepted** for step 1 (the row in the chat) and step 2 (its own page), **Proposed** for step 3 (writing to it)
+- Status: **Accepted**: step 1 (the row in the chat), step 2 (its own page) and step 3 (writing to it)
 - Date: 2026-12-23
 - Deciders: Pascal Garber
 - Related: [ADR 0016](0016-agent-tasks-and-air-extensions.md) (Claude's subagents, amended here),
@@ -36,7 +36,8 @@ More about OpenCode:
 - A message to a running child enters its run; one to an ended child starts a new round. Without a load or resume
   first the answer is "session not found". `session/cancel` ends a prompt the client sent, not the child's own work.
 - The child's work is one stream, but it can arrive **twice** while a prompt of the client is open in it: wrapped, and
-  as `session/update` under the child's id. A permission request came once, under the child's id for such a prompt.
+  as `session/update` under the child's id. What the child did before the prompt comes wrapped only; a round the client starts in
+  an ended child comes under its own id only. A permission request came once, under the child's id for such a prompt.
 - The parent is told after every round and wakes. If nothing else of it runs, what it then says is not sent.
 
 More about Claude:
@@ -100,7 +101,7 @@ is one tool call however many it starts. gemini-cli, qwen-code, kilocode and cli
 11. **Stop.** OpenCode: `session/close`; the history stays and can be loaded. Claude: `session/cancel`, offered when the spawn
     carries the capability or Lotsman's lines in the adapter say they took hold (`_meta.lotsman.stopSubagent`, by the
     rules of ADR 0037). Otherwise the button is off, with the reason.
-12. **The entry is off, with one reason**, until step 3. The header names the parent and leads back to it.
+12. **The entry is off, with one reason**, where nothing can be written (step 3). The header names the parent and leads back to it.
 13. **Reading by agents.** `lotsman_sessions_list` lists a child under its parent with its mark; whoever may read the
     parent may read it. `session_send`, `session_ask` and `session_stop` refuse it. So do `lotsman resume`, `rewind`
     and `cancel`.
@@ -111,12 +112,41 @@ No row is built for them, and the time to the first window did not differ (0.5 t
 Checked in the real window at 360 and 900 px against OpenCode, Claude and pi with scripted local models: open, answer, end and
 stop. With the stand-in also over the link to `lotsman listen` (`app/tests/probes/subagent-page.ts`).
 
-### Step 3: writing to it (proposed)
+### Step 3: writing to it
 
-OpenCode: resume the child on the parent's connection, then prompt. After a restart the parent's agent is started first.
-While a prompt of the client is open in a child, only the updates under its own id are taken, so nothing stands there twice.
-Where writing is not possible (Claude, pi) the entry is off, says why, and offers a message to the parent instead, with the
-subagent named. That works for Claude: it reached a running child and woke an ended one, if the model does as asked.
+1. **A message goes over its chat's connection and nowhere else.** The page hands it to the controller that holds the parent
+   (`AgentSession.promptSubagent`), which resumes the child once per connection and prompts it. No second process opens it.
+2. **Only where the agent takes one**: the channel that announced the child says how (`write: 'resume'`), and the agent must
+   offer `session/resume`. The record keeps that as `reattach: 'resume'`, so an ended child can be written to after a restart;
+   the running agent is asked again before anything goes out. A host's rule about models holds for the child's own model, and one
+   the agent does not name is refused. A supervised chat's children take none: nothing holds them in the
+   mode that asks.
+3. **A child that works takes the message into its work**: "Send now" joins it, without a stop. One that ended starts again, with
+   its row, its count, its Stop and a new line about the end. The agent sends no status for that, so the prompt's answer is the end.
+4. **One message at a time.** The agent refuses a second one, so the next waits in the queue as in a chat.
+5. **Two channels, one stream.** While a message is open in a child, its updates come on either channel or on both, depending on
+   what else runs. Neither can be left out, so twins are matched by content (`twin-updates.ts`): everything but `_meta`, with the call
+   id in one form. The same words twice on one channel stay twice.
+6. **Its chat is opened first when nothing runs it.** A window opens it unseen, with everything it gives a chat, so the agent has the
+   same tools as ever. Otherwise the host opens the stored chat as it does for a phone. The chat's own prompt at that moment waits
+   for the same agent instead of loading the session twice.
+7. **What goes wrong stands on the child's page**, under the message. If the chat itself cannot be opened, nothing is recorded, and
+   only who wrote it sees the message and the reason.
+8. **Who may.** The person, and a paired device with the right to start sessions. An agent may not, here or on another device: it writes to the session the
+   subagent belongs to.
+9. **Its questions stay the person's.** A question asked under the child's own id is treated as the others: labelled, on both
+   pages, never answered by Auto or a grant.
+10. **Where writing is not possible** (Claude) the entry is off and says why. "Write to its chat instead" opens the parent with
+    `Tell the subagent “…”:` in the entry; nothing is sent. That works for Claude: its parent reached a running child and woke an ended one,
+    if the model does as asked.
+11. **No pictures yet.** Not measured, so not offered.
+
+Measured with OpenCode 2.6.1 beyond the table: a second prompt while one is open is an error ("Session already has an active ACP
+prompt"); `session/close` answers the open prompt with `cancelled`, and a resume makes the child writable again; after a restart
+of the agent a resume is enough, whether or not the parent is attached.
+
+Checked in the real window at 360 and 900 px with OpenCode and a scripted local model: a message after the end, twice, one into running
+work, one after a restart, alone and joined to `lotsman listen`. With Claude the way to the parent.
 
 ## Consequences
 

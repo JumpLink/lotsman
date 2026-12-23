@@ -446,8 +446,11 @@ export {
   type AgentSnapshot,
   type BoundSession,
   type SubagentPage,
+  type SubagentPrompt,
+  type SubagentSession,
   type SubagentStop,
 } from './agent-session.ts';
+export { TwinUpdates, childUpdate, type UpdateChannel } from './twin-updates.ts';
 export { ChildChat, storedSubagent, type StoredSubagent } from './host/child-chat.ts';
 export { ownAgentSession, type ChatBackend, type ChatBackendFactory } from './host/chat-backend.ts';
 export { HostedSession, type HostedView, type ViewerEvents } from './host/hosted-session.ts';

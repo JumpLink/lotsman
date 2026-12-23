@@ -316,19 +316,34 @@ export default async () => {
     await it('takes no text in any state, and says why', async () => {
       for (const state of ALL)
         for (const canStop of [true, false]) {
-          const view = composerView({ ...at(state, NOTHING), subagent: { canStop } });
+          const view = composerView({ ...at(state, NOTHING), subagent: { canStop, canWrite: false } });
           expect(view.entryEditable).toBe(false);
           expect(view.reason).toContain('The agent runs this subagent by itself.');
+          expect(view.writeToParent).toBe(true);
           expect(view.action).toBe(state === 'thinking' || state === 'waiting-for-you' ? 'stop' : 'send');
         }
     });
 
     await it('Stop is on only where its agent offers it; Send never is', async () => {
-      expect(composerView({ ...at('thinking'), subagent: { canStop: true } }).buttonEnabled).toBe(true);
-      const off = composerView({ ...at('thinking'), subagent: { canStop: false } });
+      expect(
+        composerView({ ...at('thinking'), subagent: { canStop: true, canWrite: false } }).buttonEnabled,
+      ).toBe(true);
+      const off = composerView({ ...at('thinking'), subagent: { canStop: false, canWrite: false } });
       expect(off.buttonEnabled).toBe(false);
       expect(off.reason).toContain('stop the chat it belongs to');
-      expect(composerView({ ...at('idle'), subagent: { canStop: false } }).buttonEnabled).toBe(false);
+      expect(
+        composerView({ ...at('idle'), subagent: { canStop: false, canWrite: false } }).buttonEnabled,
+      ).toBe(false);
+    });
+
+    await it('one that takes a message is written to like a chat, also while it works', async () => {
+      for (const state of ALL) {
+        const view = composerView({ ...at(state), subagent: { canStop: true, canWrite: true } });
+        expect(view).toStrictEqual(composerView(at(state)));
+      }
+      const noStop = composerView({ ...at('thinking'), subagent: { canStop: false, canWrite: true } });
+      expect([noStop.entryEditable, noStop.buttonEnabled]).toStrictEqual([true, false]);
+      expect(noStop.reason).toContain('stop the chat it belongs to');
     });
   });
   await describe('the working clock', async () => {

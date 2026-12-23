@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 14:41+0100\n"
+"POT-Creation-Date: 2026-12-23 14:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -124,48 +124,53 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:521
+#: packages/core/src/agent-session.ts:550
 msgid ""
 "Lotsman may start this session by itself, so it asks you every time. That "
 "cannot be changed here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:524
+#: packages/core/src/agent-session.ts:553
 msgid ""
 "This session must ask before the agent does anything, and the agent could "
 "not be set to ask. Nothing was sent."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1664 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:1701 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1681
+#: packages/core/src/agent-session.ts:1718
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1686
+#: packages/core/src/agent-session.ts:1723
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1701
+#: packages/core/src/agent-session.ts:1738
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1768
+#: packages/core/src/agent-session.ts:1805
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1769
+#: packages/core/src/agent-session.ts:1806
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1774
+#: packages/core/src/agent-session.ts:1811
 msgid "Still running: {names}"
+msgstr ""
+
+#: packages/core/src/agent-session.ts:3255
+#: packages/core/src/host/child-chat.ts:215
+msgid "The message did not go through: {reason}"
 msgstr ""
 
 #: packages/core/src/agents/pi.ts:78
@@ -552,39 +557,39 @@ msgstr ""
 msgid "Session settings"
 msgstr ""
 
-#: packages/core/src/composer-state.ts:119
+#: packages/core/src/composer-state.ts:121
 msgid "The agent runs this subagent by itself. You can only read along."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:123
+#: packages/core/src/composer-state.ts:125
 msgid ""
 "The agent runs this subagent by itself. To stop it, stop the chat it belongs "
 "to."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:126
+#: packages/core/src/composer-state.ts:128
 msgid ""
 "No agent is attached to this window yet, so there is nothing to send to."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:129
+#: packages/core/src/composer-state.ts:131
 msgid ""
 "No session is open, so there is nowhere to send this. Pick one from the list."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:158
+#: packages/core/src/composer-state.ts:166
 msgid "Working — the agent is answering."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:159
+#: packages/core/src/composer-state.ts:167
 msgid "The agent is waiting for your answer."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:223
+#: packages/core/src/composer-state.ts:233
 msgid "The agent exited. Your next message restarts it."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:237
+#: packages/core/src/composer-state.ts:247
 msgid "Stopped."
 msgstr ""
 
@@ -1714,7 +1719,7 @@ msgid ""
 msgstr ""
 
 #: packages/core/src/steering.ts:80 packages/widget/src/transcript-view.ts:309
-#: packages/widget/src/transcript-view.ts:969
+#: packages/widget/src/transcript-view.ts:970
 msgid "Send again"
 msgstr ""
 
@@ -2160,6 +2165,15 @@ msgstr ""
 msgid "Choose another model"
 msgstr ""
 
+#: packages/widget/src/chat.blp:364
+msgid "Write to its chat instead"
+msgstr ""
+
+#: packages/widget/src/chat.blp:365
+msgid ""
+"Opens the chat this subagent belongs to. Its agent can pass your message on."
+msgstr ""
+
 #: packages/widget/src/chat-reset.ts:93
 msgid "Starting the agent…"
 msgstr ""
@@ -2176,44 +2190,44 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1141
+#: packages/widget/src/chat.ts:1161
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1627
+#: packages/widget/src/chat.ts:1647
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1750
+#: packages/widget/src/chat.ts:1776
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1807
+#: packages/widget/src/chat.ts:1833
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:1861
+#: packages/widget/src/chat.ts:1890
 msgid "Resetting the chat…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2104 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2133 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2449
+#: packages/widget/src/chat.ts:2478
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2726
+#: packages/widget/src/chat.ts:2760
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2837
+#: packages/widget/src/chat.ts:2871
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -2449,7 +2463,7 @@ msgstr ""
 
 #: packages/widget/src/login-dialog.ts:206
 #: packages/widget/src/login-dialog.ts:351
-#: packages/widget/src/transcript-view.ts:969
+#: packages/widget/src/transcript-view.ts:970
 msgid "Continue"
 msgstr ""
 
@@ -2942,31 +2956,31 @@ msgstr ""
 msgid "Show earlier messages"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1242
+#: packages/widget/src/transcript-view.ts:1243
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1325
+#: packages/widget/src/transcript-view.ts:1326
 msgid "From {session} on {device}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1357
+#: packages/widget/src/transcript-view.ts:1358
 msgid "Image in your message"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1459
+#: packages/widget/src/transcript-view.ts:1460
 msgid "Tool call"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1500
+#: packages/widget/src/transcript-view.ts:1501
 msgid "Read more on {site}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1505
+#: packages/widget/src/transcript-view.ts:1506
 msgid "Explanation from the agent"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1520
+#: packages/widget/src/transcript-view.ts:1521
 msgid "Now running on {model}"
 msgstr ""
 

@@ -48,6 +48,7 @@ import {
   type SubagentUpdate,
 } from '@lotsman/acp/air';
 import {
+  callIdOfChild,
   childOfCall,
   narrowChildUpdate,
   otherSessionOfCall,
@@ -110,7 +111,8 @@ import {
   type AgentTask,
   type AgentTasksView,
 } from './agent-tasks.ts';
-import type { TurnState } from './composer-state.ts';
+import { subagentReadOnly, type TurnState } from './composer-state.ts';
+import { childUpdate, TwinUpdates, type UpdateChannel } from './twin-updates.ts';
 import {
   applyConfigUpdate,
   configRequest,
@@ -440,10 +442,10 @@ export interface AgentSnapshot {
   /** A message added to the running turn that the agent has not read yet (`steering.ts`), or `null`. */
   readonly steerWait?: SteerWait | null;
   /**
-   * Set on the page of a subagent the agent runs by itself (ADR 0051): nothing can be written to it, and
-   * whether it can be stopped now. `state` says whether it works.
+   * Set on the page of a subagent the agent runs by itself (ADR 0051): whether it can be stopped now, and
+   * whether a message can reach it. `state` says whether it works.
    */
-  readonly subagent?: { readonly canStop: boolean };
+  readonly subagent?: { readonly canStop: boolean; readonly canWrite: boolean };
 }
 
 /** Ends one subagent; `false` when the agent did not take it. Its end comes as a state update. */
@@ -455,11 +457,33 @@ export interface SubagentPage {
   started(stop: SubagentStop | null): void;
   entries(entries: TranscriptEntry[]): void;
   ended(): void;
+  /** Its agent does not take a message for it after all. */
+  readOnly(): void;
+}
+
+/** A subagent's session as its parent's controller opens and writes it (ADR 0051). */
+export interface SubagentSession extends BoundSession {
+  readonly agentChild: true;
+  /** The chat it belongs to, also for one that a subagent started. */
+  readonly parent: SessionId;
+  readonly name: string;
+  /** Its agent said that a message can reach it. Checked again against the running agent on every use. */
+  readonly canWrite: boolean;
+}
+
+/** What goes with a message to a subagent (`AgentSession.promptSubagent`). */
+export interface SubagentPrompt {
+  /** It goes into work that runs. */
+  readonly steered?: boolean;
+  /** The request went out. */
+  readonly onSent?: () => void;
+  /** Read once, right before it goes out: whether the person took it back. */
+  readonly cancelled?: () => boolean;
 }
 
 /** A subagent whose session this controller writes. Kept after its end: the same one can run again. */
 interface Subagent {
-  readonly bound: BoundSession;
+  readonly bound: SubagentSession;
   /** Asked for again on each run: one that ended with nobody reading it is gone. */
   page: SubagentPage;
   readonly parent: SessionId;
@@ -470,6 +494,11 @@ interface Subagent {
   /** The id the agent knows its present run by (`subagentIdentity`). */
   running: SessionId | null;
   since: string;
+  canWrite: boolean;
+  /** Set with the first message to it: from then on its updates can come twice. */
+  twins: TwinUpdates | null;
+  /** A message of the person whose answer is awaited, and how the agent said meanwhile that the work ended. */
+  mine: { readonly body: string; ended: 'completed' | 'failed' | 'stopped' | null } | null;
 }
 
 /** The models an agent left on its own, oldest first, and the one it is on. */
@@ -545,6 +574,8 @@ interface PendingConversation {
  * `session/prompt` reject, so the turn still settles instead of hanging.
  */
 const CLOSE_GRACE_MS = 5_000;
+/** How often a message to a subagent looks whether the chat's own turn has attached the agent. */
+const ATTACH_POLL_MS = 50;
 
 /**
  * How many sessions' option lists one window keeps in memory, oldest dropped first.
@@ -590,7 +621,7 @@ export interface AgentSessionOptions {
    * Where a subagent this chat's agent runs is shown (ADR 0051); its record and its transcript are written
    * here, through `create` and `append`. Given by the session host. Absent: a subagent is a row in this chat.
    */
-  readonly subagents?: (child: BoundSession) => SubagentPage | null;
+  readonly subagents?: (child: SubagentSession) => SubagentPage | null;
   /**
    * Persist what the person wants for a session (`withWanted`), whenever it changes. A throw is a notice:
    * the wish still holds for as long as this controller lives.
@@ -719,6 +750,12 @@ export class AgentSession {
   readonly #subagents = new Map<SessionId, Subagent>();
   /** The session whose history the agent is sending again: a subagent in it is an old one. */
   #loading: SessionId | null = null;
+  /** The subagents this connection holds for writing (`session/resume`), with the options each reported. */
+  readonly #resumed = new Map<SessionId, SessionConfigOption[] | null>();
+  /** Messages to subagents on their way or being answered: the agent has work, whatever its chat does. */
+  #toSubagents = 0;
+  /** The agent is started and attached for such a message. A turn waits for it, or both would load the session. */
+  #attaching: Promise<unknown> | null = null;
   readonly #history: TranscriptHistory | undefined;
   /** A rewind is in progress: no prompt is taken until it has ended. */
   #rewinding = false;
@@ -1206,7 +1243,7 @@ export class AgentSession {
     // Only sessions of this chat: work in one it never opened has no row here and no Stop, and would keep
     // the chat alive with nothing to show for it. A subagent's work is in its parent's list.
     for (const [id, tasks] of this.#tasks) if (this.#opened.has(id) && hasRunningTask(tasks)) return true;
-    return false;
+    return this.#toSubagents > 0;
   }
 
   /**
@@ -2430,6 +2467,7 @@ export class AgentSession {
 
   async #runTurn(body: string, session: BoundSession): Promise<void> {
     try {
+      if (this.#attaching !== null) await this.#attaching.catch(() => undefined);
       // No resolver means one command for the whole window, and no extra await: the turn's timing is
       // measured in microtask ticks by the tests that pin it.
       const resolve = session.agent ? this.#resolveAgent : undefined;
@@ -2860,7 +2898,7 @@ export class AgentSession {
       const told = narrowChildUpdate(message.method, message.params);
       if (told) {
         if (told.subagent) this.#takeSubagent(told.root, told.subagent);
-        if (told.update) this.#takeChildStep(told.child, told.update);
+        if (told.update) this.#takeChildStep(told.child, told.update, 'wrapped');
         return;
       }
       if (message.method !== 'session/update') return;
@@ -2911,7 +2949,7 @@ export class AgentSession {
         // working"), so the strip shows that the agent works.
         this.#onUpdate(notification, '', '', notification.sessionId);
       }
-      this.#takeChildStep(notification.sessionId, notification.update);
+      this.#takeChildStep(notification.sessionId, notification.update, 'own');
     });
     // Nothing the process ran survives it, whether it exited, crashed or was closed.
     client.onClosed((reason) => {
@@ -2921,6 +2959,7 @@ export class AgentSession {
         this.#stopAllTasks();
         for (const [id, child] of this.#subagents) this.#subagentEnded(id, child, 'stopped');
         this.#subagents.clear();
+        this.#resumed.clear();
         this.#children.clear();
         this.#parents.clear();
         // A process that died while idle is not running an old adapter any more.
@@ -2994,6 +3033,11 @@ export class AgentSession {
       if (known === undefined) return;
       this.#updateTasks(known.parent, (tasks) => foldSubagent(tasks, update, this.#now));
       const session = this.#subagents.get(update.subagentSessionId);
+      // The answer to the person's message is the end of its run, and comes right after this.
+      if (session?.mine) {
+        session.mine.ended = subagentState(update.state);
+        return;
+      }
       if (session) this.#subagentEnded(update.subagentSessionId, session, subagentState(update.state));
       // A finished child asks nothing more; its row keeps what the person needs to see.
       this.#children.delete(update.subagentSessionId);
@@ -3029,7 +3073,7 @@ export class AgentSession {
   #subagentRuns(id: SessionId, run: SessionId, parent: SessionId, update: SubagentSpawned): void {
     let session = this.#subagents.get(id);
     if (session === undefined) {
-      const opened = this.#createSubagent(id, parent, update.name);
+      const opened = this.#createSubagent(id, parent, update);
       if (opened === null) return;
       session = {
         ...opened,
@@ -3039,6 +3083,9 @@ export class AgentSession {
         told: false,
         running: null,
         since: '',
+        canWrite: opened.bound.canWrite,
+        twins: null,
+        mine: null,
       };
       this.#subagents.set(id, session);
     } else {
@@ -3066,7 +3113,9 @@ export class AgentSession {
   #isForeign(id: SessionId, parent: SessionId): boolean {
     const known = this.#subagents.get(id);
     if (known) return known.parent !== parent;
-    const agent = this.#agentOf.get(parent);
+    // Asked before the chat is attached as well: then what was bound says whose it is.
+    const agent =
+      this.#agentOf.get(parent) ?? (this.#session?.id === parent ? this.#session.agent : undefined);
     const owner = this.#history?.ownerOf?.(id) ?? null;
     return owner !== null && (owner.parent !== parent || owner.agent !== agent?.id);
   }
@@ -3078,12 +3127,17 @@ export class AgentSession {
   #createSubagent(
     id: SessionId,
     parent: SessionId,
-    name: string,
-  ): { bound: BoundSession; page: SubagentPage } | null {
+    { name, write }: SubagentSpawned,
+  ): { bound: SubagentSession; page: SubagentPage } | null {
     const agent = this.#agentOf.get(parent);
     const cwd = this.#sessionCwd.get(parent);
     if (this.#openSubagent === undefined || agent === undefined || cwd === undefined) return null;
-    const bound: BoundSession = { id, cwd, agent, agentChild: true };
+    // A supervised chat is held in the mode that asks before each prompt; nothing holds a subagent in one.
+    const canWrite =
+      write === 'resume' &&
+      this.#handle?.client.supportsResumeSession === true &&
+      !this.#isSupervised(parent);
+    const bound: SubagentSession = { id, cwd, agent, agentChild: true, parent, name, canWrite };
     const page = this.#openSubagent(bound);
     if (page === null) return null;
     const at = this.#now();
@@ -3095,7 +3149,8 @@ export class AgentSession {
       prompt: '',
       at,
       supportsLoadSession: false,
-      supportsResumeSession: false,
+      // What a chat's record says of itself as well: how it can be continued.
+      supportsResumeSession: canWrite,
     });
     try {
       this.#create(asAgentChild({ ...record, agentTitle: name }, parent));
@@ -3139,12 +3194,164 @@ export class AgentSession {
     session.page.ended();
   }
 
+  /**
+   * Write to a subagent of the open session (ADR 0051): over this chat's connection, the only one that may hold
+   * it. An agent that does not run is started and given the chat first, as a prompt to the chat would. Resolves
+   * when the subagent has answered; what goes wrong is a line in its transcript.
+   *
+   * Throws, with nothing recorded, when the chat is not the one open here or the subagent takes no message.
+   */
+  async promptSubagent(child: SubagentSession, text: string, options: SubagentPrompt = {}): Promise<void> {
+    const parent = this.#session;
+    const body = text.trim();
+    if (parent === null || parent.id !== child.parent)
+      throw new Error(`session ${child.parent} is not open here`);
+    if (this.#rewinding) throw new RewindInProgressError();
+    const session = this.#subagents.get(child.id) ?? this.#adoptSubagent(child);
+    if (!session?.canWrite || this.#isSupervised(parent.id)) throw new Error(subagentReadOnly());
+    if (session.mine !== null) throw new Error('a message to it is being answered; wait or stop it');
+    // One that ended with nobody reading it lost its page, and the message may come from a new one.
+    if (session.running === null) session.page = this.#openSubagent!(session.bound) ?? session.page;
+    const mine: NonNullable<Subagent['mine']> = { body, ended: null };
+    session.mine = mine;
+    session.twins ??= new TwinUpdates();
+    this.#toSubagents += 1;
+    const steered = options.steered ? { steered: true as const } : {};
+    this.#tellSubagent(child.id, session, [
+      { kind: 'user', text: body, at: this.#now(), sessionId: child.id, prompt: true, ...steered },
+    ]);
+    const joined = session.running !== null;
+    let ended: 'completed' | 'failed' | 'stopped' | null = joined ? null : 'stopped';
+    try {
+      const client = await this.#clientFor(parent, child, session);
+      // The host's rule about models, as for the chat's own prompt (`#deliver`). A subagent has its own model.
+      const block = modelBlock(this.#resumed.get(child.id), this.#modelPolicy);
+      if (block !== null) throw new ModelDeniedError(block);
+      if (options.cancelled?.() !== true) {
+        // Its own row, count and Stop, as when the agent starts it.
+        if (!joined)
+          this.#takeSubagent(parent.id, {
+            sessionUpdate: 'subagent_spawned',
+            subagentSessionId: child.id,
+            name: session.name,
+            task: null,
+            prompt: null,
+            lostOnLoad: true,
+            stop: 'close',
+            write: 'resume',
+          });
+        const answer = client.prompt({ sessionId: child.id, prompt: promptBlocks(body) });
+        options.onSent?.();
+        const { stopReason } = await answer;
+        ended = mine.ended ?? (stopReason === 'cancelled' ? 'stopped' : 'completed');
+      }
+    } catch (error) {
+      ended = mine.ended ?? (joined ? null : 'failed');
+      // Gone with the agent: its end is on record, and says so.
+      if (this.#subagents.get(child.id) === session)
+        this.#tellSubagent(child.id, session, [
+          {
+            kind: 'system',
+            text: fmt(_('The message did not go through: {reason}'), { reason: describe(error) }),
+            at: this.#now(),
+            sessionId: child.id,
+          },
+        ]);
+    } finally {
+      session.mine = null;
+      this.#toSubagents -= 1;
+      if (ended !== null) this.#endSubagentRun(child.id, session, ended);
+      this.#emit();
+    }
+  }
+
+  #endSubagentRun(id: SessionId, session: Subagent, state: 'completed' | 'failed' | 'stopped'): void {
+    // It never started, so its chat knows of nothing that ended. The line is what a restart looks for.
+    if (session.running === null) {
+      const at = this.#now();
+      if (this.#subagents.get(id) === session)
+        this.#tellSubagent(id, session, [subagentEnd(id, session.name, state, at, at)]);
+      return;
+    }
+    this.#takeSubagent(session.parent, {
+      sessionUpdate: 'subagent_state_update',
+      subagentSessionId: id,
+      state: state === 'stopped' ? 'cancelled' : state,
+    });
+  }
+
+  /** A subagent from an earlier process: on record as this chat's, and nothing here has heard of it yet. */
+  #adoptSubagent(child: SubagentSession): Subagent | null {
+    if (this.#openSubagent === undefined || this.#isForeign(child.id, child.parent)) return null;
+    const page = this.#openSubagent(child);
+    if (page === null) return null;
+    const session: Subagent = {
+      bound: child,
+      page,
+      parent: child.parent,
+      name: child.name,
+      prompt: null,
+      told: true,
+      running: null,
+      since: '',
+      canWrite: child.canWrite,
+      twins: null,
+      mine: null,
+    };
+    this.#subagents.set(child.id, session);
+    return session;
+  }
+
+  /** The connection that holds the chat `parent` and its subagent `child`, ready to take a message for it. */
+  async #clientFor(parent: BoundSession, child: SubagentSession, session: Subagent): Promise<AcpClient> {
+    // A turn of the chat may be starting the agent right now. It is waited for, not raced.
+    while (this.#turn !== null && this.#agentSession !== parent.id)
+      await new Promise((resolve) => setTimeout(resolve, ATTACH_POLL_MS));
+    // Its process is not looked up again: another one would end what its subagents do.
+    const held = this.#agentSession === parent.id && this.#processAlive ? this.#handle : null;
+    const attaching = (async () => {
+      if (held) return held.client;
+      if (this.#attachment.status === 'gone') this.#attachment = { status: 'none' };
+      const resolve = parent.agent ? this.#resolveAgent : undefined;
+      const handle = await this.#connect(resolve ? await this.#commandFor(parent, resolve) : this.#command);
+      await this.#bindAgent(handle, parent);
+      return handle.client;
+    })();
+    this.#attaching = attaching;
+    let client: AcpClient;
+    try {
+      client = await attaching;
+    } finally {
+      if (this.#attaching === attaching) this.#attaching = null;
+    }
+    if (!client.supportsResumeSession) {
+      session.canWrite = false;
+      session.page.readOnly();
+      throw new Error(subagentReadOnly());
+    }
+    if (!this.#resumed.has(child.id)) {
+      const answer = await withAuthHint('resuming the subagent', () =>
+        client.resumeSession({
+          sessionId: child.id,
+          cwd: child.cwd,
+          // Its chat's servers and its chat's rule about the agent's own ones.
+          mcpServers: this.#activeMcp(parent.id),
+          ...this.#sessionMeta(parent.id, this.#agentIdOf(parent)),
+        }),
+      );
+      this.#resumed.set(child.id, answer.configOptions ?? null);
+    }
+    return client;
+  }
+
   /** Its parent goes on. An agent that refuses the call is not asked again. */
   async #stopSubagent(id: SessionId, how: 'close' | 'cancel'): Promise<boolean> {
     const session = this.#subagents.get(id);
     const client = this.#handle?.client;
     if (!session || session.running === null || !client) return false;
     try {
+      // Before the answer: a message right behind the stop must resume it again.
+      if (how === 'close') this.#resumed.delete(id);
       if (how === 'close') await client.closeSession({ sessionId: session.running });
       else client.cancel({ sessionId: session.running });
       return true;
@@ -3159,14 +3366,25 @@ export class AgentSession {
    * A child session's own updates: its tool calls move its row in the parent's chat, and its transcript goes
    * into its own record.
    */
-  #takeChildStep(sentIn: SessionId, update: SessionUpdate): void {
+  #takeChildStep(sentIn: SessionId, sent: SessionUpdate, channel: UpdateChannel): void {
     const sessionId = subagentIdentity(sentIn);
     const session = this.#subagents.get(sessionId);
+    const update = session?.bound.canWrite ? childUpdate(sessionId, sent) : sent;
+    if (session?.twins?.isNew(channel, update) === false) return;
+    if (update.sessionUpdate === 'config_option_update' && this.#resumed.has(sessionId))
+      this.#resumed.set(sessionId, update.configOptions);
     if (session) {
       if (session.prompt === null && !session.told)
         session.prompt = this.#delegationOf(sessionId, session.parent);
       this.#tellPrompt(sessionId, session);
-      this.#tellSubagent(sessionId, session, toTranscript({ sessionId, update }, this.#now()));
+      const body = session.mine?.body;
+      this.#tellSubagent(
+        sessionId,
+        session,
+        toTranscript({ sessionId, update }, this.#now()).filter(
+          (entry) => entry.kind !== 'user' || body === undefined || !isEchoOf(entry.text, body),
+        ),
+      );
     }
     const child = this.#children.get(sessionId);
     const step = child && childStep(update);
@@ -3675,7 +3893,16 @@ export class AgentSession {
         const request =
           subagent !== undefined && from.child !== offered.sessionId && typeof title === 'string'
             ? { ...offered, toolCall: { ...offered.toolCall, title: withoutChildName(title, subagent) } }
-            : offered;
+            : from.child !== undefined && this.#subagents.get(from.child)?.bound.canWrite
+              ? // Asked under its own id, for work the person gave it: the call as its transcript names it.
+                {
+                  ...offered,
+                  toolCall: {
+                    ...offered.toolCall,
+                    toolCallId: callIdOfChild(from.child, offered.toolCall.toolCallId),
+                  },
+                }
+              : offered;
         const elsewhere = subagent !== undefined || from.foreign === true;
         const label = from.foreign ? `another session ${from.child ?? String(request.sessionId)}` : subagent;
         // **The gate's return value is an option id or `null`, not a decision.** `PermissionGate` is

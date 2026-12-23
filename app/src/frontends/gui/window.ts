@@ -1175,6 +1175,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.history ? { history: options.history } : {}),
       runningChildren: (id) => this.#runningChildren(id),
       onOpenSubagent: (id) => this.#openListed(id),
+      onWriteToSubagent: (id) => this.#wakeParentOf(id),
+      onWriteToParent: (id) => this.#writeToParentOf(id),
       ...(newChat && !options.noAgent
         ? { startOverWith: (id: string, text: string) => void this.#confirmReset(id, text) }
         : {}),
@@ -1942,13 +1944,12 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** A chat to open `record` in: the main session gets one built as the main one, any other a plain one. */
   #chatFor(record: SessionRecord): LotsmanChat {
     const { id } = record;
-    // With a host in another process the chat joins there, as for any session (`RemoteBackend`).
-    const joined =
-      isAgentChild(record) && !this.#options.remoteBackend
-        ? this.#options.sessionService?.join(id)
-        : undefined;
-    if (joined) return this.#buildChat(false, joined);
-    if (id === this.#mainPin && this.#options.mainSession) return this.#buildChat(true);
+    // With a host in another process the chat joins there, as for any session (`RemoteBackend`). Here a phone
+    // may have opened it: a second controller would start a second agent on it.
+    const service = this.#options.remoteBackend ? undefined : this.#options.sessionService;
+    const joined = isAgentChild(record) ? service?.join(id) : service?.find(id);
+    const main = id === this.#mainPin && this.#options.mainSession !== undefined;
+    if (joined || main) return this.#buildChat(main, joined);
     return this.#pool.blank() ?? this.#buildChat();
   }
 
@@ -2317,6 +2318,37 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (open && isAgentChild(open)) this.#openListed(open.parent!);
     });
     this.add_action(action);
+  }
+
+  /**
+   * A message goes to the subagent `id`: only the chat it belongs to can send it. One that is not open is
+   * opened here, unseen, so that its agent starts with what this window gives a chat. Answers why not now.
+   */
+  #wakeParentOf(id: string): string | undefined {
+    const parent = this.#parentOf(id);
+    if (parent === undefined || this.#liveChat(parent.id)) return undefined;
+    if ([...this.#retiring.keys()].some((chat) => chat.openSessionId === parent.id))
+      return _('The chat it belongs to is just being closed. Try again in a moment.');
+    this.#openStored(this.#fresh(parent));
+    return undefined;
+  }
+
+  /** The chat a subagent belongs to, with the start of a message for its agent to pass on. */
+  #writeToParentOf(id: string): void {
+    const parent = this.#parentOf(id);
+    const record = this.#records.find((one) => one.id === id);
+    if (parent === undefined || record === undefined) return;
+    this.#openListed(parent.id);
+    const chat = this.#liveChat(parent.id);
+    if (chat && chat.unsent.trim() === '')
+      chat.startDraft(`${fmt(_('Tell the subagent “{name}”:'), { name: labelOf(record) })} `);
+  }
+
+  #parentOf(id: string): SessionRecord | undefined {
+    const child = this.#records.find((record) => record.id === id);
+    return child?.parent === undefined
+      ? undefined
+      : this.#records.find(({ id: one }) => one === child.parent);
   }
 
   /** Open the session `id` as its row would, a subagent's included that the list does not have yet. */
@@ -2934,8 +2966,10 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   #lockIfMoved(chat: LotsmanChat, record: SessionRecord): void {
-    if (isMoved(record) && record.movedTo) {
-      chat.setSendReason(fmt(_('This session continues on {device}.'), { device: record.movedTo.name }));
+    // A subagent goes where its chat goes.
+    const moved = isAgentChild(record) ? (this.#parentOf(record.id) ?? record) : record;
+    if (isMoved(moved) && moved.movedTo) {
+      chat.setSendReason(fmt(_('This session continues on {device}.'), { device: moved.movedTo.name }));
       this.#movedChats.add(chat);
     } else if (this.#movedChats.delete(chat)) chat.setSendReason(undefined);
   }

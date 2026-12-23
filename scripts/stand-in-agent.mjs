@@ -54,7 +54,7 @@
  * | `LOTSMAN_STANDIN_STEER`          | unset   | Offer `_session/steering` (ADR 0037): a message joins the turn and is answered at its next step. `background`: it sends the running script to the background, as Claude does. |
  * | `LOTSMAN_STANDIN_SCRIPT_MS`      | unset   | Run a foreground script this long in every turn, so a steered message has something to wait for. |
  * | `LOTSMAN_STANDIN_TASKS`          | unset   | The first turn leaves a stoppable background script and a watcher behind; so many ms later the watcher wakes the agent. |
- * | `LOTSMAN_STANDIN_SUBAGENTS`      | unset   | The first turn starts two subagents the way opencode does: child sessions that outlive the turn. So many ms later one asks to write a file and ends, and the other fails. Each says what it does, and `session/close` with its id stops it. |
+ * | `LOTSMAN_STANDIN_SUBAGENTS`      | unset   | The first turn starts two subagents the way opencode does: child sessions that outlive the turn. So many ms later one asks to write a file and ends, and the other fails. Each says what it does, and `session/close` with its id stops it. After `session/resume` each takes a prompt, running or ended. |
  * | `LOTSMAN_STANDIN_UNIQUE_ID`      | unset   | Name the first session after the process (`ses_standin_p<pid>`): a window starts one process per chat, and a session started over needs a second id. |
  * | `LOTSMAN_STANDIN_TOOL`           | unset   | `<tool> <json>`: the first turn starts the `lotsman` server of its list and calls that tool; every turn says which servers the session has. |
  *
@@ -152,8 +152,12 @@ const SCRIPT_COMMAND = './run-the-long-tests.sh --all --verbose';
 let scripts = 0;
 let turns = 0;
 let backgroundScript = false;
-/** The subagents that work now, by child id: how each is interrupted. */
+/** The subagents that work now, by child id. */
 const children = new Map();
+const CHILD_ID = 'ses_standin_child_';
+/** The subagents that `session/resume` opened, and the one prompt of the client that is open in each. */
+const openChildren = new Set();
+const childPrompts = new Map();
 
 /**
  * The measured `initialize` answer (`AGENTS.md`, "The measured handshake"), with this script's own
@@ -420,6 +424,7 @@ input.on('line', (line) => {
       // No history is replayed — a real agent does, and lotsman deliberately does not record that
       // replay; see `AgentSession.#bindAgent`.
       if (REWIND) replay(String(params.sessionId ?? SESSION_ID));
+      if (String(params.sessionId).startsWith(CHILD_ID)) openChildren.add(params.sessionId);
       return reply(id, sessionState(String(params.sessionId ?? SESSION_ID)));
     case 'session/rewind':
       if (REWIND) return void rewindTo(id, params);
@@ -439,6 +444,7 @@ input.on('line', (line) => {
       cancelTurn();
       return;
     case 'session/prompt':
+      if (String(params.sessionId).startsWith(CHILD_ID)) return void promptChild(id, params);
       void runTurn(id, String(params.sessionId ?? SESSION_ID), params.prompt ?? []);
       return;
     case '_session/steering': {
@@ -453,7 +459,9 @@ input.on('line', (line) => {
     }
     case 'session/close': {
       // opencode takes a subagent's own id here and interrupts it; its parent goes on (measured, 2.6.1).
-      children.get(params.sessionId)?.();
+      children.get(params.sessionId)?.interrupt();
+      openChildren.delete(params.sessionId);
+      childPrompts.get(params.sessionId)?.('cancelled');
       return reply(id, {});
     }
     case '_session/async_task/stop': {
@@ -743,6 +751,31 @@ async function runTurn(id, sessionId, prompt) {
 }
 
 /**
+ * A prompt in a subagent, as `opencode acp` takes it (measured, 2.6.1): one at a time, after `session/resume`.
+ * In one that works the answer comes on both channels and the prompt ends with the work; in one that has ended
+ * it comes under the subagent's own id only, and no status says that it works again.
+ */
+async function promptChild(id, { sessionId, prompt }) {
+  if (!openChildren.has(sessionId)) return replyError(id, -32_603, `no session ${sessionId}`);
+  if (childPrompts.has(sessionId)) return replyError(id, -32_603, 'Session already has an active ACP prompt');
+  const working = children.get(sessionId);
+  const ended = new Promise((resolve) => childPrompts.set(sessionId, resolve));
+  const words = (prompt ?? []).map((block) => block.text ?? '').join(' ');
+  notify(sessionId, { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: words } });
+  for (const text of ['You ', `wrote: ${words}`]) {
+    await pause(DELAY_MS * 5);
+    if (!childPrompts.has(sessionId)) break;
+    const update = { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } };
+    working?.tell({ type: 'update', update });
+    notify(sessionId, update);
+  }
+  if (!working) childPrompts.get(sessionId)?.('end_turn');
+  const stopReason = await ended;
+  childPrompts.delete(sessionId);
+  reply(id, { stopReason });
+}
+
+/**
  * What `opencode acp` sends for its subagent tool (measured, 2.6.1, ADR 0051): the call completes at once,
  * the child session goes on after the turn on a method of its own, and only for a client that declared it.
  * A child's permission request names the parent's session; only its call id says whose it is.
@@ -780,9 +813,10 @@ function startSubagents(sessionId) {
         update: { sessionUpdate: 'tool_call_update', toolCallId: `${id}:call_${n}`, status: 'completed' },
       });
     const status = (value, more) => {
-      if (value === 'running') children.set(id, () => status('interrupted'));
+      if (value === 'running') children.set(id, { interrupt: () => status('interrupted'), tell });
       else if (value !== 'created' && !children.delete(id)) return;
       tell({ type: 'status', status: value, ...more });
+      if (value === 'completed' || value === 'failed') childPrompts.get(id)?.('end_turn');
     };
     const says = (text) =>
       children.has(id) &&

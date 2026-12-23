@@ -322,6 +322,14 @@ export interface LotsmanChatOptions {
   /** Show the page of a subagent that works in this chat (ADR 0051). Absent: its row leads nowhere. */
   readonly onOpenSubagent?: (sessionId: string) => void;
   /**
+   * A message goes to the subagent `sessionId`, right after this. A window opens the chat it belongs to here,
+   * with everything it gives a chat; absent, the session host opens it by itself. A sentence that comes back
+   * says why the message cannot go now, and the words stay in the entry.
+   */
+  readonly onWriteToSubagent?: (sessionId: string) => string | undefined;
+  /** Write to the chat of the subagent `sessionId` instead, where the subagent takes no message. */
+  readonly onWriteToParent?: (sessionId: string) => void;
+  /**
    * Start this session over with `text` in the entry, after asking the person (ADR 0029). It is what
    * "Reset to here" does on the first message. Absent: that message cannot be reset to.
    */
@@ -620,6 +628,7 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _steerNotice: Gtk.Box;
   declare readonly _steerLabel: Gtk.Label;
   declare readonly _steerStop: Gtk.Button;
+  declare readonly _writeToParent: Gtk.Button;
   declare readonly _compactionNotice: Gtk.Box;
   declare readonly _compactionSpinner: Gtk.Spinner;
   declare readonly _compactionFailed: Gtk.Image;
@@ -848,12 +857,21 @@ export class LotsmanChat extends Adw.Bin {
   /** When each agent's adapter last changed while this window ran, ISO by agent id (`markAdapterChanged`). */
   readonly #adapterChanges = new Map<string, string>();
   /** Why no prompt can be sent at all (no agent found), or `undefined`. Feeds the composer. */
-  #unavailable: string | undefined;
+  #offReason: string | undefined;
+  /** Why nothing can be sent from here. A subagent takes a message when its agent says so (ADR 0051). */
+  get #unavailable(): string | undefined {
+    return (
+      this.#offReason ??
+      (this.#isSubagent && this.#agent.snapshot.subagent?.canWrite !== true ? subagentReadOnly() : undefined)
+    );
+  }
   readonly #gate: LotsmanChatOptions['gate'];
   readonly #publish: LotsmanChatOptions['publishQuestion'];
   readonly #hostConversation: LotsmanChatOptions['onConversation'];
   readonly #hostNotice: LotsmanChatOptions['onNotice'];
   readonly #hostActivity: LotsmanChatOptions['onActivity'];
+  readonly #onWriteToSubagent: LotsmanChatOptions['onWriteToSubagent'];
+  readonly #onWriteToParent: LotsmanChatOptions['onWriteToParent'];
   /** Hidden behind another chat in the host: silent, and a failure waits to be shown. */
   #background = false;
   readonly #modelPolicy: ModelPolicy | undefined;
@@ -867,7 +885,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#login = new LoginDialog(options.scrollArea);
 
     this.#limitDismissed = options.limitMemory?.settled ?? new Set();
-    this.#unavailable = options.noAgent?.sendReason;
+    this.#offReason = options.noAgent?.sendReason;
     this.#newChat = options.newChat;
     this.#onFolderUsed = options.onFolderUsed;
     this.#newSessionMemory = options.newSessionMemory ?? (() => EMPTY_NEW_SESSION_MEMORY);
@@ -903,6 +921,8 @@ export class LotsmanChat extends Adw.Bin {
     this.#hostConversation = options.onConversation;
     this.#hostNotice = options.onNotice;
     this.#hostActivity = options.onActivity;
+    this.#onWriteToSubagent = options.onWriteToSubagent;
+    this.#onWriteToParent = options.onWriteToParent;
     this.#loginAgent = options.agent;
     this.#providerOnboarding = options.providerOnboarding === true;
     this.#modelPolicy = options.modelPolicy;
@@ -1302,6 +1322,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#renderFreeModelNotice();
     this._limitChooseModel.connect('clicked', () => void this.#chooseModel());
     this._steerStop.connect('clicked', () => this.#stopAndSend());
+    this._writeToParent.connect('clicked', () => this.#onWriteToParent?.(this.openSessionId!));
     this._adapterRestart.connect('clicked', () => {
       // Between turns only: `restartAgent` leaves a running turn alone and answers false.
       this.#agent
@@ -1370,10 +1391,9 @@ export class LotsmanChat extends Adw.Bin {
     // The recorded agent travels with the session, so the first prompt reattaches it on the copy
     // that holds its history (`resolveRecorded`) rather than on the widget's single agent.
     this.#agent.bind(boundSession(record));
-    // A subagent's page is read, never written (ADR 0051); its chat may have held another session before.
-    if (isAgentChild(record)) this.setSendReason(subagentReadOnly());
-    else if (this.#isSubagent) this.setSendReason(undefined);
+    // Its chat may have held another session before.
     this.#isSubagent = isAgentChild(record);
+    this.#onSnapshot(this.#agent.snapshot);
     this.#config.setReadOnly(this.#isSubagent);
     // `bind` stopped a turn that belongs to another chat; its question, if any, is already settled.
     this.#permissions.close();
@@ -1721,6 +1741,12 @@ export class LotsmanChat extends Adw.Bin {
     // Whatever reached the queue by another road (a spoken line, a message queued before the lock): a
     // read-only chat starts no turn.
     if (this.#unavailable !== undefined) return;
+    const notNow = this.#isSubagent ? this.#onWriteToSubagent?.(this.openSessionId!) : undefined;
+    if (notNow !== undefined) {
+      this.#composer.insertAtCursor(text);
+      this.#briefHint(notNow);
+      return;
+    }
     if (!queued) this.#readAloud?.stop();
     this.#lastSent = { text, images };
     this.#steered = [];
@@ -1846,6 +1872,9 @@ export class LotsmanChat extends Adw.Bin {
   #onSnapshot(snapshot: AgentSnapshot): void {
     const input = composerInput(snapshot, this.#unavailable);
     this.#composer.setInput(input);
+    this.#transcript.setCanSendAgain(this.#unavailable === undefined);
+    this._writeToParent.visible =
+      this.#isSubagent && this.#onWriteToParent !== undefined && composerView(input).writeToParent === true;
     // What waits is held from the first moment of a reset, the stopped turn's end included.
     if (snapshot.rewinding && !this.#rewinding) {
       this.#rewound = false;
@@ -2605,6 +2634,11 @@ export class LotsmanChat extends Adw.Bin {
     return this.#composer.attachImageFile(path);
   }
 
+  /** The beginning of a message in place of what the entry holds; the person goes on behind it. */
+  startDraft(text: string): void {
+    this.#composer.startDraft(text);
+  }
+
   /** Put text back into the entry for review. **Never sends.** */
   restoreDraft(text: string): void {
     this.#composer.insertAtCursor(text);
@@ -3133,9 +3167,8 @@ export class LotsmanChat extends Adw.Bin {
    * composer with `undefined`. The transcript stays; the composer says why it cannot send.
    */
   setSendReason(reason: string | undefined): void {
-    if (this.#unavailable === reason) return;
-    this.#unavailable = reason;
-    this.#transcript.setCanSendAgain(reason === undefined);
+    if (this.#offReason === reason) return;
+    this.#offReason = reason;
     // What waited to be sent was meant for a session that is no longer this chat's to speak to.
     if (reason !== undefined) this.#queue.clear();
     this.#onSnapshot(this.#agent.snapshot);
@@ -3228,6 +3261,7 @@ GObject.registerClass(
       'steerNotice',
       'steerLabel',
       'steerStop',
+      'writeToParent',
       'adapterNotice',
       'adapterHeading',
       'adapterBody',

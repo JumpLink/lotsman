@@ -42,6 +42,7 @@ export declare const InternalChildren: [
   'steerNotice',
   'steerLabel',
   'steerStop',
+  'writeToParent',
   'compactionNotice',
   'compactionSpinner',
   'compactionFailed',
@@ -72,6 +73,7 @@ export interface Children {
   _steerNotice: Gtk.Box;
   _steerLabel: Gtk.Label;
   _steerStop: Gtk.Button;
+  _writeToParent: Gtk.Button;
   _compactionNotice: Gtk.Box;
   _compactionSpinner: Gtk.Spinner;
   _compactionFailed: Gtk.Image;

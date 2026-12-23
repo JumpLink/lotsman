@@ -1,6 +1,7 @@
 /**
  * A subagent's own page in the real window (ADR 0051), with the stand-in agent: its row under its parent, its
- * transcript as it grows, its question, the way back, and Stop.
+ * transcript as it grows, its question, a message to one that has ended and to one that works, the way back,
+ * and Stop. With `LOTSMAN_STANDIN_NO_RESUME=1` the agent takes no message: then the way to the chat it belongs to.
  *
  * The app's own `main.ts` runs here, so the store, the session host and the sidebar are the real ones. With
  * `lotsman listen` of the same profile running beside it, the same steps go over the host's link: both have to
@@ -119,9 +120,25 @@ async function drive(): Promise<void> {
   if (title.title !== 'Write the notes') fail(`the page is called ${title.title}`);
   if (!title.subtitle.startsWith('Subagent of ')) fail(`the header says ${title.subtitle}`);
   if (!window._parentButton.get_mapped()) fail('no way back');
-  if (!shows(chat, 'The agent runs this subagent by itself.')) fail('the entry does not say why it is off');
+  const editable = () => all(chat, Gtk.TextView).find((view) => view.editable);
   if (shows(chat, 'Manual')) fail('it offers a permission mode');
-  if (all(chat, Gtk.TextView).some((view) => view.editable)) fail('the entry takes text');
+  if (GLib.getenv('LOTSMAN_STANDIN_NO_RESUME')) {
+    if (!shows(chat, 'The agent runs this subagent by itself.')) fail('the entry does not say why it is off');
+    if (editable()) fail('the entry takes text');
+    await sleep(300);
+    shoot(window, 'r1-read-only');
+    buttons('Write to its chat instead')[0]!.emit('clicked');
+    await until('the parent’s entry', () => editable() !== undefined);
+    await sleep(500);
+    const draft = editable()!.buffer.text;
+    if (draft !== 'Tell the subagent “Write the notes”: ') fail(`the entry holds ${JSON.stringify(draft)}`);
+    if (window._parentButton.get_mapped()) fail('it is not the parent');
+    shoot(window, 'r2-parent');
+    return;
+  }
+  await until('the entry takes text', () => editable() !== undefined, 2000);
+  if (shows(chat, 'You can only read along.')) fail('it says that nothing can be written');
+  if (buttons('Write to its chat instead').length > 0) fail('it offers the chat although it takes a message');
   if (!shows(chat, 'Report what you find.')) fail('the page does not begin with the task');
   await sleep(300);
   shoot(window, '3-page');
@@ -134,6 +151,25 @@ async function drive(): Promise<void> {
   await until('its end', () => shows(chat, 'The notes are written.') && shows(chat, 'Subagent finished'));
   await sleep(300);
   shoot(window, '5-ended');
+
+  const button = (label: string) =>
+    all(chat, Gtk.Button).find((one) => one.tooltipText?.startsWith(label) && one.sensitive);
+  const write = async (message: string): Promise<void> => {
+    editable()!.buffer.text = message;
+    await sleep(200);
+    button('Send')!.emit('clicked');
+  };
+  const times = (what: string) => labels(chat).filter((label) => label.includes(what)).length;
+  await write('And the blue ones?');
+  await until('it works again', () => button('Stop') !== undefined, 2000);
+  await sleep(150);
+  shoot(window, '5a-written');
+  await until('its answer', () => shows(chat, 'You wrote: And the blue ones?'));
+  await until('its second end', () => times('Subagent finished') === 2);
+  if (times('You wrote: And the blue ones?') !== 1) fail('its answer stands there twice');
+  if (editable()!.buffer.text !== '') fail('the entry keeps what was sent');
+  await sleep(300);
+  shoot(window, '5b-answered');
 
   window._parentButton.emit('clicked');
   await until(
@@ -152,9 +188,26 @@ async function drive(): Promise<void> {
   // Over a host the lines come from the store and the state a moment later.
   const stop = () => all(chat, Gtk.Button).find((button) => button.tooltipText?.startsWith('Stop'));
   await until('Stop', () => stop()?.sensitive === true, 2000);
+  // It waits behind the work like in a chat; "Send now" puts it in, without a stop.
+  const page = all<Gtk.Widget>(chat, Gtk.Widget as never).find(
+    (one) => 'openSessionId' in one,
+  ) as unknown as {
+    send(text: string): string;
+  };
+  if (page.send('Look in the tests too') !== 'queued') fail('it does not wait behind the work');
+  await until('Send now', () => button('Send the queued') !== undefined, 2000);
+  await sleep(150);
+  shoot(window, '6a-waits');
+  button('Send the queued')!.emit('clicked');
+  await until('its answer in the work', () => shows(chat, 'You wrote: Look in the tests too'));
+  if (times('You wrote: Look in the tests too') !== 1) fail('the answer in the work stands there twice');
+  if (shows(chat, 'Subagent stopped')) fail('the message stopped it');
+  await sleep(300);
+  shoot(window, '6b-joined');
+  await until('Stop again', () => stop()?.sensitive === true, 2000);
   stop()!.emit('clicked');
   await until('it stopped', () => shows(chat, 'Subagent stopped'));
-  if (!shows(chat, 'You can only read along.')) fail('the entry is not off after the end');
+  if (!editable()) fail('the entry is off after the end');
   await sleep(300);
   shoot(window, '7-stopped');
   await list();
@@ -168,9 +221,13 @@ if (!GLib.getenv('XDG_DATA_HOME')?.startsWith(GLib.get_tmp_dir())) {
   imports.system.exit(1);
 }
 drive()
-  .catch((error: unknown) => fail(String(error)))
+  .catch((error: unknown) => {
+    const window = (Gio.Application.get_default() as Adw.Application | null)?.get_active_window();
+    if (window) shoot(window, 'failed');
+    fail(String(error));
+  })
   .finally(() => {
-    console.log(failed ? 'FAILED' : `OK: read, answered, left and stopped (${width} px)`);
+    console.log(failed ? 'FAILED' : `OK: read, answered, written to, left and stopped (${width} px)`);
     // Not from here: GJS does not leave out of a promise job while the app's loop runs.
     GLib.idle_add(GLib.PRIORITY_DEFAULT, () => imports.system.exit(failed ? 1 : 0));
   });

@@ -959,6 +959,7 @@ export class TranscriptView {
 
   /** Offer "Send again" or not: a chat that may not send has nothing to offer. */
   setCanSendAgain(can: boolean): void {
+    if (this.#canSendAgain === can) return;
     this.#canSendAgain = can;
     this.#keepNoteLast();
   }

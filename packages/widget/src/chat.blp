@@ -356,6 +356,20 @@ template $LotsmanChat: Adw.Bin {
         }
       }
 
+      // A subagent that takes no message (ADR 0051): the chat it belongs to can pass one on.
+      Gtk.Button writeToParent {
+        visible: false;
+        halign: center;
+        margin-top: 6;
+        label: _("Write to its chat instead");
+        tooltip-text: _("Opens the chat this subagent belongs to. Its agent can pass your message on.");
+
+        styles [
+          "flat",
+          "caption",
+        ]
+      }
+
       // A compaction of the history, running or failed (`core/compaction.ts`): without it a long
       // silent compaction reads as a hang, and Stop abandons it.
       Adw.Clamp {

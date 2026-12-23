@@ -1,224 +1,33 @@
 /**
  * A subagent as a session of its own (ADR 0051 step 2): its record, its page over the host link, the stop and
- * the question on two surfaces. A real store, a real link on loopback, a fixture agent; synthetic only.
+ * the question on two surfaces.
  */
 
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
 import { describe, expect, it } from '@gjsify/unit';
-import { AcpClient } from '@lotsman/acp';
-import { CHILD_UPDATE_METHOD } from '@lotsman/acp/child-sessions';
 import {
-  AgentSession,
-  LinkCaller,
   OPENCODE_COMMAND,
   RemoteBackend,
-  SessionService,
   UnwatchedCards,
   asChatBackend,
-  boundSession,
   callHost,
-  connectLink,
-  listenLink,
   parseOrigin,
-  serveHostLink,
-  storedSubagent,
-  type AgentSessionOptions,
-  type AgentSnapshot,
-  type ChatBackend,
-  type PermissionQuestion,
   type Principal,
-  transcriptHistory,
 } from '@lotsman/core';
+import { newSession } from '@lotsman/session';
+
 import {
-  createSessionStore,
-  createTurnWriter,
-  newSession,
-  type SessionStore,
-  type TranscriptEntry,
-} from '@lotsman/session';
-
-import { FixtureAgent, type FixtureAgentOptions } from '../../support/fixture-agent.ts';
-
-const ROOT = 'ses_fixture_root';
-const CHILD = 'ses_fixture_child_1';
-const NAME = 'Count the colours';
-const TASK = 'Read colours.txt and count the lines.';
-const OPTIONS = [
-  { optionId: 'once', name: 'Allow once', kind: 'allow_once' },
-  { optionId: 'always', name: 'Always allow', kind: 'allow_always' },
-  { optionId: 'reject', name: 'Reject', kind: 'reject_once' },
-];
-
-const until = async (done: () => boolean, ms = 4000): Promise<boolean> => {
-  for (let i = 0; i < ms && !done(); i += 5) await new Promise((r) => setTimeout(r, 5));
-  return done();
-};
-const tick = () => new Promise((resolve) => setTimeout(resolve, 2));
-
-function viewer() {
-  const snapshots: AgentSnapshot[] = [];
-  const entries: TranscriptEntry[] = [];
-  const asked: PermissionQuestion[] = [];
-  const settled: (string | null)[] = [];
-  let answer: (option: string | null) => void = () => undefined;
-  return {
-    snapshots,
-    entries,
-    asked,
-    settled,
-    answer: (option: string | null) => answer(option),
-    events: {
-      onSnapshot: (snapshot: AgentSnapshot) => void snapshots.push(snapshot),
-      onEntries: (batch: TranscriptEntry[]) => void entries.push(...batch),
-      onPermissionSettled: (_id: string, option: string | null) => void settled.push(option),
-      onPermission: (question: PermissionQuestion) =>
-        new Promise<string | null>((resolve) => {
-          asked.push(question);
-          answer = resolve;
-        }),
-    },
-  };
-}
-
-const words = (entries: readonly TranscriptEntry[]): string[] =>
-  entries.map((entry) => `${entry.kind}: ${parseOrigin(entry.text)?.body ?? entry.text}`);
-
-/** A host on a store of its own, as `listen` runs one, with the parent's session open and at rest. */
-async function host(fixture: FixtureAgentOptions = {}, dir = mkdtempSync(join(tmpdir(), 'lotsman-sub-'))) {
-  const agent = new FixtureAgent({
-    capabilities: { sessionCapabilities: { close: {}, resume: {} } },
-    ...fixture,
-  });
-  const store = createSessionStore(join(dir, 'sessions.json'));
-  const writer = createTurnWriter(store);
-  if (!store.get(ROOT))
-    store.create(
-      newSession({ id: ROOT, agent: 'opencode', cwd: '/fixture', at: '2026-12-01T10:00:00.000Z' }),
-    );
-  const service: SessionService = new SessionService({
-    subagent: storedSubagent(store, writer, boundSession),
-    build: (options) =>
-      new AgentSession({
-        ...options,
-        open: async (o) => {
-          const client = new AcpClient({ transport: agent.transport, gate: o.gate });
-          await client.initialize();
-          return { client, logLines: [], agentInfo: 'FixtureAgent', close: () => client.close() };
-        },
-      }),
-  });
-  const optionsFor = (spec: { command: AgentSessionOptions['command'] }) => ({
-    ...spec,
-    inlinePermissions: true,
-    permissionMode: 'auto' as const,
-    append: (id: string, entries: TranscriptEntry[]) => writer.append(id, entries),
-    create: (record: Parameters<SessionStore['create']>[0]) => {
-      writer.flush();
-      store.create(record);
-    },
-    history: transcriptHistory(store, writer),
-  });
-  const parent = viewer();
-  const made = service.host({ ...optionsFor({ command: OPENCODE_COMMAND }), events: parent.events });
-  made.view.bind({ id: ROOT, cwd: '/fixture', agent: { id: 'opencode' } });
-  await made.view.prompt('delegate it');
-  const tell = async (event: Record<string, unknown>, child = CHILD) => {
-    agent.pushNotification(CHILD_UPDATE_METHOD, {
-      rootSessionId: ROOT,
-      childSessionId: child,
-      parentSessionId: ROOT,
-      depth: 1,
-      title: NAME,
-      ...event,
-    });
-    await tick();
-  };
-  const start = async (child = CHILD) => {
-    agent.pushUpdate(ROOT, {
-      sessionUpdate: 'tool_call',
-      toolCallId: `call_${child}`,
-      title: 'subagent',
-      kind: 'think',
-      status: 'in_progress',
-      rawInput: { agent: 'general', description: NAME, prompt: TASK },
-    });
-    await tick();
-    await tell({ type: 'status', status: 'created' }, child);
-    await tell({ type: 'status', status: 'running' }, child);
-  };
-  const says = (text: string, child = CHILD) =>
-    tell(
-      { type: 'update', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } },
-      child,
-    );
-  const ask = async (title = `${NAME}: write note.txt`, child = CHILD) => {
-    const outcome = agent.requestPermission({
-      sessionId: ROOT,
-      toolCall: { toolCallId: `${child}:call_9`, title, kind: 'edit', status: 'pending', rawInput: {} },
-      options: OPTIONS,
-    });
-    await tick();
-    return outcome;
-  };
-  let principal: Principal = { kind: 'person' };
-  const server = await listenLink((link) =>
-    serveHostLink(link, {
-      service,
-      optionsFor,
-      principal: () => principal,
-      // As the app's: only what this host's own record says.
-      resume: () => null,
-    }),
-  );
-  /** Another process: a window or, with `as`, a phone. */
-  const join_ = async (as: Principal = { kind: 'person' }) => {
-    principal = as;
-    const caller = new LinkCaller(await connectLink(server.address));
-    const seen = viewer();
-    return { caller, seen };
-  };
-  return {
-    agent,
-    dir,
-    store,
-    writer,
-    service,
-    parent,
-    chat: made,
-    tell,
-    start,
-    says,
-    ask,
-    join: join_,
-    end: (status = 'completed', child = CHILD) => tell({ type: 'status', status }, child),
-    turns: (id = CHILD) => (writer.flush(), store.get(id)?.turns ?? []),
-    close: async (keep = false) => {
-      await service.close(0);
-      writer.flush();
-      await server.close();
-      if (!keep) rmSync(dir, { recursive: true, force: true });
-    },
-  };
-}
-
-/** A window's way in: a chat of its own first, then the session it opens. */
-const openAsWindow = async (h: Awaited<ReturnType<typeof host>>, id = CHILD) => {
-  const { caller, seen } = await h.join();
-  const raw = new RemoteBackend(caller, { command: OPENCODE_COMMAND, events: seen.events });
-  const backend: ChatBackend = asChatBackend(raw);
-  backend.bind(boundSession(h.store.get(id)!));
-  await until(() => backend.snapshot.subagent !== undefined);
-  return { caller, seen, backend };
-};
-
-const refusal = async (work: Promise<unknown>): Promise<string> =>
-  work.then(
-    () => '',
-    (error: unknown) => (error instanceof Error ? error.message : String(error)),
-  );
+  CHILD,
+  NAME,
+  ROOT,
+  TASK,
+  host,
+  openAsWindow,
+  refusal,
+  tick,
+  until,
+  viewer,
+  words,
+} from '../../support/subagent-host.ts';
 
 export default async function run(): Promise<void> {
   await describe('subagent sessions — the record', async () => {
@@ -389,12 +198,12 @@ export default async function run(): Promise<void> {
   });
 
   await describe('subagent sessions — another process looks at one', async () => {
-    await it('it follows the stream, cannot write, and leaving changes nothing', async () => {
-      const h = await host();
+    await it('it follows the stream, cannot write where no message is taken, and leaving changes nothing', async () => {
+      const h = await host({ capabilities: { sessionCapabilities: { close: {} } } });
       await h.start();
       const { caller, seen, backend } = await openAsWindow(h);
       expect(backend.turnRunning).toBe(true);
-      expect(backend.snapshot.subagent).toStrictEqual({ canStop: true });
+      expect(backend.snapshot.subagent).toStrictEqual({ canStop: true, canWrite: false });
       await h.says('Three lines.');
       expect(await until(() => words(seen.entries).includes('agent: Three lines.'))).toBe(true);
       const prompts = h.agent.prompts.length;
@@ -418,7 +227,7 @@ export default async function run(): Promise<void> {
       await h.end('interrupted');
       expect(await until(() => !backend.turnRunning)).toBe(true);
       expect(h.service.find(ROOT)).toBe(h.chat.hosted);
-      expect(backend.snapshot.subagent).toStrictEqual({ canStop: false });
+      expect(backend.snapshot.subagent).toStrictEqual({ canStop: false, canWrite: true });
       caller.link.close();
       await h.close();
     });
@@ -427,7 +236,7 @@ export default async function run(): Promise<void> {
       const h = await host({ capabilities: { sessionCapabilities: { resume: {} } } });
       await h.start();
       const { caller, backend } = await openAsWindow(h);
-      expect(backend.snapshot.subagent).toStrictEqual({ canStop: false });
+      expect(backend.snapshot.subagent).toStrictEqual({ canStop: false, canWrite: true });
       for (const op of ['cancel', 'stop'] as const)
         expect((await callHost(h.service, { kind: 'person' }, op, { id: CHILD })).ok).toBe(false);
       backend.stop();
@@ -456,7 +265,10 @@ export default async function run(): Promise<void> {
             });
         }
         await tick();
-        expect(h.service.find('a0')?.controller.snapshot.subagent).toStrictEqual({ canStop: stopSubagent });
+        expect(h.service.find('a0')?.controller.snapshot.subagent).toStrictEqual({
+          canStop: stopSubagent,
+          canWrite: false,
+        });
         h.service.find('a0')?.controller.stop();
         await tick();
         expect(h.agent.cancels).toStrictEqual(stopSubagent ? ['a0:generation:2'] : []);
@@ -558,7 +370,7 @@ export default async function run(): Promise<void> {
         ),
       );
       expect(await until(() => read.snapshot.sessionId === CHILD)).toBe(true);
-      expect(read.snapshot.subagent).toStrictEqual({ canStop: false });
+      expect(read.snapshot.subagent).toStrictEqual({ canStop: false, canWrite: true });
       later.caller.link.close();
       await h.close();
     });

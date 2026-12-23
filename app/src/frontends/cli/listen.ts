@@ -60,7 +60,12 @@ import { remotePeers } from '../../core/remote-peers.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { err, pickArgv } from './output.ts';
 import { readConfig, runDeps, trackedAgents } from './listen-deps.ts';
-import { hostSessionOptions, startSessionHost, type RunningHost } from '../../core/session-host.ts';
+import {
+  hostSessionOptions,
+  resumeFor,
+  startSessionHost,
+  type RunningHost,
+} from '../../core/session-host.ts';
 import { serversWithoutWindow, withOwnToken } from '../../core/listen-mcp.ts';
 import { LeftTurns, TurnJournal, WINDOW_WAIT_MS, takeTurns } from '../../core/host-turns.ts';
 import { continuationText, relativesOf } from '../../core/continuation-text.ts';
@@ -391,7 +396,10 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       log: (line) => err(fmt(_('  memory: {line}'), { line })),
     });
     const hostOptions = hostSessionOptions(paths);
-    const service = new SessionService({ subagent: hostOptions.subagent });
+    const service = new SessionService({
+      subagent: hostOptions.subagent,
+      resume: resumeFor(hostOptions),
+    });
     // Taken whoever hosts: left on disk while a window hosts, they would be continued by some later start,
     // long after the person went on with them.
     const interrupted = takeTurns(listen.stateDir);
