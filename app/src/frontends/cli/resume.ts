@@ -17,12 +17,13 @@ import {
   installInterruptHandler,
   openAgent,
   runTurn,
+  subagentReadOnly,
   toTranscript,
   unofferedSentence,
   withAuthHint,
   type LotsmanPaths,
 } from '@lotsman/core';
-import { createSessionStore } from '@lotsman/session';
+import { createSessionStore, isAgentChild } from '@lotsman/session';
 import type { TranscriptEntry } from '@lotsman/session';
 
 import { serversWithoutWindow } from '../../core/listen-mcp.ts';
@@ -80,6 +81,11 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         `session ${id} belongs to agent "${record.agent}", not "${agentId}". ` +
           `Re-run with --agent ${record.agent}.`,
       );
+      process.exitCode = 1;
+      return;
+    }
+    if (isAgentChild(record)) {
+      err(subagentReadOnly());
       process.exitCode = 1;
       return;
     }

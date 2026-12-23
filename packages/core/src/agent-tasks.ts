@@ -394,7 +394,7 @@ export function outlivesItsCall(task: AgentTask): boolean {
 }
 
 /** AIR's terminal subagent states in the list's words: a cancel and a lost child are both a stop. */
-function subagentState(state: string): AgentTaskState {
+export function subagentState(state: string): 'completed' | 'failed' | 'stopped' {
   return state === 'completed' ? 'completed' : state === 'failed' ? 'failed' : 'stopped';
 }
 

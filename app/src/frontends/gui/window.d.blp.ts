@@ -2,6 +2,7 @@
 // Regenerate with `gjsify blueprint types`; `scripts/check-blueprint-sidecars.mjs` holds it.
 
 import type Adw from 'gi://Adw?version=1';
+import type Gtk from 'gi://Gtk?version=4.0';
 
 /** The GtkBuilder XML this `.blp` compiles to. */
 declare const xml: string;
@@ -29,6 +30,7 @@ export declare const InternalChildren: [
   'chatHost',
   'contentHeader',
   'contentTitle',
+  'parentButton',
   'noticeBanner',
 ];
 
@@ -42,5 +44,6 @@ export interface Children {
   _chatHost: Adw.Bin;
   _contentHeader: Adw.HeaderBar;
   _contentTitle: Adw.WindowTitle;
+  _parentButton: Gtk.Button;
   _noticeBanner: Adw.Banner;
 }

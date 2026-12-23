@@ -386,7 +386,10 @@ export {
   type AgentProcess,
   type AgentSnapshot,
   type BoundSession,
+  type SubagentPage,
+  type SubagentStop,
 } from './agent-session.ts';
+export { ChildChat, storedSubagent, type StoredSubagent } from './host/child-chat.ts';
 export { ownAgentSession, type ChatBackend, type ChatBackendFactory } from './host/chat-backend.ts';
 export { HostedSession, type HostedView, type ViewerEvents } from './host/hosted-session.ts';
 export {
@@ -773,6 +776,8 @@ export {
 export {
   composerView,
   offersStop,
+  subagentNoStop,
+  subagentReadOnly,
   type ComposerAction,
   type ComposerInput,
   type ComposerView,
@@ -1250,6 +1255,7 @@ export {
   toWireEntry,
   transcriptEntryOf,
   toWireSession,
+  wireListed,
   PARENT_ON_READER,
   type RemoteActivity,
   type RemoteDevice,

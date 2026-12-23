@@ -1,6 +1,6 @@
 # 51. Subagents of every agent
 
-- Status: **Accepted** for step 1 (the row in the chat), **Proposed** for steps 2 and 3
+- Status: **Accepted** for step 1 (the row in the chat) and step 2 (its own page), **Proposed** for step 3 (writing to it)
 - Date: 2026-12-23
 - Deciders: Pascal Garber
 - Related: [ADR 0016](0016-agent-tasks-and-air-extensions.md) (Claude's subagents, amended here),
@@ -72,33 +72,49 @@ is one tool call however many it starts. gemini-cli, qwen-code, kilocode and cli
    holds for Claude's background subagents too.
 6. **A child the agent goes silent about is dropped** on a load of its parent (`lostOnLoad`), or its row would run for ever.
 
-### Step 2: the child in the sidebar (proposed)
+### Step 2: the child in the sidebar
 
 1. **One model, one mark.** A child is a `SessionRecord` with `parent`, like a sub-session, and `agentChild: true`: it
-   belongs to the agent. It never has a process of its own. Everything goes over its parent's connection, so two
-   processes never write one session.
-2. **What it can do is live state, never in the record**: `view` always, `stop` and `write` as the channel that
-   announced it says, checked against the capabilities of the agent (`sessionCapabilities.close`, `resume`), and
-   taken back when the agent refuses. Never from the agent's name.
-3. **Its transcript is written from the live stream**, the start prompt first. While a prompt of the client is open in a
-   child, only the updates under its own id are taken, so nothing stands there twice. A replay is not recorded for a child
-   Lotsman already has. A later generation continues the same record.
-4. **Restart.** The record stays. One that was running is marked as stopped, because its agent ended. ADR 0045 does not
-   continue it: that is its parent's to decide. It goes when its parent is deleted.
-5. **No limit counts it**, and it is not retired. The memory limit does see it: its work is in the parent's process.
-6. **Never pre-authorized.** Its question stands in its own page and in its parent's, one question on two surfaces; the
-   first answer of the person counts (ADR 0034). Auto and grants never answer it.
-7. **The sidebar stays quiet.** Children are folded under their parent. The parent's row says how many run or ask. Unfolded,
-   running ones come first, then the five newest ended ones, dimmed, then "Show all".
-8. **Stop.** OpenCode: `session/close`; the history stays and can be loaded. Claude: `session/cancel`, offered when the spawn
-   carries the capability or Lotsman's lines in the adapter say they took hold. Otherwise the button is off, with the
-   reason.
-9. **Reading by agents.** `lotsman_sessions_list` lists a child under its parent with its mark; whoever may read the
-   parent may read it. `session_send` and `session_stop` refuse it until step 3.
+   belongs to the agent. It never has a process of its own. Everything goes over its parent's connection.
+2. **One writer.** The controller that holds the parent (`AgentSession`) writes the child's record and transcript, in the
+   same batches as its own. Its page (`ChildChat`) is a hosted session without an agent behind it, so a window, a second one
+   and a phone reach it on the path they have for every session. When `lotsman listen` hosts, a window writes nothing.
+3. **The agent chose the child's id, so the id proves nothing.** A child whose id is its parent's or that of a session open
+   here is ignored. A record that exists is continued only if it is a subagent of the same parent and the same agent.
+   Otherwise an agent could write into a conversation that is not its own.
+4. **What it can do is live state, never in the record**: `view` always, `stop` as the channel that announced it says,
+   checked against the agent's capabilities. Never from the agent's name.
+5. **Its transcript is the live stream**, with what it was asked to do first, marked as written by the agent. OpenCode does not send
+   that text, so it comes from the call that started the child. A replay is not recorded. A later generation continues
+   the same record.
+6. **Restart.** The record stays. One without an end gets the line that says it stopped when it is opened next, dated like its last
+   line. ADR 0045 does not continue it: that is its parent's to decide. *Reset to here* on the parent (ADR 0044) leaves
+   it alone. Removing the parent's record removes its children with their transcripts.
+7. **No limit counts it**, and it is not retired. The memory limit does see it: its work is in the parent's process.
+8. **Never pre-authorized.** Its question stands on its own page and in its parent's chat, one question on two surfaces; the
+   first answer of the person counts (ADR 0034). Auto and grants never answer it. A question notifies as the
+   parent's does; the end of a child does not.
+9. **The sidebar stays quiet.** Children are folded under their parent, whose row says how many run or ask. Unfolded, running ones
+   come first, then the five newest ended ones, then "Show older subagents". A row is built when it is first shown.
+10. **Reading the list reads no child's transcript** (`SessionStore.all`); opening the child does.
+11. **Stop.** OpenCode: `session/close`; the history stays and can be loaded. Claude: `session/cancel`, offered when the spawn
+    carries the capability or Lotsman's lines in the adapter say they took hold (`_meta.lotsman.stopSubagent`, by the
+    rules of ADR 0037). Otherwise the button is off, with the reason.
+12. **The entry is off, with one reason**, until step 3. The header names the parent and leads back to it.
+13. **Reading by agents.** `lotsman_sessions_list` lists a child under its parent with its mark; whoever may read the
+    parent may read it. `session_send`, `session_ask` and `session_stop` refuse it. So do `lotsman resume`, `rewind`
+    and `cancel`.
+
+Measured with 200 children of 200 lines under one of 20 chats: reading the list at start takes 19 to 27 ms instead of 12 to 14 ms.
+No row is built for them, and the time to the first window did not differ (0.5 to 0.9 s in both cases).
+
+Checked in the real window at 360 and 900 px against OpenCode, Claude and pi with scripted local models: open, answer, end and
+stop. With the stand-in also over the link to `lotsman listen` (`app/tests/probes/subagent-page.ts`).
 
 ### Step 3: writing to it (proposed)
 
 OpenCode: resume the child on the parent's connection, then prompt. After a restart the parent's agent is started first.
+While a prompt of the client is open in a child, only the updates under its own id are taken, so nothing stands there twice.
 Where writing is not possible (Claude, pi) the entry is off, says why, and offers a message to the parent instead, with the
 subagent named. That works for Claude: it reached a running child and woke an ended one, if the model does as asked.
 
@@ -106,6 +122,7 @@ subagent named. That works for Claude: it reached a running child and woke an en
 
 - pi shows one row per call, also for several subagents at once, and no steps of the single ones. It gets no page: there
   is no child, only a call.
+- Lotsman has no way to delete a session yet, and so no undo. The store already removes a parent's children with it.
 - Subagents in `lotsman start` and in a task of `listen` stay invisible.
 - The lines in Claude's adapter are a second reason to have them. They do nothing when the adapter looks different.
 

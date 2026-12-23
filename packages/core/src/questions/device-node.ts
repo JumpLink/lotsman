@@ -68,6 +68,7 @@ import {
   parseWireTranscript,
   readTranscript,
   toWireSession,
+  wireListed,
   type WireSession,
   type WireTranscript,
 } from './remote-sessions.ts';
@@ -255,6 +256,8 @@ export interface DeviceNodeOptions {
 /** Where the node reads the sessions it serves: the records, fresh on every call. */
 export interface SessionSource {
   records(): readonly SessionRecord[];
+  /** One session with its transcript, which `records` leaves out for a subagent. Absent: it never does. */
+  record?(sessionId: string): SessionRecord | undefined;
   /** Whether a turn runs in this session now; absent: never said. */
   running?(sessionId: string): boolean;
 }
@@ -565,7 +568,7 @@ export class DeviceNode {
       );
       const running = this.#options.sessions?.running;
       return {
-        sessions: records.map((record) =>
+        sessions: wireListed(records).map((record) =>
           toWireSession(
             record,
             waiting.has(record.id) ? 'waiting' : running?.(record.id) ? 'running' : undefined,
@@ -582,7 +585,7 @@ export class DeviceNode {
       throw new RpcError('malformed', 'after is an index');
     const record = records.find((candidate) => candidate.id === id);
     if (!record) throw new RpcError('unknown-session', `there is no session ${id}`);
-    return readTranscript(record, after as number | undefined);
+    return readTranscript(this.#options.sessions?.record?.(id) ?? record, after as number | undefined);
   }
 
   /** The sessions of a connected device (`s.list`); throws when it is not connected or refuses. */

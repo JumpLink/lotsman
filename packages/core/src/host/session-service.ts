@@ -11,9 +11,11 @@
  * No `gi://`, no timers: the host process decides when to look (`retireIdle`).
  */
 
-import { AgentSession, type AgentSessionOptions } from '../agent-session.ts';
+import { AgentSession, type AgentSessionOptions, type BoundSession } from '../agent-session.ts';
 import type { SessionOfGroup } from '../memory/look.ts';
+import type { PermissionQuestion } from '../permission.ts';
 import type { ChatBackend, ChatBackendFactory } from './chat-backend.ts';
+import { ChildChat, type StoredSubagent } from './child-chat.ts';
 import { HostedSession, type HostedView } from './hosted-session.ts';
 
 /** What a session tool, a device or a window reads of a live session. */
@@ -24,17 +26,21 @@ export interface SessionServiceOptions {
   readonly build?: (options: AgentSessionOptions) => AgentSession | ChatBackend;
   /** A hosted session changed in a way a list shows (status, id, viewers). */
   readonly onChange?: () => void;
+  /** The stored session `id` when it is a subagent's (`storedSubagent`), so that it can be opened to read. */
+  readonly subagent?: (id: string) => StoredSubagent | null;
 }
 
 export class SessionService {
   readonly #build: (options: AgentSessionOptions) => AgentSession | ChatBackend;
   readonly #onChange: () => void;
+  readonly #subagent: NonNullable<SessionServiceOptions['subagent']>;
   readonly #slots = new Map<number, HostedSession>();
   #next = 1;
 
   constructor(options: SessionServiceOptions = {}) {
     this.#build = options.build ?? ((o) => new AgentSession(o));
     this.#onChange = options.onChange ?? (() => undefined);
+    this.#subagent = options.subagent ?? (() => null);
   }
 
   /** A factory for `LotsmanChatOptions.backend`: each chat built with it is a hosted session's viewer. */
@@ -46,12 +52,14 @@ export class SessionService {
   host(options: AgentSessionOptions): { slot: number; hosted: HostedSession; view: HostedView } {
     const slot = this.#next++;
     const { events, ...rest } = options;
-    const hosted = new HostedSession(
+    const hosted: HostedSession = new HostedSession(
       (fanOut) =>
         this.#build({
           ...rest,
+          subagents: (child) => this.#pageOf(child, hosted),
           events: {
             ...fanOut,
+            onPermission: (question) => this.#ask(hosted, fanOut.onPermission!(question), question),
             onSnapshot: (snapshot) => {
               fanOut.onSnapshot(snapshot);
               this.#onChange();
@@ -65,10 +73,85 @@ export class SessionService {
     return { slot, hosted, view };
   }
 
+  /**
+   * The hosted session `id` for someone who opens it: the live one, or a subagent's that has ended, which
+   * needs no agent to be read. `undefined`: it takes an agent, and that is the caller's to start.
+   */
+  join(id: string): HostedSession | undefined {
+    const live = this.find(id);
+    if (live) return live;
+    const stored = this.#subagent(id);
+    if (!stored) return undefined;
+    const hosted = this.#addChild(stored.session);
+    // After the caller is its viewer and has drawn the record it read before.
+    if (stored.late.length > 0) queueMicrotask(() => (hosted.controller as ChildChat).entries(stored.late));
+    return hosted;
+  }
+
+  /** The page of a subagent that starts, or runs again while someone reads it. `null`: the id is another's. */
+  #pageOf(child: BoundSession, owner: HostedSession): ChildChat | null {
+    const held = this.find(child.id)?.controller;
+    if (held && (!(held instanceof ChildChat) || (held.running && held.owner !== owner))) return null;
+    const page = held ?? (this.#addChild(child).controller as ChildChat);
+    page.owner = owner;
+    if (!held) this.#onChange();
+    return page;
+  }
+
+  #addChild(child: BoundSession): HostedSession {
+    const slot = this.#next++;
+    const hosted: HostedSession = new HostedSession(
+      (fanOut) =>
+        new ChildChat(child, {
+          ...fanOut,
+          onSnapshot: (snapshot) => {
+            fanOut.onSnapshot(snapshot);
+            this.#dropIdleChild(slot);
+            this.#onChange();
+          },
+        }),
+      undefined,
+      () => this.#dropIdleChild(slot),
+    );
+    this.#slots.set(slot, hosted);
+    return hosted;
+  }
+
+  /** A subagent that does not work and that nobody reads costs nothing: its record is all there is. */
+  #dropIdleChild(slot: number): void {
+    // Later: whoever ended it or left may be about to join it again, or has just made it.
+    queueMicrotask(() => {
+      const hosted = this.#slots.get(slot);
+      if (hosted && hosted.viewers === 0 && !busy(hosted)) this.#slots.delete(slot);
+    });
+  }
+
+  /**
+   * One question in one chat, and in its subagent's page as well when it is one's. The first answer counts,
+   * and both cards go with it (ADR 0051).
+   */
+  async #ask(
+    hosted: HostedSession,
+    here: Promise<string | null | undefined>,
+    question: PermissionQuestion,
+  ): Promise<string | null> {
+    const id = question.view.childSession;
+    const child = id === undefined ? undefined : this.find(id);
+    if (!(child?.controller instanceof ChildChat) || child.controller.owner !== hosted)
+      return (await here) ?? null;
+    const answer = (await Promise.race([here, child.controller.ask(question)])) ?? null;
+    child.controller.settle(question.id, answer);
+    child.answer(question.id, answer);
+    hosted.answer(question.id, answer);
+    return answer;
+  }
+
   /** End one hosted session, bound or not (a chat retired before its first prompt), and forget it. */
   async release(hosted: HostedSession, graceMs?: number): Promise<void> {
     for (const [slot, held] of this.#slots) {
       if (held !== hosted) continue;
+      // A subagent's page is not its life: its parent runs it, and the slot goes when it has ended.
+      if (hosted.controller instanceof ChildChat) return;
       this.#slots.delete(slot);
       await hosted.end(graceMs);
       this.#onChange();
@@ -99,6 +182,7 @@ export class SessionService {
   async end(id: string, graceMs?: number): Promise<boolean> {
     for (const [slot, hosted] of this.#slots) {
       if (hosted.controller.snapshot.sessionId !== id) continue;
+      if (hosted.controller instanceof ChildChat) return true;
       this.#slots.delete(slot);
       await hosted.end(graceMs);
       this.#onChange();

@@ -180,6 +180,11 @@ export function narrowAsyncTaskNotification(params: unknown): AsyncTaskNotificat
   }
 }
 
+const offersCancel = (capabilities: unknown): boolean => {
+  const { cancel } = (capabilities ?? {}) as { cancel?: unknown };
+  return typeof cancel === 'object' && cancel !== null;
+};
+
 /** The two updates of `nativeSubagentSessions` that a parent session gets, in AIR's form. */
 export interface SubagentSpawned {
   readonly sessionUpdate: 'subagent_spawned';
@@ -192,6 +197,21 @@ export interface SubagentSpawned {
   readonly prompt: string | null;
   /** The agent says nothing more about it once its session is loaded again (ADR 0051). */
   readonly lostOnLoad?: true;
+  /**
+   * The call the agent ends it with. `cancel`: `session/cancel` with the child's id, offered with the
+   * announcement (`capabilities.cancel`, the shape of ACP's subagent draft). `close`: `session/close`, for an
+   * agent that offers that. Absent: the announcement offers neither.
+   */
+  readonly stop?: 'cancel' | 'close';
+}
+
+/**
+ * The id a subagent keeps over its runs. `claude-agent-acp` names a later run of an ended subagent
+ * `<id>:generation:<n>`: the same subagent with the same history, so its session is the same one. Only the
+ * end of the id is read; any other id is its own.
+ */
+export function subagentIdentity(id: string): string {
+  return id.replace(/:generation:\d+$/, '');
 }
 
 /** The terminal states AIR's draft reports. */
@@ -234,6 +254,7 @@ export function narrowSubagentNotification(params: unknown): SubagentNotificatio
           name: text(raw['name']) ?? text(raw['task']) ?? child,
           task: text(raw['task']),
           prompt: text(raw['prompt']),
+          ...(offersCancel(raw['capabilities']) ? { stop: 'cancel' as const } : {}),
         },
       };
     case 'subagent_state_update': {

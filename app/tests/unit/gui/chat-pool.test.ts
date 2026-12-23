@@ -206,6 +206,8 @@ export default async () => {
       expect(p.waitingHidden()).toBe(undefined);
       p.add(hidden);
       expect(p.waitingHidden()).toBe(hidden);
+      // Its question is on its subagent's page, which is the one shown (ADR 0051).
+      expect(p.waitingHidden('B')).toBe(undefined);
     });
 
     await it('gives self-control the one running chat, else the visible one', async () => {

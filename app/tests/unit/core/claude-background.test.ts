@@ -31,6 +31,16 @@ const KNOWN = `export class ClaudeAcpAgent {
     ['3', { parentToolUseId: 'agent', isSubagent: true, taskType: 'local_agent', backgrounded: false }],
     ['4', { parentToolUseId: 'over', isSubagent: false, taskType: 'local_bash', backgrounded: false, endedPerLevel: true }],
   ]) } };
+  stopped = [];
+  children = { nativeSubagentRuntime: { children: new Map([
+    ['task-1', { sessionId: 'a0', announced: true }],
+    ['task-2', { sessionId: 'a1', announced: true, terminalState: 'completed' }],
+    ['task-3', { sessionId: 'a2', announced: false }],
+  ]) }, query: { stopTask: async (id) => { this.stopped.push(id); } } };
+  async cancelChildSession(id) {
+    // As the adapter's: nativeSubagentRuntime.cancelChild with query.stopTask, in the draft's form only.
+    return id === 'draft';
+  }
   async steer(params, options = {}) { return { priority: options.interrupt ? 'now' : 'next' }; }
 }`;
 
@@ -49,6 +59,12 @@ async function adapter(agentFile: string | null, nodeOptions = ''): Promise<Reco
        console.log(JSON.stringify({
          inherited: process.env.NODE_OPTIONS ?? null,
          initialize: await agent?.initialize?.(),
+         stops: agent?.cancelChildSession && await (async () => {
+           agent.sessions.p = agent.children;
+           const taken = [];
+           for (const id of ['draft', 'a0', 'a1', 'a2', 'other']) taken.push(await agent.cancelChildSession(id));
+           return [taken, agent.stopped];
+         })(),
          plain: await steer(undefined),
          background: await steer('runs'),
          others: [await steer('not started'), await steer('moved'), await steer('agent'), await steer('over'),
@@ -132,8 +148,10 @@ export default async function run(): Promise<void> {
         inherited: null,
         initialize: {
           protocolVersion: 1,
-          _meta: { steering: { supported: true }, lotsman: { background: true } },
+          _meta: { steering: { supported: true }, lotsman: { background: true, stopSubagent: true } },
         },
+        // The draft's own, one that works, and three that cannot be stopped: over, not announced, unknown.
+        stops: [[true, true, false, false, false], ['task-1']],
         plain: { priority: 'next' },
         background: { priority: 'now', _meta: { lotsman: { background: true } } },
         // Not started, in the background already, a subagent, over, no call named, another session.
@@ -150,10 +168,17 @@ export default async function run(): Promise<void> {
     await it('do nothing to an adapter that looks different, and never stop it from starting', async () => {
       const older = await adapter(KNOWN.replace("options.interrupt ? 'now' : 'next'", "'next'"));
       expect(older['background']).toStrictEqual({ priority: 'next' });
+      // One of the two looks different: only that one is off.
       expect(older['initialize']).toStrictEqual({
         protocolVersion: 1,
-        _meta: { steering: { supported: true } },
+        _meta: { steering: { supported: true }, lotsman: { stopSubagent: true } },
       });
+      const renamed = await adapter(KNOWN.replace('nativeSubagentRuntime.cancelChild', 'children.cancel'));
+      expect(renamed['initialize']).toStrictEqual({
+        protocolVersion: 1,
+        _meta: { steering: { supported: true }, lotsman: { background: true } },
+      });
+      expect((renamed['stops'] as unknown[])[1]).toStrictEqual([]);
       for (const file of [null, 'export const Renamed = 1;'])
         expect((await adapter(file))['inherited']).toBe(null);
     });

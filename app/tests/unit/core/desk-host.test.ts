@@ -12,6 +12,7 @@ import { deskHost, type DeskWindow } from '../../../src/core/desk-host.ts';
 function window(chats: Record<string, { running: boolean }>, cancelled: string[]): DeskWindow {
   return {
     records: () => [],
+    record: () => undefined,
     chat: (id) => (chats[id] ? { status: chats[id].running ? 'running' : 'idle' } : null),
     cancelChat: (id) => {
       if (!chats[id]) return null;

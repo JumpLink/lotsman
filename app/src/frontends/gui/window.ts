@@ -84,6 +84,7 @@ import { hostname } from 'node:os';
 
 import {
   childrenOf,
+  isAgentChild,
   isMoved,
   labelOf,
   needsNaming,
@@ -578,6 +579,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   declare readonly _contentPage: Adw.NavigationPage;
   declare readonly _contentHeader: Adw.HeaderBar;
   declare readonly _contentTitle: Adw.WindowTitle;
+  /** Back to the chat a subagent belongs to; shown on a subagent's page only. */
+  declare readonly _parentButton: Gtk.Button;
   /** Holds `LotsmanChat`, and is the whole of the window's side of the split. */
   declare readonly _chatHost: Adw.Bin;
   declare readonly _noticeBanner: Adw.Banner;
@@ -722,6 +725,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #offerGate = new OfferGate();
   /** What the last offered session ended in, while it is on screen: a new one replaces it. */
   #offeredNotice: Adw.AlertDialog | null = null;
+  /** The subagents looked for in the store already, once each. */
+  readonly #seenSubagents = new Set<string>();
   /** The records the sidebar lists, newest first — the list a new conversation is added to. */
   #records: SessionRecord[] = [];
   /** Chats made read-only because their session continues on another device (ADR 0040). */
@@ -872,6 +877,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             onMoveTo: (record: SessionRecord) => void this.#moveTo(record),
             canMoveTo: (record: SessionRecord) =>
               !isMoved(record) &&
+              !isAgentChild(record) &&
               stateAgentOf(record.agent) !== null &&
               this.#remoteSessions?.hasPeers === true,
           }
@@ -1002,6 +1008,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installLogin();
     this.#installRename(app);
     this.#installReset();
+    this.#installOpenParent();
     this.#installTakeOver();
     this.#installMainSession();
     this.#installOnlyHere();
@@ -1100,7 +1107,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    * chose since startup — the folder, the permission mode, the read-aloud toggle — so a new chat
    * starts where the last one left off, as the single chat did.
    */
-  #buildChat(main = false): LotsmanChat {
+  #buildChat(main = false, joined?: HostedSession): LotsmanChat {
     const options = this.#options;
     const mainCwd = main ? this.#mainCwd() : null;
     const newChat = options.newChat
@@ -1130,7 +1137,10 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(service && !options.remoteBackend
         ? {
             backend: (backendOptions: AgentSessionOptions) => {
-              const made = service.host(backendOptions);
+              // A subagent's page is its parent's to feed: this chat joins it and starts nothing.
+              const made = joined
+                ? { hosted: joined, view: joined.attach(backendOptions.events) }
+                : service.host(backendOptions);
               hosted = made.hosted;
               return made.view;
             },
@@ -1145,6 +1155,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
       ...(options.history ? { history: options.history } : {}),
       runningChildren: (id) => this.#runningChildren(id),
+      onOpenSubagent: (id) => this.#openListed(id),
       ...(newChat && !options.noAgent
         ? { startOverWith: (id: string, text: string) => void this.#confirmReset(id, text) }
         : {}),
@@ -1189,8 +1200,9 @@ export class MainWindow extends Adw.ApplicationWindow {
         : {}),
       ...(options.windowQuestions
         ? {
+            // A subagent's question is on its parent's page too, which publishes it.
             publishQuestion: (question: PermissionQuestion, sessionId: string) =>
-              options.windowQuestions?.publish(question.view, sessionId) ?? null,
+              chat?.isSubagent ? null : (options.windowQuestions?.publish(question.view, sessionId) ?? null),
             publishAsk: (ask: PersonAsk, sessionId: string) =>
               options.windowQuestions?.publishAsk(ask, sessionId) ?? null,
           }
@@ -1329,6 +1341,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (this.#activitySource !== null || this.#closing) return;
     this.#activitySource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
       this.#activitySource = null;
+      // A short one may be over before the host is looked at again (`#watchHost`).
+      const started = this.#pool.all.flatMap((chat) => chat.runningSubagents);
+      this.#admitSubagents(started.filter((id) => !this.#seenSubagents.has(id)));
+      for (const id of started) this.#seenSubagents.add(id);
       this.#showActivity();
       for (const chat of this.#pool.all) {
         this.#watchAgent(chat);
@@ -1342,7 +1358,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       for (const chat of Array.from(this.#proposed.keys()))
         if (!this.#askedCards.has(chat) && startFailed(chat))
           this.#settleProposal(chat, null, startFailure(chat));
-      this.#waitingBanner.revealed = this.#pool.waitingHidden() !== undefined;
+      this.#waitingBanner.revealed = this.#waitingHidden() !== undefined;
       this.#scheduleSweep();
       return GLib.SOURCE_REMOVE;
     });
@@ -1447,7 +1463,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /**
    * Ask the host every 2 s which sessions run or wait. A live id the list does not have yet (started in
-   * `listen` after this window read the store) reloads the list once.
+   * `listen` after this window read the store) reloads the list once; a subagent's is read alone.
    */
   #watchHost(
     read: () => Promise<readonly LiveEntry[]>,
@@ -1463,9 +1479,9 @@ export class MainWindow extends Adw.ApplicationWindow {
           if (this.#closing) return;
           const next = liveActivity(entries);
           // Once per id: a live session the store does not list (another profile's) must not reload every tick.
-          const unknown = entries.some(
-            (entry) => !this.#records.some((record) => record.id === entry.id) && !asked.has(entry.id),
-          );
+          const unknown = entries
+            .map(({ id }) => id)
+            .filter((id) => !this.#records.some((record) => record.id === id) && !asked.has(id));
           for (const entry of entries) asked.add(entry.id);
           const same =
             next.size === this.#hostActivity.size &&
@@ -1479,7 +1495,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           }
           for (const id of new Set([...ended, ...next.keys()]))
             if (!this.#pool.find(id)) this.#desk.observe(id);
-          if (unknown) this.#refreshSessions();
+          if (!this.#admitSubagents(unknown)) this.#refreshSessions();
           if (!same) this.#showActivity();
         })
         .then(async () => this.#showMemory(await memory()))
@@ -1504,9 +1520,17 @@ export class MainWindow extends Adw.ApplicationWindow {
     );
   }
 
+  /** A hidden chat that waits. Not the parent of the subagent on screen, whose question is right there. */
+  #waitingHidden(): LotsmanChat | undefined {
+    const shown = this.#pool.visible;
+    return this.#pool.waitingHidden(
+      shown?.isSubagent && shown.awaitingPerson ? this.#openRecord?.parent : undefined,
+    );
+  }
+
   /** The banner's Open: show the hidden chat that waits, the way its sidebar row would. */
   #openWaiting(): void {
-    const chat = this.#pool.waitingHidden();
+    const chat = this.#waitingHidden();
     if (!chat) return;
     const id = chat.openSessionId;
     const record = id === null ? undefined : this.#sessions.select(id);
@@ -1588,6 +1612,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             return this.#records;
           }
         },
+        record: (id) => this.#options.loadSession(id),
         devices: () => this.#deskDevices(),
         startOn: (device, start, prompt, parent) => this.#startOnDevice(device, start, prompt, parent),
         talkOn: (device, id, text, from, waitMs) => {
@@ -1876,7 +1901,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** A chat on the stored conversation, with the words left unsent in it. Starts no agent. */
   #openStored(record: SessionRecord): LotsmanChat {
-    const chat = this.#chatFor(record.id);
+    const chat = this.#chatFor(record);
     chat.open(record);
     if (this.#continue?.staysManual(record.id)) void chat.setSessionMode('manual').catch(() => {});
     const draft = this.#drafts.take(record.id);
@@ -1884,8 +1909,15 @@ export class MainWindow extends Adw.ApplicationWindow {
     return chat;
   }
 
-  /** A chat to open `id` in: the main session gets one built as the main one, any other a plain one. */
-  #chatFor(id: string): LotsmanChat {
+  /** A chat to open `record` in: the main session gets one built as the main one, any other a plain one. */
+  #chatFor(record: SessionRecord): LotsmanChat {
+    const { id } = record;
+    // With a host in another process the chat joins there, as for any session (`RemoteBackend`).
+    const joined =
+      isAgentChild(record) && !this.#options.remoteBackend
+        ? this.#options.sessionService?.join(id)
+        : undefined;
+    if (joined) return this.#buildChat(false, joined);
     if (id === this.#mainPin && this.#options.mainSession) return this.#buildChat(true);
     return this.#pool.blank() ?? this.#buildChat();
   }
@@ -2221,7 +2253,65 @@ export class MainWindow extends Adw.ApplicationWindow {
   #setOpenRecord(record: SessionRecord | null): void {
     this.#openRecord = record;
     if (this.#renameAction) this.#renameAction.enabled = record !== null;
-    if (this.#resetAction) this.#resetAction.enabled = record !== null;
+    const subagent = record !== null && isAgentChild(record);
+    if (this.#resetAction) this.#resetAction.enabled = record !== null && !subagent;
+    this._parentButton.visible = subagent;
+    // One way back: from here it is the parent, and from there the list.
+    this._contentPage.canPop = !subagent;
+    if (subagent) {
+      const text = fmt(_('Back to {parent}'), { parent: this.#parentLabel(record) });
+      this._parentButton.tooltipText = text;
+      this._parentButton.update_property([Gtk.AccessibleProperty.LABEL], [text]);
+    }
+  }
+
+  /** What the chat is called that `record`, a subagent, belongs to. */
+  #parentLabel(record: SessionRecord): string {
+    const parent = this.#records.find(({ id }) => id === record.parent);
+    return parent ? labelOf(parent) : record.agent;
+  }
+
+  /** `win.open-parent`: from a subagent's page to the chat it belongs to. */
+  #installOpenParent(): void {
+    const action = new Gio.SimpleAction({ name: 'open-parent' });
+    action.connect('activate', () => {
+      const open = this.#openRecord;
+      if (open && isAgentChild(open)) this.#openListed(open.parent!);
+    });
+    this.add_action(action);
+  }
+
+  /** Open the session `id` as its row would, a subagent's included that the list does not have yet. */
+  #openListed(id: string): void {
+    this.#admitSubagents([id]);
+    const record = this.#sessions.select(id);
+    if (record) this.#open(record);
+  }
+
+  /**
+   * Put subagents into the list that started since it was read. One read each: the store holds every
+   * transcript, and a parent starts dozens a day. Answers whether every id is in the list now.
+   */
+  #admitSubagents(ids: readonly string[]): boolean {
+    const fresh: SessionRecord[] = [];
+    let all = true;
+    for (const id of ids) {
+      if (this.#records.some((record) => record.id === id)) continue;
+      let record: SessionRecord | undefined;
+      try {
+        record = this.#options.loadSession(id);
+      } catch {
+        // Not readable now: the next full read says why.
+      }
+      if (record && isAgentChild(record)) fresh.push({ ...record, turns: [] });
+      else all = false;
+    }
+    if (fresh.length > 0) {
+      this.#records = [...fresh, ...this.#records];
+      this.#sessions.setSessions(this.#records);
+      this.#showActivity();
+    }
+    return all;
   }
 
   // ─── starting a session over (ADR 0029) ─────────────────────────────────────────────────────
@@ -2278,9 +2368,12 @@ export class MainWindow extends Adw.ApplicationWindow {
       const status = this.#options.sessionService?.status(child) ?? this.#hostActivity.get(child);
       return status === 'running';
     };
-    return childrenOf(this.#records, id)
-      .filter((record) => works(record.id))
-      .map(labelOf);
+    return (
+      childrenOf(this.#records, id)
+        // Its agent's subagents are its own running work, which is named already.
+        .filter((record) => !isAgentChild(record) && works(record.id))
+        .map(labelOf)
+    );
   }
 
   /** The live chat a message for `id` goes to: the fresh one when `id` was started over, else its own. */
@@ -2405,7 +2498,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (setParent && slot.parent !== undefined) setParent(id, slot.parent);
       if (setParent)
         for (const record of this.#sessionHost().records())
-          if (record.parent === slot.from && record.id !== id) setParent(record.id, id);
+          // A subagent stays with the conversation that ran it (ADR 0051).
+          if (record.parent === slot.from && record.id !== id && !isAgentChild(record))
+            setParent(record.id, id);
       this.#refreshSessions();
       if (slot.title !== undefined) this.#applyTitle(id, slot.title);
     } catch (error) {
@@ -2579,7 +2674,9 @@ export class MainWindow extends Adw.ApplicationWindow {
   #nameContent(record: SessionRecord): void {
     this._contentPage.title = labelOf(record);
     this._contentTitle.title = labelOf(record);
-    this._contentTitle.subtitle = displayCwd(record.cwd, GLib.get_home_dir());
+    this._contentTitle.subtitle = isAgentChild(record)
+      ? fmt(_('Subagent of {parent}'), { parent: this.#parentLabel(record) })
+      : displayCwd(record.cwd, GLib.get_home_dir());
     this._contentHeader.showTitle = true;
   }
 
@@ -3646,14 +3743,16 @@ export class MainWindow extends Adw.ApplicationWindow {
       version: APP_VERSION,
       journal: host.journal,
       records: () =>
-        this.#records.map((record) => ({
-          id: record.id,
-          title: labelOf(record),
-          moved: isMoved(record),
-          ...(record.parent !== undefined && record.parentDevice === undefined
-            ? { parent: record.parent }
-            : {}),
-        })),
+        this.#records
+          .filter((record) => !isAgentChild(record))
+          .map((record) => ({
+            id: record.id,
+            title: labelOf(record),
+            moved: isMoved(record),
+            ...(record.parent !== undefined && record.parentDevice === undefined
+              ? { parent: record.parent }
+              : {}),
+          })),
       room: () => roomForSession().enough,
       begin: async (id, text, auto) => {
         // A chat of it that is still shutting down would be a second agent on one session.
@@ -3840,7 +3939,8 @@ function liveOf(chat: LotsmanChat): LiveSession {
 /** A chat's unfinished work for the record a restart reads (ADR 0045); `null` before it has a session. */
 function workOf(chat: LotsmanChat): LiveWork | null {
   const id = chat.openSessionId;
-  if (id === null) return null;
+  // A subagent goes on with its parent's turn, never by itself.
+  if (id === null || chat.isSubagent) return null;
   return {
     id,
     turn: chat.turnRunning,
@@ -3873,17 +3973,20 @@ function factsOf(
   chat: LotsmanChat,
   window: { readonly reserved: boolean; readonly startPending: boolean },
 ): ChatFacts {
+  // The page of a subagent holds nothing: its parent's chat has the work, the question and the failure, and
+  // the host says what its row shows. So it goes as soon as it is hidden.
+  const holds = !chat.isSubagent;
   return {
     ...window,
     sessionId: chat.openSessionId,
-    running: chat.turnRunning,
-    waiting: chat.awaitingPerson,
+    running: holds && chat.turnRunning,
+    waiting: holds && chat.awaitingPerson,
     queued: chat.queued,
     draft: chat.unsent.trim() !== '',
     started: chat.hasChat,
-    unseenFailure: chat.failureUnseen,
-    failed: chat.lastTurnFailed,
-    tasks: chat.tasksRunning,
+    unseenFailure: holds && chat.failureUnseen,
+    failed: holds && chat.lastTurnFailed,
+    tasks: holds && chat.tasksRunning,
   };
 }
 
@@ -3933,6 +4036,7 @@ GObject.registerClass(
       'contentPage',
       'contentHeader',
       'contentTitle',
+      'parentButton',
       'chatHost',
       'noticeBanner',
       'closedPage',

@@ -51,6 +51,7 @@ import {
   cleanMcp,
   cleanWanted,
   byRecency,
+  isAgentChild,
   type HostRecord,
   type McpCall,
   type SessionRecord,
@@ -59,6 +60,10 @@ import {
 } from './model.ts';
 
 export interface SessionStore {
+  /**
+   * Every record, newest first. **A subagent's (`agentChild`) comes without its transcript**: a parent starts
+   * dozens a day, and every start of the app reads this list. `get` reads the whole record.
+   */
   all(): SessionRecord[];
   get(id: string): SessionRecord | undefined;
   create(record: SessionRecord): SessionRecord;
@@ -75,6 +80,7 @@ export interface SessionStore {
    * until the session is removed. Throws, changing nothing, when the first line to drop is not `first`.
    */
   truncate(id: string, cut: TranscriptCut): SessionRecord;
+  /** Remove a session with its transcript, and the subagents it ran (`agentChild`) with theirs. */
   remove(id: string): boolean;
 }
 
@@ -631,7 +637,8 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
       if (name.startsWith('.') || !name.endsWith('.json')) continue;
       const stem = name.slice(0, -'.json'.length);
       const head = readHeadAt(stem);
-      const record = head && readRecordAt(stem, head, false);
+      const record =
+        head && isAgentChild(head) ? { ...head, turns: [] } : head && readRecordAt(stem, head, false);
       // Gone between the listing and the read: another process removed it.
       if (record) records.push(record);
     }
@@ -724,9 +731,18 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     locked(() => {
       prepareWrite();
       if (!readHead(id)) return false;
-      rmSync(recordPath(id), { force: true });
-      rmSync(turnsPath(id), { force: true });
-      rmSync(rewoundPath(id), { force: true });
+      const gone = [id];
+      for (const name of readdirSync(dir)) {
+        if (name.startsWith('.') || !name.endsWith('.json')) continue;
+        const head = readHeadAt(name.slice(0, -'.json'.length));
+        if (head && isAgentChild(head) && head.parent === id) gone.push(head.id);
+      }
+      // The parent last: cut off in between, a subagent without its parent would be left for good.
+      for (const one of gone.reverse()) {
+        rmSync(recordPath(one), { force: true });
+        rmSync(turnsPath(one), { force: true });
+        rmSync(rewoundPath(one), { force: true });
+      }
       return true;
     });
 
@@ -814,6 +830,8 @@ function sanitizeTitles(record: SessionRecord): void {
     (typeof record.parentDevice !== 'string' || record.parentDevice === '' || record.parent === undefined)
   )
     delete record.parentDevice;
+  if ('agentChild' in record && (record.agentChild !== true || record.parent === undefined))
+    delete record.agentChild;
   // Whatever a hand wrote there, it is read as the stricter of the two.
   if ('supervised' in record) record.supervised = true;
   if ('wanted' in record) {

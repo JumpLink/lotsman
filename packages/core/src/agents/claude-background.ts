@@ -26,6 +26,12 @@
  * measured, a command the agent runs sees no `NODE_OPTIONS`. Node below 18.19 would refuse to start with
  * it, and the adapter needs 22 anyway.
  *
+ * **The same lines let a subagent be stopped** (ADR 0051). The adapter answers `session/cancel` for a
+ * subagent's id only in the form of ACP's draft, which no client gets that also asks for JetBrains' extension,
+ * and only that one has background commands. `cancelChildSession` is wrapped to stop the subagent's task as it
+ * does there (`Query.stopTask`); `_meta.lotsman.stopSubagent: true` says that it took hold. The two do not
+ * depend on each other: an adapter that changed in one place loses only that one.
+ *
  * Off with `LOTSMAN_CLAUDE_BACKGROUND=0` (or `false`). To be removed when the adapter offers it by itself.
  */
 
@@ -50,8 +56,9 @@ try {
   const dist = dirname(realpathSync(process.argv[1]));
   const { ClaudeAcpAgent } = await import(pathToFileURL(join(dist, 'v1', 'acp-agent.js')).href);
   const agent = ClaudeAcpAgent.prototype;
-  const { initialize, steer } = agent;
-  if (typeof initialize === 'function' && typeof steer === 'function' && /\boptions\.interrupt\b/.test(steer)) {
+  const { initialize, steer, cancelChildSession } = agent;
+  const own = {};
+  if (typeof steer === 'function' && /\boptions\.interrupt\b/.test(steer)) {
     agent.steer = async function (params, options) {
       const call = params?._meta?.lotsman?.background;
       if (typeof call !== 'string') return steer.call(this, params, options);
@@ -75,9 +82,32 @@ try {
       });
       return used ? { ...answer, _meta: { ...answer?._meta, lotsman: { background: true } } } : answer;
     };
+    own.background = true;
+  }
+  if (
+    typeof cancelChildSession === 'function' && /\bnativeSubagentRuntime\b[^]*\bstopTask\b/.test(cancelChildSession)
+  ) {
+    const running = (sessions, id) => {
+      try {
+        for (const session of Object.values(sessions))
+          for (const [task, child] of session.nativeSubagentRuntime?.children ?? [])
+            if (child.sessionId === id && child.announced && child.terminalState === undefined)
+              return () => session.query.stopTask(task);
+      } catch {}
+      return null;
+    };
+    agent.cancelChildSession = async function (id) {
+      if (await cancelChildSession.call(this, id)) return true;
+      const stop = running(this.sessions, id);
+      await stop?.();
+      return stop !== null;
+    };
+    own.stopSubagent = true;
+  }
+  if (typeof initialize === 'function' && Object.keys(own).length > 0) {
     agent.initialize = async function (...args) {
       const answer = await initialize.apply(this, args);
-      return { ...answer, _meta: { ...answer._meta, lotsman: { background: true } } };
+      return { ...answer, _meta: { ...answer._meta, lotsman: own } };
     };
   }
 } catch {}

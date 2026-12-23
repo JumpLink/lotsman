@@ -9,7 +9,7 @@
 
 import { _, fmt } from '../../i18n.ts';
 import type { SessionNotification } from '@lotsman/acp/types';
-import { labelOf, type SessionRecord } from '@lotsman/session';
+import { isAgentChild, labelOf, type SessionRecord } from '@lotsman/session';
 
 import { chunkToText, describeUsage } from '@lotsman/core';
 
@@ -111,7 +111,7 @@ export function showSessionTable(records: SessionRecord[]): void {
   if (records.length === 0) return;
   const idWidth = Math.min(28, Math.max(...records.map((record) => record.id.length)));
   for (const record of records) {
-    const scope = record.boundTo ? `→ ${record.boundTo}` : 'standalone';
+    const scope = isAgentChild(record) ? 'subagent' : record.boundTo ? `→ ${record.boundTo}` : 'standalone';
     out(
       `${record.id.slice(0, idWidth).padEnd(idWidth)}  ${record.agent.padEnd(10)}  ` +
         `${record.updatedAt.padEnd(24)}  ${scope.padEnd(20)}  ${labelOf(record)}`,
