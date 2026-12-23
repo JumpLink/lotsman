@@ -8,7 +8,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { linkSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -143,17 +143,18 @@ function takeLock(dir: string): (() => void) | null {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') return () => {};
   }
+  const aside = join(dir, `.lock-${mine}`);
   try {
     const stale = holder(file);
     if (Math.abs(Date.now() - statSync(file).mtimeMs) < LOCK_STALE_MS) return null;
     // Moved aside, not deleted: between the look and the move another waiter may have replaced it.
-    const aside = join(dir, `.lock-${mine}`);
     renameSync(file, aside);
-    if (holder(aside) !== stale) linkSync(aside, file);
-    rmSync(aside, { force: true });
+    const moved = holder(aside);
+    if (moved !== null && moved !== stale) writeFileSync(file, moved, { flag: 'wx', mode: 0o600 });
   } catch {
     // Gone or taken meanwhile: the next look decides.
   }
+  rmSync(aside, { force: true });
   return null;
 }
 

@@ -47,9 +47,9 @@ and also records changes that are not a release of their own.
 - **`lotsman_quota`: an agent asks how much of an allowance is left.** Every session gets a read-only tool
   that lists, per agent and provider, each limit with percent used and left, reset time, and when it was
   seen: Claude's 5-hour and weekly limits from its adapter, OpenCode Go's rolling, weekly and monthly ones
-  from opencode's own server, asked at most once a minute. What nobody reported is said to be unknown. A used-up limit is remembered
-  across a restart; `lotsman_sessions_list` marks it and `lotsman_session_start` warns of it
-  ([ADR 0046](docs/adr/0046-asking-for-the-allowance.md)).
+  from opencode's own server, asked at most once a minute. What nobody reported is said to be unknown. A
+  used-up limit is remembered across a restart; `lotsman_sessions_list` marks it and
+  `lotsman_session_start` warns of it ([ADR 0046](docs/adr/0046-asking-for-the-allowance.md)).
 
 - **"Another version of the adapter is installed" in running chats.** A chat keeps the adapter process it
   started with, and with it the old model list. After an adapter install or update in the window, or when
