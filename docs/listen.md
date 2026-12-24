@@ -178,7 +178,9 @@ profiles.json or `settings.json`, run `systemctl --user restart lotsman-listen`.
 
 Each agent runs in a systemd scope of its own under `app-lotsman.slice`, with a memory limit, and ends with
 the service. `lotsman status` shows the limits; `Environment=LOTSMAN_SESSION_LIMITS=0` turns them off
-([ADR 0047](adr/0047-a-memory-limit-per-session.md)). When the device itself runs short, no session starts by
+([ADR 0047](adr/0047-a-memory-limit-per-session.md)). An agent that did nothing for 10 minutes and that no
+window or device shows ends; its session stays, and the next message starts it again
+([ADR 0015](adr/0015-parallel-conversations.md)). When the device itself runs short, no session starts by
 itself, then idle agents end, and in an emergency the largest session is stopped; the log says `memory: …`.
 `Environment=LOTSMAN_MEMORY_WATCH=0` turns that off ([ADR 0050](adr/0050-reacting-when-memory-runs-low.md)).
 The log also names what uses the most, and `memory-incidents.json` in the state directory keeps the last ten times

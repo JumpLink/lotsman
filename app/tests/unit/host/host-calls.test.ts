@@ -172,8 +172,9 @@ export default async () => {
         if (!answer.ok) throw new Error(answer.error);
         return answer.value;
       };
-      // What a viewer's going leaves behind: the host retires only what is at rest.
-      expect(await svc.retireIdle()).toBe(0);
+      // What a viewer's going leaves behind: the host rests only what is at rest.
+      expect(await svc.restUnwatched(0, 1)).toBe(0);
+      expect(await svc.restUnwatched(0, 2)).toBe(0);
       expect(svc.find(id) !== undefined).toBe(true);
       await endOnHost(link, id);
       expect(svc.find(id)).toBe(undefined);
@@ -244,19 +245,73 @@ export default async () => {
       expect((await callHost(svc, PERSON, 'prompt', { id: 'ses_none', text: 'hi' })).ok).toBe(false);
     });
 
-    await it('a viewer that leaves keeps the session; retireIdle ends it once idle', async () => {
+    await it('the agent of a session nobody watches ends after a while, and the session stays', async () => {
+      const agents = [new FixtureAgent(), new FixtureAgent()];
+      let opened = 0;
+      const svc = new SessionService({
+        build: (options: AgentSessionOptions) =>
+          new AgentSession({
+            ...options,
+            open: async (o) => {
+              const client = new AcpClient({ transport: agents[opened++]!.transport, gate: o.gate });
+              o.onSpawn?.(() => client.close());
+              await client.initialize();
+              return { client, logLines: [], agentInfo: 'FixtureAgent 0.1.0', close: () => client.close() };
+            },
+          }),
+      });
+      const events = { onSnapshot: () => undefined, onEntries: () => undefined };
+      const { view, hosted } = svc.host({ command: OPENCODE_COMMAND, events });
+      const id = 'ses_fixture_host_3';
+      view.bind({ id, cwd: '/fixture' });
+      await view.prompt('hello');
+      // Watched: never, however long it does nothing.
+      expect(await svc.restUnwatched(10, 0)).toBe(0);
+      expect(await svc.restUnwatched(10, 100)).toBe(0);
+      await view.shutdown();
+      expect(await svc.restUnwatched(10, 200)).toBe(0);
+      expect(await svc.restUnwatched(10, 209)).toBe(0);
+      // Someone looked in between two looks: the time starts again.
+      hosted.attach(events).detach();
+      expect(await svc.restUnwatched(10, 210)).toBe(0);
+      // So does a turn.
+      await hosted.controller.prompt('and again');
+      expect(await svc.restUnwatched(10, 220)).toBe(0);
+      expect(hosted.controller.agentRunning).toBe(true);
+      expect(await svc.restUnwatched(10, 230)).toBe(1);
+      expect(hosted.controller.agentRunning).toBe(false);
+      expect(svc.status(id)).toBe('idle');
+      expect(await svc.restUnwatched(10, 300)).toBe(0);
+      // The next message starts an agent again.
+      await hosted.controller.prompt('still there?');
+      expect(opened).toBe(2);
+      expect(hosted.controller.agentRunning).toBe(true);
+      await svc.close(0);
+    });
+
+    await it('an agent that set itself a reminder is not ended for doing nothing', async () => {
       const agent = new FixtureAgent();
       const svc = service(agent);
-      const { view } = svc.host({
+      const { view, hosted } = svc.host({
         command: OPENCODE_COMMAND,
         events: { onSnapshot: () => undefined, onEntries: () => undefined },
       });
-      view.bind({ id: 'ses_fixture_host_3', cwd: '/fixture' });
-      await view.prompt('hello');
+      const id = 'ses_fixture_host_5';
+      view.bind({ id, cwd: '/fixture' });
+      await view.prompt('wake me at nine');
+      const call = { toolCallId: 'call_1', title: 'CronCreate', kind: 'other' };
+      agent.pushUpdate(id, { sessionUpdate: 'tool_call', ...call, status: 'pending' });
+      agent.pushUpdate(id, { sessionUpdate: 'tool_call_update', toolCallId: 'call_1', status: 'completed' });
+      const reminds = (): boolean => (hosted.controller as AgentSession).remindersSet;
+      await until(reminds);
+      expect(reminds()).toBe(true);
       await view.shutdown();
-      expect(svc.status('ses_fixture_host_3')).toBe('idle');
-      expect(await svc.retireIdle()).toBe(1);
-      expect(svc.status('ses_fixture_host_3')).toBe(null);
+      expect(await svc.restUnwatched(10, 0)).toBe(0);
+      expect(await svc.restUnwatched(10, 100)).toBe(0);
+      // Ended for another reason, the reminder is gone with it.
+      expect(await svc.restIdle(id)).toBe(1);
+      expect(reminds()).toBe(false);
+      await svc.close(0);
     });
 
     await it('the memory watchdog leaves a session alone that is opened but not started', async () => {
@@ -294,6 +349,7 @@ export default async () => {
             get: (target, key) => {
               if (key === 'snapshot') return { ...target.snapshot, sessionId: 'ses_1', rewinding: true };
               if (key === 'prompt') return async () => void prompts++;
+              if (key === 'agentRunning') return true;
               const value = Reflect.get(target, key, target) as unknown;
               return typeof value === 'function' ? (value as () => unknown).bind(target) : value;
             },
@@ -310,7 +366,8 @@ export default async () => {
       expect(svc.status('ses_1')).toBe('running');
       view.detach();
       // Nobody watches it, and it must not be ended half way.
-      expect(await svc.retireIdle()).toBe(0);
+      expect(await svc.restIdle()).toBe(0);
+      for (const now of [1, 2]) expect(await svc.restUnwatched(0, now)).toBe(0);
       await svc.close(0);
     });
   });

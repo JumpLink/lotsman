@@ -52,6 +52,11 @@ and also records changes that are not a release of their own.
   not change is not sent again, only rows that look different are built again, and the device beacon no longer starts
   a program every five seconds. Questions, answers and notifications come as fast as before.
 
+- **Agents of chats nobody looks at end again.** With `lotsman listen` running, every chat once opened, and every
+  session an agent wrote to, kept its agent and its MCP servers until the next restart, up to 1 GB each. After ten
+  minutes without work and without a viewer the agent ends now. The chat stays as it is, and the next message starts
+  the agent again.
+
 - **The debug log of the agents' traffic (`LOTSMAN_ACP_TRACE=1`) has a limit**: two files of 64 MB. It grew without
   end, and a file from before, larger than that, is deleted with the next line written.
 

@@ -6,9 +6,9 @@
  * that builds a chat asks the service for a backend (`backend`, a `ChatBackendFactory`); the service
  * builds the controller from the surface's options, keeps it, and hands back the surface's view. So a
  * chat widget that goes away (retired, window closed) detaches and the session keeps running; `end`
- * stops it.
+ * stops it, and `restUnwatched` its agent once it has done nothing for a while.
  *
- * No `gi://`, no timers: the host process decides when to look (`retireIdle`).
+ * No `gi://`, no timers: the host process decides when to look (`restUnwatched`).
  */
 
 import {
@@ -51,6 +51,8 @@ export class SessionService {
   readonly #subagent: NonNullable<SessionServiceOptions['subagent']>;
   readonly #resume: SessionServiceOptions['resume'];
   readonly #slots = new Map<number, HostedSession>();
+  /** Since when a session has been seen at rest with nobody watching. Forgotten when it works or is opened. */
+  readonly #quiet = new Map<HostedSession, number>();
   #next = 1;
 
   constructor(options: SessionServiceOptions = {}) {
@@ -79,11 +81,14 @@ export class SessionService {
             onPermission: (question) => this.#ask(hosted, fanOut.onPermission!(question), question),
             onSnapshot: (snapshot) => {
               fanOut.onSnapshot(snapshot);
+              // A turn that began and ended between two looks starts the time again.
+              if (works(hosted)) this.#quiet.delete(hosted);
               this.#onChange();
             },
           },
         }),
       rest.mcpServers,
+      () => this.#quiet.delete(hosted),
     );
     this.#slots.set(slot, hosted);
     const view = hosted.attach(events);
@@ -245,18 +250,6 @@ export class SessionService {
   }
 
   /**
-   * End every hosted session nobody watches and nothing keeps busy: no viewer, no turn, no open card,
-   * no background task. Returns how many ended. The host calls it when a viewer leaves.
-   */
-  async retireIdle(): Promise<number> {
-    const idle = [...this.#slots].filter(([, hosted]) => hosted.viewers === 0 && !busy(hosted));
-    for (const [slot] of idle) this.#slots.delete(slot);
-    await Promise.all(idle.map(([, hosted]) => hosted.end()));
-    if (idle.length) this.#onChange();
-    return idle.length;
-  }
-
-  /**
    * End the agents of the sessions that do nothing right now, to give their memory back (ADR 0050). The
    * sessions stay, with their viewers: the next message starts the agent again. Returns how many ended.
    * With `only`, that session's agent alone.
@@ -267,6 +260,33 @@ export class SessionService {
     );
     const ended = await Promise.all(
       idle.map(({ controller }) => controller.restartAgent({ keepLimits: true })),
+    );
+    return ended.filter(Boolean).length;
+  }
+
+  /**
+   * `restIdle` for the sessions nobody has watched and that did nothing for `after` ms, by the looks of this
+   * method: the host calls it every now and then. The hidden chats of ADR 0015, where they run in a host of
+   * their own: a chat that goes away only detaches there. One whose agent set itself a reminder stays, for
+   * the reminder is in its process. Returns how many ended.
+   */
+  async restUnwatched(after: number, now: number = Date.now()): Promise<number> {
+    const live = new Set(this.#slots.values());
+    for (const hosted of this.#quiet.keys()) if (!live.has(hosted)) this.#quiet.delete(hosted);
+    const due: HostedSession[] = [];
+    for (const hosted of live) {
+      const { remindersSet } = hosted.controller as { readonly remindersSet?: boolean };
+      if (hosted.viewers > 0 || !canRest(hosted) || remindersSet) {
+        this.#quiet.delete(hosted);
+        continue;
+      }
+      const since = this.#quiet.get(hosted);
+      if (since === undefined) this.#quiet.set(hosted, now);
+      else if (now - since >= after) due.push(hosted);
+    }
+    for (const hosted of due) this.#quiet.delete(hosted);
+    const ended = await Promise.all(
+      due.map(({ controller }) => controller.restartAgent({ keepLimits: true })),
     );
     return ended.filter(Boolean).length;
   }
