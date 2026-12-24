@@ -17,10 +17,10 @@ and takes the paths as flags.
 
 ### The icon
 
-A pilot boat, because "Lotse" is German for a harbour pilot. The flag is "H" of the International
-Code of Signals: "I have a pilot on board". It follows the [GNOME guide](https://developer.gnome.org/hig/guidelines/app-icons.html):
-128×128, the palette, the template's baseline, a top face and a darker front, no shadow outside the
-outline. The symbolic icon is the same boat in one colour on 16×16; change both or neither.
+A pilot boat, because "Lotse" is German for a harbour pilot. It flies a rainbow flag. It follows the
+[GNOME guide](https://developer.gnome.org/hig/guidelines/app-icons.html): 128×128, the palette, the
+template's baseline, a top face and a darker front, no shadow outside the outline. The symbolic icon
+is the same boat in one colour on 16×16; change both or neither.
 
 The development build draws its construction stripe over y = 88 to 112 of the app icon (`gjsify ship
 --profile development`). Flag, wheelhouse and pilot stay above it, so keep what identifies the icon there.

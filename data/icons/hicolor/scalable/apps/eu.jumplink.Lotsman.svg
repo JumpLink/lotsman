@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <!--
-    A pilot boat: "Lotse" is German for a harbour pilot. The flag is "H" of the International Code
-    of Signals, white at the staff and red at the free end: "I have a pilot on board". It streams aft.
+    A pilot boat: "Lotse" is German for a harbour pilot. The rainbow flag streams aft.
 
     Seen from the side and slightly from above, light from straight above, like the bus of
     Beifahrer. Colours are the GNOME palette (the glass is Beifahrer's), the lower edge is on the
@@ -26,9 +25,9 @@
       <stop offset="0" stop-color="#b8d4f6"/>
       <stop offset="1" stop-color="#7fb0ec"/>
     </linearGradient>
-    <linearGradient id="flag-fold" x1="28" y1="0" x2="44" y2="0" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#f6f5f4"/>
-      <stop offset="1" stop-color="#c0bfbc"/>
+    <linearGradient id="flag-fold" x1="26" y1="0" x2="44" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.2"/>
     </linearGradient>
     <clipPath id="hull-clip">
       <path d="M8 80 H76 C96 80 110 76 122 64 C122 88 114 108 100 116 H20 A8 8 0 0 1 12 109 Z"/>
@@ -38,11 +37,15 @@
     </clipPath>
   </defs>
 
-  <!-- flag "H" and its staff; each half has a darker lower edge -->
-  <path d="M28 10 V28 C34 30 38 28 44 26 V8 C38 10 34 12 28 10 Z" fill="#c0bfbc"/>
-  <path d="M28 10 V26 C34 28 38 26 44 24 V8 C38 10 34 12 28 10 Z" fill="url(#flag-fold)"/>
-  <path d="M28 10 V28 C22 26 18 26 12 28 V10 C18 8 22 8 28 10 Z" fill="#a51d2d"/>
-  <path d="M28 10 V26 C22 24 18 24 12 26 V10 C18 8 22 8 28 10 Z" fill="#e01b24"/>
+  <!-- rainbow flag and its staff: the darker lower edge, six stripes of 3 px with 1 px under the next, the fold -->
+  <path d="M44 22 C38 24 34 26 28 24 C22 22 18 22 12 24 V28 C18 26 22 26 28 28 C34 30 38 28 44 26 Z" fill="#613583"/>
+  <path d="M44 6 C38 8 34 10 28 8 C22 6 18 6 12 8 V12 C18 10 22 10 28 12 C34 14 38 12 44 10 Z" fill="#e01b24"/>
+  <path d="M44 9 C38 11 34 13 28 11 C22 9 18 9 12 11 V15 C18 13 22 13 28 15 C34 17 38 15 44 13 Z" fill="#ff7800"/>
+  <path d="M44 12 C38 14 34 16 28 14 C22 12 18 12 12 14 V18 C18 16 22 16 28 18 C34 20 38 18 44 16 Z" fill="#f6d32d"/>
+  <path d="M44 15 C38 17 34 19 28 17 C22 15 18 15 12 17 V21 C18 19 22 19 28 21 C34 23 38 21 44 19 Z" fill="#2ec27e"/>
+  <path d="M44 18 C38 20 34 22 28 20 C22 18 18 18 12 20 V24 C18 22 22 22 28 24 C34 26 38 24 44 22 Z" fill="#3584e4"/>
+  <path d="M44 21 C38 23 34 25 28 23 C22 21 18 21 12 23 V26 C18 24 22 24 28 26 C34 28 38 26 44 24 Z" fill="#9141ac"/>
+  <path d="M44 6 C38 8 34 10 28 8 C22 6 18 6 12 8 V26 C18 24 22 24 28 26 C34 28 38 26 44 24 Z" fill="url(#flag-fold)"/>
   <rect x="44" y="4" width="4" height="28" rx="2" fill="#77767b"/>
 
   <!-- deck, a top face behind the rail -->
