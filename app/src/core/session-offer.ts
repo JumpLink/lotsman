@@ -10,9 +10,10 @@ import {
   agentLabel,
   moveRightsProblem,
   offerTooOld,
+  parseDeviceLook,
   startRightProblem,
-  type DeviceRight,
   type DeviceLook,
+  type DeviceRight,
   type HostInfo,
   type OfferAnswer,
   type SessionOffer,
@@ -54,9 +55,14 @@ export function moveTargets(agent: string, peers: readonly MovePeer[]): MoveTarg
     .map((peer) => ({
       id: peer.id,
       name: peer.name,
-      ...(peer.info ? { look: peer.info } : {}),
+      ...lookOf(peer.info),
       problem: problemOf(peer),
     }));
+}
+
+function lookOf(info: HostInfo | null): { readonly look?: DeviceLook } {
+  const look = parseDeviceLook(info);
+  return look ? { look } : {};
 }
 
 function problemOf({ name, rights, info }: MovePeer): string | null {
