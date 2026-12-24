@@ -8,19 +8,27 @@
  * LANGUAGE=de <werkstatt>/scripts/headless-run --size 360x720 -- ./node_modules/.bin/gjsify run dist/session-row-width.gjs.mjs
  * ```
  *
- * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-260.png` and `<prefix>-360.png`. Exits 1 on a failed case.
+ * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-260.png` and `<prefix>-360.png`, `LOTSMAN_PROBE_DARK=1` in dark. Exits 1 on a failed case.
  */
 import Adw from '@girs/adw-1';
+import Gdk from '@girs/gdk-4.0';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import type { SessionRecord } from '@lotsman/session';
 
 import type { RowActivity } from '../../src/frontends/gui/chat-pool.ts';
+import { APP_CSS } from '../../src/frontends/gui/css.ts';
 import { SessionList } from '../../src/frontends/gui/session-list.ts';
 
 Adw.init();
+if (GLib.getenv('LOTSMAN_PROBE_DARK'))
+  Adw.StyleManager.get_default().colorScheme = Adw.ColorScheme.FORCE_DARK;
 const loop = new GLib.MainLoop(null, false);
+// The app's own sheet: badges and chips have their size from it.
+const css = new Gtk.CssProvider();
+css.load_from_string(APP_CSS);
+Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default()!, css, 600);
 let failures = 0;
 function check(name: string, ok: boolean, detail: string): void {
   print(`${ok ? 'ok     ' : 'FAILED '} ${name} — ${detail}`);
@@ -90,7 +98,7 @@ async function main(): Promise<void> {
 
   const box = listBoxOf(list.widget)!;
   const ids = ['d0', 'd1', 'd2', 'd3', 'd4', 'solo'];
-  for (const activity of [null, 'running', 'waiting', 'failed'] as const) {
+  for (const activity of [null, 'running', 'waiting', 'failed', 'background', 'queued', 'stuck'] as const) {
     list.setActivity(new Map<string, RowActivity>(activity ? ids.map((id) => [id, activity]) : []));
     await pause(100);
     ids.forEach((id, index) => {
@@ -107,7 +115,8 @@ async function main(): Promise<void> {
       new Map<string, RowActivity>([
         ['d0', 'running'],
         ['d1', 'waiting'],
-        ['d3', 'waiting'],
+        ['d2', 'background'],
+        ['d3', 'queued'],
         ['solo', 'failed'],
       ]),
     );

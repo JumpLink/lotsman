@@ -36,6 +36,41 @@ export const APP_CSS = `
 .lotsman-avatar-red { background-color: #e62d42; }
 .lotsman-avatar-pink { background-color: #d56199; }
 .lotsman-avatar-purple { background-color: #9141ac; }
+/* What a session does, as a badge on its avatar, in a ring of the list's own colour: a dot for work, a
+   sign for what asks for something. It comes up once and then stands still. */
+.lotsman-badge {
+  min-width: 10px;
+  min-height: 10px;
+  margin: 0 -3px -3px 0;
+  border: 2px solid var(--sidebar-bg-color);
+  border-radius: 999px;
+  background-color: var(--sidebar-bg-color);
+  /* A label without words is still one line high. */
+  font-size: 1px;
+  animation: lotsman-badge-in 220ms ease-out;
+}
+.lotsman-badge.running { background-color: var(--success-bg-color); }
+.lotsman-badge.background { box-shadow: inset 0 0 0 2px var(--success-bg-color); }
+.lotsman-badge.queued { box-shadow: inset 0 0 0 2px alpha(currentColor, 0.5); }
+.lotsman-badge.waiting, .lotsman-badge.failed, .lotsman-badge.stuck {
+  min-width: 15px;
+  min-height: 15px;
+  margin: 0 -5px -5px 0;
+  font-size: 11px;
+  font-weight: 800;
+}
+.lotsman-badge.waiting { background-color: var(--accent-bg-color); color: var(--accent-fg-color); }
+.lotsman-badge.failed, .lotsman-badge.stuck {
+  background-color: var(--warning-bg-color);
+  color: var(--warning-fg-color);
+}
+@keyframes lotsman-badge-in { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* The word for it, where a messenger writes "typing…". */
+.lotsman-activity { font-weight: 600; }
+.lotsman-activity.running { color: var(--success-color); }
+.lotsman-activity.waiting { color: var(--accent-color); }
+.lotsman-activity.failed, .lotsman-activity.stuck { color: var(--warning-color); }
+.lotsman-activity.background, .lotsman-activity.queued { opacity: var(--dim-opacity); }
 /* A session title in the sidebar. Ellipsized, not wrapped: a title is an agent's own words and can
    be arbitrarily long, and a sidebar row that wraps makes the whole list unreadable at a glance. */
 .lotsman-session-title {
@@ -96,6 +131,8 @@ export const APP_CSS = `
 export const CSS = {
   sessionTitle: 'lotsman-session-title',
   avatar: 'lotsman-avatar',
+  badge: 'lotsman-badge',
+  activity: 'lotsman-activity',
   dateHeader: 'lotsman-date-header',
   openRow: 'lotsman-open-row',
   continueCard: 'lotsman-continue',
