@@ -79,6 +79,12 @@ export function deviceStore(paths: DevicePaths): DeviceStore {
 /** A presence file older than this is a node that is gone: nobody is connected. */
 const PRESENCE_FRESH_MS = 20_000;
 
+/**
+ * How long the file may say the same before it is written again, so that it stays fresh to its readers. The node
+ * looks every three seconds, and a write is a write to the disk each time (`fsync`): on a phone, all night.
+ */
+const PRESENCE_REWRITE_MS = 9_000;
+
 /** What the node's process wrote; a stale file keeps its last-seen times but says nobody is connected. */
 export function readPresence(paths: DevicePaths, now: () => number = Date.now): DevicePresence[] {
   try {
@@ -105,6 +111,23 @@ export function writePresence(paths: DevicePaths, devices: readonly DevicePresen
     `${JSON.stringify({ writtenAt: new Date().toISOString(), devices: merged })}\n`,
     'presence',
   );
+}
+
+/**
+ * `writePresence` for a node that looks every few seconds: the file is written when something changed, and often
+ * enough otherwise to stay fresh.
+ */
+export function presenceWriter(
+  paths: DevicePaths,
+  now: () => number = Date.now,
+): (devices: readonly DevicePresence[]) => void {
+  let written = { said: '', at: -Infinity };
+  return (devices) => {
+    const said = JSON.stringify(devices.map(({ id, connected }) => [id, connected]));
+    if (said === written.said && Math.abs(now() - written.at) < PRESENCE_REWRITE_MS) return;
+    writePresence(paths, devices);
+    written = { said, at: now() };
+  };
 }
 
 /** The lock that keeps `listen` and the window from both running a node for this profile. */
@@ -168,13 +191,14 @@ export function openDeviceNode(options: {
     ...(options.port !== undefined ? { port: options.port } : {}),
     log: options.log,
   });
+  const sayPresence = presenceWriter(paths);
   // `lotsman devices` writes the file from another process; a file that cannot be read changes nothing.
   const refresh = () => {
     let broken = false;
     const fresh = readDevices(paths, () => (broken = true));
     if (!broken) node.refreshDevices(fresh);
     try {
-      writePresence(paths, node.presence());
+      sayPresence(node.presence());
     } catch (error) {
       options.log(`presence not written: ${error instanceof Error ? error.message : String(error)}`);
     }

@@ -110,7 +110,10 @@ export class RemoteQuestionTracker {
     const here = this.#here;
     const mirrors = questions
       .filter(
-        (question) => question.origin !== undefined || (here !== null && targetOf(question)?.device === null),
+        // First, as it is the cheap one: closed questions stay in the store for a week, and this runs every second.
+        (question) =>
+          (isOpen(question, now) || this.#open.has(question.id)) &&
+          (question.origin !== undefined || (here !== null && targetOf(question)?.device === null)),
       )
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const seen = new Set<string>();
