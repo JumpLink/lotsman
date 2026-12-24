@@ -130,7 +130,10 @@ async function main(): Promise<void> {
   const marked = (row: Gtk.ListBoxRow, kind: string, state: string): boolean => {
     const walk = (w: Gtk.Widget | null): boolean => {
       for (let c = w; c; c = c.get_next_sibling())
-        if ((c.visible && c.has_css_class(kind) && c.has_css_class(state)) || walk(c.get_first_child()))
+        if (
+          (c.visible && c.has_css_class(kind) && c.has_css_class(`is-${state}`)) ||
+          walk(c.get_first_child())
+        )
           return true;
       return false;
     };
