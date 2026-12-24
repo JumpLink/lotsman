@@ -143,6 +143,18 @@ export class AgentExitError extends Error {
 }
 
 /**
+ * Keeps an agent and everything it starts (its MCP servers, a project's tests) away from gvfs.
+ *
+ * With gvfs, every `Gio.File` move or delete also tells `gvfsd-metadata`, one daemon for the whole desktop
+ * that rewrites its database each time a small journal is full. A few agents running GJS test suites made
+ * it hold 10 GB and a full core, and every other program waited. Local files need none of it; a value the
+ * person set themselves stays.
+ */
+export function plainFilesEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
+  return env.GIO_USE_VFS === undefined ? { GIO_USE_VFS: 'local' } : {};
+}
+
+/**
  * The agent's whole group was ended because memory ran out: its own limit, the limit of all sessions, or the
  * device. Told by the scope's result, never by the exit, which is a bare SIGKILL like any other.
  */
@@ -194,7 +206,7 @@ export class StdioChannel implements RawChannel {
     if (options.command.bundled) prepareIsolation(options.command.env);
     const tagged = {
       ...options.command,
-      env: { ...options.command.env, [AGENT_GROUP_ENV]: this.groupId },
+      env: { ...plainFilesEnv(process.env), ...options.command.env, [AGENT_GROUP_ENV]: this.groupId },
     };
     const resolved = resolveSpawnCommand(tagged, options.sandboxFacts ?? currentSandboxFacts());
     const scope = options.scope && canWrap(resolved) ? options.scope : null;

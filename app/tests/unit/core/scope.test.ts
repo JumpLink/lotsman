@@ -9,6 +9,7 @@ import {
   memTotalFrom,
   nextAgentScope,
   parseScopeEnd,
+  plainFilesEnv,
   scopedCommand,
   scopeOrPlain,
   scopesWork,
@@ -128,6 +129,21 @@ export default async () => {
 
   // The real thing, where there is a user manager (not in a container).
   if (process.platform !== 'linux' || !scopesWork(SMALL)) return;
+  await describe('an agent and gvfs', async () => {
+    await it('starts with plain local files, and keeps a value the person set', () => {
+      expect(plainFilesEnv({})).toStrictEqual({ GIO_USE_VFS: 'local' });
+      expect(plainFilesEnv({ GIO_USE_VFS: 'gvfs' })).toStrictEqual({});
+      expect(plainFilesEnv({ GIO_USE_VFS: '' })).toStrictEqual({});
+    });
+
+    await it('reaches the program itself', async () => {
+      if (process.platform === 'win32') return;
+      const { ended, said } = channel('/bin/sh', ['-c', 'echo "vfs=$GIO_USE_VFS."'], null);
+      await said(`vfs=${process.env.GIO_USE_VFS ?? 'local'}.`);
+      await ended;
+    });
+  });
+
   await describe('agent scope — real', async () => {
     await it('keeps the pid, the pipes and the process group', async () => {
       const agent = channel(

@@ -312,6 +312,10 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **Many agents no longer slow down the whole desktop through gvfs.** Each file an agent's programs renamed or deleted
+  with GLib went to `gvfsd-metadata`, which held 10 GB and a full core after two days of test runs. Agents, their MCP
+  servers and the shipped `lotsman listen` unit now start with `GIO_USE_VFS=local`; set the variable yourself to keep gvfs.
+
 - **What a finger opens on the message field is above the line**: the bubble with *Paste* and the menu of a long press
   opened under a phone's keyboard, where only the arrow was to be seen.
 

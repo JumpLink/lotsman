@@ -470,6 +470,7 @@ export {
   AgentOutOfMemoryError,
   needsWindowsShell,
   parseHostProbeOutput,
+  plainFilesEnv,
   probeAccepts,
   resolveSpawnCommand,
   StdioChannel,
