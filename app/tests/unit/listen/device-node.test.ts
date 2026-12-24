@@ -4,6 +4,8 @@
  * a resend on reconnect. Real TLS channels, synthetic devices, no beacon (manual address only).
  */
 
+import { createServer, type AddressInfo } from 'node:net';
+
 import { describe, expect, it } from '@gjsify/unit';
 
 import { DeviceList, PairingSession, PeerEndpoint, generateIdentity } from '@gjsify/peer';
@@ -91,6 +93,46 @@ async function pair(): Promise<{
 const FAST = { link: { baseDelayMs: 40, maxDelayMs: 200, staggerMs: 20 }, syncMs: 50 };
 
 export default async () => {
+  await describe('device node: an address given by hand', async () => {
+    await it('is dialled at once, whatever the attempt at the old one waits for', async () => {
+      const { a, b } = await pair();
+      const make = (self: typeof a, name: string) =>
+        new DeviceNode({
+          identity: self.identity,
+          devices: self.list,
+          name,
+          questions: memoryBook(),
+          answer: () => Promise.reject(new Error('nobody asks here')),
+          port: 0,
+          host: '127.0.0.1',
+          beacon: false,
+          ...FAST,
+        });
+      // Takes the connection and never says a word, like a network that drops what goes there.
+      const silent = createServer(() => undefined);
+      await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
+      const server = b.list.list()[0]!;
+      for (const address of server.addresses) b.list.removeAddress(server.id, address);
+      b.list.addAddress(server.id, `127.0.0.1:${(silent.address() as AddressInfo).port}`);
+      const desktop = make(a, 'Test Desktop');
+      const phone = make(b, 'Test Phone');
+      const port = await desktop.start();
+      await phone.start();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(phone.connected(server.id)).toBe(false);
+
+      const file = DeviceList.fromJSON(b.list.toJSON());
+      file.addAddress(server.id, `127.0.0.1:${port}`);
+      phone.refreshDevices(file);
+      for (let i = 0; i < 300 && !phone.connected(server.id); i++)
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(phone.connected(server.id)).toBe(true);
+      await phone.stop();
+      await desktop.stop();
+      silent.close();
+    });
+  });
+
   await describe('device node: questions on every device', async () => {
     await it('mirrors a question, checks rights on a remote answer, first answer wins, resends on reconnect', async () => {
       const { a, b } = await pair();

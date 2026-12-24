@@ -34,6 +34,14 @@ export default async () => {
       expect(asked).toBe(2);
     });
 
+    await it('leaves out what `ip` says behind the name of an interface', async () => {
+      const targets = new BeaconTargets(
+        () => 'same',
+        () => ['192.0.2.255', 'ff02::1%eth0@if4', 'ff02::1%eth0.7@eth0', 'ff02::1%wlan0'],
+      );
+      expect(targets.now()).toStrictEqual(['192.0.2.255', 'ff02::1%eth0', 'ff02::1%eth0.7', 'ff02::1%wlan0']);
+    });
+
     await it('is worked out every time where the system does not tell, and while there is nowhere', async () => {
       let asked = 0;
       const untold = new BeaconTargets(

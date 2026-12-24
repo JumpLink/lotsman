@@ -46,6 +46,8 @@ export interface DeviceStore {
   write(list: DeviceList): void;
   /** What the process that runs the node last said about who is connected; absent or stale: nothing. */
   presence?(): readonly DevicePresence[];
+  /** The port the running node takes connections on; `null` when none runs or it did not say. */
+  nodePort?(): number | null;
   /** This device's keys; generated on first use. */
   identity(): DeviceIdentity;
 }
@@ -75,6 +77,30 @@ export function candidateAddresses(port: number): string[] {
     }
   }
   return found;
+}
+
+/** The port of `host:port`. */
+const portOf = (address: string): string => address.slice(address.lastIndexOf(':') + 1);
+
+/** An address that means "this machine" to whoever reads it, so nothing another device should keep. */
+const isLoopback = (address: string): boolean => /^(127\.|localhost:|\[::1\])/.test(address);
+
+/** How many addresses of the node a code carries at most: with every one, a QR code has more dots to scan. */
+const MAX_NODE_ADDRESSES = 8;
+
+/**
+ * Where a device just paired is found from now on. The pairing ran on a port of its own that closes with it;
+ * the code also names the port of the node (`offerPairing`), and that is the one to keep. The beacon finds a
+ * device on the same network without this; a server elsewhere is found by nothing else. A code that names
+ * no other port (an older device, or no node running there) changes nothing.
+ */
+function keepNodeAddresses(list: DeviceList, id: string, offered: readonly string[]): void {
+  const pairedAt = list.get(id)?.addresses ?? [];
+  const ports = new Set(pairedAt.map(portOf));
+  const lasting = offered.filter((address) => !ports.has(portOf(address)) && !isLoopback(address));
+  if (lasting.length === 0) return;
+  for (const address of pairedAt) list.removeAddress(id, address);
+  for (const address of lasting) list.addAddress(id, address);
 }
 
 function view(device: Device, connected: boolean, seen?: DevicePresence): DeviceView {
@@ -162,6 +188,23 @@ export class DeviceManager {
     });
   }
 
+  /**
+   * Where a device is found that no beacon reaches: on another network, behind a new address. Paired devices
+   * cannot pair again to learn it. A running node takes it up within seconds.
+   */
+  addAddress(query: string, address: string): Done<{ device: DeviceView }> | Failure {
+    const match = /^[A-Za-z0-9.-]+:(\d{1,5})$/.exec(address);
+    if (!match || Number(match[1]) < 1 || Number(match[1]) > 65535)
+      return {
+        ok: false,
+        message: fmt(_('"{address}" is not an address like server.example:47700'), { address }),
+      };
+    return this.#change(query, (list, device) => ({
+      next: list,
+      device: list.addAddress(device.id, address),
+    }));
+  }
+
   /** `names` are right names as typed (`view`, `reply,grant`, `all`). */
   allow(query: string, names: readonly string[]): Done<{ device: DeviceView }> | Failure {
     return this.#rights(query, names, true);
@@ -232,11 +275,23 @@ export class DeviceManager {
   }
 
   /**
-   * Open a pairing code: listens on `port` (default any), offers the LAN addresses and waits for the
+   * Open a pairing code: listens on `port` (default any), offers the LAN addresses, after `hosts` (names or
+   * addresses this device cannot know itself: a public one, the end of a tunnel), and waits for the
    * other device to pair. The device lands in the list with every right (ADR 0030 amendment, 2026-12-14); a person can turn any off.
    */
-  async offerPairing(options: { port?: number } = {}): Promise<PairingOffer | Failure> {
+  async offerPairing(
+    options: { port?: number; hosts?: readonly string[] } = {},
+  ): Promise<PairingOffer | Failure> {
     const { store } = this.#options;
+    const hosts = options.hosts ?? [];
+    const bad = hosts.find((host) => !/^[A-Za-z0-9.-]+$/.test(host));
+    if (bad !== undefined)
+      return {
+        ok: false,
+        message: fmt(_('"{address}" is not a host name or an IPv4 address (without a port)'), {
+          address: bad,
+        }),
+      };
     const first = store.read();
     if (first.problem) {
       return {
@@ -263,12 +318,22 @@ export class DeviceManager {
       await endpoint.close().catch(() => undefined);
       return { ok: false, message: fmt(_('pairing failed: {reason}'), { reason: reason(error) }) };
     }
+    const reachedAt = (at: number): string[] => [
+      ...new Set([
+        ...hosts.map((host) => `${host}:${at}`),
+        ...(this.#options.addresses ?? candidateAddresses)(at),
+      ]),
+    ];
+    const nodePort = store.nodePort?.() ?? null;
     const created = new PairingSession({
       app: DEVICES_APP_ID,
       deviceId: identity.deviceId,
       fingerprint: identity.fingerprint,
       name,
-      addresses: (this.#options.addresses ?? candidateAddresses)(port),
+      addresses: [
+        ...reachedAt(port),
+        ...(nodePort === null ? [] : reachedAt(nodePort).slice(0, MAX_NODE_ADDRESSES)),
+      ],
     });
     session = created;
     let paired: Device | undefined;
@@ -369,6 +434,7 @@ export class DeviceManager {
     try {
       const device = await endpoint.pair(payload);
       list.setRights(device.id, [...DEVICE_RIGHTS]);
+      keepNodeAddresses(list, device.id, payload.addresses);
       store.write(list);
       return {
         ok: true,

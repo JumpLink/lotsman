@@ -1,8 +1,8 @@
 /**
- * `lotsman devices pair | list | rename | revoke | allow | deny` (ADR 0030).
+ * `lotsman devices pair | list | rename | address | revoke | allow | deny` (ADR 0030).
  *
- * The list lives in `devices/devices.json` under the state directory. **Pairing grants no right**; a
- * right is turned on here, on this device, for that device, with `allow`. `revoke` keeps the entry so
+ * The list lives in `devices/devices.json` under the state directory. **A new pairing has every right**
+ * (ADR 0030, amendment); `deny` and `allow` change them here, on this device, for that device. `revoke` keeps the entry so
  * the device stays recognised and refused. The commands that change the list refuse to run on a file
  * they could not read, instead of writing an empty list over it. The logic is `DeviceManager`
  * (`@lotsman/core`), the same one Preferences → Devices uses; this file parses arguments and prints.
@@ -12,7 +12,15 @@ import { hostname } from 'node:os';
 
 import type { Argv, CommandModule } from 'yargs';
 
-import { DEVICE_RIGHTS, DeviceManager, type DeviceView, type Done, type Failure } from '@lotsman/core';
+import {
+  DEVICE_RIGHTS,
+  DeviceManager,
+  encodeQr,
+  qrLines,
+  type DeviceView,
+  type Done,
+  type Failure,
+} from '@lotsman/core';
 
 import { _, fmt } from '../../i18n.ts';
 import { deviceStore, devicePaths } from '../../core/devices-state.ts';
@@ -41,13 +49,29 @@ function viewOf(device: DeviceView): Record<string, unknown> {
   };
 }
 
-async function showCode(manager: DeviceManager, portOption: number | undefined): Promise<void> {
-  const offer = await manager.offerPairing(portOption !== undefined ? { port: portOption } : {});
+/** The code as a picture for a phone, over SSH too; nothing where it is not a terminal or does not fit. */
+function showQr(text: string): void {
+  const { isTTY, columns } = process.stdout;
+  if (!isTTY) return;
+  const matrix = encodeQr(text, 'L');
+  if (matrix.size + 4 <= (columns ?? 80)) for (const line of qrLines(matrix)) out(line);
+}
+
+async function showCode(
+  manager: DeviceManager,
+  portOption: number | undefined,
+  hosts: readonly string[],
+): Promise<void> {
+  const offer = await manager.offerPairing({
+    ...(portOption !== undefined ? { port: portOption } : {}),
+    hosts,
+  });
   if ('ok' in offer) {
     err(offer.message);
     process.exitCode = 1;
     return;
   }
+  showQr(offer.uri);
   out(_('Run this on the other device within five minutes (`lotsman devices pair <code>`):'));
   out(offer.uri);
   err(_('Waiting for the other device… (Ctrl-C cancels)'));
@@ -96,6 +120,11 @@ const command = (listen: ListenPaths): CommandModule => {
               .option('port', {
                 type: 'number',
                 describe: _('port to listen on while showing a code (default: any)'),
+              })
+              .option('address', {
+                type: 'string',
+                array: true,
+                describe: _('a name or address this device is also reached at, for one on another network'),
               }),
           handler: async (argv) => {
             const raw = argv as Record<string, unknown>;
@@ -105,7 +134,8 @@ const command = (listen: ListenPaths): CommandModule => {
               : manager;
             const code = pickArgv<string>(raw, 'code');
             if (code) await scanCode(named, code);
-            else await showCode(named, pickArgv<number>(raw, 'port'));
+            else
+              await showCode(named, pickArgv<number>(raw, 'port'), pickArgv<string[]>(raw, 'address') ?? []);
           },
         })
         .command({
@@ -141,6 +171,24 @@ const command = (listen: ListenPaths): CommandModule => {
             const name = (pickArgv<string[]>(raw, 'name') ?? []).join(' ');
             show(manager.rename(pickArgv<string>(raw, 'device') ?? '', name), (device) =>
               fmt(_('{id} is now called {name}'), { id: device.id, name: device.name }),
+            );
+          },
+        })
+        .command({
+          command: 'address <device> <address>',
+          describe: _('say where a device on another network is reached (host:port)'),
+          builder: (y) =>
+            y
+              .positional('device', { type: 'string', describe: _('device id, id prefix or name') })
+              .positional('address', {
+                type: 'string',
+                describe: _('its name or address, and the port its `lotsman listen` was given'),
+              }),
+          handler: (argv) => {
+            const raw = argv as Record<string, unknown>;
+            const address = pickArgv<string>(raw, 'address') ?? '';
+            show(manager.addAddress(pickArgv<string>(raw, 'device') ?? '', address), (device) =>
+              fmt(_('{name} is looked for at {address} too'), { name: device.name, address }),
             );
           },
         })

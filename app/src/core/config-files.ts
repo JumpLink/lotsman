@@ -24,7 +24,19 @@ export interface LoadedConfig {
   readonly warning: string | null;
 }
 
+/**
+ * What `listen` works with where nobody wrote a file: one person and no task. A machine that only runs
+ * sessions for its paired devices needs neither file.
+ */
+export const NO_CONFIG: LoadedConfig = {
+  users: [{ id: 'me', addresses: [] }],
+  profiles: [],
+  warning: null,
+};
+
 export class ConfigMissingError extends Error {
+  readonly files: readonly string[];
+
   constructor(files: readonly string[]) {
     super(
       `there is no configuration at ${files.join(' and ')}. Copy examples/users.example.json and ` +
@@ -32,6 +44,7 @@ export class ConfigMissingError extends Error {
         'describes every field.',
     );
     this.name = 'ConfigMissingError';
+    this.files = files;
   }
 }
 

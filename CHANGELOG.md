@@ -26,6 +26,13 @@ and also records changes that are not a release of their own.
   to, and it stays while the device is away. A device says its form itself; on Linux `CHASSIS=` in
   `/etc/machine-info` sets it where the firmware is wrong. Both devices need this version.
 
+- **Lotsman on a server without a screen** ([guide](docs/server.md)). `lotsman listen` starts without `users.json` and
+  `profiles.json`. A pairing code now also names the port the device stays reachable at, so a server on another network
+  is found after pairing; before, only devices on the same network were. `lotsman devices pair` shows the QR code in
+  the terminal and takes `--address` for a public name or a tunnel, `lotsman devices address` adds one by hand.
+  Both devices need this version for that. The log no longer repeats a line every five seconds in a container or with
+  a VLAN, where the device beacon named the network wrongly.
+
 - **Search sessions** (Ctrl+F): titles, folders, and what was written in this device's sessions, archived ones too.
 
 ### Removed

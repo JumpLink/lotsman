@@ -31,7 +31,8 @@ The startup line says what it does: `lotsman listen — listening for answers, q
 
 `$XDG_CONFIG_HOME/lotsman/users.json` (`LOTSMAN_USERS_FILE` overrides it), never in this repository, lists
 the people questions go to. Start from [examples/users.example.json](../examples/users.example.json)
-and keep the file at mode `0600`; `listen` warns when it is readable by others. The schema is
+and keep the file at mode `0600`; `listen` warns when it is readable by others. With neither users.json nor
+profiles.json `listen` works without tasks, for one person: enough for a [server](server.md) that only runs sessions. The schema is
 `USERS_SCHEMA` in `@lotsman/core`.
 
 - **users**: `{id, addresses}`. The desktop channel needs no address.
@@ -190,8 +191,8 @@ The log also names what uses the most, and `memory-incidents.json` in the state 
 
 `listen` is also the peer node of [ADR 0030](adr/0030-devices.md). It listens on a TLS port for devices
 paired with `lotsman devices pair` (`--device-port` fixes the port, default any free one), announces
-itself with the signed UDP beacon and dials every paired device, by beacon sighting or a manual
-address. A beacon of a connected device is checked only now and then, and where to send one is worked out again
+itself with the signed UDP beacon and dials every paired device, by beacon sighting, at the address from the
+pairing code, or at one given with `lotsman devices address`. A beacon of a connected device is checked only now and then, and where to send one is worked out again
 only when an address of this machine changed (`beacon-thrift.ts`). `devices.json` is re-read every five seconds, so `devices allow`/`revoke` apply without a restart.
 
 - A device with the `view` right receives every open question asked here, and again all still open ones

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-24 13:38+0100\n"
+"POT-Creation-Date: 2026-12-24 13:50+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -612,7 +612,7 @@ msgstr "Sa"
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
 
-#: app/src/core/session-offer.ts:67
+#: app/src/core/session-offer.ts:73
 msgid ""
 "{device} has not said which agents it runs. There, allow this device to view "
 "it, under Devices."
@@ -620,26 +620,26 @@ msgstr ""
 "{device} hat nicht gemeldet, welche Agenten dort laufen. Erlaube diesem "
 "Gerät dort unter „Geräte“ das Ansehen."
 
-#: app/src/core/session-offer.ts:98
+#: app/src/core/session-offer.ts:104
 msgid "{device} is still taking another session from here."
 msgstr "{device} übernimmt gerade noch eine andere Sitzung von hier."
 
-#: app/src/core/session-offer.ts:101
+#: app/src/core/session-offer.ts:107
 msgid ""
 "The last move to {device} came to nothing. Wait a while, then try again."
 msgstr ""
 "Der letzte Umzug auf {device} kam nicht zustande. Warte eine Weile und "
 "versuche es dann noch einmal."
 
-#: app/src/core/session-offer.ts:114
+#: app/src/core/session-offer.ts:120
 msgid "{device} could not read the session: {reason}"
 msgstr "{device} konnte die Sitzung nicht lesen: {reason}"
 
-#: app/src/core/session-offer.ts:121
+#: app/src/core/session-offer.ts:127
 msgid "{device} does not list that session."
 msgstr "{device} führt diese Sitzung nicht auf."
 
-#: app/src/core/session-offer.ts:124
+#: app/src/core/session-offer.ts:130
 msgid ""
 "{device} does not run {agent}. A session moves only to a device with the "
 "same agent."
@@ -647,7 +647,7 @@ msgstr ""
 "Auf {device} läuft {agent} nicht. Eine Sitzung zieht nur auf ein Gerät mit "
 "demselben Agenten um."
 
-#: app/src/core/session-offer.ts:139
+#: app/src/core/session-offer.ts:145
 msgid "{device} did not answer."
 msgstr "{device} hat nicht geantwortet."
 
@@ -1171,7 +1171,7 @@ msgstr ""
 "versuche es erneut"
 
 #: app/src/frontends/cli/auth.ts:93 app/src/frontends/cli/cancel.ts:75
-#: app/src/frontends/cli/listen-deps.ts:146 app/src/frontends/cli/resume.ts:140
+#: app/src/frontends/cli/listen-deps.ts:155 app/src/frontends/cli/resume.ts:140
 #: app/src/frontends/cli/start.ts:103
 msgid "  [agent] {line}"
 msgstr "  [agent] {line}"
@@ -1248,7 +1248,7 @@ msgstr "  {line}"
 msgid "--account goes with --agent: name the agent it belongs to"
 msgstr "--account gehört zu --agent: nenne den Agent, zu dem es gehört"
 
-#: app/src/frontends/cli/choose.ts:60 app/src/frontends/cli/listen-deps.ts:139
+#: app/src/frontends/cli/choose.ts:60 app/src/frontends/cli/listen-deps.ts:148
 #: app/src/frontends/cli/listen.ts:156 app/src/frontends/cli/listen.ts:283
 #: app/src/frontends/cli/questions.ts:33
 msgid "  {problem}"
@@ -1259,11 +1259,11 @@ msgstr "  {problem}"
 msgid "  {note}"
 msgstr "  {note}"
 
-#: app/src/frontends/cli/devices.ts:31
+#: app/src/frontends/cli/devices.ts:39
 msgid "none"
 msgstr "keine"
 
-#: app/src/frontends/cli/devices.ts:51
+#: app/src/frontends/cli/devices.ts:75
 msgid ""
 "Run this on the other device within five minutes (`lotsman devices pair "
 "<code>`):"
@@ -1271,89 +1271,106 @@ msgstr ""
 "Führe das innerhalb von fünf Minuten auf dem anderen Gerät aus (`lotsman "
 "devices pair <Code>`):"
 
-#: app/src/frontends/cli/devices.ts:53
+#: app/src/frontends/cli/devices.ts:77
 msgid "Waiting for the other device… (Ctrl-C cancels)"
 msgstr "Warte auf das andere Gerät … (Strg+C bricht ab)"
 
-#: app/src/frontends/cli/devices.ts:83
+#: app/src/frontends/cli/devices.ts:107
 msgid "pair devices and set what each may do"
 msgstr "Geräte koppeln und festlegen, was jedes darf"
 
-#: app/src/frontends/cli/devices.ts:88
+#: app/src/frontends/cli/devices.ts:112
 msgid "show a pairing code, or pair with the code from another device"
 msgstr ""
 "einen Kopplungscode anzeigen oder mit dem Code eines anderen Geräts koppeln"
 
-#: app/src/frontends/cli/devices.ts:91
+#: app/src/frontends/cli/devices.ts:115
 msgid "the code the other device shows"
 msgstr "der Code, den das andere Gerät anzeigt"
 
-#: app/src/frontends/cli/devices.ts:94
+#: app/src/frontends/cli/devices.ts:118
 msgid "the name this device shows (default: host name)"
 msgstr "der Name, den dieses Gerät zeigt (Standard: Rechnername)"
 
-#: app/src/frontends/cli/devices.ts:98
+#: app/src/frontends/cli/devices.ts:122
 msgid "port to listen on while showing a code (default: any)"
 msgstr ""
 "Port, auf dem beim Anzeigen eines Codes gelauscht wird (Standard: beliebig)"
 
-#: app/src/frontends/cli/devices.ts:113
+#: app/src/frontends/cli/devices.ts:127
+msgid ""
+"a name or address this device is also reached at, for one on another network"
+msgstr "ein Name oder eine Adresse, unter der dieses Gerät auch erreichbar ist, für eines in einem anderen Netz"
+
+#: app/src/frontends/cli/devices.ts:143
 msgid "list the paired devices and their rights"
 msgstr "die gekoppelten Geräte und ihre Rechte auflisten"
 
-#: app/src/frontends/cli/devices.ts:114
+#: app/src/frontends/cli/devices.ts:144
 msgid "print the devices as JSON"
 msgstr "die Geräte als JSON ausgeben"
 
-#: app/src/frontends/cli/devices.ts:123
+#: app/src/frontends/cli/devices.ts:153
 msgid "no paired devices — `lotsman devices pair` starts one"
 msgstr ""
 "Keine gekoppelten Geräte — `lotsman devices pair` startet eine Kopplung"
 
-#: app/src/frontends/cli/devices.ts:127
+#: app/src/frontends/cli/devices.ts:157
 msgid "revoked"
 msgstr "widerrufen"
 
-#: app/src/frontends/cli/devices.ts:134
+#: app/src/frontends/cli/devices.ts:164
 msgid "rename a device"
 msgstr "ein Gerät umbenennen"
 
-#: app/src/frontends/cli/devices.ts:137 app/src/frontends/cli/devices.ts:151
-#: app/src/frontends/cli/devices.ts:176
+#: app/src/frontends/cli/devices.ts:167 app/src/frontends/cli/devices.ts:182
+#: app/src/frontends/cli/devices.ts:199 app/src/frontends/cli/devices.ts:224
 msgid "device id, id prefix or name"
 msgstr "Geräte-ID, ID-Anfang oder Name"
 
-#: app/src/frontends/cli/devices.ts:138
+#: app/src/frontends/cli/devices.ts:168
 msgid "the new name"
 msgstr "der neue Name"
 
-#: app/src/frontends/cli/devices.ts:143
+#: app/src/frontends/cli/devices.ts:173
 msgid "{id} is now called {name}"
 msgstr "{id} heißt jetzt {name}"
 
-#: app/src/frontends/cli/devices.ts:149
+#: app/src/frontends/cli/devices.ts:179
+msgid "say where a device on another network is reached (host:port)"
+msgstr "angeben, wo ein Gerät in einem anderen Netz erreichbar ist (Rechner:Port)"
+
+#: app/src/frontends/cli/devices.ts:185
+msgid "its name or address, and the port its `lotsman listen` was given"
+msgstr "sein Name oder seine Adresse und der Port, den sein `lotsman listen` bekommen hat"
+
+#: app/src/frontends/cli/devices.ts:191
+msgid "{name} is looked for at {address} too"
+msgstr "{name} wird jetzt auch unter {address} gesucht"
+
+#: app/src/frontends/cli/devices.ts:197
 msgid "refuse a device from now on (the entry stays, so it stays recognised)"
 msgstr ""
 "ein Gerät ab jetzt abweisen (der Eintrag bleibt, das Gerät wird weiter "
 "erkannt)"
 
-#: app/src/frontends/cli/devices.ts:155
+#: app/src/frontends/cli/devices.ts:203
 msgid "{name} ({id}) is revoked"
 msgstr "{name} ({id}) ist widerrufen"
 
-#: app/src/frontends/cli/devices.ts:172
+#: app/src/frontends/cli/devices.ts:220
 msgid "let a device carry a kind of answer ({rights}, or all)"
 msgstr "einem Gerät eine Art von Antwort erlauben ({rights} oder all)"
 
-#: app/src/frontends/cli/devices.ts:173
+#: app/src/frontends/cli/devices.ts:221
 msgid "take a right away from a device ({rights}, or all)"
 msgstr "einem Gerät ein Recht entziehen ({rights} oder all)"
 
-#: app/src/frontends/cli/devices.ts:184
+#: app/src/frontends/cli/devices.ts:232
 msgid "{name} ({id}): {rights}"
 msgstr "{name} ({id}): {rights}"
 
-#: app/src/frontends/cli/listen-deps.ts:45
+#: app/src/frontends/cli/listen-deps.ts:46
 msgid ""
 "The users, profiles and tasks of tasks.json were copied to {dir}, one file "
 "or directory each. tasks.json is not read any more and not changed; edit the "
@@ -1363,7 +1380,7 @@ msgstr ""
 "je eine Datei oder ein Verzeichnis. tasks.json wird nicht mehr gelesen und "
 "nicht geändert; ändere künftig die neuen Dateien."
 
-#: app/src/frontends/cli/listen-deps.ts:57
+#: app/src/frontends/cli/listen-deps.ts:64
 msgid "  {warning}"
 msgstr "  {warning}"
 
@@ -1427,34 +1444,34 @@ msgstr ""
 "  Geräte: {kind} (pid {pid}) betreibt bereits den Geräteknoten dieses "
 "Profils; ein zweiter wird nicht gestartet"
 
-#: app/src/frontends/cli/listen.ts:370
+#: app/src/frontends/cli/listen.ts:372
 msgid "  devices: listening on port {port} for paired devices"
 msgstr "  Geräte: lauscht auf Port {port} für gekoppelte Geräte"
 
-#: app/src/frontends/cli/listen.ts:379
+#: app/src/frontends/cli/listen.ts:381
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr "  Geräte: nicht gestartet ({reason}); Fragen bleiben auf diesem Gerät"
 
-#: app/src/frontends/cli/listen.ts:390 app/src/frontends/cli/listen.ts:399
-#: app/src/frontends/cli/listen.ts:401
+#: app/src/frontends/cli/listen.ts:392 app/src/frontends/cli/listen.ts:401
+#: app/src/frontends/cli/listen.ts:403
 msgid "  memory: {line}"
 msgstr "  Arbeitsspeicher: {line}"
 
-#: app/src/frontends/cli/listen.ts:398
+#: app/src/frontends/cli/listen.ts:400
 msgid "Memory is fine again."
 msgstr "Es ist wieder genug Arbeitsspeicher frei."
 
-#: app/src/frontends/cli/listen.ts:439 app/src/frontends/cli/listen.ts:470
-#: app/src/frontends/cli/listen.ts:494 app/src/frontends/cli/listen.ts:502
-#: app/src/frontends/cli/listen.ts:548
+#: app/src/frontends/cli/listen.ts:441 app/src/frontends/cli/listen.ts:472
+#: app/src/frontends/cli/listen.ts:496 app/src/frontends/cli/listen.ts:504
+#: app/src/frontends/cli/listen.ts:550
 msgid "  sessions: {line}"
 msgstr "  Sitzungen: {line}"
 
-#: app/src/frontends/cli/listen.ts:496
+#: app/src/frontends/cli/listen.ts:498
 msgid "  sessions: a window opened now runs its chats here"
 msgstr "  Sitzungen: ein jetzt geöffnetes Fenster führt seine Chats hier aus"
 
-#: app/src/frontends/cli/listen.ts:510
+#: app/src/frontends/cli/listen.ts:512
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
@@ -1462,27 +1479,27 @@ msgstr ""
 "  Sitzungen: {kind} (PID {pid}) führt die Sitzungen dieses Profils aus; hier "
 "nicht"
 
-#: app/src/frontends/cli/listen.ts:517
+#: app/src/frontends/cli/listen.ts:519
 msgid "  sessions: not hosted ({reason})"
 msgstr "  Sitzungen: nicht hier ausgeführt ({reason})"
 
-#: app/src/frontends/cli/listen.ts:537
+#: app/src/frontends/cli/listen.ts:539
 msgid "Agent update"
 msgstr "Agent-Aktualisierung"
 
-#: app/src/frontends/cli/listen.ts:540
+#: app/src/frontends/cli/listen.ts:542
 msgid "  agent updates: {line}"
 msgstr "  Agent-Aktualisierung: {line}"
 
-#: app/src/frontends/cli/listen.ts:560
+#: app/src/frontends/cli/listen.ts:562
 msgid "  stopping: {why}"
 msgstr "  wird beendet: {why}"
 
-#: app/src/frontends/cli/listen.ts:569
+#: app/src/frontends/cli/listen.ts:571
 msgid "  window answer: {message}"
 msgstr "  Antwort aus dem Fenster: {message}"
 
-#: app/src/frontends/cli/listen.ts:572
+#: app/src/frontends/cli/listen.ts:574
 msgid "  window answer: {reason}"
 msgstr "  Antwort aus dem Fenster: {reason}"
 

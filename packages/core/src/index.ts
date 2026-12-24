@@ -1398,7 +1398,7 @@ export {
   type DeviceForm,
   type DeviceLook,
 } from './device-look.ts';
-export { encodeQr, qrPixels, type QrLevel, type QrMatrix } from './qr.ts';
+export { encodeQr, qrLines, qrPixels, type QrLevel, type QrMatrix } from './qr.ts';
 export { decodeQr, decodeQrMatrix, type QrImage } from './qr-decode.ts';
 export { classifyScannedCode, type ScannedCode } from './qr-scan.ts';
 export {

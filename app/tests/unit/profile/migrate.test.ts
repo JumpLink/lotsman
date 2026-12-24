@@ -127,7 +127,7 @@ export default async () => {
         } catch (error) {
           caught = error;
         }
-        expect(caught instanceof ConfigMissingError).toBe(true);
+        expect(caught instanceof ConfigMissingError && caught.files.length).toBe(2);
       });
     });
   });

@@ -24,6 +24,7 @@ import {
   ConfigFileError,
   ConfigMissingError,
   loadConfig,
+  NO_CONFIG,
   type LoadedConfig,
 } from '../../core/config-files.ts';
 import { migrateLegacyFiles } from '../../core/legacy-migration.ts';
@@ -49,14 +50,22 @@ export function migrateConfig(listen: ListenPaths): void {
     );
 }
 
-/** Migrate, then read users.json and profiles.json. Prints why and sets the exit code when it cannot. */
-export function readConfig(listen: ListenPaths): LoadedConfig | null {
+/**
+ * Migrate, then read users.json and profiles.json. Prints why and sets the exit code when it cannot.
+ * `withoutTasks`: with neither file there, go on as {@link NO_CONFIG} says. One without the other is a mistake.
+ */
+export function readConfig(
+  listen: ListenPaths,
+  options: { readonly withoutTasks?: boolean } = {},
+): LoadedConfig | null {
   try {
     migrateConfig(listen);
     const loaded = loadConfig(listen);
     if (loaded.warning) err(fmt(_('  {warning}'), { warning: loaded.warning }));
     return loaded;
   } catch (error) {
+    if (options.withoutTasks && error instanceof ConfigMissingError && error.files.length === 2)
+      return NO_CONFIG;
     if (!(error instanceof ConfigMissingError || error instanceof ConfigFileError)) throw error;
     err(error instanceof ConfigFileError ? `${error.file}: ${error.message}` : error.message);
     process.exitCode = 1;

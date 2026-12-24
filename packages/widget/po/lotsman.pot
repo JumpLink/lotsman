@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-24 13:38+0100\n"
+"POT-Creation-Date: 2026-12-24 13:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -938,62 +938,70 @@ msgstr ""
 msgid "{system} computer"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:96
+#: packages/core/src/device-manager.ts:122
 msgid "Revoked"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:97
+#: packages/core/src/device-manager.ts:123
 msgid "Connected now"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:98
+#: packages/core/src/device-manager.ts:124
 msgid "Not seen yet"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:99
+#: packages/core/src/device-manager.ts:125
 msgid "Last seen {when}"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:184
+#: packages/core/src/device-manager.ts:200
+msgid "\"{address}\" is not an address like server.example:47700"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:227
 msgid "unknown right: {names} — use {rights}"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:192
+#: packages/core/src/device-manager.ts:235
 msgid "{id} is revoked; pair it again first"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:212
-#: packages/core/src/device-manager.ts:244
-#: packages/core/src/device-manager.ts:351
+#: packages/core/src/device-manager.ts:255
+#: packages/core/src/device-manager.ts:299
+#: packages/core/src/device-manager.ts:416
 msgid "{problem} — not changing it; fix or move the device list first"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:221
+#: packages/core/src/device-manager.ts:264
 msgid "\"{query}\" matches more than one device: {ids}"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:225
+#: packages/core/src/device-manager.ts:268
 msgid "no device \"{query}\" — `lotsman devices list` shows the paired ones"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:264
-#: packages/core/src/device-manager.ts:312
-#: packages/core/src/device-manager.ts:384
+#: packages/core/src/device-manager.ts:291
+msgid "\"{address}\" is not a host name or an IPv4 address (without a port)"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:319
+#: packages/core/src/device-manager.ts:377
+#: packages/core/src/device-manager.ts:450
 msgid "pairing failed: {reason}"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:321
-#: packages/core/src/device-manager.ts:378
+#: packages/core/src/device-manager.ts:386
+#: packages/core/src/device-manager.ts:444
 msgid ""
 "paired with {name} ({id}) with rights {rights}; `lotsman devices deny {id} "
 "<right>` takes one away"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:329
+#: packages/core/src/device-manager.ts:394
 msgid "pairing {state}; nothing was added"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:360
+#: packages/core/src/device-manager.ts:425
 msgid "that is not a pairing code: {reason}"
 msgstr ""
 
@@ -1707,40 +1715,40 @@ msgstr ""
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:538
+#: packages/core/src/questions/device-node.ts:544
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:561
+#: packages/core/src/questions/device-node.ts:567
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:588
+#: packages/core/src/questions/device-node.ts:594
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:793
+#: packages/core/src/questions/device-node.ts:799
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:814
+#: packages/core/src/questions/device-node.ts:820
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:998
+#: packages/core/src/questions/device-node.ts:1004
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1000
+#: packages/core/src/questions/device-node.ts:1006
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1001
+#: packages/core/src/questions/device-node.ts:1007
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1021
+#: packages/core/src/questions/device-node.ts:1027
 msgid "the device that asked it is revoked"
 msgstr ""
 

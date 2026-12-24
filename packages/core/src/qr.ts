@@ -369,6 +369,23 @@ export function encodeQr(text: string, level: QrLevel = 'L'): QrMatrix {
 }
 
 /**
+ * The matrix as lines for a terminal, two rows of modules per line. The colours are set, black on white, so a
+ * camera reads it on a dark and on a light terminal.
+ */
+export function qrLines(matrix: QrMatrix, quiet = 2): string[] {
+  const dark = (x: number, y: number): boolean => matrix.modules[y - quiet]?.[x - quiet] === true;
+  const width = matrix.size + quiet * 2;
+  const lines: string[] = [];
+  for (let y = 0; y < width; y += 2) {
+    let line = '';
+    for (let x = 0; x < width; x++)
+      line += [' ', '▄', '▀', '█'][(dark(x, y) ? 2 : 0) + (dark(x, y + 1) ? 1 : 0)];
+    lines.push(`\x1b[30;107m${line}\x1b[0m`);
+  }
+  return lines;
+}
+
+/**
  * The matrix as 8-bit grey pixels with a quiet zone of `quiet` modules, `scale` pixels per module:
  * 0 is a dark module, 255 a light one. What a texture is made from.
  */

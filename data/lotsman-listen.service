@@ -12,6 +12,8 @@
 # Under `gjsify run` a `--profile` flag is swallowed by gjs; the environment variable always works.
 # The window runs the device node itself while no `listen` of its profile runs (plan 2.8); `listen` takes it over.
 #
+# On a server without a screen: `sudo loginctl enable-linger $USER`, and `--device-port` on ExecStart (docs/server.md).
+#
 # Point ExecStart at your own `lotsman`. `listen` reads users.json, profiles.json and settings.json at
 # start: `systemctl --user restart lotsman-listen` after editing them. A task's SKILL.md is read per run.
 
