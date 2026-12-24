@@ -1,11 +1,12 @@
 import { describe, expect, it } from '@gjsify/unit';
 
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { SessionService, type LeftTurn } from '@lotsman/core';
+import { SessionService, type LeftTurn, type PublishedQuestion } from '@lotsman/core';
 
+import { leftTurnsText, type AskedTurn } from '../../../src/core/left-turns-question.ts';
 import { AGENT_GONE_GRACE_MS } from '../../../src/core/interrupted.ts';
 import {
   TurnJournal,
@@ -333,7 +334,184 @@ export default async () => {
       });
     });
   });
+
+  await describe('host-turns: no window, so the paired devices are asked', async () => {
+    /** Devices that are asked, and whose answer the test gives. `there`: somebody can be asked. */
+    const devices = () => {
+      const made = {
+        there: true,
+        asked: [] as string[],
+        closed: 0,
+        answer: (_answer: 'yes' | 'no'): void => undefined,
+        ask: (turns: readonly LeftTurn[]): PublishedQuestion | null => {
+          if (!made.there) return null;
+          made.asked.push(turns.map(({ id }) => id).join());
+          return {
+            id: 'W1',
+            watch: (onAnswer) => {
+              made.answer = onAnswer;
+              return () => undefined;
+            },
+            settle: () => void (made.closed += 1),
+          };
+        },
+      };
+      return made;
+    };
+
+    await it('one question for all of them; a yes goes on with each, in Manual', async () => {
+      const asks = devices();
+      await withTurns(['a', 'b'], { alone: false, ask: asks.ask }, async ({ left, prompts, dir }) => {
+        left.begin(0);
+        await until(() => asks.asked.length === 1);
+        left.look();
+        expect(asks.asked).toStrictEqual(['a,b']);
+        expect(prompts.length).toBe(0);
+        // On record while it is open: a second restart asks again and loses none.
+        expect(takeTurnsKept(dir)).toStrictEqual(['a', 'b']);
+        asks.answer('yes');
+        await until(() => prompts.length === 2);
+        expect([...prompts].sort()).toStrictEqual(['a manual: go on, a', 'b manual: go on, b']);
+        left.look();
+        expect(asks.asked.length).toBe(1);
+      });
+    });
+
+    await it('a no leaves them for good, for a window and the next start too', async () => {
+      const asks = devices();
+      await withTurns(['a'], { alone: false, ask: asks.ask }, async ({ left, prompts, dir }) => {
+        left.begin(0);
+        await until(() => asks.asked.length === 1);
+        asks.answer('no');
+        left.look();
+        await wait(20);
+        expect(prompts.length).toBe(0);
+        expect(asks.asked.length).toBe(1);
+        expect(left.offer().length).toBe(0);
+        expect(existsSync(journalFile(dir))).toBe(false);
+      });
+    });
+
+    await it('while nobody can be asked it looks again', async () => {
+      const asks = devices();
+      asks.there = false;
+      await withTurns(['a'], { alone: false, ask: asks.ask }, async ({ left }) => {
+        left.begin(0);
+        await wait(20);
+        left.look();
+        expect(asks.asked.length).toBe(0);
+        asks.there = true;
+        left.look();
+        expect(asks.asked).toStrictEqual(['a']);
+      });
+    });
+
+    await it('a session the person went on with is not gone on with a second time', async () => {
+      const asks = devices();
+      await withTurns(['a', 'b'], { alone: false, ask: asks.ask }, async ({ left, prompts, journal }) => {
+        left.begin(0);
+        await until(() => asks.asked.length === 1);
+        journal.sync(running('a'));
+        journal.sync([]);
+        asks.answer('yes');
+        await until(() => prompts.length === 1);
+        await wait(20);
+        expect(prompts).toStrictEqual(['b manual: go on, b']);
+      });
+    });
+
+    await it('the question closes when nothing is left to go on with', async () => {
+      const asks = devices();
+      await withTurns(['a'], { alone: false, ask: asks.ask }, async ({ left, journal }) => {
+        left.begin(0);
+        await until(() => asks.asked.length === 1);
+        left.look();
+        expect(asks.closed).toBe(0);
+        journal.sync(running('a'));
+        left.look();
+        expect(asks.closed).toBe(1);
+        expect(left.offer().length).toBe(0);
+      });
+    });
+
+    await it('a window that comes takes them and the question closes; gone again, they are asked about', async () => {
+      const asks = devices();
+      await withTurns(['a'], { alone: false, ask: asks.ask }, async ({ left, prompts }) => {
+        left.begin(0);
+        await until(() => asks.asked.length === 1);
+        expect(left.offer().length).toBe(1);
+        expect(asks.closed).toBe(1);
+        left.look();
+        expect(asks.asked.length).toBe(1);
+        left.back();
+        expect(asks.asked.length).toBe(2);
+        left.offer();
+        left.taken();
+        left.look();
+        expect(asks.asked.length).toBe(2);
+        expect(prompts.length).toBe(0);
+      });
+    });
+
+    await it('it names none that was continued already, and none older than a day', async () => {
+      const asks = devices();
+      const turns = [
+        { id: 'twice', at: Date.now(), continued: true as const },
+        { id: 'old', at: 1 },
+        { id: 'a', at: Date.now() },
+      ];
+      await withTurns([], { turns, alone: false, ask: asks.ask }, async ({ left }) => {
+        left.begin(0);
+        await until(() => asks.asked.length === 1);
+        expect(asks.asked).toStrictEqual(['a']);
+      });
+    });
+
+    await it('a host that goes on alone asks nobody', async () => {
+      const asks = devices();
+      await withTurns(['a'], { ask: asks.ask }, async ({ left, prompts }) => {
+        left.begin(0);
+        await until(() => prompts.length === 1);
+        left.look();
+        expect(asks.asked.length).toBe(0);
+      });
+    });
+  });
+
+  await describe('host-turns: what the question says', async () => {
+    const turn = (title: string, more: Partial<AskedTurn> = {}): AskedTurn => ({
+      title,
+      child: false,
+      auto: false,
+      ...more,
+    });
+
+    await it('how many, where, in which mode, and their names', async () => {
+      expect(leftTurnsText([turn('Tidy up')], 'box')).toBe(
+        '1 session on box was cut off by a restart. Go on with it, in Manual?\n• Tidy up',
+      );
+      expect(leftTurnsText([turn('A', { auto: true }), turn('B', { auto: true })], 'box')).toBe(
+        '2 sessions on box were cut off by a restart. Go on with them, in Auto as before?\n• A\n• B',
+      );
+      expect(leftTurnsText([turn('A', { auto: true }), turn('B')], 'box').split('\n')[0]).toBe(
+        '2 sessions on box were cut off by a restart. Go on with them, 1 in Auto as before?',
+      );
+    });
+
+    await it('a long list names the person’s own sessions first and counts the rest', async () => {
+      const children = Array.from({ length: 9 }, (_, n) => turn(`child ${n}`, { child: true }));
+      const lines = leftTurnsText([...children, turn('mine')], 'box').split('\n');
+      expect(lines[0]!.startsWith('10 sessions')).toBe(true);
+      expect(lines[1]).toBe('• mine');
+      expect(lines.length).toBe(10);
+      expect(lines.at(-1)).toBe('• 2 more');
+    });
+  });
 };
+
+/** The ids on record, left there. */
+const takeTurnsKept = (dir: string): string[] =>
+  Object.keys(JSON.parse(readFileSync(journalFile(dir), 'utf8')));
 
 const SILENT = { onSnapshot: () => undefined, onEntries: () => undefined };
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
@@ -346,7 +524,10 @@ async function until(ready: () => boolean): Promise<void> {
 async function withTurns(
   ids: readonly string[],
   options: Partial<
-    Pick<ConstructorParameters<typeof LeftTurns>[1], 'room' | 'alone' | 'folderGone' | 'autoAfterRestart'>
+    Pick<
+      ConstructorParameters<typeof LeftTurns>[1],
+      'room' | 'alone' | 'folderGone' | 'autoAfterRestart' | 'ask'
+    >
   > & {
     readonly turns?: readonly LeftTurn[];
   },
@@ -356,6 +537,7 @@ async function withTurns(
     service: SessionService;
     log: string[];
     dir: string;
+    journal: TurnJournal;
   }) => Promise<void>,
 ): Promise<void> {
   const { turns, ...ports } = options;
@@ -376,9 +558,10 @@ async function withTurns(
     },
   });
   const dir = mkdtempSync(join(tmpdir(), 'turns-'));
+  const journal = new TurnJournal(dir);
   const left = new LeftTurns(turns ?? ids.map((id) => ({ id, at: Date.now() })), {
     service,
-    journal: new TurnJournal(dir),
+    journal,
     optionsFor: () => ({}) as never,
     resume: (id) => {
       if (id === 'moved') throw new Error('it continues elsewhere');
@@ -391,7 +574,7 @@ async function withTurns(
     ...ports,
   });
   try {
-    await run({ left, prompts, service, log, dir });
+    await run({ left, prompts, service, log, dir, journal });
   } finally {
     left.stop();
     rmSync(dir, { recursive: true, force: true });

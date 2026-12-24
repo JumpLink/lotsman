@@ -46,11 +46,13 @@ import {
   effectiveCatalog,
   untoldUpdates,
   folderGone,
+  type DeviceView,
 } from '@lotsman/core';
 
+import { createHash } from 'node:crypto';
 import { hostname } from 'node:os';
 
-import { createSessionStore } from '@lotsman/session';
+import { createSessionStore, labelOf } from '@lotsman/session';
 
 import { currentDialogCommand, openAnswerDialog } from '../../core/answer-dialog.ts';
 import { stateRootsOf } from '../../core/agent-accounts.ts';
@@ -69,6 +71,7 @@ import {
   type RunningHost,
 } from '../../core/session-host.ts';
 import { LeftTurns, TurnJournal, WINDOW_WAIT_MS, takeTurns } from '../../core/host-turns.ts';
+import { leftTurnsText } from '../../core/left-turns-question.ts';
 import { continuationText, relativesOf } from '../../core/continuation-text.ts';
 import { keepEndedAgents } from '../../core/ended-agents.ts';
 import { memoryNotice } from '../../core/memory-notice.ts';
@@ -415,6 +418,9 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     const alone = !restartNeedsConfirmation(runProfile());
     const records = hostOptions.records();
     const all = new Set(interrupted.map(({ id }) => id));
+    const windowQuestions = new WindowQuestions({
+      questions: questionBook(listen.stateDir, () => new Date()),
+    });
     const left = new LeftTurns(interrupted, {
       service,
       journal: turnJournal,
@@ -438,6 +444,27 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       room: () => roomForSession().enough,
       alone,
       autoAfterRestart: () => autoAfterRestart(readSettings(paths.settingsFile).settings),
+      ask: (turns) => {
+        const answers = (device: DeviceView) =>
+          !device.revoked && device.rights.includes('view') && device.rights.includes('grant');
+        if (!nodeRunning || !deviceManager.list().devices.some(answers)) return null;
+        const auto = autoAfterRestart(readSettings(paths.settingsFile).settings);
+        const asked = turns.map(({ id, ranAuto }) => {
+          const record = sessionStore.get(id);
+          return {
+            title: record ? labelOf(record) : id,
+            child: record?.parent !== undefined,
+            auto: auto && ranAuto === true && record?.supervised !== true,
+          };
+        });
+        return windowQuestions.publishPlain(leftTurnsText(asked, hostname()), {
+          tool: 'continue',
+          kind: null,
+          digest: createHash('sha256')
+            .update(JSON.stringify(turns.map(({ id }) => id)))
+            .digest('hex'),
+        });
+      },
       log: (line) => err(fmt(_('  sessions: {line}'), { line })),
     });
     const shelf = hostOptions.shelfFor(service, (ids) => {
@@ -469,6 +496,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       });
       if ('host' in started) {
         sessionHost = started.host;
+        // The chats run here, so whatever asked in one before this start is gone with its agent.
+        windowQuestions.cancelStale();
         resting = restUnwatchedAgents(service, (line) => err(fmt(_('  sessions: {line}'), { line })));
         serveTunnel = (deviceId, link) =>
           serveHostLink(link, {
@@ -487,9 +516,6 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
           });
         // A card of a session no window shows is published as a question, so a device or
         // `lotsman answer` can decide it (a window that views the session publishes its own).
-        const windowQuestions = new WindowQuestions({
-          questions: questionBook(listen.stateDir, () => new Date()),
-        });
         unwatched = new UnwatchedCards({
           sessions: () => service.all,
           publish: (view, sessionId) => windowQuestions.publish(view, sessionId),
@@ -504,7 +530,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
             fmt(_('  sessions: {line}'), {
               line: alone
                 ? `${left.left} cut off; a window goes on with them, or listen in ${WINDOW_WAIT_MS / 1000} s`
-                : `${left.left} cut off; they wait for a window`,
+                : `${left.left} cut off; they wait for a window, or for a yes on a paired device`,
             }),
           );
       } else
@@ -546,6 +572,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     const recordTurns = () => {
       try {
         journal?.sync(sessionHost?.service.all ?? []);
+        leftTurns?.look();
       } catch (error) {
         err(fmt(_('  sessions: {line}'), { line: error instanceof Error ? error.message : String(error) }));
       }

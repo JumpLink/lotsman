@@ -214,7 +214,8 @@ and hand the agents their tools with a token it knows. The chats still run in `l
   Auto go on in Auto here too, and only those. Its agent has the person's
   MCP servers and Lotsman's own; one that needs the keyring or a sign-in is left out. A window opened later
   does not ask about Auto for these: the person switches a chat themselves.
-- The default profile still does not go on alone. The turns wait there for a window, up to a day.
+- The default profile still does not go on alone. The turns wait there for a window, up to a day. *Amended 2026-12-24:*
+  with no window, `listen` asks once on the person's paired devices ([ADR 0058](0058-interrupted-turns-on-a-server.md)).
 - A window that hosts its chats itself takes the turns out of that file, under its lock.
 - If only the window restarts, the turns were never cut off, and nothing is continued.
 

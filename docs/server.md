@@ -136,8 +136,10 @@ Unpack the new package over the old files as in [Install](#install), then:
 systemctl --user restart lotsman-listen
 ```
 
-A restart cuts off what is running. Those sessions stay as they are, and **nothing continues them by itself** on a
-server: open the session on your PC or phone and send a message, *go on* is enough. Better restart when nothing works.
+A restart cuts off what is running. Half a minute later the server asks once on your paired devices whether the
+sessions it names are to go on. A yes continues them, each asking before it acts. A no leaves them as they are; a
+message to one, *go on* is enough, continues it later. A device needs the rights `view` and `grant` on the server to be
+asked. You can also answer on the server: `lotsman questions`, then `lotsman answer <id> yes`.
 
 ## What is different without a screen
 

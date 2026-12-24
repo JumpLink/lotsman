@@ -21,8 +21,8 @@ import { changesText, type PermissionView } from '../permission.ts';
 import type { QuestionBook } from '../task/deps.ts';
 import { DEFAULT_QUESTION_LIMITS } from '../task/task.ts';
 import { personAskText, readAskAnswer, type AskAnswer, type PersonAsk } from './person-ask.ts';
-import { nextQuestionId, openQuestions, type Question } from './question.ts';
-import { askCard, permissionCard } from './question-card.ts';
+import { nextQuestionId, openQuestions, type Question, type QuestionAction } from './question.ts';
+import { askCard, permissionCard, type QuestionCard } from './question-card.ts';
 
 export const WINDOW_ID_PREFIX = 'W';
 export const WINDOW_USER = 'window';
@@ -115,24 +115,40 @@ export class WindowQuestions {
 
   /** Publish one request. `null` when too many window questions are open: the dialog still asks. */
   publish(view: PermissionView, sessionId: string): PublishedQuestion | null {
+    const digest = createHash('sha256')
+      .update(JSON.stringify([view.tool, view.kind, view.rawInput, view.locations]))
+      .digest('hex');
+    return this.#permission({
+      sessionId,
+      action: { tool: view.tool, kind: view.kind || null, digest },
+      text: windowQuestionText(view),
+      card: permissionCard(view),
+    });
+  }
+
+  /**
+   * Publish a yes or no that belongs to no session (ADR 0058), so it has no card to go to and is answered
+   * where it is shown. A `permission` question: a device needs `grant`. `null` past the limit.
+   */
+  publishPlain(text: string, action: QuestionAction): PublishedQuestion | null {
+    return this.#permission({ sessionId: '', action, text });
+  }
+
+  #permission(
+    asked: Pick<Question, 'sessionId' | 'action' | 'text'> & { readonly card?: QuestionCard },
+  ): PublishedQuestion | null {
     const now = this.#now();
     const book = this.#options.questions.read();
     const open = openQuestions(book, now).filter(
       (question) => question.user === WINDOW_USER && question.origin === undefined,
     ).length;
     if (open >= DEFAULT_QUESTION_LIMITS.maxOpen) return null;
-    const digest = createHash('sha256')
-      .update(JSON.stringify([view.tool, view.kind, view.rawInput, view.locations]))
-      .digest('hex');
     const question: Question = {
       id: nextQuestionId(book, WINDOW_USER, WINDOW_ID_PREFIX),
       user: WINDOW_USER,
       task: WINDOW_TASK,
       kind: 'permission',
-      sessionId,
-      action: { tool: view.tool, kind: view.kind || null, digest },
-      text: windowQuestionText(view),
-      card: permissionCard(view),
+      ...asked,
       createdAt: now.toISOString(),
       expiresAt: new Date(now.getTime() + DEFAULT_QUESTION_LIMITS.expiresMs).toISOString(),
       status: 'open',

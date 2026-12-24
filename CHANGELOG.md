@@ -33,6 +33,11 @@ and also records changes that are not a release of their own.
   Both devices need this version for that. The log no longer repeats a line every five seconds in a container or with
   a VLAN, where the device beacon named the network wrongly.
 
+- **After a restart, a server asks whether the interrupted sessions go on**
+  ([ADR 0058](docs/adr/0058-interrupted-turns-on-a-server.md)). One question for all of them, on the paired devices that
+  may answer; before, they stood still and nobody was told. The same on a PC whose window is closed. A session you
+  went on with yourself is not started a second time, and questions a crashed `lotsman listen` left behind are closed.
+
 - **Search sessions** (Ctrl+F): titles, folders, and what was written in this device's sessions, archived ones too.
 
 ### Removed
