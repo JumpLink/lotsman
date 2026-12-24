@@ -4,7 +4,9 @@
  * It proves, through the real `LotsmanChat`:
  * - the menu's row opens the sheet with the message as it reads, all paragraphs in one text;
  * - the paragraph that was pressed is in view, also at the end of a long message;
- * - a selection shows BOTH handles, and nothing can be typed.
+ * - a selection shows BOTH handles, and nothing can be typed;
+ * - a word that is held, or tapped twice, is selected and KEEPS both handles after the finger is gone;
+ * - a tap into the selection leaves the handles, and the sheet's own Copy copies what is between them.
  *
  * The compositor has no finger to inject. `GTK_DEBUG=touch-ui` makes GTK take the pointer for one,
  * which is what draws the handles; the long press on the message itself is emitted.
@@ -15,7 +17,7 @@
  *   <werkstatt>/scripts/headless-run --size 360x740 -- ./node_modules/.bin/gjsify run /tmp/select-text.gjs.mjs
  * ```
  *
- * `PROBE_PNG` is a path prefix: `<prefix>-<width>-{sheet,handles}.png`. Exits 1 on any failure.
+ * `PROBE_PNG` is a path prefix: `<prefix>-<width>-{sheet,handles,dragged}.png`. Exits 1 on any failure.
  */
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
@@ -60,6 +62,7 @@ function all<T extends Gtk.Widget>(root: Gtk.Widget, is: (widget: Gtk.Widget) =>
 const isLabel = (widget: Gtk.Widget): widget is Gtk.Label => widget instanceof Gtk.Label;
 const isRow = (widget: Gtk.Widget): widget is Adw.ActionRow => widget instanceof Adw.ActionRow;
 const isText = (widget: Gtk.Widget): widget is Gtk.TextView => widget instanceof Gtk.TextView;
+const isButton = (widget: Gtk.Widget): widget is Gtk.Button => widget instanceof Gtk.Button;
 const isHandle = (widget: Gtk.Widget): widget is Gtk.Widget => widget.get_css_name() === 'cursor-handle';
 
 const ANSWER = [
@@ -144,16 +147,84 @@ async function main(): Promise<void> {
   const [midX, midY] = centreOf(view, window);
   const x = Math.round(midX - view.get_width() / 2 + left + 20);
   const y = Math.round(midY - view.get_height() / 2 + top + line.height / 2);
-  // GTK's long press takes a real finger only, so the word it would select is selected here; the tap is
-  // what tells the text that it is used by touch.
-  await pointerDo('click', x, y);
-  expect('a tap arrives', buffer.get_iter_at_mark(buffer.get_insert()).get_offset() !== insert.get_offset());
-  const end = buffer.get_iter_at_offset(word.get_offset() + 'Paragraph'.length);
-  buffer.select_range(word, end);
-  await sleep(500);
-  const shown = all(view, isHandle).length;
-  expect(`both handles are there (${shown})`, shown === 2);
+  const handles = (): number => all(view, isHandle).length;
+  const selected = (): string => {
+    const [some, from, to] = buffer.get_selection_bounds();
+    return some ? buffer.get_text(from, to, false) : '';
+  };
+  const end = (): Gtk.TextIter => buffer.get_selection_bounds()[2];
+  // The pointer stands in for the finger, so the gestures that want a real one take it too. GTK's own already do.
+  const controllers = view.observe_controllers();
+  for (let i = 0; i < controllers.get_n_items(); i++) {
+    const one = controllers.get_item(i);
+    if (one instanceof Gtk.GestureSingle && one.touchOnly) one.touchOnly = false;
+  }
+  // Injected steps are 600 ms apart.
+  Gtk.Settings.get_default()!.gtkDoubleClickTime = 2000;
+
+  await pointerDo('hold', x, y, 900);
+  await sleep(300);
+  expect(`a held word is selected (${JSON.stringify(selected())})`, selected() === 'Paragraph');
+  expect(`and keeps both handles (${handles()})`, handles() === 2);
   shoot('handles');
+
+  await pointerDo('wait', 2100);
+  await pointerDo('click', x, y);
+  await sleep(500);
+  expect(`a tap into it keeps both handles (${handles()})`, handles() === 2 && selected() === 'Paragraph');
+
+  // Let go of it: a tap on the empty line below, then two on the word.
+  await pointerDo(
+    'wait',
+    2100,
+    'click',
+    x,
+    y + Math.round(line.height * 1.2),
+    'wait',
+    2100,
+    'click',
+    x,
+    y,
+    'click',
+    x,
+    y,
+  );
+  await sleep(300);
+  expect(`tapped twice, it is selected (${JSON.stringify(selected())})`, selected() === 'Paragraph');
+  expect(`with both handles (${handles()})`, handles() === 2);
+
+  const copy = all(window, isButton).find((one) => one.label === 'Copy');
+  copy?.emit('clicked');
+  const clip = await new Promise<string>((resolve) => {
+    view.get_clipboard().read_text_async(null, (clipboard, result) => {
+      try {
+        resolve(clipboard?.read_text_finish(result) ?? '');
+      } catch {
+        resolve('');
+      }
+    });
+  });
+  expect(`Copy copies the selection (${JSON.stringify(clip)})`, clip === 'Paragraph');
+  expect(`and leaves the handles (${handles()})`, handles() === 2);
+
+  // The handle hangs below the end of the word; to the right the selection grows with it.
+  const tail = view.get_iter_location(end());
+  const [tailX, tailY] = view.buffer_to_window_coords(
+    Gtk.TextWindowType.WIDGET,
+    tail.x,
+    tail.y + tail.height,
+  );
+  const from = [
+    Math.round(midX - view.get_width() / 2 + tailX) + 4,
+    Math.round(midY - view.get_height() / 2 + tailY) + 8,
+  ] as const;
+  await pointerDo('drag', ...from, from[0] + 90, from[1]);
+  await sleep(300);
+  expect(
+    `the end handle can be dragged (${JSON.stringify(selected())})`,
+    selected().startsWith('Paragraph n') && handles() === 2,
+  );
+  shoot('dragged');
   await pointerDo('key', '0x61');
   expect('nothing can be typed', buffer.get_char_count() === Array.from(text).length);
 }

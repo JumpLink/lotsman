@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-24 00:32+0100\n"
+"POT-Creation-Date: 2026-12-24 01:09+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1158,12 +1158,16 @@ msgid "Working folder"
 msgstr "Arbeitsordner"
 
 #: packages/core/src/disk/words.ts:35
-msgid "The space for temporary files is almost full: {free} left. Builds can fail."
-msgstr "Der Platz für temporäre Dateien ist fast voll: noch {free}. Builds können scheitern."
+msgid ""
+"The space for temporary files is almost full: {free} left. Builds can fail."
+msgstr ""
+"Der Platz für temporäre Dateien ist fast voll: noch {free}. Builds können "
+"scheitern."
 
 #: packages/core/src/disk/words.ts:37
 msgid "The system disk is almost full: {free} left. Saving can fail."
-msgstr "Der Systemdatenträger ist fast voll: noch {free}. Speichern kann scheitern."
+msgstr ""
+"Der Systemdatenträger ist fast voll: noch {free}. Speichern kann scheitern."
 
 #: packages/core/src/disk/words.ts:38
 msgid "The disk is almost full: {free} left. Saving can fail."
@@ -1840,40 +1844,40 @@ msgstr ""
 msgid " or the code"
 msgstr " oder den Code"
 
-#: packages/core/src/questions/device-node.ts:511
+#: packages/core/src/questions/device-node.ts:522
 msgid "{device} may not answer this {kind} question"
 msgstr "{device} darf diese Frage (Art: {kind}) nicht beantworten"
 
-#: packages/core/src/questions/device-node.ts:534
+#: packages/core/src/questions/device-node.ts:545
 msgid "the answer was taken; the session is continuing"
 msgstr "Die Antwort wurde angenommen; die Sitzung läuft weiter"
 
-#: packages/core/src/questions/device-node.ts:561
+#: packages/core/src/questions/device-node.ts:572
 msgid "{device} does not show its sessions to you"
 msgstr "{device} zeigt dir seine Sitzungen nicht"
 
-#: packages/core/src/questions/device-node.ts:760
+#: packages/core/src/questions/device-node.ts:774
 msgid "{device} is not connected; the question stays open"
 msgstr "{device} ist nicht verbunden; die Frage bleibt offen"
 
-#: packages/core/src/questions/device-node.ts:781
+#: packages/core/src/questions/device-node.ts:795
 msgid "{id} was answered on {device}"
 msgstr "{id} wurde auf {device} beantwortet"
 
-#: packages/core/src/questions/device-node.ts:965
+#: packages/core/src/questions/device-node.ts:979
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr "beantwortet auf {device}"
 
-#: packages/core/src/questions/device-node.ts:967
+#: packages/core/src/questions/device-node.ts:981
 msgid "expired on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgelaufen"
 
-#: packages/core/src/questions/device-node.ts:968
+#: packages/core/src/questions/device-node.ts:982
 msgid "cancelled on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgebrochen"
 
-#: packages/core/src/questions/device-node.ts:988
+#: packages/core/src/questions/device-node.ts:1002
 msgid "the device that asked it is revoked"
 msgstr "das Gerät, das sie gestellt hat, wurde widerrufen"
 
@@ -2623,7 +2627,8 @@ msgstr "Zurück zu {version}…"
 
 #: packages/widget/src/adapter-dialog.ts:254
 #: packages/widget/src/adapter-dialog.ts:259
-#: packages/widget/src/row-menu.ts:113
+#: packages/widget/src/row-menu.ts:113 packages/widget/src/select-text.ts:40
+#: packages/widget/src/select-text.ts:50
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -3005,6 +3010,7 @@ msgstr "Link kopieren"
 
 #: packages/widget/src/login-dialog.ts:196
 #: packages/widget/src/markdown-view.ts:332
+#: packages/widget/src/select-text.ts:45 packages/widget/src/select-text.ts:46
 msgid "Copied"
 msgstr "Kopiert"
 
@@ -3425,8 +3431,8 @@ msgstr "Verwenden"
 msgid "Saved."
 msgstr "Gespeichert."
 
-#: packages/widget/src/row-menu.ts:116 packages/widget/src/select-text.ts:35
-#: packages/widget/src/select-text.ts:48
+#: packages/widget/src/row-menu.ts:116 packages/widget/src/select-text.ts:67
+#: packages/widget/src/select-text.ts:81
 msgid "Select text"
 msgstr "Text markieren"
 
@@ -3434,11 +3440,15 @@ msgstr "Text markieren"
 msgid "Reset to here"
 msgstr "Bis hierher zurücksetzen"
 
-#: packages/widget/src/select-text.ts:31
+#: packages/widget/src/select-text.ts:34
 msgid "Message text"
 msgstr "Text der Nachricht"
 
-#: packages/widget/src/select-text.ts:36
+#: packages/widget/src/select-text.ts:38
+msgid "Select All"
+msgstr "Alles markieren"
+
+#: packages/widget/src/select-text.ts:68
 msgid "Hold a word, then drag the handles"
 msgstr "Wort gedrückt halten, dann an den Griffen ziehen"
 

@@ -259,6 +259,7 @@ packages/widget/src/sign-in-dialog.ts
 packages/widget/src/task-strip.ts
 packages/widget/src/tool-line.ts
 packages/widget/src/touch-bubble.ts
+packages/widget/src/touch-select.ts
 packages/widget/src/transcript-view.ts
 packages/widget/src/types/blp.d.ts
 packages/widget/src/types/priel-optional.d.ts
