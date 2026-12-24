@@ -47,6 +47,7 @@ app/src/core/migrate.ts
 app/src/core/network.ts
 app/src/core/notices.ts
 app/src/core/own-mcp.ts
+app/src/core/own-sessions.ts
 app/src/core/paths.ts
 app/src/core/power.ts
 app/src/core/private-file.ts
@@ -54,10 +55,12 @@ app/src/core/question-actions.ts
 app/src/core/question-state.ts
 app/src/core/quota-probe.ts
 app/src/core/quota.ts
+app/src/core/remote-pace.ts
 app/src/core/remote-peers.ts
 app/src/core/remote-rows.ts
 app/src/core/remote-source.ts
 app/src/core/restart-agent.ts
+app/src/core/rest-unwatched.ts
 app/src/core/run-inbox.ts
 app/src/core/run-state.ts
 app/src/core/self-control.ts

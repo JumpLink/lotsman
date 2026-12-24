@@ -45,9 +45,12 @@ chat reuses a chat that has not sent yet, otherwise builds a fresh one.
   no failure dialog. A failure it held back is shown when it comes to the front.
 - **The window's idle pages are its own.** `closed` and `no-agent` are pages of the window's stack,
   not slots of a chat, so no page has two parents.
-- **The sidebar marks each row**: a spinner while the turn runs, an accent question icon while a
-  permission, question or confirmation waits ("Waiting for you" wins over "Running"). Each mark has
-  a tooltip and is read as the row's accessible description, so it is never motion or colour alone.
+- **The sidebar marks each row** (amended 2026-12-24, before: a spinner or an icon in the title line): a badge on
+  the avatar and a word below the title, where a messenger writes "typing…". A dot and *Working…* while the turn
+  runs, a question mark and *Waiting for you* while a permission, question or confirmation waits, which wins. A
+  collapsed parent has the badge of what happens beneath it. Nothing turns: a session works for hours, and motion
+  redraws the window all the time. Each mark has a tooltip and is read as the row's accessible description, so it is
+  never colour alone.
   The chats report changes through `LotsmanChatOptions.onActivity`, coalesced into one idle update
   per burst. Because the sidebar is out of sight on a collapsed window, a banner above the chat
   ("Another conversation is waiting for you", **Open**) shows while any hidden chat waits. No
