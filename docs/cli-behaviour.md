@@ -78,14 +78,18 @@ devices), both `0600` in a `0700` directory.
 
 - `devices pair` shows a pairing URI (valid five minutes, burned by three wrong attempts) and waits;
   `devices pair <code>` pairs with the URI another device shows. `--name` sets the name this device
-  shows (default: host name), `--port` the port while showing. The terminal shows the URI as text, no
-  QR image yet.
+  shows (default: host name), `--port` the port while showing. A terminal wide enough shows the QR code too.
+  `--address <host>` (repeatable) puts a name or address first that this device cannot know itself: a public
+  one, the end of a tunnel. While a node runs, the code also names the node's port, and the other device keeps
+  that one: the port of the pairing closes with it.
+- `devices address <device> <host:port>` adds an address by hand, for a device no beacon reaches. Two devices
+  that know each other cannot pair again to learn one.
 - `devices list [--json]` prints id, name and rights; a revoked entry says `revoked`.
 - `devices rename <device> <name..>`, `devices revoke <device>`. `<device>` is an id, a unique id prefix
   or an exact name. `revoke` keeps the entry, so the device stays recognised and refused.
 - `devices allow|deny <device> <right..>`: rights are `view`, `reply`, `grant`, `start` (or `all`,
-  comma lists allowed). **Pairing grants none**; only `allow` adds one, and a revoked device cannot be
-  allowed. A right says which kind of answer a device may carry, never a stored permission.
+  comma lists allowed). **A new pairing has every right** (ADR 0030, amendment of 2026-12-14); a revoked
+  device cannot be allowed. A right says which kind of answer a device may carry, never a stored permission.
 - A command that changes the list refuses to run when `devices.json` cannot be read, instead of writing
   an empty list over it.
 - Nothing here connects devices after pairing yet: the peer node in `lotsman listen` is plan step 2.2.
