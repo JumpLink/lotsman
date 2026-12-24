@@ -17,6 +17,7 @@ import Gtk from '@girs/gtk-4.0';
 import type { SessionRecord } from '@lotsman/session';
 
 import type { RowActivity } from '../../src/frontends/gui/chat-pool.ts';
+import { CSS } from '../../src/frontends/gui/css.ts';
 import { SessionList } from '../../src/frontends/gui/session-list.ts';
 
 Adw.init();
@@ -125,19 +126,24 @@ async function main(): Promise<void> {
   const waiting = new Map<string, RowActivity>([['c3', 'waiting']]);
   list.setActivity(waiting);
   await pause(100);
-  const slot = (row: Gtk.ListBoxRow): boolean => {
-    // the activity slot is the stack that is not visible when idle; the parent's must be shown
-    let found = false;
-    const walk = (w: Gtk.Widget | null): void => {
-      for (let c = w; c; c = c.get_next_sibling()) {
-        if (c instanceof Gtk.Stack && c.visibleChildName === 'waiting' && c.visible) found = true;
-        walk(c.get_first_child());
-      }
+  /** Whether a label with this class is on the row: `lotsman-badge` on the avatar, `lotsman-activity` below. */
+  const marked = (row: Gtk.ListBoxRow, kind: string, state: string): boolean => {
+    const walk = (w: Gtk.Widget | null): boolean => {
+      for (let c = w; c; c = c.get_next_sibling())
+        if ((c.visible && c.has_css_class(kind) && c.has_css_class(state)) || walk(c.get_first_child()))
+          return true;
+      return false;
     };
-    walk(row.get_first_child());
-    return found;
+    return walk(row.get_first_child());
   };
-  check('collapsed parent shows "waits for you"', slot(rows()[0]!), 'parent slot');
+  const both = (state: string): string =>
+    [CSS.badge, CSS.activity].map((kind) => marked(rows()[0]!, kind, state)).join();
+  check('collapsed parent shows "waits for you"', both('waiting') === 'true,true', both('waiting'));
+  // Work beneath it is a dot, and the count says whose it is; the word would claim it for the parent.
+  list.setActivity(new Map<string, RowActivity>([['c3', 'running']]));
+  await pause(100);
+  check('collapsed parent has a dot for work beneath', both('running') === 'true,false', both('running'));
+  list.setActivity(waiting);
 
   // A script or watcher keeps the agent of the last row alive (ADR 0016): marked, and it can be ended.
   const soloMenu = menus[4]!;

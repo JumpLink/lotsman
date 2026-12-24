@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-24 12:59+0100\n"
+"POT-Creation-Date: 2026-12-24 13:38+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3506,6 +3506,7 @@ msgid "Running"
 msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:138
+#: app/src/frontends/gui/session-list.ts:1109
 msgid "Waiting for you"
 msgstr ""
 
@@ -3615,7 +3616,7 @@ msgid "Try other words."
 msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:918
-#: app/src/frontends/gui/session-list.ts:1202
+#: app/src/frontends/gui/session-list.ts:1232
 #: app/src/frontends/gui/tidy-dialog.ts:74
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
@@ -3630,59 +3631,79 @@ msgstr ""
 msgid "Show sub-sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:946
-#: app/src/frontends/gui/session-list.ts:1319
-#: app/src/frontends/gui/session-list.ts:1328
+#: app/src/frontends/gui/session-list.ts:949
+#: app/src/frontends/gui/session-list.ts:1350
+#: app/src/frontends/gui/session-list.ts:1359
 #: app/src/frontends/gui/window.blp:116
 msgid "Archived"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:951
+#: app/src/frontends/gui/session-list.ts:954
 msgid "{count} sub-session waits for you"
 msgid_plural "{count} sub-sessions wait for you"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/session-list.ts:1196
-#: app/src/frontends/gui/session-list.ts:1333
+#: app/src/frontends/gui/session-list.ts:1107
+msgid "Working…"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:1111
+msgid "Not answered"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:1113
+msgid "In the background"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:1115
+msgid "Goes on soon"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:1117
+msgid "Interrupted"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:1226
+#: app/src/frontends/gui/session-list.ts:1364
 msgid "Subagent"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:1200
+#: app/src/frontends/gui/session-list.ts:1230
 msgid "{count} sub-session running"
 msgid_plural "{count} sub-sessions running"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/session-list.ts:1278
+#: app/src/frontends/gui/session-list.ts:1309
 msgid "Sub-session of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:1295
+#: app/src/frontends/gui/session-list.ts:1326
 msgid "Show {count} older subagent"
 msgid_plural "Show {count} older subagents"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/session-list.ts:1296
+#: app/src/frontends/gui/session-list.ts:1327
 msgid "Show more ({count} left)"
 msgid_plural "Show more ({count} left)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/session-list.ts:1333
+#: app/src/frontends/gui/session-list.ts:1364
 msgid "Subagent of {parent}."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:1339
+#: app/src/frontends/gui/session-list.ts:1369
 msgid "On {device}"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:1340
+#: app/src/frontends/gui/session-list.ts:1369
 msgid "On {device}, offline"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:1349
+#: app/src/frontends/gui/session-list.ts:1378
 msgid "{device} (offline)"
 msgstr ""
 

@@ -213,15 +213,15 @@ interface DrawnRow {
   /** Which session it stands for, as last listed. */
   node: TreeRow;
   readonly row: Gtk.ListBoxRow;
-  /** Its running / waiting slot. */
-  readonly slot: Gtk.Stack;
+  /** Where its state shows: the badge on the avatar and the word below the title. */
+  readonly mark: ActivityMark;
   readonly expander: Gtk.ToggleButton | null;
   /** Writes how many sessions under it work into its second line. */
   readonly count: (running: number) => void;
   /** Everything its widgets were built from (`#lookOf`): the same look, the same widgets. */
   look: string;
-  /** The mark in its slot; `undefined` before the first. */
-  mark?: RowActivity | null;
+  /** The state drawn there, and whether it is the row's own; `undefined` before the first. */
+  shows?: string;
   /** Its accessible description. */
   said?: string;
 }
@@ -766,7 +766,7 @@ export class SessionList {
 
   #addRow(node: TreeRow, index: number, look: string): void {
     const { record } = node;
-    const { row, slot, expander, count } = buildRow(
+    const { row, mark, expander, count } = buildRow(
       node,
       this.#now,
       (content) => this.#wrapRow(record, content),
@@ -774,7 +774,7 @@ export class SessionList {
       this.#resultNote(record.id),
     );
     expander?.connect('toggled', () => this.#setExpanded(record.id, expander.active));
-    this.#putRow({ node, row, slot, expander, count, look }, index);
+    this.#putRow({ node, row, mark, expander, count, look }, index);
   }
 
   #putRow(drawn: DrawnRow, index: number): void {
@@ -870,7 +870,7 @@ export class SessionList {
     for (const drawn of this.#drawn) if (touched.has(drawn.node.record.id)) this.#applyActivity(drawn);
   }
 
-  /** What a row's slot shows: its own activity, or — collapsed — the strongest one beneath it. */
+  /** What a row shows: its own activity, or — collapsed — the strongest one beneath it. */
   #shownActivity(id: string): RowActivity | null {
     const own = this.#activityOf(id);
     if (own === 'waiting' || this.#collapse.isExpanded(id)) return own;
@@ -896,7 +896,7 @@ export class SessionList {
     this.#applyCollapse();
   }
 
-  /** Show or hide rows from the collapse state, and bring each expander and parent slot up to date. */
+  /** Show or hide rows from the collapse state, and bring each expander and parent mark up to date. */
   #applyCollapse(): void {
     const shown = visibleRows(
       this.#drawn.map(({ node }) => node),
@@ -922,12 +922,15 @@ export class SessionList {
     for (const drawn of this.#drawn) this.#applyActivity(drawn);
   }
 
-  /** Draw one row's slot and say it to a screen reader. What is there already is not written again. */
+  /** Draw one row's state and say it to a screen reader. What is there already is not written again. */
   #applyActivity(drawn: DrawnRow): void {
     const { id } = drawn.node.record;
-    const mark = this.#shownActivity(id);
-    if (drawn.mark !== mark) showActivity(drawn.slot, mark);
-    drawn.mark = mark;
+    const activity = this.#shownActivity(id);
+    // Work beneath a parent is said by the count of its sub-sessions, not as the parent's own.
+    const own = activity !== 'running' || this.#activityOf(id) === 'running';
+    const shows = `${activity} ${own}`;
+    if (drawn.shows !== shows) showActivity(drawn.mark, activity, own);
+    drawn.shows = shows;
     const below = this.#below.get(id) ?? [];
     drawn.count(below.filter((kid) => this.#activityOf(kid) === 'running').length);
     this.#describe(drawn);
@@ -1091,40 +1094,68 @@ export class SessionList {
   }
 }
 
-/**
- * The activity mark at the end of a row's title line: a spinner while a turn runs, the accent question
- * icon while it waits for the person. Hidden while idle, so an idle row is unchanged. Shared by the
- * rows of this device and those of other devices (ADR 0034).
- */
-export function activitySlot(): Gtk.Stack {
-  // As wide as the mark it shows: at the width of the widest one an icon left the title no room.
-  const slot = new Gtk.Stack({ visible: false, valign: Gtk.Align.CENTER, hhomogeneous: false });
-  slot.add_named(new Gtk.Box(), 'none');
-  slot.add_named(new Gtk.Spinner({ widthRequest: 16, heightRequest: 16 }), 'running');
-  // "Waits for you": a permission request or an agent's question (ADR 0032) is open in this session. The
-  // icon alone, like a messenger's badge: the words took the title's place. They are the tooltip.
-  const waits = new Gtk.Image({ iconName: 'dialog-question-symbolic', cssClasses: ['accent'] });
-  slot.add_named(waits, 'waiting');
-  const failed = new Gtk.Image({ iconName: 'dialog-warning-symbolic', cssClasses: ['warning'] });
-  slot.add_named(failed, 'failed');
-  slot.add_named(
-    new Gtk.Image({ iconName: 'content-loading-symbolic', cssClasses: ['dim-label'] }),
-    'queued',
-  );
-  slot.add_named(new Gtk.Image({ iconName: 'dialog-warning-symbolic', cssClasses: ['warning'] }), 'stuck');
-  // Still, like the strip's icons: a watcher runs for hours, and motion costs frames.
-  slot.add_named(new Gtk.Image({ iconName: 'system-run-symbolic', cssClasses: ['dim-label'] }), 'background');
-  return slot;
+/** The two places a row says its state in. */
+interface ActivityMark {
+  readonly badge: Gtk.Label;
+  readonly word: Gtk.Label;
 }
 
-/** Draw a mark from `activitySlot`; its tooltip is what a screen reader hears with the row. */
-export function showActivity(slot: Gtk.Stack, activity: RowActivity | null): void {
-  slot.visibleChildName = activity ?? 'none';
-  const spinner = slot.get_child_by_name('running');
-  // A spinner left spinning on a hidden page still costs frames on the phone.
-  if (spinner instanceof Gtk.Spinner) spinner.spinning = activity === 'running';
-  slot.visible = activity !== null;
-  slot.tooltipText = activity === null ? null : activityLabel(activity);
+/** The word below the title. Shorter than `activityLabel`, which is read out and is the tooltip. */
+const activityWord = (activity: RowActivity): string => {
+  switch (activity) {
+    case 'running':
+      return _('Working…');
+    case 'waiting':
+      return _('Waiting for you');
+    case 'failed':
+      return _('Not answered');
+    case 'background':
+      return _('In the background');
+    case 'queued':
+      return _('Goes on soon');
+    case 'stuck':
+      return _('Interrupted');
+  }
+};
+
+/** What a badge says. A plain dot for the rest: only what asks for something needs a sign. */
+const BADGE_SIGN: Partial<Record<RowActivity, string>> = { waiting: '?', failed: '!', stuck: '!' };
+
+/**
+ * The state of a row as a messenger shows it: a badge on the avatar and a word where "typing…" stands.
+ * Hidden while idle. **Nothing in it turns**: a session works for minutes to hours, and whatever moves
+ * meanwhile redraws the window at 60 frames a second (`taskIcon`). The title keeps its whole line.
+ */
+function activityMark(): ActivityMark {
+  const badge = new Gtk.Label({
+    visible: false,
+    // The row's description says it in words.
+    accessibleRole: Gtk.AccessibleRole.PRESENTATION,
+    halign: Gtk.Align.END,
+    valign: Gtk.Align.END,
+    cssClasses: [CSS.badge],
+  });
+  const word = new Gtk.Label({
+    visible: false,
+    xalign: 0,
+    ellipsize: Pango.EllipsizeMode.END,
+    cssClasses: ['caption', CSS.activity],
+  });
+  return { badge, word };
+}
+
+/** Draw a state into a mark from `activityMark`. `own`: it is the row's, not of a session beneath it. */
+function showActivity({ badge, word }: ActivityMark, activity: RowActivity | null, own: boolean): void {
+  badge.visible = activity !== null;
+  word.visible = activity !== null && own;
+  if (activity === null) return;
+  badge.label = BADGE_SIGN[activity] ?? '';
+  badge.cssClasses = [CSS.badge, activity];
+  badge.tooltipText = activityLabel(activity);
+  word.label = activityWord(activity);
+  // In a narrow sidebar the folder gives way first, not this.
+  word.widthChars = Math.min([...word.label].length, 13);
+  word.cssClasses = ['caption', CSS.activity, activity];
 }
 
 /**
@@ -1160,7 +1191,7 @@ function buildRow(
   result?: ResultNote,
 ): {
   row: Gtk.ListBoxRow;
-  slot: Gtk.Stack;
+  mark: ActivityMark;
   expander: Gtk.ToggleButton | null;
   /** Say how many sessions under this one work now. */
   count: (running: number) => void;
@@ -1175,7 +1206,7 @@ function buildRow(
     ellipsize: Pango.EllipsizeMode.END,
     cssClasses: [CSS.sessionTitle],
   });
-  const slot = activitySlot();
+  const mark = activityMark();
   // The time closes the title line, where every conversation list keeps it: the eye runs down one
   // column of titles and one of times, and the line under them is left to say where.
   const when = new Gtk.Label({
@@ -1185,7 +1216,6 @@ function buildRow(
   });
   const head = new Gtk.Box({ spacing: 8 });
   head.append(title);
-  head.append(slot);
   head.append(when);
   const subagent = isAgentChild(record);
   const place = (running: number): string =>
@@ -1234,14 +1264,13 @@ function buildRow(
     head.append(expander);
   }
   box.append(head);
-  if (origin || result?.archived) {
-    const line = new Gtk.Box({ spacing: 6 });
-    if (result?.archived) line.append(archivedChip());
-    // The device chip: the one thing that tells a remote row from a local one.
-    if (origin) line.append(deviceChip(origin));
-    line.append(where);
-    box.append(line);
-  } else box.append(where);
+  const line = new Gtk.Box({ spacing: 6 });
+  if (result?.archived) line.append(archivedChip());
+  // The device chip: the one thing that tells a remote row from a local one.
+  if (origin) line.append(deviceChip(origin));
+  line.append(mark.word);
+  line.append(where);
+  box.append(line);
   if (result?.text !== undefined)
     box.append(
       new Gtk.Label({
@@ -1262,7 +1291,9 @@ function buildRow(
   });
   avatar.update_property([Gtk.AccessibleProperty.LABEL], ['']);
   const outer = new Gtk.Box({ spacing: 10 });
-  outer.append(avatar);
+  const picture = new Gtk.Overlay({ child: avatar, valign: Gtk.Align.CENTER });
+  picture.add_overlay(mark.badge);
+  outer.append(picture);
   outer.marginStart = 4 + indentOf(node.depth);
   outer.append(box);
 
@@ -1279,7 +1310,7 @@ function buildRow(
     );
   return {
     row,
-    slot,
+    mark,
     expander,
     count: (running) => {
       const text = place(running);
@@ -1305,7 +1336,7 @@ function moreRow(node: TreeRow, count: number): ReturnType<typeof buildRow> {
   // In a box, like every row's content: the list's own style pads that one (`css.ts`).
   const box = new Gtk.Box();
   box.append(label);
-  return { row: new Gtk.ListBoxRow({ child: box }), slot: activitySlot(), expander: null, count: () => {} };
+  return { row: new Gtk.ListBoxRow({ child: box }), mark: activityMark(), expander: null, count: () => {} };
 }
 
 /** The slim row above the list that leads into the archive, as messengers have it. */
