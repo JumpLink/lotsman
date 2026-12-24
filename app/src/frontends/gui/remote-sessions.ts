@@ -171,8 +171,11 @@ export class RemoteSessionsPane {
   #open: OpenPage | null = null;
   /** "Run where?" on screen, before its chat. */
   #form: Gtk.Widget | null = null;
-  #signature = '';
+  /** What the rows were last drawn from; `null`: they are drawn again, whatever it was. */
+  #drawn: { readonly held: boolean; readonly peers: boolean; readonly changes: number } | null = null;
   #busy = false;
+  /** The lists were asked for while a tick ran. */
+  #owed = false;
   /** What each online device's host said about itself (`info`); dropped when it goes offline. */
   readonly #infos = new Map<string, HostInfo | null>();
   /** The paired devices of the last tick, also those that show no sessions. */
@@ -252,7 +255,7 @@ export class RemoteSessionsPane {
         .then((info) => {
           this.#infos.set(peer.id, info);
           if (!info) return;
-          this.#signature = '';
+          this.#drawn = null;
           this.#drawSidebar();
         })
         .catch((error: unknown) =>
@@ -647,9 +650,15 @@ export class RemoteSessionsPane {
     this.#close();
   }
 
-  /** As often as `remotePaceMs` says: lists of every connected peer, and the open transcript. Never two at once. */
-  async tick(): Promise<void> {
-    if (this.#busy) return;
+  /**
+   * As often as `remotePaceMs` says: the lists of every connected peer, and the open transcript. With
+   * `'presence'`, for a window nobody sees, only who is there. Never two at once.
+   */
+  async tick(what: 'lists' | 'presence' = 'lists'): Promise<void> {
+    if (this.#busy) {
+      this.#owed ||= what === 'lists';
+      return;
+    }
     this.#busy = true;
     try {
       let peers: RemotePeer[];
@@ -664,13 +673,21 @@ export class RemoteSessionsPane {
       const known = new Set(peers.map((peer) => peer.id));
       for (const device of this.#sessions.devices())
         if (!known.has(device.id)) this.#sessions.forget(device.id);
-      for (const peer of peers) await this.#sessions.refresh(peer.id, peer.name, peer.online);
+      const listed = new Set(this.#sessions.devices().map((device) => device.id));
+      for (const { id, name, online } of peers)
+        if (what === 'lists' || !listed.has(id)) await this.#sessions.refresh(id, name, online);
+        else this.#sessions.presence(id, name, online);
       this.#learnInfo(peers);
+      if (what === 'presence') return;
       this.#drawSidebar();
       await this.#follow();
       this.#syncAsks();
     } finally {
       this.#busy = false;
+      if (this.#owed) {
+        this.#owed = false;
+        void this.tick().catch((error: unknown) => this.#options.log?.(`remote sessions: ${String(error)}`));
+      }
     }
   }
 
@@ -754,9 +771,11 @@ export class RemoteSessionsPane {
     const devices = this.#sessions.devices();
     const held = devices.length === 0 && this.#options.host.listenHoldsNode?.() === true;
     // The rows offer a move only while there is a device, so they are drawn again when that changes.
-    const signature = JSON.stringify([held, this.hasPeers, devices]);
-    if (signature === this.#signature) return;
-    this.#signature = signature;
+    const now = { held, peers: this.hasPeers, changes: this.#sessions.changes };
+    const before = this.#drawn;
+    if (before && before.held === held && before.peers === now.peers && before.changes === now.changes)
+      return;
+    this.#drawn = now;
     this.sidebar.visible = held;
     this.#options.onDevices?.(devices);
   }
