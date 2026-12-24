@@ -111,6 +111,7 @@ import {
   markStopping,
   mergeCallFacts,
   onlyCommand,
+  setsReminder,
   type CallFacts,
   stopRunning,
   subagentState,
@@ -994,6 +995,8 @@ export class AgentSession {
   #spawnedClose: (() => void) | null = null;
   /** True once a process exists — from spawn, before the handshake. What `agentRunning` reports. */
   #processAlive = false;
+  /** Whether the running agent has set itself a reminder (`setsReminder`). */
+  #reminders = false;
   /** In flight while `openAgent` runs, so a second prompt cannot start a second process. */
   #connecting: Promise<AgentClientHandle> | null = null;
   /**
@@ -1466,6 +1469,11 @@ export class AgentSession {
   /** True once a process exists — during the handshake too, which is exactly when it matters. */
   get agentRunning(): boolean {
     return this.#processAlive;
+  }
+
+  /** Whether the running agent holds a reminder it set itself, which would end with it. */
+  get remindersSet(): boolean {
+    return this.#processAlive && this.#reminders;
   }
 
   /** The id of the running agent's processes (ADR 0050), or `null` without one that answered. */
@@ -3932,6 +3940,7 @@ export class AgentSession {
     let calls = this.#callFacts.get(sessionId);
     if (!calls) this.#callFacts.set(sessionId, (calls = new Map()));
     const facts = mergeCallFacts(calls.get(update.toolCallId), update);
+    if (facts && setsReminder(facts)) this.#reminders = true;
     // A finished call is let go of: its task, if it was one, is over, and nothing else needs its fields.
     if (update.status === 'completed' || update.status === 'failed') {
       calls.delete(update.toolCallId);
@@ -4215,6 +4224,7 @@ export class AgentSession {
           // Before the handshake — which is the entire reason `onSpawn` exists: there must be no interval
           // in which a process exists that nobody can end.
           this.#processAlive = true;
+          this.#reminders = false;
           this.#agentProcess = { agentId: command.id, since: this.#now() };
           this.#spawnedClose = close;
           this.#events.onCloser?.(close);

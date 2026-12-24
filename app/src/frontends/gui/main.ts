@@ -148,6 +148,7 @@ import {
   sessionRoom,
   startMemoryWatch,
 } from '../../core/memory-watch.ts';
+import { restUnwatchedAgents } from '../../core/rest-unwatched.ts';
 import { memoryAgents, memorySearchStore, type MemoryAgentChoice } from '../../core/memory-agent.ts';
 import { endOnHost } from '../../core/end-agent.ts';
 import { keepEndedAgents, readEndedAgents } from '../../core/ended-agents.ts';
@@ -670,6 +671,9 @@ const memoryWatch = remoteHost
       stateDir: listenPaths().stateDir,
       log: (line) => console.log(`lotsman: ${line}`),
     });
+const resting = remoteHost
+  ? null
+  : restUnwatchedAgents(sessionService, (line) => console.log(`lotsman: ${line}`));
 const memoryState = async (): Promise<MemoryWatchState> => {
   const staged = stagedMemory(hooks.memory);
   if (staged) return staged;
@@ -1491,6 +1495,7 @@ try {
 await prober.stop();
 byItself?.stop();
 agentUse.close();
+resting?.close();
 memoryWatch?.close();
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();

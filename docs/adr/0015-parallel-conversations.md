@@ -28,6 +28,12 @@ chat reuses a chat that has not sent yet, otherwise builds a fresh one.
   and each Claude agent costs several hundred MB, so idle processes must not pile up. Opening a
   conversation whose retired chat is still shutting down waits for that shutdown, so one session
   never has two agents.
+  **In `lotsman listen` the agent rests instead** (amended 2026-12-24). There a retired chat only detaches, for
+  the session must outlive the window, and nothing ended its agent: each conversation once opened, by the person
+  or by an agent, held its process and its MCP servers until the next restart (measured: 10 of 19 agents, about
+  8 GB). Now an agent nobody has watched and that did nothing for 10 minutes ends, and the session stays; the next
+  message starts it again. "Nothing" is ADR 0050's idle, and one that set itself a reminder (Claude Code's
+  `CronCreate`, `ScheduleWakeup`) stays, because the reminder is only in its process.
 - **The visible chat is "the chat".** Preferences, login, push to talk, hands-free, run-request
   confirmations and the dev hooks all go to it. Closing the window is the exception: it shuts down
   every chat and waits while any turn runs.

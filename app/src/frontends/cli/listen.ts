@@ -73,6 +73,7 @@ import { continuationText, relativesOf } from '../../core/continuation-text.ts';
 import { keepEndedAgents } from '../../core/ended-agents.ts';
 import { memoryNotice } from '../../core/memory-notice.ts';
 import { memoryReport, roomForSession, startMemoryWatch } from '../../core/memory-watch.ts';
+import { restUnwatchedAgents } from '../../core/rest-unwatched.ts';
 import { restartNeedsConfirmation } from '../../core/self-control.ts';
 import { builtVersion, runProfile } from '../../core/build-profile.ts';
 import { readAgentState } from '../../core/agent-state-files.ts';
@@ -242,6 +243,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     });
     let sessionHost: RunningHost | null = null;
     let memoryWatch: ReturnType<typeof startMemoryWatch> = null;
+    let resting: ReturnType<typeof restUnwatchedAgents> | null = null;
     let takeOverFor: { service: RunningHost['service']; host: TakeOverHost } | null = null;
     const takeOverSource = (): TakeOverHost | null => {
       if (!sessionHost) return null;
@@ -465,6 +467,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       });
       if ('host' in started) {
         sessionHost = started.host;
+        resting = restUnwatchedAgents(service, (line) => err(fmt(_('  sessions: {line}'), { line })));
         serveTunnel = (deviceId, link) =>
           serveHostLink(link, {
             service,
@@ -601,6 +604,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       clearInterval(cardTimer);
       clearInterval(turnTimer);
       unwatched?.close();
+      resting?.close();
       updates.stop();
       agentUse.close();
       memoryWatch?.close();

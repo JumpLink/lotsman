@@ -332,6 +332,17 @@ export function onlyCommand(calls: ReadonlyMap<string, CallFacts> | undefined): 
   return kind === 'execute' && typeof command === 'string' && command !== '' ? id : null;
 }
 
+/** Claude Code's tools that make its own process wake later. ACP says nothing about them but the call. */
+const REMINDER_TOOLS: ReadonlySet<string> = new Set(['CronCreate', 'ScheduleWakeup']);
+
+/**
+ * Whether a call sets a reminder that lives in the agent's process only: ending the agent loses it without a
+ * word. By the call's title, which the adapter leaves as the tool's name.
+ */
+export function setsReminder(facts: CallFacts): boolean {
+  return facts.title !== undefined && REMINDER_TOOLS.has(facts.title);
+}
+
 /**
  * A `tool_call`/`tool_call_update` folded into the list: a subagent call starts a task, its updates move
  * it. Every other update returns the list unchanged (the same array, so a caller can skip a redraw).
