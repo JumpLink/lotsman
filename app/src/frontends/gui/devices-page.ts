@@ -25,22 +25,27 @@ import Gtk from '@girs/gtk-4.0';
 import {
   classifyScannedCode,
   DEVICE_RIGHTS,
+  deviceLookLabel,
   deviceStatus,
   encodeQr,
   qrPixels,
   rightLabel,
+  type DeviceLook,
   type DeviceManager,
   type DeviceView,
   type KeeperState,
   type PairingOffer,
 } from '@lotsman/core';
 
+import { deviceRowIcon } from './device-icon.ts';
 import { scanWithCamera, systemQrScanner, type QrScanner } from './qr-scanner.ts';
 
 export interface DevicesPageActions {
   readonly manager: DeviceManager;
   /** Who runs the device node of this profile: this window, `lotsman listen`, or nobody yet. */
   readonly nodeState: () => KeeperState;
+  /** What a device last said it is. */
+  readonly look?: (id: string) => DeviceLook | undefined;
   /** Camera and file scanning; the system one when absent. */
   readonly scanner?: QrScanner;
 }
@@ -269,19 +274,21 @@ export class DevicesPage {
   }
 
   #row(device: DeviceView): Adw.ExpanderRow {
+    const look = this.#actions.look?.(device.id);
+    const status = deviceStatus(device);
     const row = new Adw.ExpanderRow({
       title: GLib.markup_escape_text(device.name, -1),
-      subtitle: deviceStatus(device),
+      // The device chose the words of its system itself: text, never markup.
+      subtitle: GLib.markup_escape_text(look ? `${deviceLookLabel(look)} · ${status}` : status, -1),
       expanded: this.#open.has(device.id),
     });
     row.connect('notify::expanded', () => {
       if (row.expanded) this.#open.add(device.id);
       else this.#open.delete(device.id);
     });
-    const dot = new Gtk.Image({
-      iconName: device.connected ? 'emblem-ok-symbolic' : 'network-offline-symbolic',
-    });
-    row.add_prefix(dot);
+    const icon = deviceRowIcon(look);
+    if (!device.connected) icon.add_css_class('dim-label');
+    row.add_prefix(icon);
     for (const right of DEVICE_RIGHTS) {
       const sw = new Adw.SwitchRow({
         title: rightLabel(right),

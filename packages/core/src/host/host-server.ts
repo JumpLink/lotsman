@@ -38,6 +38,7 @@
  * No `gi://`.
  */
 
+import { isDeviceForm, type DeviceForm } from '../device-look.ts';
 import { modelInUse } from '../model-policy.ts';
 import type { AgentSessionEvents, AgentSessionOptions, AgentSnapshot, NewChatRef } from '../agent-session.ts';
 import { EVENT_OFFER, OP_TAKE_OFFERS, callDevices, isDeviceOp, type DeviceDesk } from './device-desk.ts';
@@ -213,6 +214,8 @@ export interface HostInfo {
   /** `process.platform`, e.g. `linux`. */
   readonly os: string;
   readonly arch: string;
+  /** What kind of machine it is, for its picture. Absent: a Lotsman from before it was said. */
+  readonly form?: DeviceForm;
   /** Where a folder path is suggested from; the device types a path on this machine. */
   readonly home: string;
   /** The agents a new session here can run, as the new-chat picker shows them. */
@@ -238,6 +241,7 @@ export function parseHostInfo(value: unknown): HostInfo | null {
   return {
     os: v['os'],
     arch: v['arch'],
+    ...(isDeviceForm(v['form']) ? { form: v['form'] } : {}),
     home: v['home'],
     agents: agents.map((a) => ({ id: a.id, label: a.label })),
     ...(typeof v['mayStart'] === 'boolean' ? { mayStart: v['mayStart'] } : {}),

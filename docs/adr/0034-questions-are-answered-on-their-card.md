@@ -122,7 +122,7 @@ that group. Goals 2–3 of the plan ask for sessions of every device to be used 
    looks the same on every device and the wire gains no field (2026-12-18).
 10. **Choosing the device is part of every new session.** The new-chat card (the regular *New
     session*) has a *Device* row: *This device* first and default, then every online paired device
-    with `view` (its OS and agents from its host's `info`); a device without `start` stays offered, and
+    with `view` (its OS, its form and its agents from its host's `info`); a device without `start` stays offered, and
     starting there asks its person (plan 4.7). On another device the card's agent list and folder are
     that device's (the folder is a path there, its home suggested). The same row is on a new
     sub-session a person starts from a row's menu, so a child may run on another device than its

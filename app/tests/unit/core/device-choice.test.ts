@@ -11,9 +11,9 @@ export default async () => {
     ];
     const info = (id: string) =>
       id === 'dev-a'
-        ? { os: 'linux', arch: 'arm64', agents: [{ label: 'opencode' }, { label: 'pi' }] }
+        ? { os: 'linux', form: 'phone' as const, agents: [{ label: 'opencode' }, { label: 'pi' }] }
         : id === 'dev-c'
-          ? { os: 'darwin', arch: 'x64', agents: [] }
+          ? { os: 'darwin', agents: [] }
           : null;
 
     await it('puts this device first and default', async () => {
@@ -21,11 +21,11 @@ export default async () => {
       expect(choices[0]).toStrictEqual({ id: null, title: 'This device', detail: 'desk' });
     });
 
-    await it('offers online devices only, with OS and agents', async () => {
+    await it('offers online devices only, with what they are and their agents', async () => {
       const choices = deviceChoices('desk', devices, info);
       expect(choices.map((choice) => choice.id)).toStrictEqual([null, 'dev-a', 'dev-c']);
-      expect(choices[1]?.detail).toBe('linux arm64 · opencode, pi');
-      expect(choices[2]?.detail).toBe('darwin x64 · no agent');
+      expect(choices[1]?.detail).toBe('Linux phone · opencode, pi');
+      expect(choices[2]?.detail).toBe('macOS computer · no agent');
     });
 
     await it('a device whose host did not answer yet has no detail', async () => {

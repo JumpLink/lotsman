@@ -21,6 +21,11 @@ and also records changes that are not a release of their own.
   can be removed after a question that names each; the branches stay. The others say why they are kept. Agents ask with
   `lotsman_disk` before a large build.
 
+- **A paired device has a picture of what it is**: desktop, laptop, phone, tablet or server, with the sign of Linux,
+  macOS or Windows in it. It stands on the rows of its sessions, on the *Devices* page and where a session is moved
+  to, and it stays while the device is away. A device says its form itself; on Linux `CHASSIS=` in
+  `/etc/machine-info` sets it where the firmware is wrong. Both devices need this version.
+
 - **Search sessions** (Ctrl+F): titles, folders, and what was written in this device's sessions, archived ones too.
 
 ### Removed

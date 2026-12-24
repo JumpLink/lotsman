@@ -20,6 +20,8 @@ app/src/core/control-inbox.ts
 app/src/core/desk-host.ts
 app/src/core/desktop-channel.ts
 app/src/core/device-choice.ts
+app/src/core/device-form.ts
+app/src/core/device-looks.ts
 app/src/core/devices-state.ts
 app/src/core/died-at-work.ts
 app/src/core/disk-notice.ts
@@ -123,6 +125,7 @@ app/src/frontends/gui/constants.ts
 app/src/frontends/gui/continue-strip.ts
 app/src/frontends/gui/css.ts
 app/src/frontends/gui/delete-dialog.ts
+app/src/frontends/gui/device-icon.ts
 app/src/frontends/gui/devices-page.ts
 app/src/frontends/gui/dictation-engine.ts
 app/src/frontends/gui/dictation-hook.ts

@@ -64,6 +64,7 @@ packages/core/src/custom/settings.ts
 packages/core/src/cwd.ts
 packages/core/src/day.ts
 packages/core/src/delivery.ts
+packages/core/src/device-look.ts
 packages/core/src/device-manager.ts
 packages/core/src/devices.ts
 packages/core/src/devtools-deny.ts
@@ -148,6 +149,7 @@ packages/core/src/qr-scan.ts
 packages/core/src/qr.ts
 packages/core/src/questions/answer.ts
 packages/core/src/questions/ask.ts
+packages/core/src/questions/beacon-thrift.ts
 packages/core/src/questions/channel.ts
 packages/core/src/questions/device-node.ts
 packages/core/src/questions/duration.ts

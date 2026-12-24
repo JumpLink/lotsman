@@ -64,8 +64,8 @@ export default async () => {
         peer({ name: 'Other', info: info(['claude'], true) }),
       ]);
       expect(targets).toStrictEqual([
-        { id: 'dev_phone', name: 'Phone', problem: null },
-        { id: 'dev_laptop', name: 'Laptop', problem: null },
+        { id: 'dev_phone', name: 'Phone', look: { os: 'linux' }, problem: null },
+        { id: 'dev_laptop', name: 'Laptop', look: { os: 'linux' }, problem: null },
       ]);
     });
 

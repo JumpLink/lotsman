@@ -284,6 +284,7 @@ import {
   chooseLocalFolder,
   showMoving,
 } from './take-over-dialogs.ts';
+import type { DeviceLooks } from '../../core/device-looks.ts';
 import { deviceChoices, type DeviceChoice } from '../../core/device-choice.ts';
 import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
@@ -392,6 +393,8 @@ export interface MainWindowOptions {
    * session there, so it can outlive the chat. Absent: each chat owns its controller, as before.
    */
   readonly sessionService?: SessionService;
+  /** What each paired device last said it is. */
+  readonly deviceLooks?: DeviceLooks;
   /**
    * Set when `lotsman listen` hosts this profile (plan session-host 3.7): every chat is a viewer of a
    * session there, built from plain values; the store and the agents are `listen`'s.
@@ -1064,6 +1067,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (options.remoteSessions) {
       const pane = new RemoteSessionsPane({
         host: options.remoteSessions,
+        ...(options.deviceLooks ? { looks: options.deviceLooks } : {}),
         // The same chat as a local one, on the tunnel's backend; nothing is written to this device's
         // store — the session's record stays at its origin.
         chat: (backend) =>

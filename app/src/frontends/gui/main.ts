@@ -115,6 +115,8 @@ import {
   transcriptHistory,
   type SessionShelf,
 } from '@lotsman/core';
+import { DeviceLooks } from '../../core/device-looks.ts';
+import { devicePaths } from '../../core/devices-state.ts';
 import { connectSessionHost, holdHostLock, hostSessionOptions, resumeFor } from '../../core/session-host.ts';
 import { accountChoicesFor, accountMover } from '../../core/account-state.ts';
 import {
@@ -674,6 +676,8 @@ const memoryWatch = remoteHost
 const resting = remoteHost
   ? null
   : restUnwatchedAgents(sessionService, (line) => console.log(`lotsman: ${line}`));
+// Beside the paired devices, wherever the node runs: a picture for one that is away.
+const deviceLooks = new DeviceLooks(devicePaths(listenPaths().stateDir).dir);
 const memoryState = async (): Promise<MemoryWatchState> => {
   const staged = stagedMemory(hooks.memory);
   if (staged) return staged;
@@ -941,6 +945,7 @@ const status = await runAdwaitaApp({
     const win = new MainWindow(app, {
       hooks,
       sessionService,
+      deviceLooks,
       // The sessions the host runs: `listen`'s over the link, else this process's own service.
       ...(remoteHost
         ? {
@@ -1273,7 +1278,11 @@ const status = await runAdwaitaApp({
             label: agent.label,
             options: configCache.read(agent.id),
           })),
-        devices: { manager: windowNode.manager, nodeState: () => windowNode.keeper.state },
+        devices: {
+          manager: windowNode.manager,
+          nodeState: () => windowNode.keeper.state,
+          look: (id) => deviceLooks.get(id),
+        },
         mcp: {
           ...mcpStore,
           secrets: mcpSecretStore,
