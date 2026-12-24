@@ -9,10 +9,11 @@ import type { SessionConfigOption } from '@lotsman/acp/types';
 import { newSession } from '@lotsman/session';
 
 import { deskHost, type DeskWindow } from '../../../src/core/desk-host.ts';
+import { sourceOf } from '../../support/session-source.ts';
 
 function window(chats: Record<string, { running: boolean }>, cancelled: string[]): DeskWindow {
   return {
-    records: () => [],
+    ...sourceOf(() => []),
     record: () => undefined,
     chat: (id) => (chats[id] ? { status: chats[id].running ? 'running' : 'idle' } : null),
     cancelChat: (id) => {
@@ -89,7 +90,7 @@ export default async () => {
         newSession({ id, agent: 'alpha', cwd: '/synthetic', at, ...(mcp ? { mcp } : {}) });
       const host = deskHost({
         ...window({}, []),
-        records: () => [record('ses_new', ['notes']), record('ses_none', []), record('ses_old')],
+        ...sourceOf(() => [record('ses_new', ['notes']), record('ses_none', []), record('ses_old')]),
         mcpOfChat: (id) => (id === 'ses_shown' ? ['mail'] : null),
       });
       expect(host.mcpOf?.('ses_shown')).toStrictEqual(['mail']);

@@ -69,6 +69,7 @@
  * visible one; only the close path speaks to all of them.
  */
 
+import { refreshedList, type OwnSessions } from '../../core/own-sessions.ts';
 import { keepListedRecord, nestTree } from '../../core/session-groups.ts';
 import { rowMatches, searchWords, untouchedSince } from '../../core/session-archive.ts';
 import { ShelfActions } from '../../core/shelf-actions.ts';
@@ -93,6 +94,7 @@ import {
   isAgentChild,
   isMoved,
   labelOf,
+  listedOf,
   needsNaming,
   withAccount,
   type AgentRef,
@@ -435,6 +437,11 @@ export interface MainWindowOptions {
    * error page instead of killing the app before there is a window to say why.
    */
   readonly loadSessions: () => readonly SessionRecord[];
+  /**
+   * The same sessions as they are now, for everything after the start: `loadSessions` reads every transcript,
+   * which stops this window for as long as that takes.
+   */
+  readonly listed: OwnSessions;
   /**
    * Archiving and deleting (ADR 0055): one call to the process that holds this device's sessions, and the
    * store's records without their transcripts, to see what changed. Absent: neither is offered.
@@ -817,7 +824,6 @@ export class MainWindow extends Adw.ApplicationWindow {
   #records: SessionRecord[] = [];
   /** Chats made read-only because their session continues on another device (ADR 0040). */
   readonly #movedChats = new WeakSet<LotsmanChat>();
-  readonly #loadSessions: () => readonly SessionRecord[];
   /** The `LOTSMAN_APP_NEW_CHAT` poll, so a close cannot fire it into a window that is gone. */
   #newChatSource: number | null = null;
   #midTurnSource: number | null = null;
@@ -920,7 +926,6 @@ export class MainWindow extends Adw.ApplicationWindow {
     this._contentPage.title = APP_NAME;
     this._sidebarTitle.title = APP_NAME;
 
-    this.#loadSessions = options.loadSessions;
     this.#options = options;
     const { updates } = options;
     this.#updates = updates ?? null;
@@ -1751,14 +1756,22 @@ export class MainWindow extends Adw.ApplicationWindow {
     const hostCancel = this.#options.hostCancel;
     return deskHost(
       {
-        records: () => {
+        heads: () => {
           try {
-            return this.#loadSessions();
+            return this.#options.listed.heads();
           } catch {
-            return this.#records;
+            return this.#records.map(listedOf);
           }
         },
-        record: (id) => this.#options.loadSession(id),
+        head: (id) => {
+          try {
+            return this.#options.listed.head(id);
+          } catch {
+            return this.#records.filter((record) => record.id === id).map(listedOf)[0];
+          }
+        },
+        record: (id) => this.#stored(id),
+        ending: (id) => this.#options.listed.ending(id),
         devices: () => this.#deskDevices(),
         startOn: (device, start, prompt, parent) => this.#startOnDevice(device, start, prompt, parent),
         talkOn: (device, id, text, from, waitMs) => {
@@ -2028,9 +2041,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.#desk.holdMessage(id, text);
         return 'queued';
       }
-      const record = this.#sessionHost()
-        .records()
-        .find((candidate) => candidate.id === id);
+      const record = this.#stored(id);
       if (!record) throw new Error(`Refused: no session ${id}.`);
       chat = this.#openStored(record);
     }
@@ -2221,12 +2232,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #openMain(): void {
     if (this.#options.noAgent) return;
     const pin = this.#mainPin;
-    const record =
-      pin === null
-        ? undefined
-        : this.#sessionHost()
-            .records()
-            .find((r) => r.id === pin);
+    const record = pin === null ? undefined : this.#stored(pin);
     if (record) {
       this.#sessions.select(record.id);
       this.#open(record);
@@ -2967,9 +2973,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #resetSession(id: string, note: string | null, byPerson: boolean, text = ''): void {
     this.#resetWishes.delete(id);
     if (this.#closing || this.#options.newChat === null || this.#options.noAgent) return;
-    const record = this.#sessionHost()
-      .records()
-      .find((candidate) => candidate.id === id);
+    const record = this.#stored(id);
     const old = this.#pool.find(id);
     if (!record || this.#liveChat(id) !== old) return;
     const main = id === this.#mainPin && this.#options.mainSession !== undefined;
@@ -3039,7 +3043,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     try {
       if (setParent && slot.parent !== undefined) setParent(id, slot.parent);
       if (setParent)
-        for (const record of this.#sessionHost().records())
+        for (const record of this.#sessionHost().heads())
           // A subagent stays with the conversation that ran it (ADR 0051).
           if (record.parent === slot.from && record.id !== id && !isAgentChild(record))
             setParent(record.id, id);
@@ -3350,7 +3354,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             : 'accept';
         },
         isFolder: (path) => GLib.file_test(path, GLib.FileTest.IS_DIR),
-        knownFolder: (path) => this.#loadSessions().some((record) => record.cwd === path),
+        knownFolder: (path) => this.#options.listed.heads().some((record) => record.cwd === path),
         confirmFolder: (path) => askFolderAllowed(this, path),
         servers: () => this.#mcpOffers(),
         confirmServers: (names) => askServersAllowed(this, names),
@@ -3581,11 +3585,12 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /**
    * Pull to refresh on the list: read the store again, the way startup did. Another process (`lotsman
-   * listen`, the CLI) may have filed sessions since. Always settles the pull, whether or not it read.
+   * listen`, the CLI) may have filed sessions since. Always settles the pull, whether or not it read. It
+   * reads heads, and a conversation only for a session that is new here (`refreshedList`).
    */
   #refreshSessions(): void {
     try {
-      this.#records = [...this.#loadSessions()];
+      this.#records = refreshedList(this.#records, this.#options.listed.heads(), this.#options.loadSession);
       this.#sessions.setSessions(this.#records);
       // The fresh records know better than what a chat retired since then was remembered with.
       this.#lastTurnFailed.clear();
@@ -3606,6 +3611,15 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (this.#records.length === 0) this.#startNewChat();
     } catch (error) {
       this.#sessions.showError(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Session `id` with its transcript; a store that cannot be read falls back to the copy in hand. */
+  #stored(id: string): SessionRecord | undefined {
+    try {
+      return this.#options.loadSession(id);
+    } catch {
+      return this.#records.find((record) => record.id === id);
     }
   }
 

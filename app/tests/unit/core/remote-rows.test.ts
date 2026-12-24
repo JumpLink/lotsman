@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import { parseWireSessions, toWireSession, wireListed } from '@lotsman/core';
-import { newSession, withMovedTo, type SessionRecord } from '@lotsman/session';
+import { newSession, withMovedTo, type SessionRecord, listedOf } from '@lotsman/session';
 
 import { isRemoteKey, mergeRows, RemoteRows, remoteKey } from '../../../src/core/remote-rows.ts';
 import { groupByDate, nestTree } from '../../../src/core/session-groups.ts';
@@ -167,9 +167,9 @@ export default async () => {
 
     await it('goes over the wire whole, with the reader named "here", and an incomplete mark is dropped', async () => {
       const moved = withMovedTo(local('s1', at), { device: 'dev-viewer', name: 'Phone', at });
-      const sent = toWireSession(moved, undefined, 'dev-viewer');
+      const sent = toWireSession(listedOf(moved), undefined, 'dev-viewer');
       expect(sent.movedTo).toStrictEqual({ device: 'here', name: 'Phone', at });
-      expect(toWireSession(moved, undefined, 'dev-other').movedTo?.device).toBe('dev-viewer');
+      expect(toWireSession(listedOf(moved), undefined, 'dev-other').movedTo?.device).toBe('dev-viewer');
       const parsed = parseWireSessions({
         sessions: [
           { ...wire('a', at), movedTo: { device: 'd', name: 'Phone', at } },
@@ -194,9 +194,9 @@ export default async () => {
     const mine = { ...local('sub', at), parent: 's1', agentChild: true as const };
 
     await it('cross with their mark, and are rows of the same kind here', async () => {
-      const sent = toWireSession(mine, 'running', 'dev-viewer');
+      const sent = toWireSession(listedOf(mine), 'running', 'dev-viewer');
       expect(sent.agentChild).toBe(true);
-      expect(toWireSession(local('s1', at)).agentChild).toBeUndefined();
+      expect(toWireSession(listedOf(local('s1', at))).agentChild).toBeUndefined();
       const parsed = parseWireSessions({ sessions: [wire('s1', at), sent] })!;
       const rows = RemoteRows.from([{ id: 'dev-pc', name: 'PC', online: true, sessions: parsed }], null);
       const row = rows.records.find((record) => record.id === remoteKey('dev-pc', 'sub'));
@@ -213,7 +213,7 @@ export default async () => {
         id: `sub_${n}`,
         updatedAt: `2026-12-01T10:00:${String(n % 60).padStart(2, '0')}.000Z`,
       }));
-      const listed = wireListed([...subs, local('s1', at), local('s2', at)]);
+      const listed = wireListed([...subs, local('s1', at), local('s2', at)].map(listedOf));
       expect(listed.slice(0, 2).map((record) => record.id)).toStrictEqual(['s1', 's2']);
       expect(listed.length).toBe(500);
       expect(parseWireSessions({ sessions: listed.map((record) => toWireSession(record)) })?.length).toBe(

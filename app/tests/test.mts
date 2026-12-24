@@ -16,6 +16,7 @@ import receivedCalls from './unit/acp/received-calls.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
+import sessionStoreReads from './unit/session/store-reads.test.ts';
 import turnWriter from './unit/session/turn-writer.test.ts';
 import sessionShelf from './unit/host/session-shelf.test.ts';
 import sessionLeftovers from './unit/core/session-leftovers.test.ts';
@@ -269,6 +270,7 @@ run({
   receivedCalls,
   sessionModel,
   sessionStore,
+  sessionStoreReads,
   turnWriter,
   sessionShelf,
   sessionLeftovers,

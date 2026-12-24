@@ -70,6 +70,7 @@ import {
 } from '../../../src/frontends/cli/tools.ts';
 import { FixtureAgent, type FixtureAgentOptions } from '../../support/fixture-agent.ts';
 import { TestSessionHost, type TestSessionHostOptions } from '../../support/session-host.ts';
+import { sourceOf } from '../../support/session-source.ts';
 
 const TOKEN = 'synthetic-main-token-0001';
 const ROOT = '/synthetic/root';
@@ -694,13 +695,44 @@ export default async () => {
       expect(stopped.text).not.toContain('Refused');
     });
 
+    await it('lists, sends and stops without reading a conversation', async () => {
+      const read: string[] = [];
+      const child = { ...ownSession('ses_child', 'child words'), parent: 'ses_main' };
+      const host = new (class extends TestSessionHost {
+        override record(id: string) {
+          read.push(id);
+          return super.record(id);
+        }
+      })({
+        launchers: { alpha: ALPHA },
+        open: fixtureOpen([]),
+        defaultCwd: ROOT,
+        dataTier: () => 'public',
+        records: [ownSession('ses_main', 'main words'), child],
+      });
+      const desk = new SessionDesk({
+        host,
+        token: TOKEN,
+        limits: { roots: [ROOT], maxChildren: DEFAULT_MAX_CHILDREN, askBeforeStart: false },
+        mainId: () => 'ses_main',
+      });
+      const id = '00000000-0000-4000-8000-000000000001';
+      const call = (kind: ControlRequest['kind'], args: Record<string, unknown>) =>
+        desk.handle({ id, kind, at: 0, args, proof: proofOf(TOKEN, id) });
+      expect((await call('sessions_list', {})).text).toContain('ses_child');
+      await call('session_send', { id: 'ses_child', message: 'go on' });
+      expect(read).toStrictEqual([]);
+      expect((await call('session_read', { id: 'ses_child' })).text).toContain('child words');
+      expect(read).toStrictEqual(['ses_child']);
+    });
+
     await it('a desk given the records at startup does not read the store again', async () => {
       const child = { ...ownSession('ses_child', 'child words'), parent: 'ses_main' };
       let reads = 0;
       const host = new (class extends TestSessionHost {
-        override records() {
+        override heads() {
           reads++;
-          return super.records();
+          return super.heads();
         }
       })({ launchers: { alpha: ALPHA }, open: fixtureOpen([]), defaultCwd: ROOT });
       const desk = new SessionDesk({
@@ -2090,7 +2122,7 @@ export default async () => {
         // The send happens at AT; the turns the test records carry AT too.
         let clock = Date.parse(AT);
         const host: SessionHost = {
-          records: () => [record],
+          ...sourceOf(() => [record]),
           record: () => record,
           live: () => ({ status }),
           specContext: () => ({ agents: [], defaultMode: 'manual', defaultCwd: ROOT, exists: () => true }),
@@ -2322,15 +2354,13 @@ export default async () => {
       const child = () => ({ ...ownSession('ses_child', 'child words'), parent: 'ses_main' });
 
       await it('are read by whoever may read their parent, with the transcript the list leaves out', async () => {
-        const full = subagent('ses_sub', 'ses_child');
         const r = rig({
-          records: [main(), child(), { ...full, turns: [] }, subagent('ses_deep', 'ses_sub')],
+          records: [main(), child(), subagent('ses_sub', 'ses_child'), subagent('ses_deep', 'ses_sub')],
           mainId: () => 'ses_main',
           mainModel: 'paid-model',
           dataTier: () => 'public',
           limits: { agentCalls: CLOSED },
         });
-        Object.assign(r.host, { record: (id: string) => (id === full.id ? full : undefined) });
         expect((await r.call('session_read', { id: 'ses_sub' })).data?.['answer']).toBe('words of ses_sub');
         const own = r.desk.issue(() => 'ses_child');
         expect((await r.call('session_read', { id: 'ses_sub' }, own)).ok).toBe(true);

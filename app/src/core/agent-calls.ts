@@ -42,10 +42,10 @@ export { originLine } from '@lotsman/core';
  */
 export function remoteAgentReach(
   open: () => boolean,
-  records: () => readonly { readonly id: string; readonly parent?: string; readonly parentDevice?: string }[],
+  head: (id: string) => { readonly parent?: string; readonly parentDevice?: string } | undefined,
 ): (target: string, from: { readonly device: string; readonly session: string }) => boolean {
   return (target, from) => {
-    const record = records().find((candidate) => candidate.id === target);
+    const record = head(target);
     if (!record) return false;
     if (open()) return true;
     return record.parent === from.session && record.parentDevice === from.device;

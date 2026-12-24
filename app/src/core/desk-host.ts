@@ -24,7 +24,6 @@ import {
   type NewChatAgent,
   type NewSessionSpec,
 } from '@lotsman/core';
-import type { SessionRecord } from '@lotsman/session';
 
 import { agentModeOf } from './main-session.ts';
 import { listenPaths } from './paths.ts';
@@ -34,8 +33,10 @@ import { type DeskDevice, type LiveSession, type SessionHost } from './session-d
 
 /** What only a window can do for the desk. */
 export interface DeskWindow {
-  records(): readonly SessionRecord[];
+  heads: SessionHost['heads'];
+  head: SessionHost['head'];
   record: SessionHost['record'];
+  ending: SessionHost['ending'];
   /** A chat of this window on `id`, as the desk sees it; `null` when none holds it. */
   chat(id: string): LiveSession | null;
   /** Stop the running turn of this window's chat on `id`; `null` when no chat holds it. */
@@ -91,15 +92,17 @@ function isFolder(path: string): boolean {
 function mcpOf(window: DeskWindow, id: string | null): readonly string[] | null {
   const shown = window.mcpOfChat?.(id) ?? null;
   if (shown !== null || id === null) return shown;
-  const record = window.records().find((candidate) => candidate.id === id);
+  const record = window.head(id);
   if (!record) return null;
   return record.mcp ?? window.mcpServers().map((offer) => offer.name);
 }
 
 export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
   return {
-    records: () => window.records(),
+    heads: () => window.heads(),
+    head: (id) => window.head(id),
     record: (id) => window.record(id),
+    ending: (id) => window.ending(id),
     live: (id) => {
       const chat = window.chat(id);
       if (chat) return chat;

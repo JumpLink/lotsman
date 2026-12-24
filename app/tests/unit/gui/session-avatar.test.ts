@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import { parseWireSessions, toWireSession } from '@lotsman/core';
-import { newSession } from '@lotsman/session';
+import { newSession, listedOf } from '@lotsman/session';
 
 import { mergeRows, RemoteRows } from '../../../src/core/remote-rows.ts';
 import {
@@ -24,7 +24,7 @@ function shown(
             id: served.device,
             name: 'Other',
             online: true,
-            sessions: served.records.map((record) => toWireSession(record, undefined, here)),
+            sessions: served.records.map((record) => toWireSession(listedOf(record), undefined, here)),
           },
         ],
         here,

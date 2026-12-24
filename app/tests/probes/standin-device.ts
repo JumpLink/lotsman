@@ -37,6 +37,7 @@ import { AcpClient } from '@lotsman/acp/client';
 import { FixtureAgent } from '../support/fixture-agent.ts';
 
 import { devicePaths, deviceIdentity, readDevices, writeDevices } from '../../src/core/devices-state.ts';
+import { sourceOf } from '../support/session-source.ts';
 
 const stateDir = process.env['LOTSMAN_STATE_DIR'];
 if (!stateDir) {
@@ -158,7 +159,7 @@ const node: DeviceNode = new DeviceNode({
     );
     return { mode: 'allowed', message: `${id} allowed`, question: null, run: null };
   },
-  sessions: { records: () => [session], running: (id) => service.status(id) === 'running' },
+  sessions: { ...sourceOf(() => [session]), running: (id) => service.status(id) === 'running' },
   // The profile writes to the session (plan 4.8): a host on a fixture agent, the profile as principal.
   tunnels: (deviceId, link) =>
     serveHostLink(link, {

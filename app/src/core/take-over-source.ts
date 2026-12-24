@@ -22,18 +22,19 @@ import {
   type SessionService,
 } from '@lotsman/core';
 import {
-  forPrincipal,
   isAgentChild,
   isMoved,
   LOCAL_PRINCIPAL,
   withMovedTo,
   type MovedTo,
+  type SessionHead,
   type SessionRecord,
   type SessionStore,
   type TranscriptEntry,
 } from '@lotsman/session';
 
 import { _, fmt } from '../i18n.ts';
+import { ownSessions } from './own-sessions.ts';
 
 /** What a hosted session is doing, as far as a move cares. */
 export type SourceLive = 'idle' | 'running' | 'waiting' | 'failed';
@@ -41,8 +42,8 @@ export type SourceLive = 'idle' | 'running' | 'waiting' | 'failed';
 export interface TakeOverSourcePorts {
   /** A stored session, read fresh. */
   record(id: string): SessionRecord | undefined;
-  /** Every stored session, read fresh (children are found among them). */
-  records(): readonly SessionRecord[];
+  /** Every stored session as it is now, without its transcript (children are found among them). */
+  heads(): readonly SessionHead[];
   /** What a live session is doing; `null` when nothing here holds it. */
   live(id: string): SourceLive | null;
   /** Background work (a subagent, a task) the session started and that still runs. */
@@ -84,7 +85,7 @@ export function takeOverHost(ports: TakeOverSourcePorts): TakeOverHost {
       return _('Background work of the session is still running. Let it finish first.');
     if ((ports.queued?.(id) ?? 0) > 0) return _('Messages are queued behind a turn. Let them run first.');
     // Children and their children: any of them still working keeps the session where it is.
-    const all = ports.records();
+    const all = ports.heads();
     const below = new Set<string>();
     for (let frontier = [id]; frontier.length > 0;) {
       const next: string[] = [];
@@ -187,10 +188,7 @@ export function hostedPorts(deps: {
       const record = deps.store.get(id);
       return record && record.principal === LOCAL_PRINCIPAL ? record : undefined;
     },
-    records: () => {
-      flush();
-      return forPrincipal(deps.store.all(), LOCAL_PRINCIPAL);
-    },
+    heads: () => ownSessions(deps.store, flush).heads(),
     live: (id) => deps.service.status(id),
     working: (id) => deps.service.find(id)?.controller.tasksRunning ?? false,
     ask: async (id, text) => {

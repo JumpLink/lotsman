@@ -46,7 +46,7 @@ export default async function run(): Promise<void> {
     await it('closed: only a session that remote session started here', async () => {
       const reach = remoteAgentReach(
         () => false,
-        () => records,
+        (id) => records.find((record) => record.id === id),
       );
       expect(reach('ses_child', from)).toBe(true);
       expect(reach('ses_same_id_elsewhere', from)).toBe(false);
@@ -56,7 +56,7 @@ export default async function run(): Promise<void> {
     await it('open to agents: any stored session here', async () => {
       const reach = remoteAgentReach(
         () => true,
-        () => records,
+        (id) => records.find((record) => record.id === id),
       );
       expect(reach('ses_person', from)).toBe(true);
       expect(reach('ses_unknown', from)).toBe(false);

@@ -34,6 +34,7 @@ import {
 } from '../../../src/core/main-session.ts';
 import { SessionDesk, type MainSessionLimits, type SessionHost } from '../../../src/core/session-desk.ts';
 import { DEFAULT_SETTINGS, parseSettings, withMainSession } from '../../../src/core/settings.ts';
+import { sourceOf } from '../../support/session-source.ts';
 
 const AT = '2026-12-01T10:00:00.000Z';
 
@@ -66,7 +67,7 @@ const select = (id: string, category: string, current: string, values: string[])
 /** A host with nothing in it: the desk tests here only reach the parts that read no session. */
 function emptyHost(records: ReturnType<typeof newSession>[] = []): SessionHost {
   return {
-    records: () => records,
+    ...sourceOf(() => records),
     record: (id) => records.find((candidate) => candidate.id === id),
     live: () => null,
     specContext: () => ({
