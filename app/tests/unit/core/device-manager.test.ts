@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -18,6 +18,7 @@ import {
   readDevices,
   readPresence,
   writeDevices,
+  presenceWriter,
   writePresence,
 } from '../../../src/core/devices-state.ts';
 
@@ -141,6 +142,27 @@ export default async () => {
         writePresence(paths, [{ id: 'aaaa1111', connected: false, lastSeen: null }]);
         first = manager.list().devices[0]!;
         expect(first.lastSeen).toBe(1_700_000_000_000);
+      });
+    });
+
+    await it('writes the presence file when something changed, and else only to keep it fresh', async () => {
+      await withState((root) => {
+        const paths = devicePaths(root);
+        let now = Date.now();
+        const say = presenceWriter(paths, () => now);
+        const written = () => statSync(paths.presenceFile).ino;
+        const entry = { id: 'aaaa1111', connected: true, lastSeen: 1_700_000_000_000 };
+        say([entry]);
+        const first = written();
+        now += 3_000;
+        say([{ ...entry, lastSeen: 1_700_000_003_000 }]);
+        expect(written()).toBe(first);
+        say([{ ...entry, connected: false }]);
+        expect(readPresence(paths)[0]!.connected).toBe(false);
+        const second = written();
+        now += 9_000;
+        say([{ ...entry, connected: false }]);
+        expect(written()).not.toBe(second);
       });
     });
 

@@ -55,6 +55,7 @@ import type { QuestionBook } from '../task/deps.ts';
 import { DEVICES_APP_ID, knownRights, mayAnswer, mergeDeviceList } from '../devices.ts';
 import type { AnswerResult } from './answer.ts';
 import { PresenceGrace } from './presence-grace.ts';
+import { BeaconTargets, SoughtDevices } from './beacon-thrift.ts';
 import type { QuestionChannel } from './channel.ts';
 import {
   MIRROR_ID_PREFIX,
@@ -68,10 +69,11 @@ import {
 } from './question.ts';
 import { parseQuestionCard, type QuestionCard } from './question-card.ts';
 import {
+  KnownLists,
   METHOD_READ,
   METHOD_SESSIONS,
   READ_WINDOW,
-  parseWireSessions,
+  listAnswer,
   parseWireTranscript,
   toWireSession,
   toWireTranscript,
@@ -296,6 +298,8 @@ export class DeviceNode {
   readonly #links = new Map<string, PeerLink>();
   /** Per connected device: question key → what it was last told (`open`, or the closing status). */
   readonly #told = new Map<string, Map<string, string>>();
+  /** The lists of other devices as last read (`listSessions`); memory only, gone with the right to see them. */
+  readonly #lists = new KnownLists();
   /** Who answered a question of ours remotely, so the resolution can name the device. */
   readonly #answeredBy = new Map<string, string>();
   /** Open tunnels by `origin|viewer:device:t`: the end this node holds. */
@@ -378,15 +382,26 @@ export class DeviceNode {
       this.#options.host ?? DEVICE_LISTEN_HOST,
     );
     if (this.#options.beacon !== false) {
+      const sought = new SoughtDevices(
+        this.#options.devices,
+        (id) => this.connected(id),
+        () => this.#now().getTime(),
+      );
+      const targets = new BeaconTargets();
       const beacon = new BeaconService({
         identity: this.#options.identity,
         app: DEVICES_APP_ID,
-        devices: this.#options.devices,
+        devices: sought,
         port: () => this.#port,
+        // Read again for every beacon.
+        get targets() {
+          return targets.now();
+        },
         ...(this.#options.beacon ?? {}),
       });
       beacon.on('error', (error: unknown) => this.#log(`beacon: ${describe(error)}`));
       beacon.on('discovered', (device: Device, address: string) => {
+        sought.heard(device.id);
         this.#candidates.seen(device.id, address);
         if (!this.connected(device.id)) this.#links.get(device.id)?.reconnectNow('discovered');
       });
@@ -421,6 +436,7 @@ export class DeviceNode {
     this.#beacon = undefined;
     for (const link of this.#links.values()) link.stop();
     this.#links.clear();
+    this.#lists.clear();
     await this.#endpoint.close();
   }
 
@@ -571,6 +587,7 @@ export class DeviceNode {
         'forbidden',
         fmt(_('{device} does not show its sessions to you'), { device: this.#options.name }),
       );
+    const p = typeof params === 'object' && params !== null ? (params as Record<string, unknown>) : {};
     if (method === METHOD_SESSIONS) {
       const records = this.#options.sessions?.heads() ?? [];
       const now = this.#now();
@@ -584,19 +601,17 @@ export class DeviceNode {
       const restarts = mayCall(principal, 'restart').ok ? this.#options.sessions?.agentRuns : undefined;
       const archived = archivedIds(records);
       const mayArchive = mayCall(principal, 'archive').ok;
-      return {
-        sessions: wireListed(records, archived).map((record) =>
-          toWireSession(
-            record,
-            waiting.has(record.id) ? 'waiting' : running?.(record.id) ? 'running' : undefined,
-            device.id,
-            restarts?.(record.id) === true,
-            { archived: archived.has(record.id), mayArchive: mayArchive && !isAgentChild(record) },
-          ),
+      const sessions = wireListed(records, archived).map((record) =>
+        toWireSession(
+          record,
+          waiting.has(record.id) ? 'waiting' : running?.(record.id) ? 'running' : undefined,
+          device.id,
+          restarts?.(record.id) === true,
+          { archived: archived.has(record.id), mayArchive: mayArchive && !isAgentChild(record) },
         ),
-      };
+      );
+      return listAnswer(sessions, p['have']);
     }
-    const p = typeof params === 'object' && params !== null ? (params as Record<string, unknown>) : {};
     const id = p['id'];
     const after = p['after'];
     if (!isString(id, 200)) throw new RpcError('malformed', 'id is required');
@@ -610,10 +625,14 @@ export class DeviceNode {
     return toWireTranscript(tail);
   }
 
-  /** The sessions of a connected device (`s.list`); throws when it is not connected or refuses. */
+  /**
+   * The sessions of a connected device (`s.list`); throws when it is not connected or refuses. The same array
+   * as the last time when nothing changed there.
+   */
   async listSessions(deviceId: string): Promise<WireSession[]> {
-    const reply = await this.#request(deviceId, METHOD_SESSIONS, {});
-    const sessions = parseWireSessions(reply);
+    const sessions = await this.#lists.ask(deviceId, (have) =>
+      this.#request(deviceId, METHOD_SESSIONS, { have }),
+    );
     if (!sessions) throw new Error('a malformed session list');
     return sessions;
   }
@@ -1015,6 +1034,7 @@ export class DeviceNode {
           link.stop();
           this.#links.delete(device.id);
         }
+        this.#lists.forget(device.id);
         continue;
       }
       if (link) continue;

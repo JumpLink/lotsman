@@ -71,6 +71,21 @@ export default async () => {
         expect(book.read().map((entry) => entry.id)).toStrictEqual(['A1']);
       });
 
+      await it('reads an unchanged file once, and sees every write of another process at once', async () => {
+        const book = questionBook(stateDir, () => NOW);
+        const other = questionBook(stateDir, () => NOW);
+        book.write([question({})]);
+        const [first] = book.read();
+        expect(book.read()[0]).toBe(first);
+        other.write([question({ status: 'answered', answer: 'yes', answeredAt: NOW.toISOString() })]);
+        expect(book.read()[0]!.status).toBe('answered');
+        // The list is the caller's own: `answer` and `listen` add to it before they write it.
+        book.read().push(question({ id: 'A9' }));
+        expect(book.read().length).toBe(1);
+        rmSync(join(stateDir, 'questions.json'));
+        expect(book.read().length).toBe(0);
+      });
+
       await it('reports a corrupt file and reads it as empty', async () => {
         writeFileSync(join(stateDir, 'questions.json'), '{');
         const problems: string[] = [];

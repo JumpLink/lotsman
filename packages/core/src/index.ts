@@ -1452,12 +1452,16 @@ export {
 } from './questions/question-card.ts';
 export { QUESTION_LINE, questionLine } from './questions/question-line.ts';
 export { parseLeftTurns, type LeftTurn, type TurnOffer } from './host/left-turns.ts';
+export { BeaconTargets, SIGHTING_FRESH_MS, SoughtDevices } from './questions/beacon-thrift.ts';
 export { UnwatchedCards, type CardSource, type UnwatchedCardsOptions } from './host/unwatched-cards.ts';
 export {
   METHOD_READ,
   METHOD_SESSIONS,
   READ_WINDOW,
+  KnownLists,
   RemoteSessions,
+  listAnswer,
+  listTag,
   parseWireSessions,
   parseWireTranscript,
   toWireEntry,

@@ -47,6 +47,9 @@ device must lead to its card the same way. One path, one card widget, for every 
      (never the full path), label (`labelOf`), `updatedAt`, `parent`, and `activity`
      (`waiting` when a question of that session is open, `running` when the node's host reports a turn,
      else none). Needs `view`.
+     Since 2026-12-24 a viewer may say which list it has, `{ have }`: the answer then carries a `tag`, and
+     is `{ same: tag }` alone when nothing changed (`listAnswer`, `KnownLists`). An older origin ignores
+     `have` and sends the list, an older viewer sends none and gets no tag.
    - `s.read {id, after?}` → `{ id, total, from, entries }`: without `after` a snapshot of the newest
      150 entries (the transcript window's size); with `after` the entries from that index on, so a viewer
      follows with a poll of a few bytes. A shorter `total` than the viewer's means the session started
@@ -93,10 +96,12 @@ device must lead to its card the same way. One path, one card widget, for every 
 - A remote transcript is as fresh as its last poll (2 s while open; since plan 4.8 an online page hears the
   origin live and polls only until it is filled); a very long session shows its newest 150 entries, older
   ones on request.
-- The lists are asked for every 2 s while the session list or a remote page is on screen, every 10 s while
-  a conversation covers the list on a narrow window, every 30 s while the window is out of sight, and at
-  once when it is back (`remote-pace.ts`, 2026-12-24). A device that is not connected is not asked. No
-  question waits for this: `q.open` comes by itself.
+- The lists are asked for every 2 s while the session list or a remote page is on screen, and every 10 s
+  while a conversation covers the list on a narrow window. While the window is out of sight (covered,
+  minimized, or **behind the lock screen**, which the desktop does not call suspended) none is asked for,
+  only who is connected is looked up every 30 s; all are asked at once when it is back (`remote-pace.ts`,
+  2026-12-24). A device that is not connected is not asked. No question waits for this: `q.open` comes by
+  itself, and the look into the question store that raises its notification goes on every second.
 - Every right is still a right to *carry* a person's answer or to *see*; none lets an agent decide.
 
 ## Amendment: one list for every device (2026-12-15)

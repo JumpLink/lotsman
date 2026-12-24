@@ -46,6 +46,12 @@ and also records changes that are not a release of their own.
   list read the whole store, every few seconds, and stopped every chat for as long; the same for each session
   tool an agent called. Devices are also asked less often while nobody looks at the list.
 
+- **A window nobody sees rests.** Behind the lock screen a window counted as shown, so it kept asking paired devices
+  for their sessions and built every row of the list again whenever one of them had moved. A locked window is out of
+  sight now, like a covered one; then no list is asked for, and all of them at once when you are back. A list that did
+  not change is not sent again, only rows that look different are built again, and the device beacon no longer starts
+  a program every five seconds. Questions, answers and notifications come as fast as before.
+
 - **The debug log of the agents' traffic (`LOTSMAN_ACP_TRACE=1`) has a limit**: two files of 64 MB. It grew without
   end, and a file from before, larger than that, is deleted with the next line written.
 

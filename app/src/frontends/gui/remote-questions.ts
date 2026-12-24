@@ -39,8 +39,12 @@ import {
 import { quickReplyLabel } from '../../core/question-actions.ts';
 import { NO_SCREEN_LOCK, type ScreenLock } from './screen-lock.ts';
 
-/** How often the strip reads the store. `listen` mirrors a question within two seconds of it arriving. */
-const POLL_MS = 1_000;
+/**
+ * How often the strip looks at the store. `listen` mirrors a question within two seconds of it arriving.
+ * **Hidden or not**: a question's notification comes from here, and a person waits for that one most when the
+ * window is out of sight. An unchanged store is not read again (`questionBook`), so a look costs a `stat`.
+ */
+const POLL_SECONDS = 1;
 
 export interface RemoteQuestionHost {
   /** The question store, fresh on every call. */
@@ -107,7 +111,7 @@ export class RemoteQuestionStrip {
     this.widget.append(this.#heading);
     this.widget.append(this.#list);
     this.refresh();
-    this.#source = GLib.timeout_add(GLib.PRIORITY_DEFAULT, POLL_MS, () => {
+    this.#source = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, POLL_SECONDS, () => {
       this.refresh();
       return GLib.SOURCE_CONTINUE;
     });

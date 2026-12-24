@@ -189,7 +189,8 @@ The log also names what uses the most, and `memory-incidents.json` in the state 
 `listen` is also the peer node of [ADR 0030](adr/0030-devices.md). It listens on a TLS port for devices
 paired with `lotsman devices pair` (`--device-port` fixes the port, default any free one), announces
 itself with the signed UDP beacon and dials every paired device, by beacon sighting or a manual
-address. `devices.json` is re-read every five seconds, so `devices allow`/`revoke` apply without a restart.
+address. A beacon of a connected device is checked only now and then, and where to send one is worked out again
+only when an address of this machine changed (`beacon-thrift.ts`). `devices.json` is re-read every five seconds, so `devices allow`/`revoke` apply without a restart.
 
 - A device with the `view` right receives every open question asked here, and again all still open ones
   whenever it reconnects. Closing a question (answered anywhere, expired, cancelled) is told to it too.

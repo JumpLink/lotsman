@@ -9,7 +9,8 @@
  *
  * Calls (each `{id, op, args}`):
  * - `devices.peers`: the paired devices the node knows, `{id, name, online}`.
- * - `devices.list {device}` / `devices.read {device, id, after?}`: what `s.list`/`s.read` answered.
+ * - `devices.list {device, have?}` / `devices.read {device, id, after?}`: what `s.list`/`s.read` answered, with
+ *   the same short answer to a window that has the list already (`listAnswer`).
  * - `devices.answer {id, text}`: answer a mirror (`R…`) as `lotsman answer` would; the result's message.
  * - `devices.take-over {device, method, params}`: one step of a take-over the window drives (ADR 0040), only
  *   `s.take` … `s.release`. The answer is `{value}`, or `{refused: {code, message}}` for the device's no:
@@ -40,7 +41,9 @@ import {
   type SessionOffer,
 } from '../questions/offer-link.ts';
 import {
-  parseWireSessions,
+  KnownLists,
+  listAnswer,
+  listTag,
   parseWireTranscript,
   type SessionFetcher,
   type WireSession,
@@ -146,6 +149,14 @@ function parseOfferAnswer(value: unknown): OfferAnswer {
   };
 }
 
+/** The node hands out the same array while nothing changed, so its tag is made once. */
+const tags = new WeakMap<readonly WireSession[], string>();
+function tagOf(sessions: readonly WireSession[]): string {
+  const tag = tags.get(sessions) ?? listTag(sessions);
+  tags.set(sessions, tag);
+  return tag;
+}
+
 /** Serve one device call; `args` came off the wire and is checked here. Throws the error to send back. */
 export async function callDevices(
   desk: DeviceDesk,
@@ -156,7 +167,7 @@ export async function callDevices(
     case 'devices.peers':
       return desk.peers().map((peer) => ({ id: peer.id, name: peer.name, online: peer.online }));
     case 'devices.list':
-      return { sessions: await desk.listSessions(text(args['device'], 'device')) };
+      return listAnswer(await desk.listSessions(text(args['device'], 'device')), args['have'], tagOf);
     case 'devices.read': {
       const after = args['after'];
       if (after !== undefined && (!Number.isInteger(after) || (after as number) < 0))
@@ -263,11 +274,12 @@ function takeOverStep(reply: unknown): unknown {
 }
 
 export function linkedDevices(caller: LinkCaller): LinkedDevices {
+  const lists = new KnownLists();
   return {
     peers: async () => parseDevicePeers(await caller.call('devices.peers')),
     fetcher: {
       listSessions: async (device: string): Promise<WireSession[]> => {
-        const sessions = parseWireSessions(await caller.call('devices.list', { device }));
+        const sessions = await lists.ask(device, (have) => caller.call('devices.list', { device, have }));
         if (!sessions) throw new Error('a malformed session list');
         return sessions;
       },

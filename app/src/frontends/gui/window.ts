@@ -70,7 +70,7 @@
  */
 
 import { refreshedList, type OwnSessions } from '../../core/own-sessions.ts';
-import { REMOTE_SEEN_MS, remoteDue, type RemoteView } from '../../core/remote-pace.ts';
+import { REMOTE_SEEN_MS, inSight, remoteDue, type RemoteView } from '../../core/remote-pace.ts';
 import { keepListedRecord, nestTree } from '../../core/session-groups.ts';
 import { rowMatches, searchWords, untouchedSince } from '../../core/session-archive.ts';
 import { ShelfActions } from '../../core/shelf-actions.ts';
@@ -321,7 +321,7 @@ const CONFIRM_STAGE_POLL_MS = 500;
 const CONFIRM_STAGE_DEADLINE_MS = 30_000;
 const CONFIRM_SETTLE_DELAY_MS = 2_000;
 /** How often the window looks in the run inbox. A request waits for a conversation to show its card in. */
-const RUN_REQUEST_POLL_MS = 1_000;
+const RUN_REQUEST_POLL_SECONDS = 1;
 /** How often a reset a session asked for looks whether its turn and its spoken answer are over. */
 const RESET_POLL_MS = 300;
 
@@ -1095,20 +1095,25 @@ export class MainWindow extends Adw.ApplicationWindow {
       });
       this.#remoteSessions = pane;
       this.#stack.add_named(pane.page, 'remote');
-      let asked = -Infinity;
+      // Apart, so that a look at who is there does not put off the lists of a window that is back in sight.
+      const last = { lists: -Infinity, presence: -Infinity };
       const tick = (): void => {
-        if (!remoteDue(Date.now() - asked, this.#remoteView())) return;
-        asked = Date.now();
-        void pane.tick().catch((error: unknown) => console.log(`lotsman: ${String(error)}`));
+        const view = this.#remoteView();
+        const what = view.window ? 'lists' : 'presence';
+        if (!remoteDue(Date.now() - last[what], view)) return;
+        last[what] = Date.now();
+        void pane.tick(what).catch((error: unknown) => console.log(`lotsman: ${String(error)}`));
       };
       tick();
-      this.#remoteTimer = GLib.timeout_add(
+      // Whole seconds: GLib then wakes the process once for all of these timers.
+      this.#remoteTimer = GLib.timeout_add_seconds(
         GLib.PRIORITY_DEFAULT,
-        REMOTE_SEEN_MS,
+        REMOTE_SEEN_MS / 1000,
         () => (tick(), GLib.SOURCE_CONTINUE),
       );
       // Back in sight: asked at once, not when the timer comes round.
       for (const change of ['map', 'notify::suspended'] as const) this.connect(change, tick);
+      this.#screenLock.onChange(tick);
       for (const change of ['notify::show-content', 'notify::collapsed'] as const)
         this._split.connect(change, tick);
     }
@@ -1694,7 +1699,11 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** What of other devices' sessions can be seen now. */
   #remoteView(): RemoteView {
     return {
-      window: this.get_mapped() && !this.suspended,
+      window: inSight({
+        mapped: this.get_mapped(),
+        suspended: this.suspended,
+        locked: this.#screenLock.locked,
+      }),
       list: !this._split.collapsed || !this._split.showContent,
       page: this.#stack.visibleChildName === 'remote',
     };
@@ -4646,7 +4655,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    * only after a yes; the outcome is written into the transcript beside the card.
    */
   #serveRunRequests<R>(host: RequestHost<R>): void {
-    const source = GLib.timeout_add(GLib.PRIORITY_DEFAULT, RUN_REQUEST_POLL_MS, () => {
+    const source = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, RUN_REQUEST_POLL_SECONDS, () => {
       // Asked in the conversation on screen, and answered in that same one even if the person moves on.
       const chat = this.#pool.visible;
       if (!chat?.confirmationReady) return GLib.SOURCE_CONTINUE;
