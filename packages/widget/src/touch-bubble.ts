@@ -9,7 +9,7 @@ import Gio from '@girs/gio-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 /** The class GTK gives the bubble (`gtk_text_view_selection_bubble_popup_show`). */
-const BUBBLE_CLASS = 'touch-selection';
+export const BUBBLE_CLASS = 'touch-selection';
 
 const above = (popover: Gtk.Popover): void => popover.set_position(Gtk.PositionType.TOP);
 

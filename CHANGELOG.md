@@ -36,7 +36,8 @@ and also records changes that are not a release of their own.
 ### Changed
 
 - **"Select text" on a touch screen opens the whole message on a sheet**, with a handle at both ends of the
-  selection. In the chat a selection had none and never reached past its paragraph.
+  selection. In the chat a selection had none and never reached past its paragraph. Hold a word or tap it twice; the
+  handles stay until you tap beside them, and *Copy* and *Select All* are buttons below the text.
 
 - **A chat keeps lines that could not be saved at once.** They were dropped when a write failed; now they are
   tried again for about half a minute, and one broken chat no longer costs the others their lines.

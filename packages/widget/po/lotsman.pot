@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-24 00:32+0100\n"
+"POT-Creation-Date: 2026-12-24 01:09+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1687,40 +1687,40 @@ msgstr ""
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:511
+#: packages/core/src/questions/device-node.ts:522
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:534
+#: packages/core/src/questions/device-node.ts:545
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:561
+#: packages/core/src/questions/device-node.ts:572
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:760
+#: packages/core/src/questions/device-node.ts:774
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:781
+#: packages/core/src/questions/device-node.ts:795
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:965
+#: packages/core/src/questions/device-node.ts:979
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:967
+#: packages/core/src/questions/device-node.ts:981
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:968
+#: packages/core/src/questions/device-node.ts:982
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:988
+#: packages/core/src/questions/device-node.ts:1002
 msgid "the device that asked it is revoked"
 msgstr ""
 
@@ -2412,7 +2412,8 @@ msgstr ""
 
 #: packages/widget/src/adapter-dialog.ts:254
 #: packages/widget/src/adapter-dialog.ts:259
-#: packages/widget/src/row-menu.ts:113
+#: packages/widget/src/row-menu.ts:113 packages/widget/src/select-text.ts:40
+#: packages/widget/src/select-text.ts:50
 msgid "Copy"
 msgstr ""
 
@@ -2786,6 +2787,7 @@ msgstr ""
 
 #: packages/widget/src/login-dialog.ts:196
 #: packages/widget/src/markdown-view.ts:332
+#: packages/widget/src/select-text.ts:45 packages/widget/src/select-text.ts:46
 msgid "Copied"
 msgstr ""
 
@@ -3187,8 +3189,8 @@ msgstr ""
 msgid "Saved."
 msgstr ""
 
-#: packages/widget/src/row-menu.ts:116 packages/widget/src/select-text.ts:35
-#: packages/widget/src/select-text.ts:48
+#: packages/widget/src/row-menu.ts:116 packages/widget/src/select-text.ts:67
+#: packages/widget/src/select-text.ts:81
 msgid "Select text"
 msgstr ""
 
@@ -3196,11 +3198,15 @@ msgstr ""
 msgid "Reset to here"
 msgstr ""
 
-#: packages/widget/src/select-text.ts:31
+#: packages/widget/src/select-text.ts:34
 msgid "Message text"
 msgstr ""
 
-#: packages/widget/src/select-text.ts:36
+#: packages/widget/src/select-text.ts:38
+msgid "Select All"
+msgstr ""
+
+#: packages/widget/src/select-text.ts:68
 msgid "Hold a word, then drag the handles"
 msgstr ""
 
