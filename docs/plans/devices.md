@@ -127,7 +127,10 @@ Phase 3 and reuses the same request shape.
 
 | # | Step | Repo | Branch / PR | Gate | Status |
 |---|---|---|---|---|---|
-| 5.1 | WebRTC DataChannel with STUN, optional own TURN | gjsify | — | test green | todo |
+| 5.1 | Relayed transport and relay server in `@gjsify/peer`: rooms, access proof, TLS over the joined socket, direct path replaces relayed ([ADR 0059](../adr/0059-devices-over-the-internet.md), proposed) | gjsify | — | loopback test with two endpoints and a relay on GJS and Node | todo |
+| 5.2 | `lotsman relay`, `lotsman devices relay`, room secrets, Preferences, "through the relay" in the window | lotsman | — | tests + screenshot at 360 px | todo |
+| 5.3 | Relay on the person's server; phone on mobile data reaches the desktop; keepalive measured on the phone | lotsman | — | manual run recorded in the log | todo |
+| 5.4 | Direct path across networks: WebRTC DataChannel with STUN, signalled over the relayed channel | gjsify | — | test green | later |
 
 Iroh only as a sidecar, so second choice.
 
@@ -220,3 +223,4 @@ offline devices: maybe later, for questions only.
   `RemoteOrigin.sessionId`), the id `s.list` has always carried: no wire change, and a peer on an older
   build is unaffected (each device decides its own rows). A session started over (ADR 0029) has a new
   id and so a new avatar, on every device alike.
+- 2026-12-24 — ADR 0059 written: relay first, WebRTC later (#324). Checked in the source: `@gjsify/tls` upgrades a given socket as client and as server. Nothing built.
