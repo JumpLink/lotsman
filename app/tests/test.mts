@@ -174,6 +174,7 @@ import lockNotice from './unit/core/lock-notice.test.ts';
 
 import users from './unit/listen/users.test.ts';
 import listenQuestions from './unit/listen/questions.test.ts';
+import beaconThrift from './unit/listen/beacon-thrift.test.ts';
 import deviceNode from './unit/listen/device-node.test.ts';
 import deviceFiles from './unit/listen/device-files.test.ts';
 import presenceGrace from './unit/listen/presence-grace.test.ts';
@@ -411,6 +412,7 @@ run({
   lockNotice,
   users,
   listenQuestions,
+  beaconThrift,
   deviceNode,
   deviceFiles,
   presenceGrace,

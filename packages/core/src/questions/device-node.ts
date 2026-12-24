@@ -55,6 +55,7 @@ import type { QuestionBook } from '../task/deps.ts';
 import { DEVICES_APP_ID, knownRights, mayAnswer, mergeDeviceList } from '../devices.ts';
 import type { AnswerResult } from './answer.ts';
 import { PresenceGrace } from './presence-grace.ts';
+import { BeaconTargets, SoughtDevices } from './beacon-thrift.ts';
 import type { QuestionChannel } from './channel.ts';
 import {
   MIRROR_ID_PREFIX,
@@ -381,15 +382,26 @@ export class DeviceNode {
       const beacon = new BeaconService({
         identity: this.#options.identity,
         app: DEVICES_APP_ID,
-        devices: this.#options.devices,
+      const sought = new SoughtDevices(
+        this.#options.devices,
+        (id) => this.connected(id),
+        () => this.#now().getTime(),
+      );
+      const targets = new BeaconTargets();
+        devices: sought,
         port: () => this.#port,
         ...(this.#options.beacon ?? {}),
       });
       beacon.on('error', (error: unknown) => this.#log(`beacon: ${describe(error)}`));
+        // Read again for every beacon.
+        get targets() {
+          return targets.now();
+        },
       beacon.on('discovered', (device: Device, address: string) => {
         this.#candidates.seen(device.id, address);
         if (!this.connected(device.id)) this.#links.get(device.id)?.reconnectNow('discovered');
       });
+        sought.heard(device.id);
       try {
         await beacon.start();
         this.#beacon = beacon;
