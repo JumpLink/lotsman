@@ -25,6 +25,12 @@ function addressTables(): string | null {
   }
 }
 
+/**
+ * `ip` names an interface with the one behind it: `eth0@if4` in a container, `eth0.7@eth0` for a VLAN. As the
+ * scope of an address only the first part exists; with the rest no beacon went out there, and each try was an error.
+ */
+const withoutPeer = (target: string): string => target.replace(/@.*$/, '');
+
 export class BeaconTargets {
   readonly #tables: () => string | null;
   readonly #find: () => string[];
@@ -42,7 +48,7 @@ export class BeaconTargets {
   now(): string[] {
     const tables = this.#tables();
     if (tables !== null && this.#known?.tables === tables) return this.#known.targets;
-    const targets = this.#find();
+    const targets = this.#find().map(withoutPeer);
     this.#known = tables !== null && targets.length > 0 ? { tables, targets } : null;
     return targets;
   }
