@@ -79,6 +79,12 @@ async function shoot(window: Gtk.Window, path: string | null): Promise<void> {
 
 const SIDEBAR_MIN = 260;
 
+const hasClass = (widget: Gtk.Widget, name: string): boolean => {
+  for (let child = widget.get_first_child(); child; child = child.get_next_sibling())
+    if (child.has_css_class(name) || hasClass(child, name)) return true;
+  return false;
+};
+
 async function main(): Promise<void> {
   const list = new SessionList({ onOpen: () => {} });
   const long = 'A title far too long for one line of a sidebar';
@@ -105,6 +111,8 @@ async function main(): Promise<void> {
       const [min] = box.get_row_at_index(index)!.measure(Gtk.Orientation.HORIZONTAL, -1);
       check(`${id} ${activity ?? 'idle'}`, min <= SIDEBAR_MIN, `needs ${min} px`);
     });
+    // GTK's own class for a window: a label with it is a box in the window's colour on the row.
+    check(`${activity ?? 'idle'} paints no window`, !hasClass(box, 'background'), 'class `background`');
   }
   const [whole] = list.widget.measure(Gtk.Orientation.HORIZONTAL, -1);
   check('the whole list', whole <= SIDEBAR_MIN, `needs ${whole} px`);

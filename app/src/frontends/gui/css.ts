@@ -37,7 +37,8 @@ export const APP_CSS = `
 .lotsman-avatar-pink { background-color: #d56199; }
 .lotsman-avatar-purple { background-color: #9141ac; }
 /* What a session does, as a badge on its avatar, in a ring of the list's own colour: a dot for work, a
-   sign for what asks for something. It comes up once and then stands still. */
+   sign for what asks for something. It comes up once and then stands still. The states are "is-…": a bare
+   "background" is GTK's own class for a window and paints its colour. */
 .lotsman-badge {
   min-width: 10px;
   min-height: 10px;
@@ -49,28 +50,28 @@ export const APP_CSS = `
   font-size: 1px;
   animation: lotsman-badge-in 220ms ease-out;
 }
-.lotsman-badge.running { background-color: var(--success-bg-color); }
-.lotsman-badge.background { box-shadow: inset 0 0 0 2px var(--success-bg-color); }
-.lotsman-badge.queued { box-shadow: inset 0 0 0 2px alpha(currentColor, 0.5); }
-.lotsman-badge.waiting, .lotsman-badge.failed, .lotsman-badge.stuck {
+.lotsman-badge.is-running { background-color: var(--success-bg-color); }
+.lotsman-badge.is-background { box-shadow: inset 0 0 0 2px var(--success-bg-color); }
+.lotsman-badge.is-queued { box-shadow: inset 0 0 0 2px alpha(currentColor, 0.5); }
+.lotsman-badge.is-waiting, .lotsman-badge.is-failed, .lotsman-badge.is-stuck {
   min-width: 15px;
   min-height: 15px;
   margin: 0 -5px -5px 0;
   font-size: 11px;
   font-weight: 800;
 }
-.lotsman-badge.waiting { background-color: var(--accent-bg-color); color: var(--accent-fg-color); }
-.lotsman-badge.failed, .lotsman-badge.stuck {
+.lotsman-badge.is-waiting { background-color: var(--accent-bg-color); color: var(--accent-fg-color); }
+.lotsman-badge.is-failed, .lotsman-badge.is-stuck {
   background-color: var(--warning-bg-color);
   color: var(--warning-fg-color);
 }
 @keyframes lotsman-badge-in { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 /* The word for it, where a messenger writes "typing…". */
 .lotsman-activity { font-weight: 600; }
-.lotsman-activity.running { color: var(--success-color); }
-.lotsman-activity.waiting { color: var(--accent-color); }
-.lotsman-activity.failed, .lotsman-activity.stuck { color: var(--warning-color); }
-.lotsman-activity.background, .lotsman-activity.queued { opacity: var(--dim-opacity); }
+.lotsman-activity.is-running { color: var(--success-color); }
+.lotsman-activity.is-waiting { color: var(--accent-color); }
+.lotsman-activity.is-failed, .lotsman-activity.is-stuck { color: var(--warning-color); }
+.lotsman-activity.is-background, .lotsman-activity.is-queued { opacity: var(--dim-opacity); }
 /* A session title in the sidebar. Ellipsized, not wrapped: a title is an agent's own words and can
    be arbitrarily long, and a sidebar row that wraps makes the whole list unreadable at a glance. */
 .lotsman-session-title {

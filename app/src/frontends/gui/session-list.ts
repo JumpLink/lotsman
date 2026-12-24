@@ -1138,7 +1138,7 @@ function activityMark(): ActivityMark {
   const word = new Gtk.Label({
     visible: false,
     xalign: 0,
-    ellipsize: Pango.EllipsizeMode.END,
+    // Not ellipsized: in a narrow sidebar the folder gives way first, not this.
     cssClasses: ['caption', CSS.activity],
   });
   return { badge, word };
@@ -1150,12 +1150,10 @@ function showActivity({ badge, word }: ActivityMark, activity: RowActivity | nul
   word.visible = activity !== null && own;
   if (activity === null) return;
   badge.label = BADGE_SIGN[activity] ?? '';
-  badge.cssClasses = [CSS.badge, activity];
+  badge.cssClasses = [CSS.badge, `is-${activity}`];
   badge.tooltipText = activityLabel(activity);
   word.label = activityWord(activity);
-  // In a narrow sidebar the folder gives way first, not this.
-  word.widthChars = Math.min([...word.label].length, 13);
-  word.cssClasses = ['caption', CSS.activity, activity];
+  word.cssClasses = ['caption', CSS.activity, `is-${activity}`];
 }
 
 /**
