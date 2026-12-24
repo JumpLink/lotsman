@@ -20,6 +20,7 @@
  * that is not a preference but the only way to get what the window means by "open".
  */
 
+import { deviceIcon, namedDevice } from './device-icon.ts';
 import { avatarOfRow } from './session-avatar.ts';
 import { _, _n, fmt } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
@@ -757,7 +758,7 @@ export class SessionList {
       record.cwd,
       record.avatarIcon,
       isAgentChild(record),
-      origin && [origin.name, origin.online],
+      origin && [origin.name, origin.online, origin.look?.os, origin.look?.form],
       this.#resultNote(record.id),
       node.more === undefined && this.#actionsOf(record),
     ]);
@@ -1332,16 +1333,15 @@ const subagentOf = (parent: SessionRecord | null | undefined): string =>
   parent ? fmt(_('Subagent of {parent}.'), { parent: labelOf(parent) }) : _('Subagent');
 
 /** What a screen reader hears for a remote row's chip. */
-function deviceDesc(origin: RemoteOrigin): string {
-  return origin.online
-    ? fmt(_('On {device}'), { device: origin.name })
-    : fmt(_('On {device}, offline'), { device: origin.name });
+function deviceDesc(origin: Pick<RemoteOrigin, 'name' | 'online' | 'look'>): string {
+  const device = namedDevice(origin.name, origin.look);
+  return origin.online ? fmt(_('On {device}'), { device }) : fmt(_('On {device}, offline'), { device });
 }
 
-/** A small computer icon and the device's name. */
-export function deviceChip(origin: Pick<RemoteOrigin, 'name' | 'online'>): Gtk.Widget {
+/** The device's picture and name. */
+export function deviceChip(origin: Pick<RemoteOrigin, 'name' | 'online' | 'look'>): Gtk.Widget {
   const chip = new Gtk.Box({ spacing: 3, valign: Gtk.Align.CENTER, cssClasses: [CSS.deviceChip] });
-  chip.append(new Gtk.Image({ iconName: 'computer-symbolic', pixelSize: 12 }));
+  chip.append(deviceIcon(origin.look, 14));
   chip.append(
     new Gtk.Label({
       label: origin.online ? origin.name : fmt(_('{device} (offline)'), { device: origin.name }),
@@ -1350,7 +1350,7 @@ export function deviceChip(origin: Pick<RemoteOrigin, 'name' | 'online'>): Gtk.W
       cssClasses: ['caption'],
     }),
   );
-  chip.tooltipText = deviceDesc({ ...origin, device: '', sessionId: '' });
+  chip.tooltipText = deviceDesc(origin);
   return chip;
 }
 

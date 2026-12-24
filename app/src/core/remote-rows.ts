@@ -9,7 +9,7 @@
  * Pure, no `gi://`: the window hands in what `RemoteSessions` holds.
  */
 
-import { PARENT_ON_READER } from '@lotsman/core';
+import { PARENT_ON_READER, type DeviceLook } from '@lotsman/core';
 import { isMoved, newSession, type SessionRecord } from '@lotsman/session';
 
 /** One remote session as the list needs it (a `WireSession` with its device). */
@@ -40,6 +40,7 @@ export interface RemoteRowDevice {
   readonly id: string;
   readonly name: string;
   readonly online: boolean;
+  readonly look?: DeviceLook;
   readonly sessions: readonly RemoteRowSession[];
 }
 
@@ -48,6 +49,8 @@ export interface RemoteOrigin {
   readonly device: string;
   readonly name: string;
   readonly online: boolean;
+  /** What kind of machine it is, for its picture. */
+  readonly look?: DeviceLook;
   readonly sessionId: string;
   readonly activity?: 'running' | 'waiting';
   readonly mayRestart?: true;
@@ -121,6 +124,7 @@ export class RemoteRows {
           device: device.id,
           name: device.name,
           online: device.online,
+          ...(device.look ? { look: device.look } : {}),
           sessionId: session.id,
           ...(session.activity ? { activity: session.activity } : {}),
           ...(session.mayRestart ? { mayRestart: true as const } : {}),

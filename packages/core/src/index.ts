@@ -1390,6 +1390,14 @@ export {
   type Failure,
   type PairingOffer,
 } from './device-manager.ts';
+export {
+  DEVICE_FORMS,
+  deviceLookLabel,
+  isDeviceForm,
+  parseDeviceLook,
+  type DeviceForm,
+  type DeviceLook,
+} from './device-look.ts';
 export { encodeQr, qrPixels, type QrLevel, type QrMatrix } from './qr.ts';
 export { decodeQr, decodeQrMatrix, type QrImage } from './qr-decode.ts';
 export { classifyScannedCode, type ScannedCode } from './qr-scan.ts';

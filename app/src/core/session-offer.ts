@@ -12,6 +12,7 @@ import {
   offerTooOld,
   startRightProblem,
   type DeviceRight,
+  type DeviceLook,
   type HostInfo,
   type OfferAnswer,
   type SessionOffer,
@@ -35,6 +36,8 @@ export interface MovePeer {
 export interface MoveTarget {
   readonly id: string;
   readonly name: string;
+  /** What kind of machine it is; absent until it said so. */
+  readonly look?: DeviceLook;
   /** Why it cannot be chosen, and what to change; `null` when it can. */
   readonly problem: string | null;
 }
@@ -48,7 +51,12 @@ export function moveTargets(agent: string, peers: readonly MovePeer[]): MoveTarg
   return peers
     .filter((peer) => peer.online)
     .filter(({ info }) => info === null || info.agents.some((entry) => entry.id.split(':')[0] === agent))
-    .map((peer) => ({ id: peer.id, name: peer.name, problem: problemOf(peer) }));
+    .map((peer) => ({
+      id: peer.id,
+      name: peer.name,
+      ...(peer.info ? { look: peer.info } : {}),
+      problem: problemOf(peer),
+    }));
 }
 
 function problemOf({ name, rights, info }: MovePeer): string | null {

@@ -8,10 +8,11 @@
 import Adw from '@girs/adw-1';
 import Gtk from '@girs/gtk-4.0';
 
-import { mcpTitle } from '@lotsman/core';
+import { deviceLookLabel, mcpTitle } from '@lotsman/core';
 
 import type { MoveTarget } from '../../core/session-offer.ts';
 import { _, fmt } from '../../i18n.ts';
+import { deviceRowIcon } from './device-icon.ts';
 
 const ACCEPT = 'accept';
 const DECLINE = 'decline';
@@ -226,7 +227,8 @@ export async function askMoveTarget(
     // A device chose its own name: text, never markup. Set after `useMarkup`, which the constructor may
     // apply later than a title given beside it.
     row.title = target.name;
-    row.subtitle = target.problem ?? '';
+    row.subtitle = target.problem ?? (target.look ? deviceLookLabel(target.look) : '');
+    row.add_prefix(deviceRowIcon(target.look));
     row.add_prefix(check);
     devices.append(row);
   }

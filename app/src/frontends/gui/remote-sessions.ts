@@ -18,6 +18,7 @@
  * the sidebar say so in one line.
  */
 
+import type { DeviceLooks } from '../../core/device-looks.ts';
 import { _, fmt } from '../../i18n.ts';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
@@ -38,6 +39,7 @@ import {
   type AskAnswer,
   parseHostInfo,
   parseLiveEntries,
+  type DeviceLook,
   type HostInfo,
   transcriptEntryOf,
   type ChatBackendFactory,
@@ -85,8 +87,10 @@ export interface RemoteSessionsOptions {
   /** The window's chat, built like a local one on `backend`, not added to the window's own chats. */
   readonly chat: (backend: ChatBackendFactory) => LotsmanChat;
   readonly log?: (line: string) => void;
+  /** What each device last said it is, kept for when it is away. */
+  readonly looks?: Pick<DeviceLooks, 'get' | 'set'>;
   /** The devices and their sessions changed: the window puts them into its session list. */
-  readonly onDevices?: (devices: readonly RemoteDevice[]) => void;
+  readonly onDevices?: (devices: readonly (RemoteDevice & { readonly look?: DeviceLook })[]) => void;
   /** *This device* chosen on the form's *Device* row: the window opens its own new chat. */
   readonly onLocal?: (carry: NewSessionCarry) => void;
   /** The *Device* row's entries, *this device* first (`deviceChoices`). */
@@ -197,9 +201,12 @@ export class RemoteSessionsPane {
     this.page.append(head);
   }
 
-  /** The devices with their last lists, as the window shows them. */
-  devices(): readonly RemoteDevice[] {
-    return this.#sessions.devices();
+  /** The devices with their last lists and what they are, as the window shows them. */
+  devices(): readonly (RemoteDevice & { readonly look?: DeviceLook })[] {
+    return this.#sessions.devices().map((device) => {
+      const look = this.#options.looks?.get(device.id);
+      return look ? { ...device, look } : device;
+    });
   }
 
   /** A device's OS, arch and agents, once its host answered `info`. */
@@ -255,6 +262,7 @@ export class RemoteSessionsPane {
         .then((info) => {
           this.#infos.set(peer.id, info);
           if (!info) return;
+          this.#options.looks?.set(peer.id, info);
           this.#drawn = null;
           this.#drawSidebar();
         })
@@ -768,7 +776,7 @@ export class RemoteSessionsPane {
    * itself keeps only the line that says why nothing is shown when `listen` holds the node.
    */
   #drawSidebar(): void {
-    const devices = this.#sessions.devices();
+    const devices = this.devices();
     const held = devices.length === 0 && this.#options.host.listenHoldsNode?.() === true;
     // The rows offer a move only while there is a device, so they are drawn again when that changes.
     const now = { held, peers: this.hasPeers, changes: this.#sessions.changes };

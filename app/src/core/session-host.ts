@@ -13,6 +13,7 @@
  * No `gi://`.
  */
 
+import { deviceForm } from './device-form.ts';
 import { ownServersOf, resolveContext } from './agent-accounts.ts';
 import { accountMover, forgetSetAside, otherAccountsWith } from './account-state.ts';
 import { ownSessions } from './own-sessions.ts';
@@ -225,6 +226,7 @@ export function hostSessionOptions(
     info: () => ({
       os: process.platform,
       arch: process.arch,
+      form: deviceForm(),
       home: homedir(),
       agents: newChatAgents(context(), null).map((agent) => ({
         id: agentChoiceKey(agent),

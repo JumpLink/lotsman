@@ -20,6 +20,8 @@ app/src/core/control-inbox.ts
 app/src/core/desk-host.ts
 app/src/core/desktop-channel.ts
 app/src/core/device-choice.ts
+app/src/core/device-form.ts
+app/src/core/device-looks.ts
 app/src/core/devices-state.ts
 app/src/core/died-at-work.ts
 app/src/core/disk-notice.ts
@@ -47,6 +49,7 @@ app/src/core/migrate.ts
 app/src/core/network.ts
 app/src/core/notices.ts
 app/src/core/own-mcp.ts
+app/src/core/own-sessions.ts
 app/src/core/paths.ts
 app/src/core/power.ts
 app/src/core/private-file.ts
@@ -54,10 +57,12 @@ app/src/core/question-actions.ts
 app/src/core/question-state.ts
 app/src/core/quota-probe.ts
 app/src/core/quota.ts
+app/src/core/remote-pace.ts
 app/src/core/remote-peers.ts
 app/src/core/remote-rows.ts
 app/src/core/remote-source.ts
 app/src/core/restart-agent.ts
+app/src/core/rest-unwatched.ts
 app/src/core/run-inbox.ts
 app/src/core/run-state.ts
 app/src/core/self-control.ts
@@ -120,6 +125,7 @@ app/src/frontends/gui/constants.ts
 app/src/frontends/gui/continue-strip.ts
 app/src/frontends/gui/css.ts
 app/src/frontends/gui/delete-dialog.ts
+app/src/frontends/gui/device-icon.ts
 app/src/frontends/gui/devices-page.ts
 app/src/frontends/gui/dictation-engine.ts
 app/src/frontends/gui/dictation-hook.ts

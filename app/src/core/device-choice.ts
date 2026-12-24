@@ -7,6 +7,8 @@
  * Pure, no `gi://`: the window hands in what the remote pane knows.
  */
 
+import { deviceLookLabel, type DeviceForm } from '@lotsman/core';
+
 import { _, fmt } from '../i18n.ts';
 
 export interface DeviceChoiceInput {
@@ -15,10 +17,10 @@ export interface DeviceChoiceInput {
   readonly online: boolean;
 }
 
-/** What a device's host said about itself: `HostInfo` without the home. */
+/** What a device's host said about itself: the part of `HostInfo` the row shows. */
 export interface DeviceInfoLine {
   readonly os: string;
-  readonly arch: string;
+  readonly form?: DeviceForm;
   readonly agents: readonly { readonly label: string }[];
 }
 
@@ -46,7 +48,8 @@ export function deviceChoices(
 
 function detailOf(info: DeviceInfoLine): string {
   const agents = info.agents.map((agent) => agent.label).join(', ');
+  const machine = deviceLookLabel(info);
   return agents === ''
-    ? fmt(_('{os} {arch} · no agent'), { os: info.os, arch: info.arch })
-    : fmt(_('{os} {arch} · {agents}'), { os: info.os, arch: info.arch, agents });
+    ? fmt(_('{machine} · no agent'), { machine })
+    : fmt(_('{machine} · {agents}'), { machine, agents });
 }

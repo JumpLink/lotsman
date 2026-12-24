@@ -115,6 +115,7 @@ import shelfActions from './unit/core/shelf-actions.test.ts';
 import transcriptSearch from './unit/core/transcript-search.test.ts';
 import restartAgent from './unit/core/restart-agent.test.ts';
 import deviceChoice from './unit/core/device-choice.test.ts';
+import deviceLook from './unit/core/device-look.test.ts';
 import transcriptItems from './unit/core/transcript-items.test.ts';
 import transcriptProjection from './unit/core/transcript-projection.test.ts';
 import turn from './unit/core/turn.test.ts';
@@ -352,6 +353,7 @@ run({
   transcriptSearch,
   restartAgent,
   deviceChoice,
+  deviceLook,
   transcriptItems,
   transcriptProjection,
   turn,

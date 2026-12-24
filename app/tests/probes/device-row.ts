@@ -58,7 +58,7 @@ let devices = deviceChoices(
   ],
   (id) =>
     id === 'dev_laptop'
-      ? { os: 'linux', arch: 'arm64', agents: [{ label: 'opencode' }, { label: 'pi' }] }
+      ? { os: 'linux', form: 'laptop' as const, agents: [{ label: 'opencode' }, { label: 'pi' }] }
       : null,
 );
 const picked: number[] = [];
