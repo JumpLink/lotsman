@@ -37,6 +37,7 @@ import agentStateFiles from './unit/core/agent-state-files.test.ts';
 import agentState from './unit/core/agent-state.test.ts';
 import takeOverFlow from './unit/core/take-over.test.ts';
 import turnSilence from './unit/core/turn-silence.test.ts';
+import remotePace from './unit/core/remote-pace.test.ts';
 import remoteSourceTests from './unit/core/remote-source.test.ts';
 import config from './unit/core/config.test.ts';
 import composerMenu from './unit/core/composer-menu.test.ts';
@@ -244,6 +245,7 @@ run({
   sessionNaming,
   takeOverFlow,
   turnSilence,
+  remotePace,
   remoteSourceTests,
   agentState,
   accountEdit,

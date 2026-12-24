@@ -70,6 +70,7 @@
  */
 
 import { refreshedList, type OwnSessions } from '../../core/own-sessions.ts';
+import { REMOTE_SEEN_MS, remoteDue, type RemoteView } from '../../core/remote-pace.ts';
 import { keepListedRecord, nestTree } from '../../core/session-groups.ts';
 import { rowMatches, searchWords, untouchedSince } from '../../core/session-archive.ts';
 import { ShelfActions } from '../../core/shelf-actions.ts';
@@ -1082,14 +1083,22 @@ export class MainWindow extends Adw.ApplicationWindow {
       });
       this.#remoteSessions = pane;
       this.#stack.add_named(pane.page, 'remote');
-      const tick = (): void =>
+      let asked = -Infinity;
+      const tick = (): void => {
+        if (!remoteDue(Date.now() - asked, this.#remoteView())) return;
+        asked = Date.now();
         void pane.tick().catch((error: unknown) => console.log(`lotsman: ${String(error)}`));
+      };
       tick();
-      this.#remoteTimer = GLib.timeout_add_seconds(
+      this.#remoteTimer = GLib.timeout_add(
         GLib.PRIORITY_DEFAULT,
-        2,
+        REMOTE_SEEN_MS,
         () => (tick(), GLib.SOURCE_CONTINUE),
       );
+      // Back in sight: asked at once, not when the timer comes round.
+      for (const change of ['map', 'notify::suspended'] as const) this.connect(change, tick);
+      for (const change of ['notify::show-content', 'notify::collapsed'] as const)
+        this._split.connect(change, tick);
     }
     if (options.hostLive) this.#watchHost(options.hostLive, options.memoryState);
     {
@@ -1526,6 +1535,15 @@ export class MainWindow extends Adw.ApplicationWindow {
    * it. The route is decided in core (`routeTarget`); a target with nowhere to go leaves the window as is.
    */
   #jumpToQuestion(target: QuestionTarget): void {
+    const { device, sessionId } = target;
+    const remote = this.#remoteSessions;
+    // Its session may be younger than the list, which is asked for rarely while nobody looks.
+    if (device !== null && remote && !remote.has(device, sessionId))
+      void remote.refresh([device]).then(() => this.#goToQuestion(target));
+    else this.#goToQuestion(target);
+  }
+
+  #goToQuestion(target: QuestionTarget): void {
     const remote = this.#remoteSessions;
     const route = routeTarget(target, {
       hasLocal: (id) => this.#pool.find(id) !== undefined || this.#records.some((record) => record.id === id),
@@ -1658,6 +1676,15 @@ export class MainWindow extends Adw.ApplicationWindow {
       2,
       () => (tick(), GLib.SOURCE_CONTINUE),
     );
+  }
+
+  /** What of other devices' sessions can be seen now. */
+  #remoteView(): RemoteView {
+    return {
+      window: this.get_mapped() && !this.suspended,
+      list: !this._split.collapsed || !this._split.showContent,
+      page: this.#stack.visibleChildName === 'remote',
+    };
   }
 
   /** Whether a question's card is in front of the person now: its strip row is then not repeated. */

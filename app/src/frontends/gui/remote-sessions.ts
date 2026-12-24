@@ -647,7 +647,7 @@ export class RemoteSessionsPane {
     this.#close();
   }
 
-  /** Every few seconds: lists of every peer, and the open transcript. Never two at once. */
+  /** As often as `remotePaceMs` says: lists of every connected peer, and the open transcript. Never two at once. */
   async tick(): Promise<void> {
     if (this.#busy) return;
     this.#busy = true;
@@ -716,15 +716,17 @@ export class RemoteSessionsPane {
     const open = this.#open;
     // A session started here has no id in the device's list yet: the chat hears it live.
     if (!open || open.sessionId === '') return;
+    // Live, the chat hears the origin's own events; the poll only fills it once. Not live, every poll
+    // that brought lines redraws the stored transcript.
+    const filled = (): boolean => open.live && open.shown >= 0;
+    const offline = this.#sessions.devices().some(({ id, online }) => id === open.device && !online);
+    if (filled() || offline) return;
     try {
       await this.#sessions.follow(open.device, open.sessionId);
     } catch (error) {
       this.#options.log?.(`remote session: ${error instanceof Error ? error.message : String(error)}`);
     }
-    if (this.#open !== open) return;
-    // Live, the chat hears the origin's own events; the poll only fills it once. Not live, every poll
-    // that brought lines redraws the stored transcript.
-    if (open.live && open.shown >= 0) return;
+    if (this.#open !== open || filled()) return;
     const entries = this.#sessions.transcript(open.device, open.sessionId);
     const session = this.#sessions.session(open.device, open.sessionId);
     if (!session || entries.length === open.shown) return;
