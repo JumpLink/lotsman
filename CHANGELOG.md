@@ -35,6 +35,10 @@ and also records changes that are not a release of their own.
 - **A chat keeps lines that could not be saved at once.** They were dropped when a write failed; now they are
   tried again for about half a minute, and one broken chat no longer costs the others their lines.
 
+- **Lists of sessions no longer read the conversations.** With a paired device connected, every request for the
+  list read the whole store, every few seconds, and stopped every chat for as long; the same for each session
+  tool an agent called. Devices are also asked less often while nobody looks at the list.
+
 - **The debug log of the agents' traffic (`LOTSMAN_ACP_TRACE=1`) has a limit**: two files of 64 MB. It grew without
   end, and a file from before, larger than that, is deleted with the next line written.
 

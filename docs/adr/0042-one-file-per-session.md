@@ -51,10 +51,32 @@ The store keeps its interface (`SessionStore`) and the path it is given. What is
 
 - An append costs the new lines plus a small record file. That cost does not depend on the size of the
   session or of the store.
-- `all()` still reads every transcript, as before. A list without turns for the sidebar is the next step,
-  in its own change.
+- `all()` reads every transcript. It is for what runs once: the window's start, `lotsman sessions`. What is
+  asked again and again reads `heads()`, `head(id)` or `tail(id)` (amendment below).
 - A downgrade means restoring `sessions.v1-backup.json` by hand. Lines written after the move are not in
   it; the next upgrade keeps them aside in `sessions.d.before-<time>/`.
 - The 6T and the desktop each make the move on their first start with the new code.
 - All processes on one data directory have to be restarted together after the update: the window,
   `lotsman listen` and every `lotsman mcp`. Until then, the old ones fail when they write.
+
+## Amendment: lists and polls read no transcript (2026-12-24)
+
+Paired devices ask for the session list and for the open transcript every few seconds, and an agent's
+session tools read the list on every call. Each of these read the whole store: with 200 sessions and 90 MB,
+about 330 ms on the main loop per request, for ever.
+
+- **`heads()`** returns every record without its turns, with its label, newest first. The type has no
+  `turns`, so a port that hands out heads cannot be used to read a conversation. A session without a title
+  takes its label from its first answer, so for such a record the start of the transcript is read, once, until
+  the label is settled.
+- **What is kept is trusted by the directory's time.** Every write of a record is a `rename` into
+  `sessions.d/`, so an unchanged directory (inode and time) means unchanged records, whichever process
+  writes. A directory changed less than 2 s before the look is not trusted, because file systems count time
+  in steps. When it changed, the record files are read again and only those with another text are parsed.
+  Not one `stat` per file: on GJS that costs more than reading the file
+  ([toolchain traps](../toolchain-traps.md#statsync-reads-the-file-on-gjs)). A record edited in place by hand
+  shows within 10 s.
+- **`tail(id, window)`** returns the newest entries, or those after a position. It keeps the line positions of
+  at most 16 transcripts, never their text. An unchanged file is not read again except for the lines asked
+  for, and of a grown one only the new bytes are. Another inode, another `revision` or other bytes before
+  the known end mean a new count. The rule for an open last line holds: it is judged under the lock.
