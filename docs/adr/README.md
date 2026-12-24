@@ -67,3 +67,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0056](0056-several-accounts-for-one-agent.md) | Several accounts for one agent | Accepted (slice 1) |
 | [0057](0057-disk-space-and-what-agents-leave.md) | Disk space, and what agents leave behind | Accepted (part 1) |
 | [0058](0058-interrupted-turns-on-a-server.md) | Interrupted turns on a server ask the person's devices | Accepted |
+| [0059](0059-devices-over-the-internet.md) | Devices over the internet go through the person's own relay | Proposed |
