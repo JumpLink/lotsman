@@ -230,7 +230,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     // Started by systemd, `listen` has the user manager's PATH, not the one the agents were installed into.
     adoptShellPath();
 
-    const loaded = readConfig(listen);
+    const loaded = readConfig(listen, { withoutTasks: true });
     if (!loaded) return;
     for (const note of freeModelNotes(loaded.profiles)) err(fmt(_('  {note}'), { note }));
     let ready: RunDeps | null = null;

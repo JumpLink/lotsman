@@ -48,7 +48,7 @@ async function answerWith(
   paths: LotsmanPaths,
   listen: ListenPaths,
 ): Promise<void> {
-  const loaded = readConfig(listen);
+  const loaded = readConfig(listen, { withoutTasks: true });
   if (!loaded) return;
   const agents = trackedAgents();
   // The agent's reply is printed here; a question it asks back reaches the person through `listen`'s
