@@ -69,6 +69,9 @@ packages/core/src/devices.ts
 packages/core/src/devtools-deny.ts
 packages/core/src/dictation-context.ts
 packages/core/src/dictation-view.ts
+packages/core/src/disk/space.ts
+packages/core/src/disk/words.ts
+packages/core/src/disk/worktrees.ts
 packages/core/src/echo-net.ts
 packages/core/src/empty-state.ts
 packages/core/src/env.ts
@@ -255,6 +258,7 @@ packages/widget/src/session-info-view.ts
 packages/widget/src/sign-in-dialog.ts
 packages/widget/src/task-strip.ts
 packages/widget/src/tool-line.ts
+packages/widget/src/touch-bubble.ts
 packages/widget/src/transcript-view.ts
 packages/widget/src/types/blp.d.ts
 packages/widget/src/types/priel-optional.d.ts

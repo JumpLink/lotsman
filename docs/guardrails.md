@@ -42,6 +42,10 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   window and provider names, and the id the person gave a further account (`claude@work`), never a session,
   whose account it is or an amount of money ([ADR 0046](adr/0046-asking-for-the-allowance.md)). Lotsman asks the agent, never the provider, and
   never reads the agent's credential for it. Backup tier: `derived`.
+- **A git worktree is removed only by a person's yes** in a dialog that names it
+  ([ADR 0057](adr/0057-disk-space-and-what-agents-leave.md)), after everything that could keep it was looked at again,
+  and never with `--force`. No tool lets an agent do it. What cannot be told keeps it. `<state dir>/disk-told.json`
+  (`0600`) holds mount points and stages, no path of a project. Backup tier: `derived`.
 - **`LOTSMAN_ACP_TRACE=1`** writes the ACP wire of every agent this process starts (each line out, each
   line in, the close) to `<state dir>/acp-trace.jsonl`, `0600` in a `0700` directory. At 64 MB the file
   becomes `acp-trace.1.jsonl` and replaces the one before, so 128 MB is the most there is; the handshake

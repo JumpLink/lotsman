@@ -372,6 +372,12 @@ menu primary_menu {
       action: "win.memory";
     }
 
+    // `win.disk` (ADR 0057): the free disk space, and the worktrees agents left.
+    item {
+      label: _("Disk Use");
+      action: "win.disk";
+    }
+
     // `win.only-this-device` (ADR 0034 amendment §8): hide the rows of other devices.
     item {
       label: _("Only this device");

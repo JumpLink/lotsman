@@ -15,6 +15,12 @@ and also records changes that are not a release of their own.
   everywhere Lotsman keeps it, and at the agent where the agent can. Paired devices see the same and may do the same
   with the right to start sessions. `lotsman sessions --archived` lists them.
 
+- **Lotsman watches the disk space and helps to tidy up** ([ADR 0057](docs/adr/0057-disk-space-and-what-agents-leave.md)).
+  One quiet line when the space for your files, the system or temporary files runs out. *Disk Use* in the main menu lists
+  the git worktrees agents left, with size and state. Those that are merged, hold nothing else and are used by nobody
+  can be removed after a question that names each; the branches stay. The others say why they are kept. Agents ask with
+  `lotsman_disk` before a large build.
+
 - **Search sessions** (Ctrl+F): titles, folders, and what was written in this device's sessions, archived ones too.
 
 ### Removed
