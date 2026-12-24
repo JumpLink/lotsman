@@ -8,6 +8,7 @@ import { describe, expect, it } from '@gjsify/unit';
 import {
   localAnswer,
   remoteChoice,
+  targetOf,
   WindowQuestions,
   windowQuestionText,
   type PermissionView,
@@ -58,6 +59,20 @@ export default async () => {
       published.settle('yes');
       expect(questions.read()[0]!.status).toBe('answered');
       expect(questions.read()[0]!.answer).toBe('yes');
+    });
+
+    await it('a yes or no that belongs to no session has no card to go to', async () => {
+      const questions = store();
+      const action = { tool: 'continue', kind: null, digest: 'd' };
+      const asked = new WindowQuestions({ questions }).publishPlain('Go on?', action);
+      const question = questions.read()[0]!;
+      expect(question.id).toBe(asked!.id);
+      expect(question.kind).toBe('permission');
+      expect(question.sessionId).toBe('');
+      expect(question.card).toBe(undefined);
+      expect(targetOf(question)).toBe(null);
+      asked!.settle('cancelled');
+      expect(questions.read()[0]!.status).toBe('cancelled');
     });
 
     await it('first answer wins: a window answer after a remote one changes nothing', async () => {

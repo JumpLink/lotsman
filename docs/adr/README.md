@@ -66,4 +66,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0055](0055-archiving-and-deleting-sessions.md) | Archiving and deleting sessions | Accepted |
 | [0056](0056-several-accounts-for-one-agent.md) | Several accounts for one agent | Accepted (slice 1) |
 | [0057](0057-disk-space-and-what-agents-leave.md) | Disk space, and what agents leave behind | Accepted (part 1) |
-| [0058](0058-interrupted-turns-on-a-server.md) | Interrupted turns on a server ask the person's devices | Proposed |
+| [0058](0058-interrupted-turns-on-a-server.md) | Interrupted turns on a server ask the person's devices | Accepted |

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-24 13:50+0100\n"
+"POT-Creation-Date: 2026-12-24 14:51+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -48,7 +48,7 @@ msgstr ""
 "In diesem Ordner liegen andere Dateien. Wähle einen leeren oder einen, den "
 "Claude Code schon benutzt."
 
-#: app/src/core/account-state.ts:210
+#: app/src/core/account-state.ts:210 app/src/core/left-turns-question.ts:44
 msgid "{n} more"
 msgid_plural "{n} more"
 msgstr[0] "{n} weiterer"
@@ -331,6 +331,48 @@ msgstr ""
 #: app/src/core/end-agent.ts:40
 msgid "End Agent"
 msgstr "Agent beenden"
+
+#: app/src/core/left-turns-question.ts:26
+msgid ""
+"{count} session on {device} was cut off by a restart. Go on with it, in "
+"Manual?"
+msgid_plural ""
+"{count} sessions on {device} were cut off by a restart. Go on with them, in "
+"Manual?"
+msgstr[0] ""
+"{count} Sitzung auf {device} wurde durch einen Neustart unterbrochen. Soll "
+"sie weitermachen, in Manuell?"
+msgstr[1] ""
+"{count} Sitzungen auf {device} wurden durch einen Neustart unterbrochen. "
+"Sollen sie weitermachen, in Manuell?"
+
+#: app/src/core/left-turns-question.ts:32
+msgid ""
+"{count} session on {device} was cut off by a restart. Go on with it, in Auto "
+"as before?"
+msgid_plural ""
+"{count} sessions on {device} were cut off by a restart. Go on with them, in "
+"Auto as before?"
+msgstr[0] ""
+"{count} Sitzung auf {device} wurde durch einen Neustart unterbrochen. Soll "
+"sie weitermachen, in Auto wie vorher?"
+msgstr[1] ""
+"{count} Sitzungen auf {device} wurden durch einen Neustart unterbrochen. "
+"Sollen sie weitermachen, in Auto wie vorher?"
+
+#: app/src/core/left-turns-question.ts:37
+msgid ""
+"{count} session on {device} was cut off by a restart. Go on with it, {auto} "
+"in Auto as before?"
+msgid_plural ""
+"{count} sessions on {device} were cut off by a restart. Go on with them, "
+"{auto} in Auto as before?"
+msgstr[0] ""
+"{count} Sitzung auf {device} wurde durch einen Neustart unterbrochen. Soll "
+"sie weitermachen, {auto} in Auto wie vorher?"
+msgstr[1] ""
+"{count} Sitzungen auf {device} wurden durch einen Neustart unterbrochen. "
+"Sollen sie weitermachen, {auto} davon in Auto wie vorher?"
 
 #: app/src/core/mcp-reach.ts:67
 msgid "This session asks for the MCP server “{name}”."
@@ -1249,13 +1291,13 @@ msgid "--account goes with --agent: name the agent it belongs to"
 msgstr "--account gehört zu --agent: nenne den Agent, zu dem es gehört"
 
 #: app/src/frontends/cli/choose.ts:60 app/src/frontends/cli/listen-deps.ts:148
-#: app/src/frontends/cli/listen.ts:156 app/src/frontends/cli/listen.ts:283
+#: app/src/frontends/cli/listen.ts:159 app/src/frontends/cli/listen.ts:286
 #: app/src/frontends/cli/questions.ts:33
 msgid "  {problem}"
 msgstr "  {problem}"
 
-#: app/src/frontends/cli/choose.ts:65 app/src/frontends/cli/listen.ts:189
-#: app/src/frontends/cli/listen.ts:235 app/src/frontends/cli/provider.ts:210
+#: app/src/frontends/cli/choose.ts:65 app/src/frontends/cli/listen.ts:192
+#: app/src/frontends/cli/listen.ts:238 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr "  {note}"
 
@@ -1300,7 +1342,9 @@ msgstr ""
 #: app/src/frontends/cli/devices.ts:127
 msgid ""
 "a name or address this device is also reached at, for one on another network"
-msgstr "ein Name oder eine Adresse, unter der dieses Gerät auch erreichbar ist, für eines in einem anderen Netz"
+msgstr ""
+"ein Name oder eine Adresse, unter der dieses Gerät auch erreichbar ist, für "
+"eines in einem anderen Netz"
 
 #: app/src/frontends/cli/devices.ts:143
 msgid "list the paired devices and their rights"
@@ -1338,11 +1382,14 @@ msgstr "{id} heißt jetzt {name}"
 
 #: app/src/frontends/cli/devices.ts:179
 msgid "say where a device on another network is reached (host:port)"
-msgstr "angeben, wo ein Gerät in einem anderen Netz erreichbar ist (Rechner:Port)"
+msgstr ""
+"angeben, wo ein Gerät in einem anderen Netz erreichbar ist (Rechner:Port)"
 
 #: app/src/frontends/cli/devices.ts:185
 msgid "its name or address, and the port its `lotsman listen` was given"
-msgstr "sein Name oder seine Adresse und der Port, den sein `lotsman listen` bekommen hat"
+msgstr ""
+"sein Name oder seine Adresse und der Port, den sein `lotsman listen` "
+"bekommen hat"
 
 #: app/src/frontends/cli/devices.ts:191
 msgid "{name} is looked for at {address} too"
@@ -1384,59 +1431,59 @@ msgstr ""
 msgid "  {warning}"
 msgstr "  {warning}"
 
-#: app/src/frontends/cli/listen.ts:109
+#: app/src/frontends/cli/listen.ts:112
 msgid "  #{questionId}: {message}"
 msgstr "  #{questionId}: {message}"
 
-#: app/src/frontends/cli/listen.ts:139
+#: app/src/frontends/cli/listen.ts:142
 msgid "  #{questionId}: {reason}"
 msgstr "  #{questionId}: {reason}"
 
-#: app/src/frontends/cli/listen.ts:193 app/src/frontends/cli/listen.ts:302
+#: app/src/frontends/cli/listen.ts:196 app/src/frontends/cli/listen.ts:305
 msgid "  {name}: {message}"
 msgstr "  {name}: {message}"
 
-#: app/src/frontends/cli/listen.ts:217
+#: app/src/frontends/cli/listen.ts:220
 msgid "ask the person when an agent has a question and carry the answer back"
 msgstr ""
 "die Person fragen, wenn ein Agent eine Frage hat, und die Antwort weitergeben"
 
-#: app/src/frontends/cli/listen.ts:220
+#: app/src/frontends/cli/listen.ts:223
 msgid "do not echo the agents' log lines"
 msgstr "die Logzeilen der Agenten nicht ausgeben"
 
-#: app/src/frontends/cli/listen.ts:223
+#: app/src/frontends/cli/listen.ts:226
 msgid ""
 "port for other paired devices to reach this one (default: any free port)"
 msgstr ""
 "Port, über den andere gekoppelte Geräte dieses erreichen (Standard: ein "
 "freier Port)"
 
-#: app/src/frontends/cli/listen.ts:280 app/src/frontends/cli/listen.ts:349
+#: app/src/frontends/cli/listen.ts:283 app/src/frontends/cli/listen.ts:352
 msgid "listen is still starting"
 msgstr "listen startet noch"
 
-#: app/src/frontends/cli/listen.ts:284
+#: app/src/frontends/cli/listen.ts:287
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:296 app/src/frontends/gui/main.ts:560
+#: app/src/frontends/cli/listen.ts:299 app/src/frontends/gui/main.ts:560
 msgid "This device is still starting. Try again in a moment."
 msgstr "Dieses Gerät startet noch. Versuche es gleich noch einmal."
 
-#: app/src/frontends/cli/listen.ts:323
+#: app/src/frontends/cli/listen.ts:326
 msgid "  {dropped} permission question(s) from an earlier listen cancelled"
 msgstr ""
 "  {dropped} Berechtigungsfrage(n) aus einem früheren listen abgebrochen"
 
-#: app/src/frontends/cli/listen.ts:325
+#: app/src/frontends/cli/listen.ts:328
 msgid ""
 "lotsman listen — listening for answers, questions via {channel}, state in "
 "{dir}"
 msgstr ""
 "lotsman listen — hört auf Antworten, Fragen über {channel}, Zustand in {dir}"
 
-#: app/src/frontends/cli/listen.ts:362
+#: app/src/frontends/cli/listen.ts:365
 msgid ""
 "  devices: {kind} (pid {pid}) already runs the device node of this profile; "
 "not starting a second"
@@ -1444,34 +1491,34 @@ msgstr ""
 "  Geräte: {kind} (pid {pid}) betreibt bereits den Geräteknoten dieses "
 "Profils; ein zweiter wird nicht gestartet"
 
-#: app/src/frontends/cli/listen.ts:372
+#: app/src/frontends/cli/listen.ts:375
 msgid "  devices: listening on port {port} for paired devices"
 msgstr "  Geräte: lauscht auf Port {port} für gekoppelte Geräte"
 
-#: app/src/frontends/cli/listen.ts:381
+#: app/src/frontends/cli/listen.ts:384
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr "  Geräte: nicht gestartet ({reason}); Fragen bleiben auf diesem Gerät"
 
-#: app/src/frontends/cli/listen.ts:392 app/src/frontends/cli/listen.ts:401
-#: app/src/frontends/cli/listen.ts:403
+#: app/src/frontends/cli/listen.ts:395 app/src/frontends/cli/listen.ts:404
+#: app/src/frontends/cli/listen.ts:406
 msgid "  memory: {line}"
 msgstr "  Arbeitsspeicher: {line}"
 
-#: app/src/frontends/cli/listen.ts:400
+#: app/src/frontends/cli/listen.ts:403
 msgid "Memory is fine again."
 msgstr "Es ist wieder genug Arbeitsspeicher frei."
 
-#: app/src/frontends/cli/listen.ts:441 app/src/frontends/cli/listen.ts:472
-#: app/src/frontends/cli/listen.ts:496 app/src/frontends/cli/listen.ts:504
-#: app/src/frontends/cli/listen.ts:550
+#: app/src/frontends/cli/listen.ts:468 app/src/frontends/cli/listen.ts:501
+#: app/src/frontends/cli/listen.ts:522 app/src/frontends/cli/listen.ts:530
+#: app/src/frontends/cli/listen.ts:577
 msgid "  sessions: {line}"
 msgstr "  Sitzungen: {line}"
 
-#: app/src/frontends/cli/listen.ts:498
+#: app/src/frontends/cli/listen.ts:524
 msgid "  sessions: a window opened now runs its chats here"
 msgstr "  Sitzungen: ein jetzt geöffnetes Fenster führt seine Chats hier aus"
 
-#: app/src/frontends/cli/listen.ts:512
+#: app/src/frontends/cli/listen.ts:538
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
@@ -1479,27 +1526,27 @@ msgstr ""
 "  Sitzungen: {kind} (PID {pid}) führt die Sitzungen dieses Profils aus; hier "
 "nicht"
 
-#: app/src/frontends/cli/listen.ts:519
+#: app/src/frontends/cli/listen.ts:545
 msgid "  sessions: not hosted ({reason})"
 msgstr "  Sitzungen: nicht hier ausgeführt ({reason})"
 
-#: app/src/frontends/cli/listen.ts:539
+#: app/src/frontends/cli/listen.ts:565
 msgid "Agent update"
 msgstr "Agent-Aktualisierung"
 
-#: app/src/frontends/cli/listen.ts:542
+#: app/src/frontends/cli/listen.ts:568
 msgid "  agent updates: {line}"
 msgstr "  Agent-Aktualisierung: {line}"
 
-#: app/src/frontends/cli/listen.ts:562
+#: app/src/frontends/cli/listen.ts:589
 msgid "  stopping: {why}"
 msgstr "  wird beendet: {why}"
 
-#: app/src/frontends/cli/listen.ts:571
+#: app/src/frontends/cli/listen.ts:598
 msgid "  window answer: {message}"
 msgstr "  Antwort aus dem Fenster: {message}"
 
-#: app/src/frontends/cli/listen.ts:574
+#: app/src/frontends/cli/listen.ts:601
 msgid "  window answer: {reason}"
 msgstr "  Antwort aus dem Fenster: {reason}"
 
@@ -3957,7 +4004,7 @@ msgid "Try other words."
 msgstr "Versuche es mit anderen Wörtern."
 
 #: app/src/frontends/gui/session-list.ts:918
-#: app/src/frontends/gui/session-list.ts:1232
+#: app/src/frontends/gui/session-list.ts:1230
 #: app/src/frontends/gui/tidy-dialog.ts:74
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
@@ -3973,8 +4020,8 @@ msgid "Show sub-sessions"
 msgstr "Untersitzungen einblenden"
 
 #: app/src/frontends/gui/session-list.ts:949
-#: app/src/frontends/gui/session-list.ts:1350
-#: app/src/frontends/gui/session-list.ts:1359
+#: app/src/frontends/gui/session-list.ts:1348
+#: app/src/frontends/gui/session-list.ts:1357
 #: app/src/frontends/gui/window.blp:116
 msgid "Archived"
 msgstr "Archiviert"
@@ -4005,46 +4052,46 @@ msgstr "Geht gleich weiter"
 msgid "Interrupted"
 msgstr "Unterbrochen"
 
-#: app/src/frontends/gui/session-list.ts:1226
-#: app/src/frontends/gui/session-list.ts:1364
+#: app/src/frontends/gui/session-list.ts:1224
+#: app/src/frontends/gui/session-list.ts:1362
 msgid "Subagent"
 msgstr "Subagent"
 
-#: app/src/frontends/gui/session-list.ts:1230
+#: app/src/frontends/gui/session-list.ts:1228
 msgid "{count} sub-session running"
 msgid_plural "{count} sub-sessions running"
 msgstr[0] "{count} Untersitzung läuft"
 msgstr[1] "{count} Untersitzungen laufen"
 
-#: app/src/frontends/gui/session-list.ts:1309
+#: app/src/frontends/gui/session-list.ts:1307
 msgid "Sub-session of {parent}"
 msgstr "Untersitzung von {parent}"
 
-#: app/src/frontends/gui/session-list.ts:1326
+#: app/src/frontends/gui/session-list.ts:1324
 msgid "Show {count} older subagent"
 msgid_plural "Show {count} older subagents"
 msgstr[0] "{count} älteren Subagenten anzeigen"
 msgstr[1] "{count} ältere Subagenten anzeigen"
 
-#: app/src/frontends/gui/session-list.ts:1327
+#: app/src/frontends/gui/session-list.ts:1325
 msgid "Show more ({count} left)"
 msgid_plural "Show more ({count} left)"
 msgstr[0] "Mehr anzeigen (noch {count})"
 msgstr[1] "Mehr anzeigen (noch {count})"
 
-#: app/src/frontends/gui/session-list.ts:1364
+#: app/src/frontends/gui/session-list.ts:1362
 msgid "Subagent of {parent}."
 msgstr "Subagent von {parent}."
 
-#: app/src/frontends/gui/session-list.ts:1369
+#: app/src/frontends/gui/session-list.ts:1367
 msgid "On {device}"
 msgstr "Auf {device}"
 
-#: app/src/frontends/gui/session-list.ts:1369
+#: app/src/frontends/gui/session-list.ts:1367
 msgid "On {device}, offline"
 msgstr "Auf {device}, offline"
 
-#: app/src/frontends/gui/session-list.ts:1378
+#: app/src/frontends/gui/session-list.ts:1376
 msgid "{device} (offline)"
 msgstr "{device} (offline)"
 

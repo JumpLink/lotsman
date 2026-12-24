@@ -18,6 +18,7 @@ import {
   type BoundSession,
   type HostSessionSpec,
   type LeftTurn,
+  type PublishedQuestion,
   type SessionService,
   type TurnOffer,
 } from '@lotsman/core';
@@ -55,6 +56,8 @@ export class TurnJournal {
   readonly #goneAt = new Map<string, number>();
   /** Turns an earlier host left that still wait for their place: kept until they are continued or given up. */
   readonly #waiting = new Set<string>();
+  /** Of those, the ones somebody else went on with meanwhile. */
+  readonly #overtaken = new Set<string>();
   /** Taken over by a window: their next turn is a continuation. */
   readonly #handedOver = new Set<string>();
   #written = '';
@@ -93,7 +96,9 @@ export class TurnJournal {
     }
     for (const [id, { auto, asked, tasksOnly }] of running) {
       // Someone was faster than the line: that is a turn like any other.
-      const before = this.#waiting.delete(id) ? undefined : this.#entries.get(id);
+      const overtaken = this.#waiting.delete(id);
+      if (overtaken) this.#overtaken.add(id);
+      const before = overtaken ? undefined : this.#entries.get(id);
       this.#entries.set(id, {
         at: before?.at ?? now,
         ...(before?.continued || this.#handedOver.delete(id) ? { continued: true as const } : {}),
@@ -112,6 +117,11 @@ export class TurnJournal {
       this.#entries.set(id, entry);
     }
     this.#write();
+  }
+
+  /** Whether `id` waited here and has worked since, for a message of the person: nothing is left to go on with. */
+  overtaken(id: string): boolean {
+    return this.#overtaken.has(id);
   }
 
   /** A window goes on with `id`, and has it on its own record by now. */
@@ -184,6 +194,11 @@ export interface ContinuePorts {
   readonly room: () => boolean;
   /** Whether `listen` may go on with them when no window comes. */
   readonly alone: boolean;
+  /**
+   * Not alone: ask the person's devices about these once no window came (ADR 0058). `null` while there is
+   * nobody to ask; it is tried again. The question names exactly these.
+   */
+  readonly ask?: (turns: readonly LeftTurn[]) => PublishedQuestion | null;
   /** The person's choice that what ran in Auto goes on in it. Absent: everything goes on in Manual. */
   readonly autoAfterRestart?: () => boolean;
 }
@@ -203,7 +218,10 @@ export const WINDOW_WAIT_MS = 30_000;
  * is Manual, because nothing here can ask about Auto, or Auto for those that ran in it when the person chose
  * that for every restart. What still waits then is a window's to take.
  *
- * With `alone: false` (the default profile, ADR 0014) `listen` never goes on by itself; they wait for a window.
+ * With `alone: false` (the default profile, ADR 0014) `listen` never goes on by itself. They wait for a window,
+ * and without one the person's devices are asked **once for all of them** (ADR 0058): a yes goes on with
+ * those it named that still wait, a no leaves them for good, and no answer is a no that a window may still
+ * take. Nothing of the answer is stored.
  */
 export class LeftTurns implements TurnOffer {
   readonly #ports: ContinuePorts;
@@ -213,6 +231,9 @@ export class LeftTurns implements TurnOffer {
   #offered: string[] = [];
   #waited = false;
   #timer: ReturnType<typeof setTimeout> | null = null;
+  /** The open question, with the sessions it names. */
+  #question: { readonly ids: readonly string[]; readonly close: () => void } | null = null;
+  #asked = false;
 
   constructor(turns: readonly LeftTurn[], ports: ContinuePorts) {
     this.#ports = ports;
@@ -220,6 +241,7 @@ export class LeftTurns implements TurnOffer {
     this.#queue = new ContinuationQueue({
       room: ports.room,
       start: async (id) => {
+        if (this.#overtaken(id)) return;
         if (ports.folderGone?.(id)) {
           ports.log(`${id}: its folder is gone; it waits for a window`);
           return;
@@ -238,7 +260,7 @@ export class LeftTurns implements TurnOffer {
   /** This process hosts: keep them on record and give a window its time. */
   begin(waitMs: number = WINDOW_WAIT_MS): void {
     this.#ports.journal.hold([...this.#turns.values()]);
-    if (this.#turns.size === 0 || !this.#ports.alone) return;
+    if (this.#turns.size === 0) return;
     this.#timer = setTimeout(() => {
       this.#waited = true;
       this.#go();
@@ -253,8 +275,12 @@ export class LeftTurns implements TurnOffer {
   offer(): readonly LeftTurn[] {
     if (this.#offered.length > 0) return [];
     this.#queue.stop();
+    // The window asks, or goes on: no second answer to the same thing.
+    this.#closeQuestion();
+    this.#asked = false;
     for (const id of this.#turns.keys())
-      if (this.#ports.service.find(id)?.controller.turnRunning) this.#turns.delete(id);
+      if (!this.#overtaken(id) && this.#ports.service.find(id)?.controller.turnRunning)
+        this.#turns.delete(id);
     this.#offered = [...this.#turns.keys()];
     return [...this.#turns.values()];
   }
@@ -284,13 +310,73 @@ export class LeftTurns implements TurnOffer {
 
   stop(): void {
     if (this.#timer) clearTimeout(this.#timer);
+    this.#closeQuestion();
     this.#queue.stop();
     this.#waited = false;
   }
 
   #go(): void {
     if (!this.#waited || this.#offered.length > 0) return;
-    this.#queue.add([...this.#turns.values()].flatMap(({ id, continued }) => (continued ? [] : [id])));
+    if (this.#ports.alone) this.#queue.add(this.#open().map(({ id }) => id));
+    else this.look();
+  }
+
+  /** Called every second: ask when somebody can be asked, and close a question nothing is left of. */
+  look(): void {
+    if (this.#ports.alone || !this.#waited || this.#offered.length > 0) return;
+    if (this.#question) {
+      if (!this.#question.ids.some((id) => this.#turns.has(id) && !this.#overtaken(id)))
+        this.#closeQuestion();
+      return;
+    }
+    if (this.#asked) return;
+    const turns = this.#open();
+    if (turns.length === 0) return;
+    const published = this.#ports.ask?.(turns) ?? null;
+    if (!published) return;
+    this.#asked = true;
+    const ids = turns.map(({ id }) => id);
+    const unwatch = published.watch((answer) => {
+      this.#question = null;
+      this.#answered(ids, answer);
+    });
+    this.#question = {
+      ids,
+      close: () => {
+        unwatch();
+        published.settle('cancelled');
+      },
+    };
+    this.#ports.log(`${ids.length} cut off; the paired devices are asked (${published.id})`);
+  }
+
+  #answered(ids: readonly string[], answer: 'yes' | 'no'): void {
+    this.#ports.log(`${ids.length} cut off; the answer is ${answer}`);
+    const still = new Set(this.#open().map(({ id }) => id));
+    const named = ids.filter((id) => still.has(id));
+    if (answer === 'yes') return this.#queue.add(named);
+    for (const id of named) {
+      this.#turns.delete(id);
+      this.#ports.journal.drop(id);
+    }
+  }
+
+  #closeQuestion(): void {
+    this.#question?.close();
+    this.#question = null;
+  }
+
+  /** Those that may go on: not a second time, not after a day, and not once somebody else did. */
+  #open(now: number = Date.now()): LeftTurn[] {
+    return [...this.#turns.values()].filter(
+      ({ id, at, continued }) => !continued && now - at <= INTERRUPTED_MAX_AGE_MS && !this.#overtaken(id),
+    );
+  }
+
+  #overtaken(id: string): boolean {
+    if (!this.#ports.journal.overtaken(id)) return false;
+    this.#turns.delete(id);
+    return true;
   }
 }
 

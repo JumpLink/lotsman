@@ -1,6 +1,6 @@
 # 58. Interrupted turns on a server ask the person's devices
 
-- Status: **Proposed**
+- Status: **Accepted**
 - Date: 2026-12-24
 - Deciders: Pascal Garber
 - Related: [ADR 0045](0045-interrupted-sessions-go-on.md) (interrupted sessions go on, *`lotsman listen`*),
@@ -16,15 +16,22 @@ A server never has a window. Measured with two containers: after a restart in a 
 they wait for a window`, the session shows as resting on the PC, and nothing happens. A message from the PC continues
 it. An update or a reboot of the server therefore stops the work without telling anyone.
 
-## Decision (proposed)
+## Decision
 
 1. When the turns have waited 30 s for a window and at least one paired device has `view` and `grant`, `listen` asks
-   **one question** for all of them: *"3 sessions on <server> were cut off. Go on?"*, with their titles. It goes the way
-   of every question: devices, `lotsman questions`, `lotsman answer`.
+   **one question** for all of them: *"3 sessions on <server> were cut off by a restart. Go on with them, in Manual?"*,
+   with their titles. It goes the way of every question: devices, `lotsman questions`, `lotsman answer`. While no
+   device can answer, it looks again every second.
 2. A yes continues exactly the sessions it named, as ADR 0045 does alone in the development profile: each in Manual, its
-   cards published as questions. A no leaves them; a message continues each one as today.
-3. It needs `grant`, as a yes to a permission does. No answer is a no. Nothing is stored, and no right is widened.
-4. A window that connects meanwhile takes the turns as today, and the question closes.
+   cards published as questions. With *Always* (`autoAfterRestart`, the person's choice on that machine) those that
+   ran in Auto go on in Auto, and the question says so.
+3. A no leaves them for good, for a window and the next restart too; a message continues each one as before.
+4. It needs `grant`, as a yes to a permission does. No answer is a no: the question expires after 12 hours, and until
+   the turns are a day old a window may still take them. Another restart asks again. Nothing of the answer is stored,
+   and no right is widened.
+5. A window that connects meanwhile takes the turns as today, and the question closes. It also closes when the person
+   went on with all of them. **A session somebody went on with is not gone on with a second time**, whoever asks.
+6. A session that was cut off while it was being continued, or more than a day ago, is not named.
 
 ## Rejected
 
@@ -34,6 +41,8 @@ it. An update or a reboot of the server therefore stops the work without telling
 
 ## Consequences
 
-- Until this is accepted and built, the guide says that a message continues a session after a restart.
+- It holds for a PC in the default profile as well: with no window open, its paired phone is asked.
+- `listen` closes the questions an earlier one left open when it starts to host. They stayed for up to 12 hours after a
+  crash, and three of them kept a new one from being asked.
 - The question store gets a question that belongs to no session, so it has no card to go to (ADR 0034) and keeps its
   answer buttons.
