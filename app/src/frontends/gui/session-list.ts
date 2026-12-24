@@ -207,6 +207,24 @@ const swipeLook: Record<RowAction, Pick<PrielSwipeSpec, 'iconName' | 'role'>> = 
   'take-over': { iconName: 'send-to-symbolic', role: 'accent' },
   'take-over-quick': { iconName: 'send-to-symbolic', role: 'accent' },
 };
+/** A row on screen and what it was drawn from. */
+interface DrawnRow {
+  /** Which session it stands for, as last listed. */
+  node: TreeRow;
+  readonly row: Gtk.ListBoxRow;
+  /** Its running / waiting slot. */
+  readonly slot: Gtk.Stack;
+  readonly expander: Gtk.ToggleButton | null;
+  /** Writes how many sessions under it work into its second line. */
+  readonly count: (running: number) => void;
+  /** Everything its widgets were built from (`#lookOf`): the same look, the same widgets. */
+  look: string;
+  /** The mark in its slot; `undefined` before the first. */
+  mark?: RowActivity | null;
+  /** Its accessible description. */
+  said?: string;
+}
+
 /** The header above the pinned row, which stands outside the date groups. */
 const mainHeader = () => _('Main session');
 
@@ -216,10 +234,11 @@ export class SessionList {
 
   readonly #list: Gtk.ListBox;
   readonly #error: Adw.StatusPage;
-  /** Row order, so `row.get_index()` names a record. Rebuilt with the rows, never patched. */
-  #records: SessionRecord[] = [];
-  /** Each row's depth in the session tree (ADR 0023), parallel to `#records`. */
-  #depths: number[] = [];
+  /**
+   * The rows in their order, so `row.get_index()` names a session. Changed together with the list, one row
+   * at a time and before GTK is told, which asks for headers by index in between (`#addRow`, `#dropRow`).
+   */
+  readonly #drawn: DrawnRow[] = [];
   /** The clock the headers were computed against — one "now" per fill, so two rows never disagree. */
   #now = new Date();
   /** The session the content pane shows. `#marked` is where that is drawn; this names it. */
@@ -232,18 +251,6 @@ export class SessionList {
   /** Priel's swipe bin, when the list has row actions and the library has one. */
   readonly #swipeWrap: PrielKit['newSwipeBin'];
   readonly #menuOptions: SessionListOptions;
-  /** Each row's running / waiting slot, in row order. Rebuilt with the rows. */
-  #slots: Gtk.Stack[] = [];
-  /**
-   * The rows themselves, so a rebuild can remove exactly these and nothing else.
-   *
-   * **Not `#list.remove_all()`.** The row menu's one `Gtk.PopoverMenu` is parented to `#list`
-   * itself (`#installRowMenu`), so it is a widget-tree child of the list without being a row —
-   * `remove_all()` walks every child, including it, and GTK has no graceful way to tell it "not a
-   * row": measured, it logs "Tried to remove non-child" and never advances past it, spinning the
-   * main thread. Removing only the rows this file actually appended leaves the popover alone.
-   */
-  #rows: Gtk.ListBoxRow[] = [];
   /** Which conversations run or wait, by id; kept across a rebuild of the rows. */
   #activity: ReadonlyMap<string, RowActivity> = new Map();
   /** Rows whose agent only background work keeps alive. */
@@ -256,15 +263,9 @@ export class SessionList {
   readonly #collapse = new CollapseState();
   /** The current tree, for ancestor and descendant lookups: every session, with a row or not. */
   #tree: TreeRow[] = [];
-  /** The rows of `#tree` that have a widget (`builtRows`), parallel to `#rows` and `#records`. */
-  #built: TreeRow[] = [];
   /** Parents whose older ended subagents were asked for; memory only. */
   readonly #allShown = new Set<string>();
-  /** Writes how many sessions under a parent work into its second line, in row order. */
-  #counts: ((running: number) => void)[] = [];
   #below = new Map<string, string[]>();
-  /** Each row's expander, by session id. */
-  #expanders = new Map<string, Gtk.ToggleButton>();
   /** The pinned main session: its row goes first, under a header of its own. */
   #mainId: string | null = null;
   /** This device's records, as last given; the list is these plus `#remote`. */
@@ -304,7 +305,7 @@ export class SessionList {
     // and it fires again for the row that is already open — which matters on a collapsed window,
     // where a person goes back and taps the same row again.
     this.#list.connect('row-activated', (_list, row) => {
-      const node = this.#built[row.get_index()];
+      const node = this.#drawn[row.get_index()]?.node;
       if (!node) return;
       const { record } = node;
       if (node.more !== undefined) {
@@ -416,7 +417,7 @@ export class SessionList {
   /**
    * The row menu: one `Gtk.PopoverMenu` for the whole list, pointed at the row that was pressed.
    *
-   * **One popover parented to the list, not one per row**, because the rows are rebuilt on every
+   * **One popover parented to the list, not one per row**, because rows come and go with every
    * `setSessions` and a popover parented to a row would have to be unparented before its row is
    * dropped — the GTK warning that skipping that step costs is printed at exit, long after the
    * cause. The menu's one action lives in a `row` group on the list itself, with the session id as
@@ -436,7 +437,7 @@ export class SessionList {
    */
   /** What this row offers, in menu order. */
   #actionsOf(record: SessionRecord): RowAction[] {
-    if (this.#built.some((node) => node.more !== undefined && node.record === record)) return [];
+    if (this.#drawn.some(({ node }) => node.more !== undefined && node.record === record)) return [];
     const origin = this.#remote.of(record.id);
     const copyId = Boolean(this.#menuOptions.onCopyId);
     const shelf = this.#menuOptions.shelf !== undefined;
@@ -560,7 +561,7 @@ export class SessionList {
       const action = new Gio.SimpleAction({ name, parameterType: new GLib.VariantType('s') });
       action.connect('activate', (_action, parameter) => {
         const id = parameter?.unpack() as string | undefined;
-        const record = this.#records.find((candidate) => candidate.id === id);
+        const record = this.#drawn.find(({ node }) => node.record.id === id)?.node.record;
         if (record) handler(record);
       });
       group.add_action(action);
@@ -572,7 +573,7 @@ export class SessionList {
     popover.set_parent(this.#list);
     const popup = (x: number, y: number): boolean => {
       const row = this.#list.get_row_at_y(y);
-      const record = row ? this.#records[row.get_index()] : undefined;
+      const record = row ? this.#recordAt(row.get_index()) : undefined;
       if (!record) return false;
       const menu = this.#rowMenu(record);
       if (!menu) return false;
@@ -599,10 +600,8 @@ export class SessionList {
   }
 
   /**
-   * Replace the whole list.
-   *
-   * Rebuilt rather than diffed: the record count is a person's own history, not a feed, and a
-   * rebuild cannot leave a stale index behind — which is the bug a hand-patched row list gets.
+   * Replace the whole list. What is drawn follows it, and only the rows that look different are built again
+   * (`#syncRows`): the lists of other devices come every two seconds, and in most of them one session moved.
    */
   setSessions(records: readonly SessionRecord[], now: Date = new Date()): void {
     this.#local = records;
@@ -677,17 +676,6 @@ export class SessionList {
         )
       : this.#known.filter(({ id }) => this.#away.has(id) === archive);
     this.#now = now;
-    // **Rows first, then `#records`** — and that order is load-bearing.
-    // GTK calls the header func for rows it is removing as well: measured, removing a three-row
-    // list this way calls it three times, each time for the row left at index 0. The func reads
-    // `#records[row.get_index()]`, so with the new array already in place it would read record *n*
-    // of the new list for row *n* of the old one — a wrong group header on a row already on its way
-    // out. Emptying the list first means every one of those calls sees the array the rows were built
-    // from.
-    for (const row of this.#rows) this.#list.remove(row);
-    this.#menus.clear();
-    this.#rows = [];
-    this.#marked = null;
     // A search has one order, by date: the main session is a result like any other.
     const main = searching ? undefined : records.find((record) => record.id === this.#mainId);
     const rest = main ? records.filter((record) => record !== main) : records;
@@ -698,24 +686,11 @@ export class SessionList {
       ? ordered.map((record) => ({ record, depth: 0, children: 0, parent: null }))
       : nestTree(ordered);
     this.#below = descendantsOf(this.#tree);
-    this.#expanders = new Map();
-    this.#built = [];
-    this.#records = [];
-    this.#depths = [];
-    this.#slots = [];
-    this.#counts = [];
-    for (const node of this.#wanted()) this.#addRow(node, this.#built.length);
-    // The header func again, over every row: `append` evaluates only the row it inserted (measured
-    // — appending a fifth row calls it for index 4 alone), so this is what makes each header a
-    // function of the finished list rather than of the order the rows arrived in. One call, where
-    // deciding headers row by row here would be one per row.
-    this.#list.invalidate_headers();
     // A session that is no longer in the list is no longer open as far as the list is concerned.
-    // Re-applied rather than kept: the rows are new widgets, so the old mark died with them.
     if (!this.#known.some(({ id }) => id === this.#openId)) this.#openId = null;
+    this.#syncRows();
     this.#mark(this.#rowOf(this.#openId));
     this.#applyCollapse();
-    this.#records.forEach((_record, index) => this.#applyActivity(index));
     if (this.#archiveRow) {
       const count = nestTree(this.#known.filter(({ id }) => this.#away.has(id))).filter(
         ({ depth }) => depth === 0,
@@ -725,7 +700,7 @@ export class SessionList {
       // Everything is archived: the way to it must stay on screen.
       if (count > 0 && !searching) return this.#show('list');
     }
-    this.#show(this.#records.length > 0 ? 'list' : searching ? 'nothing-found' : 'empty');
+    this.#show(this.#drawn.length > 0 ? 'list' : searching ? 'nothing-found' : 'empty');
   }
 
   /** The rows this list has a widget for now. */
@@ -751,55 +726,96 @@ export class SessionList {
     this.#limit += PAGE;
     this.#syncRows();
     this.#applyCollapse();
-    this.#rows[index]?.grab_focus();
+    this.#drawn[index]?.row.grab_focus();
   }
 
-  #addRow(node: TreeRow, index: number): void {
+  #recordAt(index: number): SessionRecord | undefined {
+    return this.#drawn[index]?.node.record;
+  }
+
+  #resultNote(id: string): ResultNote | undefined {
+    if (this.#words.length === 0) return undefined;
+    return { archived: this.#away.has(id), text: this.#found.get(id) };
+  }
+
+  /**
+   * Everything a row's widgets are built from, by `buildRow` and `#wrapRow`. **What is added there belongs in
+   * here**, or the row keeps showing the old one. Its mark, its count and its expander's state are not in it:
+   * those are written into the row that is there.
+   */
+  #lookOf(node: TreeRow): string {
+    const { record, parent } = node;
+    const origin = this.#remote.of(record.id);
+    return JSON.stringify([
+      node.depth,
+      node.children,
+      node.more,
+      parent && labelOf(parent),
+      labelOf(record),
+      timeLabelOf(record.updatedAt, this.#now),
+      record.agent,
+      record.cwd,
+      record.avatarIcon,
+      isAgentChild(record),
+      origin && [origin.name, origin.online],
+      this.#resultNote(record.id),
+      node.more === undefined && this.#actionsOf(record),
+    ]);
+  }
+
+  #addRow(node: TreeRow, index: number, look: string): void {
     const { record } = node;
     const { row, slot, expander, count } = buildRow(
       node,
       this.#now,
       (content) => this.#wrapRow(record, content),
       this.#remote.of(record.id),
-      this.#words.length > 0
-        ? { archived: this.#away.has(record.id), text: this.#found.get(record.id) }
-        : undefined,
+      this.#resultNote(record.id),
     );
-    if (expander) {
-      this.#expanders.set(record.id, expander);
-      expander.connect('toggled', () => this.#setExpanded(record.id, expander.active));
-    }
+    expander?.connect('toggled', () => this.#setExpanded(record.id, expander.active));
+    this.#putRow({ node, row, slot, expander, count, look }, index);
+  }
+
+  #putRow(drawn: DrawnRow, index: number): void {
     // Before the insertion: GTK asks for the row's header at once, by index.
-    this.#built.splice(index, 0, node);
-    this.#records.splice(index, 0, record);
-    this.#depths.splice(index, 0, node.depth);
-    this.#rows.splice(index, 0, row);
-    this.#slots.splice(index, 0, slot);
-    this.#counts.splice(index, 0, count);
-    this.#list.insert(row, index);
+    this.#drawn.splice(index, 0, drawn);
+    this.#list.insert(drawn.row, index);
+  }
+
+  /** Before the removal, too: GTK then asks for the header of the row that moved up. */
+  #dropRow(index: number): DrawnRow {
+    const [drawn] = this.#drawn.splice(index, 1);
+    this.#list.remove(drawn!.row);
+    return drawn!;
   }
 
   /**
-   * Add and remove the rows that `builtRows` now wants or no longer does. The order never changes here, so
-   * the rows that stay are left alone, with the focus and the scroll position.
+   * Bring the rows in line with what `builtRows` wants now. A row that looks the same stays the same widget,
+   * with the focus and the scroll position, and is moved where the order changed.
+   *
+   * **Not `#list.remove_all()`** where everything goes: the row menu's `Gtk.PopoverMenu` is parented to
+   * `#list` (`#installRowMenu`), a child without being a row. Measured, GTK logs "Tried to remove non-child"
+   * for it and never advances past it, spinning the main thread.
    */
   #syncRows(): void {
     const wanted = this.#wanted();
-    const ids = new Set(wanted.map((node) => node.record.id));
-    for (let index = this.#built.length - 1; index >= 0; index--) {
-      const { id } = this.#built[index]!.record;
-      if (ids.has(id)) continue;
-      const row = this.#rows[index]!;
-      for (const list of [this.#built, this.#records, this.#depths, this.#rows, this.#slots, this.#counts])
-        list.splice(index, 1);
-      this.#menus.delete(id);
-      this.#expanders.delete(id);
-      if (this.#marked === row) this.#marked = null;
-      this.#list.remove(row);
+    const looks = new Map(wanted.map((node) => [node.record.id, this.#lookOf(node)]));
+    for (let index = this.#drawn.length - 1; index >= 0; index--) {
+      const { node, look } = this.#drawn[index]!;
+      if (looks.get(node.record.id) === look) continue;
+      this.#menus.delete(node.record.id);
+      if (this.#dropRow(index).row === this.#marked) this.#marked = null;
     }
     wanted.forEach((node, index) => {
-      if (this.#built[index]?.record.id !== node.record.id) this.#addRow(node, index);
+      const { id } = node.record;
+      if (this.#recordAt(index)?.id !== id) {
+        const from = this.#drawn.findIndex((drawn, at) => at > index && drawn.node.record.id === id);
+        if (from === -1) this.#addRow(node, index, looks.get(id)!);
+        else this.#putRow(this.#dropRow(from), index);
+      }
+      this.#drawn[index]!.node = node;
     });
+    // GTK asks for a header only where it inserts or removes, and what one says depends on the finished list.
     this.#list.invalidate_headers();
   }
 
@@ -808,7 +824,7 @@ export class SessionList {
     this.#allShown.add(parent);
     this.#syncRows();
     this.#applyCollapse();
-    this.#rows[index]?.grab_focus();
+    this.#drawn[index]?.row.grab_focus();
   }
 
   /**
@@ -831,12 +847,15 @@ export class SessionList {
   ): void {
     const changed = (id: string): boolean =>
       this.#endable.has(id) !== endable.has(id) || this.#restartable.has(id) !== restartable.has(id);
-    const stale = this.#records.filter((record) => changed(record.id));
+    const stale = this.#drawn.filter(({ node }) => changed(node.record.id));
     this.#endable = new Set(endable);
     this.#restartable = new Set(restartable);
-    for (const record of stale) {
+    for (const drawn of stale) {
+      const { record } = drawn.node;
       const menu = this.#menus.get(record.id);
-      if (menu) this.#fillMenu(menu, record, this.#actionsOf(record));
+      if (!menu) continue;
+      this.#fillMenu(menu, record, this.#actionsOf(record));
+      drawn.look = this.#lookOf(drawn.node);
     }
     const before = this.#activity;
     this.#activity = new Map(activity);
@@ -847,9 +866,7 @@ export class SessionList {
       touched.add(record.id);
       for (const up of ancestorsOf(this.#tree, record.id)) touched.add(up);
     }
-    this.#records.forEach((record, index) => {
-      if (touched.has(record.id)) this.#applyActivity(index);
-    });
+    for (const drawn of this.#drawn) if (touched.has(drawn.node.record.id)) this.#applyActivity(drawn);
   }
 
   /** What a row's slot shows: its own activity, or — collapsed — the strongest one beneath it. */
@@ -880,9 +897,17 @@ export class SessionList {
 
   /** Show or hide rows from the collapse state, and bring each expander and parent slot up to date. */
   #applyCollapse(): void {
-    const shown = visibleRows(this.#built, this.#collapse);
-    this.#rows.forEach((row, index) => (row.visible = shown[index] ?? true));
-    for (const [id, button] of this.#expanders) {
+    const shown = visibleRows(
+      this.#drawn.map(({ node }) => node),
+      this.#collapse,
+    );
+    this.#drawn.forEach(({ row }, index) => {
+      const visible = shown[index] ?? true;
+      if (row.visible !== visible) row.visible = visible;
+    });
+    for (const { node, expander: button } of this.#drawn) {
+      if (!button) continue;
+      const { id } = node.record;
       const expanded = this.#collapse.isExpanded(id);
       if (button.active !== expanded) button.active = expanded;
       button.iconName = expanded ? 'pan-down-symbolic' : 'pan-end-symbolic';
@@ -893,34 +918,34 @@ export class SessionList {
       );
       button.tooltipText = expanded ? _('Hide sub-sessions') : _('Show sub-sessions');
     }
-    this.#records.forEach((_record, index) => this.#applyActivity(index));
+    for (const drawn of this.#drawn) this.#applyActivity(drawn);
   }
 
-  /** Draw one row's slot and say it to a screen reader. */
-  #applyActivity(index: number): void {
-    const record = this.#records[index];
-    const slot = this.#slots[index];
-    if (!record || !slot) return;
-    showActivity(slot, this.#shownActivity(record.id));
-    const below = this.#below.get(record.id) ?? [];
-    this.#counts[index]?.(below.filter((kid) => this.#activityOf(kid) === 'running').length);
-    const row = this.#list.get_row_at_index(index);
-    if (row) this.#describe(row);
+  /** Draw one row's slot and say it to a screen reader. What is there already is not written again. */
+  #applyActivity(drawn: DrawnRow): void {
+    const { id } = drawn.node.record;
+    const mark = this.#shownActivity(id);
+    if (drawn.mark !== mark) showActivity(drawn.slot, mark);
+    drawn.mark = mark;
+    const below = this.#below.get(id) ?? [];
+    drawn.count(below.filter((kid) => this.#activityOf(kid) === 'running').length);
+    this.#describe(drawn);
   }
 
   /** The row's accessible description: the open mark and the activity, whichever apply. */
-  #describe(row: Gtk.ListBoxRow): void {
-    const record = this.#records[row.get_index()];
-    const activity = record ? this.#shownActivity(record.id) : null;
-    const hidden = record ? this.#waitingBelow(record.id) : 0;
-    const origin = record ? this.#remote.of(record.id) : undefined;
+  #describe(drawn: DrawnRow): void {
+    const { record, parent } = drawn.node;
+    const { row } = drawn;
+    const activity = this.#shownActivity(record.id);
+    const hidden = this.#waitingBelow(record.id);
+    const origin = this.#remote.of(record.id);
     const parts = [
       ...(row === this.#marked ? [openSessionDesc()] : []),
       ...(origin ? [deviceDesc(origin)] : []),
-      ...(record && this.#words.length > 0 && this.#away.has(record.id) ? [_('Archived')] : []),
-      ...(record && isAgentChild(record) ? [subagentOf(this.#built[row.get_index()]?.parent)] : []),
+      ...(this.#words.length > 0 && this.#away.has(record.id) ? [_('Archived')] : []),
+      ...(isAgentChild(record) ? [subagentOf(parent)] : []),
       ...(activity === null ? [] : [activityLabel(activity)]),
-      ...(hidden > 0 && !this.#collapse.isExpanded(record?.id ?? '')
+      ...(hidden > 0 && !this.#collapse.isExpanded(record.id)
         ? [
             fmt(_n('{count} sub-session waits for you', '{count} sub-sessions wait for you', hidden), {
               count: hidden,
@@ -928,7 +953,10 @@ export class SessionList {
           ]
         : []),
     ];
-    row.update_property([Gtk.AccessibleProperty.DESCRIPTION], [parts.join(' ')]);
+    const said = parts.join(' ');
+    if (drawn.said === said) return;
+    drawn.said = said;
+    row.update_property([Gtk.AccessibleProperty.DESCRIPTION], [said]);
   }
 
   /** The file exists but could not be read or parsed. Its message is shown as it is. */
@@ -997,20 +1025,15 @@ export class SessionList {
    */
   #mark(row: Gtk.ListBoxRow | null): void {
     const previous = this.#marked;
+    if (previous === row) return;
     this.#marked = row;
-    if (previous) {
-      previous.remove_css_class(CSS.openRow);
-      this.#describe(previous);
-    }
-    if (!row) return;
-    row.add_css_class(CSS.openRow);
-    this.#describe(row);
+    previous?.remove_css_class(CSS.openRow);
+    row?.add_css_class(CSS.openRow);
+    for (const drawn of this.#drawn) if (drawn.row === previous || drawn.row === row) this.#describe(drawn);
   }
 
   #rowOf(id: string | null): Gtk.ListBoxRow | null {
-    if (id === null) return null;
-    const index = this.#records.findIndex((record) => record.id === id);
-    return index < 0 ? null : this.#list.get_row_at_index(index);
+    return this.#drawn.find(({ node }) => node.record.id === id)?.row ?? null;
   }
 
   #show(state: ListState): void {
@@ -1020,29 +1043,28 @@ export class SessionList {
   /**
    * A header above the first row of each group, and nowhere else.
    *
-   * Called by GTK on every invalidation, and for rows it is removing as well — which is why
-   * `setSessions` empties the list *before* it replaces `#records`. The `if (!record) return` is the
-   * other half of that: this func is handed row indices, and a row whose index has no record behind
-   * it is a row that no longer belongs to `#records`. It gets no header rather than the next row's.
+   * Called by GTK on every invalidation, and while rows come and go, by index: `#drawn` is changed before the
+   * list is, so the index always names the row's own session.
    */
   #header(row: Gtk.ListBoxRow, before: Gtk.ListBoxRow | null): void {
     const index = row.get_index();
-    const record = this.#records[index];
+    const record = this.#recordAt(index);
     if (!record) return;
     if (record.id.startsWith(MORE_ROWS)) {
       row.set_header(null);
       return;
     }
     // A child sits under its parent, whatever day it last moved: no header of its own.
-    if ((this.#depths[index] ?? 0) > 0) {
+    const depthAt = (at: number): number => this.#drawn[at]?.node.depth ?? 0;
+    if (depthAt(index) > 0) {
       row.set_header(null);
       return;
     }
     const group = groupOf(record.updatedAt, this.#now);
     // Compared with the previous root, not the previous row: a subtree in between says nothing of days.
     let back = before ? before.get_index() : -1;
-    while (back > 0 && (this.#depths[back] ?? 0) > 0) back--;
-    const previous = back >= 0 ? this.#records[back] : undefined;
+    while (back > 0 && depthAt(back) > 0) back--;
+    const previous = this.#recordAt(back);
     const isMain = record.id === this.#mainId;
     if (
       !isMain &&
