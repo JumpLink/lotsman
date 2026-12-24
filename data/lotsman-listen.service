@@ -24,6 +24,8 @@ After=graphical-session.target
 
 [Service]
 Type=simple
+# `listen` saves often; without this each save also goes to gvfsd-metadata, shared by the whole desktop.
+Environment=GIO_USE_VFS=local
 ExecStart=%h/.local/bin/lotsman listen --quiet
 Restart=on-failure
 RestartSec=30
