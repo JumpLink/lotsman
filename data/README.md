@@ -8,12 +8,22 @@ and the icons are hand-written files.
 |---|---|---|
 | `eu.jumplink.Lotsman.desktop` | the shell, the compositor, `desktop-file-validate` | `gjsify flatpak init` |
 | `eu.jumplink.Lotsman.metainfo.xml` | GNOME Software, `appstreamcli` | `gjsify flatpak init` |
-| `icons/hicolor/scalable/apps/eu.jumplink.Lotsman.svg` | GTK, by icon **name** | placeholder |
-| `icons/hicolor/symbolic/apps/eu.jumplink.Lotsman-symbolic.svg` | GTK, `<app id>-symbolic` | placeholder |
+| `icons/hicolor/scalable/apps/eu.jumplink.Lotsman.svg` | GTK, by icon **name** | by hand |
+| `icons/hicolor/symbolic/apps/eu.jumplink.Lotsman-symbolic.svg` | GTK, `<app id>-symbolic` | by hand |
 
 No `.in` suffix: that suffix means "input for an i18n `merge_file`", and this repo has
 no gettext pipeline and no Meson to run one. `gjsify flatpak init` defaults to `.in`
 and takes the paths as flags.
+
+### The icon
+
+A pilot boat, because "Lotse" is German for a harbour pilot. The flag is "H" of the International
+Code of Signals: "I have a pilot on board". It follows the [GNOME guide](https://developer.gnome.org/hig/guidelines/app-icons.html):
+128×128, the palette, the template's baseline, a top face and a darker front, no shadow outside the
+outline. The symbolic icon is the same boat in one colour on 16×16; change both or neither.
+
+The development build draws its construction stripe over y = 88 to 112 of the app icon (`gjsify ship
+--profile development`). Flag, wheelhouse and pilot stay above it, so keep what identifies the icon there.
 
 ### Regenerating the four files
 
@@ -197,8 +207,7 @@ model provider, and no login could finish. A host agent is unaffected: it runs o
 needs, the bundled agent runs *inside* the sandbox, and that grant is what lets it read and
 edit the project it is pointed at.
 
-What is still open: both icons are placeholders (see the table above) until the real mark
-lands. The `sources` `tag` in the manifest names the release being cut (`v0.3.0`) and only
+The `sources` `tag` in the manifest names the release being cut (`v0.3.0`) and only
 resolves once that tag is pushed; the release workflow swaps it for the checkout.
 
 ## Validate

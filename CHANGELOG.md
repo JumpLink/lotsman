@@ -38,6 +38,9 @@ and also records changes that are not a release of their own.
   may answer; before, they stood still and nobody was told. The same on a PC whose window is closed. A session you
   went on with yourself is not started a second time, and questions a crashed `lotsman listen` left behind are closed.
 
+- **A real app icon**: a pilot boat with the flag "I have a pilot on board", in place of the placeholder, and the same
+  boat as the symbolic icon.
+
 - **Search sessions** (Ctrl+F): titles, folders, and what was written in this device's sessions, archived ones too.
 
 ### Removed
