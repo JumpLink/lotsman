@@ -34,3 +34,7 @@ sessions.json
 .DS_Store
 *.log
 /.priel-types/
+
+# What GJS writes for `--profile <name>`: a profiler dump of that name.
+/app/development
+/development
