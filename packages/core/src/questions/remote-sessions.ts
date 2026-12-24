@@ -16,6 +16,8 @@
  * Pure: no `gi://`, no timer. The window drives the polls.
  */
 
+import { createHash } from 'node:crypto';
+
 import {
   archivedIds,
   byRecency,
@@ -337,6 +339,56 @@ export function parseWireSessions(value: unknown): WireSession[] | null {
   return out;
 }
 
+/**
+ * What an answer to `s.list` is called: the same for the same sessions. A reader names the list it has
+ * (`have`), and an origin that still has that one answers `{ same: tag }` instead of the list. A device from
+ * before the field ignores `have` and sends the list; one that does not ask gets no tag.
+ */
+export function listTag(sessions: readonly WireSession[]): string {
+  return createHash('sha256').update(JSON.stringify(sessions)).digest('base64').slice(0, 24);
+}
+
+/** The answer to `s.list` and `devices.list` for a reader that has the list `have`. */
+export function listAnswer(sessions: readonly WireSession[], have: unknown, tag = listTag): unknown {
+  if (typeof have !== 'string') return { sessions };
+  const now = tag(sessions);
+  return have === now ? { same: now } : { sessions, tag: now };
+}
+
+/**
+ * The reader's end of `listAnswer`, one list per device. **A list that did not change is the very same array
+ * as before**: it is not sent, not checked and not compared again, and whoever draws it sees that by `===`.
+ */
+export class KnownLists {
+  readonly #lists = new Map<string, { tag: string | null; sessions: WireSession[] }>();
+
+  /** Ask through `call`; `null` when the answer is no session list. */
+  async ask(device: string, call: (have: string) => Promise<unknown>): Promise<WireSession[] | null> {
+    const known = this.#lists.get(device);
+    let reply: unknown;
+    try {
+      reply = await call(known?.tag ?? '');
+    } catch (error) {
+      if (isRefusal(error)) this.#lists.delete(device);
+      throw error;
+    }
+    const { same, tag } = (reply ?? {}) as { same?: unknown; tag?: unknown };
+    if (known && known.tag !== null && same === known.tag) return known.sessions;
+    const sessions = parseWireSessions(reply);
+    if (!sessions) return null;
+    this.#lists.set(device, { tag: isText(tag, 100) && tag !== '' ? tag : null, sessions });
+    return sessions;
+  }
+
+  forget(device: string): void {
+    this.#lists.delete(device);
+  }
+
+  clear(): void {
+    this.#lists.clear();
+  }
+}
+
 export function parseWireTranscript(value: unknown): WireTranscript | null {
   if (typeof value !== 'object' || value === null) return null;
   const v = value as Record<string, unknown>;
@@ -386,6 +438,7 @@ function isRefusal(error: unknown): boolean {
 
 /** What a viewer asks of another device: `DeviceNode.listSessions` / `readSession`. */
 export interface SessionFetcher {
+  /** The same array as last time when nothing changed there (`KnownLists`); not to be written to. */
   listSessions(device: string): Promise<WireSession[]>;
   readSession(device: string, id: string, after?: number): Promise<WireTranscript>;
 }
@@ -414,9 +467,15 @@ export class RemoteSessions {
   readonly #fetcher: SessionFetcher;
   readonly #devices = new Map<string, { name: string; online: boolean; sessions: WireSession[] }>();
   readonly #followed = new Map<string, Followed>();
+  #changes = 0;
 
   constructor(fetcher: SessionFetcher) {
     this.#fetcher = fetcher;
+  }
+
+  /** Another number whenever `devices()` says something else: what was drawn for one need not be drawn again. */
+  get changes(): number {
+    return this.#changes;
   }
 
   /** Every device heard from, in the order first seen. */
@@ -440,28 +499,38 @@ export class RemoteSessions {
    * changed.
    */
   async refresh(device: string, name: string, online: boolean): Promise<boolean> {
-    const known = this.#devices.get(device);
-    if (!online) {
-      if (!known || !known.online) return false;
-      known.online = false;
-      return true;
-    }
+    if (!online) return this.presence(device, name, false);
     let sessions: WireSession[];
     try {
       sessions = await this.#fetcher.listSessions(device);
     } catch (error) {
       return isRefusal(error) ? this.forget(device) : false;
     }
-    const before = JSON.stringify(known ?? null);
+    const known = this.#devices.get(device);
+    if (known && (known.sessions === sessions || same(known.sessions, sessions)))
+      return this.presence(device, name, true);
     this.#devices.set(device, { name, online: true, sessions });
-    return JSON.stringify(this.#devices.get(device)) !== before;
+    this.#changes++;
+    return true;
+  }
+
+  /** What is known of a device without asking it: its name, and whether it is there. Its list stays. */
+  presence(device: string, name: string, online: boolean): boolean {
+    const known = this.#devices.get(device);
+    if (!known || (known.online === online && (known.name === name || !online))) return false;
+    known.online = online;
+    if (online) known.name = name;
+    this.#changes++;
+    return true;
   }
 
   /** Drop everything about a device (revoked, `view` taken away). */
   forget(device: string): boolean {
     for (const key of [...this.#followed.keys()])
       if (key.startsWith(`${device}\u001f`)) this.#followed.delete(key);
-    return this.#devices.delete(device);
+    if (!this.#devices.delete(device)) return false;
+    this.#changes++;
+    return true;
   }
 
   /** The transcript as last read; empty before the first `follow`. */
@@ -513,7 +582,13 @@ export class RemoteSessions {
   clear(): void {
     this.#devices.clear();
     this.#followed.clear();
+    this.#changes++;
   }
+}
+
+/** A device from before `listTag` sends the same list as another array each time. */
+function same(a: readonly WireSession[], b: readonly WireSession[]): boolean {
+  return a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
 }
 
 function keyOf(device: string, sessionId: string): string {

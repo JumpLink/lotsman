@@ -329,6 +329,9 @@ export default async () => {
         expect(bad).toBe('bad position');
 
         await until(() => bookB.read().length === 1, 'the mirror');
+        // An unchanged list stays the same array for the window, and only its tag crosses the link.
+        const again = await source.fetcher.listSessions(desktop.id);
+        expect(await source.fetcher.listSessions(desktop.id)).toBe(again);
         const mirror = bookB.read()[0]!;
         expect(typeof (await window.answer(mirror.id, 'yes'))).toBe('string');
         expect(answered).toStrictEqual(['W1:yes']);

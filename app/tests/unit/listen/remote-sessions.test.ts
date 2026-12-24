@@ -16,12 +16,14 @@ import type { DeviceIdentity } from '@gjsify/peer';
 import {
   DEVICES_APP_ID,
   DeviceNode,
+  KnownLists,
   PARENT_ON_READER,
   READ_WINDOW,
   RemoteSessions,
   allowRights,
   cardAnswer,
   denyRights,
+  listAnswer,
   parseQuestionCard,
   parseWireTranscript,
   permissionCard,
@@ -289,6 +291,88 @@ export default async () => {
     });
   });
 
+  await describe('remote sessions: a list that did not change', async () => {
+    const list = (label = 'One') => [
+      { id: 'ses_1', agent: 'opencode', folder: 'synthetic', label, updatedAt: '2026-01-01T00:00:00.000Z' },
+    ];
+    /** An origin across a wire; `old`: one from before the tag. */
+    const origin = (old = false) => {
+      const at = { sessions: list(), replies: [] as unknown[], error: null as unknown };
+      const call = async (have: string): Promise<unknown> => {
+        if (at.error) throw at.error;
+        const reply = listAnswer(at.sessions, old ? undefined : have);
+        at.replies.push(reply);
+        return JSON.parse(JSON.stringify(reply));
+      };
+      return { at, call };
+    };
+
+    await it('is not sent again, and the reader gets the very same array', async () => {
+      const { at, call } = origin();
+      const lists = new KnownLists();
+      const first = await lists.ask('dev', call);
+      expect(first).toStrictEqual(list());
+      expect(await lists.ask('dev', call)).toBe(first);
+      expect(Object.keys(at.replies[1] as object)).toStrictEqual(['same']);
+      at.sessions = list('Two');
+      expect((await lists.ask('dev', call))![0]!.label).toBe('Two');
+      expect(await lists.ask('other', call)).toStrictEqual(list('Two'));
+      expect('sessions' in (at.replies[3] as object)).toBe(true);
+    });
+
+    await it('a device from before the tag sends its list, and one that does not ask gets no tag', async () => {
+      const { at, call } = origin(true);
+      const lists = new KnownLists();
+      expect(await lists.ask('dev', call)).toStrictEqual(list());
+      expect(await lists.ask('dev', call)).toStrictEqual(list());
+      expect(at.replies[1]).toStrictEqual({ sessions: list() });
+      // "The same" from one that never named a list, and an answer that is none.
+      expect(await lists.ask('dev', async () => ({ same: '' }))).toBe(null);
+      expect(await lists.ask('dev', async () => null)).toBe(null);
+    });
+
+    await it('keeps what it has when nobody answers, and asks for all of it after a refusal', async () => {
+      const { at, call } = origin();
+      const lists = new KnownLists();
+      const first = await lists.ask('dev', call);
+      const failing = async (code: string) => {
+        at.error = Object.assign(new Error(code), { code });
+        await lists.ask('dev', call).catch(() => undefined);
+        at.error = null;
+        return lists.ask('dev', call);
+      };
+      expect(await failing('timeout')).toBe(first);
+      expect(await failing('forbidden')).toStrictEqual(first);
+      expect('sessions' in (at.replies.at(-1) as object)).toBe(true);
+    });
+
+    await it('counts a change only when there is something else to draw', async () => {
+      let sessions = list();
+      const remote = new RemoteSessions({
+        listSessions: async () => sessions,
+        readSession: async () => {
+          throw new Error('not read here');
+        },
+      });
+      expect(await remote.refresh('dev', 'Phone', true)).toBe(true);
+      const drawn = remote.changes;
+      expect(await remote.refresh('dev', 'Phone', true)).toBe(false);
+      sessions = list(); // another array that says the same: a device from before the tag
+      expect(await remote.refresh('dev', 'Phone', true)).toBe(false);
+      expect(remote.presence('dev', 'Phone', true)).toBe(false);
+      expect(remote.presence('unknown', 'Tablet', true)).toBe(false);
+      expect(remote.changes).toBe(drawn);
+
+      sessions = list('Two');
+      expect(await remote.refresh('dev', 'Phone', true)).toBe(true);
+      expect(remote.presence('dev', 'Phone', false)).toBe(true);
+      expect(remote.devices()[0]!.sessions.length).toBe(1);
+      expect(await remote.refresh('dev', 'Renamed', true)).toBe(true);
+      expect(remote.devices()[0]!.name).toBe('Renamed');
+      expect(remote.changes).toBe(drawn + 3);
+    });
+  });
+
   await describe('remote sessions: two nodes on loopback', async () => {
     await it('serves sessions with view only, sends a window question with its card, follows a transcript', async () => {
       const { a, b } = await pair();
@@ -474,6 +558,17 @@ export default async () => {
         expect(() => store.all()).toThrow();
         const listed = await nodeB.listSessions(desktop.id);
         expect(listed.map((s) => s.label).sort()).toStrictEqual(['Synthetic ses_a', 'Synthetic ses_b']);
+        expect(await nodeB.listSessions(desktop.id)).toBe(listed);
+        store.update('ses_a', (known) => ({ ...known, title: 'Synthetic other' }));
+        const changed = await nodeB.listSessions(desktop.id);
+        expect(changed.map((s) => s.label).sort()).toStrictEqual(['Synthetic other', 'Synthetic ses_b']);
+        // What it may no longer see is not kept for it either.
+        denyRights(a.list, phone.id, ['view']);
+        let refused = '';
+        await nodeB.listSessions(desktop.id).catch((error: Error) => void (refused = error.message));
+        expect(refused).toContain('does not show its sessions');
+        allowRights(a.list, phone.id, ['view']);
+        expect(await nodeB.listSessions(desktop.id)).toStrictEqual(changed);
         expect((await nodeB.readSession(desktop.id, 'ses_a')).entries.length).toBe(2);
         expect((await nodeB.readSession(desktop.id, 'ses_a', 2)).entries.length).toBe(0);
         let unknown = '';
