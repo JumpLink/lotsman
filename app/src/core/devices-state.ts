@@ -72,6 +72,7 @@ export function deviceStore(paths: DevicePaths): DeviceStore {
     },
     write: (list) => writeDevices(paths, list),
     presence: () => readPresence(paths),
+    nodePort: () => readNodePort(paths),
     identity: () => deviceIdentity(paths),
   };
 }
@@ -99,7 +100,21 @@ export function readPresence(paths: DevicePaths, now: () => number = Date.now): 
   }
 }
 
-export function writePresence(paths: DevicePaths, devices: readonly DevicePresence[]): void {
+/** The port the running node takes connections on; `null` when the file is stale or does not say. */
+export function readNodePort(paths: DevicePaths, now: () => number = Date.now): number | null {
+  try {
+    const file = JSON.parse(readFileSync(paths.presenceFile, 'utf8')) as {
+      writtenAt?: string;
+      port?: unknown;
+    };
+    const fresh = now() - Date.parse(file.writtenAt ?? '') <= PRESENCE_FRESH_MS;
+    return fresh && typeof file.port === 'number' && file.port > 0 ? file.port : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writePresence(paths: DevicePaths, devices: readonly DevicePresence[], port = 0): void {
   // A new node knows nothing of the last one's sightings: the later time of the two stays.
   const before = new Map(readPresence(paths).map((entry) => [entry.id, entry.lastSeen ?? 0]));
   const merged = devices.map((entry) => {
@@ -108,7 +123,7 @@ export function writePresence(paths: DevicePaths, devices: readonly DevicePresen
   });
   writePrivateFile(
     paths.presenceFile,
-    `${JSON.stringify({ writtenAt: new Date().toISOString(), devices: merged })}\n`,
+    `${JSON.stringify({ writtenAt: new Date().toISOString(), port, devices: merged })}\n`,
     'presence',
   );
 }
@@ -120,12 +135,12 @@ export function writePresence(paths: DevicePaths, devices: readonly DevicePresen
 export function presenceWriter(
   paths: DevicePaths,
   now: () => number = Date.now,
-): (devices: readonly DevicePresence[]) => void {
+): (devices: readonly DevicePresence[], port?: number) => void {
   let written = { said: '', at: -Infinity };
-  return (devices) => {
-    const said = JSON.stringify(devices.map(({ id, connected }) => [id, connected]));
+  return (devices, port) => {
+    const said = JSON.stringify([port, devices.map(({ id, connected }) => [id, connected])]);
     if (said === written.said && Math.abs(now() - written.at) < PRESENCE_REWRITE_MS) return;
-    writePresence(paths, devices);
+    writePresence(paths, devices, port);
     written = { said, at: now() };
   };
 }
@@ -198,7 +213,7 @@ export function openDeviceNode(options: {
     const fresh = readDevices(paths, () => (broken = true));
     if (!broken) node.refreshDevices(fresh);
     try {
-      sayPresence(node.presence());
+      sayPresence(node.presence(), node.port);
     } catch (error) {
       options.log(`presence not written: ${error instanceof Error ? error.message : String(error)}`);
     }

@@ -367,6 +367,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       } else {
         const port = await peer.node.start();
         nodeRunning = true;
+        // At once: a pairing code made right after the start names this port (`DeviceStore.nodePort`).
+        peer.refresh();
         err(fmt(_('  devices: listening on port {port} for paired devices'), { port }));
         devicesTimer = setInterval(() => {
           peer.refresh();

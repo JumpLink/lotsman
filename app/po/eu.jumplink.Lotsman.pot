@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-24 13:38+0100\n"
+"POT-Creation-Date: 2026-12-24 13:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -553,36 +553,36 @@ msgstr ""
 msgid "This session continues on {device}."
 msgstr ""
 
-#: app/src/core/session-offer.ts:67
+#: app/src/core/session-offer.ts:73
 msgid ""
 "{device} has not said which agents it runs. There, allow this device to view "
 "it, under Devices."
 msgstr ""
 
-#: app/src/core/session-offer.ts:98
+#: app/src/core/session-offer.ts:104
 msgid "{device} is still taking another session from here."
 msgstr ""
 
-#: app/src/core/session-offer.ts:101
+#: app/src/core/session-offer.ts:107
 msgid ""
 "The last move to {device} came to nothing. Wait a while, then try again."
 msgstr ""
 
-#: app/src/core/session-offer.ts:114
+#: app/src/core/session-offer.ts:120
 msgid "{device} could not read the session: {reason}"
 msgstr ""
 
-#: app/src/core/session-offer.ts:121
+#: app/src/core/session-offer.ts:127
 msgid "{device} does not list that session."
 msgstr ""
 
-#: app/src/core/session-offer.ts:124
+#: app/src/core/session-offer.ts:130
 msgid ""
 "{device} does not run {agent}. A session moves only to a device with the "
 "same agent."
 msgstr ""
 
-#: app/src/core/session-offer.ts:139
+#: app/src/core/session-offer.ts:145
 msgid "{device} did not answer."
 msgstr ""
 
@@ -1060,7 +1060,7 @@ msgid ""
 msgstr ""
 
 #: app/src/frontends/cli/auth.ts:93 app/src/frontends/cli/cancel.ts:75
-#: app/src/frontends/cli/listen-deps.ts:146 app/src/frontends/cli/resume.ts:140
+#: app/src/frontends/cli/listen-deps.ts:155 app/src/frontends/cli/resume.ts:140
 #: app/src/frontends/cli/start.ts:103
 msgid "  [agent] {line}"
 msgstr ""
@@ -1129,7 +1129,7 @@ msgstr ""
 msgid "--account goes with --agent: name the agent it belongs to"
 msgstr ""
 
-#: app/src/frontends/cli/choose.ts:60 app/src/frontends/cli/listen-deps.ts:139
+#: app/src/frontends/cli/choose.ts:60 app/src/frontends/cli/listen-deps.ts:148
 #: app/src/frontends/cli/listen.ts:156 app/src/frontends/cli/listen.ts:283
 #: app/src/frontends/cli/questions.ts:33
 msgid "  {problem}"
@@ -1140,101 +1140,118 @@ msgstr ""
 msgid "  {note}"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:31
+#: app/src/frontends/cli/devices.ts:39
 msgid "none"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:51
+#: app/src/frontends/cli/devices.ts:75
 msgid ""
 "Run this on the other device within five minutes (`lotsman devices pair "
 "<code>`):"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:53
+#: app/src/frontends/cli/devices.ts:77
 msgid "Waiting for the other device… (Ctrl-C cancels)"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:83
+#: app/src/frontends/cli/devices.ts:107
 msgid "pair devices and set what each may do"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:88
+#: app/src/frontends/cli/devices.ts:112
 msgid "show a pairing code, or pair with the code from another device"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:91
+#: app/src/frontends/cli/devices.ts:115
 msgid "the code the other device shows"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:94
+#: app/src/frontends/cli/devices.ts:118
 msgid "the name this device shows (default: host name)"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:98
+#: app/src/frontends/cli/devices.ts:122
 msgid "port to listen on while showing a code (default: any)"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:113
-msgid "list the paired devices and their rights"
-msgstr ""
-
-#: app/src/frontends/cli/devices.ts:114
-msgid "print the devices as JSON"
-msgstr ""
-
-#: app/src/frontends/cli/devices.ts:123
-msgid "no paired devices — `lotsman devices pair` starts one"
-msgstr ""
-
 #: app/src/frontends/cli/devices.ts:127
-msgid "revoked"
-msgstr ""
-
-#: app/src/frontends/cli/devices.ts:134
-msgid "rename a device"
-msgstr ""
-
-#: app/src/frontends/cli/devices.ts:137 app/src/frontends/cli/devices.ts:151
-#: app/src/frontends/cli/devices.ts:176
-msgid "device id, id prefix or name"
-msgstr ""
-
-#: app/src/frontends/cli/devices.ts:138
-msgid "the new name"
+msgid ""
+"a name or address this device is also reached at, for one on another network"
 msgstr ""
 
 #: app/src/frontends/cli/devices.ts:143
-msgid "{id} is now called {name}"
+msgid "list the paired devices and their rights"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:149
-msgid "refuse a device from now on (the entry stays, so it stays recognised)"
+#: app/src/frontends/cli/devices.ts:144
+msgid "print the devices as JSON"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:155
-msgid "{name} ({id}) is revoked"
+#: app/src/frontends/cli/devices.ts:153
+msgid "no paired devices — `lotsman devices pair` starts one"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:172
-msgid "let a device carry a kind of answer ({rights}, or all)"
+#: app/src/frontends/cli/devices.ts:157
+msgid "revoked"
+msgstr ""
+
+#: app/src/frontends/cli/devices.ts:164
+msgid "rename a device"
+msgstr ""
+
+#: app/src/frontends/cli/devices.ts:167 app/src/frontends/cli/devices.ts:182
+#: app/src/frontends/cli/devices.ts:199 app/src/frontends/cli/devices.ts:224
+msgid "device id, id prefix or name"
+msgstr ""
+
+#: app/src/frontends/cli/devices.ts:168
+msgid "the new name"
 msgstr ""
 
 #: app/src/frontends/cli/devices.ts:173
+msgid "{id} is now called {name}"
+msgstr ""
+
+#: app/src/frontends/cli/devices.ts:179
+msgid "say where a device on another network is reached (host:port)"
+msgstr ""
+
+#: app/src/frontends/cli/devices.ts:185
+msgid "its name or address, and the port its `lotsman listen` was given"
+msgstr ""
+
+#: app/src/frontends/cli/devices.ts:191
+msgid "{name} is looked for at {address} too"
+msgstr ""
+
+#: app/src/frontends/cli/devices.ts:197
+msgid "refuse a device from now on (the entry stays, so it stays recognised)"
+msgstr ""
+
+#: app/src/frontends/cli/devices.ts:203
+msgid "{name} ({id}) is revoked"
+msgstr ""
+
+#: app/src/frontends/cli/devices.ts:220
+msgid "let a device carry a kind of answer ({rights}, or all)"
+msgstr ""
+
+#: app/src/frontends/cli/devices.ts:221
 msgid "take a right away from a device ({rights}, or all)"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:184
+#: app/src/frontends/cli/devices.ts:232
 msgid "{name} ({id}): {rights}"
 msgstr ""
 
-#: app/src/frontends/cli/listen-deps.ts:45
+#: app/src/frontends/cli/listen-deps.ts:46
 msgid ""
 "The users, profiles and tasks of tasks.json were copied to {dir}, one file "
 "or directory each. tasks.json is not read any more and not changed; edit the "
 "new files."
 msgstr ""
 
-#: app/src/frontends/cli/listen-deps.ts:57
+#: app/src/frontends/cli/listen-deps.ts:64
 msgid "  {warning}"
 msgstr ""
 
@@ -1291,60 +1308,60 @@ msgid ""
 "not starting a second"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:370
+#: app/src/frontends/cli/listen.ts:372
 msgid "  devices: listening on port {port} for paired devices"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:379
+#: app/src/frontends/cli/listen.ts:381
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:390 app/src/frontends/cli/listen.ts:399
-#: app/src/frontends/cli/listen.ts:401
+#: app/src/frontends/cli/listen.ts:392 app/src/frontends/cli/listen.ts:401
+#: app/src/frontends/cli/listen.ts:403
 msgid "  memory: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:398
+#: app/src/frontends/cli/listen.ts:400
 msgid "Memory is fine again."
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:439 app/src/frontends/cli/listen.ts:470
-#: app/src/frontends/cli/listen.ts:494 app/src/frontends/cli/listen.ts:502
-#: app/src/frontends/cli/listen.ts:548
+#: app/src/frontends/cli/listen.ts:441 app/src/frontends/cli/listen.ts:472
+#: app/src/frontends/cli/listen.ts:496 app/src/frontends/cli/listen.ts:504
+#: app/src/frontends/cli/listen.ts:550
 msgid "  sessions: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:496
+#: app/src/frontends/cli/listen.ts:498
 msgid "  sessions: a window opened now runs its chats here"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:510
+#: app/src/frontends/cli/listen.ts:512
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:517
+#: app/src/frontends/cli/listen.ts:519
 msgid "  sessions: not hosted ({reason})"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:537
+#: app/src/frontends/cli/listen.ts:539
 msgid "Agent update"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:540
+#: app/src/frontends/cli/listen.ts:542
 msgid "  agent updates: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:560
+#: app/src/frontends/cli/listen.ts:562
 msgid "  stopping: {why}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:569
+#: app/src/frontends/cli/listen.ts:571
 msgid "  window answer: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:572
+#: app/src/frontends/cli/listen.ts:574
 msgid "  window answer: {reason}"
 msgstr ""
 

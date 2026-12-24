@@ -399,7 +399,13 @@ export class DeviceNode {
         },
         ...(this.#options.beacon ?? {}),
       });
-      beacon.on('error', (error: unknown) => this.#log(`beacon: ${describe(error)}`));
+      // One goes out every five seconds; on a network that takes none the same line would fill the log.
+      let told = '';
+      beacon.on('error', (error: unknown) => {
+        const problem = describe(error);
+        if (problem !== told) this.#log(`beacon: ${problem}`);
+        told = problem;
+      });
       beacon.on('discovered', (device: Device, address: string) => {
         sought.heard(device.id);
         this.#candidates.seen(device.id, address);
@@ -447,7 +453,16 @@ export class DeviceNode {
 
   /** Take the device file's current state; starts links to new devices and drops mirrors of revoked ones. */
   refreshDevices(fresh: DeviceList): boolean {
+    const known = new Map(this.#options.devices.list().map(({ id, addresses }) => [id, [...addresses]]));
     const changed = mergeDeviceList(this.#options.devices, fresh);
+    // An attempt at an address nobody answers at hangs for minutes, and a link makes one at a time: a device
+    // with a new address gets a new link, or the address would have to wait for that.
+    for (const { id, addresses } of this.#options.devices.list()) {
+      const before = known.get(id);
+      if (!before || this.connected(id) || addresses.every((address) => before.includes(address))) continue;
+      this.#links.get(id)?.stop();
+      this.#links.delete(id);
+    }
     if (!this.#stopped) this.#linkDevices();
     this.#dropRevokedMirrors();
     return changed;

@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { encodeQr, qrPixels } from '@lotsman/core';
+import { encodeQr, qrLines, qrPixels } from '@lotsman/core';
 
 // `qrencode -l L -m 0 -t ASCII -8 'lotsman://pair?id=a1b2c3&s=xyz789&a=10.0.0.5:4242'`, 1 = dark.
 const EXPECTED = `
@@ -82,6 +82,23 @@ export default async () => {
         thrown = true;
       }
       expect(thrown).toBe(true);
+    });
+
+    await it('draws the same modules as lines for a terminal, black on white', async () => {
+      const matrix = encodeQr('gjsify-peer:1?app=synthetic');
+      const lines = qrLines(matrix, 2);
+      expect(lines.length).toBe(Math.ceil((matrix.size + 4) / 2));
+      const shown = lines.map((line) => {
+        expect(line.startsWith('\x1b[30;107m') && line.endsWith('\x1b[0m')).toBe(true);
+        return line.slice(9, -4);
+      });
+      const dark = (x: number, y: number) =>
+        (y % 2 === 0 ? '▀█' : '▄█').includes(shown[(y - (y % 2)) / 2]![x] ?? '');
+      let wrong = 0;
+      for (let y = 0; y < matrix.size; y++)
+        for (let x = 0; x < matrix.size; x++) if (dark(x + 2, y + 2) !== matrix.modules[y]![x]) wrong++;
+      expect(wrong).toBe(0);
+      expect(shown[0]!.trim()).toBe('');
     });
 
     await it('draws pixels with a quiet zone', async () => {

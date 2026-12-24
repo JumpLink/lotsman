@@ -16,6 +16,7 @@ import {
   deviceStore,
   devicePaths,
   readDevices,
+  readNodePort,
   readPresence,
   writeDevices,
   presenceWriter,
@@ -208,6 +209,54 @@ export default async () => {
         // The code is single-use.
         const again = await scanner.pairWith(offer.uri);
         expect(again.ok).toBe(false);
+      });
+    });
+
+    await it('keeps the address of the node, not of the pairing, when the code names both', async () => {
+      await withState(async (root) => {
+        const paths = devicePaths(join(root, 'a'));
+        const shower = new DeviceManager({
+          store: deviceStore(paths),
+          name: () => 'Shower',
+          addresses: (port) => [`127.0.0.1:${port}`, `192.0.2.7:${port}`],
+        });
+        const store = deviceStore(devicePaths(join(root, 'b')));
+        const scanner = new DeviceManager({ store, name: () => 'Scanner' });
+        writePresence(paths, [], 47700);
+        const offer = await shower.offerPairing({ hosts: ['localhost', 'server.example'] });
+        if ('ok' in offer) throw new Error(offer.message);
+        expect((await scanner.pairWith(offer.uri)).ok).toBe(true);
+        await offer.done;
+        // Neither the port of the pairing, closed by now, nor "this machine", which is another one there.
+        expect(store.read().list.list()[0]!.addresses).toStrictEqual([
+          'server.example:47700',
+          '192.0.2.7:47700',
+        ]);
+      });
+    });
+
+    await it('takes an address by hand, with a port, and keeps the ones it has', async () => {
+      await withState((root) => {
+        const manager = seeded(root);
+        expect(manager.addAddress('Test Laptop', 'server.example:47700').ok).toBe(true);
+        expect(manager.addAddress('bbbb2222', '192.0.2.7:47700').ok).toBe(true);
+        for (const bad of ['server.example', 'server.example:0', 'server.example:70000', 'a b:1', ''])
+          expect(manager.addAddress('bbbb2222', bad).ok).toBe(false);
+        const { addresses, rights } = readDevices(devicePaths(root)).get('bbbb2222')!;
+        expect(addresses).toStrictEqual(['server.example:47700', '192.0.2.7:47700']);
+        expect(rights.length).toBe(0);
+      });
+    });
+
+    await it('names no node that is gone, and refuses an address with a port', async () => {
+      await withState(async (root) => {
+        const paths = devicePaths(root);
+        writePresence(paths, [], 47700);
+        expect(readNodePort(paths)).toBe(47700);
+        expect(readNodePort(paths, () => Date.now() + 60_000)).toBe(null);
+        const manager = new DeviceManager({ store: deviceStore(paths), name: () => 'Shower' });
+        const offer = await manager.offerPairing({ hosts: ['server.example:47700'] });
+        expect('ok' in offer && offer.message.includes('server.example:47700')).toBe(true);
       });
     });
 
