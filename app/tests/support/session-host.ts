@@ -25,7 +25,13 @@ import {
   type SpecContext,
 } from '@lotsman/core';
 import type { SessionConfigOption } from '@lotsman/acp/types';
-import { appendTurns, type SessionRecord } from '@lotsman/session';
+import {
+  appendTurns,
+  listedOf,
+  type ListedSession,
+  type SessionRecord,
+  type TranscriptEntry,
+} from '@lotsman/session';
 
 import type { SessionRoom } from '../../src/core/memory-watch.ts';
 import type { DeskDevice, LiveSession, SessionDesk, SessionHost } from '../../src/core/session-desk.ts';
@@ -142,8 +148,21 @@ export class TestSessionHost implements SessionHost {
     this.memory = options.room ?? { enough: true, available: 4 * 1024 ** 3 };
   }
 
+  /** What the store holds, for a test to look into: the desk is given no such thing. */
   records(): readonly SessionRecord[] {
     return this.#records;
+  }
+
+  heads(): readonly ListedSession[] {
+    return this.#records.map(listedOf);
+  }
+
+  head(id: string): ListedSession | undefined {
+    return this.heads().find((head) => head.id === id);
+  }
+
+  ending(id: string): readonly TranscriptEntry[] {
+    return this.record(id)?.turns ?? [];
   }
 
   record(id: string): SessionRecord | undefined {

@@ -1,0 +1,73 @@
+/**
+ * This person's own sessions in the store, for whoever lists them again and again: paired devices (`s.list`,
+ * `s.read`, ADR 0034), the session tools, the window's list. **Nothing here reads a transcript whole**: a list
+ * gets heads, a reader that polls gets the end. Who needs one conversation asks the store for it (`get`).
+ */
+
+import { READ_WINDOW, type SessionSource } from '@lotsman/core';
+import {
+  forPrincipal,
+  isAgentChild,
+  labelOf,
+  LOCAL_PRINCIPAL,
+  type ListedSession,
+  type SessionRecord,
+  type SessionStore,
+  type TailWindow,
+  type TranscriptEntry,
+  type TranscriptTail,
+} from '@lotsman/session';
+
+export interface OwnSessions extends Pick<SessionSource, 'heads' | 'tail'> {
+  head(id: string): ListedSession | undefined;
+  /** The last lines of one session: how its last turn ended. */
+  ending(id: string): readonly TranscriptEntry[];
+}
+
+/** `flush`: write what this process holds back first (`TurnWriter`), so that a reader sees what was said. */
+export function ownSessions(
+  store: Pick<SessionStore, 'heads' | 'head' | 'tail'>,
+  flush: () => void = () => undefined,
+): OwnSessions {
+  const isOwn = (head: Pick<SessionRecord, 'principal'>): boolean => head.principal === LOCAL_PRINCIPAL;
+  const tail = (id: string, window: TailWindow): TranscriptTail | undefined => {
+    flush();
+    const found = store.tail(id, window);
+    return found && isOwn(found.head) ? found : undefined;
+  };
+  return {
+    heads: () => {
+      flush();
+      return forPrincipal(store.heads(), LOCAL_PRINCIPAL);
+    },
+    head: (id) => {
+      flush();
+      const head = store.head(id);
+      return head && isOwn(head) ? head : undefined;
+    },
+    tail,
+    ending: (id) => tail(id, { max: READ_WINDOW })?.entries ?? [],
+  };
+}
+
+/**
+ * The list of a window brought up to date with the store: `known` as it was read before, `heads` as they are
+ * now. A conversation is read (`load`) only where a row could not be drawn from what is there: a session the
+ * window does not have yet, or one whose name comes from lines it has not seen.
+ */
+export function refreshedList(
+  known: readonly SessionRecord[],
+  heads: readonly ListedSession[],
+  load: (id: string) => SessionRecord | undefined,
+): SessionRecord[] {
+  const byId = new Map(known.map((record) => [record.id, record]));
+  return heads.flatMap(({ label, ...head }) => {
+    if (isAgentChild(head)) return [{ ...head, turns: [] }];
+    const before = byId.get(head.id);
+    if (before) {
+      const record = { ...head, turns: before.turns };
+      if (labelOf(record) === label) return [record];
+    }
+    return load(head.id) ?? [];
+  });
+}

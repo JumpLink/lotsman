@@ -33,7 +33,7 @@
 
 import { _, _p } from '../i18n.ts';
 import { dayAndMonth } from '@lotsman/core';
-import { byRecency, isAgentChild, type SessionRecord } from '@lotsman/session';
+import { byRecency, isAgentChild, type SessionHead, type SessionRecord } from '@lotsman/session';
 
 export type SessionGroupLabel = 'today' | 'yesterday' | 'this-week' | 'earlier';
 
@@ -219,10 +219,10 @@ export const ENDED_SUBAGENTS_LISTED = 5;
  * which stay whatever their age: those that work, wait or are open. By parent, the ids left out.
  */
 export function olderSubagents(
-  records: readonly SessionRecord[],
+  records: readonly SessionHead[],
   kept: (id: string) => boolean,
 ): Map<string, Set<string>> {
-  const byParent = new Map<string, SessionRecord[]>();
+  const byParent = new Map<string, SessionHead[]>();
   for (const record of records) {
     if (!isAgentChild(record) || kept(record.id)) continue;
     const list = byParent.get(record.parent!) ?? [];

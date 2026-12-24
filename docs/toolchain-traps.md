@@ -47,6 +47,15 @@ gjsify bug**: `@gjsify/child_process` carries `runtimes.node: "none"` because th
 nothing to port under Node, and `test.node.mjs` (48 KB) is a parity suite against the real
 `node:child_process`, not a Node port.
 
+## `statSync` reads the file on GJS
+
+> **On GJS a `statSync` costs more than reading a small file.**
+
+Gio guesses the content type of a file by opening and reading it. Measured on 230 record files: 32 ms for
+one `statSync` each, 6 ms to read and parse them all. So a cache that asks every file for its time is slower
+than no cache. Ask the directory once, or an open file (`fstatSync`). `app/tests/probes/store-reads.ts` prints
+reads and time per request.
+
 ## Named imports from a `.blp`
 
 > **No file in this repo imports anything but the default from a `.blp`.**

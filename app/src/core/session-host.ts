@@ -15,6 +15,7 @@
 
 import { ownServersOf, resolveContext } from './agent-accounts.ts';
 import { accountMover, forgetSetAside, otherAccountsWith } from './account-state.ts';
+import { ownSessions } from './own-sessions.ts';
 import { mcpSwitches } from './mcp-switches.ts';
 import { FileInbox } from './file-inbox.ts';
 import { questionBook } from './question-state.ts';
@@ -67,9 +68,7 @@ import {
   LOCAL_PRINCIPAL,
   createSessionStore,
   createTurnWriter,
-  forPrincipal,
   isAgentChild,
-  labelOf,
   type SessionStore,
   type TurnWriter,
   withParent,
@@ -167,6 +166,7 @@ export function hostSessionOptions(
 } {
   const store = shared?.store ?? createSessionStore(paths.sessionsFile);
   const writer = shared?.writer ?? createTurnWriter(store);
+  const own = ownSessions(store);
   const configCache = fileConfigCache(configCacheFile());
   const context = () => resolveContext(paths, false, false);
   // What no window opens gets this device's servers all the same (ADR 0052). Whoever opens a chat first starts
@@ -176,7 +176,7 @@ export function hostSessionOptions(
   return {
     agentReach: remoteAgentReach(
       () => agentCallsOpen(readSettings(paths.settingsFile).settings.agentCalls),
-      () => forPrincipal(store.all(), LOCAL_PRINCIPAL),
+      (id) => own.head(id),
     ),
     takeImage: (device, tid, session) =>
       new FileInbox(join(listenPaths().stateDir, 'devices', 'inbox')).take(device, tid, session),
@@ -207,11 +207,12 @@ export function hostSessionOptions(
     subagent: storedSubagent(store, writer, boundSession),
     records: () =>
       // A subagent goes on with its parent's turn, never by itself, so none is named there.
-      forPrincipal(store.all(), LOCAL_PRINCIPAL)
+      own
+        .heads()
         .filter((record) => !isAgentChild(record))
         .map((record) => ({
           id: record.id,
-          title: labelOf(record),
+          title: record.label,
           cwd: record.cwd,
           ...(record.parent !== undefined && record.parentDevice === undefined
             ? { parent: record.parent }
@@ -252,8 +253,8 @@ export function hostSessionOptions(
     resume: (id) => {
       writer.flush();
       // Only what `s.list` shows a device: this machine's own sessions.
-      const record = forPrincipal(store.all(), LOCAL_PRINCIPAL).find((candidate) => candidate.id === id);
-      if (!record) return null;
+      const record = store.get(id);
+      if (record?.principal !== LOCAL_PRINCIPAL) return null;
       // Its parent's process runs it, or nothing does (ADR 0051): no agent is started on it.
       if (isAgentChild(record)) throw new Error(subagentReadOnly());
       // A session another device took over is a read-only copy (ADR 0040): no device opens an agent on it.

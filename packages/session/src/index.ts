@@ -8,4 +8,5 @@
 
 export * from './model.ts';
 export * from './store.ts';
+export { SETTLED_MS } from './transcript-file.ts';
 export * from './turn-writer.ts';

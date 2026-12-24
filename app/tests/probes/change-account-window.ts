@@ -24,6 +24,7 @@ import {
 import { appendTurns, withAccount, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
 
 import { installWidgetCss } from '../../../packages/widget/src/css.ts';
+import { sourceOf } from '../support/session-source.ts';
 import { readHooks } from '../../src/frontends/gui/hooks.ts';
 import { MainWindow } from '../../src/frontends/gui/window.ts';
 import { initI18n } from '../../src/i18n-gettext.ts';
@@ -143,6 +144,7 @@ app.connect('activate', () => {
   const window = new MainWindow(app, {
     hooks: { ...readHooks({}), session: 'ses_one' },
     loadSessions: () => [...records.values()],
+    listed: sourceOf(() => [...records.values()]),
     loadSession: (id) => records.get(id),
     agent: stand,
     newChat: { cwd: () => cwd, home: homedir() },

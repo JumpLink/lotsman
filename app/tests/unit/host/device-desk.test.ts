@@ -37,6 +37,7 @@ import { newSession, type SessionRecord, type TranscriptEntry } from '@lotsman/s
 
 import { remotePeers } from '../../../src/core/remote-peers.ts';
 import { remoteSource } from '../../../src/core/remote-source.ts';
+import { sourceOf } from '../../support/session-source.ts';
 
 function memoryBook(initial: Question[] = []): QuestionBook {
   let list = initial;
@@ -227,7 +228,7 @@ export default async () => {
           answered.push(`${id}:${text}`);
           return { mode: 'allowed', message: 'ok', question: null, run: null };
         },
-        sessions: { records: () => records, running: () => false },
+        sessions: { ...sourceOf(() => records), running: () => false },
         takeOver: {
           describe: (id) => (id === 'ses_a' ? { agent: 'pi', cwd: '/synthetic/home/project-x' } : null),
           blocker: () => null,
@@ -468,7 +469,7 @@ export default async () => {
           ...more,
         });
       const from = node(a, 'Test Desktop', {
-        sessions: { records: () => [record('ses_a', [entry(0)])] },
+        sessions: sourceOf(() => [record('ses_a', [entry(0)])]),
         takeOver: {
           describe: () => ({ agent: 'pi', cwd: '/synthetic/home/project-x' }),
           blocker: () => null,

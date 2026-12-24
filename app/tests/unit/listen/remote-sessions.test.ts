@@ -7,6 +7,10 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { DeviceList, PairingSession, PeerEndpoint, generateIdentity, parsePairingUri } from '@gjsify/peer';
 import type { DeviceIdentity } from '@gjsify/peer';
 import {
@@ -21,16 +25,19 @@ import {
   parseQuestionCard,
   parseWireTranscript,
   permissionCard,
-  readTranscript,
   targetOf,
   toWireEntry,
+  toWireTranscript,
   transcriptEntryOf,
+  type DeviceNodeOptions,
   type Question,
   type QuestionBook,
   type SessionFetcher,
   type WireTranscript,
 } from '@lotsman/core';
-import { newSession, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
+import { createSessionStore, newSession, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
+import { ownSessions } from '../../../src/core/own-sessions.ts';
+import { sourceOf, tailOf } from '../../support/session-source.ts';
 
 function memoryBook(initial: Question[] = []): QuestionBook {
   let list = initial;
@@ -101,6 +108,9 @@ function record(id: string, turns: TranscriptEntry[]): SessionRecord {
   return { ...base, turns };
 }
 
+const readWindow = (served: SessionRecord, after?: number): WireTranscript =>
+  toWireTranscript(tailOf(served, { max: READ_WINDOW, ...(after === undefined ? {} : { after }) }));
+
 const VIEW = {
   tool: 'synthetic_tool',
   kind: 'execute',
@@ -157,7 +167,7 @@ export default async () => {
         entry(1, { kind: 'user', text: '', prompt: true, images: [image] }),
         entry(2, { kind: 'system', failure }),
       ];
-      const wire = JSON.parse(JSON.stringify(readTranscript(record('ses_f', turns)))) as WireTranscript;
+      const wire = JSON.parse(JSON.stringify(readWindow(record('ses_f', turns)))) as WireTranscript;
       const back = parseWireTranscript(wire)?.entries.map(transcriptEntryOf);
       expect(back?.[0]?.prompt).toBe(true);
       expect(back?.[0]?.picturesLeft).toBe(1);
@@ -173,19 +183,18 @@ export default async () => {
         'ses_long',
         Array.from({ length: READ_WINDOW + 20 }, (_u, i) => entry(i)),
       );
-      const first = readTranscript(long);
+      const first = readWindow(long);
       expect(first.from).toBe(20);
       expect(first.entries.length).toBe(READ_WINDOW);
-      expect(readTranscript(long, long.turns.length - 2).entries.length).toBe(2);
-      expect(readTranscript(long, 0).from).toBe(20); // too far back: a snapshot again
+      expect(readWindow(long, long.turns.length - 2).entries.length).toBe(2);
+      expect(readWindow(long, 0).from).toBe(20); // too far back: a snapshot again
     });
 
     await it('the viewer follows, and takes a new snapshot when a session starts over', async () => {
       let turns = [entry(0), entry(1)];
       const fetcher: SessionFetcher = {
         listSessions: async () => [],
-        readSession: async (_d, id, after): Promise<WireTranscript> =>
-          readTranscript(record(id, turns), after),
+        readSession: async (_d, id, after): Promise<WireTranscript> => readWindow(record(id, turns), after),
       };
       const remote = new RemoteSessions(fetcher);
       expect(await remote.follow('dev', 'ses_1')).toBe(true);
@@ -214,7 +223,7 @@ export default async () => {
         listSessions: async () => [],
         readSession: async (_d, _id, after) => {
           asked.push(after);
-          return parseWireTranscript(JSON.parse(JSON.stringify(readTranscript(served, after))))!;
+          return parseWireTranscript(JSON.parse(JSON.stringify(readWindow(served, after))))!;
         },
       });
       await remote.follow('dev', 'ses_1');
@@ -333,7 +342,7 @@ export default async () => {
           return { mode: 'allowed', message: 'ok', question: null, run: null };
         },
         sessions: {
-          records: () => records,
+          ...sourceOf(() => records),
           running: (id) => id === 'ses_b',
           agentRuns: (id) => id === 'ses_b' || id === 'ses_c',
         },
@@ -429,6 +438,54 @@ export default async () => {
       }
     });
 
+    await it('a list reads no transcript, and a read only the one it is asked for', async () => {
+      const { a, b } = await pair();
+      const phone = a.list.list()[0]!;
+      const desktop = b.list.list()[0]!;
+      allowRights(a.list, phone.id, ['view']);
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-served-'));
+      const store = createSessionStore(join(dir, 'sessions.json'));
+      for (const id of ['ses_a', 'ses_b']) store.create(record(id, [entry(0), entry(1)]));
+      // Whoever opens this transcript fails, on either runtime: it is a directory.
+      const closed = join(dir, 'sessions.d', 'ses_b.jsonl');
+      rmSync(closed);
+      mkdirSync(closed);
+      const node = (own: typeof a, name: string, more: Partial<DeviceNodeOptions>) =>
+        new DeviceNode({
+          identity: own.identity,
+          devices: own.list,
+          name,
+          questions: memoryBook(),
+          answer: async () => {
+            throw new Error('no question');
+          },
+          port: 0,
+          host: '127.0.0.1',
+          beacon: false,
+          ...FAST,
+          ...more,
+        });
+      const nodeA = node(a, 'Test Desktop', { sessions: ownSessions(store) });
+      const nodeB = node(b, 'Test Phone', {});
+      b.list.addAddress(desktop.id, `127.0.0.1:${await nodeA.start()}`);
+      await nodeB.start();
+      try {
+        await until(() => nodeB.connected(desktop.id), 'the channel');
+        expect(() => store.all()).toThrow();
+        const listed = await nodeB.listSessions(desktop.id);
+        expect(listed.map((s) => s.label).sort()).toStrictEqual(['Synthetic ses_a', 'Synthetic ses_b']);
+        expect((await nodeB.readSession(desktop.id, 'ses_a')).entries.length).toBe(2);
+        expect((await nodeB.readSession(desktop.id, 'ses_a', 2)).entries.length).toBe(0);
+        let unknown = '';
+        await nodeB.readSession(desktop.id, 'ses_x').catch((error: Error) => void (unknown = error.message));
+        expect(unknown).toContain('there is no session ses_x');
+      } finally {
+        await nodeB.stop();
+        await nodeA.stop();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     await it('takes a session over between two nodes: rights, the transfer in pieces, commit, and the news', async () => {
       const { a, b } = await pair();
       const phone = a.list.list()[0]!;
@@ -444,7 +501,7 @@ export default async () => {
         answer: async () => {
           throw new Error('no question');
         },
-        sessions: { records: () => [record('ses_t', [entry(0)])] },
+        sessions: sourceOf(() => [record('ses_t', [entry(0)])]),
         takeOver: {
           describe: (id) => (id === 'ses_t' ? { agent: 'pi', cwd: '/synthetic/home/project-x' } : null),
           blocker: () => null,

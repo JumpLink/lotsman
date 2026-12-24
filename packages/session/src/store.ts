@@ -52,14 +52,20 @@ import {
   byRecency,
   holdsPrompt,
   isAgentChild,
+  labelFromStart,
   localParentOf,
   withoutArchived,
   type HostRecord,
+  type ListedSession,
   type McpCall,
+  type SessionHead,
   type SessionRecord,
+  type TailWindow,
   type ToolCallRecord,
   type TranscriptEntry,
+  type TranscriptTail,
 } from './model.ts';
+import { SETTLED_MS, TranscriptTails, transcriptStart } from './transcript-file.ts';
 
 export interface SessionStore {
   /**
@@ -67,8 +73,19 @@ export interface SessionStore {
    * dozens a day, and every start of the app reads this list. `get` reads the whole record.
    */
   all(): SessionRecord[];
-  /** Every record without its transcript, in no order: what a tree or a mark is read from, quickly. */
-  heads(): SessionHead[];
+  /**
+   * Every record without its transcript, newest first: what a list, a tree or a mark is read from. Cheap to
+   * ask again, so this and not `all` is what anything that runs more than once reads. A record file changed
+   * in place, by hand and not by a Lotsman, shows within `HEADS_LOOK_MS`.
+   */
+  heads(): ListedSession[];
+  /** One of them, always as the file is now. */
+  head(id: string): ListedSession | undefined;
+  /**
+   * The end of one transcript, for a reader that polls it: a transcript that did not change is not read
+   * again, and of one that grew only the new lines are. Only positions are kept in memory, no text.
+   */
+  tail(id: string, window: TailWindow): TranscriptTail | undefined;
   /** How often a message written here brought a session back out of the archive (ADR 0055). */
   broughtBack(): number;
   get(id: string): SessionRecord | undefined;
@@ -98,9 +115,6 @@ export interface SessionStore {
    */
   removeFromCopies(ids: readonly string[]): readonly string[];
 }
-
-/** A record without its transcript. */
-export type SessionHead = Omit<SessionRecord, 'turns'>;
 
 /** What `appendMany` could not write. */
 export interface AppendResult {
@@ -158,7 +172,12 @@ export interface SessionStoreLockOptions {
 
 export interface SessionStoreOptions {
   readonly lock?: SessionStoreLockOptions;
+  /** The clock `heads` and `tail` judge the age of a look with. Default: `Date.now`. */
+  readonly now?: () => number;
 }
+
+/** How long `heads` goes by the directory alone before it reads every record file again. */
+export const HEADS_LOOK_MS = 10_000;
 
 /** Names this process in a lock it holds, beside its pid: a pid alone can be reused or repeat across namespaces. */
 const PROCESS_TOKEN = `${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -513,19 +532,28 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     if (top.kind === 'none') writeMarker();
   };
 
-  const readJsonFile = <T>(path: string): T | undefined => {
-    let raw: string;
+  /** The text of a record file, `undefined` when there is none. */
+  const readHeadText = (stem: string): string | undefined => {
     try {
-      raw = readFileSync(path, 'utf8');
+      return readFileSync(join(dir, `${stem}.json`), 'utf8');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
       throw error;
     }
+  };
+
+  const parseHead = (stem: string, raw: string): SessionHead => {
+    let head: SessionHead;
     try {
-      return JSON.parse(raw) as T;
+      head = JSON.parse(raw) as SessionHead;
     } catch (error) {
-      throw new Error(`${path} is not valid JSON: ${(error as Error).message}`);
+      throw new Error(`${join(dir, `${stem}.json`)} is not valid JSON: ${(error as Error).message}`);
     }
+    // The checked copy is what is returned: `checkRecord` drops fields that are not usable, in place.
+    const record = { ...head, turns: [] } as SessionRecord;
+    checkRecord(record);
+    const { turns: _none, ...checked } = record;
+    return checked;
   };
 
   /** The transcript file's text, `''` when there is none. */
@@ -562,28 +590,19 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
   };
 
   /** The record without its transcript, as the file `<stem>.json` holds it, or `undefined`. */
-  const readHeadAt = (stem: string): Omit<SessionRecord, 'turns'> | undefined => {
-    const head = readJsonFile<Omit<SessionRecord, 'turns'>>(join(dir, `${stem}.json`));
-    if (head === undefined) return undefined;
-    // The checked copy is what is returned: `checkRecord` drops fields that are not usable, in place.
-    const record = { ...head, turns: [] } as SessionRecord;
-    checkRecord(record);
-    const { turns: _none, ...checked } = record;
-    return checked;
+  const readHeadAt = (stem: string): SessionHead | undefined => {
+    const raw = readHeadText(stem);
+    return raw === undefined ? undefined : parseHead(stem, raw);
   };
 
   /** The record of `id` without its transcript; `undefined` also when a long id's file is another's. */
-  const readHead = (id: string): Omit<SessionRecord, 'turns'> | undefined => {
+  const readHead = (id: string): SessionHead | undefined => {
     const head = readHeadAt(fileKey(id));
     return head?.id === id ? head : undefined;
   };
 
   /** A whole record from its files. `held`: the caller holds the lock (see `readTurns`). */
-  const readRecordAt = (
-    stem: string,
-    head: Omit<SessionRecord, 'turns'>,
-    held: boolean,
-  ): SessionRecord | undefined => {
+  const readRecordAt = (stem: string, head: SessionHead, held: boolean): SessionRecord | undefined => {
     const turns = readTurns(stem, held);
     // Removed by another process between the two reads: gone, not a session without lines.
     if (!held && !existsSync(join(dir, `${stem}.json`))) return undefined;
@@ -663,14 +682,84 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     return records.sort(byRecency);
   };
 
-  const heads = (): SessionHead[] => {
+  /**
+   * The heads as last read, by file name. **Compared by their text, not by a `stat`**: these files are half a
+   * kilobyte, and on GJS a `stat` opens and reads the file as well and takes five times as long as reading it.
+   * `openAt`: how long the transcript was when it had too few lines to settle the label (`labelFromStart`).
+   */
+  const known = new Map<string, { text: string; head: ListedSession; openAt: number | null }>();
+  /** What the last look at the whole directory found. */
+  let listed: { stamp: string; settled: boolean; at: number; heads: readonly ListedSession[] } | null = null;
+  const now = options.now ?? Date.now;
+  const tails = new TranscriptTails(locked, now);
+
+  const listedAt = (stem: string): ListedSession | undefined => {
+    const text = readHeadText(stem);
+    if (text === undefined) {
+      known.delete(stem);
+      return undefined;
+    }
+    const path = join(dir, `${stem}.jsonl`);
+    const sizeNow = (): number => statSync(path, { throwIfNoEntry: false })?.size ?? 0;
+    const before = known.get(stem);
+    if (before?.text === text && (before.openAt === null || before.openAt === sizeNow())) return before.head;
+    const head = parseHead(stem, text);
+    // The size first: lines added while the start is read make the next look read it again.
+    let openAt: number | null = null;
+    const { label, settled } = labelFromStart(head, () => {
+      openAt = sizeNow();
+      return transcriptStart(path);
+    });
+    const fresh = { ...head, label };
+    known.set(stem, { text, head: fresh, openAt: settled ? null : openAt });
+    return fresh;
+  };
+
+  /**
+   * **Asked every few seconds**, by paired devices and by the window's own tools. Every write of a record is a
+   * `rename` into the directory, whoever makes it, so while the directory has the time it had, no record
+   * changed. Not relied on for a directory touched just before the look (`SETTLED_MS`).
+   */
+  const heads = (): ListedSession[] => {
     settle();
-    if (!existsSync(dir)) return [];
-    return readdirSync(dir).flatMap((name) =>
-      name.startsWith('.') || !name.endsWith('.json')
-        ? []
-        : (readHeadAt(name.slice(0, -'.json'.length)) ?? []),
-    );
+    const at = now();
+    const found = existsSync(dir) ? statSync(dir, { throwIfNoEntry: false }) : undefined;
+    if (!found) return [];
+    const stamp = `${found.ino}:${found.mtimeMs}`;
+    const age = listed === null ? -1 : at - listed.at;
+    if (listed === null || !listed.settled || listed.stamp !== stamp || age < 0 || age >= HEADS_LOOK_MS) {
+      const stems = new Set(
+        readdirSync(dir).flatMap((name) =>
+          name.startsWith('.') || !name.endsWith('.json') ? [] : [name.slice(0, -'.json'.length)],
+        ),
+      );
+      for (const stem of known.keys()) if (!stems.has(stem)) known.delete(stem);
+      listed = {
+        stamp,
+        settled: found.mtimeMs < at - SETTLED_MS,
+        at,
+        heads: [...stems].flatMap((stem) => listedAt(stem) ?? []).sort(byRecency),
+      };
+    }
+    // Copies: what a caller does to its list is not the next one's.
+    return listed.heads.map((head) => ({ ...head }));
+  };
+
+  const head = (id: string): ListedSession | undefined => {
+    settle();
+    const found = listedAt(fileKey(id));
+    return found?.id === id ? { ...found } : undefined;
+  };
+
+  const tail = (id: string, window: TailWindow): TranscriptTail | undefined => {
+    settle();
+    const found = readHead(id);
+    if (!found) return undefined;
+    const read = tails.read(turnsPath(id), found.revision ?? 0, window);
+    // Removed by another process between the two reads.
+    if (!existsSync(recordPath(id))) return undefined;
+    read.entries.forEach(sanitizeEntry);
+    return { head: found, ...read };
   };
 
   const get = (id: string): SessionRecord | undefined => {
@@ -836,6 +925,8 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
   return {
     all,
     heads,
+    head,
+    tail,
     broughtBack: () => returned,
     get,
     create,

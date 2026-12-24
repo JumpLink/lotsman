@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from '@gjsify/unit';
 
-import { appendTurns, newSession, type SessionRecord, type SessionStore } from '@lotsman/session';
+import { appendTurns, listedOf, newSession, type SessionRecord, type SessionStore } from '@lotsman/session';
 import type { SessionService } from '@lotsman/core';
 
 import {
@@ -39,7 +39,7 @@ function rig(
   const log: string[] = [];
   const ports: TakeOverSourcePorts = {
     record: (id) => store.get(id),
-    records: () => [...store.values()],
+    heads: () => [...store.values()],
     live: (id) => over.live?.[id] ?? null,
     queued: () => over.queued ?? 0,
     working: (id) => over.working?.includes(id) ?? false,
@@ -207,7 +207,7 @@ export default async () => {
       const flushes: string[] = [];
       const store = {
         get: (id: string) => records.get(id),
-        all: () => [...records.values()],
+        heads: () => [...records.values()].map(listedOf),
         update: (id: string, change: (r: SessionRecord) => SessionRecord) => {
           const next = change(records.get(id)!);
           records.set(id, next);
@@ -259,7 +259,7 @@ export default async () => {
     await it('does not see a record another principal filed', async () => {
       const { ports } = fake();
       expect(ports.record('ses_alien')).toBe(undefined);
-      expect(ports.records().some((record) => record.id === 'ses_alien')).toBe(false);
+      expect(ports.heads().some((record) => record.id === 'ses_alien')).toBe(false);
     });
 
     await it('has nothing to say for a session no host holds, and flushes the writer before it reads', async () => {

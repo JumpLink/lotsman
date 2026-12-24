@@ -240,6 +240,7 @@ import { installSessionScopes } from '../../core/session-scopes.ts';
 import { FileInbox } from '../../core/file-inbox.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { windowDevices } from '../../core/window-node.ts';
+import { ownSessions } from '../../core/own-sessions.ts';
 import { hostedPorts, lazyTakeOverHost, takeOverHost } from '../../core/take-over-source.ts';
 import { readAgentState } from '../../core/agent-state-files.ts';
 import { detectAuth, oauthLogin, oauthLogout, freshBearer, tokenStoreOver } from '../../core/mcp-oauth.ts';
@@ -540,14 +541,8 @@ const windowNode = windowDevices({
   // Sessions shown to a device with `view` (ADR 0034): the store and the host are declared below and
   // read per call; "running" comes from the session host, so it holds after the window closed.
   sessions: {
-    records: () => {
-      turnWriter.flush();
-      return forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL);
-    },
-    record: (id) => {
-      turnWriter.flush();
-      return sessionStore.get(id);
-    },
+    heads: () => mySessions.heads(),
+    tail: (id, window) => mySessions.tail(id, window),
     running: (id) => sessionService.status(id) === 'running',
     agentRuns: (id) => sessionService.runsAgent(id),
   },
@@ -774,6 +769,8 @@ const remoteDevices = remoteSource(
 // With `listen` hosting, an open `W…` may be its card of a session no window shows: not stale.
 if (!remoteHost) windowQuestions.cancelStale();
 const turnWriter = createTurnWriter(sessionStore);
+/** What is read again and again of the store, by this window and by paired devices: never a whole pass. */
+const mySessions = ownSessions(sessionStore, () => turnWriter.flush());
 windowTakeOver = takeOverHost(
   hostedPorts({
     store: sessionStore,
@@ -1384,6 +1381,7 @@ const status = await runAdwaitaApp({
         turnWriter.flush();
         return forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL);
       },
+      listed: mySessions,
       shelf: {
         call: (op, args) =>
           remoteHost ? remoteHost.call(op, args) : callShelf(ownShelf(), { kind: 'person' }, op, args),

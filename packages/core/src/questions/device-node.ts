@@ -39,7 +39,13 @@ import {
   type PeerLinkOptions,
 } from '@gjsify/peer';
 
-import { archivedIds, isAgentChild, type SessionRecord } from '@lotsman/session';
+import {
+  archivedIds,
+  isAgentChild,
+  type ListedSession,
+  type TailWindow,
+  type TranscriptTail,
+} from '@lotsman/session';
 
 import { _, fmt } from '../i18n.ts';
 import { mayCall, type Principal } from '../host/host-calls.ts';
@@ -64,10 +70,11 @@ import { parseQuestionCard, type QuestionCard } from './question-card.ts';
 import {
   METHOD_READ,
   METHOD_SESSIONS,
+  READ_WINDOW,
   parseWireSessions,
   parseWireTranscript,
-  readTranscript,
   toWireSession,
+  toWireTranscript,
   wireListed,
   type WireSession,
   type WireTranscript,
@@ -253,11 +260,15 @@ export interface DeviceNodeOptions {
   };
 }
 
-/** Where the node reads the sessions it serves: the records, fresh on every call. */
+/**
+ * Where the node reads the sessions it serves, on every call. **Other devices ask every two seconds, for as
+ * long as their window is open**, so neither answer may cost a pass over the transcripts.
+ */
 export interface SessionSource {
-  records(): readonly SessionRecord[];
-  /** One session with its transcript, which `records` leaves out for a subagent. Absent: it never does. */
-  record?(sessionId: string): SessionRecord | undefined;
+  /** What `s.list` shows. There is no transcript in it, and none is to be read for it. */
+  heads(): readonly ListedSession[];
+  /** The end of one session's transcript for `s.read`; `undefined` for a session that is not served. */
+  tail(sessionId: string, window: TailWindow): TranscriptTail | undefined;
   /** Whether a turn runs in this session now; absent: never said. */
   running?(sessionId: string): boolean;
   /** Whether an agent of its own runs for this session, working or not; absent: never said. */
@@ -560,8 +571,8 @@ export class DeviceNode {
         'forbidden',
         fmt(_('{device} does not show its sessions to you'), { device: this.#options.name }),
       );
-    const records = this.#options.sessions?.records() ?? [];
     if (method === METHOD_SESSIONS) {
+      const records = this.#options.sessions?.heads() ?? [];
       const now = this.#now();
       const waiting = new Set(
         this.#options.questions
@@ -591,9 +602,12 @@ export class DeviceNode {
     if (!isString(id, 200)) throw new RpcError('malformed', 'id is required');
     if (after !== undefined && !(Number.isInteger(after) && (after as number) >= 0))
       throw new RpcError('malformed', 'after is an index');
-    const record = records.find((candidate) => candidate.id === id);
-    if (!record) throw new RpcError('unknown-session', `there is no session ${id}`);
-    return readTranscript(this.#options.sessions?.record?.(id) ?? record, after as number | undefined);
+    const tail = this.#options.sessions?.tail(id, {
+      max: READ_WINDOW,
+      ...(after === undefined ? {} : { after: after as number }),
+    });
+    if (!tail) throw new RpcError('unknown-session', `there is no session ${id}`);
+    return toWireTranscript(tail);
   }
 
   /** The sessions of a connected device (`s.list`); throws when it is not connected or refuses. */

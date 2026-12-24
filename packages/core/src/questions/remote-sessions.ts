@@ -20,12 +20,12 @@ import {
   archivedIds,
   byRecency,
   isAgentChild,
-  labelOf,
   type Delivery,
   type EntryKind,
   type EntryNotice,
-  type SessionRecord,
+  type ListedSession,
   type TranscriptEntry,
+  type TranscriptTail,
   type TurnFailure,
 } from '@lotsman/session';
 
@@ -114,7 +114,7 @@ function lastSegment(path: string): string {
  * may change it.
  */
 export function toWireSession(
-  record: SessionRecord,
+  record: ListedSession,
   activity?: RemoteActivity,
   reader?: string,
   mayRestart = false,
@@ -130,7 +130,7 @@ export function toWireSession(
     id: record.id,
     agent: cap(record.agent, 100),
     folder: cap(lastSegment(record.cwd), 200),
-    label: cap(labelOf(record), 300),
+    label: cap(record.label, 300),
     updatedAt: record.updatedAt,
     ...(record.parent !== undefined ? { parent: record.parent } : {}),
     ...(parentDevice !== undefined ? { parentDevice } : {}),
@@ -159,9 +159,9 @@ export function toWireSession(
  * do the archived ones push out what is in the list.
  */
 export function wireListed(
-  records: readonly SessionRecord[],
+  records: readonly ListedSession[],
   archived: ReadonlySet<string> = archivedIds(records),
-): SessionRecord[] {
+): ListedSession[] {
   const sessions = records.filter((record) => !isAgentChild(record));
   const own = [
     ...sessions.filter(({ id }) => !archived.has(id)),
@@ -220,20 +220,15 @@ export function toWireEntry(entry: TranscriptEntry): WireEntry {
 
 /**
  * The answer to `s.read`: without `after` the newest `READ_WINDOW` entries, with `after` the entries
- * from that index on (at most `READ_WINDOW`, so a long gap is a snapshot again).
+ * from that index on (at most `READ_WINDOW`, so a long gap is a snapshot again; `windowStart`).
  */
-export function readTranscript(record: SessionRecord, after?: number): WireTranscript {
-  const total = record.turns.length;
-  const start =
-    after === undefined || after > total || total - after > READ_WINDOW
-      ? Math.max(0, total - READ_WINDOW)
-      : after;
+export function toWireTranscript({ head, total, from, entries }: TranscriptTail): WireTranscript {
   return {
-    id: record.id,
+    id: head.id,
     total,
-    from: start,
-    entries: record.turns.slice(start).map(toWireEntry),
-    ...(record.revision !== undefined ? { revision: record.revision } : {}),
+    from,
+    entries: entries.map(toWireEntry),
+    ...(head.revision !== undefined ? { revision: head.revision } : {}),
   };
 }
 

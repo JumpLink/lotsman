@@ -16,6 +16,7 @@ import receivedCalls from './unit/acp/received-calls.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
+import sessionStoreReads from './unit/session/store-reads.test.ts';
 import turnWriter from './unit/session/turn-writer.test.ts';
 import sessionShelf from './unit/host/session-shelf.test.ts';
 import sessionLeftovers from './unit/core/session-leftovers.test.ts';
@@ -36,6 +37,7 @@ import agentStateFiles from './unit/core/agent-state-files.test.ts';
 import agentState from './unit/core/agent-state.test.ts';
 import takeOverFlow from './unit/core/take-over.test.ts';
 import turnSilence from './unit/core/turn-silence.test.ts';
+import remotePace from './unit/core/remote-pace.test.ts';
 import remoteSourceTests from './unit/core/remote-source.test.ts';
 import config from './unit/core/config.test.ts';
 import composerMenu from './unit/core/composer-menu.test.ts';
@@ -245,6 +247,7 @@ run({
   sessionNaming,
   takeOverFlow,
   turnSilence,
+  remotePace,
   remoteSourceTests,
   agentState,
   accountEdit,
@@ -271,6 +274,7 @@ run({
   receivedCalls,
   sessionModel,
   sessionStore,
+  sessionStoreReads,
   turnWriter,
   sessionShelf,
   sessionLeftovers,

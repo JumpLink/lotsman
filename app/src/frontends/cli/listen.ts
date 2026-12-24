@@ -50,7 +50,7 @@ import {
 
 import { hostname } from 'node:os';
 
-import { LOCAL_PRINCIPAL, createSessionStore, forPrincipal } from '@lotsman/session';
+import { createSessionStore } from '@lotsman/session';
 
 import { currentDialogCommand, openAnswerDialog } from '../../core/answer-dialog.ts';
 import { stateRootsOf } from '../../core/agent-accounts.ts';
@@ -76,6 +76,7 @@ import { memoryReport, roomForSession, startMemoryWatch } from '../../core/memor
 import { restartNeedsConfirmation } from '../../core/self-control.ts';
 import { builtVersion, runProfile } from '../../core/build-profile.ts';
 import { readAgentState } from '../../core/agent-state-files.ts';
+import { ownSessions } from '../../core/own-sessions.ts';
 import { hostedPorts, lazyTakeOverHost, takeOverHost } from '../../core/take-over-source.ts';
 import { answerInbox } from '../../core/answer-inbox.ts';
 import { shareAgentUse } from '../../core/agent-use.ts';
@@ -282,8 +283,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       // Sessions of this device for a device with `view` (ADR 0034): read from the file per call.
       // "running" from the host below, once it runs.
       sessions: {
-        records: () => forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL),
-        record: (id) => sessionStore.get(id),
+        ...ownSessions(sessionStore),
         running: (id) => sessionHost?.service.status(id) === 'running',
         agentRuns: (id) => sessionHost?.service.runsAgent(id) === true,
       },

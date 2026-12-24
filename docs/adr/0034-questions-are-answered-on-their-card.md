@@ -90,8 +90,13 @@ device must lead to its card the same way. One path, one card widget, for every 
   only for task questions of another device.
 - `q.open` grows; an older origin sends no card and no session, and its mirrors stay answerable in the
   strip as before (no target).
-- A remote transcript is as fresh as its last poll (2 s while open); a very long session shows its
-  newest 150 entries, older ones on request.
+- A remote transcript is as fresh as its last poll (2 s while open; since plan 4.8 an online page hears the
+  origin live and polls only until it is filled); a very long session shows its newest 150 entries, older
+  ones on request.
+- The lists are asked for every 2 s while the session list or a remote page is on screen, every 10 s while
+  a conversation covers the list on a narrow window, every 30 s while the window is out of sight, and at
+  once when it is back (`remote-pace.ts`, 2026-12-24). A device that is not connected is not asked. No
+  question waits for this: `q.open` comes by itself.
 - Every right is still a right to *carry* a person's answer or to *see*; none lets an agent decide.
 
 ## Amendment: one list for every device (2026-12-15)

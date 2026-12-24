@@ -388,6 +388,17 @@ export interface SessionRecord {
   archivedAt?: string;
 }
 
+/** A record without its transcript. */
+export type SessionHead = Omit<SessionRecord, 'turns'>;
+
+/**
+ * A head as a list shows it. **`label` is `labelOf` of the whole record**, worked out by whoever read the head:
+ * without the transcript `labelOf` cannot be asked, and the type does not let anyone try.
+ */
+export interface ListedSession extends SessionHead {
+  readonly label: string;
+}
+
 /** Where a session went when another device took it over, and when. */
 export interface MovedTo {
   /** The device's id. */
@@ -617,7 +628,7 @@ export function withMovedTo(record: SessionRecord, to: MovedTo): SessionRecord {
 }
 
 /** Whether another device took this session over: the record is a read-only copy. */
-export function isMoved(record: SessionRecord): boolean {
+export function isMoved(record: Pick<SessionRecord, 'movedTo'>): boolean {
   return record.movedTo !== undefined;
 }
 
@@ -636,6 +647,29 @@ export function withoutArchived(record: SessionRecord): SessionRecord {
   if (record.archivedAt === undefined) return record;
   const { archivedAt: _gone, ...rest } = record;
   return rest;
+}
+
+/** Which lines of a transcript a reader wants (`windowStart`). */
+export interface TailWindow {
+  /** At most this many, the newest. */
+  readonly max: number;
+  /** Only those from this index on: how many lines the reader has. Absent: a snapshot. */
+  readonly after?: number;
+}
+
+/** The end of a transcript, as `SessionStore.tail` reads it. */
+export interface TranscriptTail {
+  readonly head: SessionHead;
+  /** How many lines the transcript has. */
+  readonly total: number;
+  /** The index of `entries[0]`. */
+  readonly from: number;
+  readonly entries: readonly TranscriptEntry[];
+}
+
+/** Where a window over `total` lines begins. A reader too far behind, or ahead, gets a snapshot again. */
+export function windowStart(total: number, { max, after }: TailWindow): number {
+  return after === undefined || after > total || total - after > max ? Math.max(0, total - max) : after;
 }
 
 /** What the archive reads of a session: a record, or a row built from one. */
@@ -718,11 +752,14 @@ export function touch(record: SessionRecord, at: string): SessionRecord {
 }
 
 /** Bound sessions first for the same principal, then newest — the order a list wants. */
-export function byRecency(a: SessionRecord, b: SessionRecord): number {
+export function byRecency(a: Pick<SessionRecord, 'updatedAt'>, b: Pick<SessionRecord, 'updatedAt'>): number {
   return b.updatedAt.localeCompare(a.updatedAt);
 }
 
-export function forPrincipal(records: SessionRecord[], principal: Principal): SessionRecord[] {
+export function forPrincipal<T extends Pick<SessionRecord, 'principal'>>(
+  records: readonly T[],
+  principal: Principal,
+): T[] {
   return records.filter((record) => record.principal === principal);
 }
 
@@ -759,7 +796,46 @@ export function labelOf(record: SessionRecord): string {
   // function exists to remove. Caught by the test that asserts the joined form.
   const joined = parts.join('').trim();
   if (!joined) return record.id;
-  return joined.length > 72 ? `${joined.slice(0, 72)}…` : joined;
+  return joined.length > LABEL_MAX ? `${joined.slice(0, LABEL_MAX)}…` : joined;
+}
+
+/** How much of a label's text is shown before the ellipsis. */
+const LABEL_MAX = 72;
+
+/** A whole record as a list shows it. */
+export function listedOf(record: SessionRecord): ListedSession {
+  const { turns: _turns, ...head } = record;
+  return { ...head, label: labelOf(record) };
+}
+
+/**
+ * `labelOf` for a head: the same answer, with as little of the transcript as it takes. `start` gives its
+ * lines from the first one on and is asked only when a line can matter: whether an agent's title is just the
+ * start of the first prompt, or, with no title at all, the opening of the first answer. `settled: false` says
+ * the lines ran out before that was clear, so a line added later may change the label.
+ *
+ * A subagent's label never comes from its transcript, in `SessionStore.all` as here.
+ */
+export function labelFromStart(
+  head: SessionHead,
+  start: () => Iterable<TranscriptEntry>,
+): { readonly label: string; readonly settled: boolean } {
+  const bare: SessionRecord = { ...head, turns: [] };
+  const other = Boolean(head.namedTitle || head.title);
+  // An agent's title is weighed against the first prompt only when there is another one to show instead.
+  const titled = Boolean(head.userTitle) || (head.agentTitle ? !other : other);
+  if (titled || isAgentChild(head) || isPromptTitle(bare)) return { label: labelOf(bare), settled: true };
+  const turns: TranscriptEntry[] = [];
+  let settled = false;
+  let opening = '';
+  for (const turn of start()) {
+    turns.push(turn);
+    if (head.agentTitle) settled = turn.kind === 'user';
+    else if (turn.kind === 'agent') settled = (opening += turn.text).trim().length > LABEL_MAX;
+    else settled = opening !== '';
+    if (settled) break;
+  }
+  return { label: labelOf({ ...head, turns }), settled };
 }
 
 /** Whitespace folded, an ellipsis at the end dropped: how two cuts of one prompt are compared. */
