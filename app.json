@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "eu.jumplink.Lotsman",
+  "name": {
+    "en": "Lotsman",
+    "de": "Lotsman"
+  },
+  "summary": {
+    "en": "Work with coding agents and decide what they may do",
+    "de": "Mit Coding-Agenten arbeiten und entscheiden, was sie dürfen"
+  },
+  "icon": "https://jumplink.eu/lotsman/eu.jumplink.Lotsman.svg",
+  "url": "https://jumplink.eu/lotsman/",
+  "languages": [
+    "en",
+    "de"
+  ],
+  "developer": {
+    "id": "eu.jumplink",
+    "name": "Pascal Garber"
+  }
+}

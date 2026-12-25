@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!--
+    A pilot boat: "Lotse" is German for a harbour pilot. The rainbow flag streams aft.
+
+    Seen from the side and slightly from above, light from straight above, like the bus of
+    Beifahrer. Colours are the GNOME palette (the glass is Beifahrer's), the lower edge is on the
+    template's baseline (y = 116), and edges sit on multiples of 4 where they can, so they stay
+    sharp at 32 px.
+
+    Keep this comment INSIDE the root: `flatpak build-export` loads the icon through gdk-pixbuf,
+    which refuses a comment before the root element ("is not a valid icon: Format not
+    recognized"). The symbolic icon is drawn after this one: change both or neither.
+  -->
+  <defs>
+    <linearGradient id="hull-side" x1="0" y1="80" x2="0" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ed333b"/>
+      <stop offset="1" stop-color="#c01c28"/>
+    </linearGradient>
+    <linearGradient id="roof-top" x1="0" y1="28" x2="0" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e01b24"/>
+      <stop offset="1" stop-color="#ed333b"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="44" x2="0" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#b8d4f6"/>
+      <stop offset="1" stop-color="#7fb0ec"/>
+    </linearGradient>
+    <linearGradient id="flag-fold" x1="26" y1="0" x2="44" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.2"/>
+    </linearGradient>
+    <clipPath id="hull-clip">
+      <path d="M8 80 H76 C96 80 110 76 122 64 C122 88 114 108 100 116 H20 A8 8 0 0 1 12 109 Z"/>
+    </clipPath>
+    <clipPath id="window-clip">
+      <path d="M64 46 H87.3 A4 4 0 0 1 91.3 49.5 L93.4 65.5 A4 4 0 0 1 89.4 70 H64 A4 4 0 0 1 60 66 V50 A4 4 0 0 1 64 46 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- rainbow flag and its staff: the darker lower edge, six stripes of 3 px with 1 px under the next, the fold -->
+  <path d="M44 22 C38 24 34 26 28 24 C22 22 18 22 12 24 V28 C18 26 22 26 28 28 C34 30 38 28 44 26 Z" fill="#613583"/>
+  <path d="M44 6 C38 8 34 10 28 8 C22 6 18 6 12 8 V12 C18 10 22 10 28 12 C34 14 38 12 44 10 Z" fill="#e01b24"/>
+  <path d="M44 9 C38 11 34 13 28 11 C22 9 18 9 12 11 V15 C18 13 22 13 28 15 C34 17 38 15 44 13 Z" fill="#ff7800"/>
+  <path d="M44 12 C38 14 34 16 28 14 C22 12 18 12 12 14 V18 C18 16 22 16 28 18 C34 20 38 18 44 16 Z" fill="#f6d32d"/>
+  <path d="M44 15 C38 17 34 19 28 17 C22 15 18 15 12 17 V21 C18 19 22 19 28 21 C34 23 38 21 44 19 Z" fill="#2ec27e"/>
+  <path d="M44 18 C38 20 34 22 28 20 C22 18 18 18 12 20 V24 C18 22 22 22 28 24 C34 26 38 24 44 22 Z" fill="#3584e4"/>
+  <path d="M44 21 C38 23 34 25 28 23 C22 21 18 21 12 23 V26 C18 24 22 24 28 26 C34 28 38 26 44 24 Z" fill="#9141ac"/>
+  <path d="M44 6 C38 8 34 10 28 8 C22 6 18 6 12 8 V26 C18 24 22 24 28 26 C34 28 38 26 44 24 Z" fill="url(#flag-fold)"/>
+  <rect x="44" y="4" width="4" height="28" rx="2" fill="#77767b"/>
+
+  <!-- deck, a top face behind the rail -->
+  <path d="M8 80 V76 A2 2 0 0 1 10 74 H84 C100 74 112 70 122 64 C112 78 96 84 76 84 H9 Z" fill="#cdab8f"/>
+
+  <!-- wheelhouse: wall with the shade of the eaves, front edge of the roof, its top face -->
+  <path d="M36 40 H94 L100 80 H36 Z" fill="#f6f5f4"/>
+  <path d="M36 40 H94 L94.6 44 H36 Z" fill="#deddda"/>
+  <path d="M33 34 H97 L98 36 V38 A2 2 0 0 1 96 40 H34 A2 2 0 0 1 32 38 V36 Z" fill="#a51d2d"/>
+  <path d="M32 36 A8 8 0 0 1 40 28 H88 A10 8 0 0 1 98 36 Z" fill="url(#roof-top)"/>
+
+  <!-- rear window with a reflection -->
+  <rect x="40" y="46" width="16" height="24" rx="4" fill="url(#glass)"/>
+  <path d="M44 70 L51 46 H55 L48 70 Z" fill="#ffffff" opacity="0.35"/>
+
+  <!-- front window: the pilot, looking ahead -->
+  <g clip-path="url(#window-clip)">
+    <rect x="60" y="44" width="36" height="28" fill="url(#glass)"/>
+    <path d="M60 76 C60 67 66 66 74 66 C82 66 86 68 86 76 Z" fill="#1a5fb4"/>
+    <circle cx="74" cy="60" r="8" fill="#ffbe6f"/>
+    <circle cx="82" cy="61" r="2" fill="#ffbe6f"/>
+    <path d="M66 58 H70 C70 63 74 64 81 64 C80 70 68 70 66 61 Z" fill="#63452c"/>
+    <path d="M65 55 C61 48 70 47 74 47 C80 47 86 49 83 55 Z" fill="#ffffff"/>
+    <path d="M65 54 H83 L88 57.5 A1 1 0 0 1 87.5 59 H80 L78 58 H65 Z" fill="#241f31"/>
+  </g>
+
+  <!-- hull, from the rail down: light on the fender's edge, rubber fender, side, line, bottom paint -->
+  <g clip-path="url(#hull-clip)">
+    <rect x="0" y="60" width="128" height="28" fill="#77767b"/>
+    <path d="M0 82 H76 C96 82 110 78 122 66 L128 60 V94 H0 Z" fill="#3d3846"/>
+    <path d="M0 88 H76 C98 88 112 83 124 71 L128 67 V100 H0 Z" fill="url(#hull-side)"/>
+    <rect x="0" y="100" width="128" height="4" fill="#ffffff"/>
+    <rect x="0" y="104" width="128" height="12" fill="#a51d2d"/>
+  </g>
+</svg>

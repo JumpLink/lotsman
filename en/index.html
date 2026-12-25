@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lotsman – Work with coding agents and decide what they may do</title>
+<meta name="description" content="A coding agent is a program that works on the files in a folder for you. It reads them, changes them and runs commands, and a language model decides the next…">
+<link rel="canonical" href="https://jumplink.eu/lotsman/en/">
+<link rel="alternate" hreflang="en" href="https://jumplink.eu/lotsman/en/">
+<link rel="alternate" hreflang="de" href="https://jumplink.eu/lotsman/de/">
+<link rel="alternate" hreflang="x-default" href="https://jumplink.eu/lotsman/en/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lotsman – Work with coding agents and decide what they may do">
+<meta property="og:description" content="A coding agent is a program that works on the files in a folder for you. It reads them, changes them and runs commands, and a language model decides the next…">
+<meta property="og:url" content="https://jumplink.eu/lotsman/en/">
+<meta property="og:site_name" content="Lotsman">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:image" content="https://jumplink.eu/lotsman/og-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lotsman – Work with coding agents and decide what they may do">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lotsman – Work with coding agents and decide what they may do">
+<meta name="twitter:description" content="A coding agent is a program that works on the files in a folder for you. It reads them, changes them and runs commands, and a language model decides the next…">
+<meta name="twitter:image" content="https://jumplink.eu/lotsman/og-en.png">
+<meta name="theme-color" content="#93dbe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#155a66" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="/lotsman/eu.jumplink.Lotsman.svg">
+
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Lotsman","description":"A coding agent is a program that works on the files in a folder for you. It reads them, changes them and runs commands, and a language model decides the next…","url":"https://jumplink.eu/lotsman/en/","image":"https://jumplink.eu/lotsman/eu.jumplink.Lotsman.svg","softwareVersion":"0.8.0","operatingSystem":"Linux, macOS, Windows","license":"https://spdx.org/licenses/AGPL-3.0-or-later.html","downloadUrl":"https://github.com/JumpLink/lotsman/releases","sameAs":["https://github.com/JumpLink/lotsman"],"inLanguage":["en","de"]}</script>
+<style>:root{--brand-light:#93dbe6;--band-fg-light:#10233b;--brand-dark:#155a66;--band-fg-dark:#ffffff}</style>
+<link rel="stylesheet" href="/lotsman/assets/site-1c5e9ead.css">
+<script type="module" src="/lotsman/assets/site-57b8cae1.js"></script>
+</head>
+<body>
+<div class="topbar">
+<div class="bar-inner">
+<a class="bar-brand" href="/lotsman/en/">
+<img src="/lotsman/eu.jumplink.Lotsman.svg" alt="" width="24" height="24">
+<span>Lotsman</span>
+</a>
+<div class="bar-end">
+
+<nav class="bar-languages" aria-label="Language"><ul><li><span aria-current="true">EN</span></li><li><a href="/lotsman/de/" hreflang="de" lang="de">DE</a></li></ul></nav>
+<a class="bar-link" href="https://github.com/JumpLink/lotsman"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M5.6 11.8 2 8l3.6-3.8M10.4 4.2 14 8l-3.6 3.8M9.4 2.6 6.6 13.4"/></svg><span>GitHub</span></a>
+</div>
+</div>
+</div>
+<header class="masthead">
+<div class="hero-inner">
+<div class="hero-icon" style="--icon-url:url(/lotsman/eu.jumplink.Lotsman.svg)"><img src="/lotsman/eu.jumplink.Lotsman.svg" alt="" width="128" height="128"></div>
+<div class="hero-text">
+<h1>Lotsman</h1>
+<p class="hero-by">by <a href="https://jumplink.eu/">Pascal Garber</a></p>
+</div>
+<app-download class="download">
+<div class="download-split">
+<a class="button download-cta" href="https://github.com/JumpLink/lotsman/releases/download/v0.8.0/eu.jumplink.Lotsman.flatpak" data-os="linux" data-arch="noarch"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.9v7.6M4.8 6.4 8 9.6l3.2-3.2M2.4 13.3h11.2"/></g></svg><span class="download-label">Download for Linux</span></a>
+<a class="button download-toggle" href="#all-downloads" aria-label="All download options"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="m4.2 6.2 3.8 3.8 3.8-3.8"/></svg></a>
+</div>
+<dialog id="all-downloads" class="download-dialog" aria-labelledby="all-downloads-title">
+<div class="dialog-head">
+<h2 id="all-downloads-title">All download options</h2>
+<button class="dialog-close" type="button" aria-label="Close" hidden><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="m3.8 3.8 8.4 8.4M12.2 3.8 3.8 12.2"/></svg></button>
+</div>
+<div class="components">
+<section class="component" data-component="app">
+<div class="component-head">
+<h3 class="component-title"><span>Lotsman</span></h3>
+<p class="component-summary">On Linux, Lotsman is used every day. The versions for Windows and macOS are early and little tested, and they are not signed: the system stops you or warns you the first time. If Smart App Control is on in Windows 11, it may block Lotsman, and there is no exception for a single app.</p>
+
+</div>
+<div class="os-tabs" role="tablist" aria-label="Operating system" hidden><button class="os-tab" type="button" role="tab" id="os-tab-app-linux" aria-controls="os-group-app-linux" data-os="linux" aria-selected="true"><svg class="icon icon-brand icon-linux" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path class="b1" fill-rule="evenodd" d="M8 1.8c-1.7 0-2.9 1.4-2.9 3.2 0 .9.3 1.5-.4 2.5-1 1.4-1.8 3.2-1.8 4.6 0 .9.8 1.4 1.7 1.4h6.8c.9 0 1.7-.5 1.7-1.4 0-1.4-.8-3.2-1.8-4.6-.7-1-.4-1.6-.4-2.5 0-1.8-1.2-3.2-2.9-3.2Zm-1.2 2.4a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2Zm2.4 0a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2ZM8 7.4c-1.3 0-2.2 1.4-2.2 3.2 0 1.4.9 2.4 2.2 2.4s2.2-1 2.2-2.4c0-1.8-.9-3.2-2.2-3.2Z"/><path class="b2" d="M8 7.9c-.95 0-1.65 1.1-1.65 2.7 0 1.1.7 1.9 1.65 1.9s1.65-.8 1.65-1.9C9.65 9 8.95 7.9 8 7.9Z"/><ellipse class="b3" cx="8" cy="6.3" rx="1.3" ry="0.65"/><ellipse class="b3" cx="5.3" cy="14.3" rx="2.1" ry="1"/><ellipse class="b3" cx="10.7" cy="14.3" rx="2.1" ry="1"/></svg><span>Linux</span></button><button class="os-tab" type="button" role="tab" id="os-tab-app-darwin" aria-controls="os-group-app-darwin" data-os="darwin" aria-selected="false"><svg class="icon icon-brand icon-macos" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path class="b1" d="M10.35 2.55L10.67 2.12L10.92 1.63L11.1 1.11L11.19 .56L11.18 0L10.69 .07L10.17 .25L9.68 .5L9.22 .83L8.83 1.21L8.53 1.61L8.27 2.08L8.08 2.59L7.97 3.14L7.98 3.69L8.52 3.66L9.04 3.51L9.53 3.26L9.98 2.94L10.35 2.55Z"/><path class="b2" d="M8.1 4.6L7.68 4.52L7.2 4.35L6.65 4.14L6.07 3.97L5.46 3.9L4.66 4L3.91 4.27L3.23 4.68L2.64 5.24L2.15 5.91L2.02 6.28L13.18 6.28L13.45 5.96L13.89 5.59L14.1 5.45L13.48 4.76L12.81 4.3L12.15 4.04L11.58 3.91L11.17 3.87L10.4 3.91L9.7 4.08L9.07 4.31L8.53 4.51L8.1 4.6Z"/><path class="b3" d="M1.94 6.52L1.59 7.5L1.53 8.58L12.39 8.58L12.37 8.49L12.54 7.4L12.95 6.56L12.98 6.52Z"/><path class="b4" d="M1.52 8.82L1.5 9.24L1.79 10.88L13.34 10.88L13.13 10.68L12.6 9.76L12.43 8.82Z"/><path class="b5" d="M1.86 11.12L2.4 12.61L2.66 13.08L13.95 13.08L14.13 12.74L14.34 12.23L14.47 11.88L14.52 11.73L14.29 11.62L13.76 11.29L13.59 11.12Z"/><path class="b6" d="M2.8 13.32L3.17 13.97L3.59 14.56L4.04 15.12L4.54 15.58L5.09 15.89L5.69 16L6.24 15.91L6.7 15.75L7.16 15.56L7.67 15.41L8.32 15.34L8.96 15.41L9.47 15.57L9.92 15.76L10.39 15.92L10.96 15.97L11.57 15.86L12.1 15.56L12.57 15.12L13 14.59L13.41 14.01L13.82 13.34Z"/></svg><span>macOS</span></button><button class="os-tab" type="button" role="tab" id="os-tab-app-win32" aria-controls="os-group-app-win32" data-os="win32" aria-selected="false"><svg class="icon icon-brand icon-windows" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path class="b1" d="M1.6 1.6h6v6h-6Z"/><path class="b2" d="M8.4 1.6h6v6h-6Z"/><path class="b3" d="M1.6 8.4h6v6h-6Z"/><path class="b4" d="M8.4 8.4h6v6h-6Z"/></svg><span>Windows</span></button></div>
+<div class="os-groups">
+<section class="os-group" id="os-group-app-linux" role="tabpanel" aria-labelledby="os-tab-app-linux" data-os="linux">
+<h4 class="os-title"><svg class="icon icon-brand icon-linux" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path class="b1" fill-rule="evenodd" d="M8 1.8c-1.7 0-2.9 1.4-2.9 3.2 0 .9.3 1.5-.4 2.5-1 1.4-1.8 3.2-1.8 4.6 0 .9.8 1.4 1.7 1.4h6.8c.9 0 1.7-.5 1.7-1.4 0-1.4-.8-3.2-1.8-4.6-.7-1-.4-1.6-.4-2.5 0-1.8-1.2-3.2-2.9-3.2Zm-1.2 2.4a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2Zm2.4 0a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2ZM8 7.4c-1.3 0-2.2 1.4-2.2 3.2 0 1.4.9 2.4 2.2 2.4s2.2-1 2.2-2.4c0-1.8-.9-3.2-2.2-3.2Z"/><path class="b2" d="M8 7.9c-.95 0-1.65 1.1-1.65 2.7 0 1.1.7 1.9 1.65 1.9s1.65-.8 1.65-1.9C9.65 9 8.95 7.9 8 7.9Z"/><ellipse class="b3" cx="8" cy="6.3" rx="1.3" ry="0.65"/><ellipse class="b3" cx="5.3" cy="14.3" rx="2.1" ry="1"/><ellipse class="b3" cx="10.7" cy="14.3" rx="2.1" ry="1"/></svg><span>Linux</span></h4>
+<ul>
+<li class="target" data-os="linux" data-arch="noarch" data-recommended data-cta="Download for Linux" data-format="flatpak" data-size="0.8 MB">
+<a href="https://github.com/JumpLink/lotsman/releases/download/v0.8.0/eu.jumplink.Lotsman.flatpak">
+<span class="target-icon"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.9v7.6M4.8 6.4 8 9.6l3.2-3.2M2.4 13.3h11.2"/></g></svg></span>
+<span class="target-text"><span class="target-name">Flatpak bundle</span><span class="target-meta">Recommended</span></span>
+<span class="target-size">0.8 MB</span>
+</a>
+</li>
+<li class="target" data-os="linux" data-arch="x86_64" data-cta="Download for Linux" data-format="appimage" data-size="10.1 MB">
+<a href="https://github.com/JumpLink/lotsman/releases/download/v0.8.0/lotsman-app-0.8.0-1.x86_64.AppImage">
+<span class="target-icon"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.9v7.6M4.8 6.4 8 9.6l3.2-3.2M2.4 13.3h11.2"/></g></svg></span>
+<span class="target-text"><span class="target-name">AppImage</span><span class="target-meta">x86_64</span></span>
+<span class="target-size">10.1 MB</span>
+</a>
+</li>
+<li class="target" data-os="linux" data-arch="x86_64" data-cta="Download for Linux" data-format="deb" data-size="10.4 MB">
+<a href="https://github.com/JumpLink/lotsman/releases/download/v0.8.0/lotsman-app_0.8.0-1_amd64.deb">
+<span class="target-icon"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.9v7.6M4.8 6.4 8 9.6l3.2-3.2M2.4 13.3h11.2"/></g></svg></span>
+<span class="target-text"><span class="target-name">Debian package</span><span class="target-meta">x86_64</span></span>
+<span class="target-size">10.4 MB</span>
+</a>
+</li>
+<li class="target" data-os="linux" data-arch="arm64" data-cta="Download for Linux" data-format="deb" data-size="9.5 MB">
+<a href="https://github.com/JumpLink/lotsman/releases/download/v0.8.0/lotsman-app_0.8.0-1_arm64.deb">
+<span class="target-icon"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.9v7.6M4.8 6.4 8 9.6l3.2-3.2M2.4 13.3h11.2"/></g></svg></span>
+<span class="target-text"><span class="target-name">Debian package</span><span class="target-meta">arm64</span></span>
+<span class="target-size">9.5 MB</span>
+</a>
+</li>
+<li class="target" data-os="linux" data-arch="x86_64" data-cta="Download for Linux" data-format="rpm" data-size="10.4 MB">
+<a href="https://github.com/JumpLink/lotsman/releases/download/v0.8.0/lotsman-app-0.8.0-1.x86_64.rpm">
+<span class="target-icon"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.9v7.6M4.8 6.4 8 9.6l3.2-3.2M2.4 13.3h11.2"/></g></svg></span>
+<span class="target-text"><span class="target-name">RPM package</span><span class="target-meta">x86_64</span></span>
+<span class="target-size">10.4 MB</span>
+</a>
+</li>
+</ul>
+
+
+
+</section>
+<section class="os-group" id="os-group-app-darwin" role="tabpanel" aria-labelledby="os-tab-app-darwin" data-os="darwin">
+<h4 class="os-title"><svg class="icon icon-brand icon-macos" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path class="b1" d="M10.35 2.55L10.67 2.12L10.92 1.63L11.1 1.11L11.19 .56L11.18 0L10.69 .07L10.17 .25L9.68 .5L9.22 .83L8.83 1.21L8.53 1.61L8.27 2.08L8.08 2.59L7.97 3.14L7.98 3.69L8.52 3.66L9.04 3.51L9.53 3.26L9.98 2.94L10.35 2.55Z"/><path class="b2" d="M8.1 4.6L7.68 4.52L7.2 4.35L6.65 4.14L6.07 3.97L5.46 3.9L4.66 4L3.91 4.27L3.23 4.68L2.64 5.24L2.15 5.91L2.02 6.28L13.18 6.28L13.45 5.96L13.89 5.59L14.1 5.45L13.48 4.76L12.81 4.3L12.15 4.04L11.58 3.91L11.17 3.87L10.4 3.91L9.7 4.08L9.07 4.31L8.53 4.51L8.1 4.6Z"/><path class="b3" d="M1.94 6.52L1.59 7.5L1.53 8.58L12.39 8.58L12.37 8.49L12.54 7.4L12.95 6.56L12.98 6.52Z"/><path class="b4" d="M1.52 8.82L1.5 9.24L1.79 10.88L13.34 10.88L13.13 10.68L12.6 9.76L12.43 8.82Z"/><path class="b5" d="M1.86 11.12L2.4 12.61L2.66 13.08L13.95 13.08L14.13 12.74L14.34 12.23L14.47 11.88L14.52 11.73L14.29 11.62L13.76 11.29L13.59 11.12Z"/><path class="b6" d="M2.8 13.32L3.17 13.97L3.59 14.56L4.04 15.12L4.54 15.58L5.09 15.89L5.69 16L6.24 15.91L6.7 15.75L7.16 15.56L7.67 15.41L8.32 15.34L8.96 15.41L9.47 15.57L9.92 15.76L10.39 15.92L10.96 15.97L11.57 15.86L12.1 15.56L12.57 15.12L13 14.59L13.41 14.01L13.82 13.34Z"/></svg><span>macOS</span></h4>
+<ul>
+<li class="target" data-os="darwin" data-arch="arm64" data-recommended data-unsigned data-cta="Download for macOS" data-format="zip" data-size="237.1 MB">
+<a href="https://github.com/JumpLink/lotsman/releases/download/v0.8.0/lotsman-app-0.8.0-1.macos.arm64.zip">
+<span class="target-icon"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.9v7.6M4.8 6.4 8 9.6l3.2-3.2M2.4 13.3h11.2"/></g></svg></span>
+<span class="target-text"><span class="target-name">macOS app</span><span class="target-meta">arm64 · Recommended · Not notarized</span></span>
+<span class="target-size">237.1 MB</span>
+</a>
+</li>
+<li class="target" data-os="darwin" data-arch="x86_64" data-unsigned data-cta="Download for macOS" data-format="zip" data-size="233.5 MB">
+<a href="https://github.com/JumpLink/lotsman/releases/download/v0.8.0/lotsman-app-0.8.0-1.macos.x86_64.zip">
+<span class="target-icon"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.9v7.6M4.8 6.4 8 9.6l3.2-3.2M2.4 13.3h11.2"/></g></svg></span>
+<span class="target-text"><span class="target-name">macOS app</span><span class="target-meta">x86_64 · Not notarized</span></span>
+<span class="target-size">233.5 MB</span>
+</a>
+</li>
+</ul>
+<p class="os-note">Apple Silicon is assumed. Pick the Intel build if your Mac has an Intel processor.</p>
+<p class="os-note os-note-unsigned">macOS asks before opening an app Apple has not checked. Try to open it once, then choose System Settings → Privacy &amp; Security → Open Anyway.</p>
+
+</section>
+<section class="os-group" id="os-group-app-win32" role="tabpanel" aria-labelledby="os-tab-app-win32" data-os="win32">
+<h4 class="os-title"><svg class="icon icon-brand icon-windows" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path class="b1" d="M1.6 1.6h6v6h-6Z"/><path class="b2" d="M8.4 1.6h6v6h-6Z"/><path class="b3" d="M1.6 8.4h6v6h-6Z"/><path class="b4" d="M8.4 8.4h6v6h-6Z"/></svg><span>Windows</span></h4>
+<ul>
+<li class="target" data-os="win32" data-arch="x86_64" data-recommended data-unsigned data-cta="Download for Windows" data-format="msi" data-size="91.4 MB">
+<a href="https://github.com/JumpLink/lotsman/releases/download/v0.8.0/lotsman-app-0.8.0-1.x64.msi">
+<span class="target-icon"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.9v7.6M4.8 6.4 8 9.6l3.2-3.2M2.4 13.3h11.2"/></g></svg></span>
+<span class="target-text"><span class="target-name">Windows installer</span><span class="target-meta">x86_64 · Recommended · Unsigned</span></span>
+<span class="target-size">91.4 MB</span>
+</a>
+</li>
+<li class="target" data-os="win32" data-arch="x86_64" data-unsigned data-cta="Download for Windows" data-format="zip" data-size="227.6 MB">
+<a href="https://github.com/JumpLink/lotsman/releases/download/v0.8.0/lotsman-app-0.8.0-1.windows.x64.zip">
+<span class="target-icon"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.9v7.6M4.8 6.4 8 9.6l3.2-3.2M2.4 13.3h11.2"/></g></svg></span>
+<span class="target-text"><span class="target-name">Windows portable</span><span class="target-meta">x86_64 · Unsigned</span></span>
+<span class="target-size">227.6 MB</span>
+</a>
+</li>
+</ul>
+
+<p class="os-note os-note-unsigned">Windows may warn about an unknown publisher. Choose More info → Run anyway.</p>
+
+</section>
+</div>
+</section>
+</div>
+<p class="dialog-foot"><a href="https://github.com/JumpLink/lotsman/releases">All releases on GitHub<svg class="icon link-external" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 2.2h4.6v4.6M13.4 2.6 7.6 8.4"/><path d="M12 9.6v2.8c0 .8-.6 1.4-1.4 1.4H4c-.8 0-1.4-.6-1.4-1.4V5.8c0-.8.6-1.4 1.4-1.4h2.8"/></g></svg></a></p>
+</dialog>
+</app-download>
+</div>
+<ul class="badges" style="--badge-count:4">
+<li class="badge badge-size">
+<span class="badge-pill"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.9v7.6M4.8 6.4 8 9.6l3.2-3.2M2.4 13.3h11.2"/></g></svg></span>
+<span class="badge-value">0.8 MB</span>
+<span class="badge-label">Download size</span>
+</li>
+<li class="badge">
+<span class="badge-pill"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.8h5l3.2 3.2v9.2H4V1.8Z"/><path d="M8.8 1.8V5h3.2M6.2 8.2h3.6M6.2 10.8h3.6"/></g></svg></span>
+<span class="badge-value" title="AGPL-3.0-or-later">AGPL-3.0+</span>
+<span class="badge-label">License</span>
+</li>
+<li class="badge">
+<span class="badge-pill"><span class="badge-platforms"><svg class="icon icon-brand icon-linux platform platform-linux" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" role="img" aria-label="Linux"><path class="b1" fill-rule="evenodd" d="M8 1.8c-1.7 0-2.9 1.4-2.9 3.2 0 .9.3 1.5-.4 2.5-1 1.4-1.8 3.2-1.8 4.6 0 .9.8 1.4 1.7 1.4h6.8c.9 0 1.7-.5 1.7-1.4 0-1.4-.8-3.2-1.8-4.6-.7-1-.4-1.6-.4-2.5 0-1.8-1.2-3.2-2.9-3.2Zm-1.2 2.4a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2Zm2.4 0a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2ZM8 7.4c-1.3 0-2.2 1.4-2.2 3.2 0 1.4.9 2.4 2.2 2.4s2.2-1 2.2-2.4c0-1.8-.9-3.2-2.2-3.2Z"/><path class="b2" d="M8 7.9c-.95 0-1.65 1.1-1.65 2.7 0 1.1.7 1.9 1.65 1.9s1.65-.8 1.65-1.9C9.65 9 8.95 7.9 8 7.9Z"/><ellipse class="b3" cx="8" cy="6.3" rx="1.3" ry="0.65"/><ellipse class="b3" cx="5.3" cy="14.3" rx="2.1" ry="1"/><ellipse class="b3" cx="10.7" cy="14.3" rx="2.1" ry="1"/></svg><svg class="icon icon-brand icon-macos platform platform-darwin" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" role="img" aria-label="macOS"><path class="b1" d="M10.35 2.55L10.67 2.12L10.92 1.63L11.1 1.11L11.19 .56L11.18 0L10.69 .07L10.17 .25L9.68 .5L9.22 .83L8.83 1.21L8.53 1.61L8.27 2.08L8.08 2.59L7.97 3.14L7.98 3.69L8.52 3.66L9.04 3.51L9.53 3.26L9.98 2.94L10.35 2.55Z"/><path class="b2" d="M8.1 4.6L7.68 4.52L7.2 4.35L6.65 4.14L6.07 3.97L5.46 3.9L4.66 4L3.91 4.27L3.23 4.68L2.64 5.24L2.15 5.91L2.02 6.28L13.18 6.28L13.45 5.96L13.89 5.59L14.1 5.45L13.48 4.76L12.81 4.3L12.15 4.04L11.58 3.91L11.17 3.87L10.4 3.91L9.7 4.08L9.07 4.31L8.53 4.51L8.1 4.6Z"/><path class="b3" d="M1.94 6.52L1.59 7.5L1.53 8.58L12.39 8.58L12.37 8.49L12.54 7.4L12.95 6.56L12.98 6.52Z"/><path class="b4" d="M1.52 8.82L1.5 9.24L1.79 10.88L13.34 10.88L13.13 10.68L12.6 9.76L12.43 8.82Z"/><path class="b5" d="M1.86 11.12L2.4 12.61L2.66 13.08L13.95 13.08L14.13 12.74L14.34 12.23L14.47 11.88L14.52 11.73L14.29 11.62L13.76 11.29L13.59 11.12Z"/><path class="b6" d="M2.8 13.32L3.17 13.97L3.59 14.56L4.04 15.12L4.54 15.58L5.09 15.89L5.69 16L6.24 15.91L6.7 15.75L7.16 15.56L7.67 15.41L8.32 15.34L8.96 15.41L9.47 15.57L9.92 15.76L10.39 15.92L10.96 15.97L11.57 15.86L12.1 15.56L12.57 15.12L13 14.59L13.41 14.01L13.82 13.34Z"/></svg><svg class="icon icon-brand icon-windows platform platform-win32" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" role="img" aria-label="Windows"><path class="b1" d="M1.6 1.6h6v6h-6Z"/><path class="b2" d="M8.4 1.6h6v6h-6Z"/><path class="b3" d="M1.6 8.4h6v6h-6Z"/><path class="b4" d="M8.4 8.4h6v6h-6Z"/></svg></span></span>
+<span class="badge-label">Platforms</span>
+</li>
+<li class="badge">
+<span class="badge-pill"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.2" cy="5.2" r="2.6"/><path d="M1.6 13.8c0-2.5 2.1-4.2 4.6-4.2s4.6 1.7 4.6 4.2"/><path d="M10.6 3.1a2.6 2.6 0 0 1 0 5.1M12.1 9.9c1.4.5 2.3 1.7 2.3 3.3"/></g></svg></span>
+<span class="badge-value">All ages</span>
+<span class="badge-label">Age rating</span>
+</li>
+</ul>
+<section class="band" aria-label="Screenshots">
+<screenshot-carousel class="carousel" data-portrait role="group" aria-roledescription="carousel" aria-label="Screenshots">
+<button class="carousel-arrow carousel-prev" type="button" aria-label="Previous screenshot" hidden><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M9.8 3 4.8 8l5 5"/></svg></button>
+<ul class="carousel-track" aria-label="Screenshots">
+<li class="slide" role="group" aria-roledescription="slide" aria-label="1 of 4">
+<figure>
+<picture data-frame="none" style="--shot-w:1280px"><source type="image/avif" srcset="/lotsman/img/docs-screenshots-conversation.en.dark-640.avif 640w, /lotsman/img/docs-screenshots-conversation.en.dark-1280.avif 1280w, /lotsman/img/docs-screenshots-conversation.en.dark-2110.avif 2110w" media="(prefers-color-scheme: dark)" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><source type="image/webp" srcset="/lotsman/img/docs-screenshots-conversation.en.dark-640.webp 640w, /lotsman/img/docs-screenshots-conversation.en.dark-1280.webp 1280w, /lotsman/img/docs-screenshots-conversation.en.dark-2110.webp 2110w" media="(prefers-color-scheme: dark)" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><source type="image/png" srcset="/lotsman/img/docs-screenshots-conversation.en.dark-640.png 640w, /lotsman/img/docs-screenshots-conversation.en.dark-1280.png 1280w, /lotsman/img/docs-screenshots-conversation.en.dark-2110.png 2110w" media="(prefers-color-scheme: dark)" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><source type="image/avif" srcset="/lotsman/img/docs-screenshots-conversation.en.light-640.avif 640w, /lotsman/img/docs-screenshots-conversation.en.light-1280.avif 1280w, /lotsman/img/docs-screenshots-conversation.en.light-2110.avif 2110w" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><source type="image/webp" srcset="/lotsman/img/docs-screenshots-conversation.en.light-640.webp 640w, /lotsman/img/docs-screenshots-conversation.en.light-1280.webp 1280w, /lotsman/img/docs-screenshots-conversation.en.light-2110.webp 2110w" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><img src="/lotsman/img/docs-screenshots-conversation.en.light-2110.png" srcset="/lotsman/img/docs-screenshots-conversation.en.light-640.png 640w, /lotsman/img/docs-screenshots-conversation.en.light-1280.png 1280w, /lotsman/img/docs-screenshots-conversation.en.light-2110.png 2110w" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262" alt="A conversation with an agent, and your other sessions beside it" decoding="async"></picture>
+<figcaption>A conversation with an agent, and your other sessions beside it</figcaption>
+<button class="slide-expand" type="button" aria-label="View full screen" hidden><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M6 1.9H1.9V6M10 1.9h4.1V6M10 14.1h4.1V10M6 14.1H1.9V10"/></svg></button>
+</figure>
+</li>
+<li class="slide" role="group" aria-roledescription="slide" aria-label="2 of 4">
+<figure>
+<picture data-frame="none" style="--shot-w:1280px"><source type="image/avif" srcset="/lotsman/img/docs-screenshots-permission.en.dark-640.avif 640w, /lotsman/img/docs-screenshots-permission.en.dark-1280.avif 1280w, /lotsman/img/docs-screenshots-permission.en.dark-2110.avif 2110w" media="(prefers-color-scheme: dark)" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><source type="image/webp" srcset="/lotsman/img/docs-screenshots-permission.en.dark-640.webp 640w, /lotsman/img/docs-screenshots-permission.en.dark-1280.webp 1280w, /lotsman/img/docs-screenshots-permission.en.dark-2110.webp 2110w" media="(prefers-color-scheme: dark)" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><source type="image/png" srcset="/lotsman/img/docs-screenshots-permission.en.dark-640.png 640w, /lotsman/img/docs-screenshots-permission.en.dark-1280.png 1280w, /lotsman/img/docs-screenshots-permission.en.dark-2110.png 2110w" media="(prefers-color-scheme: dark)" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><source type="image/avif" srcset="/lotsman/img/docs-screenshots-permission.en.light-640.avif 640w, /lotsman/img/docs-screenshots-permission.en.light-1280.avif 1280w, /lotsman/img/docs-screenshots-permission.en.light-2110.avif 2110w" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><source type="image/webp" srcset="/lotsman/img/docs-screenshots-permission.en.light-640.webp 640w, /lotsman/img/docs-screenshots-permission.en.light-1280.webp 1280w, /lotsman/img/docs-screenshots-permission.en.light-2110.webp 2110w" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><img src="/lotsman/img/docs-screenshots-permission.en.light-2110.png" srcset="/lotsman/img/docs-screenshots-permission.en.light-640.png 640w, /lotsman/img/docs-screenshots-permission.en.light-1280.png 1280w, /lotsman/img/docs-screenshots-permission.en.light-2110.png 2110w" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262" alt="The agent asks for permission to run a command" loading="lazy" decoding="async"></picture>
+<figcaption>The agent asks for permission to run a command</figcaption>
+<button class="slide-expand" type="button" aria-label="View full screen" hidden><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M6 1.9H1.9V6M10 1.9h4.1V6M10 14.1h4.1V10M6 14.1H1.9V10"/></svg></button>
+</figure>
+</li>
+<li class="slide" role="group" aria-roledescription="slide" aria-label="3 of 4">
+<figure>
+<picture data-frame="none" style="--shot-w:1280px"><source type="image/avif" srcset="/lotsman/img/docs-screenshots-new-chat.en.dark-640.avif 640w, /lotsman/img/docs-screenshots-new-chat.en.dark-1280.avif 1280w, /lotsman/img/docs-screenshots-new-chat.en.dark-2110.avif 2110w" media="(prefers-color-scheme: dark)" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><source type="image/webp" srcset="/lotsman/img/docs-screenshots-new-chat.en.dark-640.webp 640w, /lotsman/img/docs-screenshots-new-chat.en.dark-1280.webp 1280w, /lotsman/img/docs-screenshots-new-chat.en.dark-2110.webp 2110w" media="(prefers-color-scheme: dark)" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><source type="image/png" srcset="/lotsman/img/docs-screenshots-new-chat.en.dark-640.png 640w, /lotsman/img/docs-screenshots-new-chat.en.dark-1280.png 1280w, /lotsman/img/docs-screenshots-new-chat.en.dark-2110.png 2110w" media="(prefers-color-scheme: dark)" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><source type="image/avif" srcset="/lotsman/img/docs-screenshots-new-chat.en.light-640.avif 640w, /lotsman/img/docs-screenshots-new-chat.en.light-1280.avif 1280w, /lotsman/img/docs-screenshots-new-chat.en.light-2110.avif 2110w" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><source type="image/webp" srcset="/lotsman/img/docs-screenshots-new-chat.en.light-640.webp 640w, /lotsman/img/docs-screenshots-new-chat.en.light-1280.webp 1280w, /lotsman/img/docs-screenshots-new-chat.en.light-2110.webp 2110w" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262"><img src="/lotsman/img/docs-screenshots-new-chat.en.light-2110.png" srcset="/lotsman/img/docs-screenshots-new-chat.en.light-640.png 640w, /lotsman/img/docs-screenshots-new-chat.en.light-1280.png 1280w, /lotsman/img/docs-screenshots-new-chat.en.light-2110.png 2110w" sizes="(max-width: 600px) 92vw, min(86vw, 1280px)" width="2110" height="1262" alt="A new chat: choose the folder and the agent, then write" loading="lazy" decoding="async"></picture>
+<figcaption>A new chat: choose the folder and the agent, then write</figcaption>
+<button class="slide-expand" type="button" aria-label="View full screen" hidden><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M6 1.9H1.9V6M10 1.9h4.1V6M10 14.1h4.1V10M6 14.1H1.9V10"/></svg></button>
+</figure>
+</li>
+<li class="slide" data-portrait role="group" aria-roledescription="slide" aria-label="4 of 4">
+<figure>
+<picture data-frame="none" style="--shot-w:782px"><source type="image/avif" srcset="/lotsman/img/docs-screenshots-phone.en.dark-640.avif 640w, /lotsman/img/docs-screenshots-phone.en.dark-782.avif 782w" media="(prefers-color-scheme: dark)" sizes="(max-width: 600px) 92vw, min(86vw, 782px)" width="782" height="1502"><source type="image/webp" srcset="/lotsman/img/docs-screenshots-phone.en.dark-640.webp 640w, /lotsman/img/docs-screenshots-phone.en.dark-782.webp 782w" media="(prefers-color-scheme: dark)" sizes="(max-width: 600px) 92vw, min(86vw, 782px)" width="782" height="1502"><source type="image/png" srcset="/lotsman/img/docs-screenshots-phone.en.dark-640.png 640w, /lotsman/img/docs-screenshots-phone.en.dark-782.png 782w" media="(prefers-color-scheme: dark)" sizes="(max-width: 600px) 92vw, min(86vw, 782px)" width="782" height="1502"><source type="image/avif" srcset="/lotsman/img/docs-screenshots-phone.en.light-640.avif 640w, /lotsman/img/docs-screenshots-phone.en.light-782.avif 782w" sizes="(max-width: 600px) 92vw, min(86vw, 782px)" width="782" height="1502"><source type="image/webp" srcset="/lotsman/img/docs-screenshots-phone.en.light-640.webp 640w, /lotsman/img/docs-screenshots-phone.en.light-782.webp 782w" sizes="(max-width: 600px) 92vw, min(86vw, 782px)" width="782" height="1502"><img src="/lotsman/img/docs-screenshots-phone.en.light-782.png" srcset="/lotsman/img/docs-screenshots-phone.en.light-640.png 640w, /lotsman/img/docs-screenshots-phone.en.light-782.png 782w" sizes="(max-width: 600px) 92vw, min(86vw, 782px)" width="782" height="1502" alt="The same conversation in a window as narrow as a phone" loading="lazy" decoding="async"></picture>
+<figcaption>The same conversation in a window as narrow as a phone</figcaption>
+<button class="slide-expand" type="button" aria-label="View full screen" hidden><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M6 1.9H1.9V6M10 1.9h4.1V6M10 14.1h4.1V10M6 14.1H1.9V10"/></svg></button>
+</figure>
+</li>
+</ul>
+<button class="carousel-arrow carousel-next" type="button" aria-label="Next screenshot" hidden><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="m6.2 3 5 5-5 5"/></svg></button>
+<ol class="carousel-dots" hidden><li><button class="carousel-dot" type="button" aria-label="Screenshot 1"></button></li><li><button class="carousel-dot" type="button" aria-label="Screenshot 2"></button></li><li><button class="carousel-dot" type="button" aria-label="Screenshot 3"></button></li><li><button class="carousel-dot" type="button" aria-label="Screenshot 4"></button></li></ol>
+<dialog class="lightbox" aria-label="Screenshots">
+<button class="dialog-close" type="button" aria-label="Close" hidden><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="m3.8 3.8 8.4 8.4M12.2 3.8 3.8 12.2"/></svg></button>
+<figure></figure>
+</dialog>
+</screenshot-carousel>
+</section>
+</header>
+<main>
+<div class="column">
+<section class="about">
+<h2>Work with coding agents and decide what they may do</h2>
+<p>A coding agent is a program that works on the files in a folder for you. It reads them, changes them and runs commands, and a language model decides the next step. Lotsman is the window in which you talk to such agents: you write what you want, watch what the agent does, and answer when it asks for permission.</p>
+<p>Lotsman has no agent and no model of its own. It works with OpenCode, Claude Code and Pi, which run as programs on your computer and are connected through an open standard, the Agent Client Protocol (ACP). The Flatpak installs OpenCode along with Lotsman, a further download of about 110 MB; any other agent you install yourself. Most models need an account with their provider, and what you write goes to that provider.</p>
+<ul><li>All sessions in one list, stored on your computer: open an earlier one and go on with it</li><li>The answer appears while the agent works, and you can stop the agent without losing the conversation</li><li>When the agent asks for permission, you allow it once, allow it always in this chat, or decline</li><li>Up to four pictures in a message, if the agent accepts pictures</li><li>On Linux, speak instead of typing, and have answers read aloud</li><li>Pair two computers that run Lotsman, and see and answer the sessions of one on the other</li><li>A window that also fits a phone screen, and a command line for the same sessions</li></ul>
+<p>An agent has to work on your files, so the Flatpak is an installer and not a sandbox: Lotsman and the agent can reach what you can reach.</p>
+<p>On Linux, Lotsman is used every day. The versions for Windows and macOS are early and little tested, and they are not signed. When you open Lotsman for the first time, macOS says that Apple cannot check the app for malicious software, and Windows may warn about an unknown publisher. Both systems have a way to open this one app anyway: macOS in System Settings under Privacy &amp; Security, Windows under More info in the warning. If Smart App Control is on in Windows 11, it may block Lotsman, and there is no exception for a single app.</p>
+</section>
+
+<section class="releases">
+<release-notes class="card release" data-more="Show more" data-less="Show less">
+<div class="release-head">
+<h2>Changes in version 0.8.0</h2>
+<p class="date-pill"><time datetime="2026-12-18">December 18, 2026</time></p>
+</div>
+<div class="release-body">
+<p>You can paste pictures into a message, start a session over, and pair with another Lotsman.</p>
+<ul><li>Paste or attach up to four images in a message; an agent that does not accept images is not sent any.</li><li>Start Over begins a fresh conversation with the same agent, folder and settings; the old one stays in the list.</li><li>Rename a session from its row menu or with F2.</li><li>lotsman devices pairs another Lotsman instance. A paired device gets every right: see your sessions, answer, allow what an agent asks for, start sessions and send you files. lotsman devices deny takes one away.</li><li>Preferences has a context limit for Claude Code and a Session info page that lists the MCP servers and their tools.</li><li>The deb and rpm packages now include Priel and need GTK 4.22 and libadwaita 1.9, so they no longer install on Debian 13 or Ubuntu 24.04.</li></ul>
+</div>
+<button class="release-more" type="button" hidden>Show more</button>
+</release-notes>
+<details class="card older">
+<summary>Older releases<svg class="icon summary-chevron" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="m4.2 6.2 3.8 3.8 3.8-3.8"/></svg></summary>
+<article class="release-old">
+<div class="release-head">
+<h3>Changes in version 0.7.0</h3>
+<p class="date-pill"><time datetime="2026-11-21">November 21, 2026</time></p>
+</div>
+<p>You can dictate your prompt: hold a key, speak, and the text appears in the composer.</p>
+<ul><li>Hold F9 or the microphone button to dictate; Esc cancels. The text goes into the composer and is never sent for you.</li><li>Speech is recognised on your computer. GStreamer is now required to run the app.</li></ul>
+</article>
+<article class="release-old">
+<div class="release-head">
+<h3>Changes in version 0.6.0</h3>
+<p class="date-pill"><time datetime="2026-11-12">November 12, 2026</time></p>
+</div>
+<p>Lotsman can read the agent&#39;s answers aloud, and runs tasks when you ask for them.</p>
+<ul><li>A Conversation toggle in the chat speaks each finished sentence of an answer; Esc stops it.</li><li>New commands run, tasks and status, and the matching /run, /tasks and /status in the messenger.</li><li>serve is now listen, and users moved to users.json; scheduled tasks are gone.</li></ul>
+</article>
+<article class="release-old">
+<div class="release-head">
+<h3>Changes in version 0.5.0</h3>
+<p class="date-pill"><time datetime="2026-10-22">October 22, 2026</time></p>
+</div>
+<p>Lotsman can download its OpenCode for you when none is installed.</p>
+<ul><li>lotsman agents --install downloads the pinned OpenCode for your user after asking, and checks it before it is used.</li><li>Apps that embed lotsman can offer the same download without bundling the agent.</li></ul>
+</article>
+<article class="release-old">
+<div class="release-head">
+<h3>Changes in version 0.4.0</h3>
+<p class="date-pill"><time datetime="2026-10-22">October 22, 2026</time></p>
+</div>
+<p>Lotsman speaks German, starts the bundled OpenCode by default and warns when a free model is in use.</p>
+<ul><li>The app, the widget, the command line and the notifications are translated into German.</li><li>The bundled OpenCode, with its own login and settings, is the default agent. Your own OpenCode is an opt-in.</li><li>A card above the message field warns while a free model is in use, because its provider may store and train on what you send.</li><li>A running task can ask for you when only you can go on, for example for a login or a code.</li><li>A scheduled task that never ran now starts at its first matching time.</li></ul>
+</article>
+<article class="release-old">
+<div class="release-head">
+<h3>Changes in version 0.3.0</h3>
+<p class="date-pill"><time datetime="2026-10-11">October 11, 2026</time></p>
+</div>
+<p>Kurier is now lotsman, and its building blocks are on npm for other apps to embed.</p>
+<ul><li>The libraries @lotsman/acp, @lotsman/session, @lotsman/core and @lotsman/widget are published on npm, so other apps can embed lotsman.</li><li>Local models and any OpenAI-compatible endpoint can be added as a provider for the bundled OpenCode.</li><li>Provider settings in Preferences: connect or log out of providers and manage your own.</li><li>Questions from scheduled tasks can be answered from a notification or an answer window.</li><li>Tool calls are stored in the conversation with their details, and a host can show its own tools with its own title and icon.</li><li>A host app can limit which models a chat may use.</li><li>The login now offers xAI (Grok).</li><li>A host app can run a single prompt as a headless job, with no chat window, and get a typed result back.</li><li>Kurier is now called lotsman. An installed Kurier is upgraded, and your sessions and settings are moved over once.</li></ul>
+</article>
+<article class="release-old">
+<div class="release-head">
+<h3>Changes in version 0.1.1</h3>
+<p class="date-pill"><time datetime="2026-10-10">October 10, 2026</time></p>
+</div>
+<p>The first release with installable packages. Kurier can now log you in to your model providers itself, and the Flatpak brings its own copy of OpenCode.</p>
+<ul><li>Log in to a model provider from Kurier, with a browser sign-in or an API key, for every provider the agent offers. No terminal needed.</li><li>The Flatpak includes OpenCode, which runs with its own settings and login, separate from any OpenCode already on your computer, and has network access to reach its provider.</li><li>A clearer message when your account has no credit left, instead of a message that looks like a failed login.</li><li>Fixes for Windows and macOS: agents installed as command shims are found, and the agent&#39;s working directory is handled correctly.</li><li>Packages for Debian and Ubuntu (.deb), Fedora (.rpm), AppImage, macOS, Windows and Flatpak. They are not signed yet.</li></ul>
+</article>
+<article class="release-old">
+<div class="release-head">
+<h3>Changes in version 0.1.0</h3>
+<p class="date-pill"><time datetime="2026-10-01">October 1, 2026</time></p>
+</div>
+<p>The first release of Kurier, a desktop client for the Agent Client Protocol — the open standard a coding agent speaks over. Kurier starts an agent such as OpenCode as a program on your own computer, keeps the conversation, and shows you what the agent says while it works. The agent and the model behind it are not part of Kurier: you install and log in to those yourself.</p>
+<p>This first version does the following:</p>
+<ul><li>A list of your sessions on the left, so you can pick up an earlier conversation instead of starting over.</li><li>One real turn with the agent: the answer arrives piece by piece while the agent works, and Stop ends the turn without closing the session.</li><li>When the agent asks permission to do something, a dialog asks you, and you can allow it once or refuse it. There is deliberately no &quot;always allow&quot; button: a permission nobody sees again is a permission nobody revoked.</li><li>A layout that fits a phone as well as a desktop, down to a window width of 360 pixels.</li></ul>
+<p>Not in this release: several agents side by side, a web version, and a Telegram bot. The command line client is here already. And the Flatpak is an installer rather than a sandbox — an agent has to run on your computer, so Kurier asks for access to your files and to the session bus.</p>
+</article>
+</details>
+</section>
+
+<section class="support">
+<a class="button support-cta" href="/lotsman/en/support/"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M8 13.6 3.1 8.5a3.2 3.2 0 1 1 4.5-4.5l.4.4.4-.4a3.2 3.2 0 1 1 4.5 4.5L8 13.6Z"/></svg><span>Support this project</span></a>
+</section>
+<section class="links">
+<h2>Links</h2>
+<ul class="card-list">
+<li>
+<a href="https://github.com/JumpLink/lotsman">
+<span class="link-icon"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M5.6 11.8 2 8l3.6-3.8M10.4 4.2 14 8l-3.6 3.8M9.4 2.6 6.6 13.4"/></svg></span>
+<span class="link-text"><span class="link-title">Source code</span><span class="link-url">github.com/JumpLink/lotsman</span></span>
+<svg class="icon link-external" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 2.2h4.6v4.6M13.4 2.6 7.6 8.4"/><path d="M12 9.6v2.8c0 .8-.6 1.4-1.4 1.4H4c-.8 0-1.4-.6-1.4-1.4V5.8c0-.8.6-1.4 1.4-1.4h2.8"/></g></svg>
+</a>
+</li>
+<li>
+<a href="https://github.com/JumpLink/lotsman/issues">
+<span class="link-icon"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.2c1.7 0 3 1.4 3 3v1.6c0 1.7-1.3 3-3 3s-3-1.3-3-3V8.2c0-1.6 1.3-3 3-3Z"/><path d="M6.3 4.2 5.5 2.6M9.7 4.2l.8-1.6M5 7.6H2.5M11 7.6h2.5M5 10.8H2.7M11 10.8h2.3M8 5.4v7.4"/></g></svg></span>
+<span class="link-text"><span class="link-title">Report an issue</span><span class="link-url">github.com/JumpLink/lotsman/issues</span></span>
+<svg class="icon link-external" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 2.2h4.6v4.6M13.4 2.6 7.6 8.4"/><path d="M12 9.6v2.8c0 .8-.6 1.4-1.4 1.4H4c-.8 0-1.4-.6-1.4-1.4V5.8c0-.8.6-1.4 1.4-1.4h2.8"/></g></svg>
+</a>
+</li>
+</ul>
+</section>
+<section class="related">
+<h2>More apps by Pascal Garber</h2>
+<ul class="related-list">
+<li>
+<a href="https://jumplink.eu/curlew/en/">
+<img class="related-icon" src="https://jumplink.eu/curlew/eu.jumplink.curlew.svg" alt="" width="48" height="48" loading="lazy">
+<span class="related-text"><span class="related-name">Curlew</span><span class="related-summary">Chats across messengers</span></span>
+</a>
+</li>
+<li>
+<a href="https://jumplink.eu/beifahrer/en/">
+<img class="related-icon" src="https://jumplink.eu/beifahrer/eu.jumplink.beifahrer.svg" alt="" width="48" height="48" loading="lazy">
+<span class="related-text"><span class="related-name">Beifahrer</span><span class="related-summary">Let AI use your browser</span></span>
+</a>
+</li>
+<li>
+<a href="https://jumplink.eu/steuererklaerung/en/">
+<img class="related-icon" src="https://jumplink.eu/steuererklaerung/eu.jumplink.Steuererklaerung.svg" alt="" width="48" height="48" loading="lazy">
+<span class="related-text"><span class="related-name">Steuererklärung</span><span class="related-summary">Taxes and bookkeeping</span></span>
+</a>
+</li>
+<li>
+<a href="https://jumplink.eu/Learn6502/en/">
+<img class="related-icon" src="https://jumplink.eu/Learn6502/eu.jumplink.Learn6502.svg" alt="" width="48" height="48" loading="lazy">
+<span class="related-text"><span class="related-name">Learn 6502</span><span class="related-summary">Program vintage consoles</span></span>
+</a>
+</li>
+</ul>
+</section>
+<section class="tags-section">
+<div class="tag-group"><h3>Categories</h3><ul class="tags"><li>Development</li><li>GTK</li></ul></div>
+<div class="tag-group"><h3>Keywords</h3><ul class="tags"><li>ACP</li><li>agent</li><li>coding assistant</li><li>AI</li><li>session</li><li>Adwaita</li><li>GNOME</li></ul></div>
+<div class="tag-group"><h3>Architectures</h3><ul class="tags"><li>x86_64</li><li>arm64</li></ul></div>
+</section>
+</div>
+</main>
+<footer class="footer">
+<div class="footer-inner">
+<nav class="footer-languages" aria-label="Language"><ul><li><span aria-current="true">English</span></li><li><a href="/lotsman/de/" hreflang="de" lang="de">Deutsch</a></li></ul></nav>
+<p class="footer-source"><a href="https://github.com/JumpLink/lotsman"><svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M5.6 11.8 2 8l3.6-3.8M10.4 4.2 14 8l-3.6 3.8M9.4 2.6 6.6 13.4"/></svg><span>Source code</span></a></p>
+<p class="footer-license">Lotsman is licensed under AGPL-3.0-or-later. This page reproduces text licensed under CC0-1.0.</p>
+<p class="footer-made"><a href="https://github.com/gjsify/gjsify">Made with gjsify</a></p>
+<ul class="footer-legal"><li><a href="/lotsman/en/legal-notice/">Legal Notice</a></li><li><a href="/lotsman/en/privacy/">Privacy</a></li></ul>
+</div>
+</footer>
+</body>
+</html>
