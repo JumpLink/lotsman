@@ -1,6 +1,7 @@
 # 60. A working folder of its own for a chat
 
-- Status: **Proposed**
+- Status: **Proposed** until the person has seen the rules for removing (points 11 to 13). Slices 1 to 4 may be built before
+  that, slice 5 not.
 - Date: 2026-12-25
 - Deciders: Pascal Garber
 - Related: [ADR 0057](0057-disk-space-and-what-agents-leave.md) (worktrees nobody owns, temporary folders; amended
@@ -37,8 +38,8 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
    message goes back into the entry with the reason. The chat never starts in the shared folder instead.
 3. **Where:** `~/.local/share/lotsman/worktrees/<six letters or digits>/<repository>`, in a Flatpak too, apart for the
    development build. One place per device, outside every repository, about 55 bytes long. Not in the cache, which other
-   programs empty. The last part is the repository's name because many tools show or use it. If the chosen folder was a
-   subfolder, the chat works in the same subfolder.
+   programs empty. It is hidden, so the chat has a way to open it. The last part is the repository's name because many
+   tools show or use it. If the chosen folder was a subfolder, the chat works in the same subfolder.
 4. **The branch** is the name given, for example `feat/search`, else `lotsman/<the six>`. Never words from the chat: branch
    names get pushed. A name that exists is refused. The agent may rename the branch or switch; what Lotsman owns is the
    folder, not the branch.
@@ -192,7 +193,8 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
 
 ## Order of work
 
-Each is useful by itself; nothing is removed by itself before slice 5.
+Each is useful by itself; nothing is removed by itself before slice 5, and that one waits for the person's word on points
+11 to 13.
 
 1. **The switch in New Chat**: folder, branch, note, mark and lock, from the default branch as last fetched. *Disk Use* shows
    whose they are and removes them after a yes under the rules it has.
