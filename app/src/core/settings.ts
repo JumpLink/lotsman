@@ -55,6 +55,7 @@ import {
 import { writePrivateFile } from './private-file.ts';
 import { DEFAULT_MEMORY_AGENT, parseMemoryAgent, type MemoryAgentSetting } from './memory-agent.ts';
 import { parseGlobalMcp, type GlobalMcpEntry } from './global-mcp.ts';
+import { DEFAULT_QUIET_HOURS, isQuietHours, type QuietHours } from './voice-notices.ts';
 
 /**
  * How the desktop channel asks: `notification` (a notification whose buttons answer or open the dialog)
@@ -121,6 +122,15 @@ export interface Settings {
   readonly autoAfterRestart?: boolean;
   /** Whether the agent's answers are read aloud (ADR 0010 stage 1). Absent: off. */
   readonly readAloud?: boolean;
+  /** The answers of a conversation are written, not spoken (ADR 0061, point 2.4). Absent: spoken. */
+  readonly textOnly?: boolean;
+  /**
+   * Say once, after a conversation, what became of a session it left working (ADR 0061, point 2.2). Absent: a
+   * notification only.
+   */
+  readonly speakPromised?: boolean;
+  /** When that is never said aloud, in whole hours. Absent: 22 to 7. */
+  readonly quietHours?: QuietHours;
   /**
    * Whether a dictation is sent by itself after a short grace period (ADR 0010, point 9), or put
    * into the entry for review (`false`). Absent: sent.
@@ -260,6 +270,9 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'autoAfterRestart' &&
       key !== 'keepArchivedFolders' &&
       key !== 'readAloud' &&
+      key !== 'textOnly' &&
+      key !== 'speakPromised' &&
+      key !== 'quietHours' &&
       key !== 'dictationAutoSend' &&
       // Written through 2026-12-09 (the voice button's remembered mode). Still accepted, so an
       // older file stays valid, and read by nothing: the button always starts as the microphone,
@@ -321,6 +334,15 @@ export function parseSettings(raw: string): ParsedSettings {
   const readAloud = value['readAloud'];
   if (readAloud !== undefined && typeof readAloud !== 'boolean')
     return { problem: '"readAloud" must be true or false', kind };
+  const textOnly = value['textOnly'];
+  if (textOnly !== undefined && typeof textOnly !== 'boolean')
+    return { problem: '"textOnly" must be true or false', kind };
+  const speakPromised = value['speakPromised'];
+  if (speakPromised !== undefined && typeof speakPromised !== 'boolean')
+    return { problem: '"speakPromised" must be true or false', kind };
+  const quietHours = value['quietHours'];
+  if (quietHours !== undefined && !isQuietHours(quietHours))
+    return { problem: '"quietHours" must be {"from": hour, "to": hour}, each 0 to 23', kind };
   const idle = value['conversationIdleSeconds'];
   if (idle !== undefined && (typeof idle !== 'number' || !Number.isFinite(idle) || idle < 0))
     return { problem: '"conversationIdleSeconds" must be a number of seconds, 0 or more', kind };
@@ -380,6 +402,9 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(autoAfterRestart !== undefined ? { autoAfterRestart } : {}),
       ...(keepArchivedFolders !== undefined ? { keepArchivedFolders } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
+      ...(textOnly !== undefined ? { textOnly } : {}),
+      ...(speakPromised !== undefined ? { speakPromised } : {}),
+      ...(quietHours !== undefined ? { quietHours } : {}),
       ...(dictationAutoSend !== undefined ? { dictationAutoSend } : {}),
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
       ...(endOfTurn !== undefined ? { conversationEndOfTurnMs: endOfTurn } : {}),
@@ -621,6 +646,24 @@ export function withDictationAutoSend(settings: Settings, dictationAutoSend: boo
 
 export function withReadAloud(settings: Settings, readAloud: boolean): Settings {
   return { ...settings, readAloud };
+}
+
+export function withTextOnly(settings: Settings, textOnly: boolean): Settings {
+  return { ...settings, textOnly };
+}
+
+/** What Preferences shows of the notices after a conversation. */
+export interface PromisedNotices {
+  readonly aloud: boolean;
+  readonly quiet: QuietHours;
+}
+
+export function promisedNoticesSetting(settings: Settings): PromisedNotices {
+  return { aloud: settings.speakPromised === true, quiet: settings.quietHours ?? DEFAULT_QUIET_HOURS };
+}
+
+export function withPromisedNotices(settings: Settings, { aloud, quiet }: PromisedNotices): Settings {
+  return { ...settings, speakPromised: aloud, quietHours: quiet };
 }
 
 /** The patience a conversation runs with: the saved one, or the default. */

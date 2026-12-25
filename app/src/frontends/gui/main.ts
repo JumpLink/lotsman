@@ -194,7 +194,10 @@ import {
   withDictationAutoSend,
   withReadAloud,
   conversationPatienceSetting,
+  promisedNoticesSetting,
   withConversationPatience,
+  withPromisedNotices,
+  withTextOnly,
   speechSetting,
   withSpeech,
   agentUpdatesSetting,
@@ -1239,6 +1242,18 @@ const status = await runAdwaitaApp({
           );
         }
       },
+      textOnly: readSettings(paths.settingsFile).settings.textOnly === true,
+      onTextOnly: (on: boolean) => {
+        try {
+          saveSettings(paths.settingsFile, withTextOnly(readSettings(paths.settingsFile).settings, on));
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember text only — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
+      speakPromised: () => promisedNoticesSetting(readSettings(paths.settingsFile).settings).aloud,
+      quietHours: () => promisedNoticesSetting(readSettings(paths.settingsFile).settings).quiet,
       onReadAloud: (on: boolean) => {
         try {
           saveSettings(paths.settingsFile, withReadAloud(readSettings(paths.settingsFile).settings, on));
@@ -1381,6 +1396,12 @@ const status = await runAdwaitaApp({
           saveSettings(
             paths.settingsFile,
             withConversationPatience(readSettings(paths.settingsFile).settings, next),
+          ),
+        loadPromised: () => promisedNoticesSetting(readSettings(paths.settingsFile).settings),
+        savePromised: (next) =>
+          saveSettings(
+            paths.settingsFile,
+            withPromisedNotices(readSettings(paths.settingsFile).settings, next),
           ),
         loadSpeech: () => speechSetting(readSettings(paths.settingsFile).settings),
         saveSpeech: (next) => {

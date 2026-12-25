@@ -46,6 +46,9 @@ import {
   speechSetting,
   withSpeech,
   conversationPatienceSetting,
+  promisedNoticesSetting,
+  withPromisedNotices,
+  withTextOnly,
   withConversationPatience,
   namingSetting,
   withNamingSetting,
@@ -175,6 +178,30 @@ export default async () => {
     await it('rejects a negative or non-numeric value', async () => {
       expect('problem' in parseSettings('{"version":1,"conversationIdleSeconds":-1}')).toBe(true);
       expect('problem' in parseSettings('{"version":1,"conversationEndOfTurnMs":"x"}')).toBe(true);
+    });
+  });
+
+  await describe('what is said after a conversation', async () => {
+    await it('nothing unless switched on, and never at night', async () => {
+      const bare = parseSettings('{"version":1}');
+      if (!('settings' in bare)) throw new Error('rejected');
+      expect(promisedNoticesSetting(bare.settings)).toStrictEqual({
+        aloud: false,
+        quiet: { from: 22, to: 7 },
+      });
+      const next = withTextOnly(
+        withPromisedNotices(bare.settings, { aloud: true, quiet: { from: 20, to: 9 } }),
+        true,
+      );
+      const read = parseSettings(JSON.stringify(next));
+      if (!('settings' in read)) throw new Error('rejected');
+      expect(promisedNoticesSetting(read.settings)).toStrictEqual({
+        aloud: true,
+        quiet: { from: 20, to: 9 },
+      });
+      expect(read.settings.textOnly).toBe(true);
+      for (const wrong of ['"textOnly":1', '"speakPromised":"yes"', '"quietHours":{"from":22}'])
+        expect('problem' in parseSettings(`{"version":1,${wrong}}`)).toBe(true);
     });
   });
 

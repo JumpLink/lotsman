@@ -118,6 +118,8 @@ const HANDS_FREE_ICON = 'audio-headset-symbolic';
 const sendLabel = () => _('Send');
 const stopLabel = () => _('Stop');
 const readAloudLabel = () => _('Read answers aloud');
+const textOnlyLabel = () => _('Text only');
+const textOnlyLine = () => _('Answers are written and not spoken, in a conversation too.');
 const commandsLabel = () => _('Agent commands');
 const placeholder = () => _('Ask the agent…');
 const pushToTalkLabel = () => _('Push to talk: hold to speak.');
@@ -214,6 +216,9 @@ export interface ComposerOptions {
    * control for a feature that cannot run is worse than no control.
    */
   readonly onReadAloud?: (on: boolean) => void;
+  /** The person flipped "Text only" (ADR 0061). Absent: no such row. */
+  readonly onTextOnly?: (on: boolean) => void;
+  readonly textOnly?: boolean;
   /** The options sheet shows the read-aloud row: time to find out whether there is a voice. */
   readonly onReadAloudShown?: () => void;
   /**
@@ -290,6 +295,7 @@ export class Composer {
   /** Read aloud as the sheet's row shows it. */
   readonly #readAloudOffered: boolean;
   #readAloudOn = false;
+  #textOnly = false;
   #readAloudReason: string | null = null;
   /**
    * The working bar: a full bar above the composer while the agent answers, with the turn's clock next
@@ -447,7 +453,16 @@ export class Composer {
         return row;
       },
     });
-    const { onDictationAutoSend } = options;
+    const { onDictationAutoSend, onTextOnly } = options;
+    this.#textOnly = options.textOnly === true;
+    this.#config.addSheetRow({
+      visible: () => onTextOnly !== undefined,
+      build: () =>
+        switchRow(textOnlyLabel(), textOnlyLine(), this.#textOnly, true, (on) => {
+          this.#textOnly = on;
+          onTextOnly?.(on);
+        }),
+    });
     this.#config.addSheetRow({
       visible: () => onDictationAutoSend !== undefined && options.onDictationPress !== undefined,
       build: () =>
@@ -1114,6 +1129,10 @@ export class Composer {
   /** What the sheet's row shows; the host is not told, so one that mirrors it has no loop. */
   setReadAloud(on: boolean): void {
     this.#readAloudOn = on;
+  }
+
+  setTextOnly(on: boolean): void {
+    this.#textOnly = on;
   }
 
   /**

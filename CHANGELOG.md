@@ -16,6 +16,15 @@ and also records changes that are not a release of their own.
   "Ja" allows that one call, "Nein" declines it. Only a short answer after the question counts, never Lotsman's own
   voice. What the voice cannot say in full, deleting, and everything that lasts needs a tap, and it says so. While the
   screen is locked it only tells. An app that embeds the chat switches it on with `conversation.questions`.
+- **In a conversation, Lotsman tells when another session is done, has failed or waits**
+  ([ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md), slice 3), in the next pause and never into your words
+  or an open question. A question of such a session is said with its title and can be answered with "ja" or "nein" under
+  the same rules; if the title cannot be said safely, it needs a tap. If an answer takes long, you hear "Einen Moment."
+  and once "Ich bin noch dran."
+- ***Text only* in the options of a chat**: Lotsman listens and answers in writing.
+- ***Tell me afterwards too* in the preferences**, off by default: a session that a conversation left working is announced
+  once when it is done, not at night (22 to 7 o'clock, adjustable), with Do Not Disturb on or on a locked screen. Then you
+  get a notification.
 - **`EmbeddedChat`: an embedded chat that knows about agents as Lotsman does**
   ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)). An app names a folder and its MCP servers. It gets the
   person's agents with picker, accounts and last choice, the offer of a missing adapter, and the shipped opencode where
@@ -424,6 +433,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **The main session is told when a session is done, also when its hidden chat was put away in the same instant.** Before,
+  that notice was lost now and then.
 - **When Lotsman dies unexpectedly, its sessions go on by themselves, also shortly after a restart**
   ([ADR 0045](docs/adr/0045-interrupted-sessions-go-on.md)). A session that had gone on after a requested restart
   counted as crashed already, so the first real crash left it standing still: once 19 of 20. Now only deaths count, and

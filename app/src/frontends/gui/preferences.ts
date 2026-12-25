@@ -28,6 +28,7 @@ import type { ProgramUpdates } from './program-updates.ts';
 import { UpdatesPage } from './updates-page.ts';
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
+import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import {
@@ -51,7 +52,7 @@ import {
   type NamingSetting,
   type ResolveContext,
 } from '@lotsman/core';
-import { type DesktopMode, type MainSessionSettings } from '../../core/settings.ts';
+import { type DesktopMode, type MainSessionSettings, type PromisedNotices } from '../../core/settings.ts';
 import { formatRoots, parseRootsText } from '../../core/main-session.ts';
 import { DEFAULT_MAX_CHILDREN } from '../../core/session-desk.ts';
 import {
@@ -95,6 +96,10 @@ export interface PreferencesActions {
   readonly loadPatience?: () => Patience;
   /** Persist it; throws like `save`. */
   readonly savePatience?: (patience: Patience) => { readonly backup: string | null };
+  /** What is said after a conversation, and when never (ADR 0061). Absent: no rows for it. */
+  readonly loadPromised?: () => PromisedNotices;
+  /** Persist it; throws like `save`. */
+  readonly savePromised?: (promised: PromisedNotices) => { readonly backup: string | null };
   /** Which voice reads answers aloud (ADR 0022). Absent: no Voice group. */
   readonly loadSpeech?: () => SpeechProviderSettings;
   /** Persist it; throws like `save`. */
@@ -1088,7 +1093,53 @@ export class PreferencesDialog {
       });
       group.add(row);
     }
+    this.#addPromisedRows(group);
     return group;
+  }
+
+  /** What Lotsman may say after a conversation: off, and two hours between which it never does. */
+  #addPromisedRows(group: Adw.PreferencesGroup): void {
+    const { loadPromised, savePromised } = this.#actions;
+    if (!loadPromised || !savePromised) return;
+    const current = loadPromised();
+    const aloud = new Adw.SwitchRow({
+      title: _('Tell me afterwards too'),
+      subtitle: _(
+        'When a session a conversation left working is done, say so once. Never while the screen is locked or Do Not Disturb is on; you get a notification then.',
+      ),
+      active: current.aloud,
+    });
+    const hour = (title: string, value: number): Adw.SpinRow => {
+      const row = Adw.SpinRow.new_with_range(0, 23, 1);
+      row.title = title;
+      row.value = value;
+      row.wrap = true;
+      aloud.bind_property('active', row, 'sensitive', GObject.BindingFlags.SYNC_CREATE);
+      return row;
+    };
+    const from = hour(_('Silent from (hour)'), current.quiet.from);
+    const to = hour(_('Silent until (hour)'), current.quiet.to);
+    const save = (): void => {
+      if (this.#readOnly) return;
+      const next = {
+        aloud: aloud.active,
+        quiet: { from: Math.round(from.value), to: Math.round(to.value) },
+      };
+      try {
+        const { backup } = savePromised(next);
+        if (backup !== null) this.#backup = backup;
+        this.#error = null;
+      } catch (error) {
+        this.#error = fmt(_('Could not save your choice: {reason}'), {
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+      this.#showNoteLater();
+    };
+    aloud.connect('notify::active', save);
+    from.connect('notify::value', save);
+    to.connect('notify::value', save);
+    for (const row of [aloud, from, to]) group.add(row);
   }
 
   /**

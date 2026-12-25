@@ -13,6 +13,7 @@ import {
   SpokenQuestions,
   type PermissionQuestion,
   type PermissionView,
+  type SpokenSession,
   type SpokenQuestionMode,
 } from '@lotsman/core';
 
@@ -158,6 +159,13 @@ export default async function run_(): Promise<void> {
       expect(byVoice(run('npm test', { dangerouslyDisableSandbox: true }))).toBe(false);
       expect(byVoice(view('execute', { command: ['npm', 'test'] }))).toBe(false);
       expect(byVoice(view('execute', null))).toBe(false);
+    });
+
+    await it('no letter that looks like another one', async () => {
+      // A Cyrillic "а" and "с": the voice leaves them out or says something else.
+      expect(byVoice(run('npm run \u0441heck'))).toBe(false);
+      expect(byVoice(view('edit', {}, `${CWD}/re\u0430dme.md`))).toBe(false);
+      expect(byVoice(view('edit', {}, `${CWD}/Übersicht Größen.md`))).toBe(true);
     });
 
     await it('a page, but not an address that carries something along', async () => {
@@ -449,6 +457,78 @@ export default async function run_(): Promise<void> {
       expect(questions.hear('Ja.', 900)).toBe(false);
       questions.next();
       expect(said.length).toBe(3);
+    });
+  });
+
+  await describe('a question of another session', async () => {
+    const FROM: SpokenSession = { title: 'Greeting', folder: 'project' };
+    const elsewhere = (asked: PermissionView, from: SpokenSession | null = FROM) => {
+      const made = chat();
+      made.questions.askFor('ses_a q1', { id: 'q1', view: asked }, CWD, from);
+      return made;
+    };
+
+    await it('names the session in a sentence before the question, and the folder in it', async () => {
+      const { questions, said, settled } = elsewhere(edit);
+      expect(said[0]).toBe(
+        'The session Greeting has a question. May this be changed there, in the folder project: greeting.ts in src?',
+      );
+      expect(questions.hear('Ja.', 900)).toBe(true);
+      expect(settled.join()).toBe('ses_a q1: once');
+      expect(
+        speakQuestion(run('npm test'), CWD, FROM).text.endsWith('in the folder project: npm test?'),
+      ).toBe(true);
+    });
+
+    await it('is allowed by the same words as one of its own, and by no more', async () => {
+      const others: PermissionView[] = [
+        view('delete', {}, `${CWD}/a.ts`),
+        run('git push'),
+        view('edit', {}, '/home/me/other/a.ts'),
+        { ...edit, tool: 'mcp__notes__write' },
+        { ...edit, foreign: true },
+      ];
+      for (const asked of others) {
+        const { questions, said, settled } = elsewhere(asked);
+        expect(said[0]).toBe('The session Greeting is waiting for you. That only works with a tap.');
+        // The sentence does not say what waits, so a "nein" declines nothing either.
+        expect(questions.hear('Ja.', 900)).toBe(true);
+        expect(questions.hear('Nein.', 900)).toBe(true);
+        expect(settled.length).toBe(0);
+      }
+    });
+
+    await it('one that cannot be named, or on a locked screen, takes no answer', async () => {
+      const { questions, said, settled } = elsewhere(edit, null);
+      expect(said[0]).toBe('Another session is waiting for you. That only works with a tap.');
+      questions.hear('Ja.', 900);
+      expect(settled.length).toBe(0);
+      const locked = chat(() => 'tell');
+      locked.questions.askFor('ses_a q1', { id: 'q1', view: run('npm test') }, CWD, FROM);
+      expect(locked.said[0]).toBe('The session Greeting is waiting for you. That only works with a tap.');
+      locked.questions.hear('Ja.', 900);
+      expect(locked.settled.length).toBe(0);
+    });
+
+    await it('counts only as the last thing said, and only once, like the others', async () => {
+      const { questions, said, lines, settled } = elsewhere(edit);
+      lines[0]!.followed = true;
+      expect(questions.hear('Ja.', 900)).toBe(false);
+      questions.next();
+      expect(said[1]).toBe(said[0]);
+      questions.hear('Ja.', 900);
+      expect(questions.hear('Ja.', 900)).toBe(false);
+      expect(settled.length).toBe(1);
+    });
+
+    await it('is open until it is answered, left to the screen, or only a tap is left', async () => {
+      const { questions } = elsewhere(edit);
+      expect(questions.open).toBe(true);
+      questions.hear('Vielleicht.', 900);
+      questions.hear('Weiß nicht.', 900);
+      expect(questions.open).toBe(false);
+      expect(elsewhere(edit, null).questions.open).toBe(false);
+      expect(chat().questions.open).toBe(false);
     });
   });
 }

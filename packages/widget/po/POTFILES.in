@@ -205,6 +205,8 @@ packages/core/src/session-meta.ts
 packages/core/src/slash-commands.ts
 packages/core/src/speakable.ts
 packages/core/src/spoken-messages.ts
+packages/core/src/spoken-name.ts
+packages/core/src/spoken-notices.ts
 packages/core/src/spoken-question.ts
 packages/core/src/spoken-reply.ts
 packages/core/src/steering.ts
@@ -240,6 +242,7 @@ packages/core/src/voice-commands.ts
 packages/core/src/voice-context.ts
 packages/core/src/voice-policy.ts
 packages/core/src/voice-setup.ts
+packages/core/src/waiting-phrases.ts
 packages/core/src/wanted-options.ts
 packages/widget/src/adapter-dialog.ts
 packages/widget/src/agent-message.ts
