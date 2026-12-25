@@ -127,8 +127,8 @@ Phase 3 and reuses the same request shape.
 
 | # | Step | Repo | Branch / PR | Gate | Status |
 |---|---|---|---|---|---|
-| 5.1 | Relayed transport and relay server in `@gjsify/peer`: rooms, access proof, TLS over the joined socket, direct path replaces relayed ([ADR 0059](../adr/0059-devices-over-the-internet.md), proposed) | gjsify | — | loopback test with two endpoints and a relay on GJS and Node | todo |
-| 5.2 | `lotsman relay`, `lotsman devices relay`, room secrets, Preferences, "through the relay" in the window | lotsman | — | tests + screenshot at 360 px | todo |
+| 5.1 | Relayed transport and relay server in `@gjsify/peer`: rooms, access keys, TLS over the joined stream, direct path replaces relayed; the program `gjsify-relay` and its image ([ADR 0059](../adr/0059-devices-over-the-internet.md), proposed) | gjsify | gjsify#2870, replaced by gjsify#2886 | two devices, relay and proxy in containers; GJS and Node | done; in the first release after 0.64.76 |
+| 5.2 | Tunnels survive a change of channel; then `lotsman devices relay`, room secrets, Preferences, internet access per device (off by default), "through the relay" in the window | lotsman | — | tests + screenshot at 360 px | doing |
 | 5.3 | Relay on the person's server; phone on mobile data reaches the desktop; keepalive measured on the phone | lotsman | — | manual run recorded in the log | todo |
 | 5.4 | Direct path across networks: WebRTC DataChannel with STUN, signalled over the relayed channel | gjsify | — | test green | later |
 
@@ -224,3 +224,9 @@ offline devices: maybe later, for questions only.
   build is unaffected (each device decides its own rows). A session started over (ADR 0029) has a new
   id and so a new avatar, on every device alike.
 - 2026-12-24 — ADR 0059 written: relay first, WebRTC later (#324). Checked in the source: `@gjsify/tls` upgrades a given socket as client and as server. Nothing built.
+- 2026-12-26 — 5.1 built in gjsify. #2870 brought a relay over raw TCP. #2886 replaces it: WebSocket behind
+  the person's own HTTPS server, public keys only on the relay, a program and a container image of its own,
+  so 5.2 has no `lotsman relay` any more. Its end-to-end test runs two devices, the relay and nginx in
+  containers: proxy and relay restarted, idle for longer than the proxy allows, a revoked key, a stranger,
+  a flood, a changed byte, large files both ways. Not checked: a phone on mobile data and its battery (5.3).
+  ADR 0059 now says what was built, what the relay sees and which attacks remain. #2886 is not merged yet.

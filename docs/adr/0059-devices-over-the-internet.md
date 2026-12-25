@@ -1,17 +1,17 @@
 # 59. Devices over the internet go through the person's own relay
 
 - Status: **Proposed**
-- Date: 2026-12-24
+- Date: 2026-12-24, rewritten 2026-12-26 to what gjsify built
 - Deciders: Pascal Garber
 - Related: [ADR 0030](0030-devices.md) (devices and rights), [plan](../plans/devices.md) Phase 5, #324,
-  gjsify ADR 0156 (`@gjsify/peer`, §7 "Internet, later")
+  gjsify ADR 0156 §7 (the relay in `@gjsify/peer`), gjsify#2886
 
 ## Context
 
 Paired devices reach each other on the local network, or on an address the person typed (a VPN).
 The person has no VPN between the devices, so a phone on mobile data reaches nothing.
 
-gjsify ADR 0156 §7 names a WebRTC DataChannel with STUN and an optional TURN server. That path
+gjsify ADR 0156 §7 named a WebRTC DataChannel with STUN and an optional TURN server. That path
 needs a rendezvous to exchange offers, a TURN server for the networks STUN cannot cross (mobile
 carriers often are such), and GStreamer with libnice on every device, which the
 [headless server](../server.md) does not install. So a server of the person's own is needed
@@ -19,72 +19,110 @@ anyway, and it can carry the traffic itself.
 
 ## Decision
 
-1. **A relay that forwards bytes.** Both devices open an outgoing TCP connection to the relay and
-   name a *room*. The relay joins two connections of a room and copies bytes. On the joined stream
-   the devices run the same mutual TLS with pinned certificates and the same frames as on the LAN;
-   the lower device id takes the TLS client side. The relay holds no device key and no device list.
-2. **No byte is lost at the switch.** After the relay says `joined`, the higher id sends `ready` and
-   hands the socket to TLS in the same tick. The lower id sends its ClientHello only after `ready`.
-   The relay sends nothing after `joined`. `@gjsify/tls` cannot replay bytes it has already read, so
-   a test delivers `joined` and what follows in one read.
-3. **The person runs it.** `lotsman relay` on a machine with a public address. There is no default
-   or hosted relay, and it is off until the person enters its address.
-4. **Rooms.** Two paired devices share a random 32-byte secret, made by the lower id and sent over
-   their authenticated channel the next time they meet directly. Existing pairings get one without
-   pairing again. The room is `HMAC-SHA256(secret, UTC date)`, so it changes daily and carries no
-   device id. A device waits in today's room and dials today's, then yesterday's and tomorrow's.
-5. **One access key per device.** The relay generates each key (32 random bytes, shown as text and
-   QR; a chosen password is not accepted) and can revoke it alone. It sends a nonce, the device
-   answers with `HMAC-SHA256(key, nonce ‖ room ‖ side ‖ mode)`, so the key never crosses the wire.
-   `side` is lower or higher id, `mode` is wait or dial. The relay joins only opposite sides, a new
-   waiting connection replaces the older one of the same side, and a device waits anew after each
-   join. Waiting connections are limited per key, per address and in total; one that does not finish
-   this in 10 s is dropped.
-6. **Configuration.** Address and key are entered on each device (`lotsman devices relay`,
-   *Preferences → Devices*). A pairing code carries neither: a screenshot of it must not keep
-   working. Keys and room secrets are `0600` files in `devices/`: a headless server has no keyring.
-7. **Revoking is per device** (ADR 0030): a lost phone must be revoked on **every** device it was
-   paired with, and its key on the relay. Until then it reaches the others through the relay. The
-   revoke dialog says so and names the other devices. Revoking deletes the room secret.
-8. **The last path.** The relay is dialled when all direct candidates have failed or after 3 s,
-   whichever is first; direct attempts go on. Every attempt, TLS over the relay included, has a
-   10 s limit (today an attempt has none).
-9. **Direct beats relayed.** A relayed channel is replaced as soon as a direct one is possible (a
-   fresh beacon, a network change). The path type is compared before the dialler id; the lower-id
-   tie-break applies only between paths of one type. The old channel takes no new request and closes
-   when its requests and transfers have finished. `@gjsify/peer` keeps a healthy channel today and
-   breaks ties by dialler id alone; both change.
-10. **Pairing stays direct.** The relay admits no pairing: a new device is added on the LAN or a VPN.
-11. **Rights do not change** (ADR 0030). The window shows that a device is connected through the
-    relay.
+### The relay
 
-The transport and the relay server go into `@gjsify/peer`; Lotsman adds the command, the settings
-and the display.
+1. **It passes bytes on.** Both devices open an outgoing connection to the relay and name a *room*.
+   The relay joins two connections of a room and copies bytes. On the joined stream the devices run the
+   same mutual TLS with pinned certificates and the same frames as on the LAN. The relay has no device
+   list, opens no connection itself, and has no part in the rights.
+2. **WebSocket only, behind the person's own HTTPS server.** The relay speaks WebSocket over plain HTTP
+   on one port. The person's web server puts it on `wss://` and port 443, which hotel and office networks
+   let through. Without a domain `ws://address:port` protects the content just as well, because the TLS
+   that counts runs inside. The raw TCP relay of the first draft is gone.
+3. **A program of its own.** `gjsify-relay` belongs to gjsify, knows no app, and comes as a small container
+   image (76 MB, unprivileged, read-only, one volume) and as one file for Node. So there is no
+   `lotsman relay`. There is no default address, no hosted relay and no account.
+4. **Only public keys on the relay.** Each device makes an Ed25519 access key for this relay alone. The
+   person runs `gjsify-relay add <name>` there and enters the printed line on the device. It holds a code
+   that works once, for 15 minutes. The device proves the code without sending it, and the relay stores the
+   public half of the key. A stolen copy of the relay's files lets nobody in. Each key can be revoked
+   alone, which closes that device's connections within 2 s.
+5. **Limits.** A connection that has not proved a key has 10 s for it and counts in a **pool of its own** for
+   strangers. When that is full, the oldest connection goes, from the address or network that has the most.
+   Refusing the newest would let a flood keep the person's devices out. Behind it there are limits per
+   device and in total. They count **joined pairs as well as waiting connections**, so nobody gets around
+   them by being joined. Bytes per connection and message size are limited too.
+6. **Keepalive.** The relay pings every 50 s, because nginx cuts a silent WebSocket after 60 s. Both sides
+   give up after 2.5 missed pings. The interval is a setting of the relay. What it costs a phone's battery
+   is not measured yet (plan 5.3).
+
+### The devices
+
+7. **Rooms.** Two paired devices share a random 32-byte secret, made by the lower device id and sent over
+   their channel whenever they meet **directly**, never over the relay. So an existing pairing needs one
+   meeting on the LAN and no new pairing. The room is `HMAC-SHA256(secret, UTC date)`. A device waits in
+   today's room and dials today's, yesterday's and tomorrow's.
+8. **A certificate of its own for this path.** The relay could answer the TLS handshake itself and would
+   see the certificate. So a relayed channel uses a second certificate that does not contain the device id.
+   The devices exchange its fingerprint together with the room secret.
+9. **Three joins without a proof, then a pause.** A dishonest relay, or somebody who knows a room, can join
+   a waiting device again and again. The TLS check refuses them, but each try costs a handshake. After
+   three joins in a row in which no device proved itself, the waiting device pauses for 1 s each time.
+10. **The last path.** The relay is dialled when all direct candidates have failed or after 3 s, whichever
+    is first. Direct attempts go on. Every attempt ends after 10 s, TLS included.
+11. **A direct channel is probed before a relayed one is refused.** A phone that left the house comes back
+    through the relay while the desktop still holds the dead direct channel, for up to 45 s. So the desktop
+    pings the direct channel first, and refuses the relayed one only if an answer comes within 4 s.
+12. **Direct beats relayed.** A beacon or a network change makes a device on a relayed channel try the direct
+    way. The lower-id rule applies only between two channels of one kind. The replaced channel takes no new
+    request, finishes its requests and file transfers, and closes when both sides are done.
+13. **Tunnels move along** (plan 5.2). An open chat with a session on another device is a tunnel: a stream of
+    frames, no request, so `@gjsify/peer` does not finish it on the old channel. Lotsman numbers the frames
+    and continues the tunnel on the new channel, in order. If a frame got lost, the tunnel ends, as it does
+    today when a device goes away, and is never continued with a gap.
+14. **Configuration.** The relay is entered on each device (`lotsman devices relay`, *Preferences → Devices*).
+    Access over the internet is **off for every device** until the person turns it on for that device. A
+    pairing code does not carry the relay: a screenshot of it must not keep working. Access key and room
+    secrets are `0600` files in `devices/`, because a headless server has no keyring.
+15. **Pairing stays direct.** A new device is added on the LAN or a VPN.
+16. **Rights do not change** (ADR 0030). The window shows that a device is connected through the relay.
+17. **Revoking is per device** (ADR 0030): a lost phone must be revoked on **every** device it was paired with,
+    and on the relay. The revoke dialog says so and names the other devices. Revoking deletes the room
+    secret.
+
+## What the relay sees
+
+This holds for whoever runs it, and for whoever breaks into it.
+
+| It sees | It does not see |
+|---|---|
+| the name the person gave each device in `gjsify-relay add` | sessions, questions, files, or that it is Lotsman |
+| the address of each device, and when it is connected | the device id, the name in Lotsman, the rights |
+| which two connections belong together | room secrets and private keys |
+| how many bytes pass, and when | |
+
+It can stop, slow down or shut out a device. It cannot get into a device, and a single changed byte ends
+the connection. Its log has counts and errors only. The web server in front of it writes a log of its
+own, usually with addresses.
+
+## Attacks that remain
+
+- **A lost, unlocked phone.** The most serious one. A new pairing has every right (ADR 0030), so with a relay
+  the phone can start sessions on the other devices from anywhere, until it is revoked on each of them.
+  Revoking it on the relay alone closes this way, not the one on the LAN.
+- **Traffic analysis.** Times and amounts show when the person works. Nothing hides them from the relay, the
+  web server or the network. Without a domain (`ws://`) the network also sees the room of the day.
+- **Cutting off.** The relay, its network or a flood from very many networks can keep the devices apart. They
+  still find each other on the LAN.
+- **A stolen access key** gets connections at the relay, up to the limit of one device. It meets nobody
+  without a room secret, and gets no further than the TLS check with one.
+- **A flaw in the relay or the web server** gives an attacker that machine and the left column of the table.
 
 ## Consequences
 
-- Works behind any NAT that allows an outgoing TCP connection, on the headless server too, with no
-  new system dependency.
-- The relay sees both IP addresses, when and how much the devices talk, and can cut them off. It
-  cannot read or change what they say.
-- A passive observer on the network sees the same and the room of the day. An **active** one, or the
-  relay itself, can answer the TLS handshake and learn the permanent device id from the certificate
-  (`CN`), because the pin is checked after the handshake. Content stays closed; the daily room hides
-  the id only from passive observers. TLS to the relay with a pinned relay certificate would stop
-  the network attacker, not the relay; it is left out until TLS inside TLS is shown to work.
-- A new pairing has every right (ADR 0030), so with a relay a lost, unlocked phone can start
-  sessions on the other devices from anywhere until it is revoked everywhere.
-- All traffic crosses the relay while no direct path exists; files (ADR 0036) use its bandwidth.
-- A waiting connection needs a keepalive, which costs the phone battery. The interval is measured
-  on the phone before the default is set.
+- Works behind any NAT that allows an outgoing connection, on the headless server too, with no new system
+  dependency.
+- All traffic crosses the relay while no direct path exists. Files (ADR 0036) use its bandwidth.
 - The person has one more service to run and update.
+- Two devices that have not met directly since the update cannot use the relay with each other yet.
 
 ## Alternatives
 
-- **WebRTC first** (ADR 0156 §7): direct traffic where STUN succeeds, at the cost above. It stays
-  possible later as one more candidate, signalled over a relayed channel. gjsify ADR 0156 gets an
-  amendment with the implementation.
+- **WebRTC first**: direct traffic where STUN succeeds, at the cost above. It stays possible later as one
+  more candidate, signalled over a relayed channel.
 - **VPN** (WireGuard, Tailscale): works today with a typed address, no code. It is for the person
   to set up on every device, and they have none.
 - **A mailbox** holding messages for offline devices: rejected in the plan, content would be stored
   on another machine.
+- **Raw TCP** (built first, gjsify#2870): needs a public port of its own, which many networks block.
+- **A shared secret per device on the relay** (the first draft): a leaked backup would have let anybody in.
