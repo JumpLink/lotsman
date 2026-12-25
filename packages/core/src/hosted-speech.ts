@@ -356,6 +356,15 @@ export function hostedSpeechEngine(
     bind: ({ voice, onNotice }) => ({
       synthesis: new HostedSpeech({ ...options, voice, local, onNotice }),
       utterance: (text: string) => ({ text }),
+      // The voice on this machine is loaded only when it is the one that will speak.
+      ...(local.prepare
+        ? {
+            prepare: () => {
+              if (speechRoute(options.settings(), voice) === 'local') local.prepare?.();
+            },
+          }
+        : {}),
+      ...(local.release ? { release: local.release } : {}),
     }),
   };
 }

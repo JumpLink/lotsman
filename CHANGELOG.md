@@ -129,6 +129,13 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
+- **A conversation is quicker and can be stopped by voice** ([ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md)).
+  "Stopp" and "Warte", said alone, are commands: "Stopp" silences the voice, and while Lotsman works it ends the turn;
+  "Warte" keeps Lotsman silent for up to two minutes. "Nein, …" and "Ich meinte …" go to the agent at once instead of
+  after the turn. Talking over the voice needs echo cancelling, as before. Lotsman listens again a quarter of a second
+  after an answer instead of 2.4 s, answers half a second sooner, and says "Mmh…" only when an answer takes
+  longer than a second. The second, larger speech model is no longer loaded in a conversation (about 900 MB).
+
 - **Lotsman is written with a capital L** in the app, and the texts of the website, the package and *About* are short:
   an AI assistant that works with different providers, without how it works inside.
 

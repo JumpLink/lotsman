@@ -33,11 +33,22 @@ export interface BargeInChunk {
   readonly text: string;
 }
 
+/** A voice this long, in ms, is enough for a command word: "Stopp" lasts under 300 ms (ADR 0061). */
+export const COMMAND_SPEECH_MS = 100;
+/**
+ * How long after a voice its words may still arrive: the recogniser's text trails the sound by about a
+ * second, so "Stopp den Testlauf" is over before the first of its words is there.
+ */
+export const SPEECH_TEXT_MS = 2000;
+
 export class BargeInDetector {
   readonly #level: number;
   readonly #speechMs: number;
   #voicedMs = 0;
   #gapMs = 0;
+  /** Audio time since the last voiced stretch of `COMMAND_SPEECH_MS`, and of `speechMs`. */
+  #sinceShortMs = Number.POSITIVE_INFINITY;
+  #sinceSpeechMs = Number.POSITIVE_INFINITY;
 
   constructor(options: BargeInOptions = {}) {
     this.#level = options.level ?? BARGE_IN_LEVEL;
@@ -53,11 +64,20 @@ export class BargeInDetector {
       this.#gapMs += chunk.ms;
       if (this.#gapMs > BARGE_IN_GAP_MS) this.#voicedMs = 0;
     }
-    return this.#voicedMs >= this.#speechMs && chunk.text.trim() !== '';
+    this.#sinceShortMs = this.#voicedMs >= COMMAND_SPEECH_MS ? 0 : this.#sinceShortMs + chunk.ms;
+    this.#sinceSpeechMs = this.#voicedMs >= this.#speechMs ? 0 : this.#sinceSpeechMs + chunk.ms;
+    return this.#sinceSpeechMs <= SPEECH_TEXT_MS && chunk.text.trim() !== '';
+  }
+
+  /** Somebody made a short sound just now, long enough for a command word and not for a sentence. */
+  get briefly(): boolean {
+    return this.#sinceShortMs <= SPEECH_TEXT_MS;
   }
 
   /** A new voice starts: nothing heard before it counts. */
   reset(): void {
+    this.#sinceShortMs = Number.POSITIVE_INFINITY;
+    this.#sinceSpeechMs = Number.POSITIVE_INFINITY;
     this.#voicedMs = 0;
     this.#gapMs = 0;
   }

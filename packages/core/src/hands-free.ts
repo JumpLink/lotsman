@@ -46,12 +46,23 @@
  * **It acknowledges.** `acknowledge` fires once per finished turn, at the endpoint and before
  * `onSend` — a slow agent must not sound dead while it thinks (ADR 0010 point 2). It never fires for
  * a turn that ends empty, was cancelled, or is dropped by `stop()`.
+ *
+ * **One recogniser for the whole conversation.** Half duplex closes the microphone for every answer,
+ * not the model: loading it again cost about 2 s after each answer, 6 s on a phone (ADR 0061). It is
+ * emptied and kept, and freed when the conversation ends, however it ends.
+ *
+ * **"Stopp" and "Warte" are commands** (`voice-commands.ts`, ADR 0061 point 3), with `onCommand` only.
+ * Over the voice they silence it, without the 300 ms of sound a sentence needs, and nothing is sent.
+ * Later they reach the host once it is quiet for `COMMAND_QUIET_MS`, before the long pause of a
+ * sentence. A command word that Lotsman said itself is its echo, not a command, while and shortly after
+ * it speaks. Half duplex hears nothing during the voice, so there only a tap stops it.
  */
 
-import { BargeInDetector, type BargeInOptions } from './barge-in.ts';
-import { ECHO_NET_MS, isEcho, isEchoWhileSpeaking } from './echo-net.ts';
+import { BARGE_IN_LEVEL, BargeInDetector, SPEECH_TEXT_MS, type BargeInOptions } from './barge-in.ts';
+import { ECHO_NET_MS, isEcho, isEchoWhileSpeaking, withoutEchoPrefix } from './echo-net.ts';
 import { _ } from './i18n.ts';
 import { downloadAllowed, downloadPercent, type DownloadConsent } from './model-download.ts';
+import { ResidueGate } from './residue-gate.ts';
 import type { RecognitionAvailability } from './transcribe.ts';
 import {
   DEFAULT_PATIENCE,
@@ -63,6 +74,13 @@ import {
   type Patience,
   type TurnLanguage,
 } from './turn-end.ts';
+import {
+  commandOverVoice,
+  commandSoundMs,
+  commandWasSpoken,
+  voiceCommand,
+  type VoiceCommand,
+} from './voice-commands.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 
 /** Audio after Lotsman stopped speaking that is not listened to: the room's echo of its own voice. */
@@ -119,6 +137,17 @@ export const DEFAULT_END_OF_TURN_MS = patienceTimes(DEFAULT_PATIENCE).silenceMs;
  * and a noise must not hold a message back for as long as it lasts.
  */
 export const RESUMED_TEXT_SECONDS = 3;
+/** Quiet after a command word at which it counts: a pause between two words is shorter. */
+export const COMMAND_QUIET_MS = 600;
+/** The recogniser's text trails a voice by more than this: what it shows sooner was said before. */
+const RESIDUE_TEXT_MS = 500;
+/**
+ * A command word that began this soon after Lotsman's voice, and that the voice had said, is its echo:
+ * the room's tail and what the loop is behind.
+ */
+export const COMMAND_ECHO_MS = 700;
+/** How long "Warte" keeps Lotsman silent and the conversation open, unless the person goes on. */
+export const WAIT_SECONDS = 120;
 
 export function isTap(pressedMs: number): boolean {
   return pressedMs < TAP_MAX_MS;
@@ -309,6 +338,18 @@ export interface HandsFreeOptions {
   readonly spoken?: () => readonly string[];
   /** An utterance was dropped as Lotsman's own voice; for a quiet hint. Never a turn. */
   readonly onEcho?: (text: string) => void;
+  /**
+   * The person said a command word as a whole utterance (`voice-commands.ts`). `stop`: end what runs;
+   * `false` means nothing did, and the word is sent like any other. `wait`: keep the voice silent until
+   * `onWaitOver`; the answer is not read. Not called for a "Stopp" that only silenced the voice. Absent:
+   * there are no command words, everything is a message.
+   */
+  readonly onCommand?: (command: VoiceCommand) => boolean;
+  /**
+   * The person went on or `WAIT_SECONDS` are over: the voice may speak again. Not called when the
+   * conversation ends meanwhile; `onState` says that.
+   */
+  readonly onWaitOver?: () => void;
   /** A wall clock in ms, for the capture time of a chunk. Default `Date.now`. */
   readonly now?: () => number;
 }
@@ -334,6 +375,21 @@ export class HandsFree {
    * matches; `#discardPrewarm` closes it unopened if `start()` never reaches `#listen` at all.
    */
   #prewarm: { readonly generation: number; readonly promise: Promise<StreamingRecognizer> } | null = null;
+  /** The conversation's recogniser while the microphone is closed for the voice: loaded and empty. */
+  #parked: { readonly endOfTurnMs: number; readonly recognizer: StreamingRecognizer } | null = null;
+  /** The silence `#recognizer` was opened with. */
+  #openedMs = 0;
+  /** Bumped by `start()` and every end, so a recogniser that finishes loading knows whose it was. */
+  #conversation = 0;
+  /**
+   * What Lotsman had said when the utterance under way talked over it: a start that repeats it is the
+   * canceller's residue and is cut. `null`: nothing to cut.
+   */
+  #overheard: readonly string[] | null = null;
+  /** The last answer of `#own`: worked out per new text, not per chunk. */
+  #cut: { readonly raw: string; readonly spoken: readonly string[]; readonly own: string } | null = null;
+  /** Audio time "Warte" still has, in seconds; 0: nobody asked to wait. */
+  #waitSeconds = 0;
   /**
    * What the recogniser ended and the grace still holds back. A field, not a local of the loop: a
    * tap that ends the conversation and a voice that closes the microphone must not lose it.
@@ -421,7 +477,7 @@ export class HandsFree {
     let tail = '';
     const recognizer = this.#recognizer;
     try {
-      tail = recognizer?.finish().text.trim() ?? '';
+      tail = this.#own(recognizer?.finish().text.trim() ?? '');
       // Without `reset` the loop opens a new recogniser before it hears the next chunk.
       recognizer?.reset?.();
     } catch {
@@ -430,6 +486,7 @@ export class HandsFree {
     const text = joinFragments(this.#takeHeld(), tail, this.#opts.languages);
     if (text === '') return '';
     this.#flushes++;
+    this.#endWait();
     this.#acknowledge();
     this.#set({ kind: 'listening', partial: '' });
     return text;
@@ -448,6 +505,7 @@ export class HandsFree {
   async start(): Promise<void> {
     if (this.active) return;
     const generation = ++this.#generation;
+    this.#conversation++;
     // Before anything is awaited: the tap is answered in the tap, and `active` is true from here on,
     // so a second tap during the load stops this start instead of beginning another beside it.
     this.#set({ kind: 'starting' });
@@ -515,10 +573,7 @@ export class HandsFree {
     if (reason === 'tap' && held !== '') this.#opts.onSend(held);
     this.#abort?.abort();
     this.#abort = null;
-    this.#closeMicrophone();
-    this.#closeEchoCancel();
-    this.#releaseRefiner();
-    this.#discardPrewarm();
+    this.#release();
     if (wasActive) this.#set({ kind: 'ended', reason });
   }
 
@@ -539,7 +594,7 @@ export class HandsFree {
       return;
     }
     const generation = ++this.#generation;
-    this.#closeMicrophone();
+    this.#closeMicrophone(true);
     this.#sendHeld();
     this.#set({ kind: 'speaking' });
     void this.#reopenWhenQuiet(generation);
@@ -619,6 +674,7 @@ export class HandsFree {
     const times = patienceTimes(this.#patience());
     const endOfTurnMs = this.#endOfTurnMs();
     const languages = this.#opts.languages;
+    const conversation = this.#conversation;
     let source: PcmSource;
     let recognizer: StreamingRecognizer;
     // What the microphone delivered while the model was still loading, oldest first.
@@ -682,20 +738,22 @@ export class HandsFree {
           }
         })();
         // The prewarm from `start()` — begun before the microphone opened — if it is still for this
-        // generation; otherwise (a re-listen after speech, or no prewarm at all) a fresh one.
+        // generation; after speech the one that was kept; otherwise a fresh one.
         const prewarm = this.#prewarm;
         this.#prewarm = null;
         recognizer =
           prewarm && prewarm.generation === generation
             ? await prewarm.promise
-            : await engine.openRecognizer({ endOfTurnMs });
+            : (this.#unpark(endOfTurnMs) ?? (await engine.openRecognizer({ endOfTurnMs })));
       } catch (error) {
         source.stop();
         throw error;
       }
       loaded = true;
       if (generation !== this.#generation) {
-        recognizer.close();
+        // Overtaken by a voice: the load was not for nothing, the next listening takes it.
+        if (conversation === this.#conversation) this.#park(recognizer, endOfTurnMs);
+        else recognizer.close();
         source.stop();
         return;
       }
@@ -717,6 +775,7 @@ export class HandsFree {
       return open ?? source.read();
     };
     this.#recognizer = recognizer;
+    this.#openedMs = endOfTurnMs;
     // Deaf already: the load took longer than a capture may stay silent, and nothing came. It is
     // opened again before the bar ever says "Listening".
     let deafAtLoad = deafMs > 0 && Date.now() - heardAt >= deafMs + DEAF_GRACE_MS;
@@ -742,9 +801,44 @@ export class HandsFree {
     let echoSamples = afterSpeech ? echoTail : 0;
     // Full duplex: the voice is being heard (through the echo canceller) and nobody has talked over it.
     let overVoice = false;
+    // Audio time over the voice since the text last changed.
+    let overStable = 0;
     // The person talked over the voice; until it is silent, what is heard is their turn.
     let bargedIn = false;
     const bargeIn = new BargeInDetector(this.#opts.bargeIn);
+    // This utterance starts with words the canceller left of the voice, not with the person's.
+    let residue = false;
+    // This utterance silenced the voice: a "Stopp" has then done what it was for.
+    let silenced = false;
+    const loud = this.#opts.bargeIn?.level ?? BARGE_IN_LEVEL;
+    const gate = new ResidueGate({ sampleRate: engine.sampleRate, level: loud });
+    // Of this utterance: when its first loud chunk was recorded, how long it lasted from there to the
+    // last one, and the quiet since. A sound that brought no text is forgotten: it was no word.
+    let soundAt: number | null = null;
+    let soundMs = 0;
+    let hushMs = 0;
+    const listenTo = (level: number, at: number, ms: number): void => {
+      if (level >= loud) {
+        soundAt ??= at - ms;
+        soundMs = at - soundAt;
+        hushMs = 0;
+        return;
+      }
+      hushMs += ms;
+      if (hushMs > SPEECH_TEXT_MS && (overVoice || partial === '')) soundAt = null;
+    };
+    // "Warte" came in the middle of a sentence: what is held waits with it, until the person goes on.
+    let frozen = false;
+    const nextUtterance = (): void => {
+      partial = '';
+      stableSeconds = 0;
+      residue = false;
+      this.#overheard = null;
+      silenced = false;
+      soundAt = null;
+      soundMs = 0;
+      hushMs = 0;
+    };
     // The audio of the utterance under way, for the second hearing: everything since its first
     // word, and before that only the last `UTTERANCE_LEAD_SECONDS`.
     let utterance: Float32Array[] = [];
@@ -839,11 +933,11 @@ export class HandsFree {
         if (flushes !== this.#flushes) {
           // `takePending()` took everything heard so far: this chunk opens the next utterance.
           flushes = this.#flushes;
-          partial = '';
-          stableSeconds = 0;
+          nextUtterance();
           quietSeconds = 0;
           graceSeconds = 0;
           resumed = false;
+          frozen = false;
           warned = false;
           forget();
           if (!recognizer.reset) {
@@ -859,7 +953,7 @@ export class HandsFree {
           if (unproven <= 0) unproven = null;
         }
         if (chunk === null) {
-          const last = recognizer.finish().text;
+          const last = this.#own(recognizer.finish().text);
           const tail = joinFragments(this.#takeHeld(), this.#echoed(last, heardUntil) ? '' : last, languages);
           this.#closeMicrophone();
           if (tail !== '') {
@@ -895,25 +989,47 @@ export class HandsFree {
             // Lotsman answers (an earlier turn's reply): what waited is a message of its own now.
             this.#sendHeld();
             resumed = false;
+            nextUtterance();
             bargeIn.reset();
+            gate.reset();
             if (this.#state.kind !== 'speaking') this.#set({ kind: 'speaking', listening: true });
           }
           const level = rms(chunk);
           this.#opts.onLevel?.(level);
+          listenTo(level, at, seconds * 1000);
           // Kept while the voice runs too: a barge-in's first words are in here.
           keep(chunk);
-          const heard = recognizer.accept(chunk).text.trim();
+          let heard = partial;
+          for (const audio of gate.push(chunk, level)) {
+            const over = recognizer.accept(audio);
+            heard = over.text.trim();
+          }
+          overStable = heard === partial ? overStable + seconds : 0;
+          const talking = bargeIn.hear({ level, ms: seconds * 1000, text: heard });
+          // Text that is there when the person has only just begun cannot be theirs.
+          if (heard !== '' && (soundAt === null || at - soundAt < RESIDUE_TEXT_MS)) residue = true;
+          const command = bargeIn.briefly && heard !== partial ? this.#commandOver(heard) : null;
+          partial = heard;
           // Words that repeat what the voice is saying are what the canceller left of it, not a person.
-          if (bargeIn.hear({ level, ms: seconds * 1000, text: heard }) && !this.#residue(heard)) {
+          if (command !== null || (talking && !this.#residue(heard))) {
             // The person is talking: Lotsman stops, and what they said so far opens their turn.
             overVoice = false;
             bargedIn = true;
+            silenced = true;
+            if (residue || command !== null) this.#overheard = [...this.#spokenNow()];
             this.#interruptVoice();
             if (generation !== this.#generation) return;
-            partial = heard;
+            partial = this.#own(heard);
             stableSeconds = 0;
             quietSeconds = 0;
+            for (const audio of gate.open()) recognizer.accept(audio);
             this.#set({ kind: 'listening', partial });
+          } else if (heard !== '' && overStable * 1000 >= SPEECH_TEXT_MS && recognizer.reset) {
+            // Nobody talked, and these words were not for us: emptied, or they would be the start of
+            // what the person says next.
+            emptied(recognizer);
+            partial = '';
+            residue = false;
           }
           continue;
         }
@@ -921,11 +1037,11 @@ export class HandsFree {
           // The voice ended (or a tap stopped it) with nobody talking over it: what the recogniser
           // made of it is the residue of Lotsman's own voice, never the person's turn.
           overVoice = false;
-          partial = '';
-          stableSeconds = 0;
+          nextUtterance();
           echoSamples = echoTail;
           forget();
-          recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs, generation);
+          if (recognizer.reset) emptied(recognizer);
+          else recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs, generation);
           if (generation !== this.#generation) return;
           this.#set({ kind: 'listening', partial: '' });
         }
@@ -933,10 +1049,12 @@ export class HandsFree {
           echoSamples -= chunk.length;
           continue;
         }
-        this.#opts.onLevel?.(rms(chunk));
+        const level = rms(chunk);
+        this.#opts.onLevel?.(level);
         keep(chunk);
+        listenTo(level, at, seconds * 1000);
         const frame = recognizer.accept(chunk);
-        const current = frame.text.trim();
+        const current = this.#own(frame.text.trim());
         if (current !== partial) stableSeconds = 0;
         else stableSeconds += seconds;
         if (this.#held !== '' && !resumed && (frame.speechStart === true || current !== '')) {
@@ -954,6 +1072,7 @@ export class HandsFree {
         const send = async (text: string): Promise<void> => {
           this.#held = '';
           resumed = false;
+          this.#endWait();
           this.#acknowledge();
           const heard = utterance;
           const heardSamples = utteranceSamples;
@@ -968,12 +1087,20 @@ export class HandsFree {
           if (generation !== this.#generation) return;
           this.#set({ kind: 'listening', partial: '' });
         };
+        // Quiet already, and no longer a sound than the word is: "Stopp" is not the start of "Stopp den
+        // Testlauf", whose other words the model has yet to write down.
+        const command = this.#opts.onCommand && current !== '' ? voiceCommand(current, languages) : null;
+        const alone =
+          command !== null &&
+          soundAt !== null &&
+          hushMs >= COMMAND_QUIET_MS &&
+          stableSeconds > 0 &&
+          soundMs <= commandSoundMs(current);
         const turnEnded = frame.endpointSource === 'vad' || stableSeconds * 1000 >= endOfTurnMs - 1;
         if (frame.endpoint && current !== '' && turnEnded && this.#echoed(current, at)) {
           // Lotsman's own words, heard back: not a turn, and not the start of one. What the person
           // said before them still waits, as if nothing had been heard.
-          partial = '';
-          stableSeconds = 0;
+          nextUtterance();
           resumed = false;
           if (this.#held === '') forget();
           else {
@@ -989,12 +1116,38 @@ export class HandsFree {
           if (generation !== this.#generation) return;
           continue;
         }
+        if (command !== null && (alone || (frame.endpoint && turnEnded))) {
+          // Said by the voice itself just before: its echo. Too quiet to know when it began: the longer
+          // time of the other comparison.
+          const near =
+            soundAt === null
+              ? at - this.#voiceUntil <= ECHO_NET_MS
+              : soundAt - this.#voiceUntil < COMMAND_ECHO_MS;
+          const echo = near && !silenced && commandWasSpoken(current, this.#spokenNow());
+          if (echo) this.#reportEcho(current);
+          else if (this.#obey(command, silenced)) frozen = command === 'wait' && this.#held !== '';
+          else await send(current);
+          if (generation !== this.#generation) return;
+          nextUtterance();
+          quietSeconds = 0;
+          warned = false;
+          resumed = false;
+          // "Warte" in the middle of a sentence keeps what was said; "Stopp" has dropped it.
+          this.#set(
+            this.#held === ''
+              ? { kind: 'listening', partial: '' }
+              : { kind: 'listening', partial: this.#held, waiting: true },
+          );
+          if (recognizer.reset) emptied(recognizer);
+          else recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs, generation);
+          if (generation !== this.#generation) return;
+          continue;
+        }
         if (frame.endpoint && current !== '' && turnEnded) {
           const said = joinFragments(this.#held, current, languages);
           const wait = graceMs(turnEnd(said, languages), times) / 1000;
-          partial = '';
+          nextUtterance();
           quietSeconds = 0;
-          stableSeconds = 0;
           warned = false;
           resumed = false;
           if (wait <= 0) {
@@ -1003,6 +1156,7 @@ export class HandsFree {
           } else {
             // Held, not sent: a pause for thought is not the end of what the person is saying.
             this.#held = said;
+            frozen = false;
             heldChunks = utterance.length;
             graceSeconds = wait;
             this.#set({ kind: 'listening', partial: said, waiting: true });
@@ -1020,7 +1174,7 @@ export class HandsFree {
               resumed = false;
               this.#set({ kind: 'listening', partial: this.#held, waiting: true });
             }
-          } else {
+          } else if (!frozen || this.#waitSeconds <= 0) {
             graceSeconds -= seconds;
             if (graceSeconds <= 1e-9) {
               await send(this.#held);
@@ -1028,6 +1182,11 @@ export class HandsFree {
               continue;
             }
           }
+        }
+        if (this.#waitSeconds > 0) {
+          quietSeconds = 0;
+          this.#waitSeconds -= seconds;
+          if (this.#waitSeconds <= 0) this.#waitOver();
         }
         if (this.#alive) {
           this.#alive = false;
@@ -1103,12 +1262,70 @@ export class HandsFree {
     }
   }
 
-  #residue(heard: string): boolean {
-    if (!this.#opts.spoken) return false;
+  /** What Lotsman said last; empty when the host cannot say. */
+  #spokenNow(): readonly string[] {
     try {
-      return isEchoWhileSpeaking(heard, this.#opts.spoken());
+      return this.#opts.spoken?.() ?? [];
     } catch {
-      return false;
+      return [];
+    }
+  }
+
+  /** `raw` without the words of Lotsman it starts with. */
+  #own(raw: string): string {
+    if (this.#overheard === null) return raw;
+    if (this.#cut?.raw !== raw || this.#cut.spoken !== this.#overheard) {
+      this.#cut = { raw, spoken: this.#overheard, own: withoutEchoPrefix(raw, this.#overheard) };
+    }
+    return this.#cut.own;
+  }
+
+  #residue(heard: string): boolean {
+    return isEchoWhileSpeaking(heard, this.#spokenNow());
+  }
+
+  /** A command word over the voice; `null` when the host takes none. */
+  #commandOver(heard: string): VoiceCommand | null {
+    if (!this.#opts.onCommand) return null;
+    return commandOverVoice(heard, this.#spokenNow(), this.#opts.languages);
+  }
+
+  /** Do what the word says; `false`: there was nothing to do, so it is a message after all. */
+  #obey(command: VoiceCommand, silenced: boolean): boolean {
+    let done = false;
+    try {
+      if (command === 'wait') {
+        this.#waitSeconds = WAIT_SECONDS;
+        this.#opts.onCommand?.('wait');
+        return true;
+      }
+      // Each "Stopp" ends the nearest thing, like Esc: the voice, the sentence that waits, the turn.
+      done = silenced || this.#takeHeld() !== '';
+      return done || this.#opts.onCommand?.('stop') === true;
+    } catch {
+      // A host that fails here must not cost the person their word: it goes out as a message.
+      return done;
+    }
+  }
+
+  #endWait(): void {
+    if (this.#waitSeconds > 0) this.#waitOver();
+  }
+
+  #waitOver(): void {
+    this.#waitSeconds = 0;
+    try {
+      this.#opts.onWaitOver?.();
+    } catch {
+      // The voice stays silent then; the conversation goes on.
+    }
+  }
+
+  #reportEcho(text: string): void {
+    try {
+      this.#opts.onEcho?.(text);
+    } catch {
+      // Only a hint.
     }
   }
 
@@ -1185,6 +1402,45 @@ export class HandsFree {
     );
   }
 
+  /** Keep a loaded recogniser, emptied, for the next listening of this conversation. */
+  #park(recognizer: StreamingRecognizer, endOfTurnMs: number): void {
+    if (recognizer.reset && this.active && !this.#parked) {
+      try {
+        emptied(recognizer);
+        this.#parked = { endOfTurnMs, recognizer };
+        return;
+      } catch {
+        // One that cannot be emptied is not kept.
+      }
+    }
+    closeQuietly(recognizer);
+  }
+
+  /** The kept recogniser, unless the person changed their patience since: it ends turns by the old one. */
+  #unpark(endOfTurnMs: number): StreamingRecognizer | null {
+    const parked = this.#parked;
+    this.#parked = null;
+    if (!parked) return null;
+    if (parked.endOfTurnMs === endOfTurnMs) return parked.recognizer;
+    closeQuietly(parked.recognizer);
+    return null;
+  }
+
+  /** Everything a conversation holds, given back: the microphone first, then the models. */
+  #release(): void {
+    this.#conversation++;
+    this.#closeMicrophone();
+    const parked = this.#parked;
+    this.#parked = null;
+    if (parked) closeQuietly(parked.recognizer);
+    this.#closeEchoCancel();
+    this.#releaseRefiner();
+    this.#discardPrewarm();
+    this.#waitSeconds = 0;
+    this.#overheard = null;
+    this.#cut = null;
+  }
+
   /** Opens the engine's echo cancellation; `false` when a stop() came in meanwhile. Never throws. */
   async #openEchoCancel(generation: number): Promise<boolean> {
     const echoCancel = this.#opts.engine.echoCancel;
@@ -1247,7 +1503,8 @@ export class HandsFree {
     return next;
   }
 
-  #closeMicrophone(): void {
+  /** `keep`: only for the voice, so the recogniser stays loaded. */
+  #closeMicrophone(keep = false): void {
     const source = this.#source;
     const recognizer = this.#recognizer;
     this.#source = null;
@@ -1257,20 +1514,15 @@ export class HandsFree {
     } catch {
       // Closing must never throw into a key or gesture handler.
     }
-    try {
-      recognizer?.close();
-    } catch {
-      // Same.
-    }
+    if (!recognizer) return;
+    if (keep) this.#park(recognizer, this.#openedMs);
+    else closeQuietly(recognizer);
   }
 
   #fail(error: unknown): void {
     this.#generation++;
     this.#held = '';
-    this.#closeMicrophone();
-    this.#closeEchoCancel();
-    this.#releaseRefiner();
-    this.#discardPrewarm();
+    this.#release();
     this.#set({ kind: 'error', message: describe(error) });
   }
 
@@ -1319,12 +1571,21 @@ export function listenSwitch(): ListenSwitch {
   return new ListenSwitch();
 }
 
-function closeQuietly(echoCancel: EchoCancel): void {
+function closeQuietly(resource: { close(): void }): void {
   try {
-    echoCancel.close();
+    resource.close();
   } catch {
     // Closing must never throw into a key or gesture handler.
   }
+}
+
+/**
+ * Forget everything heard. A reset alone clears the text but not the sound the model has not decoded
+ * yet, which came back a second later as the start of the next utterance ("am Ende angekommen.").
+ */
+function emptied(recognizer: StreamingRecognizer): void {
+  recognizer.finish();
+  recognizer.reset?.();
 }
 
 function rms(chunk: Float32Array): number {

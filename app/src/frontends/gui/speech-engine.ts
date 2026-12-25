@@ -34,6 +34,13 @@ export interface SynthesisModule {
   readonly speechSynthesis: SpeechSynthesisLike & { getVoices(): ReadonlyArray<unknown> };
   readonly SpeechSynthesisUtterance: new (text: string) => SpeechUtteranceLike;
   readonly voiceSetup?: VoiceSetup;
+  readonly warmth?: VoiceWarmth;
+}
+
+/** `SpeechEngine`'s `prepare` and `release`. */
+export interface VoiceWarmth {
+  prepare(): void;
+  release(): void;
 }
 
 export interface AppSpeech {
@@ -93,6 +100,57 @@ export function gjsifyVoiceSetup(pkg: SynthesisPackage): VoiceSetup {
   };
 }
 
+/** The part of `@gjsify/speech-synthesis` that keeps the local voice loaded; a fake in the tests. */
+export interface WarmablePackage {
+  describeSpeechSynthesisBackend(): Promise<string>;
+  readonly speechSynthesis: SpeechSynthesisLike;
+  readonly SpeechSynthesis: new () => SpeechSynthesisLike;
+  readonly SpeechSynthesisUtterance: new (text: string) => SpeechUtteranceLike;
+}
+
+/**
+ * The local voice loaded before its first sentence, and its process (127 MB) ended after a
+ * conversation. The package has no call for either, but all its `SpeechSynthesis` objects share one
+ * helper process: it loads the model for any text, answers an empty one with "nothing to speak" and
+ * plays nothing, and a cancelled utterance ends it. An object of its own, so that `speaking` of the
+ * one the chats use stays false. Spiel's providers keep their own voices loaded and are left alone.
+ */
+export function voiceWarmth(pkg: WarmablePackage): VoiceWarmth {
+  let warm: SpeechSynthesisLike | null = null;
+  let wanted = false;
+  const empty = async (): Promise<SpeechSynthesisLike | null> => {
+    if (!(await pkg.describeSpeechSynthesisBackend()).startsWith('sherpa')) return null;
+    return (warm ??= new pkg.SpeechSynthesis());
+  };
+  const busy = (): boolean => pkg.speechSynthesis.speaking || pkg.speechSynthesis.pending === true;
+  return {
+    prepare(): void {
+      wanted = true;
+      empty()
+        .then((synthesis) => {
+          if (wanted && !busy()) synthesis?.speak(new pkg.SpeechSynthesisUtterance(''));
+        })
+        // The first sentence loads it then, as without this.
+        .catch(() => undefined);
+    },
+    release(): void {
+      wanted = false;
+      empty()
+        .then(async (synthesis) => {
+          if (!synthesis || wanted || busy()) return;
+          synthesis.cancel();
+          synthesis.speak(new pkg.SpeechSynthesisUtterance(''));
+          // Only cancelling what the helper has in hand ends it, and that is some promise turns away
+          // (backend, queue, start); its answer needs a turn of the main loop, so it cannot come first.
+          for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+          // Another chat may have begun to speak through the same helper meanwhile.
+          if (!wanted && !busy()) synthesis.cancel();
+        })
+        .catch(() => undefined);
+    },
+  };
+}
+
 /**
  * Point the engine at the helper a package ships beside the bundle (`lib/lotsman-app/sherpa-tts/`).
  * Its own lookup walks up to a `node_modules`, which an installed package does not have.
@@ -113,6 +171,7 @@ export async function loadSynthesis(): Promise<SynthesisModule> {
     speechSynthesis: pkg.speechSynthesis,
     SpeechSynthesisUtterance: pkg.SpeechSynthesisUtterance,
     voiceSetup: gjsifyVoiceSetup(pkg),
+    warmth: voiceWarmth(pkg),
   };
 }
 
@@ -126,6 +185,7 @@ export async function realSpeech(load: () => Promise<SynthesisModule> = loadSynt
   const engine: SpeechEngine = {
     synthesis: mod.speechSynthesis,
     utterance: (text) => new mod.SpeechSynthesisUtterance(text),
+    ...(mod.warmth ? { prepare: mod.warmth.prepare, release: mod.warmth.release } : {}),
   };
   if (mod.voiceSetup) return { engine, setup: mod.voiceSetup };
   try {

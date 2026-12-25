@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 16:59+0100\n"
+"POT-Creation-Date: 2026-12-25 17:09+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1133,7 +1133,9 @@ msgstr ""
 msgid ""
 "start an agent and end it again, without a message: <id>, <id>:host or "
 "<id>:bundled"
-msgstr "einen Agenten starten und wieder beenden, ohne Nachricht: <id>, <id>:host oder <id>:bundled"
+msgstr ""
+"einen Agenten starten und wieder beenden, ohne Nachricht: <id>, <id>:host "
+"oder <id>:bundled"
 
 #: app/src/frontends/cli/agents.ts:395
 msgid ""
@@ -2677,35 +2679,35 @@ msgstr "Code kopiert"
 msgid "Valid for {time}"
 msgstr "Gültig noch {time}"
 
-#: app/src/frontends/gui/dictation-engine.ts:273
+#: app/src/frontends/gui/dictation-engine.ts:272
 #: app/src/frontends/gui/model-install.ts:50
 msgid "The speech model could not be installed."
 msgstr "Das Sprachmodell konnte nicht installiert werden."
 
-#: app/src/frontends/gui/dictation-engine.ts:348
-#: app/src/frontends/gui/dictation-engine.ts:614
-#: app/src/frontends/gui/dictation-engine.ts:684
+#: app/src/frontends/gui/dictation-engine.ts:347
+#: app/src/frontends/gui/dictation-engine.ts:532
+#: app/src/frontends/gui/dictation-engine.ts:602
 msgid "Speech recognition is not available here: {detail}"
 msgstr "Spracherkennung ist hier nicht verfügbar: {detail}"
 
-#: app/src/frontends/gui/dictation-engine.ts:361
-#: app/src/frontends/gui/dictation-engine.ts:627
+#: app/src/frontends/gui/dictation-engine.ts:360
+#: app/src/frontends/gui/dictation-engine.ts:545
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 "Das Sprachmodell wird gerade heruntergeladen. Bitte gleich noch einmal "
 "versuchen."
 
-#: app/src/frontends/gui/dictation-engine.ts:364
-#: app/src/frontends/gui/dictation-engine.ts:630
+#: app/src/frontends/gui/dictation-engine.ts:363
+#: app/src/frontends/gui/dictation-engine.ts:548
 msgid "No speech model fits this machine."
 msgstr "Auf diesem Rechner passt kein Sprachmodell."
 
-#: app/src/frontends/gui/dictation-engine.ts:373
+#: app/src/frontends/gui/dictation-engine.ts:372
 msgid "Expected {rate} Hz audio."
 msgstr "Audio mit {rate} Hz erwartet."
 
-#: app/src/frontends/gui/dictation-engine.ts:529
-#: app/src/frontends/gui/dictation-engine.ts:568
+#: app/src/frontends/gui/dictation-engine.ts:449
+#: app/src/frontends/gui/dictation-engine.ts:488
 msgid "No microphone could be opened."
 msgstr "Es ließ sich kein Mikrofon öffnen."
 
@@ -4554,20 +4556,20 @@ msgstr "Auf {device}, offline"
 msgid "{device} (offline)"
 msgstr "{device} (offline)"
 
-#: app/src/frontends/gui/speech-engine.ts:91
+#: app/src/frontends/gui/speech-engine.ts:98
 msgid "The download failed or its checksum did not match."
 msgstr "Der Download ist fehlgeschlagen oder die Prüfsumme stimmt nicht."
 
-#: app/src/frontends/gui/speech-engine.ts:124
+#: app/src/frontends/gui/speech-engine.ts:183
 msgid "The speech engine is not installed."
 msgstr "Die Sprachausgabe ist nicht installiert."
 
-#: app/src/frontends/gui/speech-engine.ts:136
+#: app/src/frontends/gui/speech-engine.ts:196
 msgid "No voice is installed on this computer."
 msgstr "Auf diesem Computer ist keine Stimme installiert."
 
 #
-#: app/src/frontends/gui/speech-engine.ts:185
+#: app/src/frontends/gui/speech-engine.ts:245
 msgid "the speech server did not answer in time"
 msgstr "der Sprachserver hat nicht rechtzeitig geantwortet"
 
