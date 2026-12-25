@@ -1966,6 +1966,18 @@ export {
 } from './hands-free.ts';
 export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
 export {
+  TALK_WORDS_MAX,
+  talkControl,
+  talkQueueLine,
+  talkWords,
+  type TalkAction,
+  type TalkControl,
+  type TalkFacts,
+  type TalkMotion,
+  type TalkWords,
+  type TalkWordsInput,
+} from './talk-view.ts';
+export {
   DEFAULT_PATIENCE,
   graceMs,
   isPatience,

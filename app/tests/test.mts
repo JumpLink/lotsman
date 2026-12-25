@@ -245,6 +245,7 @@ import acpSteeringTest from './unit/acp/steering.test.ts';
 import sendQueueTest from './unit/core/send-queue.test.ts';
 import spokenMessagesTest from './unit/core/spoken-messages.test.ts';
 import micViewTest from './unit/core/mic-view.test.ts';
+import talkViewTest from './unit/core/talk-view.test.ts';
 import voiceButtonTest from './unit/core/voice-button.test.ts';
 import spokenReply from './unit/core/spoken-reply.test.ts';
 import dictationHook from './unit/gui/dictation-hook.test.ts';
@@ -491,6 +492,7 @@ run({
   taskNoteTest,
   acpSteeringTest,
   micViewTest,
+  talkViewTest,
   voiceButtonTest,
   spokenReply,
   dictationHook,

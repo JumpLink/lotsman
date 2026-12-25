@@ -33,6 +33,8 @@ export function buildConfirmationCard(
   confirmation: Confirmation,
   now: Date,
   onAnswer: (id: string, approve: boolean) => void,
+  /** For the talk view: "No" and "Yes" look the same (`buildPermissionCard`). */
+  talk = false,
 ): Gtk.Widget {
   const card = new Gtk.Box({
     orientation: Gtk.Orientation.VERTICAL,
@@ -62,7 +64,11 @@ export function buildConfirmationCard(
       marginTop: 4,
     });
     const no = new Gtk.Button({ label: _('No'), hexpand: true });
-    const yes = new Gtk.Button({ label: _('Yes'), hexpand: true, cssClasses: ['suggested-action'] });
+    const yes = new Gtk.Button({
+      label: _('Yes'),
+      hexpand: true,
+      cssClasses: talk ? [] : ['suggested-action'],
+    });
     no.set_focus_on_click(false);
     yes.set_focus_on_click(false);
     no.connect('clicked', () => onAnswer(confirmation.id, false));

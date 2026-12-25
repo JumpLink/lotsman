@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 23:29+0100\n"
+"POT-Creation-Date: 2026-12-25 23:58+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -814,7 +814,7 @@ msgstr "Der Agent wartet auf deine Antwort."
 msgid "The agent exited. Your next message restarts it."
 msgstr "Der Agent wurde beendet. Deine nächste Nachricht startet ihn neu."
 
-#: packages/core/src/composer-state.ts:247 packages/widget/src/chat.ts:2385
+#: packages/core/src/composer-state.ts:247 packages/widget/src/chat.ts:2583
 msgid "Stopped."
 msgstr "Gestoppt."
 
@@ -2025,10 +2025,12 @@ msgid "Tap to stop the conversation."
 msgstr "Tippen, um das Gespräch zu beenden."
 
 #: packages/core/src/hands-free-view.ts:37 packages/core/src/mic-view.ts:77
+#: packages/core/src/talk-view.ts:105
 msgid "No sound. Opening again…"
 msgstr "Kein Ton. Neuer Versuch …"
 
 #: packages/core/src/hands-free-view.ts:37 packages/core/src/mic-view.ts:79
+#: packages/core/src/talk-view.ts:105
 msgid "Starting… just speak."
 msgstr "Startet … sprich einfach."
 
@@ -2036,7 +2038,7 @@ msgstr "Startet … sprich einfach."
 msgid "Send what was heard now."
 msgstr "Das Gehörte jetzt senden."
 
-#: packages/core/src/hands-free-view.ts:56
+#: packages/core/src/hands-free-view.ts:56 packages/core/src/talk-view.ts:144
 msgid "Listening… I answer in writing."
 msgstr "Ich höre zu… und antworte schriftlich."
 
@@ -2246,11 +2248,11 @@ msgstr ""
 msgid "Dictating. Release to transcribe."
 msgstr "Diktat läuft. Loslassen zum Umwandeln."
 
-#: packages/core/src/mic-view.ts:89
+#: packages/core/src/mic-view.ts:89 packages/core/src/talk-view.ts:132
 msgid "Stops listening soon…"
 msgstr "Hört gleich auf …"
 
-#: packages/core/src/mic-view.ts:99
+#: packages/core/src/mic-view.ts:99 packages/core/src/talk-view.ts:142
 msgid "Thinking… keep talking."
 msgstr "Denkt nach … sprich weiter."
 
@@ -2435,7 +2437,7 @@ msgid "Always allow"
 msgstr "Immer erlauben"
 
 #: packages/core/src/permission.ts:119 packages/core/src/permission.ts:393
-#: packages/widget/src/permission-card.ts:146
+#: packages/widget/src/permission-card.ts:153
 msgid "Decline"
 msgstr "Ablehnen"
 
@@ -2444,7 +2446,7 @@ msgid "Always decline"
 msgstr "Immer ablehnen"
 
 #: packages/core/src/permission.ts:393
-#: packages/widget/src/permission-card.ts:147
+#: packages/widget/src/permission-card.ts:154
 msgid "Allow"
 msgstr "Erlauben"
 
@@ -2918,11 +2920,11 @@ msgstr ""
 "Der Agent hat sie jetzt nicht angenommen, deine Nachrichten bleiben in der "
 "Warteschlange."
 
-#: packages/core/src/spoken-question.ts:141 packages/widget/src/chat.ts:777
+#: packages/core/src/spoken-question.ts:141 packages/widget/src/chat.ts:799
 msgid "The session {title} is waiting for you."
 msgstr "Die Sitzung {title} wartet auf dich."
 
-#: packages/core/src/spoken-question.ts:141 packages/widget/src/chat.ts:778
+#: packages/core/src/spoken-question.ts:141 packages/widget/src/chat.ts:800
 msgid "Another session is waiting for you."
 msgstr "Eine andere Sitzung wartet auf dich."
 
@@ -3003,8 +3005,8 @@ msgstr "Der Agent will etwas löschen."
 msgid "The agent asks for a permission."
 msgstr "Der Agent bittet um eine Erlaubnis."
 
-#: packages/core/src/spoken-question.ts:214 packages/widget/src/chat.ts:779
-#: packages/widget/src/chat.ts:784
+#: packages/core/src/spoken-question.ts:214 packages/widget/src/chat.ts:801
+#: packages/widget/src/chat.ts:806
 msgid "That only works with a tap."
 msgstr "Das geht nur mit einem Tipp."
 
@@ -3012,25 +3014,25 @@ msgstr "Das geht nur mit einem Tipp."
 msgid "{file} in {folder}"
 msgstr "{file} in {folder}"
 
-#: packages/core/src/spoken-question.ts:427
+#: packages/core/src/spoken-question.ts:432
 msgid "{count} question waits on the screen."
 msgid_plural "{count} questions wait on the screen."
 msgstr[0] "{count} Frage wartet auf dem Bildschirm."
 msgstr[1] "{count} Fragen warten auf dem Bildschirm."
 
-#: packages/core/src/spoken-question.ts:471
+#: packages/core/src/spoken-question.ts:476
 msgid "Please say yes or no."
 msgstr "Sag bitte ja oder nein."
 
-#: packages/core/src/spoken-question.ts:511
+#: packages/core/src/spoken-question.ts:516
 msgid "The question stays on the screen."
 msgstr "Die Frage bleibt auf dem Bildschirm."
 
-#: packages/core/src/spoken-question.ts:541
+#: packages/core/src/spoken-question.ts:546
 msgid "Allowed."
 msgstr "Erlaubt."
 
-#: packages/core/src/spoken-question.ts:541
+#: packages/core/src/spoken-question.ts:546
 msgid "Declined."
 msgstr "Abgelehnt."
 
@@ -3081,7 +3083,8 @@ msgid ""
 msgstr ""
 "Beendet den laufenden Zug samt Werkzeug und schickt deine Nachricht sofort"
 
-#: packages/core/src/steering.ts:80 packages/widget/src/transcript-view.ts:319
+#: packages/core/src/steering.ts:80 packages/widget/src/talk-view.ts:315
+#: packages/widget/src/transcript-view.ts:319
 #: packages/widget/src/transcript-view.ts:1054
 msgid "Send again"
 msgstr "Erneut senden"
@@ -3109,6 +3112,116 @@ msgstr ""
 #: packages/core/src/steering.ts:97
 msgid "The message was sent again, as a new turn."
 msgstr "Die Nachricht wurde als neuer Zug noch einmal geschickt."
+
+#: packages/core/src/talk-view.ts:73
+msgid "A question for you"
+msgid_plural "{count} questions for you"
+msgstr[0] "Eine Frage an dich"
+msgstr[1] "{count} Fragen an dich"
+
+#: packages/core/src/talk-view.ts:77 packages/widget/src/talk-view.ts:186
+msgid "Show the text"
+msgstr "Den Text zeigen"
+
+#: packages/core/src/talk-view.ts:85 packages/core/src/talk-view.ts:135
+#: packages/core/src/talk-view.ts:144
+msgid "I am listening"
+msgstr "Ich höre zu"
+
+#: packages/core/src/talk-view.ts:86
+msgid "Release to send"
+msgstr "Loslassen und senden"
+
+#: packages/core/src/talk-view.ts:94
+msgid "One moment…"
+msgstr "Einen Moment …"
+
+#: packages/core/src/talk-view.ts:95
+msgid "Your words are being written down"
+msgstr "Deine Worte werden aufgeschrieben"
+
+#: packages/core/src/talk-view.ts:101
+msgid "End the conversation"
+msgstr "Gespräch beenden"
+
+#: packages/core/src/talk-view.ts:114 packages/widget/src/composer.ts:119
+#: packages/widget/src/first-run-page.ts:34
+#: packages/widget/src/talk-view.ts:315
+msgid "Stop"
+msgstr "Stopp"
+
+#: packages/core/src/talk-view.ts:122
+msgid "I am speaking"
+msgstr "Ich spreche"
+
+#: packages/core/src/talk-view.ts:123
+msgid "Interrupt"
+msgstr "Unterbrechen"
+
+#: packages/core/src/talk-view.ts:135
+msgid "Go on, or I send it"
+msgstr "Sprich weiter, sonst sende ich"
+
+#: packages/core/src/talk-view.ts:136
+msgid "Send now"
+msgstr "Jetzt senden"
+
+#: packages/core/src/talk-view.ts:161 packages/core/src/talk-view.ts:180
+#: packages/core/src/talk-view.ts:189
+msgid "Working…"
+msgstr "Ich arbeite …"
+
+#: packages/core/src/talk-view.ts:161
+msgid "I cannot listen here"
+msgstr "Ich kann hier nicht hören"
+
+#: packages/core/src/talk-view.ts:162
+msgid "Write a message"
+msgstr "Nachricht schreiben"
+
+#: packages/core/src/talk-view.ts:170
+msgid "That did not work"
+msgstr "Das hat nicht geklappt"
+
+#: packages/core/src/talk-view.ts:171 packages/widget/src/login-dialog.ts:248
+#: packages/widget/src/login-dialog.ts:297
+#: packages/widget/src/provider-settings.ts:205
+msgid "Try again"
+msgstr "Erneut versuchen"
+
+#: packages/core/src/talk-view.ts:180
+msgid "Set up speaking"
+msgstr "Sprechen einrichten"
+
+#: packages/core/src/talk-view.ts:181
+msgid "Load the model, {size}"
+msgstr "Modell laden, {size}"
+
+#: packages/core/src/talk-view.ts:181
+msgid "Load the model"
+msgstr "Modell laden"
+
+#: packages/core/src/talk-view.ts:189
+msgid "Ready"
+msgstr "Bereit"
+
+#: packages/core/src/talk-view.ts:190
+msgid "Tap and speak"
+msgstr "Tippen und sprechen"
+
+#: packages/core/src/talk-view.ts:244
+msgid "The answer is in the text."
+msgstr "Die Antwort steht im Text."
+
+#: packages/core/src/talk-view.ts:275
+msgid "A picture"
+msgstr "Ein Bild"
+
+#: packages/core/src/talk-view.ts:284
+msgid "{count} message is sent after this."
+msgid_plural "{count} messages are sent after this."
+msgstr[0] "{count} Nachricht wird danach gesendet."
+msgstr[1] "{count} Nachrichten werden danach gesendet."
 
 #: packages/core/src/task-note.ts:100
 msgid "The agent continues by itself: {reason}"
@@ -3465,7 +3578,7 @@ msgstr "{program} wird aktualisiert…"
 
 #: packages/widget/src/adapter-dialog.ts:130
 #: packages/widget/src/adapter-dialog.ts:216
-#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2987
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:3203
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -3504,6 +3617,7 @@ msgstr "Deine Antwort"
 
 #: packages/widget/src/ask-card.ts:74 packages/widget/src/composer.ts:118
 #: packages/widget/src/composer.ts:691 packages/widget/src/composer.ts:695
+#: packages/widget/src/talk-view.ts:168
 msgid "Send"
 msgstr "Senden"
 
@@ -3593,100 +3707,104 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr "Der Chat wurde nicht zurückgesetzt"
 
-#: packages/widget/src/chat.ts:784
+#: packages/widget/src/chat.ts:806 packages/widget/src/chat.ts:1953
 msgid "A question waits on the screen."
 msgstr "Eine Frage wartet auf dem Bildschirm."
 
-#: packages/widget/src/chat.ts:1485
+#: packages/widget/src/chat.ts:1534
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1565
+#: packages/widget/src/chat.ts:1620
 msgid "Neither yes nor no: “{text}”"
 msgstr "Weder ja noch nein: „{text}“"
 
-#: packages/widget/src/chat.ts:1758 packages/widget/src/embedded-chat.ts:157
+#: packages/widget/src/chat.ts:1821 packages/widget/src/embedded-chat.ts:157
 msgid "Starting the assistant…"
 msgstr "Assistent wird gestartet …"
 
-#: packages/widget/src/chat.ts:2224
+#: packages/widget/src/chat.ts:1958
+msgid "Another session"
+msgstr "Eine andere Sitzung"
+
+#: packages/widget/src/chat.ts:2422
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:2262
+#: packages/widget/src/chat.ts:2460
 msgid "Choose the Repository…"
 msgstr "Repository wählen …"
 
-#: packages/widget/src/chat.ts:2262
+#: packages/widget/src/chat.ts:2460
 msgid "Choose Another Folder…"
 msgstr "Anderen Ordner wählen…"
 
-#: packages/widget/src/chat.ts:2331
+#: packages/widget/src/chat.ts:2529
 msgid "The chat can go on. Write a message."
 msgstr "Der Chat kann weitergehen. Schreib eine Nachricht."
 
-#: packages/widget/src/chat.ts:2380
+#: packages/widget/src/chat.ts:2578
 msgid "Waiting. Go on when you are ready."
 msgstr "Ich warte. Sprich weiter, wenn du so weit bist."
 
-#: packages/widget/src/chat.ts:2600
+#: packages/widget/src/chat.ts:2816
 msgid "Could not save your choice: {reason}"
 msgstr "Deine Auswahl konnte nicht gespeichert werden: {reason}"
 
-#: packages/widget/src/chat.ts:2685
+#: packages/widget/src/chat.ts:2901
 msgid "The agent did not stop it."
 msgstr "Der Agent hat es nicht beendet."
 
-#: packages/widget/src/chat.ts:2751
+#: packages/widget/src/chat.ts:2967
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] "Füge das Bild noch einmal an."
 msgstr[1] "Füge die Bilder noch einmal an."
 
-#: packages/widget/src/chat.ts:2811
+#: packages/widget/src/chat.ts:3027
 msgid "Resetting the chat…"
 msgstr "Chat wird zurückgesetzt…"
 
-#: packages/widget/src/chat.ts:2813
+#: packages/widget/src/chat.ts:3029
 msgid "Taking the chat to the other account…"
 msgstr "Der Chat zieht zum anderen Konto um …"
 
-#: packages/widget/src/chat.ts:2815
+#: packages/widget/src/chat.ts:3031
 msgid "Making the working folder…"
 msgstr "Arbeitsordner wird angelegt …"
 
-#: packages/widget/src/chat.ts:2817
+#: packages/widget/src/chat.ts:3033
 msgid "Setting up the working folder…"
 msgstr "Arbeitsordner wird eingerichtet …"
 
-#: packages/widget/src/chat.ts:2946
+#: packages/widget/src/chat.ts:3162
 msgid "How much it has left is not known."
 msgstr "Wie viel dort noch übrig ist, ist nicht bekannt."
 
-#: packages/widget/src/chat.ts:2986
+#: packages/widget/src/chat.ts:3202
 msgid "The account was not changed"
 msgstr "Das Konto wurde nicht gewechselt"
 
-#: packages/widget/src/chat.ts:3183 packages/widget/src/composer.ts:138
+#: packages/widget/src/chat.ts:3399 packages/widget/src/composer.ts:138
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:3407
+#: packages/widget/src/chat.ts:3641
 msgid "You confirm that in the window."
 msgstr "Das bestätigst du im Fenster."
 
-#: packages/widget/src/chat.ts:3598
+#: packages/widget/src/chat.ts:3832
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:3883
+#: packages/widget/src/chat.ts:4122
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:3993
+#: packages/widget/src/chat.ts:4233
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -3712,10 +3830,6 @@ msgstr "Befehle suchen"
 #: packages/widget/src/command-menu.ts:88
 msgid "No matching command"
 msgstr "Kein passender Befehl"
-
-#: packages/widget/src/composer.ts:119 packages/widget/src/first-run-page.ts:34
-msgid "Stop"
-msgstr "Stopp"
 
 #: packages/widget/src/composer.ts:120
 msgid "Read answers aloud"
@@ -3844,11 +3958,11 @@ msgstr "Agent-Modus"
 msgid "Search"
 msgstr "Suchen"
 
-#: packages/widget/src/confirmation-card.ts:64
+#: packages/widget/src/confirmation-card.ts:66
 msgid "No"
 msgstr "Nein"
 
-#: packages/widget/src/confirmation-card.ts:65
+#: packages/widget/src/confirmation-card.ts:68
 msgid "Yes"
 msgstr "Ja"
 
@@ -3990,12 +4104,6 @@ msgstr ""
 #: packages/widget/src/login-dialog.ts:247
 msgid "The login ran out of time"
 msgstr "Bei der Anmeldung ist die Zeit abgelaufen"
-
-#: packages/widget/src/login-dialog.ts:248
-#: packages/widget/src/login-dialog.ts:297
-#: packages/widget/src/provider-settings.ts:205
-msgid "Try again"
-msgstr "Erneut versuchen"
 
 #: packages/widget/src/login-dialog.ts:262
 msgid "Logged in"
@@ -4182,27 +4290,27 @@ msgstr "Name des Branches (optional)"
 msgid "Setup Command (Optional)"
 msgstr "Befehl zum Einrichten (optional)"
 
-#: packages/widget/src/permission-card.ts:99
+#: packages/widget/src/permission-card.ts:106
 msgid "Subagent: {name}"
 msgstr "Subagent: {name}"
 
-#: packages/widget/src/permission-card.ts:101
+#: packages/widget/src/permission-card.ts:108
 msgid "From another session"
 msgstr "Aus einer anderen Sitzung"
 
-#: packages/widget/src/permission-card.ts:104
+#: packages/widget/src/permission-card.ts:111
 msgid "While answering {session}"
 msgstr "Beim Beantworten von {session}"
 
-#: packages/widget/src/permission-card.ts:116
+#: packages/widget/src/permission-card.ts:123
 msgid "The agent did not send the input."
 msgstr "Der Agent hat die Eingabe nicht mitgeschickt."
 
-#: packages/widget/src/permission-card.ts:124
+#: packages/widget/src/permission-card.ts:131
 msgid "The change is not shown: the agent did not send it."
 msgstr "Die Änderung wird nicht gezeigt: Der Agent hat sie nicht mitgeschickt."
 
-#: packages/widget/src/permission-card.ts:151
+#: packages/widget/src/permission-card.ts:158
 msgid "Always in this chat"
 msgstr "Immer in diesem Chat"
 
@@ -4476,6 +4584,32 @@ msgstr "Angemeldet. Sende erneut, sobald der Zug beendet ist."
 #: packages/widget/src/sign-in-dialog.ts:84
 msgid "Sign-in did not finish"
 msgstr "Die Anmeldung wurde nicht abgeschlossen"
+
+#: packages/widget/src/talk-face.ts:110
+msgid "Large view"
+msgstr "Große Ansicht"
+
+#: packages/widget/src/talk-face.ts:111
+msgid "Show what was said last in large type, with one large button to talk"
+msgstr "Zeigt das zuletzt Gesagte in großer Schrift, mit einem großen Knopf zum Sprechen"
+
+#: packages/widget/src/talk-face.ts:241
+msgid "What can I do for you?"
+msgstr "Was kann ich für dich tun?"
+
+#: packages/widget/src/talk-view.ts:166 packages/widget/src/talk-view.ts:167
+msgid "Message"
+msgstr "Nachricht"
+
+#: packages/widget/src/talk-view.ts:180
+msgid "Write"
+msgstr "Schreiben"
+
+#: packages/widget/src/talk-view.ts:309
+msgid "{count} more question waits"
+msgid_plural "{count} more questions wait"
+msgstr[0] "{count} weitere Frage wartet"
+msgstr[1] "{count} weitere Fragen warten"
 
 #: packages/widget/src/task-strip.ts:94
 msgid "Stop {title}"
@@ -4765,6 +4899,3 @@ msgstr "Verbrauch"
 
 #~ msgid "({part}/{parts})"
 #~ msgstr "({part}/{parts})"
-
-#~ msgid "Send now"
-#~ msgstr "Jetzt senden"

@@ -216,6 +216,7 @@ packages/core/src/spoken-reply.ts
 packages/core/src/steering.ts
 packages/core/src/supervised.ts
 packages/core/src/take-over.ts
+packages/core/src/talk-view.ts
 packages/core/src/task/deps.ts
 packages/core/src/task/gate.ts
 packages/core/src/task-note.ts
@@ -292,6 +293,9 @@ packages/widget/src/select-text.ts
 packages/widget/src/session-info-line.ts
 packages/widget/src/session-info-view.ts
 packages/widget/src/sign-in-dialog.ts
+packages/widget/src/talk-disc.ts
+packages/widget/src/talk-face.ts
+packages/widget/src/talk-view.ts
 packages/widget/src/task-strip.ts
 packages/widget/src/tool-line.ts
 packages/widget/src/touch-bubble.ts

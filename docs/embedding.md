@@ -286,9 +286,28 @@ there is news; the chat asks in the next pause, never while somebody speaks or a
 says whether one can be named. **Text only**: `conversation.onTextOnly` adds the switch to the options, `textOnly` is how
 it starts, `chat.setTextOnly(on)` is the switch from your side. All of these are off when you leave them out.
 
-A large talk view for a side
-panel, and a package with ready engines, are planned: [ADR 0061](adr/0061-the-main-session-as-voice-assistant.md),
-point 8.
+**A large view for talking**: `talkView` gives the chat a second face with the last exchange in large type, one large
+button and an entry, made for a panel of 320 px and more. One button leads to the text and back; what is going on goes
+on. It needs `conversation`. Off when you leave it out.
+
+```ts
+talkView: {
+  greeting: 'Ask me about your receipts.',
+  below: myWidget,                     // under the words; gives way to a question on a small screen
+  face: settings.face,                 // 'talk' or 'text', which one it opens with
+  onFace: (face, chosen) => {
+    if (chosen) settings.face = face;  // only what the person chose
+    keyboardInset?.follow(chat.keyboardTargets);
+  },
+},
+```
+
+`icon` names a symbolic icon for the button, `person: (text) => boolean` keeps messages of your own out of the words.
+`chat.showFace('text')` switches from your side, `chat.face` says which one is shown. Call `chat.setSeen(false)` while
+nobody can see the window for a reason GTK does not know, such as a locked screen: the view then draws nothing.
+Questions can be answered on it. A tool in `hostTools.hostConfirmed` still opens your own dialog.
+
+A package with ready engines is planned: [ADR 0061](adr/0061-the-main-session-as-voice-assistant.md), point 8.
 
 ## Headless jobs: no widget
 
