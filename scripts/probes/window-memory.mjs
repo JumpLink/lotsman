@@ -116,6 +116,8 @@ try {
     listen = spawn(gjsify, ['run', '--exec', 'dist/lotsman.gjs.mjs', 'listen'], {
       env: { ...env, LOTSMAN_PROFILE: 'development' },
       stdio: process.env.LOTSMAN_PROBE_LOG ? 'inherit' : 'ignore',
+      // A group of its own: `gjsify run` does not hand a signal on to the program it starts.
+      detached: true,
     });
     const sockets = join(env.XDG_RUNTIME_DIR, 'lotsman');
     const hosts = () => existsSync(sockets) && readdirSync(sockets).some((name) => name.startsWith('host-'));
@@ -150,7 +152,11 @@ try {
   if (kept === undefined) console.error(log.slice(-30).join('\n'));
   if (kept === 'nothing' && wrong.length === 0) code = 0;
 } finally {
-  listen?.kill();
+  if (listen?.pid) {
+    const gone = new Promise((done) => listen.on('close', done));
+    process.kill(-listen.pid);
+    await gone;
+  }
   rmSync(dir, { recursive: true, force: true });
 }
 process.exit(code);
