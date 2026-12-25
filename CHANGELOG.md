@@ -396,9 +396,6 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
-- **The shipped opencode starts again.** Since 0.6 (opencode 2.1.4) Lotsman gave its own copy a blank `OPENCODE_DB`.
-  opencode then took its data folder for the database file, closed that folder (`0600`) and ended at once, and so did
-  every later start. The variable has a name now, and a folder that was closed is opened again.
 - **`lotsman_session_ask` waits for its answer.** The tool gave up after 10 s while the window waits up to 30 s for the
   turn, so a question that had arrived was reported as "No Lotsman window answered" and asked again. A call nobody
   answered now takes its request back and says that nothing was done, or that it was taken up and may still happen.
@@ -471,6 +468,14 @@ and also records changes that are not a release of their own.
   had to be reopened answered at once, with an empty reply, while the question was still running:
   the history the reopened agent replays counted as the new turn. The wait now looks for the turn
   that carries the question itself.
+
+## 0.8.1 — 2026-12-25
+
+### Fixed
+
+- **The shipped opencode starts again.** Since 0.6 (opencode 2.1.4) Lotsman gave its own copy a blank `OPENCODE_DB`.
+  opencode then took its data folder for the database file, closed that folder (`0600`) and ended at once, and so did
+  every later start. The variable has a name now, and a folder that was closed is opened again.
 
 ## 0.8.0 — 2026-12-18
 

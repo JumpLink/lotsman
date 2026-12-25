@@ -2,11 +2,13 @@
 
 - Status: **Proposed**
 - Date: 2026-12-25
+- Amended: 2026-12-25, the same voice in a host app (point 8)
 - Deciders: Pascal Garber
 - Related: [ADR 0021](0021-the-main-session.md) (the main session; its follow-up 1 is answered here, points 4 and 10
   are narrowed), [ADR 0010](0010-conversation-mode.md) and [0009](0009-voice-as-a-surface.md) (conversation),
   [ADR 0011](0011-language-first-commands-as-shortcuts.md) (confirmation),
   [ADR 0020](0020-context-limit.md) and [0029](0029-starting-a-session-over.md) (context, starting over),
+  [ADR 0001](0001-lotsman-as-an-embeddable-widget.md) and [0062](0062-a-hosts-limits-for-every-agent.md) (host apps),
   [ADR 0030](0030-devices.md), [0040](0040-continuing-a-session-on-another-device.md) and
   [0059](0059-devices-over-the-internet.md) (devices), [where we stand](../voice/assistant-baseline.md),
   [the layout](../design/assistant.md)
@@ -140,6 +142,41 @@ last exchange in large type, the sessions with their state, typing and all chats
 says in words what a tap does, and a tap always does the one likely thing: talk, interrupt, or end. Pictures, the second
 direction and the measurements: [the layout](../design/assistant.md) **(P)**.
 
+### 8. In a host app
+
+Lotsman stays a widget other apps embed, first of all a bookkeeping app with tax data. Such an app has **one
+conversation in a side panel** of 320 to 360 px, tools of its own, a confirmation of its own for some of them, and
+perhaps no voice at all.
+
+1. **What a host gets, and what is Lotsman's own:**
+
+   | Part | Where | In a host app |
+   |---|---|---|
+   | The loop: end of turn, command words, interrupting, echo, waiting phrases, spoken questions | `@lotsman/core` | yes, with the voice |
+   | The talk view: control, last exchange in large type, typing | `@lotsman/widget` | yes, when the host switches it on |
+   | Microphone, recogniser, voice, their downloads | `app/` today, a package of its own later | yes, if the host adds the package |
+   | Main session, session tools and list, notices, promised notices, night | `app/` | no |
+   | Notebook, reminders, the start of a day, devices, headset button | `app/` | no |
+
+   Lotsman's page (point 7) is the widget's talk view with the app's parts around it, not a second one.
+2. **The talk view is one new, optional setting of `LotsmanChat`, off by default.** It is another face of the same
+   chat: one button leads to the text and back. It needs `conversation`; without that it is not offered. The host can
+   put a widget of its own under the words, where Lotsman's page has the sessions. Nothing in the present options
+   changes, and a host that sets nothing new sees nothing new.
+3. **The engines become an LGPL package**, for example `@lotsman/voice`, when the first host wants them. Today they are
+   about 900 lines in the AGPL app, so a host with another licence would have to write them again. The widget never
+   imports the package: a host without a voice carries no speech engine.
+4. **`voice: 'local-only'` is checked, not promised, once the package is used.** For hearing it already is: an engine
+   that says it is not local is refused. A voice given as `speech` is the host's word until then. A host with tax data
+   says `local-only`.
+5. **Local speech is not a local conversation.** What was said goes as text to the agent's model, like typed text. Where
+   that model runs is `modelPolicy` and the choice of provider. The host must not call the assistant local because the
+   voice is.
+6. **What the host confirms itself, no voice answers.** For a tool in `hostTools.hostConfirmed` the host's
+   `confirmTool` is asked, as today. Lotsman says one fixed sentence ("Das bestätigst du im Fenster") and takes no
+   "ja". Spoken answers to Lotsman's own questions are a switch of the host's, off by default. `gate` comes first in
+   every case.
+
 ## Order of work
 
 Each slice is useful alone.
@@ -149,10 +186,12 @@ Each slice is useful alone.
    "Stopp" working.
 2. **Spoken questions, closed answers,** and the list of what never goes by voice.
 3. **Notices and waiting phrases** as fixed sentences, promised notices, night and *Text only*.
-4. **The page**; the talk key and `app.listen` go to the main session.
+4. **The page**, its talk view in the widget from the start; the talk key and `app.listen` go to the main session.
 5. **The fast model**: proposal at setup, a check of answer length, measured with a real agent.
 6. **New day, notebook, reminders.** Three small changes.
-7. **On the way**: choose the assistant's device, prove a conversation from the phone at home, headset button. Then
+7. **In a host app**: the talk view as a setting of `LotsmanChat` (the page of slice 4 is built from it), and the package
+   for the engines when a host asks for it.
+8. **On the way**: choose the assistant's device, prove a conversation from the phone at home, headset button. Then
    ADR 0059.
 
 ## Consequences

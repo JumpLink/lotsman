@@ -173,3 +173,13 @@ export const SCENE: Record<SceneName, Scene> = {
     sessions: [asOf(TIDY), asOf(TEST), asOf(SITE)],
   },
 };
+
+/** The same moments in a host app's side panel: one conversation about that app's own things. */
+export const PANEL_SCENE: Record<SceneName, Scene> = {
+  ...SCENE,
+  speaking: {
+    ...SCENE.speaking,
+    heard: 'Was fehlt noch für dieses Jahr?',
+    said: 'Drei Belege haben noch keine Kategorie. Soll ich beim ersten anfangen?',
+  },
+};
