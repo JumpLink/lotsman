@@ -87,6 +87,14 @@
     <content_attribute id="language-humor">none</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.8.1" date="2026-12-25">
+      <description>
+        <!-- TRANSLATORS: Release notes for version 0.8.1 - the only change. OpenCode is a product name. -->
+        <p>The OpenCode that comes with Lotsman starts again.</p>
+        <!-- TRANSLATORS: Release notes for version 0.8.1 - who was affected and what to do. -->
+        <p>Since version 0.6 it ended at once, so nobody without an agent of their own could use Lotsman. If it failed for you, install this version and try again: nothing has to be deleted.</p>
+      </description>
+    </release>
     <release version="0.8.0" date="2026-12-18">
       <description>
         <!-- TRANSLATORS: Release notes for version 0.8.0 - opening line: images in messages, Start Over, device pairing -->
