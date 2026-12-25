@@ -87,8 +87,13 @@ export interface PrielKit {
    * bounds cannot be honoured and the caller should build a `Gtk.ScrolledWindow` instead.
    */
   newScrollArea(child: Gtk.Widget, options: ScrollAreaOptions): PrielScrollView | null;
-  /** A row's context menu with touch arbitration and a haptic; `null` in a Priel without one. */
-  readonly newContextBin: ((child: Gtk.Widget, menu: Gio.MenuModel) => PrielContextBin) | null;
+  /**
+   * A row's context menu with touch arbitration and a haptic; `null` in a Priel without one. `menuOf` is
+   * asked at every opening. **The bin comes without a `menuModel`, and opens nothing until it gets one:** Priel
+   * builds the popover as soon as there is a model, more than 100 KB even for an empty one, and a list has a
+   * bin per row.
+   */
+  readonly newContextBin: ((child: Gtk.Widget, menuOf: () => Gio.MenuModel | null) => PrielContextBin) | null;
   /**
    * A row's swipe actions, one per side; `null` in a Priel without a swipe bin. With a context menu
    * the swipe bin goes inside the context bin (row, context bin, swipe bin, content), so the menu
@@ -128,7 +133,17 @@ function isContentBounds(widget: unknown): widget is ContentBounds {
 }
 
 function contextBinOf(ContextBin: PrielNamespace['ContextBin']): PrielKit['newContextBin'] {
-  return ContextBin ? (child, menu) => new ContextBin({ child, menuModel: menu }) : null;
+  if (!ContextBin) return null;
+  return (child, menuOf) => {
+    const bin = new ContextBin({ child });
+    // Before every opening, from every input. The bin comes as the argument, so the handler keeps none alive.
+    const on = bin as unknown as { connect(signal: string, handler: (bin: PrielContextBin) => void): number };
+    on.connect('setup-menu', (asked) => {
+      const menu = menuOf();
+      if (menu) asked.menuModel = menu;
+    });
+    return bin;
+  };
 }
 
 /** `PrielSwipeRole`'s values in C order, for a namespace whose enum GJS did not expose. */

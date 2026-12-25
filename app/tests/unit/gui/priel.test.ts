@@ -195,16 +195,27 @@ export default async function run(): Promise<void> {
     await it('has a context bin only when the library has one', async () => {
       expect(kitOf(namespace).newContextBin).toBe(null);
       const ContextBin = class {
-        constructor(public props: Record<string, unknown> = {}) {}
+        menuModel: unknown = null;
+        opening: (bin: unknown) => void = () => {};
+        connect(signal: string, handler: (bin: unknown) => void): number {
+          if (signal === 'setup-menu') this.opening = handler;
+          return 1;
+        }
       };
       const kit = kitOf({
         ScrollView: namespace.ScrollView,
         RefreshView: namespace.RefreshView,
         ContextBin,
       } as unknown as PrielNamespace);
-      const menu = {} as never;
-      const bin = kit.newContextBin?.({} as never, menu) as unknown as { props: Record<string, unknown> };
-      expect(bin.props.menuModel).toBe(menu);
+      let menu = { of: 'the first opening' } as never;
+      const bin = kit.newContextBin?.({} as never, () => menu) as unknown as InstanceType<typeof ContextBin>;
+      expect(bin.menuModel).toBe(null);
+      bin.opening(bin);
+      expect(bin.menuModel).toBe(menu);
+      // Asked again at each opening: what a row offers changes while the row stays.
+      menu = { of: 'the second' } as never;
+      bin.opening(bin);
+      expect(bin.menuModel).toBe(menu);
     });
 
     await it('has a swipe bin only when the library has one, with an action per given side', async () => {

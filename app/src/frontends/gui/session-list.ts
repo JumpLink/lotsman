@@ -23,6 +23,7 @@
 import { deviceIcon, namedDevice } from './device-icon.ts';
 import { avatarOfRow } from './session-avatar.ts';
 import { _, _n, fmt } from '../../i18n.ts';
+import { releaseSoon } from '@lotsman/widget';
 import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
 import Gio from '@girs/gio-2.0';
@@ -47,7 +48,7 @@ import { awayRows, rowMatches, searchWords } from '../../core/session-archive.ts
 import { ancestorsOf, CollapseState, descendantsOf, visibleRows } from '../../core/tree-collapse.ts';
 import type { RowActivity } from './chat-pool.ts';
 import { CSS } from './css.ts';
-import type { PrielKit, PrielRefreshView, PrielSwipeSpec } from './priel.ts';
+import type { PrielContextBin, PrielKit, PrielRefreshView, PrielSwipeSpec } from './priel.ts';
 import {
   archivedRowActionsOf,
   LEAVING_ACTIONS,
@@ -61,7 +62,7 @@ import {
 const FLUSH_ROWS = 'flush-rows';
 
 /** Wraps a row's content so the row has a menu: Priel's context bin. */
-type RowMenuWrap = (content: Gtk.Widget, menu: Gio.MenuModel) => Gtk.Widget;
+type RowMenuWrap = NonNullable<PrielKit['newContextBin']>;
 
 /** How many rows the archive and a search build before the person asks for more. */
 const PAGE = 60;
@@ -218,6 +219,12 @@ interface DrawnRow {
   readonly expander: Gtk.ToggleButton | null;
   /** Writes how many sessions under it work into its second line. */
   readonly count: (running: number) => void;
+  /** Writes when it last moved: a running session's changes every minute. */
+  readonly time: (label: string) => void;
+  /** Priel's bin around it, when it has a menu there. */
+  readonly bin: PrielContextBin | null;
+  /** Built as a search's result, not as a row of the list. */
+  readonly found: boolean;
   /** Everything its widgets were built from (`#lookOf`): the same look, the same widgets. */
   look: string;
   /** The state drawn there, and whether it is the row's own; `undefined` before the first. */
@@ -240,6 +247,8 @@ export class SessionList {
    * at a time and before GTK is told, which asks for headers by index in between (`#addRow`, `#dropRow`).
    */
   readonly #drawn: DrawnRow[] = [];
+  /** The list's own rows while a search shows its results instead: its end puts them back and builds none. */
+  readonly #aside = new Map<string, DrawnRow>();
   /** The clock the headers were computed against — one "now" per fill, so two rows never disagree. */
   #now = new Date();
   /** The session the content pane shows. `#marked` is where that is drawn; this names it. */
@@ -258,8 +267,10 @@ export class SessionList {
   #endable: ReadonlySet<string> = new Set();
   /** Rows of this device whose agent runs, here or in `lotsman listen`. */
   #restartable: ReadonlySet<string> = new Set();
-  /** The bin's menu of each row: it lives as long as the row, so a changed offer is put into it. */
-  readonly #menus = new Map<string, Gio.Menu>();
+  /** What the row at hand has for a menu until it opens (`newContextBin`): one empty section, so there is one. */
+  readonly #closedMenu = new Gio.Menu();
+  /** The row at hand: the one row whose bin has a menu. */
+  #atHand: DrawnRow | null = null;
   /** Which parents are expanded; memory only, kept across rebuilds. Collapsed by default. */
   readonly #collapse = new CollapseState();
   /** The current tree, for ancestor and descendant lookups: every session, with a row or not. */
@@ -335,7 +346,9 @@ export class SessionList {
     this.#menuOptions = options;
     this.#rowMenuWrap = hasMenu ? (options.priel?.newContextBin ?? null) : null;
     this.#swipeWrap = hasMenu ? (options.priel?.newSwipeBin ?? null) : null;
+    this.#closedMenu.append_section(null, new Gio.Menu());
     if (hasMenu) this.#installRowMenu(options, this.#rowMenuWrap === null);
+    if (this.#rowMenuWrap) this.#installRowsAtHand();
     // Priel's `flush-rows`: the row drops its own padding and Priel's bins put it back on their
     // child, so a swipe strip reaches the row's rounded edge instead of stopping 8 px short with
     // square corners. Only with Priel's bins: the plain list keeps libadwaita's row as it is.
@@ -478,15 +491,10 @@ export class SessionList {
     return rowActionsOf(handlers, pinned, pinned ? (options.interest?.(record.id) ?? null) : null);
   }
 
-  /** The row's context menu, or null when none of its entries applies. */
-  #rowMenu(record: SessionRecord, actions: readonly RowAction[] = this.#actionsOf(record)): Gio.Menu | null {
+  /** The row's context menu as of now, or null when none of its entries applies. */
+  #rowMenu(record: SessionRecord): Gio.Menu | null {
     const menu = new Gio.Menu();
-    this.#fillMenu(menu, record, actions);
-    return menu.get_n_items() === 0 ? null : menu;
-  }
-
-  #fillMenu(menu: Gio.Menu, record: SessionRecord, actions: readonly RowAction[]): void {
-    menu.remove_all();
+    const actions = this.#actionsOf(record);
     const fill = (into: Gio.Menu, some: readonly RowAction[]): Gio.Menu => {
       for (const action of some) {
         const item = Gio.MenuItem.new(actionLabels[action](), null);
@@ -501,6 +509,7 @@ export class SessionList {
     );
     const leaving = actions.filter((action) => LEAVING_ACTIONS.includes(action));
     if (leaving.length > 0) menu.append_section(null, fill(new Gio.Menu(), leaving));
+    return menu.get_n_items() === 0 ? null : menu;
   }
 
   /**
@@ -510,8 +519,8 @@ export class SessionList {
    * so a vertical one still scrolls the list and pulls to refresh, and a long press gives up at the
    * 8 px drag threshold before the swipe claims at 16 px.
    */
-  #wrapRow(record: SessionRecord, content: Gtk.Widget): Gtk.Widget {
-    if (!this.#rowMenuWrap && !this.#swipeWrap) return content;
+  #wrapRow(record: SessionRecord, content: Gtk.Widget): { widget: Gtk.Widget; bin: PrielContextBin | null } {
+    if (!this.#rowMenuWrap && !this.#swipeWrap) return { widget: content, bin: null };
     const actions = this.#actionsOf(record);
     let inner = content;
     const sides = swipeSidesOf(actions);
@@ -526,9 +535,46 @@ export class SessionList {
         };
       inner = this.#swipeWrap(content, { start: spec(sides.start), end: spec(sides.end) });
     }
-    const menu = this.#rowMenuWrap ? this.#rowMenu(record, actions) : null;
-    if (menu) this.#menus.set(record.id, menu);
-    return this.#rowMenuWrap && menu ? this.#rowMenuWrap(inner, menu) : inner;
+    if (!this.#rowMenuWrap || actions.length === 0) return { widget: inner, bin: null };
+    const { id } = record;
+    // By id: the record of a row that stays is replaced by each newer one.
+    const bin = this.#rowMenuWrap(inner, () => {
+      const now = this.#drawn.find(({ node }) => node.record.id === id)?.node.record;
+      return now ? this.#rowMenu(now) : null;
+    });
+    return { widget: bin, bin };
+  }
+
+  /**
+   * Give the bin of the row at hand its menu, and take it from the row before. Everything that opens one goes
+   * through here first, before the row sees it: a press, and a key for the row with the focus.
+   */
+  #takeInHand(drawn: DrawnRow | undefined): void {
+    if (!drawn?.bin || drawn === this.#atHand) return;
+    const before = this.#atHand;
+    this.#atHand = drawn;
+    if (before?.bin) {
+      // An open one stays until it closes; Priel sees to that.
+      before.bin.menuModel = null;
+      saysMenu(before.row);
+    }
+    drawn.bin.menuModel = this.#closedMenu;
+  }
+
+  #installRowsAtHand(): void {
+    const press = new Gtk.GestureClick({ button: 0, propagationPhase: Gtk.PropagationPhase.CAPTURE });
+    press.connect('pressed', (_gesture, _n, _x, y) => {
+      const row = this.#list.get_row_at_y(y);
+      if (row) this.#takeInHand(this.#drawn[row.get_index()]);
+    });
+    this.#list.add_controller(press);
+    const key = new Gtk.EventControllerKey({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
+    key.connect('key-pressed', () => {
+      const focused = this.#list.get_focus_child();
+      this.#takeInHand(this.#drawn.find(({ row }) => row === focused));
+      return Gdk.EVENT_PROPAGATE;
+    });
+    this.#list.add_controller(key);
   }
 
   #installRowMenu(options: SessionListOptions, listWide: boolean): void {
@@ -741,40 +787,46 @@ export class SessionList {
 
   /**
    * Everything a row's widgets are built from, by `buildRow` and `#wrapRow`. **What is added there belongs in
-   * here**, or the row keeps showing the old one. Its mark, its count and its expander's state are not in it:
-   * those are written into the row that is there.
+   * here**, or the row keeps showing the old one. Its mark, its count, its time and its expander's state are
+   * not in it: those are written into the row that is there. Nor is its menu, which is made as it opens.
    */
   #lookOf(node: TreeRow): string {
     const { record, parent } = node;
     const origin = this.#remote.of(record.id);
+    const actions = node.more === undefined ? this.#actionsOf(record) : [];
     return JSON.stringify([
       node.depth,
       node.children,
       node.more,
       parent && labelOf(parent),
       labelOf(record),
-      timeLabelOf(record.updatedAt, this.#now),
       record.agent,
       record.cwd,
       record.avatarIcon,
       isAgentChild(record),
       origin && [origin.name, origin.online, origin.look?.os, origin.look?.form],
       this.#resultNote(record.id),
-      node.more === undefined && this.#actionsOf(record),
+      actions.length > 0 && swipeSidesOf(actions),
     ]);
   }
 
   #addRow(node: TreeRow, index: number, look: string): void {
     const { record } = node;
-    const { row, mark, expander, count } = buildRow(
+    let bin: PrielContextBin | null = null;
+    const { row, mark, expander, count, time } = buildRow(
       node,
-      this.#now,
-      (content) => this.#wrapRow(record, content),
+      (content) => {
+        const wrapped = this.#wrapRow(record, content);
+        bin = wrapped.bin;
+        return wrapped.widget;
+      },
       this.#remote.of(record.id),
       this.#resultNote(record.id),
     );
     expander?.connect('toggled', () => this.#setExpanded(record.id, expander.active));
-    this.#putRow({ node, row, mark, expander, count, look }, index);
+    // Priel says so only of a bin that has its menu, and takes it back as the row comes into the window.
+    if (bin) row.connect('map', saysMenu);
+    this.#putRow({ node, row, mark, expander, count, time, bin, look, found: this.#words.length > 0 }, index);
   }
 
   #putRow(drawn: DrawnRow, index: number): void {
@@ -799,23 +851,37 @@ export class SessionList {
    * for it and never advances past it, spinning the main thread.
    */
   #syncRows(): void {
+    const searching = this.#words.length > 0;
     const wanted = this.#wanted();
     const looks = new Map(wanted.map((node) => [node.record.id, this.#lookOf(node)]));
     for (let index = this.#drawn.length - 1; index >= 0; index--) {
       const { node, look } = this.#drawn[index]!;
       if (looks.get(node.record.id) === look) continue;
-      this.#menus.delete(node.record.id);
-      if (this.#dropRow(index).row === this.#marked) this.#marked = null;
+      const drawn = this.#dropRow(index);
+      if (drawn.row === this.#marked) this.#marked = null;
+      if (drawn === this.#atHand) this.#atHand = null;
+      if (searching && !drawn.found) this.#aside.set(node.record.id, drawn);
+      else releaseSoon(drawn.row);
     }
     wanted.forEach((node, index) => {
       const { id } = node.record;
       if (this.#recordAt(index)?.id !== id) {
         const from = this.#drawn.findIndex((drawn, at) => at > index && drawn.node.record.id === id);
-        if (from === -1) this.#addRow(node, index, looks.get(id)!);
+        const aside = this.#aside.get(id);
+        if (from === -1 && aside?.look === looks.get(id)) {
+          this.#aside.delete(id);
+          this.#putRow(aside!, index);
+        } else if (from === -1) this.#addRow(node, index, looks.get(id)!);
         else this.#putRow(this.#dropRow(from), index);
       }
-      this.#drawn[index]!.node = node;
+      const drawn = this.#drawn[index]!;
+      drawn.node = node;
+      drawn.time(timeLabelOf(node.record.updatedAt, this.#now));
     });
+    if (!searching) {
+      for (const { row } of this.#aside.values()) releaseSoon(row);
+      this.#aside.clear();
+    }
     // GTK asks for a header only where it inserts or removes, and what one says depends on the finished list.
     this.#list.invalidate_headers();
   }
@@ -846,18 +912,8 @@ export class SessionList {
     endable: ReadonlySet<string> = new Set(),
     restartable: ReadonlySet<string> = new Set(),
   ): void {
-    const changed = (id: string): boolean =>
-      this.#endable.has(id) !== endable.has(id) || this.#restartable.has(id) !== restartable.has(id);
-    const stale = this.#drawn.filter(({ node }) => changed(node.record.id));
     this.#endable = new Set(endable);
     this.#restartable = new Set(restartable);
-    for (const drawn of stale) {
-      const { record } = drawn.node;
-      const menu = this.#menus.get(record.id);
-      if (!menu) continue;
-      this.#fillMenu(menu, record, this.#actionsOf(record));
-      drawn.look = this.#lookOf(drawn.node);
-    }
     const before = this.#activity;
     this.#activity = new Map(activity);
     // A collapsed parent shows what happens beneath it, so a change in a child redraws its ancestors too.
@@ -1179,11 +1235,14 @@ interface ResultNote {
   readonly text: string | undefined;
 }
 
+/** Tell a screen reader that the row has a menu. */
+const saysMenu = (row: Gtk.Widget): void =>
+  row.update_property([Gtk.AccessibleProperty.HAS_POPUP], [true as unknown as string]);
+
 const indentOf = (depth: number): number => 12 * Math.min(depth, 2);
 
 function buildRow(
   node: TreeRow,
-  now: Date,
   wrap: (content: Gtk.Widget) => Gtk.Widget,
   origin?: RemoteOrigin,
   result?: ResultNote,
@@ -1193,6 +1252,8 @@ function buildRow(
   expander: Gtk.ToggleButton | null;
   /** Say how many sessions under this one work now. */
   count: (running: number) => void;
+  /** Say when it last moved. */
+  time: (label: string) => void;
 } {
   const record = node.record;
   if (node.more !== undefined) return moreRow(node, node.more);
@@ -1208,7 +1269,6 @@ function buildRow(
   // The time closes the title line, where every conversation list keeps it: the eye runs down one
   // column of titles and one of times, and the line under them is left to say where.
   const when = new Gtk.Label({
-    label: timeLabelOf(record.updatedAt, now),
     valign: Gtk.Align.BASELINE_CENTER,
     cssClasses: [CSS.dim, 'caption', 'numeric'],
   });
@@ -1314,6 +1374,9 @@ function buildRow(
       const text = place(running);
       if (where.label !== text) where.label = text;
     },
+    time: (label) => {
+      if (when.label !== label) when.label = label;
+    },
   };
 }
 
@@ -1334,7 +1397,13 @@ function moreRow(node: TreeRow, count: number): ReturnType<typeof buildRow> {
   // In a box, like every row's content: the list's own style pads that one (`css.ts`).
   const box = new Gtk.Box();
   box.append(label);
-  return { row: new Gtk.ListBoxRow({ child: box }), mark: activityMark(), expander: null, count: () => {} };
+  return {
+    row: new Gtk.ListBoxRow({ child: box }),
+    mark: activityMark(),
+    expander: null,
+    count: () => {},
+    time: () => {},
+  };
 }
 
 /** The slim row above the list that leads into the archive, as messengers have it. */

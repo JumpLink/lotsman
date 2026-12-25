@@ -9,6 +9,7 @@
  *
  * Synthetic records only. The sides are fired through the bin's own `swipe.start` / `swipe.end`
  * widget actions (the gesture-free path, swipe-bin.md M15): the headless seat has no touch device.
+ * `LOTSMAN_PROBE_INPUT=<werkstatt>/scripts/lib/headless-input.js` presses the Menu key for real.
  * `LOTSMAN_PROBE_SHOT=<path>` saves the list at rest as a PNG. Exits 1 when a case fails; a libpriel
  * without a swipe bin checks only that the rows are built as before.
  */
@@ -157,7 +158,74 @@ async function main(): Promise<void> {
     fired.join(),
   );
 
+  // Only the row at hand has a menu, and what it offers is asked as it opens.
+  interface ContextBin extends Gtk.Widget {
+    menuModel: object | null;
+    popup(): void;
+    popdown(): void;
+  }
+  const binOf = (index: number): ContextBin => rows[index]!.get_first_child() as ContextBin;
+  const withMenu = (): string =>
+    rows.map((_row, index) => (binOf(index).menuModel === null ? '-' : index)).join('');
+  const wordsIn = (widget: Gtk.Widget): string[] => {
+    const found: string[] = widget instanceof Gtk.Label && widget.get_mapped() ? [widget.label] : [];
+    for (let child = widget.get_first_child(); child; child = child.get_next_sibling())
+      found.push(...wordsIn(child));
+    return found;
+  };
+  const middleOf = (index: number): [number, number] => {
+    const [, bounds] = rows[index]!.compute_bounds(listBox!);
+    return [bounds.get_x() + bounds.get_width() / 2, bounds.get_y() + bounds.get_height() / 2];
+  };
+  const input = GLib.getenv('LOTSMAN_PROBE_INPUT');
+  const real = async (...steps: string[]): Promise<void> => {
+    const flags = GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD;
+    const [, pid] = GLib.spawn_async(null, ['gjs', '-m', input!, ...steps], null, flags, null);
+    await new Promise<void>((done) => GLib.child_watch_add(GLib.PRIORITY_DEFAULT, pid!, () => done()));
+    await pause(300);
+  };
+  const said = (index: number): Promise<string[]> => {
+    const closed = wordsIn(rows[index]!);
+    binOf(index).popup();
+    return pause(300).then(() => wordsIn(rows[index]!).slice(closed.length));
+  };
+  const start = withMenu();
+  const press = [...controllersOf(listBox!)].find(
+    (each) =>
+      each instanceof Gtk.GestureClick &&
+      each.get_button() === 0 &&
+      each.propagationPhase === Gtk.PropagationPhase.CAPTURE,
+  );
+  const [x, y] = middleOf(1);
+  (press as Gtk.GestureClick).emit('pressed', 1, x, y);
+  check('a press gives its row a menu, and no other', start === '----' && withMenu() === '-1--', withMenu());
+  const offered = await said(1);
+  check('which opens with the row’s actions', offered.length >= 3, offered.join(', '));
+  binOf(1).popdown();
+  await pause(300);
+  rows[2]!.grab_focus();
+  if (input) {
+    const closed = wordsIn(rows[2]!).length;
+    // Shift first: the virtual keyboard is new, and its first key gets lost.
+    await real('key', '0xffe1', 'key', '0xff67');
+    const byKey = wordsIn(rows[2]!).slice(closed);
+    check('the Menu key opens it for the focused row', byKey.length >= 3, byKey.join(', '));
+    await real('key', '0xffe1', 'key', '0xff1b');
+  } else {
+    const key = [...controllersOf(listBox!)].find(
+      (each) =>
+        each instanceof Gtk.EventControllerKey && each.propagationPhase === Gtk.PropagationPhase.CAPTURE,
+    );
+    (key as Gtk.EventControllerKey).emit('key-pressed', 0xff67, 0, 0);
+  }
+  check('and only one row has one', withMenu() === '--2-', withMenu());
+
   return finish(window);
+}
+
+function* controllersOf(widget: Gtk.Widget): Generator<Gtk.EventController> {
+  const all = widget.observe_controllers();
+  for (let index = 0; index < all.get_n_items(); index++) yield all.get_item(index) as Gtk.EventController;
 }
 
 function findListBox(widget: Gtk.Widget | null): Gtk.ListBox | null {
