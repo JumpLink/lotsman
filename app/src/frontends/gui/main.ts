@@ -254,7 +254,7 @@ import {
 } from '../../core/paths.ts';
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { installSessionScopes } from '../../core/session-scopes.ts';
-import { OwnFolders } from '../../core/own-folders.ts';
+import { OwnFolders, tidyOwnFolders } from '../../core/own-folders.ts';
 import { installSessionTmp, sessionFolders } from '../../core/session-tmp.ts';
 import { cleanSessionTmp, SessionTmpCleaner } from '../../core/session-tmp-cleaner.ts';
 import { FileInbox } from '../../core/file-inbox.ts';
@@ -769,7 +769,13 @@ const chatFolders = new OwnFolders({
   root: ownFoldersRoot(),
   log: (line) => console.log(`lotsman: ${line}`),
 });
-if (hostLock) void chatFolders.tidy(sessionStore.heads().map(({ cwd }) => cwd));
+const folderTidier = hostLock
+  ? tidyOwnFolders(
+      chatFolders,
+      () => sessionStore.heads().map(({ cwd }) => cwd),
+      (line) => console.log(`lotsman: ${line}`),
+    )
+  : null;
 const diskHost: DiskHost = {
   follow: (listener) => {
     tellDisk = listener;
@@ -1599,6 +1605,7 @@ byItself?.stop();
 agentUse.close();
 resting?.close();
 tmpCleaner?.close();
+folderTidier?.close();
 memoryWatch?.close();
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();

@@ -1,7 +1,15 @@
 /** Worktrees Lotsman makes for chats (ADR 0060): the rules, and git on small repositories of the test's own. */
 
 import { describe, expect, it } from '@gjsify/unit';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { cleanFolderNews } from '@lotsman/session';
@@ -20,10 +28,11 @@ import {
   ownFolderProblemText,
   UNUSED_MS,
   type OwnFolderNote,
+  type Worktree,
 } from '@lotsman/core';
 
 import { runQuietly } from '../../../src/core/disk-script.ts';
-import { OwnFolders } from '../../../src/core/own-folders.ts';
+import { OwnFolders, tidyOwnFolders } from '../../../src/core/own-folders.ts';
 import { ownFoldersRoot } from '../../../src/core/paths.ts';
 import { parseSettings, wantsOwnFolder, withOwnFolder, type Settings } from '../../../src/core/settings.ts';
 import { lookAtWorktrees, removeWorktree } from '../../../src/core/worktree-desk.ts';
@@ -415,6 +424,76 @@ export default async () => {
       });
     });
 
+    await it('takes no note that names a folder elsewhere', async () => {
+      await bench('mkdir -p "$ROOT/else"', async (at) => {
+        const { root, folders, clock } = at;
+        const real = await cutOff(at, 'making', null);
+        const own = folders.note(real.id)!;
+        const file = (id: string) => join(root, 'data', 'worktrees.d', `${id}.json`);
+        const named = (id: string, path: string) => {
+          mkdirSync(join(path), { recursive: true });
+          writeFileSync(join(path, 'words'), 'somebody wrote this');
+          writeFileSync(file(id), JSON.stringify({ ...own, path, branch: `lotsman/${id}` }));
+        };
+        // The same six characters above it, as another Lotsman or a person may have them.
+        named('aa00aa', join(root, 'else', 'aa00aa', 'main'));
+        named('bb00bb', join(folders.root, 'bb00bb', 'main', 'deeper'));
+        named('cc00cc', join(folders.root, 'cc00cc'));
+        named('dd00dd', join(folders.root, 'other0', 'main'));
+        named('ee00ee', `${folders.root}/ee00ee/../../../else/ee00ee`);
+        for (const id of ['aa00aa', 'bb00bb', 'cc00cc', 'dd00dd', 'ee00ee'])
+          expect(folders.note(id)).toBe(null);
+        // The right path, with a link on the way out of it.
+        mkdirSync(join(root, 'else', 'far', 'main'), { recursive: true });
+        writeFileSync(join(root, 'else', 'far', 'main', 'words'), 'somebody wrote this');
+        symlinkSync(join(root, 'else', 'far'), join(folders.root, 'ff00ff'));
+        writeFileSync(
+          file('ff00ff'),
+          JSON.stringify({ ...own, path: join(folders.root, 'ff00ff', 'main'), branch: 'lotsman/ff00ff' }),
+        );
+
+        clock.now += UNUSED_MS + 60_000;
+        await folders.tidy([]);
+        for (const path of ['aa00aa/main', 'ee00ee', 'far/main'])
+          expect(existsSync(join(root, 'else', path, 'words'))).toBe(true);
+        for (const path of ['bb00bb/main/deeper', 'cc00cc', 'other0/main'])
+          expect(existsSync(join(folders.root, path, 'words'))).toBe(true);
+        // The one that is where it says went as always.
+        expect(existsSync(real.path)).toBe(false);
+        expect(folders.note(real.id)).toBe(null);
+      });
+    });
+
+    await it('the host tidies at its start, and once more what was too young to tell', async () => {
+      await bench('', async (at) => {
+        const { root, folders, log, clock } = at;
+        const old = await cutOff(at, 'making', null);
+        const file = join(root, 'data', 'worktrees.d', `${old.id}.json`);
+        writeFileSync(file, JSON.stringify({ ...folders.note(old.id)!, madeAt: 1 }));
+        const young = await cutOff(at, 'making', null);
+        let asked = 0;
+        const cwds = () => ((asked += 1), []);
+        const tidier = tidyOwnFolders(folders, cwds, (line) => log.push(line), 1500);
+        const gone = async (path: string) => {
+          for (let n = 0; n < 200 && existsSync(path); n++) await new Promise((r) => setTimeout(r, 20));
+          return !existsSync(path);
+        };
+        expect(await gone(old.path)).toBe(true);
+        expect(existsSync(young.path)).toBe(true);
+        // Begun after the start, so it is the business of the chat that has it, however long that takes.
+        const later = await cutOff(at, 'made', null);
+        clock.now += UNUSED_MS + 60_000;
+        expect(await gone(young.path)).toBe(true);
+        expect(existsSync(later.path)).toBe(true);
+        tidier.close();
+        expect([asked, log.length]).toStrictEqual([2, 0]);
+        await later.made.discard();
+        // Nothing left, nothing read.
+        tidyOwnFolders(folders, cwds, (line) => log.push(line), 1).close();
+        expect(asked).toBe(2);
+      });
+    });
+
     await it('tidies nothing that a chat has or that somebody wrote in', async () => {
       await bench('', async (at) => {
         const { folders, git, clock } = at;
@@ -436,29 +515,40 @@ export default async () => {
       });
     });
 
-    await it('Disk Use shows it as Lotsman’s and removes it under its rules', async () => {
-      await bench('', async ({ root, main, folders, git }) => {
+    const lookAt = async (folders: OwnFolders) =>
+      (await lookAtWorktrees({ sessions: [], own: folders })).worktrees;
+
+    await it('Disk Use shows it as Lotsman’s', async () => {
+      await bench('', async ({ main, folders }) => {
         const made = await folders.make(main, { branch: null }, never);
         made.keepFor('ses_1');
-        const other = await folders.make(main, { branch: null }, never);
-        other.keepFor('ses_2');
-        const look = async () => (await lookAtWorktrees({ sessions: [], own: folders })).worktrees;
-        const by = async (path: string) => (await look()).find((one) => one.path === path)!;
         // No session names the repository any more; the note still does.
-        expect((await look()).map(({ own }) => own)).toStrictEqual([true, true]);
-        expect(keptBecause(await by(made.cwd), Date.now())).toStrictEqual(['recent']);
+        const [shown, ...more] = await lookAt(folders);
+        expect([shown!.path, shown!.own, more.length]).toStrictEqual([made.cwd, true, 0]);
+        expect(keptBecause(shown!, Date.now())).toStrictEqual(['recent']);
         // Somebody else's lock on somebody else's worktree still counts.
         expect(
           (await lookAtWorktrees({ sessions: [{ id: 'a', cwd: main, goesOn: false }] })).worktrees.map(
             (one) => keptBecause(one, Date.now()),
           ),
-        ).toStrictEqual([
-          ['locked', 'recent'],
-          ['locked', 'recent'],
-        ]);
+        ).toStrictEqual([['locked', 'recent']]);
+      });
+    });
 
+    await it('Disk Use removes it under its rules', async () => {
+      await bench('', async ({ root, main, folders, git }) => {
+        const [made, other] = [
+          await folders.make(main, { branch: null }, never),
+          await folders.make(main, { branch: null }, never),
+        ];
+        made.keepFor('ses_1');
+        other.keepFor('ses_2');
         await sh(root, `quiet "${made.cwd}" "${other.cwd}"`);
-        const [shown, second] = [await by(made.cwd), await by(other.cwd)];
+        const seen = await lookAt(folders);
+        const [shown, second] = [made, other].map(({ cwd }) => seen.find(({ path }) => path === cwd)!) as [
+          Worktree,
+          Worktree,
+        ];
         expect(keptBecause(shown, Date.now())).toStrictEqual([]);
         writeFileSync(join(second.path, 'new'), 'x');
         expect(await removeWorktree(second, () => [], folders)).toStrictEqual({

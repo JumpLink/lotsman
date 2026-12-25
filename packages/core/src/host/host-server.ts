@@ -368,11 +368,17 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     result: { ok: true; value: unknown } | { ok: false; error: string; code?: string },
   ): void => link.send({ id: id as number, ...result });
 
-  /** A device is not offered another folder: it would pick one of its own, and the session runs here. */
-  const shownTo = (snapshot: AgentSnapshot): AgentSnapshot =>
-    isDevice() && snapshot.missingFolder
-      ? { ...snapshot, missingFolder: { ...snapshot.missingFolder, elsewhere: false } }
-      : snapshot;
+  /**
+   * A device is not offered another folder: it would pick one of its own, and the session runs here. Nor a worktree
+   * for a new chat (ADR 0060), which it may not ask for.
+   */
+  const shownTo = (snapshot: AgentSnapshot): AgentSnapshot => {
+    if (!isDevice()) return snapshot;
+    const { makesOwnFolder: _made, ...rest } = snapshot;
+    return rest.missingFolder
+      ? { ...rest, missingFolder: { ...rest.missingFolder, elsewhere: false } }
+      : rest;
+  };
   const stateOf = (view: HostedView): Record<string, unknown> => {
     const state = backendState(view);
     return { ...state, snapshot: shownTo(state['snapshot'] as AgentSnapshot) };
@@ -442,6 +448,17 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     viewer = { sub, ...made, events };
     viewers.set(sub, viewer);
     return viewer;
+  };
+
+  /**
+   * A new chat that never began goes with its last window: nobody can come back to it, and a worktree made for it
+   * would lie there until the next start (ADR 0060). One whose first message is on its way goes on.
+   */
+  const leave = ({ view, hosted }: Viewer): void => {
+    view.detach();
+    const { controller } = hosted;
+    if (isDevice() || hosted.viewers > 0 || controller.snapshot.sessionId !== null) return;
+    if (!controller.turnRunning) void options.service.release(hosted);
   };
 
   const serve = async (op: string, args: Frame): Promise<unknown> => {
@@ -628,7 +645,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     if (op === 'detach') {
       if (!viewer) return false;
       viewers.delete(viewer.sub);
-      viewer.view.detach();
+      leave(viewer);
       return true;
     }
     if (op === 'call') {
@@ -836,7 +853,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   link.onClose(() => {
     unwatchOffers?.();
     if (holdsTurns) options.turns?.back();
-    for (const viewer of viewers.values()) viewer.view.detach();
+    for (const viewer of viewers.values()) leave(viewer);
     viewers.clear();
   });
 }

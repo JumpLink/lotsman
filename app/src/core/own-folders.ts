@@ -8,7 +8,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import {
   isBranchName,
@@ -26,6 +26,7 @@ import {
   type OwnFolderNote,
   type OwnFolderOffer,
   type OwnFolderWish,
+  UNUSED_MS,
 } from '@lotsman/core';
 
 import { runQuietly } from './disk-script.ts';
@@ -108,6 +109,8 @@ IFS= read -r half
 ${QUIET_GIT}
 listed() { g worktree list --porcelain | grep -qxF "$1"; }
 if [ "$half" = half ]; then
+  # By force only in the folder the note names, not where a link in its place leads.
+  [ ! -e "\${path%/*}" ] || [ "$(cd "\${path%/*}" && pwd -P)" = "\${path%/*}" ] || exit 1
   # Git may still be taking its own beginning back.
   for try in 1 2 3 4 5 6 7 8 9 10; do
     rm -rf -- "$path"
@@ -260,11 +263,14 @@ export class OwnFolders {
     }
   }
 
-  /** `null`: not there, or not to be read, and then nothing is done on its word. */
+  /**
+   * `null`: not there, not to be read, or its folder is not `<root>/<id>/<name>` of this very root. Then nothing is
+   * done on its word: what a note names can go by force (`UNDO_SCRIPT`).
+   */
   note(id: string): OwnFolderNote | null {
     try {
       const note = ownFolderNoteFrom(JSON.parse(readFileSync(this.#file(id), 'utf8')));
-      return note !== null && dirname(note.path).endsWith(`/${id}`) ? note : null;
+      return note !== null && note.path === join(this.root, id, basename(note.path)) ? note : null;
     } catch {
       return null;
     }
@@ -301,10 +307,10 @@ export class OwnFolders {
 
   /**
    * What a crash or a start that failed left behind, ten minutes later. `folders`: where sessions work, for the case
-   * that one got its folder and the note did not hear of it.
+   * that one got its folder and the note did not hear of it. `only`: these alone.
    */
-  async tidy(folders: readonly string[]): Promise<void> {
-    for (const id of this.ids()) {
+  async tidy(folders: readonly string[], only: readonly string[] = this.ids()): Promise<void> {
+    for (const id of only) {
       const note = this.note(id);
       if (note === null || !neverUsed(note, this.#now())) continue;
       if (folders.some((cwd) => isInside(cwd, note.path))) continue;
@@ -313,6 +319,11 @@ export class OwnFolders {
       if (!(await this.#undo(id, note, how, ours || note.state === 'made')))
         this.#options.log(`a working folder no chat uses was kept: ${note.path}`);
     }
+  }
+
+  /** Those that no chat has. */
+  unused(): string[] {
+    return this.ids().filter((id) => this.note(id)?.sessions.length === 0);
   }
 
   async #undo(id: string, note: OwnFolderNote, how: 'half' | 'whole', branch: boolean): Promise<boolean> {
@@ -369,4 +380,31 @@ export class OwnFolders {
   #file(id: string): string {
     return join(this.#notes, `${id}.json`);
   }
+}
+
+/**
+ * `tidy`, once, for the process that hosts the sessions: at its start, and again when what is there now has got old
+ * enough to tell. After a crash the service is back within seconds, and then runs for weeks. `cwds`: where sessions
+ * work; read only when there is something to tidy.
+ */
+export function tidyOwnFolders(
+  folders: OwnFolders,
+  cwds: () => readonly string[],
+  log: (line: string) => void,
+  againMs = UNUSED_MS + BEAT_MS,
+): { close(): void } {
+  const left = folders.unused();
+  const look = async (): Promise<void> => {
+    try {
+      await folders.tidy(cwds(), left);
+    } catch (error) {
+      log(`working folders: not tidied: ${reasonOf(error)}`);
+    }
+  };
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  if (left.length > 0) {
+    timer = setTimeout(() => void look(), againMs);
+    void look();
+  }
+  return { close: () => void (timer && clearTimeout(timer)) };
 }

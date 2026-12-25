@@ -49,8 +49,8 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
 - **A worktree Lotsman made for a chat** ([ADR 0060](adr/0060-a-working-folder-of-its-own.md)) is in
   `$XDG_DATA_HOME/lotsman/worktrees/`, and `worktrees.d/` beside it (`0600`) says which session has which, with the path of
   the repository. The two rules above hold for it too. Only one that no session ever got is taken back by itself: after a
-  start that failed, or ten minutes after a crash, never when a file of somebody's is in it. By force only one that git was
-  still making. Backup tier: `state`.
+  start that failed, or ten minutes after a crash by the process that hosts the sessions, never when a file of somebody's is in it. By force only one that git was
+  still making, and only at `worktrees/<id>/<name>` of this very directory. Backup tier: `state`.
 - **The one thing of a session removed without a question is its own temporary folder** (same ADR, point 18), a day after
   the session was archived, deleted, or ended by the one that started it. `<state dir>/session-tmp/` (`0600`) says
   which session has which folder; a folder that is not written down there is never touched. No tool, no setting and no
