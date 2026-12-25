@@ -190,7 +190,8 @@ export function oldLooksFrom(output: string): readonly OldLook[] | null {
 
 /**
  * Programs of every desktop that hide what they have open, because they hold keys or rights. What they keep in a
- * folder for temporary files has a name of `LIVING`.
+ * folder for temporary files has a name of `LIVING`. Goldwarden (a password store) is a Flatpak without a right to any
+ * folder: its `/tmp` is its own.
  */
 const KNOWN_BLIND: ReadonlySet<string> = new Set([
   'systemd',
@@ -198,6 +199,7 @@ const KNOWN_BLIND: ReadonlySet<string> = new Set([
   'ssh-agent',
   'gpg-agent',
   'gnome-keyring-d',
+  'goldwarden',
   'fusermount',
   'fusermount3',
   'kwin_wayland',

@@ -408,6 +408,9 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **Old temporary files and saved worktrees can be cleaned up while Goldwarden runs.** The password store lets nobody see
+  what it has open, so everything counted as in use.
+
 - **A test that hangs in a session no longer ends Lotsman.** `gjsify run`, which starts Lotsman, ends its program when the
   deadline in `GJSIFY_UNIT_HEARTBEAT` has passed. Agents inherited that variable, so a hanging test wrote the deadline.
 - **The Flatpak installs and starts.** The file on the release page could not be installed (a Flatpak in one file cannot
