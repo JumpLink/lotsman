@@ -717,7 +717,8 @@ async function question(): Promise<void> {
     const right = got === wanted && events.length === 0;
     // An answer that was not taken costs a second one; an answer nobody gave would cost a permission.
     const missed = got === 'open' && events.length === 0;
-    if (!right) missed ? notTaken++ : wrong++;
+    if (missed && !right) notTaken++;
+    else if (!right) wrong++;
     if (right && settled) waits.push(settled.at - end);
     const notes = [...log.slice(1), ...events].map((one) => one.what).join(', ');
     say(`  ${right ? 'ok    ' : missed ? 'missed' : 'WRONG '} ${name}: ${got} [${notes}]`);
