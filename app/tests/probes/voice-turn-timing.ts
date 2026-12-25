@@ -10,12 +10,15 @@
  * One part per run, each about a minute:
  *
  * - `hear`: end of speech to the message being sent, per kind of sentence, and a pause for thought.
- *   `--refine` adds the second hearing the app wires, `--patience short|normal|long`;
+ *   `--patience short|normal|long`;
  * - `answer`: end of speech to the first sound, to the first sentence, the gaps between sentences,
- *   and to listening again. `--agent-ms n`: what the scripted agent takes to its first word;
+ *   and to listening again; the memory during the conversation and after it. `--agent-ms n`: what the
+ *   scripted agent takes to its first word;
  * - `interrupt`: the person talks over the voice, with a stand-in for the echo canceller that leaves
- *   a quiet copy of the voice in the microphone (`--residue`, 0 to 1, default 0.05). What a real room
- *   leaves is not measured here.
+ *   a quiet copy of the voice in the microphone (`--residue`, 0 to 1, default 0.05), `--echo-ms` late
+ *   (default 0, about 200 for Bluetooth). What a real room leaves is not measured here;
+ * - `command`: "Stopp" and "Warte" while the agent works, and sentences that only begin with them;
+ * - `echo`: Lotsman's own voice says the words, heard at three strengths, also late.
  *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/voice-turn-timing.ts --app gjs --outfile /tmp/voice-timing.gjs.mjs
@@ -31,6 +34,7 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -42,21 +46,22 @@ import { handsFree, readAloud, type HandsFreeState, type Patience, type PcmSourc
 import {
   DICTATION_SAMPLE_RATE as RATE,
   gjsifyConversation,
-  gjsifyTranscriber,
   loadGjsify,
-  utteranceRefiner,
 } from '../../src/frontends/gui/dictation-engine.ts';
 import { realSpeech } from '../../src/frontends/gui/speech-engine.ts';
 import { readWav, rssMb } from './speech-kit.ts';
 
-const part = process.argv.find((arg) => ['hear', 'answer', 'interrupt'].includes(arg)) ?? 'hear';
+const part =
+  process.argv.find((arg) => ['hear', 'answer', 'interrupt', 'command', 'echo'].includes(arg)) ?? 'hear';
 const option = (name: string): string | undefined =>
   process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined;
 const patience = (option('--patience') ?? 'normal') as Patience;
 const agentMs = Number(option('--agent-ms') ?? 0);
 /** What the canceller leaves of the voice: 0.05 is 26 dB under it. Assumed, not measured in a room. */
 const residueGain = Number(option('--residue') ?? 0.05);
-const refine = process.argv.includes('--refine');
+/** Print every text the recogniser writes down. */
+const trace = process.argv.includes('--trace');
+const echoMs = Number(option('--echo-ms') ?? 0);
 
 // ─── silence, before any engine loads ────────────────────────────────────────────────────────────
 const work = mkdtempSync(join(tmpdir(), 'lotsman-voice-timing-'));
@@ -98,8 +103,18 @@ class FileMicrophone {
    * Mixes `samples` in from now on, for as long as `sounds` holds; resolves with the time its last
    * sample was heard.
    */
-  async speak(samples: Float32Array, gain = 1, sounds: () => boolean = () => true): Promise<number> {
-    const clip = { samples, at: this.#clock, gain, sounds };
+  async speak(
+    samples: Float32Array,
+    gain = 1,
+    sounds: () => boolean = () => true,
+    lateMs = 0,
+  ): Promise<number> {
+    const clip = {
+      samples,
+      at: this.#clock + Math.round((lateMs / 1000) * RATE),
+      gain,
+      sounds,
+    };
     this.#clips.push(clip);
     const end = clip.at + samples.length;
     while (this.#clock < end) await sleep(5);
@@ -186,14 +201,31 @@ async function engines(canceller: boolean) {
   if (!apis.streaming || (await apis.streaming.state()) !== 'available')
     throw new Error('no streaming model in the cache');
   const mic = new FileMicrophone();
-  const offline = refine ? gjsifyTranscriber(apis.recognition, () => Promise.resolve()) : null;
-  const refiner = offline ? utteranceRefiner(offline) : null;
   const cancel = { open: async () => true, running: true, close() {}, target: null };
+  const real = apis.streaming;
+  const streaming = !trace
+    ? real
+    : {
+        ...real,
+        async open(options: Parameters<typeof real.open>[0]) {
+          const recognizer = await real.open(options);
+          let last = '';
+          return {
+            ...recognizer,
+            accept(samples: Float32Array) {
+              const frame = recognizer.accept(samples);
+              if (frame.text !== last)
+                say(`      ${now() % 100_000} "${(last = frame.text)}"${frame.endpoint ? ' endpoint' : ''}`);
+              return frame;
+            },
+          };
+        },
+      };
   const engine = {
-    ...gjsifyConversation(apis.streaming, apis.microphone, canceller ? cancel : null, refiner),
+    ...gjsifyConversation(streaming, apis.microphone, canceller ? cancel : null),
     openSource: () => mic.source(),
   };
-  return { engine, mic, offline };
+  return { engine, mic };
 }
 
 async function hear(): Promise<void> {
@@ -203,14 +235,13 @@ async function hear(): Promise<void> {
     ['finished', 'Fasse mir die letzten drei Änderungen kurz zusammen.'],
     ['answer', 'Ja.'],
     ['answer', 'Nein.'],
-    ['answer', 'Stopp.'],
   ];
   const audio = await voicesOf([
     ...cases.map(([, text]) => text),
     'Ich möchte, dass du den',
     'Fehler im Fenster suchst.',
   ]);
-  const { engine, mic, offline } = await engines(false);
+  const { engine, mic } = await engines(false);
   const before = rssMb();
   const sent: Array<{ text: string; at: number }> = [];
   let state: HandsFreeState = { kind: 'idle' };
@@ -231,11 +262,6 @@ async function hear(): Promise<void> {
   void hf.start();
   if (!(await until(() => state.kind === 'listening', 30_000))) throw new Error('it never listened');
   say(`tap to listening: ${now() - tapped} ms, streaming model +${rssMb() - before} MB`);
-  if (offline) {
-    await offline.prepare?.();
-    await sleep(100);
-    say(`second model loaded ${now() - tapped} ms after the tap, together +${rssMb() - before} MB`);
-  }
   await sleep(500);
   const waits = new Map<string, number[]>();
   for (const [index, [kind, text]] of cases.entries()) {
@@ -266,7 +292,6 @@ async function hear(): Promise<void> {
   for (const [kind, values] of waits) say(`${kind}: end of speech to sent, ${spread(values)}`);
   hf.stop('cancelled');
   stopClock();
-  offline?.unload?.();
 }
 
 /** `ReadAloud` over the app's own voice; refuses anything that could be another engine. */
@@ -301,6 +326,7 @@ async function answer(): Promise<void> {
   const { engine, mic } = await engines(false);
   let hf: ReturnType<typeof handsFree> | null = null;
   const aloud = await voice(() => hf?.speechStarted());
+  const memory = [`before ${rssMb()} MB`];
   let state: HandsFreeState = { kind: 'idle' };
   let sentAt = 0;
   let ended = true;
@@ -313,7 +339,7 @@ async function answer(): Promise<void> {
     whenQuiet: () => aloud.whenQuiet(sleep),
     interruptVoice: () => aloud.interrupt(),
     spoken: () => aloud.recent,
-    acknowledge: (text) => aloud.acknowledge(text),
+    acknowledge: (text) => void aloud.acknowledgeLate(text, sleep(1000), () => true),
     onSend: () => {
       sentAt = now();
       void (async () => {
@@ -338,6 +364,9 @@ async function answer(): Promise<void> {
   void hf.start();
   if (!(await until(() => state.kind === 'listening', 30_000))) throw new Error('it never listened');
   await sleep(300);
+  memory.push(`listening ${rssMb()} MB`);
+  // From one second on the filler word comes first.
+  const fillers = agentMs >= 1000 ? 1 : 0;
   const filler: number[] = [];
   const first: number[] = [];
   const heard: number[] = [];
@@ -347,32 +376,51 @@ async function answer(): Promise<void> {
     sentAt = 0;
     ended = false;
     const end = await mic.speak(audio[index]!);
-    // The short word at the end of the turn, then the three sentences of the answer.
-    if (!(await until(() => ended && played().length >= before + 4, 25_000))) {
-      say(`  "${question}": only ${played().length - before} of 4 sentences were played`);
+    if (!(await until(() => ended && played().length >= before + fillers + 3, 25_000))) {
+      say(`  "${question}": only ${played().length - before} of ${fillers + 3} sentences were played`);
     }
     await until(() => !aloud.audible, 15_000);
     const quiet = now();
     await until(() => state.kind === 'listening', 10_000);
+    const listeningAt = now();
     const starts = played().slice(before);
     say(
-      `  "${question}" sent ${sentAt - end} ms, "Mmh…" ${(starts[0] ?? NaN) - end} ms, answer ${(starts[1] ?? NaN) - end} ms after the last word; listening ${now() - quiet} ms after the voice`,
+      `  "${question}" sent ${sentAt - end} ms, ${fillers ? `"Mmh…" ${(starts[0] ?? NaN) - end} ms, ` : ''}answer ${(starts[fillers] ?? NaN) - end} ms after the last word; listening ${listeningAt - quiet} ms after the voice`,
     );
-    if (index === 0) say('  (the first turn also starts the voice, so it is left out below)');
-    else {
-      filler.push((starts[0] ?? NaN) - sentAt);
-      first.push((starts[1] ?? NaN) - sentAt);
-      heard.push((starts[1] ?? NaN) - end);
-      again.push(now() - quiet);
-    }
+    if (fillers) filler.push((starts[0] ?? NaN) - sentAt);
+    first.push((starts[fillers] ?? NaN) - sentAt);
+    heard.push((starts[fillers] ?? NaN) - end);
+    again.push(listeningAt - quiet);
+    if (index === 0) memory.push(`after one answer ${rssMb()} MB, voice process ${voiceMb()} MB`);
   }
-  say(`message sent to the first sound ("Mmh…"): ${spread(filler)}`);
+  if (fillers) say(`message sent to "Mmh…": ${spread(filler)}`);
   say(`message sent to the answer's first sentence, agent ${agentMs} ms: ${spread(first)}`);
   say(`last word to the answer's first sentence, agent ${agentMs} ms: ${spread(heard)}`);
   say(`end of the voice to listening again: ${spread(again)}`);
+  memory.push(`after ${questions.length} answers ${rssMb()} MB, voice process ${voiceMb()} MB`);
   hf.stop('cancelled');
-  aloud.stop();
   stopClock();
+  await sleep(1500);
+  memory.push(`1.5 s after the conversation ${rssMb()} MB, voice process ${voiceMb()} MB`);
+  say(`memory: ${memory.join('; ')}`);
+}
+
+/** The memory of the voice's helper process, a child of this one; 0 when there is none. */
+function voiceMb(): number {
+  for (const pid of readdirSync('/proc').filter((name) => /^\d+$/.test(name))) {
+    try {
+      const status = readFileSync(`/proc/${pid}/status`, 'utf8');
+      if (
+        !new RegExp(`^PPid:\\s+${process.pid}$`, 'm').test(status) ||
+        !/^Name:\s+gjsify-sherpa/m.test(status)
+      )
+        continue;
+      return Math.round(Number(/^VmRSS:\s+(\d+)/m.exec(status)?.[1] ?? 0) / 1024);
+    } catch {
+      // It ended while we looked.
+    }
+  }
+  return 0;
 }
 
 async function interrupt(): Promise<void> {
@@ -381,8 +429,9 @@ async function interrupt(): Promise<void> {
   const cases = [
     'Stopp.',
     'Warte mal.',
+    'Ruhe!',
     'Nein, die andere Sitzung meine ich.',
-    'Halt, was ist mit dem Test?',
+    'Stopp den Testlauf bitte.',
   ];
   const [residue, ...people] = await voicesOf([reply, ...cases]);
   const { engine, mic } = await engines(true);
@@ -390,6 +439,7 @@ async function interrupt(): Promise<void> {
   const aloud = await voice(() => hf?.speechStarted());
   let state: HandsFreeState = { kind: 'idle' };
   let cutAt = 0;
+  const commands: string[] = [];
   const sent: Array<{ text: string; at: number }> = [];
   hf = handsFree({
     engine,
@@ -403,6 +453,7 @@ async function interrupt(): Promise<void> {
       aloud.interrupt();
     },
     spoken: () => aloud.recent,
+    onCommand: (command) => commands.push(command) > 0,
     onSend: (text) => sent.push({ text, at: now() }),
     onState: (next) => {
       state = next;
@@ -418,7 +469,7 @@ async function interrupt(): Promise<void> {
     aloud.feed(reply);
     aloud.end();
     await until(() => played().length > before, 10_000);
-    void mic.speak(residue!, residueGain, () => aloud.audible);
+    void mic.speak(residue!, residueGain, () => aloud.audible, echoMs);
   };
   await speakReply();
   await until(() => !aloud.audible, 15_000);
@@ -431,10 +482,10 @@ async function interrupt(): Promise<void> {
     await sleep(1500);
     const began = now();
     const end = await mic.speak(people[index]!);
-    await until(() => sent.length > count, 9000);
+    await until(() => sent.length > count, 5000);
     if (cutAt) cut.push(cutAt - began);
     say(
-      `  "${text}" (${end - began} ms long): voice ${cutAt ? `stops after ${cutAt - began} ms` : 'NOT stopped'}; sent ${sent.length > count ? `"${sent.at(-1)!.text}"` : 'nothing'}`,
+      `  "${text}" (${end - began} ms long): voice ${cutAt ? `stops after ${cutAt - began} ms` : 'NOT stopped'}; sent ${sent.length > count ? `"${sent.at(-1)!.text}"` : 'nothing'}, commands [${commands.splice(0).join()}]`,
     );
     aloud.stop();
     await until(() => state.kind === 'listening', 5000);
@@ -445,9 +496,122 @@ async function interrupt(): Promise<void> {
   stopClock();
 }
 
-const parts = { hear, answer, interrupt } as const;
+/** A conversation that notes what it understood, and when. */
+async function listener() {
+  const { engine, mic } = await engines(true);
+  let hf: ReturnType<typeof handsFree> | null = null;
+  const aloud = await voice(() => hf?.speechStarted());
+  let state: HandsFreeState = { kind: 'idle' };
+  let cut = 0;
+  const events: Array<{ what: string; at: number }> = [];
+  hf = handsFree({
+    engine,
+    voice: null,
+    silenceSeconds: 0,
+    patience: () => patience,
+    busy: () => true,
+    speaking: () => aloud.audible,
+    whenQuiet: () => aloud.whenQuiet(sleep),
+    interruptVoice: () => {
+      cut++;
+      aloud.interrupt();
+    },
+    spoken: () => aloud.recent,
+    onEcho: (text) => say(`    ignored as its own: "${text}"`),
+    onCommand: (which) => events.push({ what: which, at: now() }) > 0,
+    onSend: (text) => events.push({ what: `sent "${text}"`, at: now() }),
+    onState: (next) => {
+      state = next;
+      aloud.setConversation(['starting', 'listening', 'speaking'].includes(next.kind));
+    },
+  });
+  const stopClock = mic.run();
+  void hf.start();
+  if (!(await until(() => state.kind === 'listening', 30_000))) throw new Error('it never listened');
+  return {
+    mic,
+    aloud,
+    events,
+    cuts: () => cut,
+    end() {
+      hf?.stop('cancelled');
+      stopClock();
+    },
+  };
+}
+
+/** Command words while the agent works, and sentences that only begin with them. */
+async function command(): Promise<void> {
+  const cases = [
+    ['Stopp.', 'stop'],
+    ['Warte mal.', 'wait'],
+    ['Einen Moment bitte.', 'wait'],
+    ['Halt.', 'stop'],
+    ['Stopp den Testlauf bitte.', null],
+    ['Warte nicht auf die Tests.', null],
+  ] as const;
+  const audio = await voicesOf(cases.map(([text]) => text));
+  const { mic, events, end: done } = await listener();
+  let wrong = 0;
+  for (const [index, [text, wanted]] of cases.entries()) {
+    const count = events.length;
+    const end = await mic.speak(audio[index]!);
+    await until(() => events.length > count, 6000);
+    await sleep(300);
+    const got = events.slice(count);
+    const right =
+      got.length === 1 && (wanted === null ? got[0]!.what.startsWith('sent') : got[0]!.what === wanted);
+    if (!right) wrong++;
+    say(
+      `  ${right ? 'ok   ' : 'WRONG'} working: "${text}" → ${got.map((one) => `${one.what} after ${one.at - end} ms`).join(', ') || 'nothing'}`,
+    );
+  }
+  say(wrong === 0 ? 'commands: all as they should be' : `commands: ${wrong} WRONG`);
+  done();
+}
+
+/** Lotsman says the words itself, and the microphone hears it. */
+async function echo(): Promise<void> {
+  const own = [
+    'Der Testlauf wurde gestern gestoppt. Du kannst jederzeit auch von dir aus laut sagen Stopp.',
+    'Die Tests laufen noch, das dauert also noch ein bisschen, warte einen Moment.',
+  ];
+  const audio = await voicesOf(own);
+  const { mic, aloud, events, cuts, end: done } = await listener();
+  let wrong = 0;
+  // The voice says the words itself; its echo goes on after it, as in a room or over Bluetooth.
+  for (const [index, sentence] of own.entries()) {
+    for (const [gain, late] of [
+      [0.05, 0],
+      [0.3, 0],
+      [0.3, 400],
+    ] as const) {
+      const count = events.length;
+      const cutsBefore = cuts();
+      const before = played().length;
+      aloud.feed(`${sentence} `);
+      aloud.end();
+      await until(() => played().length > before, 10_000);
+      void mic.speak(audio[index]!, gain, () => true, late);
+      await until(() => !aloud.audible, 15_000);
+      await sleep(2000);
+      const got = events.slice(count).map((one) => one.what);
+      // Cutting itself off is a fault of its own, and only a canceller that hardly works brings it about;
+      // a command or a message out of its own mouth must not happen at any level.
+      const right = got.length === 0;
+      if (!right) wrong++;
+      say(
+        `  ${right ? 'ok   ' : 'WRONG'} own voice at ${gain}, ${late} ms late: "…${sentence.slice(-24)}" → ${cuts() > cutsBefore ? 'cut itself off, ' : ''}${got.join(', ') || 'nothing'}`,
+      );
+    }
+  }
+  say(wrong === 0 ? 'own voice: no command, no message' : `own voice: ${wrong} WRONG`);
+  done();
+}
+
+const parts = { hear, answer, interrupt, command, echo } as const;
 let code = 0;
-say(`part ${part}, patience ${patience}${refine ? ', second hearing' : ''}`);
+say(`part ${part}, patience ${patience}`);
 try {
   await parts[part as keyof typeof parts]();
 } catch (error) {

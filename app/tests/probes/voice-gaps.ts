@@ -3,8 +3,8 @@
  * session reports? (ADR 0061.) The real `LotsmanChat` on the stand-in agent, with a scripted
  * microphone and a voice that only notes its sentences: nothing sounds, nothing is recorded.
  *
- * It prints what happens today; it is a picture of where we stand, not a test of how it should be.
- * It exits 1 only when a scene could not be played.
+ * It prints what happens today; it is a picture of where we stand, not a test of how it should be. It
+ * exits 1 when a scene could not be played, or when a command word or a correction (built) fails.
  *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/voice-gaps.ts --app gjs --outfile /tmp/voice-gaps.gjs.mjs
@@ -130,6 +130,11 @@ async function scene(name: string, knobs: Record<string, string>, play: (s: Scen
   window.destroy();
   await sleep(100);
 }
+/** Slice 1 of ADR 0061 is built: these must hold. */
+function wrong(what: string): void {
+  console.log(`  WRONG ${what}`);
+  failed = true;
+}
 const list = (texts: readonly string[]) => (texts.length === 0 ? 'nothing' : JSON.stringify(texts));
 
 async function main(): Promise<void> {
@@ -142,7 +147,7 @@ async function main(): Promise<void> {
     { LOTSMAN_STANDIN_HANG: '1', LOTSMAN_STANDIN_CHUNKS: '1' },
     async ({ chat, say, said }) => {
       say.push('starte den build');
-      if (!(await until('the turn runs', () => chat.turnRunning && said.length > 1))) return;
+      if (!(await until('the turn runs', () => chat.turnRunning && said.length > 0))) return;
       const before = said.length;
       await sleep(8000);
       console.log(`  said up to then: ${list(said.slice(0, before))}`);
@@ -152,8 +157,40 @@ async function main(): Promise<void> {
       console.log(
         `  the person says "stopp": the turn ${chat.turnRunning ? 'goes on' : 'ends'}, waiting in the queue: ${list(chat.queuedTexts)}`,
       );
+      if (chat.turnRunning || chat.queuedTexts.length > 0) wrong('"stopp" did not end the turn');
     },
   );
+
+  await scene(
+    'A correction and an addition while it works',
+    { LOTSMAN_STANDIN_HANG: '1', LOTSMAN_STANDIN_CHUNKS: '1' },
+    async ({ chat, say, messages }) => {
+      say.push('starte den build');
+      if (!(await until('the turn runs', () => chat.turnRunning))) return;
+      say.push('und danach die tests.');
+      await until('it waits', () => chat.queuedTexts.length === 1);
+      console.log(`  "und danach die tests." waits: ${list(chat.queuedTexts)}, sent: ${list(messages())}`);
+      if (messages().length !== 1) wrong('an addition did not wait');
+      say.push('nein, den anderen build.');
+      await sleep(3000);
+      console.log(`  "nein, den anderen build." goes ahead: sent ${list(messages())}`);
+      if (messages().length < 2) wrong('a correction waited');
+    },
+  );
+
+  await scene('"Warte" while the answer is on its way', {}, async ({ chat, say, said }) => {
+    GLib.setenv('LOTSMAN_STANDIN_DELAY_MS', '400', true);
+    say.push('hallo lotsman');
+    if (!(await until('the turn runs', () => chat.turnRunning))) return;
+    say.push('warte mal');
+    await sleep(1200);
+    const before = said.length;
+    await until('the answer ends', () => !chat.turnRunning);
+    await sleep(1000);
+    console.log(`  said after it: ${list(said.slice(before))}, still listening: ${chat.listening}`);
+    if (said.length > before || !chat.listening) wrong('"warte" did not hold the voice');
+    GLib.setenv('LOTSMAN_STANDIN_DELAY_MS', '60', true);
+  });
 
   await scene(
     'A permission request',
