@@ -1802,9 +1802,15 @@ export class MainWindow extends Adw.ApplicationWindow {
       .then(() => this.#release(chat))
       .finally(() => {
         this.#retiring.delete(chat);
-        this.#stack.remove(chat);
+        this.#drop(chat);
       });
     this.#retiring.set(chat, done);
+  }
+
+  /** Take a chat that is over out of the window, and out of memory. */
+  #drop(chat: LotsmanChat): void {
+    this.#stack.remove(chat);
+    chat.release();
   }
 
   /** End a gone chat's hosted session (plan session-host 3.6): the chat detached, the agent goes too. */
@@ -1973,7 +1979,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#settleProposal(chat, null);
       this.#revokeToken(chat);
       this.#pool.remove(chat);
-      this.#stack.remove(chat);
+      this.#drop(chat);
     };
     if (spec.supervised) {
       void chat.startSupervised(spec, prompt).then((sent) => {
@@ -3149,7 +3155,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       console.log(`lotsman: start over — ${id} cannot be started over here`);
       this.#revokeToken(fresh);
       this.#pool.remove(fresh);
-      this.#stack.remove(fresh);
+      this.#drop(fresh);
       return;
     }
     const shown = old !== undefined && old === this.#pool.visible;

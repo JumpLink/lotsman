@@ -97,6 +97,7 @@ import { previewTexture } from './image-attachment.ts';
 import { fixedPicture, thumbSize } from './image-strip.ts';
 import { buildMediaStrip } from './media-preview.ts';
 import { mediaRefsOfInput, type MediaRef } from './media-refs.ts';
+import { releaseSoon } from './release.ts';
 import {
   shortenHome,
   toolInputDetail,
@@ -196,6 +197,12 @@ class OlderRows {
     this.#free.pop();
     this.#inBox = 0;
   }
+}
+
+/** Take a row out for good: it is never shown again, and waits for no collection (`release.ts`). */
+function dropRow(row: Gtk.Widget): void {
+  (row.get_parent() as Gtk.Box).remove(row);
+  releaseSoon(row);
 }
 
 const monotonicMs = (): number => GLib.get_monotonic_time() / 1000;
@@ -407,6 +414,7 @@ export class TranscriptView {
   readonly #toolPresenter: ToolPresenter | undefined;
   #book: ConfirmationBook | null = null;
   #unsubscribe: (() => void) | null = null;
+  readonly #leaveScroller: () => void;
   /** The source that refreshes pending cards' age, or 0. */
   #ageTick = 0;
 
@@ -500,7 +508,8 @@ export class TranscriptView {
     // only connects the two signals and applies what comes back. That is what keeps the plan's section 6
     // rule intact: the follow only ever fires for the follow state, and that state is only cleared by a
     // position that is not the end.
-    this.#scroller.get_vadjustment()?.connect('changed', () => {
+    const adjustment = this.#scroller.get_vadjustment();
+    const changed = adjustment?.connect('changed', () => {
       this.#onAdjustment('changed');
     });
 
@@ -509,13 +518,31 @@ export class TranscriptView {
     // scroll with **no** append behind it, which is exactly what a person reading does. Without it a
     // reader who scrolled up and then a resize that made the content taller would look like one
     // continuous "following" state, and the next chunk would yank them back down.
-    this.#scroller.get_vadjustment()?.connect('value-changed', () => {
+    const moved = adjustment?.connect('value-changed', () => {
       this.#onAdjustment('value-changed');
       if (this.#selfScrolling) return;
       this.#movedAt = monotonicMs();
       if (this.#first > 0) this.#checkEarlierSoon();
     });
     this.#column.connect('map', () => this.#fill());
+    // The adjustment is no widget: it stays the scroller's to the end, and its handlers hold this view (`release.ts`).
+    this.#leaveScroller = () => {
+      if (changed !== undefined) adjustment?.disconnect(changed);
+      if (moved !== undefined) adjustment?.disconnect(moved);
+    };
+  }
+
+  /** The chat is over: no timer and no handler of this view may come back to widgets that are let go. */
+  release(): void {
+    this.#leaveScroller();
+    this.#redraw.cancel();
+    this.#stopFill();
+    this.#unsubscribe?.();
+    this.#unsubscribe = null;
+    for (const source of [this.#earlierTimer, this.#collectQueued, this.#ageTick, this.#scrollSource ?? 0])
+      if (source) GLib.source_remove(source);
+    this.#earlierTimer = this.#collectQueued = this.#ageTick = 0;
+    this.#scrollSource = null;
   }
 
   /** Build the older page once the reader has come to rest near the top (`wantsEarlier`). */
@@ -731,9 +758,10 @@ export class TranscriptView {
     this.#followOwed = false;
     if (this.#earlierTimer) GLib.source_remove(this.#earlierTimer);
     this.#earlierTimer = 0;
-    for (const row of this.#rows) (row.get_parent() as Gtk.Box).remove(row);
+    for (const row of this.#rows) dropRow(row);
     if (this.#rows.length > 0) this.#collectDropped();
     this.#column.remove(this.#older.widget);
+    releaseSoon(this.#older.widget);
     this.#older = new OlderRows();
     this.#column.insert_child_after(this.#older.widget, this.#earlier);
     this.#rows = [];
@@ -847,7 +875,7 @@ export class TranscriptView {
   #trim(): void {
     const next = trimmedWindowStart(this.#first, this.#items.length, true);
     if (next === this.#first) return;
-    for (const row of this.#rows.splice(0, next - this.#first)) (row.get_parent() as Gtk.Box).remove(row);
+    for (const row of this.#rows.splice(0, next - this.#first)) dropRow(row);
     for (const index of this.#stale) if (index < next) this.#stale.delete(index);
     this.#first = next;
     this.#fillTo = Math.max(this.#fillTo, next);
@@ -886,7 +914,8 @@ export class TranscriptView {
     this.#guardText(card);
     this.#scrollToEnd();
     return () => {
-      if (card.get_parent() === this.#column) this.#column.remove(card);
+      if (card.get_parent() !== this.#column) return;
+      dropRow(card);
     };
   }
 
@@ -1096,7 +1125,7 @@ export class TranscriptView {
     const row = this.#buildRow(index, item);
     const box = previous.get_parent() as Gtk.Box;
     box.insert_child_after(row, previous);
-    box.remove(previous);
+    dropRow(previous);
     this.#rows[local] = row;
     this.#guardText(row);
   }

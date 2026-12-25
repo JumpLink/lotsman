@@ -12,6 +12,7 @@ import Gtk from '@girs/gtk-4.0';
 
 import { _ } from '@lotsman/core';
 
+import { releaseSoon } from './release.ts';
 import { selectWordsByTouch } from './touch-select.ts';
 
 /** Tall enough for a phone's sheet to use its whole height; a wide window gives what it has. */
@@ -84,7 +85,10 @@ export function openSelectText(parent: Gtk.Widget, text: string, near: string): 
     child: page,
   });
   // Holds the list of the view's children, which nobody else does.
-  dialog.connect('closed', () => void bubbles);
+  dialog.connect('closed', () => {
+    void bubbles;
+    releaseSoon(dialog);
+  });
   dialog.present(parent);
 
   const at = near === '' ? -1 : text.indexOf(near);

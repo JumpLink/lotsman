@@ -245,6 +245,7 @@ import { PermissionCards } from './permission-card.ts';
 import { createProviderSettingsPage } from './provider-settings.ts';
 import { SessionInfoPage } from './session-info-view.ts';
 import type { ToolPresenter } from './tool-line.ts';
+import { releaseWidgets } from './release.ts';
 import { RowMenu } from './row-menu.ts';
 import { TranscriptView, type ScrollerFactory, type TextGuard } from './transcript-view.ts';
 import type { KeyboardInsetTargets } from './keyboard-inset.ts';
@@ -3884,6 +3885,15 @@ export class LotsmanChat extends Adw.Bin {
     await this.#agent.shutdown();
     this.#agentClose?.();
     this.#usage.dispose();
+  }
+
+  /**
+   * Let go of the widgets, after `shutdown` and once this chat is out of the window: without it, a chat stays in
+   * memory with its transcript for as long as the process runs (`release.ts`). Nothing works on it afterwards.
+   */
+  release(): void {
+    this.#transcript.release();
+    releaseWidgets(this);
   }
 }
 

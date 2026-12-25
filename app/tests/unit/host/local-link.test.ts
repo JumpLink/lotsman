@@ -28,6 +28,8 @@ import {
   type Question,
   type AgentSessionOptions,
   type AgentSnapshot,
+  type Frame,
+  type FrameLink,
   type PermissionQuestion,
 } from '@lotsman/core';
 
@@ -377,6 +379,35 @@ export default async () => {
       again.link.close();
       await service.close(0);
       await server.close();
+    });
+  });
+
+  await describe('local-link — a chat that closes', async () => {
+    await it('leaves nothing on the link, which lives on with the window', async () => {
+      const closing = new Set<() => void>();
+      let onFrame: (frame: Frame) => void = () => {};
+      const link: FrameLink = {
+        closed: false,
+        onFrame: (handler) => (onFrame = handler),
+        onClose: (handler) => (closing.add(handler), () => void closing.delete(handler)),
+        send: ({ id }) =>
+          void Promise.resolve().then(() => onFrame({ id, ok: true, value: { sub: 1, state: {} } })),
+        close: () => {},
+      };
+      const caller = new LinkCaller(link);
+      const own = closing.size;
+      const notices: string[] = [];
+      const events = {
+        onNotice: (text: string) => notices.push(text),
+      } as unknown as AgentSessionOptions['events'];
+      const chats = [1, 2, 3].map(() => new RemoteBackend(caller, { command: OPENCODE_COMMAND, events }));
+      await Promise.all(chats.map((chat) => chat.ready));
+      expect(closing.size).toBe(own + 3);
+      await Promise.all(chats.slice(1).map((chat) => chat.shutdown()));
+      expect(closing.size).toBe(own + 1);
+      // The one still open hears that the host went away.
+      for (const handler of closing) handler();
+      expect(notices).toStrictEqual(['The session host went away.']);
     });
   });
 
