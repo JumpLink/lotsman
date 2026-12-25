@@ -18,7 +18,7 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ensureDir, writePrivateFile } from './private-file.ts';
@@ -53,6 +53,12 @@ type ControlKind = (typeof CONTROL_KINDS)[number];
 function isSessionKind(kind: ControlKind): kind is SessionKind {
   return (SESSION_KINDS as readonly string[]).includes(kind);
 }
+
+/**
+ * How long the window lets one `lotsman_session_ask` call wait for the turn it caused (ADR 0032 amendment: 30 s).
+ * Whoever filed it has to wait longer than that, or it never hears "still open".
+ */
+export const ASK_WAIT_MS = 30_000;
 
 /** How long a request stays worth acting on. */
 export const CONTROL_REQUEST_MAX_AGE_MS = 60_000;
@@ -128,6 +134,8 @@ export interface ControlInbox {
   respond(id: string, response: ControlResponse): void;
   /** The answer to `id`, or `null` when none came within the bound. */
   wait(id: string, options?: WaitOptions): Promise<ControlResponse | null>;
+  /** Take a request back that was not answered. `true`: nobody had taken it, so nothing comes of it. */
+  withdraw(id: string): boolean;
 }
 
 const DEFAULT_POLL_MS = 250;
@@ -241,6 +249,18 @@ export function controlInbox(stateDir: string, now: () => number = Date.now): Co
         await sleep(pollMs);
       }
       return null;
+    },
+    withdraw: (id) => {
+      if (!existsSync(requests)) return false;
+      const name = readdirSync(requests).find((file) => file.endsWith(`-${id}.json`));
+      if (name === undefined) return false;
+      try {
+        // Whoever takes it renames it first, so only one of the two gets it.
+        unlinkSync(join(requests, name));
+        return true;
+      } catch {
+        return false;
+      }
     },
   };
 }

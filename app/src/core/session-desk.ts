@@ -81,7 +81,7 @@ import {
 } from '@lotsman/session';
 
 import type { NotContinued } from './continue-sessions.ts';
-import { proofMatches, type ControlRequest, type ControlResponse } from './control-inbox.ts';
+import { ASK_WAIT_MS, proofMatches, type ControlRequest, type ControlResponse } from './control-inbox.ts';
 import type { DeskState } from './interrupted.ts';
 import {
   MAX_SERVER_REASON,
@@ -340,8 +340,6 @@ const MAX_MESSAGE_LENGTH = 64 * 1024;
 export const MAX_RESET_NOTE_LENGTH = 2000;
 /** How long a start that asks nobody waits for the new session's id before it answers "pending". */
 const START_ANSWER_MS = 20_000;
-/** How long one `lotsman_session_ask` call waits for the turn it caused (ADR 0032 amendment: 30 s). */
-const ASK_WAIT_MS = 30_000;
 
 /**
  * One `ask` waiting on its target. **It waits for the turn that carries its own message**, found by

@@ -170,6 +170,7 @@ export default async () => {
           take: () => [],
           respond: () => {},
           wait: async () => ({ ok: true, text: 'shot', png: 'UE5H' }),
+          withdraw: () => false,
         };
         const server = createToolServer({
           name: 'lotsman',
@@ -191,7 +192,13 @@ export default async () => {
 
     await it('lotsman_screenshot is an error when no window answers', async () => {
       await temp(async (dir) => {
-        const fake = { submit: () => ID, take: () => [], respond: () => {}, wait: async () => null };
+        const fake = {
+          submit: () => ID,
+          take: () => [],
+          respond: () => {},
+          wait: async () => null,
+          withdraw: () => true,
+        };
         const tool = lotsmanTools(listenIn(dir), undefined, fake).find((t) => t.name === TOOL_SCREENSHOT)!;
         let message = '';
         try {
@@ -211,6 +218,7 @@ export default async () => {
           take: () => [],
           respond: () => {},
           wait: async () => null,
+          withdraw: () => false,
         };
         const tool = lotsmanTools(listenIn(dir), undefined, fake).find((t) => t.name === TOOL_RESTART)!;
         const reply = await tool.run({});
@@ -519,6 +527,19 @@ export default async () => {
         const answer = await controlInbox(dir).wait(ID, { maxPolls: 3, sleep: async () => void sleeps++ });
         expect(answer).toBe(null);
         expect(sleeps).toBe(3);
+      });
+    });
+
+    await it('a request can be taken back until somebody has it', async () => {
+      await temp((dir) => {
+        const inbox = controlInbox(dir, () => 1000);
+        const back = inbox.submit('restart');
+        expect(inbox.withdraw(back)).toBe(true);
+        expect(inbox.withdraw(back)).toBe(false);
+        expect(inbox.take(1000)).toStrictEqual([]);
+        const taken = inbox.submit('restart');
+        expect(inbox.take(1000).length).toBe(1);
+        expect(inbox.withdraw(taken)).toBe(false);
       });
     });
 

@@ -16,7 +16,7 @@
 import type { FileSystem, ToolDefinition } from '@lotsman/core';
 
 import type { ListenPaths } from '../../core/paths.ts';
-import type { ControlInbox, WaitOptions } from '../../core/control-inbox.ts';
+import { ASK_WAIT_MS, type ControlInbox, type WaitOptions } from '../../core/control-inbox.ts';
 import { diskReportData, diskReportText } from '../../core/disk-notice.ts';
 import { diskPlaces, readFileSystems } from '../../core/disk-watch.ts';
 import { memoryReport } from '../../core/memory-watch.ts';
@@ -282,6 +282,18 @@ export function lotsmanTools(
 }
 
 /**
+ * Nobody answered `id` in time. **What was taken up can still happen**, and a message that is sent again because of
+ * an error arrives twice, so the agent is told which of the two it is.
+ */
+function unanswered(control: ControlInbox, id: string): Error {
+  return new Error(
+    control.withdraw(id)
+      ? 'No Lotsman window answered: it is not open, or it is busy. Nothing was done.'
+      : 'Lotsman took this up but has not answered yet. It may still happen: look before you ask for it again.',
+  );
+}
+
+/**
  * The two tools that act on Lotsman itself (ADR 0014). **There is no tool here that presses a key, runs
  * an action or touches a widget, and none may be added**: the window the agent is talking through also
  * shows that agent's permission prompts, so such a tool would let the agent approve its own requests.
@@ -301,7 +313,7 @@ export function selfControlTools(control: ControlInbox, wait: WaitOptions = {}):
       run: async () => {
         const id = control.submit('screenshot');
         const answer = await control.wait(id, wait);
-        if (!answer) throw new Error('No Lotsman window answered: it is not open, or it is busy.');
+        if (!answer) throw unanswered(control, id);
         if (!answer.ok || !answer.png) throw new Error(answer.text);
         return { text: answer.text, image: { data: answer.png, mimeType: 'image/png' } };
       },
@@ -443,7 +455,7 @@ function mcpRequestTool(control: ControlInbox, token: string, wait: WaitOptions)
     run: async (args) => {
       const id = control.submit('mcp_request', { args, token });
       const answer = await control.wait(id, wait);
-      if (!answer) throw new Error('No Lotsman window answered: it is not open, or it is busy.');
+      if (!answer) throw unanswered(control, id);
       if (!answer.ok) throw new Error(answer.text);
       return { text: answer.text, ...(answer.data ? { data: { ...answer.data } } : {}) };
     },
@@ -452,6 +464,8 @@ function mcpRequestTool(control: ControlInbox, token: string, wait: WaitOptions)
 
 /** A start waits for the window to answer with the new id (the window gives up after 20 s and says "pending"). */
 const START_WAIT: WaitOptions = { maxPolls: 120 };
+/** The window itself waits `ASK_WAIT_MS` for the turn; a link to another device and a busy window come on top. */
+const ASK_WAIT: WaitOptions = { pollMs: 250, maxPolls: (ASK_WAIT_MS + 15_000) / 250 };
 
 /**
  * The session tools (ADR 0021 point 3; `lotsman_session_reset` is ADR 0029), listed for every session whose `lotsman mcp` was started with
@@ -471,7 +485,7 @@ export function sessionTools(
   ) => {
     const id = control.submit(kind, { args, token });
     const answer = await control.wait(id, how);
-    if (!answer) throw new Error('No Lotsman window answered: it is not open, or it is busy.');
+    if (!answer) throw unanswered(control, id);
     if (!answer.ok) throw new Error(answer.text);
     return { text: answer.text, ...(answer.data ? { data: { ...answer.data } } : {}) };
   };
@@ -622,7 +636,7 @@ export function sessionTools(
         },
         additionalProperties: false,
       },
-      run: (args) => ask('session_ask', args),
+      run: (args) => ask('session_ask', args, { ...wait, ...ASK_WAIT }),
     },
     {
       name: TOOL_SESSION_READ,
@@ -707,7 +721,7 @@ export function sessionTools(
         additionalProperties: false,
       },
       // The agent is started there and loads the whole conversation.
-      run: (args) => ask('session_account', args, START_WAIT),
+      run: (args) => ask('session_account', args, { ...wait, ...START_WAIT }),
     },
     {
       name: TOOL_SESSION_RESET,
