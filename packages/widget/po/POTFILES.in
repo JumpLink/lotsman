@@ -112,6 +112,12 @@ packages/core/src/index.ts
 packages/core/src/interrupt.ts
 packages/core/src/job.ts
 packages/core/src/limit-notice.ts
+packages/core/src/limits/agent-limits.ts
+packages/core/src/limits/host-limits.ts
+packages/core/src/limits/offered.ts
+packages/core/src/limits/relay-question.ts
+packages/core/src/limits/relay-stub.ts
+packages/core/src/limits/relay.ts
 packages/core/src/login/api.ts
 packages/core/src/login/controller.ts
 packages/core/src/login/flow.ts

@@ -36,6 +36,8 @@ import { modelAllowed, modelBlock, type ModelPolicy } from './model-policy.ts';
 import { chunkToText } from './policy.ts';
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
 import { sessionMeta } from './session-meta.ts';
+import type { HostLimits } from './limits/host-limits.ts';
+import { relayRequest, RELAY_ONCE, runsUnasked } from './limits/relay-question.ts';
 
 /**
  * Why a job failed. One kind per remedy a host can take, and no kind that a retry would fix silently:
@@ -129,6 +131,11 @@ export interface JobOptions<T> {
   readonly mcpServers?: readonly McpServer[];
   /** What the agent's own files may start; see `OpenAgentOptions.mcpHold`. */
   readonly mcpHold?: OpenAgentOptions['mcpHold'];
+  /**
+   * Hold the agent to `mcpServers` and nothing else (ADR 0062). Without it a job runs with whatever the agent's
+   * own settings allow, also a shell. `gate` is then asked about each call of a server's tool.
+   */
+  readonly limits?: HostLimits;
   /** Answers the agent's permission requests. Default `denyAll`; nobody is ever asked. */
   readonly gate?: PermissionGate;
   readonly signal?: AbortSignal;
@@ -245,10 +252,22 @@ export async function runJob<T>(options: JobOptions<T>): Promise<JobResult<T>> {
   };
 
   const body = async (): Promise<JobResult<T>> => {
+    const { limits } = options;
     const opened = await open({
       command: options.command,
-      gate: { permission: gate },
-      ...(options.mcpHold ? { mcpHold: options.mcpHold } : {}),
+      gate: { permission: limits ? denyAll : gate },
+      ...(limits
+        ? {
+            limited: {
+              limits,
+              servers: options.mcpServers ?? [],
+              allow: async (call) =>
+                runsUnasked(limits, call) || (await gate(relayRequest(sessionId ?? '', call))) === RELAY_ONCE,
+            },
+          }
+        : options.mcpHold
+          ? { mcpHold: options.mcpHold }
+          : {}),
       ...(options.onLog ? { onLog: (line: string) => options.onLog?.({ source: 'agent', line }) } : {}),
       onSpawn: (close) => {
         closeSpawned = close;
@@ -261,11 +280,17 @@ export async function runJob<T>(options: JobOptions<T>): Promise<JobResult<T>> {
     }
     handle = opened;
     const client = opened.client;
+    // An opener that knows no limits would hand the agent everything.
+    if (limits && !opened.wire) throw new JobError('agent');
+    const wired = opened.wire?.(options.mcpServers ?? []) ?? [...(options.mcpServers ?? [])];
     const session = await withAuthHint('session/new', () =>
       client.newSession({
         cwd: options.cwd,
-        mcpServers: [...(options.mcpServers ?? [])],
-        ...sessionMeta(options.command.id, { hold: options.mcpHold }),
+        mcpServers: wired,
+        ...sessionMeta(options.command.id, {
+          hold: limits ? undefined : options.mcpHold,
+          limited: limits ? (options.mcpServers ?? []).map(({ name }) => name) : undefined,
+        }),
       }),
     );
     sessionId = session.sessionId;
@@ -280,6 +305,8 @@ export async function runJob<T>(options: JobOptions<T>): Promise<JobResult<T>> {
     if (block !== null) throw new JobError(block.cause === 'denied' ? 'denied' : 'unknown-model');
     const model = currentModel(configOptions);
     if (model === null) throw new JobError('unknown-model');
+    // Without its tools a job would answer from nothing.
+    if (((await opened.toolsListed?.()) ?? []).length > 0) throw new JobError('agent');
     if (stopped !== null) throw new JobError(stopped);
 
     let message = '';

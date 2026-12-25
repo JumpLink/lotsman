@@ -1039,6 +1039,7 @@ function sanitizeTitles(record: SessionRecord): void {
     delete record.archivedAt;
   // Whatever a hand wrote there, it is read as the stricter of the two.
   if ('supervised' in record) record.supervised = true;
+  if ('hostOnly' in record && record.hostOnly !== true) delete record.hostOnly;
   for (const key of ['wanted', 'reported'] as const) {
     if (!(key in record)) continue;
     const values = cleanWanted(record[key]);
