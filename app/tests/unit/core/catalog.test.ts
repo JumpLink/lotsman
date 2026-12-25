@@ -142,6 +142,8 @@ export default async () => {
       expect(entry !== undefined).toBe(true);
       expect(entry!.dist.map((dist) => dist.arch).join(',')).toBe('x86_64,aarch64');
       expect(entry!.env['OPENCODE_DISABLE_AUTOUPDATE']).toBe('true');
+      // Never blank: opencode then takes its data folder for the database file and does not start.
+      expect(entry!.env['OPENCODE_DB']).toBe('opencode.db');
     });
   });
 

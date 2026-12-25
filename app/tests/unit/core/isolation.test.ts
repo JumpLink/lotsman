@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -91,6 +91,17 @@ export default async () => {
         prepareIsolation(isolationEnv(dirs));
         prepareIsolation(isolationEnv(dirs));
         expect(mode(dirs.config)).toBe(0o700);
+      });
+    });
+
+    await it('opens a data folder an earlier version closed: opencode 2.1.4 did that with a blank OPENCODE_DB', async () => {
+      await withTempDir((dir) => {
+        const dirs = isolationDirs(join(dir, 'lotsman'), 'opencode');
+        const closed = join(dirs.data, 'opencode');
+        mkdirSync(closed, { recursive: true });
+        chmodSync(closed, 0o600);
+        prepareIsolation(isolationEnv(dirs));
+        expect(mode(closed)).toBe(0o700);
       });
     });
 
