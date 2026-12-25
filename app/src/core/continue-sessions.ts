@@ -16,6 +16,7 @@ import { MissingFolderError } from '@lotsman/core';
 
 import { _, _n, fmt } from '../i18n.ts';
 import { ContinuationQueue } from './continuation-queue.ts';
+import { SUSPECT_DEATHS } from './death-count.ts';
 import { continuationText, relativesOf } from './continuation-text.ts';
 import type { ResetConfirmation } from './session-reset.ts';
 import type {
@@ -46,7 +47,10 @@ export interface NotContinued {
 
 export interface ContinuePorts {
   readonly version: string;
-  readonly journal: Pick<InterruptedJournal, 'carry' | 'drop' | 'continuing' | 'settled' | 'keepLost'>;
+  readonly journal: Pick<
+    InterruptedJournal,
+    'carry' | 'drop' | 'continuing' | 'settled' | 'keepLost' | 'stand'
+  >;
   records(): readonly ContinueRecord[];
   /** Memory for one more agent. */
   room(): boolean;
@@ -77,6 +81,19 @@ export interface ContinuePorts {
   log(line: string): void;
   /** For `ContinuationQueue`. */
   readonly later?: (run: () => void, ms: number) => void;
+  readonly now?: () => number;
+}
+
+/** Sessions that were cut off and do not go on, until the person dealt with them. */
+export interface StandingView {
+  readonly titles: readonly string[];
+  /** The one reason they share, or `null` for several. */
+  readonly why: SkipReason | null;
+  /** The tap puts those that ran in Auto back into it, by the person's choice for every restart. */
+  readonly auto: boolean;
+  /** Whether any of them can go on now; without its folder none can. */
+  readonly canGoOn: boolean;
+  readonly first: string;
 }
 
 /** A row's mark: it waits for its turn, or it was not continued and nobody has looked yet. */
@@ -88,6 +105,8 @@ export interface ContinueView {
     readonly started: number;
     readonly total: number;
     readonly shortOfMemory: boolean;
+    /** Those still to come go on one at a time, because Lotsman died more than once with them. */
+    readonly oneAtATime: boolean;
     /** Those of them that go on in Auto. */
     readonly auto: readonly string[];
   } | null;
@@ -97,13 +116,17 @@ export interface ContinueView {
   readonly offeredAuto: boolean;
   /** The sessions that ran in Auto, to be asked about once; `null` when there is no question. */
   readonly auto: readonly string[] | null;
+  /** The one notice about sessions that stand still; `null` for none. */
+  readonly standing: StandingView | null;
   /** Questions that went with their agent, in sessions that do not go on. Oldest first. */
   readonly lost: readonly (Omit<LostQuestion, 'at'> & { readonly title: string })[];
 }
 
 const skippedText = (why: SkipReason): string =>
-  why === 'twice'
-    ? _('This session was cut off a second time while Lotsman was going on with it, so it waits for you.')
+  why === 'crash'
+    ? _(
+        'Lotsman ended unexpectedly more than once while it was going on with this session, so it waits for you.',
+      )
     : _('This session was cut off more than a day ago, so Lotsman does not go on with it by itself.');
 
 /**
@@ -132,10 +155,16 @@ export class ContinueSessions {
   /** Continued by this run: what "Stop all" ends. */
   readonly #started = new Set<string>();
   readonly #stuck = new Set<string>();
+  /** Not continued, and in the one notice about it until the person dealt with them. */
+  readonly #standing = new Map<string, { readonly entry: InterruptedEntry; readonly why: SkipReason }>();
+  /** Go on one at a time: one of them may be what Lotsman dies of. */
+  readonly #suspects = new Set<string>();
   /** Not continued because the folder is gone: what they go on with once the person has given it back. */
   readonly #noFolder = new Map<string, InterruptedEntry>();
   /** Until the person opened the session, dismissed the card, or went on there. */
   readonly #lost = new Map<string, LostQuestion>();
+  /** Lotsman kept dying with these: only a message wakes them, no notice, until they have worked again. */
+  readonly #crashed = new Set<string>();
   /** Stopped while their agent was still coming up. */
   readonly #stopped = new Set<string>();
   /** Ran in Auto before, and the person has not said yet. */
@@ -151,6 +180,7 @@ export class ContinueSessions {
   readonly #waking = new Set<string>();
   #ended: Interruption['ended'] = 'died';
   #dismissed = false;
+  #closed = false;
 
   constructor(ports: ContinuePorts) {
     this.#ports = ports;
@@ -158,7 +188,12 @@ export class ContinueSessions {
       start: (id) => this.#start(id),
       room: () => ports.room(),
       onChange: () => ports.onChange(),
-      onFailed: (id, error) => this.#failed(id, error),
+      onFailed: (id, error) => {
+        if (!this.#closed) this.#failed(id, error);
+      },
+      alone: (id) => this.#suspects.has(id),
+      running: (id) => ports.running(id),
+      ...(ports.now ? { now: ports.now } : {}),
       ...(ports.later ? { later: ports.later } : {}),
     });
   }
@@ -183,8 +218,11 @@ export class ContinueSessions {
     const offer = [...left.offer, ...(quit ? told : [])].filter(here);
     for (const entry of [...go, ...offer]) this.#entries.set(entry.id, entry);
     for (const { id } of offer) this.#offered.add(id);
-    for (const { id } of [...go, ...offer, ...left.skipped.filter(here)]) this.#guarded.add(id);
-    for (const id of [...left.awaited, ...[...go, ...offer, ...left.skipped].map((entry) => entry.id)]) {
+    const skipped = left.skipped.filter(({ entry }) => here(entry));
+    for (const id of left.oneByOne) this.#suspects.add(id);
+    for (const { id } of [...go, ...offer, ...skipped.map(({ entry }) => entry)]) this.#guarded.add(id);
+    const cut = [...go, ...offer, ...left.skipped.map(({ entry }) => entry)];
+    for (const id of [...left.awaited, ...cut.map((entry) => entry.id)]) {
       const holder = records.get(id)?.parent;
       if (holder === undefined || this.#entries.has(holder) || !here({ id: holder })) continue;
       this.#resting.add(holder);
@@ -198,9 +236,45 @@ export class ContinueSessions {
     this.#ports.journal.carry([...go, ...offer].filter(({ work }) => work.length > 0));
     for (const question of left.lost.filter(here)) this.#lost.set(question.id, question);
     if (this.#lost.size > 0) this.#keepLost();
-    for (const { id, why, asked } of left.skipped.filter(here))
-      this.#leave(id, skippedText(why), asked ? { asked } : {});
+    for (const { entry, why, known } of skipped)
+      if (known) this.#stand(entry, why);
+      else this.#leave(entry.id, skippedText(why), entry.asked ? { asked: entry.asked } : {}, { entry, why });
     this.#add(go);
+  }
+
+  /**
+   * Another instance takes over, because what ran these sessions ended and was started again. What this one
+   * still had in hand is on the record the other one reads, so nothing here may touch it any more.
+   */
+  close(): void {
+    this.#closed = true;
+    this.#queue.stop();
+  }
+
+  /** The person's tap on "Continue All" of the notice. One without its folder stays where it is. */
+  goOnStanding(): void {
+    const ready = [...this.#standing.values()].flatMap(({ entry }) =>
+      this.#ports.missingFolder(entry.id) === null ? [entry] : [],
+    );
+    for (const entry of ready) {
+      const { id } = entry;
+      this.#standing.delete(id);
+      this.#stuck.delete(id);
+      this.#noFolder.delete(id);
+      this.#dropLost(id);
+      this.#entries.set(id, entry);
+      this.#guarded.add(id);
+      if ((entry.deaths ?? 0) >= SUSPECT_DEATHS) this.#suspects.add(id);
+    }
+    this.#ports.journal.carry(ready);
+    this.#add(ready);
+  }
+
+  /** The person has read that they stand still, and leaves them so. */
+  dismissStanding(): void {
+    for (const id of this.#standing.keys()) this.#ports.journal.drop(id);
+    this.#standing.clear();
+    this.#ports.onChange();
   }
 
   /** The person's tap on "Continue All" after a quit. */
@@ -277,6 +351,8 @@ export class ContinueSessions {
         this.#offered,
         this.#started,
         this.#stuck,
+        this.#suspects,
+        this.#crashed,
         this.#stopped,
         this.#autoYes,
         this.#resting,
@@ -285,6 +361,7 @@ export class ContinueSessions {
       ])
         known.delete(id);
       this.#noFolder.delete(id);
+      this.#standing.delete(id);
       this.#dropLost(id);
       this.#forget(id);
     }
@@ -330,6 +407,11 @@ export class ContinueSessions {
     return this.#offered.has(id) || this.#queue.stateOf(id) !== null || this.#waking.has(id);
   }
 
+  /** Lotsman kept dying with `id`, so a notice does not wake it: it goes along when somebody goes on with it. */
+  leavesNotices(id: string): boolean {
+    return this.#crashed.has(id);
+  }
+
   /** `id` is being started right now: its chat is idle until the mode is confirmed, and must stay. */
   beginning(id: string): boolean {
     return this.#queue.stateOf(id) === 'starting' || this.#waking.has(id);
@@ -339,6 +421,8 @@ export class ContinueSessions {
   observe(): void {
     for (const id of this.#lost.keys()) if (this.#ports.running(id)) this.#dropLost(id);
     for (const id of this.#noFolder.keys()) if (this.#ports.running(id)) this.#noFolder.delete(id);
+    for (const id of this.#standing.keys()) if (this.#ports.running(id)) this.#standing.delete(id);
+    for (const id of this.#crashed) if (this.#ports.running(id)) this.#crashed.delete(id);
     for (const id of this.#guarded)
       if (!this.#started.has(id) && !this.holds(id) && this.#ports.running(id)) {
         this.#guarded.delete(id);
@@ -402,7 +486,7 @@ export class ContinueSessions {
   }
 
   get view(): ContinueView {
-    const { left, total, shortOfMemory } = this.#queue;
+    const { left, total, shortOfMemory, oneAtATime } = this.#queue;
     const going = left > 0 || [...this.#started].some((id) => this.#ports.running(id));
     return {
       progress:
@@ -411,14 +495,14 @@ export class ContinueSessions {
               started: total - left,
               total,
               shortOfMemory,
+              oneAtATime,
               auto: [...this.#autoYes].filter((id) => !this.#stuck.has(id)).map((id) => this.#titleOf(id)),
             }
           : null,
       offered: this.#offered.size,
-      offeredAuto:
-        this.#ports.autoAfterRestart() &&
-        [...this.#offered].some((id) => this.#entries.get(id)?.ranAuto && !this.#isSupervised(id)),
+      offeredAuto: this.#backInAuto([...this.#offered].flatMap((id) => this.#entries.get(id) ?? [])),
       auto: this.#autoOpen.size > 0 ? [...this.#autoOpen].map((id) => this.#titleOf(id)) : null,
+      standing: this.#standingView(),
       lost: [...this.#lost.values()].map(({ id, asked, why, folder }) => ({
         id,
         title: this.#titleOf(id),
@@ -427,6 +511,26 @@ export class ContinueSessions {
         ...(folder ? { folder } : {}),
       })),
     };
+  }
+
+  #standingView(): StandingView | null {
+    const all = [...this.#standing.values()];
+    const [first] = all;
+    if (!first) return null;
+    return {
+      titles: all.map(({ entry }) => this.#titleOf(entry.id)),
+      why: all.every(({ why }) => why === first.why) ? first.why : null,
+      auto: this.#backInAuto(all.map(({ entry }) => entry)),
+      canGoOn: all.some(({ entry }) => this.#ports.missingFolder(entry.id) === null),
+      first: first.entry.id,
+    };
+  }
+
+  /** Whether any of `entries` goes on in Auto without a question, by the person's choice for every restart. */
+  #backInAuto(entries: readonly InterruptedEntry[]): boolean {
+    return (
+      this.#ports.autoAfterRestart() && entries.some(({ id, ranAuto }) => ranAuto && !this.#isSupervised(id))
+    );
   }
 
   #askAboutResting(): void {
@@ -477,6 +581,7 @@ export class ContinueSessions {
   }
 
   async #start(id: string): Promise<void> {
+    if (this.#closed) return;
     const entry = this.#entries.get(id);
     // Moved to another device while it waited: it goes on there, and nothing is written here.
     if (this.#ports.records().find((record) => record.id === id)?.moved) {
@@ -495,16 +600,21 @@ export class ContinueSessions {
       this.#ports.journal.drop(id);
       throw new MissingFolderError(folder);
     }
-    const text = this.#textFor(entry);
+    // Taken now. On the entry, or a start that fails would lose them.
+    const told = [entry.messages, this.#ports.takeNotices(id)].filter((part) => part).join('\n\n');
+    const whole: InterruptedEntry = told === '' ? entry : { ...entry, messages: told };
+    const text = this.#textFor(whole);
     if (text === '') {
       this.#forget(id);
       return;
     }
-    // Before anything is sent: a crash from here on does not continue it a second time.
+    this.#entries.set(id, whole);
+    // Before anything is sent: a death from here on counts against it.
     this.#ports.journal.continuing(id);
     if (wasCut(entry)) this.#ports.note(id, _('Lotsman goes on with this session by itself.'));
     try {
       await this.#ports.begin(id, text, this.#autoYes.has(id));
+      if (this.#closed) return;
       this.#started.add(id);
       if (this.#stopped.delete(id)) {
         this.#ports.cancel(id);
@@ -513,7 +623,7 @@ export class ContinueSessions {
       // The yes may have come while the agent was coming up.
       if (this.#autoYes.has(id)) this.#ports.setMode(id, 'auto');
     } finally {
-      this.#ports.journal.settled(id);
+      if (!this.#closed) this.#ports.journal.settled(id);
     }
   }
 
@@ -560,14 +670,25 @@ export class ContinueSessions {
         ? reason
         : fmt(_('Lotsman could not go on with this session: {reason}'), { reason }),
       { ...(asked ? { asked } : {}), ...(error instanceof MissingFolderError ? { folder: error.cwd } : {}) },
+      entry && { entry, why: 'failed' },
     );
     this.#entries.delete(id);
   }
 
-  /** Say in the chat why it stands still, mark its row, keep what it asked, and tell whoever started it. */
-  #leave(id: string, why: string, facts: { readonly asked?: string; readonly folder?: string }): void {
+  /**
+   * Say in the chat why it stands still, mark its row, keep what it asked, and tell whoever started it.
+   * `standing`: it was cut off, so it is in the notice as well.
+   */
+  #leave(
+    id: string,
+    why: string,
+    facts: { readonly asked?: string; readonly folder?: string },
+    standing?: { readonly entry: InterruptedEntry; readonly why: SkipReason },
+  ): void {
     const { asked, folder } = facts;
     this.#stuck.add(id);
+    // One without its folder has a card of its own if it had asked something, and that is enough.
+    if (standing && !(asked && folder !== undefined)) this.#stand(standing.entry, standing.why);
     const question = asked && fmt(_('It was waiting for your answer: {question}'), { question: asked });
     this.#ports.note(id, question ? `${why}\n${question}` : why);
     if (asked) this.#lose(id, asked, why, folder !== undefined);
@@ -575,6 +696,13 @@ export class ContinueSessions {
       ...(folder === undefined ? {} : { folder }),
       ...(asked ? { asked: true as const } : {}),
     });
+  }
+
+  #stand(entry: InterruptedEntry, why: SkipReason): void {
+    this.#stuck.add(entry.id);
+    if (why === 'crash') this.#crashed.add(entry.id);
+    this.#standing.set(entry.id, { entry, why });
+    this.#ports.journal.stand(entry, why);
   }
 
   /** The person said no: its notices go as well, or delivering them would wake it all the same. */

@@ -1,6 +1,7 @@
 /**
  * The strip about interrupted sessions (ADR 0045): that they go on, with a way to stop them all; after a
- * quit, the offer to go on; the one question about Auto; and a question that was lost with its session. It draws `ContinueView` and reports taps.
+ * quit, the offer to go on; the one question about Auto; those that stand still; and a question that was lost with
+ * its session. It draws `ContinueView` and reports taps. When what runs the sessions is gone, that is all it says.
  *
  * **Never a `Gio.Action`.** A window's actions are on the session bus, where an agent could activate them;
  * the Auto question grants something, so only its own buttons answer it. No button there is suggested
@@ -12,7 +13,7 @@ import Pango from '@girs/pango-1.0';
 
 import { createFolderLabel } from '@lotsman/core';
 
-import type { ContinueView } from '../../core/continue-sessions.ts';
+import type { ContinueView, StandingView } from '../../core/continue-sessions.ts';
 import { _, _n, fmt } from '../../i18n.ts';
 import { CSS } from './css.ts';
 
@@ -23,6 +24,11 @@ export interface ContinueStripActions {
   readonly onDismiss: () => void;
   /** `always`: also after every later restart. */
   readonly onAuto: (answer: 'no' | 'yes' | 'always') => void;
+  /** The sessions that stand still: go on with them, leave them so, or look at one. */
+  readonly onGoOnStanding: () => void;
+  readonly onDismissStanding: () => void;
+  readonly onOpenStanding: (id: string) => void;
+  readonly onRestartApp: () => void;
   readonly onOpenLost: (id: string) => void;
   readonly onDismissLost: (id: string) => void;
   /** Create the folder of that session again and go on with it. */
@@ -88,6 +94,12 @@ export class ContinueStrip {
   readonly #offer: Card;
   readonly #progress: Card;
   readonly #auto: Card;
+  readonly #standing: Card;
+  readonly #standingGoOn: Gtk.Button;
+  readonly #standingOpen: Gtk.Button;
+  /** The session the notice opens. */
+  #standingId = '';
+  readonly #hostGone: Card;
   readonly #lost: Card;
   readonly #lostFolder: Gtk.Button;
   /** Whose question the card shows. */
@@ -114,6 +126,13 @@ export class ContinueStrip {
       ],
       true,
     );
+    this.#standingGoOn = button(_('Continue All'), actions.onGoOnStanding);
+    this.#standingOpen = button(_('Open'), () => actions.onOpenStanding(this.#standingId));
+    this.#standing = new Card(
+      [button(_('Dismiss'), actions.onDismissStanding), this.#standingOpen, this.#standingGoOn],
+      true,
+    );
+    this.#hostGone = new Card([button(_('Restart Lotsman'), actions.onRestartApp)], true);
     this.#lostFolder = button(createFolderLabel(), () => actions.onFolderLost(this.#lostId));
     // The sidebar is too narrow for it on one line.
     const label = this.#lostFolder.get_child();
@@ -127,21 +146,82 @@ export class ContinueStrip {
       false,
       this.#lostFolder,
     );
-    for (const card of [this.#auto, this.#offer, this.#lost, this.#progress]) this.widget.append(card.widget);
+    for (const card of [this.#hostGone, this.#auto, this.#offer, this.#standing, this.#lost, this.#progress])
+      this.widget.append(card.widget);
   }
 
-  show(view: ContinueView): void {
+  /** `hostGone`: what runs the sessions ended, and so many worked; `null` while it is there. */
+  show(view: ContinueView, hostGone: number | null = null): void {
+    this.#hostGone.show(hostGone === null ? null : hostGoneText(hostGone));
+    if (hostGone !== null) {
+      // Everything else is about sessions nobody can reach now.
+      for (const card of [this.#auto, this.#offer, this.#standing, this.#lost, this.#progress])
+        card.show(null);
+      this.widget.visible = true;
+      return;
+    }
+    const { standing } = view;
+    // No more cards at once than a small window has room for; the notice waits for what the person decides first.
+    const decides = this.#overChat
+      ? view.auto !== null || view.offered > 0
+      : view.auto !== null && view.progress !== null;
+    this.#standingId = standing?.first ?? '';
+    this.#standingGoOn.visible = standing?.canGoOn === true;
+    this.#standingOpen.visible = standing?.canGoOn === false;
+    this.#standing.show(standing && !decides ? standingText(standing) : null);
     this.#offer.show(view.offered > 0 ? offerText(view.offered, view.offeredAuto) : null);
     this.#progress.show(view.progress ? progressText(view.progress) : null);
     this.#auto.show(view.auto ? autoText(view.auto) : null);
-    const busy = this.#overChat && (view.auto !== null || view.offered > 0);
+    // Going on with those that stand still tells them that their question got no answer, so it comes first.
+    const busy = standing !== null || (this.#overChat && decides);
     const [lost] = busy ? [] : view.lost;
     this.#lostId = lost?.id ?? '';
     this.#lostFolder.visible = lost?.folder === true;
     this.#lost.show(lost ? lostText(lost, view.lost.length - 1) : null);
     this.widget.visible =
-      view.offered > 0 || view.progress !== null || view.auto !== null || lost !== undefined;
+      view.offered > 0 ||
+      view.progress !== null ||
+      view.auto !== null ||
+      standing !== null ||
+      lost !== undefined;
   }
+}
+
+const hostGoneText = (count: number) => ({
+  title:
+    count === 0
+      ? _('No session can work right now')
+      : fmt(_n('{count} session stands still', '{count} sessions stand still', count), { count }),
+  body: _(
+    'The part of Lotsman that runs the sessions ended unexpectedly. It normally starts again within a minute, and they go on by themselves. If it does not, restart Lotsman.',
+  ),
+});
+
+const standingText = ({ titles, why, auto }: StandingView) => ({
+  title: fmt(_n('{count} session stands still', '{count} sessions stand still', titles.length), {
+    count: titles.length,
+  }),
+  body: [
+    standingReason(why, titles.length),
+    titles.join(' · '),
+    ...(auto ? [_('Those that ran in Auto go on in Auto.')] : []),
+  ].join('\n'),
+});
+
+function standingReason(why: StandingView['why'], count: number): string {
+  if (why === 'crash')
+    return _n(
+      'Lotsman ended unexpectedly more than once while it was going on with it.',
+      'Lotsman ended unexpectedly more than once while it was going on with them.',
+      count,
+    );
+  if (why === 'old')
+    return _n('It was cut off more than a day ago.', 'They were cut off more than a day ago.', count);
+  return _n(
+    'Lotsman could not go on with it. The reason is in its chat.',
+    'Lotsman could not go on with them. The reason is in each chat.',
+    count,
+  );
 }
 
 /** One at a time: with ten of them the list below would be pushed off a phone's screen. */
@@ -169,7 +249,13 @@ const offerText = (count: number, auto: boolean) => ({
   ].join(' '),
 });
 
-const progressText = ({ started, total, shortOfMemory, auto }: NonNullable<ContinueView['progress']>) => ({
+const progressText = ({
+  started,
+  total,
+  shortOfMemory,
+  oneAtATime,
+  auto,
+}: NonNullable<ContinueView['progress']>) => ({
   title: fmt(
     _n('Going on with {count} interrupted session', 'Going on with {count} interrupted sessions', total),
     {
@@ -182,7 +268,14 @@ const progressText = ({ started, total, shortOfMemory, auto }: NonNullable<Conti
       : [
           shortOfMemory
             ? fmt(_('{started} of {total} started. The next one waits for free memory.'), { started, total })
-            : fmt(_('{started} of {total} started'), { started, total }),
+            : oneAtATime
+              ? fmt(
+                  _(
+                    '{started} of {total} started. Lotsman ended unexpectedly more than once, so the others follow one at a time, a few minutes apart.',
+                  ),
+                  { started, total },
+                )
+              : fmt(_('{started} of {total} started'), { started, total }),
         ]),
     ...(auto.length > 0 ? [fmt(_('In Auto, as before: {titles}'), { titles: auto.join(' · ') })] : []),
   ].join('\n'),

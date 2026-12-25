@@ -37,6 +37,7 @@ import {
   listFolders,
   lookAtOwnFolders,
   LinkCaller,
+  type FrameLink,
   LimitMemory,
   NodeLock,
   type SessionService,
@@ -505,13 +506,19 @@ export async function startSessionHost(options: {
  * A window never connects to another window's host (each window process is its own app).
  */
 export async function connectSessionHost(stateDir: string): Promise<LinkCaller | null> {
+  const link = await linkToHost(stateDir);
+  return link && new LinkCaller(link);
+}
+
+/** The bare link of `connectSessionHost`, for a caller that has lost its own. */
+export async function linkToHost(stateDir: string): Promise<FrameLink | null> {
   const files = hostFiles(stateDir);
   const holder = new NodeLock({ file: files.lock }).holder();
   if (!holder || holder.kind !== 'listen') return null;
   const address = readHostFile(files.address);
   if (!address || address.pid !== holder.pid) return null;
   try {
-    return new LinkCaller(await connectLink(address));
+    return await connectLink(address);
   } catch {
     return null;
   }

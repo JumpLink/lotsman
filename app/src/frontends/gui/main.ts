@@ -90,7 +90,6 @@ import {
   SessionService,
   boundSession,
   storedSubagent,
-  parseLeftTurns,
   remoteBackends,
   callHost,
   callShelf,
@@ -112,7 +111,14 @@ import {
 } from '@lotsman/core';
 import { DeviceLooks } from '../../core/device-looks.ts';
 import { devicePaths } from '../../core/devices-state.ts';
-import { connectSessionHost, holdHostLock, hostSessionOptions, resumeFor } from '../../core/session-host.ts';
+import { askForTurns, followHost } from '../../core/host-relink.ts';
+import {
+  connectSessionHost,
+  holdHostLock,
+  hostSessionOptions,
+  linkToHost,
+  resumeFor,
+} from '../../core/session-host.ts';
 import { accountChoicesFor, accountMover } from '../../core/account-state.ts';
 import {
   accountCommand,
@@ -684,6 +690,7 @@ const sessionService = new SessionService({
 // One host per profile (plan session-host 3.7): when `lotsman listen` hosts, every chat of this window is
 // a viewer there and survives the window; otherwise this process hosts and holds the lock.
 const remoteHost = await connectSessionHost(listenPaths().stateDir);
+let unfollowHost = (): void => {};
 let windowShelf: SessionShelf | undefined;
 let windowArchived: ArchivedFolders | undefined;
 /** Archiving and deleting where this window holds the sessions itself (ADR 0055): one for it and its devices. */
@@ -855,14 +862,7 @@ const endedAgents = (): ReadonlySet<string> => new Set(readEndedAgents(listenPat
 keepEndedAgents(listenPaths().stateDir, (line) => console.log(`lotsman: ${line}`));
 if (remoteHost) console.log('lotsman: sessions run in lotsman listen');
 // Where an agent's `lotsman_screenshot` / `lotsman_restart` land, and the restart this copy resumes from.
-const selfControl = selfControlHost(
-  listenPaths(),
-  remoteHost && {
-    // An older `listen` does not know the call and goes on with them itself.
-    turns: parseLeftTurns(await remoteHost.call('turns').catch(() => [])),
-    taken: () => void remoteHost.call('turns.taken').catch(() => undefined),
-  },
-);
+const selfControl = selfControlHost(listenPaths(), remoteHost && (await askForTurns(remoteHost)));
 // Other devices' sessions through `listen`'s node over the same link, while it holds the node (ADR 0034 §8).
 const listenDevices = remoteHost ? linkedDevices(remoteHost) : null;
 // `listen` gets the offers while it holds the node, and hands them to this window. An older one cannot.
@@ -1097,7 +1097,14 @@ const status = await runAdwaitaApp({
         tooTight: () => memoryTooTight(),
         log: (line) => console.log(`lotsman: ${line}`),
       },
-      ...(remoteHost ? { remoteBackend: remoteBackends(remoteHost) } : {}),
+      ...(remoteHost
+        ? {
+            remoteBackend: remoteBackends(remoteHost),
+            watchHostLink: (watcher) => {
+              unfollowHost = followHost(remoteHost, () => linkToHost(listenPaths().stateDir), watcher);
+            },
+          }
+        : {}),
       agent: agent.command,
       agentSource: agent.source,
       ...(emptyView?.kind === 'no-agent' ? { noAgent: emptyView } : {}),
@@ -1641,6 +1648,7 @@ memoryWatch?.close();
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();
 hostLock?.release();
+unfollowHost();
 remoteHost?.link.close();
 await windowNode.dispose();
 process.exit(status);

@@ -22,7 +22,7 @@ import {
   type ControlRequest,
   type ControlResponse,
 } from '../../core/control-inbox.ts';
-import type { LeftTurn } from '@lotsman/core';
+import type { HandedOver } from '../../core/host-relink.ts';
 import { takeTurns } from '../../core/host-turns.ts';
 import {
   InterruptedJournal,
@@ -60,6 +60,11 @@ export interface SelfControlHost {
     /** Everything in `left` is on this copy's record: whoever handed some of it over may forget it. */
     readonly recorded: () => void;
   } | null;
+  /**
+   * The same while this copy lives on: `listen` ended, and the next one handed over what that cut off. The
+   * record has to be in step, because what waited in this window's chats is only there.
+   */
+  readonly takeAgain: (handed: HandedOver) => Interruption;
   /** The record of what is unfinished now (ADR 0045). */
   readonly journal: InterruptedJournal;
   /** Note the conversation just opened; the development copy reopens it on a plain start. */
@@ -102,13 +107,6 @@ export interface SelfControlSurface {
   readonly sessions?: (request: ControlRequest) => Promise<ControlResponse>;
 }
 
-/** What `lotsman listen` handed to this window when it hosts the chats. */
-export interface HandedOver {
-  readonly turns: readonly LeftTurn[];
-  /** Tell it that they are on this window's record now. */
-  readonly taken: () => void;
-}
-
 /** `listens`: the window's chats run in `lotsman listen`; `null` when they run in this process. */
 export function selfControlHost(listen: ListenPaths, listens: HandedOver | null): SelfControlHost {
   let taken = false;
@@ -128,6 +126,7 @@ export function selfControlHost(listen: ListenPaths, listens: HandedOver | null)
         recorded: () => listens?.taken(),
       };
     },
+    takeAgain: ({ turns }) => readInterruption(listen.stateDir, { turns, alive: true }),
     journal: new InterruptedJournal(listen.stateDir, APP_VERSION, listens !== null),
     noteOpen: (sessionId) => {
       if (!reopensLastConversation(buildProfile)) return;

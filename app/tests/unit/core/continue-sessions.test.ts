@@ -15,6 +15,7 @@ import {
   type ContinuePorts,
   type ContinueRecord,
 } from '../../../src/core/continue-sessions.ts';
+import { TRIAL_MS } from '../../../src/core/death-count.ts';
 import type { InterruptedEntry, Interruption } from '../../../src/core/interrupted.ts';
 
 /** Every promise callback that is ready, and those they made ready. */
@@ -34,6 +35,7 @@ const left = (over: Partial<Interruption>): Interruption => ({
   open: null,
   complete: true,
   go: [],
+  oneByOne: new Set(),
   offer: [],
   skipped: [],
   lost: [],
@@ -64,6 +66,7 @@ function world(records: readonly ContinueRecord[], over: Partial<ContinuePorts> 
       drop: (id) => void calls.push(`drop ${id}`),
       continuing: (id) => void calls.push(`continuing ${id}`),
       settled: (id) => void calls.push(`settled ${id}`),
+      stand: (entry, why) => void calls.push(`stand ${entry.id} ${why}`),
       keepLost: (lost) => void calls.push(`lost ${lost.map(({ id }) => id).join()}`),
     },
     records: () => records,
@@ -192,13 +195,166 @@ export default async () => {
       expect(w.calls).toContain('drop mine');
     });
 
-    await it('says why a session cut off twice stands still', async () => {
+    await it('says why a session Lotsman keeps dying with stands still', async () => {
       const w = world([record('a')]);
-      w.it.take(left({ skipped: [{ id: 'a', why: 'twice' }] }));
+      w.it.take(left({ skipped: [{ entry: cut('a'), why: 'crash' }] }));
       await settle();
       expect(begun(w.calls)).toStrictEqual([]);
-      expect(w.calls.some((call) => call.startsWith('note a') && call.includes('second time'))).toBe(true);
+      expect(w.calls.some((call) => call.startsWith('note a') && call.includes('more than once'))).toBe(true);
       expect(w.it.marks().get('a')).toBe('stuck');
+    });
+
+    await it('suspects go last and one at a time, the next one once that one is off trial', async () => {
+      const looks: (() => void)[] = [];
+      let now = 0;
+      const w = world(
+        ['a', 'b', 'c', 'd'].map((id) => record(id)),
+        {
+          later: (run) => void looks.push(run),
+          now: () => now,
+        },
+      );
+      const look = async () => {
+        for (const run of looks.splice(0)) run();
+        await settle();
+      };
+      w.it.take(left({ go: ['a', 'b', 'c', 'd'].map((id) => cut(id)), oneByOne: new Set(['a', 'b', 'c']) }));
+      await settle();
+      expect(begun(w.calls)).toStrictEqual(['begin d']);
+      await w.up('d');
+      expect(begun(w.calls)).toStrictEqual(['begin d', 'begin a']);
+      await w.up('a');
+      await look();
+      expect(begun(w.calls).length).toBe(2);
+      expect(w.it.view.progress?.oneAtATime).toBe(true);
+      now = TRIAL_MS;
+      await look();
+      expect(begun(w.calls).at(-1)).toBe('begin b');
+      await w.up('b');
+      await look();
+      expect(begun(w.calls).at(-1)).toBe('begin b');
+      // Its turn is over, so it cannot be the one any more.
+      w.running.delete('b');
+      await look();
+      expect(begun(w.calls).at(-1)).toBe('begin c');
+      expect(w.it.view.progress?.oneAtATime).toBe(false);
+    });
+  });
+
+  await describe('continue: sessions that stand still', async () => {
+    const standing = () => [
+      { entry: cut('a', { asked: 'Bash', deaths: 2 }), why: 'crash' as const },
+      { entry: cut('b'), why: 'old' as const },
+    ];
+
+    await it('are one notice, on record until the person dealt with it', async () => {
+      const w = world([record('a'), record('b'), record('c')], {
+        begin: () => Promise.reject(new Error('its agent did not start')),
+      });
+      w.it.take(left({ skipped: standing(), go: [cut('c')] }));
+      await settle();
+      const { standing: view } = w.it.view;
+      expect(view?.titles).toStrictEqual(['Title a', 'Title b', 'Title c']);
+      expect([view?.why, view?.canGoOn, view?.first]).toStrictEqual([null, true, 'a']);
+      for (const call of ['stand a crash', 'stand b old', 'stand c failed']) expect(w.calls).toContain(call);
+      // Looking at one is not dealing with it.
+      w.it.seen('a');
+      expect(w.it.view.standing?.titles.length).toBe(3);
+      w.it.dismissStanding();
+      expect(w.it.view.standing).toBe(null);
+      for (const id of ['a', 'b', 'c']) expect(w.calls).toContain(`drop ${id}`);
+    });
+
+    await it('go on at the tap, each with what it had asked, in Manual', async () => {
+      const w = world([record('a'), record('b')]);
+      w.it.take(left({ skipped: standing() }));
+      await settle();
+      w.it.goOnStanding();
+      await settle();
+      expect(w.it.view.standing).toBe(null);
+      expect(w.it.view.lost.length).toBe(0);
+      expect(w.calls).toContain('carry a,b');
+      // The suspect waits for the other one.
+      expect(begun(w.calls)).toStrictEqual(['begin b']);
+      await w.up('b');
+      expect(begun(w.calls)).toStrictEqual(['begin b', 'begin a']);
+      expect(w.sent.get('a')).toContain('Bash');
+    });
+
+    await it('no notice wakes one Lotsman kept dying with, not even once the notice is dismissed', async () => {
+      const w = world([record('a'), record('b')]);
+      w.it.take(left({ skipped: standing() }));
+      await settle();
+      expect(['a', 'b'].map((id) => w.it.leavesNotices(id))).toStrictEqual([true, false]);
+      w.it.dismissStanding();
+      expect(w.it.leavesNotices('a')).toBe(true);
+      // The person wrote to it, so it works like any other again.
+      w.running.add('a');
+      w.it.observe();
+      expect(w.it.leavesNotices('a')).toBe(false);
+    });
+
+    await it('one an earlier start found is shown again, and nobody is told a second time', async () => {
+      const w = world([record('a')]);
+      w.it.take(left({ skipped: [{ entry: cut('a'), why: 'crash', known: true }] }));
+      await settle();
+      expect(w.it.view.standing?.why).toBe('crash');
+      expect(w.calls.some((call) => /^(note|told)/.test(call))).toBe(false);
+    });
+
+    await it('one that works again for the person leaves the notice', async () => {
+      const w = world([record('a'), record('b')]);
+      w.it.take(left({ skipped: standing() }));
+      w.running.add('a');
+      w.it.observe();
+      expect(w.it.view.standing?.titles).toStrictEqual(['Title b']);
+    });
+
+    await it('one without its folder stays in it, and alone there offers nothing to go on with', async () => {
+      const w = world([record('a'), record('b')], {
+        missingFolder: (id) => (id === 'a' ? '~/work/tree' : null),
+      });
+      w.it.take(left({ skipped: standing() }));
+      w.it.goOnStanding();
+      await settle();
+      expect(begun(w.calls)).toStrictEqual(['begin b']);
+      expect(w.it.view.standing?.titles).toStrictEqual(['Title a']);
+      expect(w.it.view.standing?.canGoOn).toBe(false);
+    });
+
+    await it('what the person declined or stopped is none of them', async () => {
+      const w = world([record('a')]);
+      w.it.take(left({ ended: 'quit', offer: [cut('a')] }));
+      w.it.declineOffer();
+      expect(w.it.view.standing).toBe(null);
+    });
+
+    await it('a start that fails keeps the notices that went with it for the next try', async () => {
+      let fails = true;
+      const w = world([record('a')], {
+        begin: async (id, text) => {
+          if (fails) throw new Error('no');
+          w.sent.set(id, text);
+        },
+      });
+      w.notices.set('a', 'c is done');
+      w.it.take(left({ go: [cut('a')] }));
+      await settle();
+      fails = false;
+      w.it.goOnStanding();
+      await settle();
+      expect(w.sent.get('a')).toContain('c is done');
+    });
+
+    await it('an instance that was replaced touches nothing any more', async () => {
+      const w = world(['a', 'b', 'c'].map((id) => record(id)));
+      w.it.take(left({ go: ['a', 'b', 'c'].map((id) => cut(id)) }));
+      await settle();
+      w.it.close();
+      const before = w.calls.length;
+      await w.up('a');
+      await w.up('b');
+      expect(w.calls.length).toBe(before);
     });
   });
 
@@ -236,8 +392,8 @@ export default async () => {
           ended: 'quit',
           offer: [asked('no')],
           skipped: [
-            { id: 'old', why: 'old', asked: 'Bash' },
-            { id: 'twice', why: 'twice', asked: 'Bash' },
+            { entry: asked('old', { asked: 'Bash' }), why: 'old' },
+            { entry: asked('twice', { asked: 'Bash' }), why: 'crash' },
           ],
         }),
       );
@@ -332,6 +488,8 @@ export default async () => {
       w.it.take(left({ go: [cut('a', { asked: 'EnterWorktree', ranAuto: true })] }));
       await settle();
       expect(w.it.view.lost[0]?.folder).toBe(true);
+      // That card has the way on, so the notice does not name it as well.
+      expect(w.it.view.standing).toBe(null);
       // The tap opens the chat first.
       w.it.seen('a');
       expect(w.it.folderBack('a')).toBe(true);
@@ -385,7 +543,7 @@ export default async () => {
 
     await it('wakes nobody for a message either', async () => {
       const w = world([record('a')], gone);
-      w.it.take(left({ skipped: [{ id: 'a', why: 'old' }] }));
+      w.it.take(left({ skipped: [{ entry: cut('a'), why: 'old' }] }));
       expect(w.it.wake('a', 'Synthetic message.')).toBe(true);
       await settle();
       expect(begun(w.calls)).toStrictEqual([]);
@@ -485,7 +643,9 @@ export default async () => {
 
     await it('a message from an agent does not start a waiting session, nor any of them in the default', async () => {
       const w = world(['a', 'b', 'c', 'old', 'other'].map((id) => record(id)));
-      w.it.take(left({ go: ['a', 'b', 'c'].map((id) => cut(id)), skipped: [{ id: 'old', why: 'old' }] }));
+      w.it.take(
+        left({ go: ['a', 'b', 'c'].map((id) => cut(id)), skipped: [{ entry: cut('old'), why: 'old' }] }),
+      );
       await settle();
       // In the line: the window keeps the message with its notices.
       expect(w.it.holds('c')).toBe(true);
@@ -579,7 +739,7 @@ export default async () => {
 
     await it('one that is not continued by itself is not put into Auto by a message', async () => {
       const w = world([record('twice')], on);
-      w.it.take(left({ skipped: [{ id: 'twice', why: 'twice' }] }));
+      w.it.take(left({ skipped: [{ entry: cut('twice'), why: 'crash' }] }));
       await settle();
       expect(begun(w.calls)).toStrictEqual([]);
       expect(w.it.wake('twice', 'a word')).toBe(true);

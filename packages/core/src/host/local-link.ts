@@ -232,16 +232,45 @@ function linkError(frame: Frame): Error {
 
 /**
  * Calls over a link, answered by id. `call` rejects with the host's error text; every call still out
- * rejects when the link closes.
+ * rejects when the link closes. Whoever holds the caller may give it a new link then (`relink`): the host was
+ * started again, and knows nothing of what was open on the old one.
  */
 export class LinkCaller {
-  readonly link: FrameLink;
+  #link!: FrameLink;
   readonly #waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   readonly #listeners = new Set<(frame: Frame) => void>();
+  readonly #lost = new Set<() => void>();
+  readonly #relinked = new Set<() => void>();
   #next = 1;
 
   constructor(link: FrameLink) {
-    this.link = link;
+    this.#hold(link);
+  }
+
+  /** The link in use now. */
+  get link(): FrameLink {
+    return this.#link;
+  }
+
+  /** Runs every time a link of this caller closes; returns the way to unregister. */
+  onLost(handler: () => void): () => void {
+    this.#lost.add(handler);
+    return () => this.#lost.delete(handler);
+  }
+
+  /** Runs every time it got a new link. */
+  onRelink(handler: () => void): () => void {
+    this.#relinked.add(handler);
+    return () => this.#relinked.delete(handler);
+  }
+
+  relink(link: FrameLink): void {
+    this.#hold(link);
+    for (const handler of [...this.#relinked]) handler();
+  }
+
+  #hold(link: FrameLink): void {
+    this.#link = link;
     link.onFrame((frame) => {
       const id = frame['id'];
       if (typeof id === 'number' && 'ok' in frame) {
@@ -257,6 +286,7 @@ export class LinkCaller {
     link.onClose(() => {
       for (const waiting of this.#waiting.values()) waiting.reject(new Error('the session host went away'));
       this.#waiting.clear();
+      for (const handler of [...this.#lost]) handler();
     });
   }
 

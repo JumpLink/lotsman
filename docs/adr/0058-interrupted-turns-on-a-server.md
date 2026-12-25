@@ -31,7 +31,8 @@ it. An update or a reboot of the server therefore stops the work without telling
    and no right is widened.
 5. A window that connects meanwhile takes the turns as today, and the question closes. It also closes when the person
    went on with all of them. **A session somebody went on with is not gone on with a second time**, whoever asks.
-6. A session that was cut off while it was being continued, or more than a day ago, is not named.
+6. A session Lotsman kept dying with, or one cut off more than a day ago, is not named
+   ([ADR 0045](0045-interrupted-sessions-go-on.md), amended 2026-12-25).
 
 ## Rejected
 

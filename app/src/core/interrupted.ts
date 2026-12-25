@@ -9,8 +9,9 @@
  * makes the window *ask* whether a session may run in Auto again. Nothing reads it as a yes unless the person
  * said so for every restart (`autoAfterRestart` in `settings.json`, ADR 0045).
  *
- * **At most once.** An entry is marked `continued` on disk before its prompt goes out. A copy that then
- * dies does not prompt that session again, or a turn that crashes the app would do so on every start.
+ * **A turn that kills Lotsman ends up standing still** (`death-count.ts`). An entry is on trial on disk before its
+ * prompt goes out, and every death it was at work in is counted. Such a session, like every other one that is
+ * not continued, stays on this record (`still`) until it works again or the person dismissed it.
  *
  * Only node built-ins and pure helpers are imported, so `scripts/continue-after-restart.mjs` runs this very
  * file under plain Node. No `gi://`, no gettext, no `@lotsman/*`.
@@ -19,6 +20,7 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { blamed, countDeath, deathsAfter, oneByOne, withoutTrial, type Deaths } from './death-count.ts';
 import { writePrivateFile } from './private-file.ts';
 
 /** Older than this, nothing is continued: the checkout and the person's plans have moved on (ADR 0014). */
@@ -47,7 +49,14 @@ export type EndedBy = 'died' | 'restart' | 'quit';
 /** What was unfinished: a running turn, background work of the agent, messages of agents in the queue. */
 export type Work = 'turn' | 'tasks' | 'messages';
 
-export interface InterruptedEntry {
+/**
+ * Why a session that was cut off is not continued: Lotsman kept dying with it, it was cut off more than a day
+ * ago, or it was tried and could not go on.
+ */
+export type SkipReason = 'crash' | 'old' | 'failed';
+const SKIP: readonly SkipReason[] = ['crash', 'old', 'failed'];
+
+export interface InterruptedEntry extends Deaths {
   readonly id: string;
   /** Epoch ms: when it was last known to be working. */
   readonly at: number;
@@ -56,12 +65,14 @@ export interface InterruptedEntry {
   readonly messages?: string;
   /** It ran in Auto mode. What follows from it is the person's choice; see the file header. */
   readonly ranAuto?: true;
-  /** The work was itself an automatic continuation. */
-  readonly continued?: true;
   /** `lotsman listen` ran it, so its own journal says whether it was cut off (`host-turns.ts`). */
   readonly inListen?: true;
   /** Not continued without a tap: the person quit while it ran. */
   readonly asks?: true;
+  /** It waits for its turn or for the person and does not work: a death now says nothing about it. */
+  readonly waits?: true;
+  /** It is not continued, and the person has not dealt with it yet. */
+  readonly still?: SkipReason;
   /**
    * What it had asked the person, in one line, unanswered when the copy ended. It is shown and told, and
    * nothing reads an answer out of it: the question itself went with the agent (guardrail 2).
@@ -135,7 +146,11 @@ function parseEntry(value: unknown): InterruptedEntry | null {
     work: WORK.filter((kind) => listed.includes(kind)),
     ...(isText(value['messages']) ? { messages: value['messages'] } : {}),
     ...(value['ranAuto'] === true ? { ranAuto: true as const } : {}),
-    ...(value['continued'] === true ? { continued: true as const } : {}),
+    // An older copy wrote `continued` for a restart somebody asked for as well: no evidence, so not read.
+    ...(typeof value['deaths'] === 'number' && value['deaths'] > 0 ? { deaths: value['deaths'] } : {}),
+    ...(value['trial'] === true ? { trial: true as const } : {}),
+    ...(value['waits'] === true ? { waits: true as const } : {}),
+    ...(SKIP.includes(value['still'] as SkipReason) ? { still: value['still'] as SkipReason } : {}),
     ...(value['inListen'] === true ? { inListen: true as const } : {}),
     ...(value['asks'] === true ? { asks: true as const } : {}),
     ...(isText(value['asked']) ? { asked: value['asked'] } : {}),
@@ -202,13 +217,11 @@ function takeLegacyMarker(stateDir: string): InterruptedEntry | null {
   }
 }
 
-/** Why a session that was cut off is not continued. */
-export type SkipReason = 'twice' | 'old';
-
 export interface Skipped {
-  readonly id: string;
+  readonly entry: InterruptedEntry;
   readonly why: SkipReason;
-  readonly asked?: string;
+  /** An earlier start found it already: its chat says so, and whoever started it knows. */
+  readonly known?: true;
 }
 
 /** What the last copy left behind, sorted by what to do with it. */
@@ -220,6 +233,8 @@ export interface Interruption extends DeskState {
   readonly complete: boolean;
   /** Go on by themselves. */
   readonly go: readonly InterruptedEntry[];
+  /** Those of `go` that go on one at a time, because one of them may be what Lotsman dies of. */
+  readonly oneByOne: ReadonlySet<string>;
   /** Wait for the person's one tap. */
   readonly offer: readonly InterruptedEntry[];
   readonly skipped: readonly Skipped[];
@@ -232,6 +247,7 @@ const NOTHING: Interruption = {
   open: null,
   complete: false,
   go: [],
+  oneByOne: new Set(),
   offer: [],
   skipped: [],
   lost: [],
@@ -245,7 +261,13 @@ export interface TakeOptions {
    * The turns `listen` left, now this window's: `listen` offered them, or does not run and they came out of
    * its journal. One that is not here has ended, is still running, or was continued by `listen`.
    */
-  readonly turns?: readonly (Omit<InterruptedEntry, 'work'> & { readonly tasksOnly?: true })[];
+  readonly turns?: readonly (Omit<InterruptedEntry, 'work'> & {
+    readonly tasksOnly?: true;
+    readonly died?: true;
+    readonly blamed?: true;
+  })[];
+  /** This very copy reads its own record, because only `listen` ended: nothing it holds itself was cut off. */
+  readonly alive?: boolean;
 }
 
 /**
@@ -260,51 +282,66 @@ export function readInterruption(stateDir: string, options: TakeOptions = {}): I
   const turns = new Map((options.turns ?? []).map((turn) => [turn.id, turn]));
   if (!file && !legacy && turns.size === 0) return NOTHING;
 
-  const sessions = new Map((file?.sessions ?? []).map((entry) => [entry.id, entry]));
+  const ended = file?.ended ?? 'died';
+  const died = ended === 'died' && options.alive !== true;
+  const sessions = new Map(
+    (file?.sessions ?? []).map((entry) => {
+      // What runs in `listen` did not end with this copy; its own record says how it did, below.
+      if (entry.waits || entry.inListen) return [entry.id, entry] as const;
+      return [entry.id, died ? countDeath(entry) : withoutTrial(entry)] as const;
+    }),
+  );
   if (legacy && !sessions.has(legacy.id)) sessions.set(legacy.id, legacy);
 
   for (const [id, turn] of turns) {
     // From here on it is this window's, wherever it runs: a next copy must not take it for `listen`'s. Its mode
     // is what `listen` says: it may have changed since the window wrote its record.
+    const before = sessions.get(id);
     const {
       inListen: _was,
       ranAuto: _then,
+      deaths = 0,
+      trial,
       ...known
-    } = sessions.get(id) ?? {
+    } = before ?? {
       id,
       at: turn.at,
-      ...(turn.continued ? { continued: true as const } : {}),
       work: [],
     };
+    // Both keep count. The window knows what it had continued, `listen` whether it died.
+    const own = turn.died && before?.inListen ? deaths + 1 : deaths;
+    const counted = Math.max(own, turn.deaths ?? 0);
     const cut: Work = turn.tasksOnly ? 'tasks' : 'turn';
     const work = WORK.filter((kind) => kind === cut || (kind !== 'turn' && known.work.includes(kind)));
     sessions.set(id, {
       ...known,
       work,
+      ...(counted > 0 ? { deaths: counted } : {}),
+      ...(turn.died && (trial || turn.trial) ? { trial: true as const } : {}),
       ...(turn.ranAuto ? { ranAuto: true as const } : {}),
       ...(turn.asked ? { asked: turn.asked } : {}),
     });
   }
-  const ended = file?.ended ?? 'died';
+  const all = [...sessions.values()];
+  const guilty = new Set([
+    ...blamed(all.filter(({ inListen, still }) => !inListen && !still)),
+    ...[...turns.values()].flatMap((turn) => (turn.blamed ? turn.id : [])),
+  ]);
   const go: InterruptedEntry[] = [];
   const offer: InterruptedEntry[] = [];
   const skipped: Skipped[] = [];
-  const skip = ({ id, asked }: InterruptedEntry, why: SkipReason): void =>
-    void skipped.push({ id, why, ...(asked ? { asked } : {}) });
-  for (const entry of sessions.values()) {
-    if (now - entry.at > INTERRUPTED_MAX_AGE_MS) {
-      skip(entry, 'old');
+  for (const { trial: _trial, waits: _waits, still, ...left } of all) {
+    if (still) {
+      skipped.push({ entry: left, why: still, known: true });
       continue;
     }
     // What `listen` ran and did not hand over is still running or has ended. Only messages that waited in
     // this window's queue are left to deliver.
-    if (entry.inListen) {
-      if (entry.messages) go.push({ ...entry, work: ['messages'] });
-      continue;
-    }
-    if (entry.asks) offer.push(entry);
-    // Only a death counts: after a restart somebody asked for, nothing suggests the turn was the cause.
-    else if (entry.continued && ended === 'died') skip(entry, 'twice');
+    if (left.inListen && !left.messages) continue;
+    const entry: InterruptedEntry = left.inListen ? { ...left, work: ['messages'] } : left;
+    if (now - entry.at > INTERRUPTED_MAX_AGE_MS) skipped.push({ entry, why: 'old' });
+    else if (entry.asks) offer.push(entry);
+    else if (guilty.has(entry.id)) skipped.push({ entry, why: 'crash' });
     else go.push(entry);
   }
   const fresh = file !== null && now - file.at <= INTERRUPTED_MAX_AGE_MS;
@@ -313,6 +350,7 @@ export function readInterruption(stateDir: string, options: TakeOptions = {}): I
     open: file ? file.open : (legacy?.id ?? null),
     complete: file !== null && file.seeded !== true,
     go: openFirst(go, file ? file.open : (legacy?.id ?? null)),
+    oneByOne: guilty.size > 0 ? new Set() : oneByOne(go),
     offer: openFirst(offer, file?.open ?? null),
     skipped,
     lost: file?.lost ?? [],
@@ -367,6 +405,8 @@ export class InterruptedJournal {
   readonly #working = new Map<string, InterruptedEntry>();
   /** Sessions an earlier copy left, still waiting for their turn or for the person's tap. */
   readonly #carried = new Map<string, InterruptedEntry>();
+  /** When this copy continued a session that still works on it, and the deaths it had by then. */
+  readonly #begun = new Map<string, { readonly at: number; readonly deaths: number }>();
   /** Continued, and not seen working yet; `true` once the start has been settled either way. */
   readonly #continuing = new Map<string, { readonly entry: InterruptedEntry; settled: boolean }>();
   readonly #goneAt = new Map<string, number>();
@@ -398,7 +438,17 @@ export class InterruptedJournal {
   /** `id` is not going to be continued: declined, stopped, or it could not be. */
   drop(id: string, now: number = Date.now()): void {
     this.#continuing.delete(id);
+    if (!this.#working.has(id)) this.#begun.delete(id);
     if (this.#carried.delete(id)) this.#write(now);
+  }
+
+  /** `entry` is not continued: on record until it works again or is dropped, over restarts too. */
+  stand(entry: InterruptedEntry, why: SkipReason, now: number = Date.now()): void {
+    const { asks: _asks, ...rest } = entry;
+    this.#continuing.delete(entry.id);
+    this.#begun.delete(entry.id);
+    this.#carried.set(entry.id, { ...rest, still: why });
+    this.#write(now);
   }
 
   /** Deleted sessions (ADR 0055): nothing of them stays on record, a question somebody has still to see included. */
@@ -407,6 +457,7 @@ export class InterruptedJournal {
       this.#working.delete(id);
       this.#carried.delete(id);
       this.#continuing.delete(id);
+      this.#begun.delete(id);
       this.#goneAt.delete(id);
     }
     this.#lost = this.#lost.filter(({ id }) => !ids.has(id));
@@ -420,14 +471,18 @@ export class InterruptedJournal {
     this.#write(now);
   }
 
-  /** On disk before the prompt goes out: from here on a crash does not continue `id` again. */
+  /** On disk before the prompt goes out: from here on a death counts against `id`. */
   continuing(id: string, now: number = Date.now()): void {
-    const { asks: _asked, messages: _sent, ...left } = this.#carried.get(id) ?? { id, work: [] };
+    const {
+      asks: _asked,
+      messages: _sent,
+      still: _still,
+      deaths = 0,
+      ...left
+    }: InterruptedEntry = this.#carried.get(id) ?? { id, at: now, work: [] };
     this.#carried.delete(id);
-    this.#continuing.set(id, {
-      entry: { ...left, id, at: now, work: ['turn'], continued: true },
-      settled: false,
-    });
+    this.#begun.set(id, { at: now, deaths });
+    this.#continuing.set(id, { entry: { ...left, id, at: now, work: ['turn'] }, settled: false });
     this.#write(now);
   }
 
@@ -461,8 +516,10 @@ export class InterruptedJournal {
       }
       seen.add(live.id);
       this.#goneAt.delete(live.id);
-      const continued = before?.continued === true || this.#continuing.has(live.id);
       this.#continuing.delete(live.id);
+      // Whoever woke one that Lotsman kept dying with, its count goes on: once more, and it stands still again.
+      const { still, deaths = 0 } = this.#carried.get(live.id) ?? {};
+      if (still === 'crash') this.#begun.set(live.id, { at: now, deaths });
       // The person went on in a session that still waited: there is nothing left to continue.
       this.#carried.delete(live.id);
       this.#working.set(live.id, {
@@ -472,7 +529,6 @@ export class InterruptedJournal {
         ...(live.messages !== '' ? { messages: live.messages } : {}),
         ...(live.auto ? { ranAuto: true as const } : {}),
         ...(live.asked ? { asked: live.asked } : {}),
-        ...(continued ? { continued: true as const } : {}),
         ...(this.#inListen ? { inListen: true as const } : {}),
       });
     }
@@ -482,6 +538,9 @@ export class InterruptedJournal {
         this.#goneAt.delete(id);
       }
     for (const [id, { settled }] of this.#continuing) if (settled) this.#continuing.delete(id);
+    // Its turn ended, so the next one starts from zero.
+    for (const id of this.#begun.keys())
+      if (!this.#working.has(id) && !this.#continuing.has(id)) this.#begun.delete(id);
     this.#desk = desk;
     this.#open = open;
     this.#write(now);
@@ -509,11 +568,15 @@ export class InterruptedJournal {
     const own = [...working, ...[...this.#continuing.values()].map(({ entry }) => entry)];
     const quit = this.#ended === 'quit';
     const asking = (entry: InterruptedEntry): InterruptedEntry =>
-      quit && !entry.inListen ? { ...entry, asks: true } : entry;
+      quit && !entry.inListen && !entry.still ? { ...entry, asks: true } : entry;
+    const counted = (entry: InterruptedEntry): InterruptedEntry => {
+      const begun = this.#begun.get(entry.id);
+      return begun ? { ...entry, ...deathsAfter(begun.deaths, now - begun.at) } : entry;
+    };
     const sessions = [
-      ...own.map((entry) => asking({ ...entry, at: now })),
+      ...own.map((entry) => asking({ ...counted(entry), at: now })),
       // Their own time stays: a day is counted from the interruption, not from the last restart.
-      ...[...this.#carried.values()].map(asking),
+      ...[...this.#carried.values()].map((entry) => asking({ ...entry, waits: true })),
     ];
     const { awaited, notices, autoHolders = [] } = this.#desk;
     const lost = this.#lost;

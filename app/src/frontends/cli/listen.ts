@@ -11,7 +11,7 @@
  */
 
 import GLib from '@girs/glib-2.0';
-import { _, fmt } from '../../i18n.ts';
+import { _, _n, fmt } from '../../i18n.ts';
 
 import type { CommandModule } from 'yargs';
 
@@ -473,6 +473,22 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
             .update(JSON.stringify(turns.map(({ id }) => id)))
             .digest('hex'),
         });
+      },
+      tell: (count) => {
+        const title = fmt(_n('{count} session stands still', '{count} sessions stand still', count), {
+          count,
+        });
+        err(fmt(_('  sessions: {line}'), { line: title }));
+        const body = _('Lotsman ended while they worked. Open Lotsman to go on with them.');
+        for (const user of loaded.users)
+          void Promise.resolve(opened.channel.send(user, { title, body, questionId: null })).catch(
+            (error: unknown) =>
+              err(
+                fmt(_('  sessions: {line}'), {
+                  line: error instanceof Error ? error.message : String(error),
+                }),
+              ),
+          );
       },
       log: (line) => err(fmt(_('  sessions: {line}'), { line })),
     });

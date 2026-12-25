@@ -424,6 +424,17 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **When Lotsman dies unexpectedly, its sessions go on by themselves, also shortly after a restart**
+  ([ADR 0045](docs/adr/0045-interrupted-sessions-go-on.md)). A session that had gone on after a requested restart
+  counted as crashed already, so the first real crash left it standing still: once 19 of 20. Now only deaths count, and
+  a turn that ends or 30 minutes of work start the count again. After a second death in a row sessions go on one at a
+  time, and the one that is going on alone when Lotsman dies again stands still, not the others.
+- **Sessions that stand still are shown.** One notice names them, with *Continue All* and *Dismiss*, and stays over
+  restarts. Without a window `lotsman listen` sends a desktop notice.
+- **An open window goes on with its sessions when `lotsman listen` ends.** It kept showing them as running and never
+  connected to the next `listen`. It now says that they stand still, connects again and goes on with them; cards that
+  nobody can answer any more go away.
+
 - **Old temporary files and saved worktrees can be cleaned up while Goldwarden runs.** The password store lets nobody see
   what it has open, so everything counted as in use.
 
