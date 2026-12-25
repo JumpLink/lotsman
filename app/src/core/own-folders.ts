@@ -14,6 +14,7 @@ import {
   isBranchName,
   isInside,
   isOwnFolderId,
+  isStartPoint,
   neverUsed,
   OWN_FOLDER_LOCK,
   ownBranchName,
@@ -25,6 +26,7 @@ import {
   type MadeFolder,
   type OwnFolderNote,
   type OwnFolderOffer,
+  type OwnFolderProblem,
   type OwnFolderWish,
   UNUSED_MS,
 } from '@lotsman/core';
@@ -41,20 +43,43 @@ const QUIET_GIT = `
 g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false --git-dir="$common" "$@" </dev/null; }
 said() { printf 'said %s\\n' "$(printf %s "$1" | tr '\\n' ' ' | cut -c1-300)"; }`;
 
+/** Whether the branch `$1` cannot be made: it is there, or one above or below it stands in its way. */
+const TAKEN = `
+taken() {
+  above=$1
+  while :; do
+    ! g show-ref -q --verify "refs/heads/$above" || return 0
+    case $above in */*) above=\${above%/*} ;; *) break ;; esac
+  done
+  [ -n "$(g for-each-ref --count=1 "refs/heads/$1/")" ]
+}`;
+
 /**
- * What a worktree would start from; read by `ownFolderOfferFrom`. Nothing is fetched. The time of the last fetch
- * is that of the newest `FETCH_HEAD` (each worktree has its own) that brought this very commit, or of the last
- * change of the branch or its remote, a clone for example.
+ * What a worktree would start from; read by `ownFolderOfferFrom`. The second line is what somebody wants it to
+ * start from, the third the branch they want, both empty when it is left to Lotsman. Nothing is fetched. The time
+ * of the last fetch is that of the newest `FETCH_HEAD` (each worktree has its own) that brought this very commit,
+ * or of the last change of the branch or its remote, a clone for example.
  */
 export const LOOK_SCRIPT = `
-IFS= read -r w
+IFS= read -r w; IFS= read -r wanted; IFS= read -r branch
 g() { git -c core.fsmonitor=false -C "$w" "$@" </dev/null 2>/dev/null; }
+${TAKEN}
 [ "$(g rev-parse --is-inside-work-tree)" = true ] || exit 1
 common=$(g rev-parse --path-format=absolute --git-common-dir) || exit 1
 printf 'common %s\\ntop %s\\nprefix %s\\n' "$common" "$(g rev-parse --show-toplevel)" "$(g rev-parse --show-prefix)"
 printf 'main %s\\n' "$(g worktree list --porcelain | sed -n '1s/^worktree //p')"
-ref=
-remotes=$(g remote)
+ref=; remotes=
+if [ "$wanted" = HEAD ]; then
+  ref=$(g symbolic-ref -q HEAD) || ref=HEAD
+elif [ -n "$wanted" ]; then
+  for name in "refs/heads/$wanted" "refs/remotes/$wanted" "refs/tags/$wanted"; do
+    if g show-ref -q --verify "$name"; then ref=$name; break; fi
+  done
+  if [ -z "$ref" ]; then case $wanted in *[!0-9a-f]*) ;; ???????*) ref=$wanted ;; esac; fi
+  [ -n "$ref" ] && g rev-parse -q --verify "$ref^{commit}" >/dev/null || { echo 'why from'; exit 1; }
+fi
+[ -z "$branch" ] || ! taken "$branch" || { echo 'why taken'; exit 1; }
+[ -n "$ref" ] || remotes=$(g remote)
 for remote in $(printf '%s\\n' "$remotes" | grep -x origin) $remotes; do
   ref=$(g symbolic-ref -q "refs/remotes/$remote/HEAD") && g show-ref -q --verify "$ref" || ref=
   for name in main master; do
@@ -85,13 +110,9 @@ echo end`;
 export const MAKE_SCRIPT = `
 IFS= read -r common; IFS= read -r path; IFS= read -r branch; IFS= read -r start; IFS= read -r mark; IFS= read -r lock
 ${QUIET_GIT}
+${TAKEN}
 git check-ref-format --branch "$branch" >/dev/null 2>&1 || { echo 'why name'; exit 1; }
-above=$branch
-while :; do
-  ! g show-ref -q --verify "refs/heads/$above" || { echo 'why taken'; exit 1; }
-  case $above in */*) above=\${above%/*} ;; *) break ;; esac
-done
-[ -z "$(g for-each-ref --count=1 "refs/heads/$branch/")" ] || { echo 'why taken'; exit 1; }
+! taken "$branch" || { echo 'why taken'; exit 1; }
 out=$(g branch --no-track -- "$branch" "$start" 2>&1) || { said "$out"; exit 1; }
 echo branched
 unset GIT_NO_LAZY_FETCH
@@ -176,25 +197,43 @@ export class OwnFolders {
     }
   }
 
-  /** What a new chat in `cwd` could start from; `null`: it is in no repository with a commit, or git did not say. */
-  async look(cwd: string, signal?: AbortSignal): Promise<OwnFolderOffer | null> {
-    if (!cwd.startsWith('/') || cwd.includes('\n')) return null;
+  /**
+   * What a new chat in `cwd` could start from, `from` when that is said; `null`: it is in no repository with a
+   * commit, or git did not say.
+   */
+  async look(cwd: string, from?: string): Promise<OwnFolderOffer | null> {
+    const offer = await this.check(cwd, { branch: null, ...(from === undefined ? {} : { from }) });
+    return 'why' in offer ? null : offer;
+  }
+
+  /** The same for a wish, and why it cannot be: before anything is made, and again when it is. */
+  async check(
+    cwd: string,
+    { branch, from, common }: OwnFolderWish,
+    signal?: AbortSignal,
+  ): Promise<OwnFolderOffer | OwnFolderProblem> {
+    // Before git: a line break would be two lines of the script's input, and `@{-1}` another branch's name.
+    if (branch !== null && !isBranchName(branch)) return { why: 'name', branch };
+    if (from !== undefined && !isStartPoint(from)) return { why: 'from', from };
+    if (!cwd.startsWith('/') || cwd.includes('\n')) return { why: 'no-repository' };
     const { code, stdout } = await runQuietly(['sh', '-c', LOOK_SCRIPT], {
-      input: lines(cwd),
+      input: lines(cwd, from ?? '', branch ?? ''),
       limitMs: LOOK_MS,
       ...(signal ? { signal } : {}),
     });
-    return code === 0 ? ownFolderOfferFrom(stdout) : null;
+    const offer = code === 0 ? ownFolderOfferFrom(stdout) : null;
+    if (offer !== null && (common === undefined || offer.common === common)) return offer;
+    const said = stdout.split('\n');
+    if (branch !== null && said.includes('why taken')) return { why: 'taken', branch };
+    if (from !== undefined && said.includes('why from')) return { why: 'from', from };
+    return { why: 'no-repository' };
   }
 
   /** Rejects with an `OwnFolderError`, and then nothing of it is left. */
   async make(cwd: string, wish: OwnFolderWish, signal: AbortSignal): Promise<MadeFolder> {
-    // Before git: a line break would be two lines of the script's input, and `@{-1}` another branch's name.
-    if (wish.branch !== null && !isBranchName(wish.branch))
-      throw new OwnFolderError({ why: 'name', branch: wish.branch });
     // Again, and not what New Chat showed: a fetch may have come in between.
-    const offer = await this.look(cwd, signal);
-    if (offer === null) throw new OwnFolderError({ why: 'no-repository' });
+    const offer = await this.check(cwd, wish, signal);
+    if ('why' in offer) throw new OwnFolderError(offer);
     let id: string;
     let note: OwnFolderNote;
     try {
@@ -274,6 +313,17 @@ export class OwnFolders {
     } catch {
       return null;
     }
+  }
+
+  /** The worktree each session has, with its branch as it was made. */
+  bySession(): ReadonlyMap<string, { readonly path: string; readonly branch: string }> {
+    const all = new Map<string, { path: string; branch: string }>();
+    for (const id of this.ids()) {
+      const note = this.note(id);
+      if (note?.state === 'made')
+        for (const session of note.sessions) all.set(session, { path: note.path, branch: note.branch });
+    }
+    return all;
   }
 
   /** `session` works where `other` does: it took that one's place (ADR 0029). */

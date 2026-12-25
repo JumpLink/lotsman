@@ -186,6 +186,28 @@ export default async () => {
       expect(validateNewSessionSpec({ agent: 'claude', mcp: { web: false } }, context).ok).toBe(false);
     });
 
+    await it('takes a worktree as a yes or with a branch and a start, and never what only Lotsman sets', async () => {
+      const wish = (worktree: unknown, more: object = { cwd: '/synthetic/p' }) => {
+        const result = validateNewSessionSpec({ agent: 'claude', worktree, ...more }, context);
+        return result.ok ? (result.spec.worktree ?? null) : result.problems.join();
+      };
+      expect(wish(true)).toStrictEqual({ branch: null });
+      expect(wish({})).toStrictEqual({ branch: null });
+      expect(wish({ branch: 'feat/x', from: 'origin/main' })).toStrictEqual({
+        branch: 'feat/x',
+        from: 'origin/main',
+      });
+      expect(wish({ from: 'HEAD' })).toStrictEqual({ branch: null, from: 'HEAD' });
+      for (const none of [false, undefined]) expect(wish(none)).toBe(null);
+      // Which repository is never guessed.
+      expect(wish(true, {})).toContain('needs "cwd"');
+      expect(wish({ branch: 'a b' })).toContain('worktree.branch');
+      for (const from of ['HEAD@{1}', ':/first', 'a..b', '-x', 'a^', 7])
+        expect(wish({ from })).toContain('worktree.from');
+      expect(wish({ common: '/elsewhere/.git' })).toContain('unknown field "worktree.common"');
+      expect(wish('yes')).toContain('must be true');
+    });
+
     await it('refuses what it does not know rather than falling back', async () => {
       const bad = validateNewSessionSpec(
         { agent: 'cursor', mode: 'yolo', cwd: 'relative', model: 3, allow: ['all'] },

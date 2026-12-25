@@ -14,6 +14,12 @@ and also records changes that are not a release of their own.
   If it cannot be made, the message is back in the entry with the reason. The choice is remembered per repository. *Open
   Folder* in a chat's menu shows its folder, and *Disk Use* says which worktrees are Lotsman's own.
 
+- **Agents can ask for a working folder of its own for a session they start**
+  ([ADR 0060](docs/adr/0060-a-working-folder-of-its-own.md)): `worktree` in the settings of `lotsman_session_start`, with
+  a branch name and a start if wanted. The answer names path and branch. Where a start waits for your yes, the card shows
+  the switch, the branch and where it starts, and names the repository if it is not in the chosen folder. Agents are told
+  to prefer this to `git worktree add`; a repository's own rules come first.
+
 - **Archive sessions, and delete them for good** ([ADR 0055](docs/adr/0055-archiving-and-deleting-sessions.md)).
   Swipe a row, or use its menu: the session leaves the list with everything it started, and *Undo* brings it back.
   Archived sessions have a page of their own; a message in one, or *Unarchive*, puts it back into the list. *Tidy

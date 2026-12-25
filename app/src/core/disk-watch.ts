@@ -3,11 +3,13 @@
  * process of its own, never a walk through folders.
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import {
+  DISK_STAGE,
+  diskStageOf,
   DiskStages,
   diskToTell,
   envKnob,
@@ -53,6 +55,13 @@ export async function readFileSystems(
   });
   const parts = stdout.split(/^--\n/m);
   return fileSystemsFrom(places, parts.slice(0, places.length), parts[places.length] ?? '');
+}
+
+/** Whether `folder` is, or would be, on a file system that is nearly full. */
+export async function nearlyFull(folder: string): Promise<boolean> {
+  while (!existsSync(folder) && folder !== dirname(folder)) folder = dirname(folder);
+  const systems = await readFileSystems([{ role: 'folder', path: folder }]);
+  return systems.some((one) => diskStageOf(one) === DISK_STAGE.veryLow);
 }
 
 const FIRST_MS = 20_000;

@@ -20,6 +20,7 @@ import {
   keptBecause,
   neverUsed,
   OwnFolderError,
+  ownFolderElsewhere,
   ownFolderLine,
   ownFolderMade,
   ownFolderName,
@@ -28,6 +29,7 @@ import {
   ownFolderProblemText,
   UNUSED_MS,
   type OwnFolderNote,
+  type OwnFolderWish,
   type Worktree,
 } from '@lotsman/core';
 
@@ -133,6 +135,10 @@ export default async () => {
       const now = new Date(1767003600_000 + 3 * 24 * 60 * 60 * 1000);
       expect(ownFolderLine(offer, now)).toContain('from main, last fetched 3 days ago.');
       expect(ownFolderLine({ ...offer, fetchedAt: null }, now)).toContain('from main. Changes');
+      expect(ownFolderElsewhere({ ...offer, checkout: '/p', common: '/p/.git' })).toBe(null);
+      expect(ownFolderElsewhere({ ...offer, checkout: '/p', common: '/other/.git' })).toContain(
+        '/other/.git',
+      );
     });
 
     await it('takes a note only when all of it is there', async () => {
@@ -352,6 +358,40 @@ export default async () => {
         await made.discard();
         expect(await git('for-each-ref')).toBe(before);
         await nothingLeft(root, git);
+      });
+    });
+
+    await it('starts from what it is told: a branch, one of a remote, a tag, a commit, HEAD', async () => {
+      await bench(`git -C main tag v1; git -C main checkout -q -b side; echo side > main/side; commit main side
+        git -C main push -q origin side; git -C main checkout -q -b mine; echo mine > main/mine; commit main mine`, async ({
+        main,
+        folders,
+        git,
+      }) => {
+        const from = async (name: string) => (await folders.look(main, name))?.start ?? null;
+        const [side, mine, first] = await Promise.all([
+          git('rev-parse', 'side'),
+          git('rev-parse', 'mine'),
+          git('rev-parse', 'main'),
+        ]);
+        expect(await from('side')).toBe(side!);
+        expect((await folders.look(main, 'origin/side'))!.fetchedAt === null).toBe(false);
+        expect(await from('v1')).toBe(first!);
+        expect(await from('HEAD')).toBe(mine!);
+        expect(await from(mine!.slice(0, 10))).toBe(mine!);
+        for (const none of ['gone', 'abcdef0', 'HEAD~1', 'a\nb']) expect(await from(none)).toBe(null);
+
+        const check = async (wish: OwnFolderWish) => {
+          const said = await folders.check(main, wish);
+          return 'why' in said ? said.why : 'fine';
+        };
+        expect(await check({ branch: 'mine/x' })).toBe('taken');
+        expect(await check({ branch: 'new', from: 'gone' })).toBe('from');
+        expect(await check({ branch: 'new', common: '/elsewhere/.git' })).toBe('no-repository');
+        expect(await check({ branch: 'new', common: join(main, '.git') })).toBe('fine');
+        const made = await folders.make(main, { branch: 'new', from: 'side' }, never);
+        expect(existsSync(join(made.cwd, 'side'))).toBe(true);
+        expect(existsSync(join(made.cwd, 'mine'))).toBe(false);
       });
     });
 

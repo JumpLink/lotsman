@@ -139,7 +139,7 @@ import { offerNeedsYes } from '../../core/session-offer.ts';
 import { remoteSource } from '../../core/remote-source.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
 import { stagedDisk, stagedFileSystems, stagedOldFiles, stagedWorktrees } from '../../core/disk-notice.ts';
-import { readFileSystems, startDiskWatch } from '../../core/disk-watch.ts';
+import { nearlyFull, readFileSystems, startDiskWatch } from '../../core/disk-watch.ts';
 import { lookAtOldFiles, removeOldFiles } from '../../core/old-files.ts';
 import {
   lookAtWorktrees,
@@ -1143,9 +1143,15 @@ const status = await runAdwaitaApp({
       },
       ownFolder: {
         root: () => chatFolders.root,
-        look: (cwd) => chatFolders.look(cwd),
+        look: (cwd, from) => chatFolders.look(cwd, from),
         make: (cwd, wish, signal) => chatFolders.make(cwd, wish, signal),
         moved: (old, fresh) => chatFolders.joinAs(old, fresh),
+        desk: {
+          // An agent makes no worktree on a disk that is nearly full; the person sees the banner (ADR 0057).
+          check: async (cwd, wish) =>
+            (await nearlyFull(ownFoldersRoot())) ? { why: 'space' } : chatFolders.check(cwd, wish),
+          bySession: () => chatFolders.bySession(),
+        },
         remembered: ({ common }) => wantsOwnFolder(readSettings(paths.settingsFile).settings, common),
         remember: ({ common }, on) => {
           const { settings } = readSettings(paths.settingsFile);

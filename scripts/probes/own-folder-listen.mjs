@@ -12,18 +12,23 @@
  * It also kills the service while it makes a worktree: the next one has to say that it is there without waiting,
  * keep what is too young to tell, and at a later start take it back.
  *
+ * `PROBE_CHILD=1` is the other half: an agent asks for a worktree for a session below it, over the real `lotsman
+ * mcp`, once run at once, once refused, and on cards that wait for the person's yes.
+ *
  * `PROBE_SHOT=<prefix>` saves pictures (in German). `PROBE_LISTEN=<bundle>` is the service, for one from before the
  * switch together with `PROBE_OLDER=1`. Exits 1 on a failed check.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -63,7 +68,9 @@ write(
 );
 write(
   'bin/opencode',
-  `#!/bin/sh\n[ "$1" = acp ] || exit 1\necho $$ >>"${at('agents')}"\nexec node "${ROOT}/scripts/stand-in-agent.mjs"\n`,
+  // What is in `tool` is called by the first agent to start after it was written, and by no other.
+  `#!/bin/sh\n[ "$1" = acp ] || exit 1\necho $$ >>"${at('agents')}"\n` +
+    `if mv "${at('tool')}" "${at('tool')}.$$" 2>/dev/null; then export LOTSMAN_STANDIN_TOOL="$(cat "${at('tool')}.$$")"; fi\nexec node "${ROOT}/scripts/stand-in-agent.mjs"\n`,
   0o755,
 );
 // *Open Folder* ends here and in no file manager on somebody's screen.
@@ -91,11 +98,23 @@ const env = {
   GIO_USE_VFS: 'local',
   GTK_USE_PORTAL: '0',
   GDK_DEBUG: 'no-portals',
+  GJSIFY_LOCALE_DIR: join(ROOT, 'app/dist/locale'),
   LOTSMAN_PROFILE: 'development',
   LOTSMAN_DEVICES: '0',
   LOTSMAN_STANDIN_DELAY_MS: '50',
   LOTSMAN_STANDIN_UNIQUE_ID: '1',
 };
+const below = process.env.PROBE_CHILD === '1';
+const settings = (askBeforeStart) =>
+  write(
+    'config/lotsman-devel/settings.json',
+    JSON.stringify({
+      version: 1,
+      sessionTools: 'all',
+      mainSession: { default: { roots: [repository], askBeforeStart } },
+    }),
+  );
+if (below) settings(false);
 const git = (...args) =>
   execFileSync(
     'git',
@@ -111,7 +130,14 @@ write('work/example/a.big', 'x\n');
 git('add', '-A');
 git('commit', '-qm', 'first');
 git('branch', 'taken');
-git('config', 'filter.slow.smudge', 'sleep 3; cat');
+git('config', 'filter.slow.smudge', below ? 'cat' : 'sleep 3; cat');
+if (below) {
+  // A folder of the repository whose `.git` leads out of it.
+  execFileSync('git', ['clone', '-q', '--bare', repository, at('work/other.git')], { env });
+  mkdirSync(at('work/example/planted'));
+  write('work/example/planted/.git', `gitdir: ${at('work/other.git')}\n`);
+  execFileSync('git', ['-C', at('work/other.git'), 'config', 'core.bare', 'false'], { env });
+}
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 let failed = 0;
@@ -190,12 +216,17 @@ const notes = () =>
 try {
   const service = await listen('first');
   const older = process.env.PROBE_OLDER ? { PROBE_OLDER: '1' } : {};
-  const window = launch(join(ROOT, 'app/dist/probe-own-folder-listen.gjs.mjs'), [], {
+  // The window finds `lotsman mcp` beside itself, by the names a build gives the two.
+  mkdirSync(at('app'));
+  copyFileSync(join(ROOT, 'app/dist/probe-own-folder-listen.gjs.mjs'), at('app/lotsman-app.gjs.mjs'));
+  symlinkSync(join(ROOT, 'app/dist/lotsman.gjs.mjs'), at('app/lotsman.gjs.mjs'));
+  const window = launch(at('app/lotsman-app.gjs.mjs'), [], {
     LOTSMAN_APP_AGENT: 'opencode',
     LOTSMAN_APP_CWD: repository,
     PROBE_SHOT: process.env.PROBE_SHOT ?? '',
     PROBE_MAKING: 'Arbeitsordner wird angelegt',
     PROBE_OPENED: at('opened'),
+    PROBE_TOOL: at('tool'),
     ...older,
   });
   const ended = () => window.child.ended !== undefined;
@@ -208,7 +239,7 @@ try {
   };
   await until('the window is through', look, 90_000);
   check(agents.size > 0 && [...agents.values()].every(Boolean), 'every agent belongs to the service');
-  if (!older.PROBE_OLDER) {
+  if (!older.PROBE_OLDER && !below) {
     // Before the window goes: what it asked for is the service's work.
     kill(service.child, 'SIGKILL');
     check(
@@ -225,7 +256,7 @@ try {
       .join('\n'),
   );
   check(window.child.ended === 0, 'the window’s part');
-  if (!older.PROBE_OLDER) {
+  if (!older.PROBE_OLDER && !below) {
     const left = notes().find(({ note }) => note.sessions.length === 0);
     const second = await listen('after the crash');
     await sleep(1500);

@@ -37,6 +37,12 @@ const SUBAGENT_RULE =
   'agent is invisible to the person, cannot be stopped, keeps no transcript, and a background job ' +
   'can end your own process.';
 
+/** The same words as `WORKTREE_RULE` in `app/src/frontends/cli/tools.ts`, held to them by a test. */
+const WORKTREE_RULE =
+  'A subagent that changes files in a repository somebody else works in at the same time should get a ' +
+  'worktree of its own: set settings.worktree in lotsman_session_start instead of running git worktree ' +
+  'add, so that Lotsman knows whose it is. The rules of the repository itself come first.';
+
 /** The same words as `SESSION_TMP_RULE` in `packages/core/src/agents/session-tmp.ts`, held to them by a test. */
 const SESSION_TMP_RULE =
   "$TMPDIR is this session's own folder: use it instead of /tmp. It is removed a day after the session has " +
@@ -205,7 +211,7 @@ function registerServers(pi: PiMcpApi, raw: string): void {
   }
   const { TMPDIR, LOTSMAN_TMPDIR } = process.env;
   const rules = [
-    ...(sessionTools ? [SUBAGENT_RULE] : []),
+    ...(sessionTools ? [SUBAGENT_RULE, WORKTREE_RULE] : []),
     ...(TMPDIR && TMPDIR === LOTSMAN_TMPDIR ? [SESSION_TMP_RULE] : []),
   ];
   if (rules.length > 0)

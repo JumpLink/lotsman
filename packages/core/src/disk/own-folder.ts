@@ -6,12 +6,19 @@
 import { confirmationAge } from '../confirmation.ts';
 import { displayCwd } from '../cwd.ts';
 import { _, fmt } from '../i18n.ts';
-import { repositoryName } from './worktrees.ts';
+import { isInside, repositoryName } from './worktrees.ts';
 
-/** What the person chose in New Chat. */
+/** What the person chose in New Chat, or an agent asks for a session it starts. */
 export interface OwnFolderWish {
   /** The name they gave the branch; `null`: Lotsman names it. */
   readonly branch: string | null;
+  /** A branch, a tag, a commit, or `HEAD` of the chosen folder. Absent: the default branch as last fetched. */
+  readonly from?: string;
+  /**
+   * The repository (`OwnFolderOffer.common`) an agent's start was judged for: another one that is at the folder by
+   * the time the worktree is made gets none.
+   */
+  readonly common?: string;
 }
 
 /** What a repository offers a new worktree, as far as was last fetched. */
@@ -78,6 +85,15 @@ export function isBranchName(name: string): boolean {
   );
 }
 
+/** What `from` may be: a plain name, never one of git's expressions (`HEAD@{1}`, `:/text`, `a..b`). */
+export const isStartPoint = (name: string): boolean => name === 'HEAD' || isBranchName(name);
+
+/**
+ * The folders a start in `offer` reaches beside the chosen one: the whole checkout, and the repository itself. A
+ * folder can be a small part of a checkout, and its `.git` can lead to a repository anywhere.
+ */
+export const ownFolderReach = ({ checkout, common }: OwnFolderOffer): readonly string[] => [checkout, common];
+
 /** Lotsman's own name for a branch says nothing of the chat: branch names get pushed. */
 export const ownBranchName = (id: string): string => `lotsman/${id}`;
 
@@ -129,6 +145,7 @@ export const neverUsed = (note: OwnFolderNote, now: number): boolean =>
 /** Why one could not be made. */
 export type OwnFolderProblem =
   | { readonly why: 'taken' | 'name'; readonly branch: string }
+  | { readonly why: 'from'; readonly from: string }
   | { readonly why: 'no-repository' | 'space' | 'unable' }
   | { readonly why: 'git' | 'other'; readonly said: string };
 
@@ -145,6 +162,8 @@ export function ownFolderProblemText(problem: OwnFolderProblem): string {
       return fmt(_('Git does not take {branch} as the name of a branch. Choose another name.'), {
         branch: problem.branch,
       });
+    case 'from':
+      return fmt(_('There is no branch, tag or commit {from} here to start from.'), { from: problem.from });
     case 'no-repository':
       return _(
         'This chat cannot have a working folder of its own: git finds no repository with a commit here.',
@@ -190,6 +209,13 @@ export function ownFolderLine({ from, fetchedAt }: OwnFolderOffer, now: Date): s
     { ...branch, age: confirmationAge(new Date(fetchedAt).toISOString(), now) },
   );
 }
+
+/**
+ * For a start an agent asks for: where the repository is when the folder does not show it. A `.git` can lead
+ * anywhere, and the person says yes to what is there. `null`: it is in the folder.
+ */
+export const ownFolderElsewhere = ({ checkout, common }: OwnFolderOffer): string | null =>
+  isInside(common, checkout) ? null : fmt(_('The repository of this folder is {path}.'), { path: common });
 
 /**
  * A chat's folder for its header. The path of one Lotsman made is long and starts alike for all of them; the

@@ -56,10 +56,14 @@ import {
   offeredValues,
   projectConfigOptions,
   resolveOffered,
+  ownFolderReach,
   validateNewSessionSpec,
   type FailureKind,
   type NewSessionSpec,
   type OfferedValue,
+  type OwnFolderOffer,
+  type OwnFolderProblem,
+  type OwnFolderWish,
   type SpecContext,
   type DeviceTalk,
   type WireEntry,
@@ -202,6 +206,13 @@ export interface SessionHost {
   listOn?(device: string): Promise<readonly WireSession[]>;
   /** The latest window of a session on paired device `device` (`s.read`). */
   readOn?(device: string, id: string): Promise<readonly WireEntry[]>;
+  /** Worktrees Lotsman makes for sessions (ADR 0060). Absent: a start that wants one is refused. */
+  readonly ownFolder?: {
+    /** What a start in `cwd` could get, or why it gets none. Nothing is made. */
+    check(cwd: string, wish: OwnFolderWish): Promise<OwnFolderOffer | OwnFolderProblem>;
+    /** The one each session has. */
+    bySession(): ReadonlyMap<string, { readonly path: string; readonly branch: string }>;
+  };
   /** Whether the device has the memory for one more session (ADR 0050). */
   room(): SessionRoom;
   /**
@@ -431,6 +442,9 @@ export function insideRoots(
  * folder is inside a root, the permission mode is Manual, and the agent's own mode is known and not a
  * bypass mode. A mode the window cannot read asks, because "unknown" is not "safe". The fourth condition
  * of point 4, rights, does not arise in stage 2: a spec carries no profile, so a child has none.
+ *
+ * `reach`: what a start with a worktree reaches beside its folder (`ownFolderReach`). A folder inside a root can
+ * belong to a repository outside of it, and the worktree would bring all of that one along.
  */
 export function startAsksPerson(
   spec: NewSessionSpec,
@@ -438,11 +452,12 @@ export function startAsksPerson(
     readonly roots: readonly string[];
     readonly agentMode: string | null;
     readonly realpath?: (path: string) => string;
+    readonly reach?: readonly string[];
   },
 ): boolean {
   if (spec.mode !== 'manual') return true;
   if (facts.agentMode === null || isBypassMode(facts.agentMode)) return true;
-  return !insideRoots(spec.cwd, facts.roots, facts.realpath);
+  return [spec.cwd, ...(facts.reach ?? [])].some((path) => !insideRoots(path, facts.roots, facts.realpath));
 }
 
 /** The text of the latest answer: the agent lines after the last prompt, chunks joined, runs apart. */
@@ -697,6 +712,33 @@ function deviceText(device: DeskDevice): string {
   return `${device.name}  ${device.online ? 'online' : 'offline'}  ${what}${agents}`;
 }
 
+/** Why a start gets no worktree, in English: its reader is a model. */
+function noWorktree(problem: OwnFolderProblem, cwd: string): string {
+  switch (problem.why) {
+    case 'taken':
+      return `there already is a branch "${problem.branch}", or one that stands in its way; take another name or leave it out`;
+    case 'name':
+      return `git does not take "${problem.branch}" as the name of a branch`;
+    case 'from':
+      return `there is no branch, tag or commit "${problem.from}" in the repository of ${cwd}`;
+    case 'no-repository':
+      return `git finds no repository with a commit at ${cwd}, or that folder is not in what the worktree would start from`;
+    case 'space':
+      return 'this device is nearly out of disk space, so no worktree is made for an agent. Tell the person';
+    case 'unable':
+    case 'git':
+    case 'other':
+      return 'this Lotsman makes no worktrees for sessions here';
+  }
+}
+
+function worktreeText({ branch, from }: OwnFolderWish): string {
+  return (
+    `a git worktree of its own on ${branch === null ? 'a new branch' : `the new branch ${branch}`}` +
+    `${from === undefined ? '' : ` from ${from}`}, made from `
+  );
+}
+
 /** "claude, model fable, effort high, auto, in /path", for the start's answer. */
 function describeSpec(spec: NewSessionSpec): string {
   return [
@@ -705,7 +747,7 @@ function describeSpec(spec: NewSessionSpec): string {
     spec.model ? `model ${spec.model}` : 'its default model',
     ...(spec.effort ? [`effort ${spec.effort}`] : []),
     `${spec.mode} mode`,
-    `in ${spec.cwd}`,
+    `in ${spec.worktree ? worktreeText(spec.worktree) : ''}${spec.cwd}`,
     ...(spec.title ? [`titled "${spec.title}"`] : []),
     ...(spec.mcp ? [`MCP servers: ${spec.mcp.join(' ') || 'none'}`] : []),
   ].join(', ');
@@ -721,6 +763,14 @@ function specData(spec: NewSessionSpec): Record<string, unknown> {
     cwd: spec.cwd,
     ...(spec.title ? { title: spec.title } : {}),
     ...(spec.mcp ? { mcp: spec.mcp } : {}),
+    ...(spec.worktree
+      ? {
+          worktree: {
+            branch: spec.worktree.branch,
+            ...(spec.worktree.from ? { from: spec.worktree.from } : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -1470,7 +1520,16 @@ export class SessionDesk {
       unheld ? { ...wanted, [mark]: true } : wanted,
       has,
     );
-    const spec = context.mcpServers ? { ...matched, mcp: servers.names } : matched;
+    let spec = context.mcpServers ? { ...matched, mcp: servers.names } : matched;
+    let reach: readonly string[] = [];
+    if (spec.worktree) {
+      const { worktree } = spec;
+      const offer = (await this.#host.ownFolder?.check(spec.cwd, worktree)) ?? { why: 'unable' as const };
+      if ('why' in offer) return refused(`Refused: ${noWorktree(offer, spec.cwd)}.`);
+      reach = ownFolderReach(offer);
+      // What is judged here is what it is made from, whatever is at the folder by then.
+      spec = { ...spec, worktree: { ...worktree, common: offer.common } };
+    }
     const room = this.#roomFor(caller.key);
     if (room) return refused(room);
     const limits = this.#limits;
@@ -1482,6 +1541,7 @@ export class SessionDesk {
         startAsksPerson(spec, {
           roots: limits.roots,
           agentMode: this.#host.agentMode(spec),
+          reach,
           ...(this.#realpath ? { realpath: this.#realpath } : {}),
         }));
     const { hint, data: quotaData } = this.#usedUpHint(spec, spec.model);
@@ -1549,7 +1609,11 @@ export class SessionDesk {
               'and sends you no notice; find it with lotsman_sessions_list. Do not call this again.'
             : 'Pending: the session is starting. It is listed as held by you once it has an id, and you ' +
               'get a notice when its first turn ends. Do not call this again.') +
-        ` Settings: ${describeSpec(spec)}.${ask ? '' : beyond}${hint}`,
+        ` Settings: ${describeSpec(spec)}.` +
+        (spec.worktree
+          ? ' Lotsman makes the worktree with the first message; lotsman_sessions_list then names its path and branch.'
+          : '') +
+        `${ask ? '' : beyond}${hint}`,
       data: {
         status: 'pending',
         asked: ask,
@@ -1567,8 +1631,16 @@ export class SessionDesk {
     }
     if (id === null || id === undefined)
       return refused(
-        failure === null ? 'The session did not start.' : `The session did not start: ${failure}.`,
+        failure === null
+          ? 'The session did not start.'
+          : failure === 'folder' && spec.worktree
+            ? 'The session did not start: its worktree could not be made.'
+            : `The session did not start: ${failure}.`,
       );
+    const made = spec.worktree && this.#host.ownFolder?.bySession().get(id);
+    const where = made
+      ? ` Its worktree is ${made.path}, on branch ${made.branch}. Lotsman made it; do not remove it yourself.`
+      : '';
     return {
       ok: true,
       text:
@@ -1576,9 +1648,17 @@ export class SessionDesk {
           ? `Started top-level session ${id} on ${describeSpec(spec)}. It is not your child: you can ` +
             'send to it and read it, not stop or start it over.'
           : `Started session ${id} on ${describeSpec(spec)}.`) +
+        where +
         beyond +
         hint,
-      data: { status: 'started', id, ...specData(spec), ...(root ? { root: true } : {}), ...quotaData },
+      data: {
+        status: 'started',
+        id,
+        ...specData(spec),
+        ...(made ? { worktree: { path: made.path, branch: made.branch } } : {}),
+        ...(root ? { root: true } : {}),
+        ...quotaData,
+      },
     };
   }
 
@@ -2179,11 +2259,14 @@ export class SessionDesk {
     const archived = wanted
       ? 0
       : reached.filter((record) => away.has(record.id) && !isAgentChild(record)).length;
+    // Here too: a start that took long has answered before its worktree was there.
+    const worktrees = this.#host.ownFolder?.bySession();
     const sessions = visible
       .filter((record) => !isAgentChild(record) || older.get(record.parent!)?.has(record.id) !== true)
       .map((record) => {
         const subagent = isAgentChild(record);
         const holder = subagent ? record.parent! : this.holderOf(record.id);
+        const worktree = worktrees?.get(record.id);
         return {
           id: record.id,
           title: record.label,
@@ -2193,6 +2276,7 @@ export class SessionDesk {
           held: this.#held.get(record.id) === caller.key,
           ...(holder !== null ? { parent: holder } : {}),
           ...(subagent ? { subagent } : {}),
+          ...(worktree ? { worktree } : {}),
         };
       });
     const left = visible.length - sessions.length;
@@ -2234,7 +2318,7 @@ export class SessionDesk {
               (row) =>
                 `${row.id}  ${row.status}  ${row.agent}${row.held ? '  held' : ''}` +
                 `${'subagent' in row ? `  subagent of ${row.parent}` : 'parent' in row && !row.held ? `  under ${row.parent}` : ''}` +
-                `  ${row.title}`,
+                `  ${row.title}${row.worktree ? `  in ${row.worktree.path} on ${row.worktree.branch}` : ''}`,
             )
             .concat(left > 0 ? [`(${left} more ended subagents)`] : [], archivedLeft(archived))
             .join('\n');

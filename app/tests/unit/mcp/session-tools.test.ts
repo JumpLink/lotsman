@@ -15,6 +15,7 @@ import type { SessionConfigOption } from '@lotsman/acp/types';
 import {
   projectConfigOptions,
   resolveOffered,
+  OwnFolderError,
   resolveWanted,
   type AgentCommand,
   type AgentHandle,
@@ -53,6 +54,7 @@ import {
   type MainSessionLimits,
   type SessionHost,
 } from '../../../src/core/session-desk.ts';
+import { OwnFolders } from '../../../src/core/own-folders.ts';
 import { parseSettings } from '../../../src/core/settings.ts';
 import type { ListenPaths } from '../../../src/core/paths.ts';
 import {
@@ -71,6 +73,8 @@ import {
 import { FixtureAgent, type FixtureAgentOptions } from '../../support/fixture-agent.ts';
 import { TestSessionHost, type TestSessionHostOptions } from '../../support/session-host.ts';
 import { sourceOf } from '../../support/session-source.ts';
+import { withFolder } from '../core/disk-space.test.ts';
+import { REPOSITORY, sh } from '../core/worktrees.test.ts';
 
 const TOKEN = 'synthetic-main-token-0001';
 const ROOT = '/synthetic/root';
@@ -1049,6 +1053,110 @@ export default async () => {
       const answer = await r.call('session_start', { ...START, root: 'yes' });
       expect(answer.ok).toBe(false);
       expect(answer.text).toContain('root');
+    });
+  });
+
+  await describe('session tools: a worktree of its own (ADR 0060)', async () => {
+    const wanting = (cwd: string, worktree: unknown, more: object = {}) => ({
+      ...START,
+      settings: { ...START.settings, cwd, worktree, ...more },
+    });
+
+    await it('is judged by the folder, the whole checkout and the repository behind it', async () => {
+      const spec: NewSessionSpec = { agent: { id: 'beta' }, mode: 'manual', cwd: `${ROOT}/repo/part` };
+      const asks = (...reach: string[]) =>
+        startAsksPerson(spec, { roots: [ROOT], agentMode: 'build', realpath: (path) => path, reach });
+      expect(asks()).toBe(false);
+      expect(asks(`${ROOT}/repo`, `${ROOT}/repo/.git`)).toBe(false);
+      expect(asks('/synthetic', '/synthetic/.git')).toBe(true);
+      expect(asks(`${ROOT}/repo`, '/synthetic/elsewhere/.git')).toBe(true);
+    });
+
+    await it('is refused where none can be made, and on another device', async () => {
+      const r = rig();
+      expect((await r.call('session_start', wanting(`${ROOT}/repo`, true))).text).toContain(
+        'makes no worktrees',
+      );
+      expect((await r.call('session_start', wanting(`${ROOT}/repo`, { branch: 'a b' }))).text).toContain(
+        'worktree.branch',
+      );
+      r.host.devices = () => [{ id: 'd1', name: 'Desk', online: true, agents: [{ id: 'beta', label: 'B' }] }];
+      const there = await r.call('session_start', {
+        settings: { agent: 'beta', cwd: '/there', worktree: true },
+        prompt: 'x',
+        device: 'Desk',
+      });
+      expect(there.text).toContain('unknown argument "worktree"');
+      expect([r.host.opened.length, r.host.remoteStarts.length]).toStrictEqual([0, 0]);
+    });
+
+    if (process.platform !== 'linux') return;
+
+    const inRepository = (
+      limits: Partial<MainSessionLimits>,
+      run: (at: { r: Rig; root: string; main: string; folders: OwnFolders }) => Promise<void>,
+    ) =>
+      withFolder(async (root) => {
+        await sh(root, `${REPOSITORY}\nmkdir main/part; echo x > main/part/x; commit main part; tree side`);
+        const folders = new OwnFolders({ root: join(root, 'data', 'worktrees'), log: () => undefined });
+        const r = rig({ ownFolders: folders, limits: { roots: [join(root, 'main')], ...limits } });
+        await run({ r, root, main: join(root, 'main'), folders });
+      });
+
+    await it('runs in it, and the answer and the list name its path and branch', async () => {
+      await inRepository({}, async ({ r, main, folders }) => {
+        const answer = await r.call('session_start', wanting(main, { from: 'HEAD' }));
+        const id = String(answer.data?.['id']);
+        const own = folders.bySession().get(id)!;
+        expect(answer.data?.['worktree']).toStrictEqual({ path: own.path, branch: own.branch });
+        expect(answer.text).toContain(`${own.path}, on branch ${own.branch}`);
+        expect(r.host.head(id)!.cwd).toBe(own.path);
+        // HEAD of the folder and not the remote's branch: that one does not have it.
+        expect(readFileSync(join(own.path, 'part', 'x'), 'utf8')).toBe('x\n');
+        const listed = await r.call('sessions_list');
+        expect(listed.text).toContain(`in ${own.path} on ${own.branch}`);
+
+        const taken = await r.call('session_start', wanting(main, { branch: 'feat/side' }));
+        expect(taken.text).toContain('already is a branch "feat/side"');
+        const nowhere = await r.call('session_start', wanting(main, { from: 'gone' }));
+        expect(nowhere.text).toContain('no branch, tag or commit "gone"');
+        expect(folders.ids().length).toBe(1);
+      });
+    });
+
+    await it('asks the person when the repository is outside, wherever the folder is', async () => {
+      await inRepository({ askBeforeStart: true }, async ({ r, root, main, folders }) => {
+        const asked = async (cwd: string) => {
+          const before = r.host.asked.length;
+          const answer = await r.call('session_start', wanting(cwd, true));
+          expect(answer.ok).toBe(true);
+          const waits = r.host.asked.length > before;
+          expect(answer.text).toContain(waits ? 'lotsman_sessions_list then names' : 'Its worktree is');
+          return r.host.asked.length > before;
+        };
+        expect(await asked(main)).toBe(false);
+        // A folder inside, whose `.git` somebody pointed at a repository elsewhere.
+        await sh(
+          root,
+          `git init -q -b main other; echo secret > other/secret; commit other first
+          mkdir main/planted; echo "gitdir: $ROOT/other/.git" > main/planted/.git`,
+        );
+        expect(await asked(join(main, 'planted'))).toBe(true);
+        const { spec } = r.host.asked[0]!;
+        expect(spec.worktree?.common).toBe(join(root, 'other', '.git'));
+        expect(folders.ids().length).toBe(1);
+
+        // Judged for one repository, and another one is there when it is made.
+        const judged = { branch: null, common: join(main, '.git') };
+        let why = '';
+        try {
+          await folders.make(join(main, 'planted'), judged, new AbortController().signal);
+        } catch (error) {
+          why = error instanceof OwnFolderError ? error.problem.why : 'other';
+        }
+        expect(why).toBe('no-repository');
+        expect(folders.ids().length).toBe(1);
+      });
     });
   });
 

@@ -52,6 +52,7 @@ export interface DeskWindow {
   switchOn?: SessionHost['switchOn'];
   shows?: SessionHost['shows'];
   changeAccount?: SessionHost['changeAccount'];
+  ownFolder?: SessionHost['ownFolder'];
   start: SessionHost['start'];
   send: SessionHost['send'];
   ask?: SessionHost['ask'];
@@ -127,6 +128,7 @@ export function deskHost(
     ...(window.switchOn ? { switchOn: window.switchOn } : {}),
     ...(window.shows ? { shows: window.shows } : {}),
     ...(window.changeAccount ? { changeAccount: window.changeAccount } : {}),
+    ...(window.ownFolder ? { ownFolder: window.ownFolder } : {}),
     start: (spec, prompt, ask, parent, root, asksFor) =>
       window.start(spec, prompt, ask, parent, root, asksFor),
     send: (id, text, interrupt) => window.send(id, text, interrupt),

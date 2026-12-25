@@ -2,9 +2,10 @@
  * The switch *Own Working Folder* on the new-chat card (ADR 0060), through the real `LotsmanChat`, the stand-in
  * agent and git on small repositories of its own: where the switch is offered, that a chat with it runs in a new
  * worktree and one without in the folder itself, that a name git refuses gives the message back, and that the next
- * new chat starts where this one came from. Exits 1 on a failure.
+ * new chat starts where this one came from. Last the card of a start an agent asks for, with branch and start.
+ * Exits 1 on a failure.
  *
- * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{off,on,making,refused,started}.png`; `PROBE_WIDTH` as in
+ * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{off,on,making,refused,started,asked}.png`; `PROBE_WIDTH` as in
  * `mcp-page.ts`, `PROBE_DARK=1` for the dark style, and run the same way.
  */
 import '../support/run-folder.ts';
@@ -96,7 +97,7 @@ void (async () => {
     newChat: { cwd: () => start, home: homedir() },
     createSession: (record) => void created.push(record),
     ownFolder: {
-      look: (cwd) => folders.look(cwd),
+      look: (cwd, from) => folders.look(cwd, from),
       make: (cwd, wish, signal) => folders.make(cwd, wish, signal),
       remembered: () => remembered.at(-1) === true,
       remember: (_offer: OwnFolderOffer, on) => void remembered.push(on),
@@ -186,6 +187,28 @@ void (async () => {
   chat.proposeNewChat({ ...spec, agent: { id: spec.agent } }, 'vier', false);
   await until(() => shown() !== null);
   check('one an agent proposes is off', shown()?.active, false);
+
+  const common = join(repository, '.git');
+  const asked = {
+    ...spec,
+    agent: { id: spec.agent },
+    worktree: { branch: 'feat/part', from: 'taken', common },
+  };
+  check(
+    'one that asks for a worktree is filled in',
+    await chat.proposeInWorktree(asked, 'fünf', false),
+    true,
+  );
+  check('switched on', await until(() => shown()?.active === true), true);
+  check('with its branch', name()?.text, 'feat/part');
+  check('and where it starts', shown()?.subtitle?.includes('taken'), true);
+  await shoot(window, 'asked');
+  check('nothing is made before the yes', [created.length, folders.ids().length], [3, 1]);
+  check('the entry has the prompt', chat.unsent, 'fünf');
+  chat.send('fünf');
+  await settled(3);
+  check('then it runs on that branch', folders.bySession().get(created[3]!.id)?.branch, 'feat/part');
+  check('a choice an agent made is not remembered', remembered.length, 4);
   window.destroy();
   loop.quit();
 })()

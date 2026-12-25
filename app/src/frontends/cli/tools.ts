@@ -68,6 +68,15 @@ export const SUBAGENT_RULE =
   'agent is invisible to the person, cannot be stopped, keeps no transcript, and a background job ' +
   'can end your own process.';
 
+/**
+ * Point 23 of ADR 0060: a worktree an agent makes by itself is one nobody knows the owner of. Advice only, and said
+ * where the session tools are.
+ */
+export const WORKTREE_RULE =
+  'A subagent that changes files in a repository somebody else works in at the same time should get a ' +
+  'worktree of its own: set settings.worktree in lotsman_session_start instead of running git worktree ' +
+  'add, so that Lotsman knows whose it is. The rules of the repository itself come first.';
+
 /** The tools a supervised session has (`TOOLS_SCOPE_ENV=read`, ADR 0053): those that change and ask nothing. */
 const READ_TOOLS: ReadonlySet<string> = new Set([
   TOOL_STATUS,
@@ -89,7 +98,7 @@ export function lotsmanInstructions(
   ownTmp: boolean = false,
 ): string | null {
   const rules = [
-    ...(token !== null && token !== '' && !askOnly ? [SUBAGENT_RULE] : []),
+    ...(token !== null && token !== '' && !askOnly ? [SUBAGENT_RULE, WORKTREE_RULE] : []),
     ...(ownTmp ? [SESSION_TMP_RULE] : []),
   ];
   return rules.length > 0 ? rules.join('\n\n') : null;
@@ -485,7 +494,7 @@ export function sessionTools(
         'root=true, on purpose. ' +
         'Started by the main session it runs at once with exactly these settings, unless the person turned ' +
         'on asking; started by any other session, or with asking on, the person sees the filled card first ' +
-        "when the folder is outside their roots, the mode is not manual or the agent's own mode skips " +
+        "when the folder (for a worktree, also its repository) is outside their roots, the mode is not manual or the agent's own mode skips " +
         'permission questions, and it starts only when they send it; a card they set aside comes back as ' +
         'a notice. Model and effort may be an id or a name lotsman_sessions_list shows; an unknown one is ' +
         'refused with the valid ids. Refused past the limit of children running at once, past the depth ' +
@@ -514,6 +523,23 @@ export function sessionTools(
                 description: 'How permission questions are answered.',
               },
               cwd: { type: 'string', description: 'The absolute path of the working folder.' },
+              worktree: {
+                description:
+                  'Give the session a git worktree of its own, made by Lotsman from the repository "cwd" is ' +
+                  'in ("cwd" is then required): true, or an object with "branch" (the name of the new branch; ' +
+                  'omitted: Lotsman names it) and "from" (a branch, a tag, a commit, or HEAD of "cwd"; omitted: ' +
+                  "the remote's default branch as last fetched). Changes that are not committed do not come " +
+                  'along. The answer names its path and branch. Prefer it to git worktree add when the session ' +
+                  "changes files; the repository's own rules come first.",
+                anyOf: [
+                  { type: 'boolean' },
+                  {
+                    type: 'object',
+                    properties: { branch: { type: 'string' }, from: { type: 'string' } },
+                    additionalProperties: false,
+                  },
+                ],
+              },
               title: { type: 'string', description: 'A short title for the session.' },
               mcp: {
                 type: 'object',

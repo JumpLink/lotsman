@@ -34,6 +34,7 @@ import {
 } from '@lotsman/session';
 
 import type { SessionRoom } from '../../src/core/memory-watch.ts';
+import type { OwnFolders } from '../../src/core/own-folders.ts';
 import type { DeskDevice, LiveSession, SessionDesk, SessionHost } from '../../src/core/session-desk.ts';
 import { carryOverContext } from '../../src/core/session-reset.ts';
 
@@ -76,6 +77,8 @@ export interface TestSessionHostOptions {
   /** What each agent offered when it last answered, by launcher id; absent: it never answered. */
   readonly offered?: Readonly<Record<string, readonly SessionConfigOption[]>>;
   readonly now?: () => string;
+  /** Makes the worktrees children ask for (ADR 0060); absent: none can be made here. */
+  readonly ownFolders?: OwnFolders;
   /** The person's MCP servers and their defaults (ADR 0052); absent: none are known here. */
   readonly mcpServers?: readonly McpOffer[];
 }
@@ -184,6 +187,10 @@ export class TestSessionHost implements SessionHost {
     return { status: 'idle' };
   }
 
+  get ownFolder(): SessionHost['ownFolder'] {
+    return this.#options.ownFolders;
+  }
+
   specContext(): SpecContext {
     return {
       agents:
@@ -262,6 +269,11 @@ export class TestSessionHost implements SessionHost {
           ? { agent: { command: resolved, source: 'host', version: null, isolation: null } }
           : { problem: `no launcher ${agentId}` };
       },
+      ...(this.#options.ownFolders
+        ? {
+            makeOwnFolder: (cwd, wish, signal) => this.#options.ownFolders!.make(cwd, wish, signal),
+          }
+        : {}),
       open: async (options) => {
         this.opened.push(options.command);
         return open ? open(options) : openAgent(options);
@@ -274,6 +286,7 @@ export class TestSessionHost implements SessionHost {
       ...(spec.model !== undefined ? { model: spec.model } : {}),
       ...(spec.effort !== undefined ? { effort: spec.effort } : {}),
     });
+    if (spec.worktree) session.chooseNewChatOwnFolder(spec.worktree);
     const turn = session.prompt(prompt);
     for (let i = 0; i < 5_000 && session.snapshot.sessionId === null; i += 1) {
       if (session.snapshot.attachment.status === 'failed') return null;
