@@ -51,11 +51,12 @@ import {
 } from '@lotsman/session';
 
 import {
+  AgentSetup,
+  fileConfigCache,
   CLAUDE_COMMAND,
   canHoldOwnMcp,
   signedIn,
   withAccounts,
-  withoutAccounts,
   holdsOwnMcp,
   BUNDLED_AGENTS,
   linkedDevices,
@@ -64,7 +65,6 @@ import {
   chooseAgent,
   currentSandboxFacts,
   devtoolsDenyValue,
-  adaptersToInstall,
   effectiveCatalog,
   gatherPrograms,
   checkIsDue,
@@ -78,14 +78,9 @@ import {
   listenSwitch,
   isSandboxed,
   needsPicker,
-  newChatAgents,
   noticeView,
   resolveCwd,
-  resolveDefaultWithNote,
-  optionsProber,
   agentLabel,
-  resolveRecorded,
-  type AdapterOffer,
   type AdapterStamp,
   type NewChatAgent,
   type NewSessionMemory,
@@ -238,7 +233,6 @@ import { mcpSecrets } from './mcp-keyring.ts';
 import { mcpSwitchesOf, withDefaultsFrom, type McpSwitches } from '../../core/mcp-switches.ts';
 import type { OwnServersOfAgent } from './mcp-page.ts';
 import type { McpServer } from '@lotsman/acp';
-import { fileConfigCache } from '../../core/config-cache.ts';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -328,36 +322,41 @@ const settingsNotes: string[] = [];
  * resolves it: the saved setting if it is available, else the bundled copy, else the person's own install.
  */
 let nothingFound = false;
-/** What the startup probe found, kept so the New chat picker reads the same answer instead of probing again. */
-let startupChoices: NewChatAgent[] = [];
 /** What each agent offered when it last answered: New chat's card and the naming row read it. */
 const configCache = fileConfigCache(configCacheFile());
+/**
+ * The agents on this computer, as an app that embeds the chat finds them too. Without limits: this window is the
+ * person's own, and so is what their agent may do.
+ */
+const setup = new AgentSetup({
+  paths,
+  limits: 'none',
+  setting: () => readSettings(paths.settingsFile).settings.agent,
+  accounts: () => readSettings(paths.settingsFile).settings.agentAccounts,
+  cache: configCache,
+  probeDir: optionsProbeDir(),
+  log: (line) => console.log(line),
+});
 /** How often a window coming to the front looks whether an agent changed on disk (issue #433). */
 const ADAPTER_LOOK_MS = 60_000;
 /** The programs' versions as last seen, for the look above; refreshed by a change made in the window. */
 let seenAdapters: Map<string, AdapterStamp> = new Map();
-/** Agents installed without their adapter (ADR 0038), from the same probe: offered on the card and the no-agent page. */
-let startupAdapters: AdapterOffer[] = [];
+// No `--version` spawn. Inside a Flatpak this asks the host (up to 5 s per launcher), before the window exists.
+const startup = hooks.agent ? setup.found : await setup.look();
 const agent = chooseAgent(hooks.agent, () => {
-  const { settings, problem } = readSettings(paths.settingsFile);
+  const { problem } = readSettings(paths.settingsFile);
   if (problem) settingsNotes.push(problem);
-  // No `--version` spawn. Inside a Flatpak this still asks the host, synchronously (up to 5 s per
-  // launcher), before the window exists — only the preferences dialog is asynchronous (see below).
-  const context = resolveContext(paths, false);
-  startupChoices = newChatAgents(context, settings.agent);
-  startupAdapters = adaptersToInstall(context.detections);
-  const { agent: found, note } = resolveDefaultWithNote(context, settings.agent);
-  if (note) settingsNotes.push(note);
-  if (!found || hooks.noAgent) {
+  if (startup.note) settingsNotes.push(startup.note);
+  if (!startup.agent || hooks.noAgent) {
     nothingFound = true;
     console.log(`lotsman: ${NO_AGENT_MESSAGE}`);
     return null;
   }
-  return found;
+  return startup.agent;
 });
 // `LOTSMAN_APP_NO_AGENT` beats `LOTSMAN_APP_AGENT`: it forces the nothing-found resolution for the empty state.
 const noAgent = hooks.noAgent === true || nothingFound;
-const emptyView = noAgent ? emptyStateView({ agent: null, adapters: startupAdapters }) : null;
+const emptyView = noAgent ? emptyStateView({ agent: null, adapters: startup.adapters }) : null;
 
 /**
  * The bundled-agent notice, read once: nothing seen yet (or a file that could not be read, which shows it
@@ -452,7 +451,7 @@ const ownMcpServers = ownServersOf(paths.settingsFile);
 async function readOwnServers(): Promise<OwnServersOfAgent[]> {
   const { agentMcp } = readSettings(paths.settingsFile).settings;
   const folder = cwd === null ? null : newChatFolder(cwd);
-  const agents = new Map(withoutAccounts(startupChoices).map(({ id, label }) => [id, label]));
+  const agents = new Map(startup.agents.map(({ id, label }) => [id, label]));
   return [...agents]
     .filter(([id]) => holdsOwnMcp(id))
     .map(([id, label]) => ({
@@ -729,7 +728,7 @@ const memoryState = async (): Promise<MemoryWatchState> => {
 /** The agents a new chat offers, with what each said it has; in a dev run the stand-in. */
 const memoryAgentChoices = (): readonly MemoryAgentChoice[] =>
   (!hooks.agent
-    ? withoutAccounts(startupChoices)
+    ? startup.agents
     : hooks.agentChoices
       ? STAND_IN_CHOICES
       : [{ id: agent.command.id, source: 'host' as const, label: agent.command.title }]
@@ -936,22 +935,14 @@ function installAccent(): void {
 /** The window on screen, for a probe that wrote an entry to redraw. */
 let optionsChanged: () => void = () => {};
 
-/** Every options probe goes through this one queue; `stop` ends it and its agent process with the app. */
-const prober = optionsProber({
-  context: () =>
-    sandboxed ? resolveContextAsync(paths) : Promise.resolve(resolveContext(paths, false, false)),
-  store: configCache,
-  cwd: optionsProbeDir(),
-  changed: () => optionsChanged(),
-  log: (line) => console.log(line),
-});
+setup.onOffered = () => optionsChanged();
 // A pinned stand-in is nothing to ask. `LOTSMAN_APP_NO_OPTIONS_PROBE` turns it off.
 const probeOff = Boolean(hooks.agent) || hooks.noOptionsProbe === true;
 let startupProbed = false;
 
 /** Claude Code is here on the person's own install, or was: only that one can have several accounts. */
 const hasClaude = (): boolean =>
-  startupChoices.some(({ id, source }) => id === CLAUDE_COMMAND.id && source === 'host') ||
+  startup.agents.some(({ id, source }) => id === CLAUDE_COMMAND.id && source === 'host') ||
   readSettings(paths.settingsFile).settings.agentAccounts !== undefined;
 const accountPorts: AccountEditPorts = {
   settingsFile: paths.settingsFile,
@@ -978,13 +969,13 @@ const accountActions: AccountsPageActions = {
 function startOptionsProbe(): void {
   if (startupProbed || probeOff) return;
   startupProbed = true;
-  void prober.probe(withoutAccounts(startupChoices));
+  void setup.probe();
 }
 
 /** An adapter was installed or updated from the window: ask that agent again, whatever its entry says. */
 function reprobeAgent(id: string): void {
   if (probeOff) return;
-  void prober.probe([{ id, source: 'host', label: agentLabel(id) }], { force: true });
+  void setup.probe([{ id, source: 'host', label: agentLabel(id) }], { force: true });
 }
 
 const updateRecords = updateRecordsFile(listenPaths().stateDir);
@@ -1323,32 +1314,17 @@ const status = await runAdwaitaApp({
           }
         : {}),
       // The accounts afresh each time: one added in Preferences is there without a restart (ADR 0056).
-      ...(!hooks.agent && startupChoices.length > 0
+      ...(!hooks.agent && startup.agents.length > 0
         ? {
-            newChatAgents: () =>
-              withAccounts(
-                withoutAccounts(startupChoices),
-                readSettings(paths.settingsFile).settings.agentAccounts,
-              ),
+            newChatAgents: () => setup.newChatAgents(),
           }
         : {}),
       accountsFor: (ref, model) => accountChoicesFor(paths.settingsFile, listenPaths().stateDir, ref, model),
-      ...(startupAdapters.length > 0 ? { adapterOffers: startupAdapters } : {}),
+      ...(startup.adapters.length > 0 ? { adapterOffers: startup.adapters } : {}),
       ...(hooks.agent
         ? {}
         : {
-            resolveAgent: async (id, source, account) => {
-              try {
-                return resolveRecorded(
-                  id,
-                  source,
-                  sandboxed ? await resolveContextAsync(paths) : resolveContext(paths, false, false),
-                  account,
-                );
-              } catch (error) {
-                return { problem: error instanceof Error ? error.message : String(error) };
-              }
-            },
+            resolveAgent: (id, source, account) => setup.resolve(id, source, account),
           }),
       preferences: {
         ...(hooks.agent ? {} : { updates }),
@@ -1421,7 +1397,7 @@ const status = await runAdwaitaApp({
         memoryAgents: () => memoryAgents(memoryAgentChoices()),
         // The list New chat shows, with what each agent offered when it last answered.
         namingAgents: () =>
-          withoutAccounts(startupChoices).map((agent) => ({
+          startup.agents.map((agent) => ({
             id: agent.id,
             label: agent.label,
             options: configCache.read(agent.id),
@@ -1524,12 +1500,7 @@ const status = await runAdwaitaApp({
           // A pinned stand-in agent (tests, `LOTSMAN_APP_AGENT`) names nothing.
           resolve: async (id, source, account) => {
             if (hooks.agent) return null;
-            const resolution = resolveRecorded(
-              id,
-              source,
-              sandboxed ? await resolveContextAsync(paths) : resolveContext(paths, false, false),
-              account,
-            );
+            const resolution = await setup.resolve(id, source, account);
             return 'agent' in resolution ? resolution.agent.command : null;
           },
           sessionModel: () => sessionModel,
@@ -1658,7 +1629,7 @@ try {
 } catch (error) {
   console.log(`lotsman: unfinished work — ${error instanceof Error ? error.message : String(error)}`);
 }
-await prober.stop();
+await setup.stop();
 byItself?.stop();
 agentUse.close();
 resting?.close();

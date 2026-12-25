@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import {
+  agentDownload,
   AgentInstallError,
   BUNDLED_PREFIX,
   distFor,
@@ -138,6 +139,53 @@ export default async () => {
         );
         expect(error.kind).toBe('size');
         expect(leftovers(dir).join()).toBe('');
+      });
+    });
+
+    await it('says how much has arrived, and refuses more than was pinned while it arrives', async () => {
+      await withDataDir(async (dir) => {
+        const told: number[] = [];
+        const onProgress = (received: number) => told.push(received);
+        const how = { ...LINUX, unpack: unpackBinary('bin/demo-cli'), onProgress };
+        await installAgent(agent(), dir, { ...how, fetch: respond(BYTES) });
+        expect(told.at(-1)).toBe(BYTES.byteLength);
+      });
+      await withDataDir(async (dir) => {
+        const more = new Uint8Array(BYTES.byteLength + 1);
+        const error = await failure(installAgent(agent(), dir, { ...LINUX, fetch: respond(more) }));
+        expect(error.kind).toBe('size');
+        expect(leftovers(dir).join()).toBe('');
+      });
+    });
+
+    await it('stops when it is told to, and keeps nothing', async () => {
+      await withDataDir(async (dir) => {
+        const stop = new AbortController();
+        const pieces = new ReadableStream<Uint8Array>({
+          pull: (controller) => {
+            controller.enqueue(BYTES.slice(0, 4));
+            stop.abort();
+          },
+        });
+        const fetched = async () => new Response(pieces as BodyInit);
+        const error = await failure(
+          installAgent(agent(), dir, { ...LINUX, fetch: fetched, signal: stop.signal }),
+        );
+        expect(error.kind).toBe('stopped');
+        expect(leftovers(dir).join()).toBe('');
+      });
+    });
+
+    await it('offers the pinned default agent where there is one for the machine and none is here', async () => {
+      await withDataDir(async (dir) => {
+        const catalog = [agent({ id: 'opencode' })];
+        const offer = agentDownload(dir, { ...LINUX, catalog });
+        expect(offer?.bytes).toBe(BYTES.byteLength);
+        expect(offer?.from).toBe('example.invalid');
+        expect(agentDownload(dir, { platform: 'win32', arch: 'x64', catalog })).toBe(null);
+        const unpack = unpackBinary('bin/demo-cli');
+        await installAgent(catalog[0]!, dir, { ...LINUX, fetch: respond(BYTES), unpack });
+        expect(agentDownload(dir, { ...LINUX, catalog })).toBe(null);
       });
     });
 

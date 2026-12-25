@@ -549,7 +549,8 @@ const shortLivedLine = (why: ShortLived): string =>
 export function newChatCard(input: {
   readonly settings: ComposerSettings;
   readonly agentLabel: string;
-  readonly folder: string;
+  /** `null`: not worth a row, because the agent reads no files (`limits`). */
+  readonly folder: string | null;
   /** Why the folder may not last (`shortLived`), said under it. */
   readonly shortLived?: ShortLived | null;
 }): NewChatCard {
@@ -563,17 +564,19 @@ export function newChatCard(input: {
     });
   }
   for (const row of pages) rows.push({ kind: 'page', page: row.page, title: row.title, value: row.value });
-  const lasts = input.shortLived ? shortLivedLine(input.shortLived) : null;
-  rows.push({
-    kind: 'folder',
-    title: _('Folder'),
-    value: lasts === null ? input.folder : `${input.folder}\n${lasts}`,
-  });
+  if (input.folder !== null) {
+    const lasts = input.shortLived ? shortLivedLine(input.shortLived) : null;
+    rows.push({
+      kind: 'folder',
+      title: _('Folder'),
+      value: lasts === null ? input.folder : `${input.folder}\n${lasts}`,
+    });
+  }
   const parts = [input.agentLabel];
   for (const row of pages) {
     if (row.value === null) continue;
     parts.push(row.page === 'model' ? row.value : `${row.title}: ${row.value}`);
   }
-  parts.push(fmt(_('in {folder}'), { folder: input.folder }));
+  if (input.folder !== null) parts.push(fmt(_('in {folder}'), { folder: input.folder }));
   return { rows, summary: parts.join(', ') };
 }
