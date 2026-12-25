@@ -126,6 +126,26 @@ export default async () => {
       });
     });
 
+    await it('sends the hints of a tool that has some, and none for the others', async () => {
+      const tool = {
+        description: 'A made-up tool.',
+        inputSchema: { type: 'object' },
+        run: () => ({ text: '' }),
+      };
+      const annotations = { readOnlyHint: true };
+      const server = createToolServer({
+        name: 'notes',
+        version: '1',
+        tools: [
+          { ...tool, name: 'look', annotations },
+          { ...tool, name: 'write' },
+        ],
+      });
+      const { tools } = (await send(server, 1, 'tools/list')).result!;
+      expect(tools[0].annotations).toStrictEqual(annotations);
+      expect('annotations' in tools[1]).toBe(false);
+    });
+
     await it('answers a bad call with a protocol error, not a crash', async () => {
       await withListen(async (listen) => {
         const server = createToolServer({ name: 'lotsman', version: '1', tools: lotsmanTools(listen) });

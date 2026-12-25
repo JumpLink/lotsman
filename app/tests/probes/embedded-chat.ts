@@ -2,10 +2,11 @@
  * `EmbeddedChat` (ADR 0062) as an app gets it, over a computer made up here: a folder of small programs is all of
  * `PATH`. First nothing is there, then agents that cannot start or cannot be held, then an opencode without a
  * login, which is the stand-in with nothing but free models, then the same after a login. Checks that nothing
- * promises a free model, that no message goes to one, and that a chat runs once there is another. Fetches nothing.
+ * promises a free model, that no message goes to one, and that a chat runs once there is another. Last two agents, and
+ * the login of the one picked by hand. Fetches nothing.
  * Exits 1 on a failure.
  *
- * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{first,loading,failed,offers,connect,chat,answer}.png`; `PROBE_WIDTH` and the
+ * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{first,loading,failed,offers,connect,chat,answer,both,picked}.png`; `PROBE_WIDTH` and the
  * way to run it as in `mcp-page.ts`. `PROBE_DOWNLOAD=1` presses the button instead: it fetches the pinned opencode for
  * real, starts it and sends nothing. `PROBE_AGENT=<path of an opencode>` does the same with one that is here.
  */
@@ -14,7 +15,7 @@ import '../support/run-folder.ts';
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -172,10 +173,11 @@ void (async () => {
 
     const standIn = join(GLib.get_current_dir(), 'scripts', 'stand-in-agent.mjs');
     // No login server in the stand-in: what is connected is not known, and the page about it is staged.
+    const asked = join(root, 'login-asked');
     const opencode = (free: string) =>
       program(
         'opencode',
-        `[ "$1" = --version ] && echo 99.0.0 && exit\n[ "$1" = serve ] && exit 1\n` +
+        `[ "$1" = --version ] && echo 99.0.0 && exit\n[ "$1" = serve ] && : > ${asked} && exit 1\n` +
           `LOTSMAN_STANDIN_SESSION_ID=ses_${free} LOTSMAN_STANDIN_CONFIG=1 LOTSMAN_STANDIN_CONFIG_FREE=${free} exec ${node} ${standIn}`,
       );
     opencode('only');
@@ -228,6 +230,39 @@ void (async () => {
       'without limits the old Pi is offered',
       (await free.look()).agents.some(({ id }) => id === 'pi'),
     );
+
+    // opencode without a login, picked by hand beside another agent: the button is for the login of opencode.
+    opencode('only');
+    program(
+      'claude-agent-acp',
+      `[ "$1" = --version ] && echo 99.0.0 && exit\nLOTSMAN_STANDIN_SESSION_ID=ses_other exec ${node} ${standIn}`,
+    );
+    const both = new EmbeddedChat({
+      dir: join(root, 'both'),
+      accounts: () => undefined,
+      setting: () => ({ id: 'claude', source: 'host' }),
+    });
+    window.set_content(both);
+    await both.ready;
+    const ids = both.setup.found.agents.map(({ id }) => id);
+    check(`two agents can be picked: ${ids.join()}`, ids.join() === 'claude,opencode');
+    for (let i = 0; i < 200 && !both.setup.needsProvider('opencode'); i += 1) await pause(50);
+    const connect = _('Connect a Provider…');
+    check('Claude Code needs no provider', button(window, connect) === undefined);
+    await shoot(window, 'both');
+    both.chat?.proposeNewChat(
+      { agent: { id: 'opencode', source: 'host' }, mode: 'ask', cwd: root },
+      '',
+      false,
+    );
+    await pause(300);
+    check('opencode does, and there is a button', button(window, connect) !== undefined);
+    await shoot(window, 'picked');
+    rmSync(asked, { force: true });
+    button(window, connect)?.emit('clicked');
+    for (let i = 0; i < 100 && !existsSync(asked); i += 1) await pause(50);
+    check('which asks opencode for its login', existsSync(asked));
+    await both.shutdown();
   }
   await chat.shutdown();
   window.destroy();

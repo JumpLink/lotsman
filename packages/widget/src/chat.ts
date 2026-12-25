@@ -3193,9 +3193,7 @@ export class LotsmanChat extends Adw.Bin {
 
   /** The agent of the chat on screen, where it may be another one than the host's default. */
   get #chatAgent(): AgentRef | undefined {
-    return this.#openRecord
-      ? agentRefOf(this.#openRecord)
-      : this.#newChatAgents[this.#newChatAgentIndex];
+    return this.#openRecord ? agentRefOf(this.#openRecord) : this.#newChatAgents[this.#newChatAgentIndex];
   }
 
   /** Whether the notices above the entry can offer a login. For an agent picked by hand only opencode has one. */

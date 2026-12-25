@@ -29,6 +29,7 @@ LOTSMAN_STANDIN_EXIT_MID_TURN=1    # exits with code 3 during the turn — the g
 LOTSMAN_STANDIN_DELAY_MS=900 LOTSMAN_STANDIN_CHUNKS=2   # a short, slow answer, to shoot mid-stream
 LOTSMAN_STANDIN_PERMISSION=1       # asks session/request_permission mid-turn and waits for the answer
 LOTSMAN_STANDIN_TOOL='lotsman_mcp_request {"server":"mail","why":"…"}'   # really calls that tool of `lotsman mcp`
+LOTSMAN_STANDIN_CALLS='[["notes","add_note",{"text":"…"}]]'   # lists the tools of the session's servers and calls these in the first turn
 ```
 
 **`LOTSMAN_STANDIN_PERMISSION=1` sends all four option kinds**, so the dialog on screen shows four buttons.
@@ -741,3 +742,5 @@ cd app
 gjsify build tests/probes/steer-background-real-agent.ts --app gjs --outfile dist/steer-background-real.gjs.mjs
 gjsify run dist/steer-background-real.gjs.mjs
 ```
+
+**The example app ([`examples/embed`](../examples/embed/README.md)).** `scripts/check-embed-host` packs the four packages, installs them with npm into an empty folder, type-checks and builds the app there, and drives it headless on the stand-in: one message, the reading and the writing tool, a yes, the window closed, no program left. It finds a file that is missing from a package and an option of the widget that broke. It takes about a minute; name a folder to keep the result. CI runs it as the job `embed-host`.
