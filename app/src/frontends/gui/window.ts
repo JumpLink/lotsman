@@ -1451,6 +1451,8 @@ export class MainWindow extends Adw.ApplicationWindow {
                 ? { endOfTurnMs: options.conversationEndOfTurnMs }
                 : {}),
               ...(options.conversationPatience ? { patience: options.conversationPatience } : {}),
+              // A locked screen tells and grants nothing: whoever holds the phone is not known.
+              questions: () => (this.#screenLock.locked ? 'tell' : 'answer'),
             },
           }
         : {}),
