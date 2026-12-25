@@ -71,13 +71,12 @@ function setup({ older = false, graceMs = 10_000 } = {}) {
     },
     /** Let everything arrive, answers to it too. */
     settle(...channels: Channel[]): void {
-      for (let moved = true; moved;) {
-        moved = false;
+      const isWaiting = () => channels.some((c) => c.toDesktop.waiting.length + c.toPhone.waiting.length > 0);
+      while (isWaiting())
         for (const { toDesktop: out, toPhone: back } of channels) {
-          for (const data of out.waiting.splice(0)) (toDesktop(data), (moved = true));
-          for (const data of back.waiting.splice(0)) (toPhone(data), (moved = true));
+          for (const data of out.waiting.splice(0)) toDesktop(data);
+          for (const data of back.waiting.splice(0)) toPhone(data);
         }
-      }
     },
   };
 }
