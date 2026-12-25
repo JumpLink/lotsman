@@ -169,45 +169,35 @@ downloaded opencode only ([custom-providers.md](custom-providers.md)).
 
 ### Mount the two pages yourself
 
-If your app has its own preferences dialog and its own welcome screen, you want both pages **outside**
-the chat widget. They are exported, and they are the same pages lotsman builds for itself — one factory
-each owns the wiring, so your copy reads the same provider file, starts the same private login server
-and honours the same `modelPolicy`:
+The provider settings and the "Connect a provider" page are also there without the chat, for your own preferences and
+your own welcome screen:
 
 ```ts
-import { createProviderSettingsPage, createOnboardingPage, probeConnections } from '@lotsman/widget';
+import { modelPolicyUnder } from '@lotsman/core';
+import { createOnboardingPage, createProviderSettingsPage, probeConnections } from '@lotsman/widget';
 
+const agent = chat.setup.found.agent!.command;
 const settings = createProviderSettingsPage({
-  agent: found.command,
-  modelPolicy: denyFreeHostedModels, // still applied: it decides which providers and models are offered
+  agent,
+  modelPolicy: modelPolicyUnder(chat.setup.limits, myPolicy), // which providers and models are offered
   allowCustomProviders: false,
-  connect: (done) => openMyLoginDialog(done), // or chat.openLogin()
-  onChanged: async () => restartMyAgent(), // a throw is reported on the page
+  connect: () => chat.chat?.openLogin(),
+  onChanged: async () => void (await chat.chat?.restartAgent()), // an error is shown on the page
 });
 myPreferencesDialog.add(settings.page); // Adw.PreferencesPage
-```
 
-The page starts the private server when it is shown and stops it when it is hidden, so one built into a
-dialog nobody opens starts nothing.
-
-```ts
-const facts = await probeConnections(found.command); // ConnectionFacts: connected | none | unknown
+const connection = await probeConnections(agent); // connected | none | unknown
 const welcome = createOnboardingPage(
-  { enabled: true, noAgent: false, loginAvailable: chat.hasLogin, connection: facts, dismissed: false },
-  { onConnect: () => chat.openLogin(), onContinue: () => showMyChatPage() },
+  // freeModels: false under limits, so that the page does not offer them.
+  { enabled: true, noAgent: false, loginAvailable: true, connection, dismissed: false, freeModels: false },
+  { onConnect: () => chat.chat?.openLogin(), onContinue: () => showMyChatPage() },
 );
 if (welcome !== null) myStack.add_named(welcome.widget, 'welcome'); // Adw.StatusPage
 ```
 
-**`null` is an answer, not an error, and it is not yours to invent.** `onboardingView` says no in five
-ways (you did not ask for it, no agent was found, no login can run, a provider is already connected, the
-person already continued without one), and a host drawing the page from its own reading of those facts
-would be the "an offer, never a wall" rule reimplemented differently. `probeConnections` costs one
-private login server, briefly, which is why it is your call to make and not the page's; any failure,
-timeout or abort is `unknown`, and `unknown` means show the ordinary chat.
-
-With `providerOnboarding: true` the chat widget does all of this by itself — mount these only if you
-want them somewhere else.
+`null` means that there is nothing to ask: a provider is connected, no login is possible, or it is not known. Show the
+chat then. `probeConnections` starts the agent's private login server for a moment, and so does the settings page while
+it is on screen.
 
 ## Close with the window
 
@@ -235,7 +225,7 @@ Put the module in your manifest's `modules`, **before** your own module, and kee
 catalog, nothing is downloaded when you generate, and an entry without a checksum fails loudly. In code,
 `flatpakAgentModule(agent, arches?)` from `@lotsman/core` returns the same object. Lotsman's own manifest
 carries the identical module (a test compares them byte for byte), so a refresh of the pin reaches you by
-regenerating. Then point `agentSource` at `'bundled'`, as above.
+regenerating. `EmbeddedChat` finds the copy by itself.
 
 The module installs `/app/bin/apply_extra`, and flatpak runs only that one file. If your app already ships
 `extra-data` of its own, merge the generated script's `commands` into your `apply_extra` rather than adding the
@@ -318,7 +308,7 @@ What it promises:
   agent may keep its own session under your data directory.
 - **The model gate comes first.** `modelPolicy` is required, and a model lotsman cannot identify is refused
   like a denied one, before the prompt is sent. Pass `() => 'allow'` if you really mean "any model".
-- **Nobody is asked.** Permissions are declined by default, but an agent need not ask: pass `limits` (step 6), or
+- **Nobody is asked.** Permissions are declined by default, but an agent need not ask: pass `limits`, or
   the job can run whatever the agent's settings allow. A `gate` of your own may allow once; an
   "always" answer, an option the agent did not offer, or a throw is a decline, and a decline fails the
   job as `refused`.
