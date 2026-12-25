@@ -192,6 +192,7 @@ packages/core/src/questions/window-publish.ts
 packages/core/src/quota.ts
 packages/core/src/read-aloud.ts
 packages/core/src/reset-menu.ts
+packages/core/src/residue-gate.ts
 packages/core/src/restore-folder.ts
 packages/core/src/rewind.ts
 packages/core/src/run.ts
@@ -234,6 +235,7 @@ packages/core/src/usage.ts
 packages/core/src/users/schema.ts
 packages/core/src/users/users.ts
 packages/core/src/voice-button.ts
+packages/core/src/voice-commands.ts
 packages/core/src/voice-context.ts
 packages/core/src/voice-policy.ts
 packages/core/src/voice-setup.ts

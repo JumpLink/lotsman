@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 16:27+0100\n"
+"POT-Creation-Date: 2026-12-25 17:05+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -814,7 +814,7 @@ msgstr "Der Agent wartet auf deine Antwort."
 msgid "The agent exited. Your next message restarts it."
 msgstr "Der Agent wurde beendet. Deine nächste Nachricht startet ihn neu."
 
-#: packages/core/src/composer-state.ts:247
+#: packages/core/src/composer-state.ts:247 packages/widget/src/chat.ts:2225
 msgid "Stopped."
 msgstr "Gestoppt."
 
@@ -1755,25 +1755,25 @@ msgstr ""
 "Der Ordner {folder} ist nicht mehr da, deshalb wurde der Agent nicht "
 "gestartet. Der Chat kann weitergehen, sobald es wieder einen Ordner gibt."
 
-#: packages/core/src/failure.ts:352
+#: packages/core/src/failure.ts:353
 msgid "The provider did not say when the limit ends."
 msgstr "Der Anbieter hat nicht gesagt, wann das Limit endet."
 
-#: packages/core/src/failure.ts:359
+#: packages/core/src/failure.ts:360
 msgid "The limit ends in {days} day ({date})."
 msgid_plural "The limit ends in {days} days ({date})."
 msgstr[0] "Das Limit endet in {days} Tag ({date})."
 msgstr[1] "Das Limit endet in {days} Tagen ({date})."
 
-#: packages/core/src/failure.ts:367
+#: packages/core/src/failure.ts:368
 msgid "The limit ends in about {duration} (around {time})."
 msgstr "Das Limit endet in etwa {duration} (gegen {time} Uhr)."
 
-#: packages/core/src/failure.ts:567
+#: packages/core/src/failure.ts:568
 msgid "The agent wants you to log in first"
 msgstr "Der Agent möchte, dass du dich zuerst anmeldest"
 
-#: packages/core/src/failure.ts:569
+#: packages/core/src/failure.ts:570
 msgid ""
 "It cannot answer a prompt until somebody has logged in. Everything else "
 "keeps working; the prompt on screen was not sent."
@@ -1782,11 +1782,11 @@ msgstr ""
 "andere funktioniert weiter; der Prompt auf dem Bildschirm wurde nicht "
 "gesendet."
 
-#: packages/core/src/failure.ts:579
+#: packages/core/src/failure.ts:580
 msgid "The model refused the request"
 msgstr "Das Modell hat die Anfrage abgelehnt"
 
-#: packages/core/src/failure.ts:587
+#: packages/core/src/failure.ts:588
 msgid ""
 "The provider turned this request down. It may be limited by region or rate, "
 "or it may need a login. Choose another model, or run lotsman auth in a "
@@ -1796,11 +1796,11 @@ msgstr ""
 "Region oder Rate begrenzt, oder es braucht einen Login. Wähle ein anderes "
 "Modell oder führe lotsman auth in einem Terminal aus."
 
-#: packages/core/src/failure.ts:596
+#: packages/core/src/failure.ts:597
 msgid "This model is not allowed here"
 msgstr "Dieses Modell ist hier nicht erlaubt"
 
-#: packages/core/src/failure.ts:604
+#: packages/core/src/failure.ts:605
 msgid ""
 "The app this chat is part of does not allow its data to be sent to this "
 "model, so the prompt was not sent. Choose another model from the list and "
@@ -1810,11 +1810,11 @@ msgstr ""
 "Modell gesendet werden, daher wurde der Prompt nicht gesendet. Wähle ein "
 "anderes Modell aus der Liste und sende ihn erneut."
 
-#: packages/core/src/failure.ts:614
+#: packages/core/src/failure.ts:615
 msgid "The provider account has no credit"
 msgstr "Das Konto beim Anbieter hat kein Guthaben"
 
-#: packages/core/src/failure.ts:618
+#: packages/core/src/failure.ts:619
 msgid ""
 "You are logged in, but the provider refused this request because the account "
 "has no credit. Choose a model that is free, or add credit at the provider."
@@ -1823,11 +1823,11 @@ msgstr ""
 "Konto kein Guthaben hat. Wähle ein kostenloses Modell oder lade Guthaben "
 "beim Anbieter auf."
 
-#: packages/core/src/failure.ts:626
+#: packages/core/src/failure.ts:627
 msgid "The provider is limiting requests"
 msgstr "Der Anbieter begrenzt die Anfragen"
 
-#: packages/core/src/failure.ts:628
+#: packages/core/src/failure.ts:629
 msgid ""
 "This is temporary. Wait until the limit ends, or choose another model for "
 "the next message."
@@ -1835,11 +1835,11 @@ msgstr ""
 "Das ist vorübergehend. Warte, bis das Limit endet, oder wähle für die "
 "nächste Nachricht ein anderes Modell."
 
-#: packages/core/src/failure.ts:635
+#: packages/core/src/failure.ts:636
 msgid "This agent cannot reopen this session"
 msgstr "Dieser Agent kann diese Sitzung nicht wieder öffnen"
 
-#: packages/core/src/failure.ts:637
+#: packages/core/src/failure.ts:638
 msgid ""
 "It advertises neither session/load nor session/resume, so there is no way "
 "for Lotsman to attach it to a conversation that already exists. Start a new "
@@ -1849,11 +1849,11 @@ msgstr ""
 "nicht an eine bestehende Unterhaltung anhängen. Starte einen neuen Chat, um "
 "weiterzumachen; die Unterhaltung wird nicht als leeres Protokoll angezeigt."
 
-#: packages/core/src/failure.ts:647
+#: packages/core/src/failure.ts:648
 msgid "The agent is not installed"
 msgstr "Der Agent ist nicht installiert"
 
-#: packages/core/src/failure.ts:648
+#: packages/core/src/failure.ts:649
 msgid ""
 "Lotsman could not find the agent program on this computer, so nothing was "
 "started."
@@ -1861,11 +1861,11 @@ msgstr ""
 "Lotsman hat das Agent-Programm auf diesem Computer nicht gefunden, deshalb "
 "wurde nichts gestartet."
 
-#: packages/core/src/failure.ts:655
+#: packages/core/src/failure.ts:656
 msgid "Node.js is missing or too old"
 msgstr "Node.js fehlt oder ist zu alt"
 
-#: packages/core/src/failure.ts:658
+#: packages/core/src/failure.ts:659
 msgid ""
 "This agent runs on Node.js {version} or newer. Install or update Node.js, "
 "then start a new chat."
@@ -1873,11 +1873,11 @@ msgstr ""
 "Dieser Agent läuft ab Node.js {version}. Installiere oder aktualisiere "
 "Node.js und starte dann einen neuen Chat."
 
-#: packages/core/src/failure.ts:667
+#: packages/core/src/failure.ts:668
 msgid "The agent is built for another processor"
 msgstr "Der Agent ist für einen anderen Prozessor gebaut"
 
-#: packages/core/src/failure.ts:669
+#: packages/core/src/failure.ts:670
 msgid ""
 "The program cannot run on this computer, for example an x86-64 build on an "
 "arm64 device. Install the build for this machine (uname -m names it) and try "
@@ -1887,11 +1887,11 @@ msgstr ""
 "auf einem arm64-Gerät. Installiere den Build für diese Maschine (uname -m "
 "nennt sie) und versuche es erneut."
 
-#: packages/core/src/failure.ts:677
+#: packages/core/src/failure.ts:678
 msgid "The API key was refused"
 msgstr "Der API-Schlüssel wurde abgelehnt"
 
-#: packages/core/src/failure.ts:679
+#: packages/core/src/failure.ts:680
 msgid ""
 "The provider rejected the API key this agent uses. Check the key in the "
 "environment the agent starts in, or sign in again, then send the prompt "
@@ -1904,17 +1904,22 @@ msgstr ""
 #: packages/core/src/first-run.ts:45
 msgid ""
 "The download did not finish. Check the internet connection and try again."
-msgstr "Das Herunterladen wurde nicht fertig. Prüfe die Internetverbindung und versuche es noch einmal."
+msgstr ""
+"Das Herunterladen wurde nicht fertig. Prüfe die Internetverbindung und "
+"versuche es noch einmal."
 
 #: packages/core/src/first-run.ts:48
 msgid ""
 "What arrived is not the expected file, so it was thrown away. Try again "
 "later."
-msgstr "Angekommen ist nicht die erwartete Datei, deshalb wurde sie verworfen. Versuche es später noch einmal."
+msgstr ""
+"Angekommen ist nicht die erwartete Datei, deshalb wurde sie verworfen. "
+"Versuche es später noch einmal."
 
 #: packages/core/src/first-run.ts:51
 msgid "It could not be stored. Is there enough free space on the disk?"
-msgstr "Es konnte nicht gespeichert werden. Ist genug Platz auf der Festplatte frei?"
+msgstr ""
+"Es konnte nicht gespeichert werden. Ist genug Platz auf der Festplatte frei?"
 
 #: packages/core/src/first-run.ts:53
 msgid "There is no download for this kind of computer."
@@ -1933,7 +1938,10 @@ msgid ""
 "The assistant needs a program that runs on this computer, and there is no "
 "download for this kind of computer. Install OpenCode, Claude Code or Pi "
 "yourself and start the app again."
-msgstr "Der Assistent braucht ein Programm, das auf diesem Computer läuft, und für diese Art von Computer gibt es keinen Download. Installiere OpenCode, Claude Code oder Pi selbst und starte die App neu."
+msgstr ""
+"Der Assistent braucht ein Programm, das auf diesem Computer läuft, und für "
+"diese Art von Computer gibt es keinen Download. Installiere OpenCode, Claude "
+"Code oder Pi selbst und starte die App neu."
 
 #: packages/core/src/first-run.ts:86
 msgid "Set Up the Assistant"
@@ -1943,7 +1951,9 @@ msgstr "Assistent einrichten"
 msgid ""
 "The assistant needs {agent}, a free program. It is downloaded once and stays "
 "in the folder of this app."
-msgstr "Der Assistent braucht {agent}, ein kostenloses Programm. Es wird einmal heruntergeladen und bleibt im Ordner dieser App."
+msgstr ""
+"Der Assistent braucht {agent}, ein kostenloses Programm. Es wird einmal "
+"heruntergeladen und bleibt im Ordner dieser App."
 
 #: packages/core/src/first-run.ts:93 packages/core/src/restore-folder.ts:119
 msgid "Try Again"
@@ -1970,13 +1980,19 @@ msgid ""
 "You need no account: it starts with a free model. The provider of that model "
 "gets what you write and what the assistant reads for you, and may store it "
 "and train on it. You can connect a provider of your own afterwards."
-msgstr "Du brauchst kein Konto: Er startet mit einem kostenlosen Modell. Dessen Anbieter bekommt, was du schreibst und was der Assistent für dich liest, und darf es speichern und damit trainieren. Danach kannst du einen eigenen Anbieter verbinden."
+msgstr ""
+"Du brauchst kein Konto: Er startet mit einem kostenlosen Modell. Dessen "
+"Anbieter bekommt, was du schreibst und was der Assistent für dich liest, und "
+"darf es speichern und damit trainieren. Danach kannst du einen eigenen "
+"Anbieter verbinden."
 
 #: packages/core/src/first-run.ts:117
 msgid ""
 "After that you connect a provider of your own. This app does not use the "
 "free models."
-msgstr "Danach verbindest du einen eigenen Anbieter. Die kostenlosen Modelle nutzt diese App nicht."
+msgstr ""
+"Danach verbindest du einen eigenen Anbieter. Die kostenlosen Modelle nutzt "
+"diese App nicht."
 
 #: packages/core/src/free-models.ts:76
 msgid ""
@@ -1988,19 +2004,19 @@ msgstr ""
 "speichern und damit trainieren. Für vertrauliche Daten wie Steuer- oder "
 "Kundendaten nicht geeignet, nur zum Ausprobieren empfohlen."
 
-#: packages/core/src/hands-free.ts:399
+#: packages/core/src/hands-free.ts:455
 msgid "The voice policy allows only engines on this machine."
 msgstr "Die Sprachrichtlinie erlaubt nur Engines auf diesem Rechner."
 
-#: packages/core/src/hands-free.ts:499
+#: packages/core/src/hands-free.ts:557
 msgid "No speech model."
 msgstr "Kein Sprachmodell."
 
-#: packages/core/src/hands-free.ts:827
+#: packages/core/src/hands-free.ts:921
 msgid "The microphone delivers no sound."
 msgstr "Das Mikrofon liefert keinen Ton."
 
-#: packages/core/src/hands-free.ts:1215
+#: packages/core/src/hands-free.ts:1471
 msgid "Mmh…"
 msgstr "Mmh…"
 
@@ -2131,13 +2147,18 @@ msgid ""
 "Without an account they answer only so many messages, and the other free "
 "models may refuse now, too. Connect a provider of your own to go on, or try "
 "again later."
-msgstr "Ohne Konto beantworten sie nur eine begrenzte Zahl von Nachrichten, und auch die anderen kostenlosen Modelle können jetzt ablehnen. Verbinde einen eigenen Anbieter, um weiterzumachen, oder versuche es später noch einmal."
+msgstr ""
+"Ohne Konto beantworten sie nur eine begrenzte Zahl von Nachrichten, und auch "
+"die anderen kostenlosen Modelle können jetzt ablehnen. Verbinde einen "
+"eigenen Anbieter, um weiterzumachen, oder versuche es später noch einmal."
 
 #: packages/core/src/limit-notice.ts:98
 msgid ""
 "Free models come and go. Choose another one, or connect a provider of your "
 "own."
-msgstr "Kostenlose Modelle kommen und gehen. Wähle ein anderes oder verbinde einen eigenen Anbieter."
+msgstr ""
+"Kostenlose Modelle kommen und gehen. Wähle ein anderes oder verbinde einen "
+"eigenen Anbieter."
 
 #: packages/core/src/limits/host-limits.ts:78
 msgid "{agent} cannot be kept to this app’s own tools."
@@ -3284,7 +3305,7 @@ msgstr "{program} wird aktualisiert…"
 
 #: packages/widget/src/adapter-dialog.ts:130
 #: packages/widget/src/adapter-dialog.ts:216
-#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2667
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2696
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -3412,80 +3433,84 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr "Der Chat wurde nicht zurückgesetzt"
 
-#: packages/widget/src/chat.ts:1390
+#: packages/widget/src/chat.ts:1395
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:2048
+#: packages/widget/src/chat.ts:2064
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:2086
+#: packages/widget/src/chat.ts:2102
 msgid "Choose the Repository…"
 msgstr "Repository wählen …"
 
-#: packages/widget/src/chat.ts:2086
+#: packages/widget/src/chat.ts:2102
 msgid "Choose Another Folder…"
 msgstr "Anderen Ordner wählen…"
 
-#: packages/widget/src/chat.ts:2155
+#: packages/widget/src/chat.ts:2171
 msgid "The chat can go on. Write a message."
 msgstr "Der Chat kann weitergehen. Schreib eine Nachricht."
 
-#: packages/widget/src/chat.ts:2282
+#: packages/widget/src/chat.ts:2220
+msgid "Waiting. Go on when you are ready."
+msgstr "Ich warte. Sprich weiter, wenn du so weit bist."
+
+#: packages/widget/src/chat.ts:2311
 msgid "Could not save your choice: {reason}"
 msgstr "Deine Auswahl konnte nicht gespeichert werden: {reason}"
 
-#: packages/widget/src/chat.ts:2367
+#: packages/widget/src/chat.ts:2396
 msgid "The agent did not stop it."
 msgstr "Der Agent hat es nicht beendet."
 
-#: packages/widget/src/chat.ts:2433
+#: packages/widget/src/chat.ts:2462
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] "Füge das Bild noch einmal an."
 msgstr[1] "Füge die Bilder noch einmal an."
 
-#: packages/widget/src/chat.ts:2493
+#: packages/widget/src/chat.ts:2522
 msgid "Resetting the chat…"
 msgstr "Chat wird zurückgesetzt…"
 
-#: packages/widget/src/chat.ts:2495
+#: packages/widget/src/chat.ts:2524
 msgid "Taking the chat to the other account…"
 msgstr "Der Chat zieht zum anderen Konto um …"
 
-#: packages/widget/src/chat.ts:2497
+#: packages/widget/src/chat.ts:2526
 msgid "Making the working folder…"
 msgstr "Arbeitsordner wird angelegt …"
 
-#: packages/widget/src/chat.ts:2499
+#: packages/widget/src/chat.ts:2528
 msgid "Setting up the working folder…"
 msgstr "Arbeitsordner wird eingerichtet …"
 
-#: packages/widget/src/chat.ts:2626
+#: packages/widget/src/chat.ts:2655
 msgid "How much it has left is not known."
 msgstr "Wie viel dort noch übrig ist, ist nicht bekannt."
 
-#: packages/widget/src/chat.ts:2666
+#: packages/widget/src/chat.ts:2695
 msgid "The account was not changed"
 msgstr "Das Konto wurde nicht gewechselt"
 
-#: packages/widget/src/chat.ts:2850 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:2879 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:3225
+#: packages/widget/src/chat.ts:3254
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:3510
+#: packages/widget/src/chat.ts:3539
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:3621
+#: packages/widget/src/chat.ts:3649
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
