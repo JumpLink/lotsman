@@ -158,14 +158,26 @@ template $LotsmanChat: Adw.Bin {
             ]
           }
 
-          Gtk.Label freeModelLabel {
-            use-markup: false;
-            wrap: true;
-            wrap-mode: word_char;
-            xalign: 0;
+          Gtk.Box {
+            orientation: vertical;
             hexpand: true;
             margin-top: 8;
             margin-bottom: 8;
+
+            Gtk.Label freeModelLabel {
+              use-markup: false;
+              wrap: true;
+              wrap-mode: word_char;
+              xalign: 0;
+            }
+
+            // The other way than a free model, in second place (`providerOnboarding: 'in-warning'`).
+            Gtk.Button freeModelConnect {
+              visible: false;
+              label: _("Connect a Provider…");
+              halign: start;
+              margin-top: 6;
+            }
           }
 
           Gtk.Button freeModelDismiss {
@@ -264,6 +276,18 @@ template $LotsmanChat: Adw.Bin {
                 wrap-mode: word_char;
                 justify: center;
               }
+            }
+
+            // A free model refused: a provider of the person's own is the way on.
+            Gtk.Button limitConnect {
+              visible: false;
+              label: _("Connect a Provider…");
+              halign: start;
+              margin-top: 6;
+
+              styles [
+                "suggested-action",
+              ]
             }
 
             // Under the text, not beside it: at 360 px the button left the sentence a few letters a line.

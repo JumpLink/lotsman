@@ -133,7 +133,15 @@ export interface AdapterOutcomeView {
 export function adapterOutcomeView(
   result: AdapterInstallResult,
   offer: Pick<AdapterOffer, 'label' | 'command'>,
+  readyAtOnce = false,
 ): AdapterOutcomeView {
+  if (result.ok && readyAtOnce)
+    return {
+      heading: _('Adapter installed'),
+      body: fmt(_('You can choose {agent} in a new chat now.'), { agent: offer.label }),
+      command: null,
+      restart: null,
+    };
   if (result.ok) {
     return {
       heading: _('Adapter installed'),

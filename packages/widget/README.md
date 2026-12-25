@@ -36,52 +36,32 @@ import { LotsmanChat } from '@lotsman/widget';
 
 ## Minimal example
 
-```ts
-import { homedir } from 'node:os';
+`EmbeddedChat` is the chat with everything about agents done ([ADR 0062](../../docs/adr/0062-a-hosts-limits-for-every-agent.md)):
 
+```ts
 import type Adw from '@girs/adw-1';
 
-import {
-  DEFAULT_AGENT,
-  emptyStateView,
-  gatherResolveContext,
-  lotsmanPathsUnder,
-  requireLauncher,
-  resolveDefault,
-  resolveRecorded,
-  type McpServer,
-} from '@lotsman/core';
-import { createSessionStore } from '@lotsman/session';
-import { LotsmanChat } from '@lotsman/widget';
+import type { McpServer } from '@lotsman/core';
+import { EmbeddedChat } from '@lotsman/widget';
 
-export function embedChat(window: Adw.ApplicationWindow, dataRoot: string, projectDir: string): LotsmanChat {
-  const paths = lotsmanPathsUnder(dataRoot);
-  const store = createSessionStore(paths.sessionsFile);
-
-  const found = resolveDefault(gatherResolveContext(paths, false));
-  const empty = emptyStateView({ agent: found });
-
+export function embedChat(window: Adw.ApplicationWindow, dir: string): EmbeddedChat {
   const mcpServers: McpServer[] = [
     { name: 'my-tools', command: '/usr/bin/my-mcp-server', args: [], env: [] },
   ];
 
-  const chat = new LotsmanChat({
-    agent: found?.command ?? requireLauncher(DEFAULT_AGENT),
-    agentSource: found?.source ?? 'host',
-    newChat: { cwd: projectDir, home: homedir() },
-    createSession: (record) => store.create(record),
-    appendTurns: (id, entries) => store.append(id, entries),
-    resolveAgent: async (id, source) =>
-      resolveRecorded(id, source, gatherResolveContext(paths, false, false)),
+  const chat = new EmbeddedChat({
+    // A folder of your app's own, only for this: conversations, a downloaded agent, the last choice.
+    dir,
+    // All an agent can use. The person is asked about each call, except of the tools named here.
     mcpServers,
-    ...(empty.kind === 'no-agent' ? { noAgent: empty } : {}),
+    limits: { unasked: [{ kind: 'read' }] },
+    // May only narrow: 'decline' refuses without asking, 'ask' asks the person.
     gate: (question) => (question.view.kind === 'delete' ? 'decline' : 'ask'),
     onNotice: (message) => console.log(`agent: ${message}`),
   });
-
   window.set_content(chat);
-  chat.newChat();
 
+  // Hold the window until the agent's process is gone, then close for real.
   window.connect('close-request', () => {
     void chat.shutdown().finally(() => window.destroy());
     return true;
@@ -89,6 +69,21 @@ export function embedChat(window: Adw.ApplicationWindow, dataRoot: string, proje
   return chat;
 }
 ```
+
+- It takes the agents found on the computer, with the picker when there is more than one, and the shipped opencode
+  where there is none. If nothing is there, one page with one button says what it downloads, how large it is and from
+  where.
+- **Agents have your `mcpServers` and nothing else**: no shell, no files, nothing of the person's settings. An agent
+  that cannot be held to that is not offered, and the card says why. To give this up, write `limits: 'none'`.
+- It keeps the conversations in `dir` (`chat.sessions`), and what New Chat last used. `newChat` sets a working folder;
+  without it, it is an empty one in `dir`.
+- `setting`, `accounts` and `pinned` go to `AgentSetup` (`chat.setup`): the agent the person set as default, their
+  accounts, one agent for a test. Every other option is one of `LotsmanChat` below. `onChat(chat)` gives you the
+  `LotsmanChat` once it is there. Await `chat.ready` in a test.
+- `chat.look()` looks again after the person installed something.
+
+`LotsmanChat` is the chat alone: you find the agent, store the conversations and set `limits` yourself. `AgentSetup`
+and its `chatOptions()` (`@lotsman/core`) are what `EmbeddedChat` uses for that.
 
 This is `app/tests/examples/embed.ts`, which is type-checked with the app. Each line is explained in the
 [host guide](../../docs/embedding.md).
@@ -115,7 +110,9 @@ This is `app/tests/examples/embed.ts`, which is type-checked with the app. Each 
 | `hostTools` | `HostToolPolicy` | The tools you confirm yourself (`hostConfirmed`), and whether an always-allow is the agent's to remember or lives one session (`alwaysAllow`). See below. |
 | `confirmTool` | `(question) => boolean \| Promise<boolean>` | Your own dialog for a `hostConfirmed` tool. `true` approves one call; everything else declines. See below. |
 | `toolPresenter` | `(call: ToolCallView) => ToolPresentation \| null` | Draw your own MCP calls in your words. Absent: every tool row is lotsman's. See below. |
-| `providerOnboarding` | `boolean` | Off by default. On: a new chat with no provider connected shows "Connect a provider" first. |
+| `providerOnboarding` | `boolean \| 'in-warning'` | Off by default. On: a new chat with no provider connected shows "Connect a provider" first. `'in-warning'`: no page; the warning about a free model offers it. |
+| `notOffered` | `readonly NotOffered[]` | Agents that are here and cannot be used in your app; the new chat's card names them with the reason. From `offeredUnderLimits`. |
+| `adapterReadyAtOnce` | `boolean` | A newly installed adapter can be used without a restart: you call `setAgents` from `onAdapterInstalled`. |
 | `allowCustomProviders` | `boolean` | Off by default. On: `providerSettingsPage()` lets the person add and remove custom providers (local models, any OpenAI-compatible endpoint). Off: the page lists them read-only. |
 | `onConversation` | `(record, current) => void` | A new conversation has its session and record; list it. Runs before the widget updates its own view. |
 | `onNotice` | `(message) => void` | A line from the agent that is not a transcript entry (it is also logged). |

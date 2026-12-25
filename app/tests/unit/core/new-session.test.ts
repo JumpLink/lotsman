@@ -286,6 +286,9 @@ export default async () => {
     });
 
     await it('says when the agent has never answered, instead of an empty model row', async () => {
+      const held = newChatCard({ settings: settings(null), agentLabel: 'OpenCode', folder: null });
+      expect(held.rows.some((row) => row.kind === 'folder')).toBe(false);
+      expect(held.summary).not.toContain('in ');
       const card = newChatCard({ settings: settings(null), agentLabel: 'OpenCode', folder: '/synthetic' });
       expect(card.rows.map((row) => (row.kind === 'page' ? row.page : row.kind))).toStrictEqual([
         'pending',

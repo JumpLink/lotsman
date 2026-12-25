@@ -1,6 +1,7 @@
 packages/core/src/account-usage.ts
 packages/core/src/acp-trace.ts
 packages/core/src/agents/account-edit.ts
+packages/core/src/agents/accounts-file.ts
 packages/core/src/agents/accounts.ts
 packages/core/src/agents/adapter-run.ts
 packages/core/src/agents/adapter-setup.ts
@@ -15,6 +16,7 @@ packages/core/src/agents/claude.ts
 packages/core/src/agents/detect.ts
 packages/core/src/agents/dev-agent.ts
 packages/core/src/agent-session.ts
+packages/core/src/agent-setup.ts
 packages/core/src/agents/flatpak-module.ts
 packages/core/src/agents/host-agents.ts
 packages/core/src/agents/install.ts
@@ -51,6 +53,7 @@ packages/core/src/change-account.ts
 packages/core/src/compaction.ts
 packages/core/src/composer-menu.ts
 packages/core/src/composer-state.ts
+packages/core/src/config-cache-file.ts
 packages/core/src/config-cache.ts
 packages/core/src/config-row.ts
 packages/core/src/config.ts
@@ -87,6 +90,7 @@ packages/core/src/env.ts
 packages/core/src/escape.ts
 packages/core/src/failure.ts
 packages/core/src/files.ts
+packages/core/src/first-run.ts
 packages/core/src/free-models.ts
 packages/core/src/hands-free.ts
 packages/core/src/hands-free-view.ts
@@ -139,6 +143,7 @@ packages/core/src/mic-view.ts
 packages/core/src/model-download.ts
 packages/core/src/model-policy.ts
 packages/core/src/naming.ts
+packages/core/src/new-session-file.ts
 packages/core/src/new-session.ts
 packages/core/src/notices.ts
 packages/core/src/onboarding.ts
@@ -247,7 +252,9 @@ packages/widget/src/config-row.ts
 packages/widget/src/confirmation-card.ts
 packages/widget/src/constants.ts
 packages/widget/src/css.ts
+packages/widget/src/embedded-chat.ts
 packages/widget/src/failure-dialog.ts
+packages/widget/src/first-run-page.ts
 packages/widget/src/i18n.ts
 packages/widget/src/image-attachment.ts
 packages/widget/src/image-strip.ts

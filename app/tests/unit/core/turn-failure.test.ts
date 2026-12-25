@@ -9,6 +9,7 @@ import {
   endsInFailure,
   failureText,
   isSilentTurn,
+  freeModelNotice,
   limitNotice,
   limitNoticeDue,
   noticeOnRecord,
@@ -61,6 +62,21 @@ export default async () => {
       expect(rateLimitOf(short)).toStrictEqual({ retryAfterSeconds: 30, usage: false });
       const long = new RpcError({ code: -32_603, message: 'x', data: { status: 429, retry_after: 13_320 } });
       expect(rateLimitOf(long)?.usage).toBe(true);
+    });
+
+    await it('knows the limit of the free models, where another free one is no way on', () => {
+      const refused = new RpcError({
+        code: -32_603,
+        message: 'Internal error: Free usage limit reached.',
+        data: { service: 'session', errorName: 'provider.free-limit' },
+      });
+      expect(rateLimitOf(refused)).toStrictEqual({ retryAfterSeconds: null, usage: false, free: true });
+      const record = [line('user', 'hi'), line('system', 'x', { failure: { kind: 'free-limit' } })];
+      const notice = noticeOnRecord(record, Date.parse(AT));
+      expect(notice).toStrictEqual(freeModelNotice('rate-limit', AT));
+      expect(notice?.free).toBe(true);
+      expect(notice?.body).toContain('Connect a provider');
+      expect(failureText({ kind: 'free-model' }).title).toBe(freeModelNotice('model', AT).heading);
     });
 
     await it('says a long wait in days with a date, a short one with a time', async () => {
