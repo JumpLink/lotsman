@@ -275,7 +275,13 @@ export interface WantedSettings {
 export type FolderNews =
   | { readonly how: 'made' }
   | { readonly how: 'moved'; readonly from: string }
-  | { readonly how: 'own'; readonly branch: string; readonly checkout: string };
+  | {
+      readonly how: 'own';
+      readonly branch: string;
+      readonly checkout: string;
+      /** What the person's setup command did there, in the words the agent gets. */
+      readonly setup?: string;
+    };
 
 export interface SessionRecord {
   /** The agent's own session id. Opaque; lotsman stores it and hands it back, never parses it. */
@@ -576,11 +582,11 @@ export function withAccount(record: SessionRecord, account: string | null): Sess
 
 /** `value` as `FolderNews`, `null` for anything else. */
 export function cleanFolderNews(value: unknown): FolderNews | null {
-  const { how, from, branch, checkout } = (value ?? {}) as Record<string, unknown>;
+  const { how, from, branch, checkout, setup } = (value ?? {}) as Record<string, unknown>;
   if (how === 'made') return { how };
   if (how === 'own')
     return typeof branch === 'string' && typeof checkout === 'string' && checkout.startsWith('/')
-      ? { how, branch, checkout }
+      ? { how, branch, checkout, ...(typeof setup === 'string' ? { setup } : {}) }
       : null;
   return how === 'moved' && typeof from === 'string' && from.startsWith('/') ? { how, from } : null;
 }

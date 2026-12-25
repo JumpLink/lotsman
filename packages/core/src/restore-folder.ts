@@ -37,6 +37,7 @@ export function folderNote(cwd: string, news: FolderNews): string {
     return [
       `[Note from Lotsman, not written by the person] Your working folder, ${cwd}, is a git worktree that Lotsman made for this session alone, on its own branch ${news.branch}.`,
       `The checkout the person works in is ${news.checkout}. Rules and files that lie in the folders above that one are not above this worktree; look there when you need them.`,
+      ...(news.setup === undefined ? [] : [news.setup]),
     ].join(' ');
   const what =
     news.how === 'made'

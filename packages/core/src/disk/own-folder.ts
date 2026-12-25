@@ -6,6 +6,7 @@
 import { confirmationAge } from '../confirmation.ts';
 import { displayCwd } from '../cwd.ts';
 import { _, fmt } from '../i18n.ts';
+import type { CopiedFile } from './folder-ready.ts';
 import { isInside, repositoryName } from './worktrees.ts';
 
 /** What the person chose in New Chat, or an agent asks for a session it starts. */
@@ -35,6 +36,8 @@ export interface OwnFolderOffer {
   readonly from: string;
   /** When `from` was last fetched, in milliseconds; `null`: it is a local branch, or nobody can say. */
   readonly fetchedAt: number | null;
+  /** Where `from` comes from, when it is a remote's branch: that one is fetched before the worktree is made. */
+  readonly remote: { readonly name: string; readonly branch: string } | null;
 }
 
 /** The reason in git's lock, for people and tools that meet it. */
@@ -68,6 +71,7 @@ export function ownFolderOfferFrom(output: string): OwnFolderOffer | null {
     subfolder: of('prefix').replace(/\/$/, ''),
     start,
     from: from.replace(/^refs\/(heads|remotes\/[^/]+)\//, ''),
+    remote: of('remote') !== '' && of('branch') !== '' ? { name: of('remote'), branch: of('branch') } : null,
     fetchedAt: from.startsWith('refs/remotes/') && known.length > 0 ? Math.max(...known) * 1000 : null,
   };
 }
@@ -119,19 +123,27 @@ export interface OwnFolderNote {
   readonly madeAt: number;
   /** Those it belongs to. None: the chat never came about. */
   readonly sessions: readonly string[];
+  /** The ignored files that came along (`.worktreeinclude`). */
+  readonly copied?: readonly CopiedFile[];
 }
+
+const isCopiedFile = (value: unknown): boolean => {
+  const { path, hash } = (value ?? {}) as Record<string, unknown>;
+  return typeof path === 'string' && typeof hash === 'string' && !/[\n\r]/.test(path + hash);
+};
 
 /** `null`: not one, or a part is missing. Then nothing may be removed on its word. */
 export function ownFolderNoteFrom(value: unknown): OwnFolderNote | null {
   if (typeof value !== 'object' || value === null) return null;
   const one = value as Record<string, unknown>;
-  const { state, repository, common, path, branch, start, mark, madeAt, sessions } = one;
+  const { state, repository, common, path, branch, start, mark, madeAt, sessions, copied } = one;
   if (state !== 'making' && state !== 'made') return null;
   const texts = [repository, common, path, branch, start, mark];
   if (!texts.every((text) => typeof text === 'string' && text !== '' && !text.includes('\n'))) return null;
   if (!(common as string).startsWith('/') || !(path as string).startsWith('/')) return null;
   if (typeof madeAt !== 'number' || !Array.isArray(sessions)) return null;
   if (!sessions.every((id) => typeof id === 'string')) return null;
+  if (copied !== undefined && !(Array.isArray(copied) && copied.every(isCopiedFile))) return null;
   return one as unknown as OwnFolderNote;
 }
 

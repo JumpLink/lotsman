@@ -46,6 +46,9 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
    chosen. Lotsman fetches that one branch first, for 10 seconds at most and without asking for a password. If that
    fails, it takes what is there and says how old it is. Changes not committed in the chosen folder do not come along,
    and the row says so.
+   - The fetch runs none of the repository's hooks, takes no tags and leaves the person's `FETCH_HEAD` alone. Git's own
+     question, askpass and SSH's questions are off. The person's credential helper is still asked, or a private
+     repository could not be fetched; one that opens a window of its own is stopped after the 10 seconds (assumed).
 6. **Hooks do not run, filters do.** A `post-checkout` hook can be a file of the branch itself, and what has to run has
    its place in point 17. Filters are needed, or Git LFS would leave pointers instead of files.
 7. **The agent is told** in one sentence: that this is a worktree, its branch, and where the main checkout is. That
@@ -124,6 +127,9 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
     ignored are copied, from the checkout chosen in New Chat to the same place in the new one. Regular files only: a link
     is not followed and not copied, and nothing is overwritten. At most 1000 files and 100 MB; what was left out is
     said. The note keeps a checksum of each, to tell later whether it was changed.
+    - The branch the worktree is on may ignore less than the checkout does. A file it does not ignore is not copied, or it
+      would be one `git add` away from a commit.
+    - The chat names the files, never what is in them.
 17. **A setup command per repository**, for example `gjsify install`, is typed by the person in New Chat or Preferences and
     kept in `settings.json`. **Lotsman takes no command from the repository**: that is a stranger's code, and can be another one
     on every branch. If that is wanted later, it needs a yes for the exact text, per repository, and again after every
@@ -133,7 +139,15 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
     - The chat shows it as one line with its output behind it. **The first message waits for it**, so an agent never needs to
       ask whether it is done. *Start Now* does not wait.
     - After a failure or 15 minutes the message goes out all the same, and the agent is told the exit code and where the
-      output is.
+      output is: `worktrees.d/<the six>.log`, `0600`, which goes with the note.
+    - **It ends whole.** After 15 minutes, with Stop, and when it is over by itself, everything it started ends too, so a
+      server left in the background does not stay. Stop ends it also after *Start Now*. Then the message is back in the
+      entry if no chat has begun.
+    - After *Start Now* the agent is told that it still runs, and with a later message how it ended.
+    - What is typed in New Chat is kept when the first message is sent, not before. If it cannot be kept, nothing is sent.
+      The process that hosts the sessions reads it from its own settings. The link between the two has no field for it, and
+      a paired device is not told what it is.
+    - A sub-session an agent starts in a worktree gets the same command, as the person set it.
 
 ### Coming back
 
@@ -263,5 +277,5 @@ Each is useful by itself; nothing is removed by itself before slice 5.
   folder, a detached HEAD, a split index, SHA-256 and LFS without a server. Hooks, signing, a file system monitor and a
   required filter on a changed file, all made to fail, were set, and none of them ran. One mark differs: a file added with `git add -N` comes back
   as an empty staged file with its content as a change.
-- **Not measured**: a real large project, a slow disk, a phone, the setup command, and the look for programs in this place.
+- **Not measured**: a real large project, a slow disk, a phone, a remote that asks for a password, and the look for programs in this place.
   The limits (an hour, 200 MB, 15 minutes, 1000 files) are chosen, not measured.

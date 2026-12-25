@@ -49,6 +49,7 @@ export type ChatBackend = Pick<
   | 'stageConfirmation'
   | 'stagePermissionRequest'
   | 'startConversation'
+  | 'startNow'
   | 'startedWith'
   | 'steer'
   | 'stop'

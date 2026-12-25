@@ -366,6 +366,64 @@ template $LotsmanChat: Adw.Bin {
         }
       }
 
+      // The person's setup command in a new worktree (ADR 0060): the first message waits for it, or not.
+      Adw.Clamp {
+        maximum-size: 720;
+        tightening-threshold: 720;
+
+        Gtk.Box setupNotice {
+          visible: false;
+          spacing: 12;
+          margin-start: 12;
+          margin-end: 12;
+          margin-top: 6;
+
+          styles [
+            "card",
+          ]
+
+          Gtk.Box {
+            orientation: vertical;
+            hexpand: true;
+            margin-top: 8;
+            margin-bottom: 8;
+            margin-start: 12;
+            spacing: 2;
+
+            Gtk.Label {
+              label: _("Your message waits for the setup");
+              wrap: true;
+              xalign: 0;
+
+              styles [
+                "heading",
+              ]
+            }
+
+            Gtk.Label setupCommand {
+              use-markup: false;
+              wrap: true;
+              wrap-mode: word_char;
+              lines: 2;
+              ellipsize: end;
+              xalign: 0;
+
+              styles [
+                "monospace",
+                "caption",
+              ]
+            }
+          }
+
+          Gtk.Button setupStart {
+            label: _("Start Now");
+            tooltip-text: _("Sends your message without waiting. The setup goes on.");
+            valign: center;
+            margin-end: 12;
+          }
+        }
+      }
+
       // A newer adapter than the one this chat's agent runs (issue #433, `staleAdapterNotice`): the old
       // process keeps the old model list until it restarts. The button restarts only this chat's agent.
       Adw.Clamp {

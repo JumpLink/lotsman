@@ -43,6 +43,9 @@ export declare const InternalChildren: [
   'folderProblem',
   'folderCreate',
   'folderChoose',
+  'setupNotice',
+  'setupCommand',
+  'setupStart',
   'adapterNotice',
   'adapterHeading',
   'adapterBody',
@@ -82,6 +85,9 @@ export interface Children {
   _folderProblem: Gtk.Label;
   _folderCreate: Gtk.Button;
   _folderChoose: Gtk.Button;
+  _setupNotice: Gtk.Box;
+  _setupCommand: Gtk.Label;
+  _setupStart: Gtk.Button;
   _adapterNotice: Gtk.Box;
   _adapterHeading: Gtk.Label;
   _adapterBody: Gtk.Label;

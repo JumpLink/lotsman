@@ -240,6 +240,7 @@ export class ChildChat implements ChatBackend, SubagentPage {
   setPermissionMode(): void {}
   setSessionMode(): void {}
   startConversation(): void {}
+  startNow(): void {}
   async restartAgent(): Promise<boolean> {
     return false;
   }

@@ -11,11 +11,15 @@ import { existsSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync 
 import { basename, dirname, join } from 'node:path';
 
 import {
+  chooseCopies,
+  copiesLine,
   isBranchName,
   isInside,
   isOwnFolderId,
   isStartPoint,
+  MOST_COPY_LIST,
   neverUsed,
+  notFetchedLine,
   OWN_FOLDER_LOCK,
   ownBranchName,
   OwnFolderError,
@@ -23,18 +27,25 @@ import {
   ownFolderName,
   ownFolderNoteFrom,
   ownFolderOfferFrom,
+  REBUILT_FOLDERS,
+  type CopiedFile,
+  type FolderLine,
   type MadeFolder,
   type OwnFolderNote,
   type OwnFolderOffer,
   type OwnFolderProblem,
   type OwnFolderWish,
+  type SetupEnd,
   UNUSED_MS,
 } from '@lotsman/core';
 
 import { runQuietly } from './disk-script.ts';
+import { runFolderSetup, type FolderSetup } from './folder-setup.ts';
 import { ensureDir, writePrivateFile } from './private-file.ts';
 
 const LOOK_MS = 20_000;
+/** As long as a first message may wait for a server that does not answer. */
+const FETCH_MS = 10_000;
 /** Well inside `UNUSED_MS`. */
 const BEAT_MS = 60_000;
 
@@ -97,10 +108,71 @@ start=$(g rev-parse -q --verify "$ref^{commit}") || exit 1
 prefix=$(g rev-parse --show-prefix)
 [ -z "$prefix" ] || [ "$(g cat-file -t "$start:\${prefix%/}")" = tree ] || exit 1
 printf 'start %s\\nfrom %s\\n' "$start" "$ref"
+for remote in $(g remote); do
+  case $ref in "refs/remotes/$remote/"*)
+    printf 'remote %s\\nbranch %s\\n' "$remote" "\${ref#"refs/remotes/$remote/"}"; break ;;
+  esac
+done
 for file in "$common/FETCH_HEAD" "$common"/worktrees/*/FETCH_HEAD; do
   ! grep -q "^$start" "$file" 2>/dev/null || stat -c 'fetched %Y' "$file" 2>/dev/null
 done
 stat -c 'fetched %Y' "$common/logs/$ref" "$common/logs/\${ref%/*}/HEAD" 2>/dev/null
+echo end`;
+
+/**
+ * Fetch one branch, and nothing beside it: no tags, no other branch, no clean-up, no hook. What the person's own
+ * settings say about where it lands holds. **It asks nobody anything**: no terminal, no window for a password, and ssh
+ * only with what needs none. Ended early, git takes its lock files along.
+ */
+export const FETCH_SCRIPT = `
+IFS= read -r common; IFS= read -r remote; IFS= read -r branch
+${QUIET_GIT}
+ssh=\${GIT_SSH_COMMAND:-$(g config core.sshCommand)}
+[ -n "$ssh" ] || [ -z "$GIT_SSH" ] || ssh="'$GIT_SSH'"
+export GIT_SSH_COMMAND="\${ssh:-ssh} -o BatchMode=yes -o ConnectTimeout=8"
+export GIT_ASKPASS=false SSH_ASKPASS=false SSH_ASKPASS_REQUIRE=never GCM_INTERACTIVE=never
+g -c credential.interactive=never fetch -q --no-tags --no-prune --no-recurse-submodules --no-write-fetch-head \\
+  --no-auto-maintenance -- "$remote" "refs/heads/$branch" >/dev/null 2>&1 && echo fetched`;
+
+/**
+ * What `.worktreeinclude` of the chosen checkout names and git ignores there, as `chooseCopies` reads it. Its patterns
+ * are those of a `.gitignore`. Git goes into no link and no other repository, and `stat` follows none.
+ */
+export const LIST_SCRIPT = `
+IFS= read -r from
+file=$from/.worktreeinclude
+[ -f "$file" ] && [ ! -L "$file" ] && cd "$from" || exit 0
+g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
+g ls-files -z --others --ignored --exclude-from="$file" </dev/null | g check-ignore -z --stdin |
+  xargs -0 -r stat --printf '%s %F/%n\\0' -- | head -c ${MOST_COPY_LIST}`;
+
+/**
+ * Copy the files named after the first two lines. One goes only where git ignores it in the new worktree too: that
+ * branch may have other rules, and then the agent's next `git add` would take a secret along. Nothing is read or
+ * written through a link, not even one in a folder above, and nothing that is there is replaced.
+ */
+export const COPY_SCRIPT = `
+IFS= read -r from; IFS= read -r to
+set -f
+real=$(cd -P -- "$from" && pwd -P) && cd "$to" || exit 1
+tr '\\n' '\\0' | git -c core.fsmonitor=false check-ignore -z --stdin | tr '\\0' '\\n' | while IFS= read -r name; do
+  case "/$name/" in */../* | */./* | *//*) continue ;; esac
+  base=\${name##*/}; dir=\${name%"$base"}; dir=\${dir%/}
+  at=$to; rest=$dir; ok=1
+  while [ -n "$rest" ]; do
+    at=$at/\${rest%%/*}
+    case $rest in */*) rest=\${rest#*/} ;; *) rest= ;; esac
+    if [ -L "$at" ]; then ok=; break; fi
+    [ -d "$at" ] || mkdir -- "$at" 2>/dev/null || { ok=; break; }
+  done
+  [ -n "$ok" ] && [ ! -e "$to/$name" ] && [ ! -L "$to/$name" ] || continue
+  (
+    cd -P -- "$real\${dir:+/$dir}" && [ "$(pwd -P)" = "$real\${dir:+/$dir}" ] || exit 1
+    [ -f "./$base" ] && [ ! -L "./$base" ] && cp -Pp -- "./$base" "$to/$name" </dev/null
+  ) 2>/dev/null || { rm -f -- "$to/$name"; continue; }
+  [ ! -L "$to/$name" ] || { rm -f -- "$to/$name"; continue; }
+  hash=$(git hash-object --no-filters -- "$to/$name" </dev/null) && printf 'copied %s %s\\n' "$hash" "$name"
+done
 echo end`;
 
 /**
@@ -109,6 +181,7 @@ echo end`;
  */
 export const MAKE_SCRIPT = `
 IFS= read -r common; IFS= read -r path; IFS= read -r branch; IFS= read -r start; IFS= read -r mark; IFS= read -r lock
+IFS= read -r fetched
 ${QUIET_GIT}
 ${TAKEN}
 git check-ref-format --branch "$branch" >/dev/null 2>&1 || { echo 'why name'; exit 1; }
@@ -118,16 +191,40 @@ echo branched
 unset GIT_NO_LAZY_FETCH
 out=$(g worktree add -q --lock --reason "$lock" -- "$path" "$branch" 2>&1) || { said "$out"; exit 1; }
 dir=$(git -C "$path" rev-parse --absolute-git-dir) && printf '%s\\n' "$mark" >"$dir/lotsman" || exit 1
+# What a fetch in this worktree would have left, and where LOOK_SCRIPT reads when it was.
+[ -z "$fetched" ] || printf '%s\\tnot-for-merge\\tbranch %s\\n' "$start" "$fetched" >"$dir/FETCH_HEAD"
 echo made`;
 
 /**
  * Take one back that no chat got. `half` is one that was cut off while git made it: nobody ever worked in it, and
  * what is there came out of git, so only that one goes by force. The branch goes only where it still is at its start.
+ * A whole one stays when it holds anything but what git has, the unchanged copies and the folders a build makes again.
  */
 const UNDO_SCRIPT = `
 IFS= read -r common; IFS= read -r path; IFS= read -r branch; IFS= read -r start; IFS= read -r mark; IFS= read -r lock
 IFS= read -r half
+copies=$(cat)
 ${QUIET_GIT}
+ours() { printf '%s\\n' "$copies" | grep -qxF "$(git hash-object --no-filters -- "$path/$1" 2>/dev/null) $1"; }
+left() {
+  { git -c core.fsmonitor=false -C "$path" status --porcelain -z --ignored </dev/null 2>/dev/null && printf '= end\\0'; } |
+    tr '\\0\\n' '\\n\\001' | {
+      while IFS= read -r line; do
+        one=\${line#???}
+        case $line in
+          '= end') exit 1 ;;
+          '!! '*/)
+            case "/\${one%/}" in ${[...REBUILT_FOLDERS].map((name) => `*/${name}`).join(' | ')}) continue ;; esac
+            find "$path/\${one%/}" ! -type d </dev/null | while IFS= read -r file; do
+              ours "\${file#"$path/"}" </dev/null || { echo other; break; }
+            done | grep -q other && exit 0 ;;
+          '!! '*) ours "$one" </dev/null || exit 0 ;;
+          *) exit 0 ;;
+        esac
+      done
+      exit 0
+    }
+}
 listed() { g worktree list --porcelain | grep -qxF "$1"; }
 if [ "$half" = half ]; then
   # By force only in the folder the note names, not where a link in its place leads.
@@ -143,7 +240,7 @@ if [ "$half" = half ]; then
 elif listed "worktree $path"; then
   dir=$(git -C "$path" rev-parse --absolute-git-dir 2>/dev/null) || exit 1
   [ "$(cat "$dir/lotsman" 2>/dev/null)" = "$mark" ] || exit 1
-  left=$(git -c core.fsmonitor=false -C "$path" status --porcelain --ignored 2>/dev/null) && [ -z "$left" ] || exit 1
+  ! left || exit 1
   g worktree unlock "$path" 2>/dev/null
   g worktree remove -- "$path" 2>/dev/null || { g worktree lock --reason "$lock" "$path" 2>/dev/null; exit 1; }
 fi
@@ -174,7 +271,13 @@ export interface OwnFoldersOptions {
   /** Where the worktrees are, `…/worktrees`; the notes are in `…/worktrees.d`. */
   readonly root: string;
   readonly log: (line: string) => void;
+  /**
+   * The setup command the person gave the repository `common`, read when a worktree is made. **From their settings
+   * file and nowhere else**; absent or `null`: nothing runs.
+   */
+  readonly setup?: (common: string) => string | null;
   readonly now?: () => number;
+  readonly fetchMs?: number;
 }
 
 export class OwnFolders {
@@ -232,8 +335,15 @@ export class OwnFolders {
   /** Rejects with an `OwnFolderError`, and then nothing of it is left. */
   async make(cwd: string, wish: OwnFolderWish, signal: AbortSignal): Promise<MadeFolder> {
     // Again, and not what New Chat showed: a fetch may have come in between.
-    const offer = await this.check(cwd, wish, signal);
+    let offer = await this.check(cwd, wish, signal);
     if ('why' in offer) throw new OwnFolderError(offer);
+    let fetched: boolean | null = null;
+    if (offer.remote !== null) {
+      fetched = await this.#fetch(offer, signal);
+      if (fetched) offer = await this.check(cwd, { ...wish, common: offer.common }, signal);
+      if ('why' in offer) throw new OwnFolderError(offer);
+    }
+    const { checkout, subfolder, from, fetchedAt, remote } = offer;
     let id: string;
     let note: OwnFolderNote;
     try {
@@ -266,29 +376,119 @@ export class OwnFolders {
     }, BEAT_MS);
     // No limit: a big repository takes its time, and the person has Stop.
     const { stdout } = await runQuietly(['sh', '-c', MAKE_SCRIPT], {
-      input: lines(note.common, note.path, note.branch, note.start, note.mark, OWN_FOLDER_LOCK),
+      input: lines(
+        note.common,
+        note.path,
+        note.branch,
+        note.start,
+        note.mark,
+        OWN_FOLDER_LOCK,
+        fetched && remote ? `'${remote.branch}' of ${remote.name}` : '',
+      ),
       limitMs: null,
       signal,
     });
-    clearInterval(beat);
     const problem = ownFolderMade(stdout, note.branch);
     if (problem !== null) {
+      clearInterval(beat);
       const branched = wish.branch === null || stdout.split('\n').includes('branched');
       await this.#undo(id, note, 'half', branched);
       throw new OwnFolderError(problem);
     }
+    const { copied, line } = await this.#copy(checkout, note.path, signal);
+    const made: OwnFolderNote = { ...note, state: 'made', ...(copied.length > 0 ? { copied } : {}) };
     try {
-      this.#write(id, { ...note, state: 'made' });
+      if (signal.aborted) throw new Error('stopped');
+      this.#write(id, { ...made, madeAt: this.#now() });
     } catch (error) {
+      clearInterval(beat);
       await this.#undo(id, note, 'half', true);
       throw new OwnFolderError({ why: 'other', said: reasonOf(error) });
     }
+    clearInterval(beat);
+    const command = this.#options.setup?.(note.common) ?? null;
+    const log = this.#log(id);
+    let running: Promise<unknown> = Promise.resolve();
+    const ending = new AbortController();
     return {
-      cwd: join(note.path, offer.subfolder),
-      news: { how: 'own', branch: note.branch, checkout: offer.checkout },
+      cwd: join(note.path, subfolder),
+      news: { how: 'own', branch: note.branch, checkout },
+      lines: [
+        ...(fetched === false ? [notFetchedLine(from, fetchedAt, new Date(this.#now()))] : []),
+        ...(line ? [line] : []),
+      ],
+      ...(command === null
+        ? {}
+        : {
+            setup: {
+              command,
+              log,
+              run: (stop: AbortSignal) => {
+                const run = this.#setUp(
+                  id,
+                  { command, cwd: note.path, log },
+                  AbortSignal.any([stop, ending.signal]),
+                );
+                running = run;
+                return run;
+              },
+            },
+          }),
       keepFor: (session) => this.#join(id, session),
-      discard: async () => void (await this.#undo(id, note, 'whole', true)),
+      discard: async () => {
+        ending.abort();
+        await running;
+        await this.#undo(id, made, 'whole', true);
+      },
     };
+  }
+
+  /** While it runs the note stays young, or another Lotsman would take the worktree for one left behind. */
+  async #setUp(id: string, setup: FolderSetup, signal: AbortSignal): Promise<SetupEnd> {
+    const beat = setInterval(() => {
+      try {
+        const note = this.note(id);
+        if (note?.sessions.length === 0) this.#write(id, { ...note, madeAt: this.#now() });
+      } catch {
+        // The next one.
+      }
+    }, BEAT_MS);
+    try {
+      return await runFolderSetup(setup, signal);
+    } finally {
+      clearInterval(beat);
+    }
+  }
+
+  async #fetch({ common, remote }: OwnFolderOffer, signal: AbortSignal): Promise<boolean> {
+    const { stdout } = await runQuietly(['sh', '-c', FETCH_SCRIPT], {
+      input: lines(common, remote!.name, remote!.branch),
+      limitMs: this.#options.fetchMs ?? FETCH_MS,
+      signal,
+    });
+    return stdout.includes('fetched');
+  }
+
+  /** What `.worktreeinclude` names. No limit on the time, but on the amount; the person has Stop. */
+  async #copy(
+    from: string,
+    to: string,
+    signal: AbortSignal,
+  ): Promise<{ readonly copied: readonly CopiedFile[]; readonly line: FolderLine | null }> {
+    const list = await runQuietly(['sh', '-c', LIST_SCRIPT], { input: lines(from), limitMs: null, signal });
+    const { take, left, more } = chooseCopies(list.stdout);
+    if (take.length === 0) return { copied: [], line: copiesLine([], left, more) };
+    const { stdout } = await runQuietly(['sh', '-c', COPY_SCRIPT], {
+      input: lines(from, to, ...take),
+      limitMs: null,
+      signal,
+    });
+    const copied = stdout.split('\n').flatMap((line): CopiedFile[] => {
+      const [, hash, path] = /^copied ([0-9a-f]+) (.+)$/.exec(line) ?? [];
+      return hash && path ? [{ path, hash }] : [];
+    });
+    const there = new Set(copied.map(({ path }) => path));
+    return { copied, line: copiesLine(copied, [...take.filter((path) => !there.has(path)), ...left], more) };
   }
 
   ids(): string[] {
@@ -386,6 +586,7 @@ export class OwnFolders {
         note.mark,
         OWN_FOLDER_LOCK,
         how,
+        ...(note.copied ?? []).map(({ path, hash }) => `${hash} ${path}`),
       ),
       limitMs: null,
     });
@@ -402,6 +603,7 @@ export class OwnFolders {
     } catch {
       // Not empty, or gone already.
     }
+    rmSync(this.#log(id), { force: true });
     rmSync(this.#file(id), { force: true });
   }
 
@@ -429,6 +631,11 @@ export class OwnFolders {
 
   #file(id: string): string {
     return join(this.#notes, `${id}.json`);
+  }
+
+  /** What the setup command wrote. */
+  #log(id: string): string {
+    return join(this.#notes, `${id}.log`);
   }
 }
 

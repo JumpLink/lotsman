@@ -67,7 +67,7 @@ export interface WorktreeState {
 }
 
 /** Folders that a build, a package manager or a test run makes again. Only as ignored folders, by exact name. */
-const REBUILT: ReadonlySet<string> = new Set([
+export const REBUILT: ReadonlySet<string> = new Set([
   'node_modules',
   'dist',
   'build',

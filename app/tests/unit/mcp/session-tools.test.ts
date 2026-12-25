@@ -1080,6 +1080,10 @@ export default async () => {
       expect((await r.call('session_start', wanting(`${ROOT}/repo`, { branch: 'a b' }))).text).toContain(
         'worktree.branch',
       );
+      // The setup command is the person's alone.
+      expect((await r.call('session_start', wanting(`${ROOT}/repo`, { setup: 'true' }))).text).toContain(
+        'unknown field "worktree.setup"',
+      );
       r.host.devices = () => [{ id: 'd1', name: 'Desk', online: true, agents: [{ id: 'beta', label: 'B' }] }];
       const there = await r.call('session_start', {
         settings: { agent: 'beta', cwd: '/there', worktree: true },

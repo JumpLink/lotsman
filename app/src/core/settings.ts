@@ -35,6 +35,7 @@ import {
   parseContextLimit,
   parseNewSessionMemory,
   parsePermissionMode,
+  isSetupCommand,
   isSpeechProvider,
   LOCAL_SPEECH,
   DEFAULT_PATIENCE,
@@ -100,6 +101,12 @@ export interface Settings {
    * in New Chat starts switched on.
    */
   readonly ownFolders?: readonly string[];
+  /**
+   * The setup command for a new worktree, by the repository's git folder (ADR 0060, point 17). **Typed by the person,
+   * in New Chat or Preferences**: no tool, no paired device and no file of a repository gets here, and the session host
+   * reads it only from this file.
+   */
+  readonly folderSetup?: Readonly<Record<string, string>>;
   /** How a new chat answers permission questions: the last choice, never a per-session grant. Absent: `manual`. */
   readonly permissionMode?: PermissionMode;
   /**
@@ -243,6 +250,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'lastCwd' &&
       key !== 'earlierCwds' &&
       key !== 'ownFolders' &&
+      key !== 'folderSetup' &&
       key !== 'permissionMode' &&
       key !== 'autoAfterRestart' &&
       key !== 'readAloud' &&
@@ -292,6 +300,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const ownFolders = value['ownFolders'];
   if (ownFolders !== undefined && !isFolderList(ownFolders))
     return { problem: '"ownFolders" must be a list of absolute paths', kind };
+  const folderSetup = value['folderSetup'];
+  if (folderSetup !== undefined && !isFolderSetup(folderSetup))
+    return { problem: '"folderSetup" must map absolute paths to a command in one line', kind };
   const dictationAutoSend = value['dictationAutoSend'];
   if (dictationAutoSend !== undefined && typeof dictationAutoSend !== 'boolean')
     return { problem: '"dictationAutoSend" must be true or false', kind };
@@ -355,6 +366,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
       ...(earlierCwds?.length ? { earlierCwds } : {}),
       ...(ownFolders?.length ? { ownFolders } : {}),
+      ...(folderSetup && Object.keys(folderSetup).length > 0 ? { folderSetup } : {}),
       ...(permissionMode ? { permissionMode } : {}),
       ...(autoAfterRestart !== undefined ? { autoAfterRestart } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
@@ -698,6 +710,25 @@ export function withLastCwd(settings: Settings, lastCwd: string): Settings {
     .slice(0, EARLIER_CWDS);
   const { earlierCwds: _old, ...rest } = settings;
   return { ...rest, lastCwd, ...(earlierCwds.length > 0 ? { earlierCwds } : {}) };
+}
+
+const isFolderSetup = (value: unknown): value is Record<string, string> =>
+  isRecord(value) &&
+  Object.entries(value).every(([path, command]) => path.startsWith('/') && isSetupCommand(command));
+
+/** The setup command of the repository `common`, or `null`. */
+export function folderSetupOf(settings: Settings, common: string): string | null {
+  const all = settings.folderSetup ?? {};
+  return Object.hasOwn(all, common) ? all[common]! : null;
+}
+
+/** An empty `command` takes it away. Throws for one that could not be read back. */
+export function withFolderSetup(settings: Settings, common: string, command: string): Settings {
+  const { folderSetup: { [common]: _old, ...others } = {}, ...rest } = settings;
+  const wanted = command.trim();
+  if (wanted !== '' && !isSetupCommand(wanted)) throw new Error(_('This command is too long.'));
+  const folderSetup = wanted === '' ? others : { ...others, [common]: wanted };
+  return { ...rest, ...(Object.keys(folderSetup).length > 0 ? { folderSetup } : {}) };
 }
 
 /** Whether the last new chat in the repository `common` got a worktree of its own. */
