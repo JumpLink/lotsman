@@ -220,8 +220,11 @@ export class MissingFolderError extends Error {
 
 /** The chat's own working folder could not be made (ADR 0060). Thrown before any process exists. */
 export class OwnFolderError extends Error {
-  constructor(readonly problem: OwnFolderProblem) {
+  readonly problem: OwnFolderProblem;
+
+  constructor(problem: OwnFolderProblem) {
     super(ownFolderProblemText(problem));
+    this.problem = problem;
     this.name = 'OwnFolderError';
   }
 }

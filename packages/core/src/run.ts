@@ -15,6 +15,7 @@ import {
   AcpClient,
   isAuthRequired,
   type ClientGate,
+  type McpServer,
   type SessionNotification,
   type StopReason,
 } from '@lotsman/acp';
@@ -29,6 +30,10 @@ import { nextAgentScope } from './agents/scope.ts';
 import { sessionTmpFolder, withSessionTmp, type SessionTmpFolder } from './agents/session-tmp.ts';
 import { StdioChannel, type AgentCommand } from './agents/stdio.ts';
 import { acpTraceSink } from './acp-trace.ts';
+import { limitedCommand, serversAtStart } from './limits/agent-limits.ts';
+import { heldServers, LimitsError, type HostLimits } from './limits/host-limits.ts';
+import { limitProblemOf } from './limits/offered.ts';
+import { HostToolRelay, type RelayGate } from './limits/relay.ts';
 import { channelTransport, tracedTransport } from '@lotsman/acp/transport';
 import { describeAuthMethods } from './auth.ts';
 import { AUTH_COMMAND, AuthRequiredError } from './failure.ts';
@@ -46,6 +51,16 @@ export interface AgentHandle {
    * kept: one that was only opened to ask something has none. Absent when the agent has no such folder.
    */
   readonly keepTmpFor?: SessionTmpFolder['keepFor'];
+  /**
+   * The host's servers as this agent gets them in a session call, when the host's limits hold. One that took
+   * them when it started gets none. Absent without limits.
+   */
+  readonly wire?: (servers: readonly McpServer[]) => McpServer[];
+  /**
+   * Resolves when the agent knows the host's tools, since a message before that would find none. With the names of
+   * servers whose tools it does not get, each once.
+   */
+  readonly toolsListed?: () => Promise<readonly string[]>;
   /**
    * End the agent. Resolves once the process has ended (bounded by `CLOSE_WAIT_MS`), so a caller that is
    * about to start a replacement can wait for the old one instead of racing its shutdown.
@@ -86,6 +101,12 @@ export interface OpenAgentOptions {
    * agent does as it likes.
    */
   mcpHold?: McpHold;
+  /** Start it with nothing but the host's tools, each call asked about here (ADR 0062). */
+  limited?: {
+    readonly limits: HostLimits;
+    readonly servers: readonly McpServer[];
+    readonly allow: RelayGate;
+  };
   /** The session it is started for, when there is one already: it gets the temporary folder it had before. */
   session?: string | null;
 }
@@ -113,7 +134,10 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
   if (updating) await updating;
   const logLines: string[] = [];
   const scope = nextAgentScope();
-  const command = options.mcpHold ? withMcpHold(options.command, options.mcpHold) : options.command;
+  const held = options.limited ? await holdAgent(options.command, options.limited, options.onLog) : null;
+  // The limits say what starts, and leave nothing for the switches of ADR 0052 to decide.
+  const command =
+    held?.command ?? (options.mcpHold ? withMcpHold(options.command, options.mcpHold) : options.command);
   const tmp = sessionTmpFolder(command, { session: options.session ?? null, scope: scope?.unit ?? null });
   const onHost = isSandboxed(currentSandboxFacts()) && command.bundled !== true;
   const channel = new StdioChannel({
@@ -140,6 +164,7 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
     ended = true;
     for (const resolve of waiting) resolve();
   });
+  if (held) transport.onClose(() => held.relay.close());
   const closeAndWait = (): Promise<void> => {
     client.close();
     if (ended) return Promise.resolve();
@@ -168,10 +193,36 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
       agentInfo: info ? `${info.name} ${info.version}` : 'an unnamed agent',
       agentGroup: group.id,
       ...(tmp ? { keepTmpFor: tmp.keepFor } : {}),
+      ...(held ? { wire: held.wire, toolsListed: () => held.relay.listed() } : {}),
       close: closeAndWait,
     };
   } catch (error) {
     client.close(`handshake failed: ${error instanceof Error ? error.message : String(error)}`);
+    throw error;
+  }
+}
+
+/** The relay for one agent process and the command that starts it with nothing else. */
+async function holdAgent(
+  command: AgentCommand,
+  { limits, servers, allow }: NonNullable<OpenAgentOptions['limited']>,
+  onLog?: (line: string) => void,
+) {
+  // Judged where agents are offered as well; here it holds for a caller that names an agent itself, and for a
+  // program that was replaced meanwhile.
+  const problem = await limitProblemOf(command);
+  if (problem !== null) throw new LimitsError(problem);
+  const now = heldServers(servers);
+  const relay = await HostToolRelay.start({ dir: limits.dir, allow, ...(onLog ? { onLog } : {}) });
+  try {
+    const atStart = serversAtStart(command.id);
+    return {
+      relay,
+      command: limitedCommand(command, atStart ? relay.wire(now) : [], limits.dir),
+      wire: (list: readonly McpServer[]): McpServer[] => (atStart ? [] : relay.wire(heldServers(list))),
+    };
+  } catch (error) {
+    relay.close();
     throw error;
   }
 }

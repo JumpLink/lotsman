@@ -1045,7 +1045,9 @@ const status = await runAdwaitaApp({
     version: APP_VERSION,
     website: 'https://jumplink.eu/lotsman/',
     license: 'AGPL-3.0-or-later',
-    comments: _('Lotsman is an AI assistant for your computer that works with different providers. It answers questions, works on your files and takes care of tasks for you.'),
+    comments: _(
+      'Lotsman is an AI assistant for your computer that works with different providers. It answers questions, works on your files and takes care of tasks for you.',
+    ),
   },
   // The same read `lotsman sessions` does, principal filter included: two surfaces listing different
   // sessions from one file would make one of them wrong, and nobody could say which.

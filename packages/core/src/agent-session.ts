@@ -221,6 +221,7 @@ import {
   hostConfirmDecision,
   hostToolProblems,
   sessionAnswer,
+  narrowestReject,
   toolGate,
   toolRefOf,
   type HostToolPolicy,
@@ -295,6 +296,10 @@ import { agentLabel } from './agents/new-chat.ts';
 import { takesMcpFromEnv, withMcpEnv } from './agents/pi.ts';
 import { AGENT_MODE_CATEGORY } from './composer-menu.ts';
 import { sessionMeta, type SessionMeta } from './session-meta.ts';
+import { serversAtStart } from './limits/agent-limits.ts';
+import { LimitsError, missingToolsText, notHostOnlyText, type HostLimits } from './limits/host-limits.ts';
+import { relayRequest, relayToolRef, RELAY_ONCE, runsUnasked } from './limits/relay-question.ts';
+import type { RelayCall } from './limits/relay.ts';
 import { canSupervise, modeToSet, onceOnly } from './supervised.ts';
 import {
   agentExitedEntry,
@@ -368,6 +373,11 @@ export interface AgentSessionEvents {
    * ends in `cancel`.
    */
   onPermission?(question: PermissionQuestion): Promise<string | null | undefined>;
+  /**
+   * The host's gate about a question that would be answered without the person. Only `true` lets it go on.
+   * Absent: there is no gate.
+   */
+  readonly onHostGate?: (question: PermissionQuestion) => Promise<boolean> | boolean;
   /**
    * Ask the **host** about a tool the host confirms itself (`hostTools.hostConfirmed`).
    *
@@ -594,6 +604,8 @@ export interface BoundSession {
   readonly agentChild?: true;
   /** Every act in it needs a person (`supervised.ts`). */
   readonly supervised?: true;
+  /** Begun under the host's limits (ADR 0062), as its record says. */
+  readonly hostOnly?: true;
   /** The names of the MCP servers it has on (ADR 0052), as its record holds them. Absent: all. */
   readonly mcp?: readonly string[];
   /** Messages at the end of its record without an answer (`unansweredAtEnd`). The next prompt marks them. */
@@ -868,6 +880,11 @@ export interface AgentSessionOptions {
    * sentence only this controller can keep.
    */
   readonly hostTools?: HostToolPolicy;
+  /**
+   * Hold every agent to the host's own tools (ADR 0062). Each call of one is asked about here, by its real
+   * name; whatever the agent asks about on its own is refused. Absent: the agent brings what it has.
+   */
+  readonly limits?: HostLimits;
 }
 
 /** What the controller needs of an `AgentHandle`: the connection, and a way to end it. */
@@ -875,6 +892,8 @@ interface AgentClientHandle {
   readonly client: AcpClient;
   readonly agentGroup?: string;
   readonly keepTmpFor?: AgentHandle['keepTmpFor'];
+  readonly wire?: AgentHandle['wire'];
+  readonly toolsListed?: AgentHandle['toolsListed'];
   close(): void | Promise<void>;
 }
 
@@ -985,6 +1004,7 @@ export class AgentSession {
   readonly #modelPolicy: ModelPolicy | undefined;
   readonly #turnContext: (() => string | null) | undefined;
   readonly #hostTools: HostToolPolicy | undefined;
+  readonly #limits: HostLimits | undefined;
   /**
    * The always-allows given in this window's sessions, under `hostTools.alwaysAllow: 'session'`.
    *
@@ -1300,6 +1320,7 @@ export class AgentSession {
     this.#modelPolicy = options.modelPolicy;
     this.#turnContext = options.turnContext;
     this.#hostTools = options.hostTools;
+    this.#limits = options.limits;
     // **Bound in the constructor, not at the first ask.** The desk owns "this question is on screen",
     // and the surface is what is on screen — wiring it lazily would mean the first request of the very
     // first turn took a different path from every one after it.
@@ -2878,7 +2899,7 @@ export class AgentSession {
       const answer = await withAuthHint('session/new', () =>
         handle.client.newSession({
           cwd,
-          mcpServers: mcp,
+          mcpServers: this.#wired(handle, mcp),
           ...this.#sessionMeta(null, command.id),
         }),
       );
@@ -2905,6 +2926,7 @@ export class AgentSession {
         supportsResumeSession: handle.client.supportsResumeSession,
         wanted,
         ...(pending.supervised ? { supervised: true } : {}),
+        ...(this.#limits ? { hostOnly: true } : {}),
         // Also when there are none: a record without the field means every server (ADR 0052).
         mcp: recorded,
       });
@@ -2928,6 +2950,7 @@ export class AgentSession {
         cwd,
         agent: { ...agentRefOf(record), source },
         ...(pending.supervised ? { supervised: true } : {}),
+        ...(this.#limits ? { hostOnly: true } : {}),
       };
       if (current) {
         this.#session = session;
@@ -3013,6 +3036,15 @@ export class AgentSession {
     const lacking = this.#lacksFolder(session);
     if (this.#session?.id === session.id) this.#noteFolder(session, lacking);
     if (lacking) throw new MissingFolderError(session.cwd);
+    this.#checkLimits(session);
+  }
+
+  /**
+   * Measured: an agent keeps what it read in the history, also what a limited one would never read, and Pi even
+   * tells the model of the tools it had. So the limits hold for a session only from its first message on.
+   */
+  #checkLimits(session: BoundSession): void {
+    if (this.#limits && !session.hostOnly) throw new LimitsError(notHostOnlyText());
   }
 
   /**
@@ -3386,7 +3418,7 @@ export class AgentSession {
       handle.client.resumeSession({
         sessionId: session.id,
         cwd: session.cwd,
-        mcpServers: active,
+        mcpServers: this.#wired(handle, active),
         ...this.#sessionMeta(session.id, this.#agentIdOf(session)),
       }),
     );
@@ -3418,7 +3450,15 @@ export class AgentSession {
     return sessionMeta(agentId, {
       hold: this.#mcpHold(sessionId, command),
       supervised: this.#isSupervised(sessionId),
+      limited: this.#limits ? mcpServerNames(this.#activeMcp(sessionId)) : undefined,
     });
+  }
+
+  /** `servers` as they go to the agent: under the host's limits through the relay, never directly. */
+  #wired(handle: AgentClientHandle | null, servers: McpServer[]): McpServer[] {
+    if (!this.#limits) return servers;
+    if (!handle?.wire) throw new LimitsError('this agent was not started under the limits of the app');
+    return handle.wire(servers);
   }
 
   /**
@@ -3451,7 +3491,8 @@ export class AgentSession {
 
   /** The mark of the agent's own servers, or `null` where nobody can switch them. */
   #ownMcpMark(agentId: string): string | null {
-    return this.#ownMcpServers && holdsOwnMcp(agentId) ? ownMcpMark(agentId) : null;
+    // Under limits they never start, so there is nothing to switch.
+    return this.#ownMcpServers && !this.#limits && holdsOwnMcp(agentId) ? ownMcpMark(agentId) : null;
   }
 
   #ownMcpOn(sessionId: SessionId | null, agentId: string): boolean {
@@ -3507,6 +3548,7 @@ export class AgentSession {
     const shown = this.#session?.id ?? null;
     const names = this.#mcpNames(shown, agentId);
     // They start too where nobody can switch them, and then no list has their mark.
+    if (this.#limits) return serversAtStart(agentId) ? names : null;
     const own = this.#ownMcpOn(shown, agentId) ? [ownMcpMark(agentId)] : [];
     return mcpFixedAtStart(agentId, [...new Set([...names, ...own])], this.#mcpCwd());
   }
@@ -3602,6 +3644,18 @@ export class AgentSession {
 
   /** Send the prompt and settle the turn. Shared by an opened session and a new conversation. */
   async #deliver(handle: AgentClientHandle, body: string, session: BoundSession): Promise<void> {
+    if (handle.toolsListed) {
+      const lacking = await handle.toolsListed();
+      if (lacking.length > 0) {
+        const text = missingToolsText(lacking);
+        this.#record(session.id, [{ kind: 'system', text, at: this.#now(), sessionId: session.id }]);
+        this.#events.onNotice?.(text);
+      }
+      if (this.#cancelRequested) {
+        this.#endBeforeSending();
+        return;
+      }
+    }
     if (this.#isSupervised(session.id)) {
       const agentId = this.#agentIdOf(session);
       if (!canSupervise(agentId)) throw new Error(NOT_ASKING());
@@ -4222,7 +4276,7 @@ export class AgentSession {
           sessionId: child.id,
           cwd: child.cwd,
           // Its chat's servers and its chat's rule about the agent's own ones.
-          mcpServers: this.#activeMcp(parent.id),
+          mcpServers: this.#wired(this.#handle, this.#activeMcp(parent.id)),
           ...this.#sessionMeta(parent.id, this.#agentIdOf(parent)),
         }),
       );
@@ -4605,8 +4659,19 @@ export class AgentSession {
       const handle = await this.#open({
         // Only the process sees the server list; `#handleCommand` stays the launcher, so a toggle never
         // reads as a different agent and retires the process.
-        command: withMcpEnv(plain, mcp),
-        mcpHold: this.#mcpHold(this.#session?.id ?? null, command),
+        ...(this.#limits
+          ? {
+              command: plain,
+              limited: {
+                limits: this.#limits,
+                servers: mcp,
+                allow: (call: RelayCall, signal: AbortSignal) => this.#allowHostTool(call, signal),
+              },
+            }
+          : {
+              command: withMcpEnv(plain, mcp),
+              mcpHold: this.#mcpHold(this.#session?.id ?? null, command),
+            }),
         session: this.#session?.id ?? null,
         gate: this.#gate(),
         concurrentPermissions: this.#inlinePermissions,
@@ -4632,6 +4697,8 @@ export class AgentSession {
         close: handle.close,
         ...(handle.agentGroup === undefined ? {} : { agentGroup: handle.agentGroup }),
         ...(handle.keepTmpFor ? { keepTmpFor: handle.keepTmpFor } : {}),
+        ...(handle.wire ? { wire: handle.wire } : {}),
+        ...(handle.toolsListed ? { toolsListed: handle.toolsListed } : {}),
       };
       this.#mcpSpawned = fixed;
       this.#watchTasks(handle.client);
@@ -4738,6 +4805,8 @@ export class AgentSession {
       // Always asked: not after Auto, not after a host's rule, not from a stored grant. Null is the
       // refusal the agent always got; so are no surface to ask, a refusal, a cancel and a failed read.
       readTextFile: async (request) => {
+        // The person's yes to one file is not the host's: under its limits no agent reads any.
+        if (this.#limits) return null;
         // A subagent's read is the parent chat's question, filed under the parent.
         const sessionId = this.#requester(request.sessionId).owner ?? request.sessionId;
         const found = outsideCandidate(request.path, this.#session?.cwd ?? this.#pending?.cwd ?? null);
@@ -4768,124 +4837,161 @@ export class AgentSession {
         }
         return readTextSlice(found.file, request);
       },
-      permission: async (asked: RequestPermissionRequest) => {
-        // **Whose question it is, from the request's own session id** (ADR 0016). A session this
-        // controller holds asks in its chat; a known subagent's child session asks in its parent's chat,
-        // labelled with the subagent's name; a session it cannot place asks here too, labelled "from
-        // another session". **Only the chat's own sessions may be answered by Auto or a stored grant**:
-        // the person chose those for this conversation's turns, not for work they cannot see.
-        const from = this.#requester(asked.sessionId, asked.toolCall?.toolCallId);
-        const sessionId = from.owner;
-        const subagent = from.subagent;
-        const supervised = this.#supervisedNow(sessionId);
-        const offered = supervised ? onceOnly(asked) : asked;
-        // The card and the line name the subagent already. An agent that asks under the parent's id puts the
-        // name into the title as well.
-        const title = asked.toolCall?.title;
-        const request =
-          subagent !== undefined && from.child !== offered.sessionId && typeof title === 'string'
-            ? { ...offered, toolCall: { ...offered.toolCall, title: withoutChildName(title, subagent) } }
-            : from.child !== undefined && this.#subagents.get(from.child)?.bound.canWrite
-              ? // Asked under its own id, for work the person gave it: the call as its transcript names it.
-                {
-                  ...offered,
-                  toolCall: {
-                    ...offered.toolCall,
-                    toolCallId: callIdOfChild(from.child, offered.toolCall.toolCallId),
-                  },
-                }
-              : offered;
-        const elsewhere = subagent !== undefined || from.foreign === true;
-        const label = from.foreign ? `another session ${from.child ?? String(request.sessionId)}` : subagent;
-        // **The gate's return value is an option id or `null`, not a decision.** `PermissionGate` is
-        // typed that way and the typing is the guardrail: a gate cannot answer "yes", only "this id
-        // the agent offered" or "nothing", and `answerFor` is where that becomes the protocol object.
-        const answer = (decision: PermissionDecision, how?: 'auto'): string | null => {
-          if (sessionId !== null) {
-            this.#record(sessionId, [
-              permissionDecisionEntry(request, sessionId, this.#now(), decision, how, label),
-            ]);
-          }
-          const asking = subagent === undefined ? undefined : this.#subagents.get(from.child ?? '');
-          if (asking && from.child !== undefined)
-            this.#tellSubagent(from.child, asking, [
-              permissionDecisionEntry(request, from.child, this.#now(), decision, how),
-            ]);
-          // `answerFor` is the one place the decision becomes a protocol object. The gate needs the id
-          // and not the object, so it is read back out of the `selected` outcome — and a
-          // `cancelled` outcome has no id, which is the same fact as `null`.
-          const outcome = answerFor(decision).outcome;
-          return outcome.outcome === 'selected' ? outcome.optionId : null;
-        };
-        this.#reportHostTools();
-        // **Both titles count for the host's rules**: the name in front is the model's to choose, so taking it
-        // off must not hide a tool the host confirms itself.
-        const sent = toolRefOf(asked);
-        const ref = { ...sent, names: [...new Set([...sent.names, ...toolRefOf(request).names])] };
-        // The same projection the desk will make of the same request — one pure function of one
-        // message, so there is no second opinion to drift, and `host-tools.ts` decides over exactly
-        // the options a dialog could have shown.
-        // Read from the line Lotsman wrote on the turn's prompt, like the transcript does.
-        const answering = parseOrigin(this.#turnText)?.from.session;
-        const about: Pick<
-          PermissionView,
-          'subagent' | 'childSession' | 'foreign' | 'changeNotShown' | 'answering'
-        > = {
-          ...(subagent !== undefined ? { subagent } : {}),
-          ...(subagent !== undefined && from.child !== undefined ? { childSession: from.child } : {}),
-          ...(from.foreign ? { foreign: true as const } : {}),
-          ...(answering !== undefined ? { answering } : {}),
-          // No tool line in this chat shows a subagent's call, so the card says when nothing shows the change.
-          ...(elsewhere && lacksChange(request) ? { changeNotShown: true as const } : {}),
-        };
-        const view: PermissionView = { ...permissionView(request), ...about };
-        const gate = toolGate({
-          view,
-          ref,
-          sessionId: sessionId ?? undefined,
-          policy: this.#policy(),
-          // A grant is valid for the session that gave it and is never consulted for one from elsewhere.
-          grants: elsewhere || supervised ? undefined : this.#grants,
-        });
-        // The host owns this one. lotsman's dialog is not shown, `onPermission` is not called, and the
-        // widest answer that can come back out is the agent's own `allow_once`.
-        if (gate.type === 'host-confirm') {
-          return answer(await this.#waitingForYou(() => this.#hostConfirm(view)));
-        }
-        // An always-allow this session already carries. Recorded like any other decision, so the
-        // transcript says what was approved and on whose earlier say-so.
-        if (gate.type === 'granted') {
-          return answer({ type: 'allowed', optionId: gate.optionId });
-        }
-        // **Auto answers only what `permission-mode.ts` lists, and only after the host's own rules above.**
-        // Never an `*_always`, never a reject; the answer is a transcript line like any other decision.
-        // A subagent's request is always put to the person: Auto was chosen for the chat's own turns,
-        // and a background subagent asks while nobody watches it.
-        if (this.#permissionMode === 'auto' && !elsewhere && !supervised) {
-          const optionId = autoAllowOption({ ...view, options: [...gate.options] });
-          if (optionId !== null) return answer({ type: 'allowed', optionId }, 'auto');
-        }
-        // No surface can ask: guardrail 2, unchanged. Recorded, because a refusal nobody can see is a
-        // policy in the wrong place. `dismissed` rather than a reason of its own, because there was
-        // never a dialog for anyone to dismiss — this is the same "nobody chose" as an Escape.
-        if (!this.#events.onPermission) {
-          this.#askedPermissions = true;
-          return answer({ type: 'not-answered', reason: 'dismissed' });
-        }
-        const decision = await this.#ask(request, gate.options, about);
-        if (decision.type !== 'allowed') return answer(decision);
-        // **Under `'session'` scope an "always" leaves here as a "once".** `sessionAnswer` swaps the
-        // id, lotsman remembers the always itself, and the agent is told about this call only — so the
-        // promise ends with the session and with this process, because the memory does.
-        const chosen = sessionAnswer(view, decision.optionId, this.#policy()?.alwaysAllow);
-        // No turn session means no key to remember it under, which is the fail-closed reading: the
-        // narrower id still goes out and the next call asks again. A request from elsewhere is keyed by
-        // its own session's id, which no request of this chat's own sessions ever looks up.
-        const grantKey = elsewhere ? (from.child ?? request.sessionId) : sessionId;
-        if (chosen.remember && typeof grantKey === 'string') this.#grants.allow(grantKey, ref);
-        return answer({ type: 'allowed', optionId: chosen.optionId });
-      },
+      permission: (asked: RequestPermissionRequest) =>
+        this.#limits ? this.#refuseOwnTool(asked) : this.#decide(asked),
     };
+  }
+
+  /**
+   * The agent asks about something of its own, under limits that leave it nothing of its own. The host's tools
+   * do not come this way (`#allowHostTool`), so this is refused without asking the person, and said.
+   */
+  #refuseOwnTool(asked: RequestPermissionRequest): string | null {
+    const { title } = toolRefOf(asked);
+    const sessionId = this.#requester(asked.sessionId, asked.toolCall?.toolCallId).owner;
+    const optionId = narrowestReject(asked.options ?? [])?.optionId;
+    const decision: PermissionDecision =
+      optionId === undefined ? { type: 'not-answered', reason: 'dismissed' } : { type: 'declined', optionId };
+    if (sessionId !== null)
+      this.#record(sessionId, [permissionDecisionEntry(asked, sessionId, this.#now(), decision)]);
+    this.#events.onNotice?.(`refused under the limits of the app: ${title}`);
+    return optionId ?? null;
+  }
+
+  /**
+   * One call of a host's tool, held by the relay until this answers. The same path as an agent's question, so
+   * `hostConfirmed`, the host's gate, a grant for the chat and the card mean the same for every agent.
+   */
+  async #allowHostTool(call: RelayCall, signal: AbortSignal): Promise<boolean> {
+    const sessionId = this.#turnSession ?? this.#agentSession;
+    if (sessionId === null) return false;
+    const chosen = await this.#decide(relayRequest(sessionId, call), call);
+    return chosen === RELAY_ONCE && !signal.aborted;
+  }
+
+  async #decide(asked: RequestPermissionRequest, call?: RelayCall): Promise<string | null> {
+    // **Whose question it is, from the request's own session id** (ADR 0016). A session this
+    // controller holds asks in its chat; a known subagent's child session asks in its parent's chat,
+    // labelled with the subagent's name; a session it cannot place asks here too, labelled "from
+    // another session". **Only the chat's own sessions may be answered by Auto or a stored grant**:
+    // the person chose those for this conversation's turns, not for work they cannot see.
+    const from = this.#requester(asked.sessionId, asked.toolCall?.toolCallId);
+    const sessionId = from.owner;
+    const subagent = from.subagent;
+    const supervised = this.#supervisedNow(sessionId);
+    const offered = supervised ? onceOnly(asked) : asked;
+    // The card and the line name the subagent already. An agent that asks under the parent's id puts the
+    // name into the title as well.
+    const title = asked.toolCall?.title;
+    const request =
+      subagent !== undefined && from.child !== offered.sessionId && typeof title === 'string'
+        ? { ...offered, toolCall: { ...offered.toolCall, title: withoutChildName(title, subagent) } }
+        : from.child !== undefined && this.#subagents.get(from.child)?.bound.canWrite
+          ? // Asked under its own id, for work the person gave it: the call as its transcript names it.
+            {
+              ...offered,
+              toolCall: {
+                ...offered.toolCall,
+                toolCallId: callIdOfChild(from.child, offered.toolCall.toolCallId),
+              },
+            }
+          : offered;
+    const elsewhere = subagent !== undefined || from.foreign === true;
+    const label = from.foreign ? `another session ${from.child ?? String(request.sessionId)}` : subagent;
+    // **The gate's return value is an option id or `null`, not a decision.** `PermissionGate` is
+    // typed that way and the typing is the guardrail: a gate cannot answer "yes", only "this id
+    // the agent offered" or "nothing", and `answerFor` is where that becomes the protocol object.
+    const answer = (decision: PermissionDecision, how?: 'auto'): string | null => {
+      if (sessionId !== null) {
+        this.#record(sessionId, [
+          permissionDecisionEntry(request, sessionId, this.#now(), decision, how, label),
+        ]);
+      }
+      const asking = subagent === undefined ? undefined : this.#subagents.get(from.child ?? '');
+      if (asking && from.child !== undefined)
+        this.#tellSubagent(from.child, asking, [
+          permissionDecisionEntry(request, from.child, this.#now(), decision, how),
+        ]);
+      // `answerFor` is the one place the decision becomes a protocol object. The gate needs the id
+      // and not the object, so it is read back out of the `selected` outcome — and a
+      // `cancelled` outcome has no id, which is the same fact as `null`.
+      const outcome = answerFor(decision).outcome;
+      return outcome.outcome === 'selected' ? outcome.optionId : null;
+    };
+    this.#reportHostTools();
+    // **Both titles count for the host's rules**: the name in front is the model's to choose, so taking it
+    // off must not hide a tool the host confirms itself.
+    const sent = toolRefOf(asked);
+    const ref = call
+      ? relayToolRef(call)
+      : { ...sent, names: [...new Set([...sent.names, ...toolRefOf(request).names])] };
+    // The same projection the desk will make of the same request — one pure function of one
+    // message, so there is no second opinion to drift, and `host-tools.ts` decides over exactly
+    // the options a dialog could have shown.
+    // Read from the line Lotsman wrote on the turn's prompt, like the transcript does.
+    const answering = parseOrigin(this.#turnText)?.from.session;
+    const about: Pick<
+      PermissionView,
+      'subagent' | 'childSession' | 'foreign' | 'changeNotShown' | 'answering'
+    > = {
+      ...(subagent !== undefined ? { subagent } : {}),
+      ...(subagent !== undefined && from.child !== undefined ? { childSession: from.child } : {}),
+      ...(from.foreign ? { foreign: true as const } : {}),
+      ...(answering !== undefined ? { answering } : {}),
+      // No tool line in this chat shows a subagent's call, so the card says when nothing shows the change.
+      ...(elsewhere && lacksChange(request) ? { changeNotShown: true as const } : {}),
+    };
+    const view: PermissionView = { ...permissionView(request), ...about };
+    const gate = toolGate({
+      view,
+      ref,
+      sessionId: sessionId ?? undefined,
+      policy: this.#policy(),
+      // A grant is valid for the session that gave it and is never consulted for one from elsewhere.
+      grants: elsewhere || supervised ? undefined : this.#grants,
+    });
+    const refused: PermissionDecision = { type: 'not-answered', reason: 'dismissed' };
+    // The host owns this one. lotsman's dialog is not shown, `onPermission` is not called, and the
+    // widest answer that can come back out is the agent's own `allow_once`.
+    if (gate.type === 'host-confirm') {
+      return answer(await this.#waitingForYou(() => this.#hostConfirm(view)));
+    }
+    // The host's own tool, and the host said it needs no question. Nobody decided, so nothing is recorded.
+    if (call && this.#limits && runsUnasked(this.#limits, call))
+      return (await this.#hostGate(view)) ? RELAY_ONCE : answer(refused);
+    // An always-allow this session already carries. Recorded like any other decision, so the
+    // transcript says what was approved and on whose earlier say-so.
+    if (gate.type === 'granted') {
+      return answer((await this.#hostGate(view)) ? { type: 'allowed', optionId: gate.optionId } : refused);
+    }
+    // **Auto answers only what `permission-mode.ts` lists, and only after the host's own rules above.**
+    // Never an `*_always`, never a reject; the answer is a transcript line like any other decision.
+    // A subagent's request is always put to the person: Auto was chosen for the chat's own turns,
+    // and a background subagent asks while nobody watches it.
+    if (this.#permissionMode === 'auto' && !elsewhere && !supervised) {
+      const optionId = autoAllowOption({ ...view, options: [...gate.options] });
+      if (optionId !== null)
+        return (await this.#hostGate(view)) ? answer({ type: 'allowed', optionId }, 'auto') : answer(refused);
+    }
+    // No surface can ask: guardrail 2, unchanged. Recorded, because a refusal nobody can see is a
+    // policy in the wrong place. `dismissed` rather than a reason of its own, because there was
+    // never a dialog for anyone to dismiss — this is the same "nobody chose" as an Escape.
+    if (!this.#events.onPermission) {
+      this.#askedPermissions = true;
+      return answer({ type: 'not-answered', reason: 'dismissed' });
+    }
+    const decision = await this.#ask(request, gate.options, about);
+    if (decision.type !== 'allowed') return answer(decision);
+    // **Under `'session'` scope an "always" leaves here as a "once".** `sessionAnswer` swaps the
+    // id, lotsman remembers the always itself, and the agent is told about this call only — so the
+    // promise ends with the session and with this process, because the memory does.
+    const chosen = sessionAnswer(view, decision.optionId, this.#policy()?.alwaysAllow);
+    // No turn session means no key to remember it under, which is the fail-closed reading: the
+    // narrower id still goes out and the next call asks again. A request from elsewhere is keyed by
+    // its own session's id, which no request of this chat's own sessions ever looks up.
+    const grantKey = elsewhere ? (from.child ?? request.sessionId) : sessionId;
+    if (chosen.remember && typeof grantKey === 'string') this.#grants.allow(grantKey, ref);
+    return answer({ type: 'allowed', optionId: chosen.optionId });
   }
 
   /**
@@ -4900,6 +5006,20 @@ export class AgentSession {
     if (this.#hostToolsReported) return;
     this.#hostToolsReported = true;
     for (const problem of hostToolProblems(this.#hostTools)) this.#events.onNotice?.(problem);
+  }
+
+  /**
+   * The host's gate, for an answer the person is not asked for: Auto, a grant, a tool that needs no question.
+   * One that goes to the person passes it in the surface. No gate lets it through; a broken one does not.
+   */
+  async #hostGate(view: PermissionView): Promise<boolean> {
+    const ask = this.#events.onHostGate;
+    if (ask === undefined) return true;
+    try {
+      return (await ask({ id: `g${this.#hostConfirmId++}`, view })) === true;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -5136,7 +5256,7 @@ export class AgentSession {
         handle.client.reattach(session.id, {
           cwd: session.cwd,
           ...(this.#mcpServers || this.#isSupervised(session.id)
-            ? { mcpServers: this.#activeMcp(session.id) }
+            ? { mcpServers: this.#wired(handle, this.#activeMcp(session.id)) }
             : {}),
           ...this.#sessionMeta(session.id, this.#agentIdOf(session)),
         }),
@@ -5502,6 +5622,8 @@ export class AgentSession {
 
   /** The host's rules, plus lotsman remembering an "always" itself where the surface says "in this chat". */
   #policy(): HostToolPolicy | undefined {
+    // Under limits the call is held here, so there is no agent that could remember an "always".
+    if (this.#limits) return { ...this.#hostTools, alwaysAllow: 'session' };
     if (!this.#inlinePermissions || this.#hostTools?.alwaysAllow !== undefined) return this.#hostTools;
     return { ...this.#hostTools, alwaysAllow: 'session' };
   }

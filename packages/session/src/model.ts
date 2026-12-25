@@ -405,6 +405,12 @@ export interface SessionRecord {
    */
   supervised?: true;
   /**
+   * It was begun with nothing but the tools of the app it runs in (ADR 0062), so its stored history holds nothing
+   * an agent brought from the person's own settings. A fact about its past, not a permission: without it an app
+   * that asks for those limits does not continue the session.
+   */
+  hostOnly?: true;
+  /**
    * When the person put this session away (ADR 0055), ISO 8601. **Display only**, like `parent`: it grants and
    * forbids nothing. What the session started is put away with it without a mark of its own (`archivedIds`).
    * A new message takes the mark off (`holdsPrompt`, in the store). Absent: in the list.
@@ -446,6 +452,7 @@ export interface NewSession {
   mcp?: readonly string[];
   at: string;
   supervised?: true;
+  hostOnly?: true;
 }
 
 export function newSession(input: NewSession): SessionRecord {
@@ -465,6 +472,7 @@ export function newSession(input: NewSession): SessionRecord {
   if (input.agentSource) record.agentSource = input.agentSource;
   if (input.agentAccount !== undefined) record.agentAccount = input.agentAccount;
   if (input.supervised) record.supervised = true;
+  if (input.hostOnly) record.hostOnly = true;
   const mcp = cleanMcp(input.mcp);
   if (mcp !== null) record.mcp = mcp;
   assertScopeIsNotAuthority(record as unknown as Record<string, unknown>);

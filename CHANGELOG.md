@@ -8,6 +8,13 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **An app that embeds the chat can limit every agent to the app's own tools**
+  ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)): `limits: { tools: 'host-only', dir }` for `LotsmanChat`
+  and `runJob`. No shell, no files, no web, no servers, hooks or memory of the person's. Lotsman stands between the agent
+  and the app's MCP servers, so `hostConfirmed`, `gate` and the person decide about each call, whichever agent it is.
+  Claude Code, opencode and Pi can be held; an agent that cannot be is not offered, with the reason. **Without `limits`
+  these rules see only what an agent asks about, and opencode asks about nothing**: measured with the shipped copy.
+
 - **A website**, <https://jumplink.eu/lotsman/>, in English and German: what Lotsman is, pictures with invented content,
   the downloads of the newest release with a note on Windows and macOS, privacy and legal notice. Built from the metainfo;
   how to renew it: [docs/website.md](docs/website.md).
@@ -103,6 +110,9 @@ and also records changes that are not a release of their own.
 
 - **Lotsman is written with a capital L** in the app, and the texts of the website, the package and *About* are short:
   an AI assistant that works with different providers, without how it works inside.
+
+- **A host's `gate` is asked about every approval** ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)), also
+  one that Auto or an earlier "always" gives. Before, those went past it.
 
 - **"Select text" on a touch screen opens the whole message on a sheet**, with a handle at both ends of the
   selection. In the chat a selection had none and never reached past its paragraph. Hold a word or tap it twice; the

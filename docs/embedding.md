@@ -158,7 +158,7 @@ const mcpServers: McpServer[] = [{ name: 'my-tools', command: '/usr/bin/my-mcp-s
 
 Authorisation stays with your server: pass credentials as `env` or `headers` only for what the person
 may do. Do not rely on the agent's permission dialog to protect your tools; enforce access in the
-server (step 6 narrows what the dialog is offered, nothing more).
+server, and limit the agent to your tools (step 6).
 
 To show your calls in your own words ("Order placed" instead of `execute`), pass `toolPresenter`. It
 receives each tool call folded into a `ToolCallView`, whose `mcp` list names the server and tool the
@@ -168,9 +168,28 @@ presenter that throws falls back to lotsman's row. To record something your app 
 conversation, call `chat.appendHostItem({ type, text, data?, icon? })` (needs `appendTurns`). Details:
 [`@lotsman/widget`](../packages/widget/README.md#toolpresenter-renames-a-row-it-never-restatuses-it).
 
-## 6. Add your permission gate
+## 6. Limit the agent to your tools
 
-The agent asks before it acts; the person answers in a dialog. If your app has a policy of its own, pass
+**An agent can do far more than call your server, and it does not have to ask first.** opencode, also the shipped
+copy, runs shell commands and your writing tools without a question, and the person's own agent brings their
+servers, hooks and files. If your app has private data, or shows an agent text that others wrote, set `limits`:
+
+```ts
+limits: { tools: 'host-only', dir: dataDir, unasked: [{ kind: 'read' }] },
+```
+
+Every agent then has your `mcpServers` and nothing else: no shell, no files, no web, nothing of the person's
+settings. Each call of your tools waits for your rules below and for the person, except those in `unasked`; what is
+a `read` is what your server annotates as `readOnlyHint`. Your servers have to be stdio ones. `runJob` takes the
+same option. Offer the agents `offeredUnderLimits(context, setting)` returns: it leaves out those that cannot be held
+and says why. Chats begun without limits stay readable and are not continued. What was measured, and what does not
+hold: [ADR 0062](adr/0062-a-hosts-limits-for-every-agent.md).
+
+**Without `limits`, everything below sees only what an agent asks about.**
+
+### Your own policy
+
+If your app has a policy of its own, pass
 `gate`. It runs first and may answer `'ask'` (show the dialog) or `'decline'` (refuse without asking):
 
 ```ts
@@ -178,8 +197,8 @@ gate: (question) => (question.view.kind === 'delete' ? 'decline' : 'ask'),
 ```
 
 A gate can **only add restrictions.** There is no answer that approves, and a throw, a rejected promise
-or any other value counts as `'decline'`. If your policy code breaks, nothing is approved. Without a
-gate, every question goes to the person.
+or any other value counts as `'decline'`. If your policy code breaks, nothing is approved. It is asked as
+well where the person is not: in Auto, and for an "always" they gave earlier.
 
 ### Tools you confirm yourself
 
@@ -457,7 +476,8 @@ What it promises:
   agent may keep its own session under your data directory.
 - **The model gate comes first.** `modelPolicy` is required, and a model lotsman cannot identify is refused
   like a denied one, before the prompt is sent. Pass `() => 'allow'` if you really mean "any model".
-- **Nobody is asked.** Permissions are declined by default. A `gate` of your own may allow once; an
+- **Nobody is asked.** Permissions are declined by default, but an agent need not ask: pass `limits` (step 6), or
+  the job can run whatever the agent's settings allow. A `gate` of your own may allow once; an
   "always" answer, an option the agent did not offer, or a throw is a decline, and a decline fails the
   job as `refused`.
 - **The answer is JSON or an error.** Either the whole trimmed message is one JSON value, or the last

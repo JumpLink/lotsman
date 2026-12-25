@@ -2862,12 +2862,15 @@ msgid ""
 msgstr ""
 "Die Sitzungen dieses Geräts laufen in lotsman listen; übernimm sie dort."
 
-#: app/src/frontends/gui/main.ts:1048
+#: app/src/frontends/gui/main.ts:1049
 msgid ""
 "Lotsman is an AI assistant for your computer that works with different "
 "providers. It answers questions, works on your files and takes care of tasks "
 "for you."
-msgstr "Lotsman ist ein KI-Assistent für deinen Computer, der mit verschiedenen Anbietern funktioniert. Er beantwortet Fragen, arbeitet mit deinen Dateien und erledigt Aufgaben für dich."
+msgstr ""
+"Lotsman ist ein KI-Assistent für deinen Computer, der mit verschiedenen "
+"Anbietern funktioniert. Er beantwortet Fragen, arbeitet mit deinen Dateien "
+"und erledigt Aufgaben für dich."
 
 #: app/src/frontends/gui/mcp-login.ts:35
 msgid "This address is only for signing in to Lotsman."
