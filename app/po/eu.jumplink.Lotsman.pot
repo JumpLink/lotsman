@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 14:11+0100\n"
+"POT-Creation-Date: 2026-12-25 15:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -688,7 +688,7 @@ msgid "Not found on this machine"
 msgstr ""
 
 #: app/src/core/settings-view.ts:149
-msgid "Not known to this version of lotsman"
+msgid "Not known to this version of Lotsman"
 msgstr ""
 
 #: app/src/core/settings-view.ts:169
@@ -709,7 +709,7 @@ msgstr ""
 
 #: app/src/core/settings-view.ts:186
 msgid ""
-"lotsman will not overwrite that file, so choosing an agent is turned off "
+"Lotsman will not overwrite that file, so choosing an agent is turned off "
 "here."
 msgstr ""
 
@@ -719,7 +719,7 @@ msgstr ""
 
 #: app/src/core/settings-view.ts:193
 msgid ""
-"Your saved choice, {choice}, is not available here, so lotsman starts "
+"Your saved choice, {choice}, is not available here, so Lotsman starts "
 "{instead} instead."
 msgstr ""
 
@@ -1003,7 +1003,7 @@ msgid "going back did not work; run this yourself: {command}"
 msgstr ""
 
 #: app/src/frontends/cli/agents.ts:326
-msgid "list the agent launchers lotsman knows how to start"
+msgid "list the agent launchers Lotsman knows how to start"
 msgstr ""
 
 #: app/src/frontends/cli/agents.ts:331
@@ -1127,7 +1127,7 @@ msgstr ""
 
 #: app/src/frontends/cli/auth.ts:121
 msgid ""
-"the agent advertised an auth method without an id — nothing lotsman can do "
+"the agent advertised an auth method without an id — nothing Lotsman can do "
 "with it"
 msgstr ""
 
@@ -1156,7 +1156,7 @@ msgstr ""
 #: app/src/frontends/cli/cancel.ts:42
 msgid ""
 "no session with id {id} and no --agent — `lotsman sessions` lists what "
-"lotsman has"
+"Lotsman has"
 msgstr ""
 
 #: app/src/frontends/cli/cancel.ts:49
@@ -1419,8 +1419,8 @@ msgstr ""
 
 #: app/src/frontends/cli/login.ts:129
 msgid ""
-"opencode refused the request ({status}): it wants a password lotsman did not "
-"send — update lotsman and opencode"
+"opencode refused the request ({status}): it wants a password Lotsman did not "
+"send — update Lotsman and opencode"
 msgstr ""
 
 #: app/src/frontends/cli/login.ts:135
@@ -1456,7 +1456,7 @@ msgid "which agent (default: the bundled copy, else your own install)"
 msgstr ""
 
 #: app/src/frontends/cli/login.ts:242
-msgid "\"{wanted}\" is not a provider lotsman offers a login for. These are:"
+msgid "\"{wanted}\" is not a provider Lotsman offers a login for. These are:"
 msgstr ""
 
 #: app/src/frontends/cli/login.ts:265
@@ -1655,7 +1655,7 @@ msgid "refuse every tool call without asking"
 msgstr ""
 
 #: app/src/frontends/cli/resume.ts:81
-msgid "no session with id {id} — `lotsman sessions` lists what lotsman has"
+msgid "no session with id {id} — `lotsman sessions` lists what Lotsman has"
 msgstr ""
 
 #: app/src/frontends/cli/resume.ts:88
@@ -1691,7 +1691,7 @@ msgid "print the result as JSON"
 msgstr ""
 
 #: app/src/frontends/cli/sessions.ts:26
-msgid "list the sessions lotsman has recorded"
+msgid "list the sessions Lotsman has recorded"
 msgstr ""
 
 #: app/src/frontends/cli/sessions.ts:29
@@ -2611,12 +2611,11 @@ msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:1049
+#: app/src/frontends/gui/main.ts:1048
 msgid ""
-"An ACP client for GNOME: start a coding agent as a subprocess, watch it "
-"work, and answer the questions it asks. The agent brings its own model, its "
-"own tools and its own login — lotsman shows what it offers and asks before "
-"it acts. The same kernel as the command line."
+"Lotsman is an AI assistant for your computer that works with different "
+"providers. It answers questions, works on your files and takes care of tasks "
+"for you."
 msgstr ""
 
 #: app/src/frontends/gui/mcp-login.ts:35
@@ -3454,7 +3453,7 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:206
 msgid ""
-"A change applies the next time lotsman starts. This window keeps its agent."
+"A change applies the next time Lotsman starts. This window keeps its agent."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:209

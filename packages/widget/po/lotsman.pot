@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 13:57+0100\n"
+"POT-Creation-Date: 2026-12-25 15:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -167,7 +167,7 @@ msgstr ""
 msgid ""
 "Claude Code signs in through its own login: run `lotsman auth --agent "
 "claude` (it starts `claude auth login` and the browser opens), or set "
-"ANTHROPIC_API_KEY. lotsman never sees or stores the login."
+"ANTHROPIC_API_KEY. Lotsman never sees or stores the login."
 msgstr ""
 
 #: packages/core/src/agent-session.ts:620
@@ -268,7 +268,7 @@ msgstr ""
 msgid ""
 "Pi signs in through its own login: run `lotsman auth --agent pi --provider "
 "<id>` (it starts `pi auth login <id>`), or set the API key of your provider "
-"in its environment. lotsman never sees or stores it."
+"in its environment. Lotsman never sees or stores it."
 msgstr ""
 
 #: packages/core/src/agents/program-view.ts:46
@@ -1522,15 +1522,15 @@ msgstr ""
 msgid ""
 "{agents} is installed, but Lotsman needs its adapter to talk to it. Install "
 "the adapter below, or install opencode with the command under it. Then start "
-"lotsman again."
+"Lotsman again."
 msgstr ""
 
 #: packages/core/src/empty-state.ts:58
 msgid ""
-"lotsman starts a coding agent but found none on this machine. Install "
+"Lotsman starts a coding agent but found none on this machine. Install "
 "opencode with the command below, or install the Claude Code adapter (claude-"
-"agent-acp) or Pi with its adapter (pi-acp) with npm, or install lotsman from "
-"Flatpak, which bundles one. Then start lotsman again."
+"agent-acp) or Pi with its adapter (pi-acp) with npm, or install Lotsman from "
+"Flatpak, which bundles one. Then start Lotsman again."
 msgstr ""
 
 #: packages/core/src/empty-state.ts:65
@@ -1632,7 +1632,7 @@ msgstr ""
 #: packages/core/src/failure.ts:611
 msgid ""
 "It advertises neither session/load nor session/resume, so there is no way "
-"for lotsman to attach it to a conversation that already exists. Start a new "
+"for Lotsman to attach it to a conversation that already exists. Start a new "
 "chat to continue; the conversation is not shown as an empty transcript."
 msgstr ""
 
@@ -1891,7 +1891,7 @@ msgstr ""
 
 #: packages/core/src/model-policy.ts:216
 msgid ""
-"lotsman cannot tell which model this agent would use, so nothing was sent."
+"Lotsman cannot tell which model this agent would use, so nothing was sent."
 msgstr ""
 
 #: packages/core/src/new-session.ts:540
@@ -3245,8 +3245,8 @@ msgstr ""
 
 #: packages/widget/src/login-dialog.ts:236
 msgid ""
-"opencode answered {status}: it wants a password lotsman does not have. Close "
-"this and try again; if it stays, update lotsman and opencode."
+"opencode answered {status}: it wants a password Lotsman does not have. Close "
+"this and try again; if it stays, update Lotsman and opencode."
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:247
@@ -3269,7 +3269,7 @@ msgstr ""
 
 #: packages/widget/src/login-dialog.ts:284
 msgid ""
-"Use your own subscription, account or API key. lotsman stores nothing: the "
+"Use your own subscription, account or API key. Lotsman stores nothing: the "
 "agent keeps it."
 msgstr ""
 
