@@ -108,3 +108,24 @@ over it. A new top-level session is allowed, but only when it is chosen delibera
    - the accounting lives in memory, like the rest of the desk's tree. After a restart a root is
      like one of the person's sessions, at depth 0, and counted against nobody;
    - it is refused together with `device`, since a start on another device stays a child there.
+
+## Amendment (2026-12-26): a short list, and ways to the rest (#550)
+
+With 387 sessions and an agent that offers hundreds of models, `lotsman_sessions_list` answered with 113,000
+characters, most of which the model that asked did not need.
+
+1. **The default is what matters now**, in one order: sessions that run or wait (at most 8 places), the last failed ones
+   (2), the caller's own (2), then the latest, 15 in all. The groups have limits so that none of them hides the
+   latest sessions. The answer counts what it leaves out, by status, so a ninth running session is never kept silent.
+2. **Arguments reach the rest:** `word` (in the title), `status`, `limit` (up to 100) and `skip`. A search
+   by word or status also finds the ended subagents that the plain list leaves out.
+3. **Models:** an agent with at most 12 shows all. One with more shows its default, the six used last by any session here
+   and a count. `agent="…"` lists every model of that one agent and no sessions; `word` narrows it.
+4. **A start checks against every model**, not the short list. An unknown one is refused with up to eight ids that share
+   parts of its name, or else with those in use. Lotsman still never picks a near one by itself.
+5. **The same rule** holds for `archived=true` and for the list of a paired device. That device tells no failed or ended
+   sessions, so asking for them there is refused instead of answered with "none".
+6. The tool's description, the server's instructions, Pi's copy of them and the main session's role say how to ask.
+   `lotsman sessions` on the command line is for people and stays complete.
+
+A test with 400 sessions and 400 models holds the default answer below 8 KB, as text and as data.

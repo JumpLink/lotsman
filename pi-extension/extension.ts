@@ -43,6 +43,13 @@ const WORKTREE_RULE =
   'worktree of its own: set settings.worktree in lotsman_session_start instead of running git worktree ' +
   'add, so that Lotsman knows whose it is. The rules of the repository itself come first.';
 
+/** The same words as `LIST_RULE` in `app/src/frontends/cli/tools.ts`, held to them by a test. */
+const LIST_RULE =
+  'lotsman_sessions_list is short on purpose: the sessions that work, wait or failed, your own and the ' +
+  'latest, and of an agent with many models its default and those in use. The rest is there: word searches ' +
+  'the titles, status filters, limit and skip go on, and agent="…" lists every model of one agent (with ' +
+  'word: those with it in their name). A model you know by name needs no look: just start with it.';
+
 /** The same words as `SESSION_TMP_RULE` in `packages/core/src/agents/session-tmp.ts`, held to them by a test. */
 const SESSION_TMP_RULE =
   "$TMPDIR is this session's own folder: use it instead of /tmp. It is removed a day after the session has " +
@@ -211,7 +218,7 @@ function registerServers(pi: PiMcpApi, raw: string): void {
   }
   const { TMPDIR, LOTSMAN_TMPDIR } = process.env;
   const rules = [
-    ...(sessionTools ? [SUBAGENT_RULE, WORKTREE_RULE] : []),
+    ...(sessionTools ? [SUBAGENT_RULE, WORKTREE_RULE, LIST_RULE] : []),
     ...(TMPDIR && TMPDIR === LOTSMAN_TMPDIR ? [SESSION_TMP_RULE] : []),
   ];
   if (rules.length > 0)
