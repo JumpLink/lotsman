@@ -37,6 +37,16 @@
       "recreate": "Which file system's low space the person was told of, by mount point and stage (ADR 0057). Lost, they are told once more. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
     },
     {
+      "path": "worktrees.d",
+      "class": "state",
+      "recreate": "Not recreatable: which chat has which worktree Lotsman made, with the repository's path, the branch and the commit it began at (ADR 0060). Lost, Lotsman treats those worktrees as somebody else's and never removes them by itself. Lives under $XDG_DATA_HOME/lotsman/ (LOTSMAN_DATA_DIR overrides), outside the checkout."
+    },
+    {
+      "path": "worktrees",
+      "class": "state",
+      "recreate": "Not recreatable: the git worktrees themselves, with whatever a chat has not committed yet (ADR 0060). What is committed is in the repository. Lives under $XDG_DATA_HOME/lotsman/ (LOTSMAN_DATA_DIR overrides), outside the checkout."
+    },
+    {
       "path": "memory-searches.json",
       "class": "derived",
       "recreate": "Which times of low memory an agent looked at, with the main cause and the session id (ADR 0053). Lost, a cause may be looked at once more. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."

@@ -20,6 +20,7 @@ export type ChatBackend = Pick<
   | 'chooseNewChatFolder'
   | 'chooseNewChatMode'
   | 'chooseNewChatOptions'
+  | 'chooseNewChatOwnFolder'
   | 'chooseNewChatServers'
   | 'commands'
   | 'configOptions'

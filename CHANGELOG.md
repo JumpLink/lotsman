@@ -8,6 +8,12 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **A new chat can have a working folder of its own** ([ADR 0060](docs/adr/0060-a-working-folder-of-its-own.md)). In a git
+  repository New Chat offers *Own Working Folder*: with the first message Lotsman makes a git worktree on a new branch, from
+  the default branch as it was last fetched, so chats do not get in each other's way. The name of the branch is optional.
+  If it cannot be made, the message is back in the entry with the reason. The choice is remembered per repository. *Open
+  Folder* in a chat's menu shows its folder, and *Disk Use* says which worktrees are Lotsman's own.
+
 - **Archive sessions, and delete them for good** ([ADR 0055](docs/adr/0055-archiving-and-deleting-sessions.md)).
   Swipe a row, or use its menu: the session leaves the list with everything it started, and *Undo* brings it back.
   Archived sessions have a page of their own; a message in one, or *Unarchive*, puts it back into the list. *Tidy

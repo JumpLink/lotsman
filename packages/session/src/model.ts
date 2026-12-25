@@ -268,8 +268,14 @@ export interface WantedSettings {
   effort?: string;
 }
 
-/** Its folder was gone: the person had it `made` again, empty, or `moved` the session on `from` it. */
-export type FolderNews = { readonly how: 'made' } | { readonly how: 'moved'; readonly from: string };
+/**
+ * Its folder was gone: the person had it `made` again, empty, or `moved` the session on `from` it. Or it is the
+ * chat's `own`: a git worktree Lotsman made for it (ADR 0060), on `branch`, from the repository at `checkout`.
+ */
+export type FolderNews =
+  | { readonly how: 'made' }
+  | { readonly how: 'moved'; readonly from: string }
+  | { readonly how: 'own'; readonly branch: string; readonly checkout: string };
 
 export interface SessionRecord {
   /** The agent's own session id. Opaque; lotsman stores it and hands it back, never parses it. */
@@ -570,8 +576,12 @@ export function withAccount(record: SessionRecord, account: string | null): Sess
 
 /** `value` as `FolderNews`, `null` for anything else. */
 export function cleanFolderNews(value: unknown): FolderNews | null {
-  const { how, from } = (value ?? {}) as { how?: unknown; from?: unknown };
+  const { how, from, branch, checkout } = (value ?? {}) as Record<string, unknown>;
   if (how === 'made') return { how };
+  if (how === 'own')
+    return typeof branch === 'string' && typeof checkout === 'string' && checkout.startsWith('/')
+      ? { how, branch, checkout }
+      : null;
   return how === 'moved' && typeof from === 'string' && from.startsWith('/') ? { how, from } : null;
 }
 

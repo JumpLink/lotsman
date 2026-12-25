@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 08:50+0100\n"
+"POT-Creation-Date: 2026-12-25 09:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -579,8 +579,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:264 app/src/frontends/gui/window.ts:3669
-#: app/src/frontends/gui/window.ts:4549
+#: app/src/core/session-host.ts:269 app/src/frontends/gui/window.ts:3714
+#: app/src/frontends/gui/window.ts:4594
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -1319,7 +1319,7 @@ msgstr ""
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:302 app/src/frontends/gui/main.ts:569
+#: app/src/frontends/cli/listen.ts:302 app/src/frontends/gui/main.ts:578
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
@@ -2029,7 +2029,7 @@ msgid "Continue All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:106
-#: app/src/frontends/gui/window.ts:3644
+#: app/src/frontends/gui/window.ts:3689
 msgid "OK"
 msgstr ""
 
@@ -2051,7 +2051,7 @@ msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:125
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:800
+#: app/src/frontends/gui/window.ts:809
 msgid "Open"
 msgstr ""
 
@@ -2384,84 +2384,88 @@ msgstr ""
 msgid "Session"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:230
+#: app/src/frontends/gui/disk-page.ts:218
+msgid "Made by Lotsman"
+msgstr ""
+
+#: app/src/frontends/gui/disk-page.ts:232
 #: app/src/frontends/gui/old-files-page.ts:441
 msgid "Remove {name}"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:300
-#: app/src/frontends/gui/disk-page.ts:352
-#: app/src/frontends/gui/disk-page.ts:374
+#: app/src/frontends/gui/disk-page.ts:302
+#: app/src/frontends/gui/disk-page.ts:354
+#: app/src/frontends/gui/disk-page.ts:376
 msgid "Worktrees"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:301 app/src/frontends/gui/mcp-page.ts:313
+#: app/src/frontends/gui/disk-page.ts:303 app/src/frontends/gui/mcp-page.ts:313
 msgid "None found"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:301
+#: app/src/frontends/gui/disk-page.ts:303
 msgid "Agents left no git worktrees of the folders your sessions use."
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:319
+#: app/src/frontends/gui/disk-page.ts:321
 msgid "No Longer Needed"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:321
+#: app/src/frontends/gui/disk-page.ts:323
 msgid "Merged, nothing in them to save, and no session uses them."
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:328
+#: app/src/frontends/gui/disk-page.ts:330
 #: app/src/frontends/gui/old-files-page.ts:538
 msgid "Kept"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:331
+#: app/src/frontends/gui/disk-page.ts:333
 msgid "Lotsman does not remove these. There are more than are shown here."
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:332
+#: app/src/frontends/gui/disk-page.ts:334
 #: app/src/frontends/gui/old-files-page.ts:538
 msgid "Lotsman does not remove these."
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:346
+#: app/src/frontends/gui/disk-page.ts:348
 msgid "Free Space"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:348
+#: app/src/frontends/gui/disk-page.ts:350
 msgid "Temporary Files"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:350
+#: app/src/frontends/gui/disk-page.ts:352
 msgid "Looking for worktrees…"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:354
+#: app/src/frontends/gui/disk-page.ts:356
 #: app/src/frontends/gui/old-files-page.ts:304
 msgid "{at} of {all}"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:375
+#: app/src/frontends/gui/disk-page.ts:377
 #: app/src/frontends/gui/old-files-page.ts:315
 msgid "Could not look"
 msgstr ""
 
-#: app/src/frontends/gui/disk-page.ts:392
+#: app/src/frontends/gui/disk-page.ts:394
 #: app/src/frontends/gui/old-files-page.ts:571
 msgid "Removing {at} of {all}…"
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:441
+#: app/src/frontends/gui/main.ts:450
 msgid "Can be switched only with Lotsman’s Pi extension"
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:568
+#: app/src/frontends/gui/main.ts:577
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:996
+#: app/src/frontends/gui/main.ts:1011
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2536,7 +2540,7 @@ msgstr ""
 msgid "Only Lotsman on"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:2678
+#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:2722
 msgid "Undo"
 msgstr ""
 
@@ -3511,8 +3515,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:909
 #: app/src/frontends/gui/session-list.ts:230
-#: app/src/frontends/gui/window.blp:345 app/src/frontends/gui/window.ts:2351
-#: app/src/frontends/gui/window.ts:3110
+#: app/src/frontends/gui/window.blp:345 app/src/frontends/gui/window.ts:2364
+#: app/src/frontends/gui/window.ts:3154
 msgid "Main session"
 msgstr ""
 
@@ -3734,7 +3738,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:511
-#: app/src/frontends/gui/window.ts:1606
+#: app/src/frontends/gui/window.ts:1619
 msgid "Start"
 msgstr ""
 
@@ -3836,7 +3840,7 @@ msgid "Move to Device…"
 msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:158
-#: app/src/frontends/gui/window.blp:419
+#: app/src/frontends/gui/window.blp:426
 msgid "Copy Session ID"
 msgstr ""
 
@@ -3845,28 +3849,28 @@ msgid "End Agent and Its Background Work…"
 msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:163
-#: app/src/frontends/gui/tidy-dialog.ts:58 app/src/frontends/gui/window.blp:440
+#: app/src/frontends/gui/tidy-dialog.ts:58 app/src/frontends/gui/window.blp:447
 msgid "Archive"
 msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:164
-#: app/src/frontends/gui/window.blp:189 app/src/frontends/gui/window.blp:446
-#: app/src/frontends/gui/window.ts:2772
+#: app/src/frontends/gui/window.blp:189 app/src/frontends/gui/window.blp:453
+#: app/src/frontends/gui/window.ts:2816
 msgid "Unarchive"
 msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:166
-#: app/src/frontends/gui/window.blp:452
+#: app/src/frontends/gui/window.blp:459
 msgid "Delete…"
 msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:167
-#: app/src/frontends/gui/window.blp:427
+#: app/src/frontends/gui/window.blp:434
 msgid "Continue on this device"
 msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:168
-#: app/src/frontends/gui/window.blp:432
+#: app/src/frontends/gui/window.blp:439
 msgid "Continue on this device without hand-over"
 msgstr ""
 
@@ -4263,72 +4267,84 @@ msgstr ""
 msgid "Only this device"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:799
+#: app/src/frontends/gui/window.blp:420
+msgid "Open Folder"
+msgstr ""
+
+#: app/src/frontends/gui/window.ts:808
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1038 app/src/frontends/gui/window.ts:1044
-#: app/src/frontends/gui/window.ts:1047
+#: app/src/frontends/gui/window.ts:1048 app/src/frontends/gui/window.ts:1054
+#: app/src/frontends/gui/window.ts:1057
 msgid "Details"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1038
+#: app/src/frontends/gui/window.ts:1048
 msgid "Got it"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1228
+#: app/src/frontends/gui/window.ts:1239
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2546
+#: app/src/frontends/gui/window.ts:2561
+msgid "The folder could not be opened: {reason}"
+msgstr ""
+
+#: app/src/frontends/gui/window.ts:2565
+msgid "it is not there"
+msgstr ""
+
+#: app/src/frontends/gui/window.ts:2589
 msgid "Session ID copied"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2568
+#: app/src/frontends/gui/window.ts:2612
 msgid "Back to {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2598
+#: app/src/frontends/gui/window.ts:2642
 msgid "The chat it belongs to is just being closed. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2611
+#: app/src/frontends/gui/window.ts:2655
 msgid "Tell the subagent “{name}”:"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3414
+#: app/src/frontends/gui/window.ts:3459
 msgid "{n} chat stayed where it was"
 msgid_plural "{n} chats stayed where they were"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/window.ts:3428
+#: app/src/frontends/gui/window.ts:3473
 msgid "Subagent of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3511
+#: app/src/frontends/gui/window.ts:3556
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3518 app/src/frontends/gui/window.ts:3606
+#: app/src/frontends/gui/window.ts:3563 app/src/frontends/gui/window.ts:3651
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3521 app/src/frontends/gui/window.ts:3620
+#: app/src/frontends/gui/window.ts:3566 app/src/frontends/gui/window.ts:3665
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3524
+#: app/src/frontends/gui/window.ts:3569
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3533 app/src/frontends/gui/window.ts:3590
+#: app/src/frontends/gui/window.ts:3578 app/src/frontends/gui/window.ts:3635
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3621
+#: app/src/frontends/gui/window.ts:3666
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 

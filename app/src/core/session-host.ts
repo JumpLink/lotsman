@@ -82,7 +82,8 @@ import {
 import { _, fmt } from '../i18n.ts';
 
 import { fileConfigCache } from './config-cache.ts';
-import { configCacheFile, listenPaths } from './paths.ts';
+import { OwnFolders } from './own-folders.ts';
+import { configCacheFile, listenPaths, ownFoldersRoot } from './paths.ts';
 import { quotaStore } from './quota.ts';
 import { agentCallsOpen, remoteAgentReach } from './agent-calls.ts';
 import { devicePaths, readDevices } from './devices-state.ts';
@@ -166,6 +167,10 @@ export function hostSessionOptions(
   takeImage: NonNullable<HostServerOptions['takeImage']>;
 } {
   const store = shared?.store ?? createSessionStore(paths.sessionsFile);
+  const worktrees = new OwnFolders({
+    root: ownFoldersRoot(),
+    log: (line) => console.log(`lotsman: ${line}`),
+  });
   const writer = shared?.writer ?? createTurnWriter(store);
   const own = ownSessions(store);
   const configCache = fileConfigCache(configCacheFile());
@@ -314,6 +319,7 @@ export function hostSessionOptions(
       },
       folderGone,
       makeFolder,
+      makeOwnFolder: (cwd, wish, signal) => worktrees.make(cwd, wish, signal),
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
       resolveAgent: async (id, source, account) => {
         try {

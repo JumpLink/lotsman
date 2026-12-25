@@ -78,7 +78,8 @@ commit() { git -C "$1" add -A; git -C "$1" commit -qm "$2"; }
 quiet() { for one in "$@"; do touch -d '3 days ago' "$one" "$(git -C "$one" rev-parse --absolute-git-dir)"/{HEAD,index} "$(git -C "$one" rev-parse --absolute-git-dir)/logs/HEAD"; done; }
 `;
 
-async function sh(root: string, script: string): Promise<string> {
+/** Run `script` in `root`, with git as if nobody had set anything up. */
+export async function sh(root: string, script: string): Promise<string> {
   const { code, stdout } = await runQuietly(['env', `ROOT=${root}`, 'bash', '-c', `${SETUP}\n${script}`], {
     limitMs: 60_000,
   });
@@ -87,7 +88,7 @@ async function sh(root: string, script: string): Promise<string> {
 }
 
 /** A repository with a remote, and one worktree per name of `REPOSITORY_TREES`. */
-const REPOSITORY = `
+export const REPOSITORY = `
 git init -q --bare -b main origin.git
 git clone -q origin.git main 2>/dev/null
 printf 'node_modules/\\ndist/\\n.env\\n*.db\\n' > main/.gitignore

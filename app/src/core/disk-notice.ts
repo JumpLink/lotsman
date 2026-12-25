@@ -151,7 +151,7 @@ export function stagedWorktrees(sessions: readonly SessionFolder[]): readonly Wo
     tree('search-in-lists', {}, first ? { sessions: [{ id: first.id, goesOn: false }] } : {}),
     tree('a-rather-long-name-for-a-branch-about-settings'),
     tree('quiet-colours', {}, { repository: 'example-library' }),
-    tree('still-going', {}, { sessions: [{ id: second?.id ?? '', goesOn: true }] }),
+    tree('still-going', {}, { own: true, locked: true, sessions: [{ id: second?.id ?? '', goesOn: true }] }),
     tree('half-done', { merged: false, unpushed: 3, changed: 2 }),
     tree('with-settings', { localFiles: ['.env', 'notes/', 'test.db'] }),
     tree('not-readable', {}, { state: null }),

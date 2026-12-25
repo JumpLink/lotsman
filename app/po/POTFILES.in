@@ -50,6 +50,7 @@ app/src/core/migrate.ts
 app/src/core/network.ts
 app/src/core/notices.ts
 app/src/core/old-files.ts
+app/src/core/own-folders.ts
 app/src/core/own-mcp.ts
 app/src/core/own-sessions.ts
 app/src/core/paths.ts

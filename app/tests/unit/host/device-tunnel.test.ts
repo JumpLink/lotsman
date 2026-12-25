@@ -264,6 +264,10 @@ export default async () => {
           'does not open',
         );
         expect(await failure(raw.command('restartAgent', []))).toContain('may not do that');
+        // Nor does it have a worktree made here (ADR 0060).
+        expect(await failure(raw.command('chooseNewChatOwnFolder', [{ branch: null }]))).toContain(
+          'may not do that',
+        );
         // The row's "Restart Agent" goes to the host, which checks the right on every call (#433).
         expect(await caller.call('restart', { id: STORED })).toBe('none');
         nodes.deny('start');

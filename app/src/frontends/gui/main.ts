@@ -173,7 +173,9 @@ import {
   withContextLimitSetting,
   withDesktopMode,
   defaultFolder,
+  wantsOwnFolder,
   withLastCwd,
+  withOwnFolder,
   withNewChatMemory,
   autoAfterRestart,
   withAutoAfterRestart,
@@ -243,9 +245,16 @@ import { TICK_MS } from '../../core/auto-updates.ts';
 import { freeConnection } from '../../core/network.ts';
 import { readTries, sharedUpdatesDir } from '../../core/update-lock.ts';
 import { autoUpdates, sharedUpdater } from '../../core/update-service.ts';
-import { adapterVersionsFile, configCacheFile, listenPaths, optionsProbeDir } from '../../core/paths.ts';
+import {
+  adapterVersionsFile,
+  configCacheFile,
+  listenPaths,
+  optionsProbeDir,
+  ownFoldersRoot,
+} from '../../core/paths.ts';
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { installSessionScopes } from '../../core/session-scopes.ts';
+import { OwnFolders } from '../../core/own-folders.ts';
 import { installSessionTmp, sessionFolders } from '../../core/session-tmp.ts';
 import { cleanSessionTmp, SessionTmpCleaner } from '../../core/session-tmp-cleaner.ts';
 import { FileInbox } from '../../core/file-inbox.ts';
@@ -755,6 +764,12 @@ const restingFolders = (sessions: () => readonly SessionFolder[]): SessionTmpCle
     log: (line) => console.log(`lotsman: ${line}`),
     rests: (id) => sessions().some((one) => one.id === id && !one.goesOn),
   });
+/** The worktrees Lotsman makes for chats (ADR 0060). */
+const chatFolders = new OwnFolders({
+  root: ownFoldersRoot(),
+  log: (line) => console.log(`lotsman: ${line}`),
+});
+if (hostLock) void chatFolders.tidy(sessionStore.heads().map(({ cwd }) => cwd));
 const diskHost: DiskHost = {
   follow: (listener) => {
     tellDisk = listener;
@@ -766,13 +781,13 @@ const diskHost: DiskHost = {
   look: async (sessions, signal, onProgress) =>
     diskStaged
       ? { worktrees: stagedWorktrees(sessions), more: false }
-      : lookAtWorktrees({ sessions, signal, onProgress }),
+      : lookAtWorktrees({ sessions, signal, onProgress, own: chatFolders }),
   measure: async (paths, onSize, signal) =>
     diskStaged
       ? paths.forEach((path, at) => onSize(path, (at + 3) * 217_000_000))
       : measureWorktrees(paths, onSize, signal),
   remove: async (shown, sessions) =>
-    diskStaged ? { removed: false, because: [] } : removeWorktree(shown, sessions),
+    diskStaged ? { removed: false, because: [] } : removeWorktree(shown, sessions, chatFolders),
   oldFiles: {
     look: async (sessions, signal, onProgress) =>
       diskStaged
@@ -1119,6 +1134,24 @@ const status = await runAdwaitaApp({
             `lotsman: could not remember the folder — ${error instanceof Error ? error.message : String(error)}`,
           );
         }
+      },
+      ownFolder: {
+        root: () => chatFolders.root,
+        look: (cwd) => chatFolders.look(cwd),
+        make: (cwd, wish, signal) => chatFolders.make(cwd, wish, signal),
+        moved: (old, fresh) => chatFolders.joinAs(old, fresh),
+        remembered: ({ common }) => wantsOwnFolder(readSettings(paths.settingsFile).settings, common),
+        remember: ({ common }, on) => {
+          const { settings } = readSettings(paths.settingsFile);
+          if (wantsOwnFolder(settings, common) === on) return;
+          try {
+            saveSettings(paths.settingsFile, withOwnFolder(settings, common, on));
+          } catch (error) {
+            console.log(
+              `lotsman: could not remember the choice of a working folder — ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        },
       },
       ...(modelPolicy ? { modelPolicy } : {}),
       configCache,

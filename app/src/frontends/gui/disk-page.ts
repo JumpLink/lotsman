@@ -215,7 +215,9 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
   const worktreeRow = (one: Worktree, reasons: readonly string[]): Adw.ExpanderRow => {
     const row = new Adw.ExpanderRow({
       title: branchName(one),
-      subtitle: [one.repository, ...reasons.slice(0, 1)].join(' · '),
+      subtitle: [one.repository, ...(one.own ? [_('Made by Lotsman')] : []), ...reasons.slice(0, 1)].join(
+        ' · ',
+      ),
       titleLines: 2,
       useMarkup: false,
     });

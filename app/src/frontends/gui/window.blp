@@ -415,6 +415,13 @@ menu session_menu {
       action: "win.reset";
     }
 
+    // Of a chat on this device only: another one's folder is not here.
+    item {
+      label: _("Open Folder");
+      action: "win.open-folder";
+      hidden-when: "action-disabled";
+    }
+
     item {
       label: _("Copy Session ID");
       action: "win.copy-id";

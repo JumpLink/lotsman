@@ -80,6 +80,7 @@ import {
   type TaskNote,
   type TranscriptEntry,
   type TurnFailure,
+  withFolder,
 } from '@lotsman/session';
 
 import {
@@ -188,7 +189,15 @@ import { needsNode } from './agents/host-agents.ts';
 import { questionLine } from './questions/question-line.ts';
 import { accountEntry, onAccountRef, type AccountMove } from './change-account.ts';
 import { folderLine, folderNote, loadsElsewhere, type MissingFolder } from './restore-folder.ts';
-import { failureKind, MissingFolderError, outOfMemoryOf, rateLimitOf, rateLimitSentence } from './failure.ts';
+import type { OwnFolderWish } from './disk/own-folder.ts';
+import {
+  failureKind,
+  MissingFolderError,
+  outOfMemoryOf,
+  OwnFolderError,
+  rateLimitOf,
+  rateLimitSentence,
+} from './failure.ts';
 import {
   agentReason,
   foldLastMessage,
@@ -468,6 +477,10 @@ export interface AgentSnapshot {
   readonly rewinding?: true;
   /** The session is on its way to another account (ADR 0056). `prompt` waits for it. Absent when not. */
   readonly changingAccount?: true;
+  /** A new chat can get a worktree of its own here (ADR 0060). Absent when not, and from an older host. */
+  readonly makesOwnFolder?: true;
+  /** That worktree is being made; the first message waits for it. Absent when not. */
+  readonly makingFolder?: true;
   /**
    * A message can go into the turn that runs now (ADR 0037). Optional for an older host's snapshot,
    * where "Send now" stays a cancel.
@@ -617,6 +630,19 @@ interface PendingConversation {
   /** The agent this new chat was told to start on; absent means the window's own. */
   readonly agent?: NewChatRef;
   readonly supervised?: true;
+  /** It gets a worktree of its own, made from `cwd` with the first message (ADR 0060). */
+  readonly own?: OwnFolderWish;
+}
+
+/** A worktree made for a chat that has no session yet. */
+export interface MadeFolder {
+  /** Where the agent works; inside the worktree when a subfolder was chosen. */
+  readonly cwd: string;
+  readonly news: FolderNews;
+  /** It is that session's from here on. */
+  readonly keepFor: (sessionId: SessionId) => void;
+  /** No chat came about: it goes again, unless something is in it. Never rejects. */
+  readonly discard: () => Promise<void>;
 }
 
 /**
@@ -711,6 +737,11 @@ export interface AgentSessionOptions {
   readonly folderGone?: (path: string) => boolean;
   /** Make a session's folder again (`makeFolder`), for `restoreFolder`. Absent: it cannot. */
   readonly makeFolder?: (path: string) => void;
+  /**
+   * Make a worktree for a new chat from the repository `cwd` is in (ADR 0060). Rejects with an
+   * `OwnFolderError`; nothing is left of it then. Absent: no chat here gets one.
+   */
+  readonly makeOwnFolder?: (cwd: string, wish: OwnFolderWish, signal: AbortSignal) => Promise<MadeFolder>;
   /** Persist where a session runs and what its agent has to hear about it (`withFolder`). */
   readonly saveFolder?: (sessionId: SessionId, cwd: string, news: FolderNews | null) => void;
   /**
@@ -853,6 +884,13 @@ export class AgentSession {
   readonly #contextLimit: AgentSessionOptions['contextLimit'];
   readonly #folderGone: (path: string) => boolean;
   readonly #makeFolder: ((path: string) => void) | undefined;
+  readonly #makeOwnFolder: AgentSessionOptions['makeOwnFolder'];
+  /** Set while a chat's own worktree is being made (ADR 0060). */
+  #makingFolder: AbortController | null = null;
+  /** Made for a chat that has no session yet, and what for: a start that failed is tried again in it. */
+  #made: { readonly from: string; readonly branch: string | null; readonly folder: MadeFolder } | null = null;
+  /** The one the first turn that runs now starts in. */
+  #startingIn: MadeFolder | null = null;
   readonly #saveFolder: NonNullable<AgentSessionOptions['saveFolder']>;
   readonly #toAccount: AgentSessionOptions['toAccount'];
   readonly #saveAccount: NonNullable<AgentSessionOptions['saveAccount']>;
@@ -1188,6 +1226,7 @@ export class AgentSession {
     this.#contextLimit = options.contextLimit;
     this.#folderGone = options.folderGone ?? (() => false);
     this.#makeFolder = options.makeFolder;
+    this.#makeOwnFolder = options.makeOwnFolder;
     this.#saveFolder = options.saveFolder ?? (() => {});
     this.#toAccount = options.toAccount;
     this.#saveAccount = options.saveAccount ?? (() => {});
@@ -1255,6 +1294,8 @@ export class AgentSession {
           : null,
       ...(this.#rewinding ? { rewinding: true as const } : {}),
       ...(this.#changingAccount ? { changingAccount: true as const } : {}),
+      ...(this.#makeOwnFolder ? { makesOwnFolder: true as const } : {}),
+      ...(this.#makingFolder ? { makingFolder: true as const } : {}),
     };
   }
 
@@ -1572,6 +1613,7 @@ export class AgentSession {
     this.confirmations.expireAll('session-ended');
     this.#session = session;
     this.#pending = null;
+    void this.#dropMade();
     if (session !== null) sessionOpened(session.id);
     // Opening a chat is a try again, as New chat is: each prompt resolves its session's agent anew.
     this.#forgiveStartFailure();
@@ -1634,6 +1676,7 @@ export class AgentSession {
     this.confirmations.expireAll('session-ended');
     this.#session = null;
     this.#pending = { pending: true, cwd, ...(agent ? { agent } : {}) };
+    void this.#dropMade();
     this.#pendingChoices = new Map();
     this.#pendingWanted = {};
     this.#permissionMode = this.#defaultPermissionMode;
@@ -1689,6 +1732,7 @@ export class AgentSession {
       cwd: pending.cwd,
       ...(agent ? { agent } : {}),
       ...(pending.supervised ? { supervised: true } : {}),
+      ...(pending.own ? { own: pending.own } : {}),
     };
     // Another agent offers other options, so a choice made for the first one means nothing here.
     this.#pendingChoices = new Map();
@@ -1788,9 +1832,57 @@ export class AgentSession {
   chooseNewChatFolder(cwd: string): void {
     const pending = this.#pending;
     if (!pending) return;
-    this.#pending = { ...pending, cwd };
+    // The wish for a worktree was about the repository of the folder before.
+    const { own: _own, ...rest } = pending;
+    this.#pending = { ...rest, cwd };
     // The folder decides which servers the agent's own files name.
     this.#emitMcp();
+  }
+
+  /**
+   * The waiting new chat gets a worktree of its own, made with its first message (ADR 0060); `null`: it runs in
+   * the chosen folder itself. Throws where none can be made, so that nobody takes silence for a yes.
+   */
+  chooseNewChatOwnFolder(wish: OwnFolderWish | null): void {
+    const pending = this.#pending;
+    if (!pending) return;
+    if (wish !== null && !this.#makeOwnFolder) throw new OwnFolderError({ why: 'unable' });
+    const { own: _own, ...rest } = pending;
+    this.#pending = { ...rest, ...(wish === null ? {} : { own: { branch: wish.branch } }) };
+  }
+
+  /** The worktree for `pending`: the one of a start that failed after it was made, or a new one. */
+  async #ownFolderFor(pending: PendingConversation, wish: OwnFolderWish): Promise<MadeFolder> {
+    const left = this.#made;
+    if (
+      left &&
+      left.from === pending.cwd &&
+      left.branch === wish.branch &&
+      !this.#folderGone(left.folder.cwd)
+    )
+      return left.folder;
+    // First, because the new one may get the same branch name.
+    await this.#dropMade();
+    if (!this.#makeOwnFolder) throw new OwnFolderError({ why: 'unable' });
+    const making = new AbortController();
+    this.#makingFolder = making;
+    if (this.#cancelRequested) making.abort();
+    this.#emit();
+    try {
+      const folder = await this.#makeOwnFolder(pending.cwd, wish, making.signal);
+      this.#made = { from: pending.cwd, branch: wish.branch, folder };
+      return folder;
+    } finally {
+      this.#makingFolder = null;
+      this.#emit();
+    }
+  }
+
+  /** The worktree no chat came about for. One that a start is using right now is that start's to give back. */
+  async #dropMade(): Promise<void> {
+    const made = this.#made;
+    this.#made = null;
+    if (made && made.folder !== this.#startingIn) await made.folder.discard();
   }
 
   /**
@@ -2526,6 +2618,7 @@ export class AgentSession {
     this.confirmations.expireScope(WINDOW_SCOPE, 'turn-cancelled');
     if (!this.#turn) return;
     this.#cancelRequested = true;
+    this.#makingFolder?.abort();
     // **Stop with a dialog open closes the dialog, and the answer is `cancelled`.** The person pressed
     // the button that says the turn is over; a question left up after that would be asking them to
     // decide about work they just stopped, and the agent is not going to act on the answer anyway.
@@ -2572,6 +2665,7 @@ export class AgentSession {
       await Promise.race([this.#turn, this.#after(graceMs)]);
       this.#closing = false;
     }
+    void this.#dropMade();
     const close = this.#handle?.close ?? this.#spawnedClose;
     this.#handle = null;
     this.#spawnedClose = null;
@@ -2589,13 +2683,24 @@ export class AgentSession {
    * before `session/new` leaves nothing on disk, so there is no record to be wrong about.
    */
   async #runNewConversation(body: string, pending: PendingConversation): Promise<void> {
+    let own: MadeFolder | null = null;
+    // A new try: an agent that runs already would not say that the reason of the last one is over.
+    const failed = this.#attachment;
+    if (failed.status === 'failed' && failed.kind === 'folder') this.#forgiveStartFailure();
     try {
       // A chosen agent is resolved the way a recorded one is (copy and all); a copy that is gone is a
       // sentence, never a quiet start on the other agent.
       const chosen = pending.agent && this.#resolveAgent ? pending.agent : null;
       if (this.#folderGone(pending.cwd)) throw new MissingFolderError(pending.cwd, 'new');
+      // Before the agent starts: its own files in that folder say which servers it has.
+      if (pending.own) own = this.#startingIn = await this.#ownFolderFor(pending, pending.own);
+      if (this.#cancelRequested) {
+        this.#endBeforeSending();
+        return;
+      }
+      const cwd = own?.cwd ?? pending.cwd;
       const command = chosen
-        ? await this.#commandFor({ id: '', cwd: pending.cwd, agent: chosen }, this.#resolveAgent!)
+        ? await this.#commandFor({ id: '', cwd, agent: chosen }, this.#resolveAgent!)
         : this.#command;
       const source = chosen ? chosen.source : this.#source;
       const account = command.account;
@@ -2616,7 +2721,7 @@ export class AgentSession {
       const recorded = mcpOn === null || pending.supervised ? mcpNames : this.#mcpRecord(command.id, mcpOn);
       const answer = await withAuthHint('session/new', () =>
         handle.client.newSession({
-          cwd: pending.cwd,
+          cwd,
           mcpServers: mcp,
           ...this.#sessionMeta(null, command.id),
         }),
@@ -2632,12 +2737,12 @@ export class AgentSession {
       const wanted = current
         ? resolveWanted(fresh, wantedFromChoices(cached, this.#pendingChoices, this.#pendingWanted))
         : {};
-      const record = conversationRecord({
+      const made = conversationRecord({
         id: answer.sessionId,
         agent: command.id,
         agentSource: source,
         agentAccount: account,
-        cwd: pending.cwd,
+        cwd,
         prompt: body,
         at,
         supportsLoadSession: handle.client.supportsLoadSession,
@@ -2647,15 +2752,22 @@ export class AgentSession {
         // Also when there are none: a record without the field means every server (ADR 0052).
         mcp: recorded,
       });
+      const record = own ? withFolder(made, cwd, own.news) : made;
       try {
         this.#create(record);
       } catch (error) {
         throw new Error(unsavedMessage(describe(error)), { cause: error });
       }
       handle.keepTmpFor?.(record.id);
+      if (own) {
+        own.keepFor(record.id);
+        this.#folderNews.set(record.id, own.news);
+        if (this.#made?.folder === own) this.#made = null;
+        this.#startingIn = own = null;
+      }
       const session: BoundSession = {
         id: answer.sessionId,
-        cwd: pending.cwd,
+        cwd,
         agent: { ...agentRefOf(record), source },
         ...(pending.supervised ? { supervised: true } : {}),
       };
@@ -2668,7 +2780,7 @@ export class AgentSession {
       this.#opened.add(session.id);
       this.#agentOf.set(session.id, { ...agentRefOf(record), source });
       // The announcement may have come in before the window knew this session was its own.
-      this.#sessionCwd.set(session.id, pending.cwd);
+      this.#sessionCwd.set(session.id, cwd);
       this.#rememberCommands(session.id);
       if (current) this.#emitCommands();
       this.#mcpHeld.set(session.id, mcpNames);
@@ -2721,7 +2833,16 @@ export class AgentSession {
       }
       await this.#deliver(handle, body, session);
     } catch (error) {
-      this.#reportFailure(error);
+      // Stopped while the folder was being made: that is no failure.
+      if (own === null && this.#cancelRequested && error instanceof OwnFolderError) this.#endBeforeSending();
+      else this.#reportFailure(error);
+    } finally {
+      this.#startingIn = null;
+      // It waits for the next try of the same chat; without one it goes.
+      if (own && this.#pending !== pending) {
+        if (this.#made?.folder === own) this.#made = null;
+        void own.discard();
+      }
     }
   }
 
@@ -2887,7 +3008,7 @@ export class AgentSession {
     this.#record(session.id, [accountEntry(this.#now(), session.id, account, files.label, files.note)]);
   }
 
-  #newFolder(session: BoundSession, news: FolderNews): void {
+  #newFolder(session: BoundSession, news: Exclude<FolderNews, { how: 'own' }>): void {
     // What it lost first stays what the agent has to hear, when it has not heard that yet.
     const before = this.#folderNews.get(session.id);
     const told = news.how === 'moved' && before?.how === 'moved' ? before : news;
@@ -3110,7 +3231,7 @@ export class AgentSession {
   }
 
   #mcpCwd(): string | null {
-    return this.#session?.cwd ?? this.#pending?.cwd ?? null;
+    return this.#session?.cwd ?? this.#startingIn?.cwd ?? this.#pending?.cwd ?? null;
   }
 
   /** What the process on screen would be started with that it then keeps (`mcpFixedAtStart`). */

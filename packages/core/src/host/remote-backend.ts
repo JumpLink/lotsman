@@ -57,6 +57,7 @@ export const CHAT_BACKEND_METHODS = [
   'chooseNewChatFolder',
   'chooseNewChatMode',
   'chooseNewChatOptions',
+  'chooseNewChatOwnFolder',
   'chooseNewChatServers',
   'dismissPermission',
   'prompt',
