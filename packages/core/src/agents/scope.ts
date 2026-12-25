@@ -28,6 +28,12 @@ export interface AgentScope extends ScopeSettings {
   readonly owner: string | null;
 }
 
+/**
+ * All agents together against the window, `listen` and other apps, which have 100 or more. It takes nothing
+ * from an agent while the processor has time left; it only decides who waits when it has none.
+ */
+const AGENTS_CPU_WEIGHT = 50;
+
 let settings: ScopeSettings | null = null;
 let started = 0;
 
@@ -116,6 +122,7 @@ export function scopedCommand(command: AgentCommand, scope: AgentScope): AgentCo
     `MemoryMax=${all.memoryMax}`,
     `MemorySwapMax=${all.swapMax}`,
     `TasksMax=${all.tasksMax}`,
+    `CPUWeight=${AGENTS_CPU_WEIGHT}`,
     '</dev/null >/dev/null 2>&1',
   ].join(' ');
   const script = `${slice}; ${scopeOrPlain(scopeFlags(scope), scope.unit)}`;

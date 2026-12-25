@@ -59,6 +59,9 @@ and also records changes that are not a release of their own.
   selection. In the chat a selection had none and never reached past its paragraph. Hold a word or tap it twice; the
   handles stay until you tap beside them, and *Copy* and *Select All* are buttons below the text.
 
+- **Lotsman stays quick while agents build and test.** When the processor is full, agents and what they start wait
+  before the window and other apps do. The example unit of `lotsman listen` now has a higher weight as well.
+
 - **A chat keeps lines that could not be saved at once.** They were dropped when a write failed; now they are
   tried again for about half a minute, and one broken chat no longer costs the others their lines.
 

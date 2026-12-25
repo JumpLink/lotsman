@@ -96,6 +96,12 @@ export default async () => {
       expect(script).toContain('StopPropagatedFrom=app-x\\\\x2dy.scope');
     });
 
+    await it('puts all agents behind the desktop when the processor is full', () => {
+      const scope: AgentScope = { ...SMALL, unit: 'u.scope', owner: null };
+      const [, script] = scopedCommand({ id: 'a', title: 'a', program: 'agent', args: [] }, scope).args;
+      expect(script).toMatch(/set-property --runtime 'app-lotsmantest\.slice'[^;]* CPUWeight=50 /);
+    });
+
     await it('is off until the app sets it', () => {
       expect(nextAgentScope()).toBe(null);
       expect(nextAgentScope(SMALL)?.unit === nextAgentScope(SMALL)?.unit).toBe(false);

@@ -27,6 +27,8 @@ Type=simple
 # `listen` saves often; without this each save also goes to gvfsd-metadata, shared by the whole desktop.
 Environment=GIO_USE_VFS=local
 ExecStart=%h/.local/bin/lotsman listen --quiet
+# Chats go through `listen`: it answers first when builds and tests fill the processor.
+CPUWeight=300
 Restart=on-failure
 RestartSec=30
 UMask=0077
