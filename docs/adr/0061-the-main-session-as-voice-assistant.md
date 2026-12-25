@@ -2,7 +2,7 @@
 
 - Status: **Proposed**
 - Date: 2026-12-25
-- Amended: 2026-12-25, the same voice in a host app (point 8)
+- Amended: 2026-12-25, the same voice in a host app (point 8); slice 1 built (see there)
 - Deciders: Pascal Garber
 - Related: [ADR 0021](0021-the-main-session.md) (the main session; its follow-up 1 is answered here, points 4 and 10
   are narrowed), [ADR 0010](0010-conversation-mode.md) and [0009](0009-voice-as-a-surface.md) (conversation),
@@ -68,6 +68,9 @@ Points marked **(P)** are the person's choice; the text gives the recommendation
    | "Warte", "Moment" | silent, waits up to 2 minutes | the same; the work goes on |
 
    They count only as the whole utterance, and need neither the 300 ms of voice nor the long pause of a sentence.
+   Built so: over the voice, "Stopp" only silences it and a second one ends the turn, like Esc. With nothing to stop it
+   is a message, it may be an answer. In half duplex the microphone is closed while Lotsman speaks: there only a tap
+   stops it. **A command word that Lotsman says itself counts for nobody**, while the voice runs and 0.7 s after it.
 2. **A correction goes ahead.** An utterance that starts with "nein", "halt" or "ich meinte" during a turn is sent now
    (ADR 0010, "Send now"); others wait in the queue.
 3. **A question is spoken by Lotsman from a fixed template** (ADR 0021, point 4). Only "ja" or "nein" as the whole
@@ -109,7 +112,7 @@ Points marked **(P)** are the person's choice; the text gives the recommendation
 1. **Local stays the default on every device.** Off by default, a mark whenever the microphone is open, and a local-only
    profile never reaches a server: unchanged.
 2. **No second hearing (P).** ADR 0010 measured it as worse and slower and says it is not built, but the app does it
-   since 2026-12-11 (`2cb1e458`). The new measurement agrees with the ADR. It is switched off.
+   since 2026-12-11 (`2cb1e458`). The new measurement agrees with the ADR. It is switched off (slice 1).
 3. **The recogniser stays loaded for the whole conversation**, and the voice is started with the microphone.
 4. **The voice stays Thorsten (P)** until a listening test with Pocket's German voice, which needs more memory. Piper's
    German voices have an unclear licence for commercial use.
@@ -183,7 +186,10 @@ Each slice is useful alone.
 
 1. **A loop that is quick and can be stopped.** Second hearing off, recogniser kept loaded, voice warm, command words.
    Done when the probe shows under 2 s to the first sentence without agent time, under 0.5 s back to listening, and
-   "Stopp" working.
+   "Stopp" working. **Built 2026-12-25** ([numbers](../voice/assistant-baseline.md#after-slice-1)): back to listening in
+   0.2 to 0.3 s; first sentence after 1.9 s with the patience *Short*, **2.9 s with *Normal***, whose own waiting time
+   is 2.5 s. **(P)** The default stays *Normal*, chosen after people were cut off; recommended is to offer *Short* when
+   the assistant is set up. Its price: a pause of 2.5 s inside a sentence makes two messages of it.
 2. **Spoken questions, closed answers,** and the list of what never goes by voice.
 3. **Notices and waiting phrases** as fixed sentences, promised notices, night and *Text only*.
 4. **The page**, its talk view in the widget from the start; the talk key and `app.listen` go to the main session.

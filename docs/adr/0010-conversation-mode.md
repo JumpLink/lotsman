@@ -671,6 +671,9 @@ Fourteen recordings are a rough measure: a few points either way are noise, a fa
    sets with the streaming text, 22.5 % and 36.7 % with the second hearing; the text left 1.4 to
    2.0 s after the last word without it and 6.0 to 8.5 s with it, and both models together held
    1144 MB. Worse text, four to six seconds more per turn and a gigabyte: not built.
+   *Correction 2026-12-25:* the app did it from 2026-12-11 (`2cb1e458`) until
+   [ADR 0061](0061-the-main-session-as-voice-assistant.md), slice 1. Core keeps the port
+   (`UtteranceRefiner`) for a host with a better model.
 3. **No model is switched.** Neither candidate beats what is installed on the speech that matters
    here. The German FastConformer is the one worth a larger test **for push to talk**: it loads in
    2 s instead of 7, holds 0.6 GB instead of 1.6, decodes four times faster and reads clean German
@@ -785,3 +788,7 @@ die Post zu warten.", "…als deine Eingabe versteht." as "abe verstehen."), and
    then that repeat what is being spoken are the canceller's residue: they no longer stop the voice.
    A single word is compared whole, so "Halt" is not taken for the end of "Inhalt". A fragment that
    waits keeps only its own audio: an echo dropped during the wait does not reach a second hearing.
+4. **The recogniser does not hear the residue at all** (2026-12-25, `residue-gate.ts`). It was mixed
+   into short words said over the voice: "Stopp." came out as "angestaubt". While the voice runs the
+   recogniser now gets only what is loud enough to be a person, and silence otherwise. Residue louder
+   than that level is still caught by point 3.

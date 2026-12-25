@@ -59,7 +59,58 @@ Memory: the streaming model 162 MB, with the second hearing 1,065 MB.
 **The agent's own time comes on top and is not known.** As a hint only: the phone assistant Sprechstunde measured 0.5 s
 to the first word with a small hosted model and a short prompt. A coding agent with its tools will need longer.
 
+## After slice 1
+
+Measured on 2026-12-25 with the same probe on the same busy computer (load 25 to 39 on 20 threads), four turns or one
+to three words per case. Built: no second hearing, one recogniser for the whole conversation, the voice loaded with the
+microphone, "Mmh…" only after a second without an answer, command words.
+
+| Step, seconds | Before | Now |
+|---|---|---|
+| Last word to first answer sentence, *Normal* | 3.45 | 2.91 (2.88 to 3.03), of it 2.5 waiting time of the setting |
+| … *Short* | not measured | **1.94** (1.87 to 1.94) |
+| … first turn of a conversation | 2 more | the same as the others |
+| End of answer to listening again | 2.42 | **0.22 to 0.26** (0.16 to 0.28) |
+| "Stopp." over the voice to silence | not heard | 0.6 |
+| "Warte mal." over the voice to silence | not heard | 0.9 to 1.0 |
+| "Stopp.", "Halt." while it works | 4.5, then waited as a message | 0.5 to 1.9, ends the turn |
+| "Warte mal.", "Einen Moment bitte." while it works | waited as a message | 0.7 to 1.4, nothing is said until the person goes on |
+
+The recogniser writes in steps of about 1.3 s: that is the spread. "Stopp den Testlauf bitte." and "Warte nicht auf die
+Tests." stay messages. **"Ruhe!" is not reliable**: the model wrote "Buhl!" or "Cool". Then the voice goes on, or stops and the wrong word goes
+out as a message.
+
+**Lotsman saying "Stopp" itself** (`echo`). Its own voice says "… laut sagen Stopp" and "… warte einen Moment", and the
+microphone hears it 26 dB down, 10 dB down (a canceller that hardly works), and 10 dB down with 0.4 s delay (as over
+Bluetooth). No command and no message in any of the six cases. At 10 dB it sometimes took its own voice for a person and
+stopped reading; that costs the rest of the answer, nothing else.
+
+**What only a real room shows:** how much the canceller of a real speaker leaves, above all on the OnePlus 6T; whether
+people say "Stopp" loud enough over the voice (the level is 0.015); noise and other people, where a word may need the
+long pause again; and real voices, since everything here was one synthetic one.
+
+### Memory
+
+| MB | This computer |
+|---|---|
+| Lotsman's process in a conversation | +170 (the recogniser), the same after four answers |
+| Voice process | 142 to 184, **ended with the conversation** |
+| The offline model of the second hearing | no longer loaded, about 900 less |
+| Lotsman's process after the conversation | **still +140 to 150** |
+
+The last line is not what it should be. The recogniser is closed with the conversation, however it ends, and its memory
+is free, but the C library keeps it for the process. Four times opened and closed in a row: 62 MB became 203, 307, 419
+and 427. With a `malloc_trim` after closing it was back at about 93 to 121 every time. So it is no leak and it is used
+again, but the system does not get it back. The call belongs into `close()` of `@gjsify/sherpa-native`; Lotsman cannot
+make it from JavaScript. The old loop loaded the model again after every answer and so paid this per answer; now it is
+once per conversation.
+
+**On a phone with 6 GB** nothing was measured. From older numbers (ADR 0010): the recogniser takes 332 MB there, and the
+second hearing, which is gone, took about 1.0 GB.
+
 ## What follows
+
+As of before slice 1:
 
 1. The loop alone uses more than the whole budget. A faster model does not help before the loop is faster.
 2. A person cannot stop it by voice with the words people use.
@@ -73,4 +124,4 @@ PIPEWIRE_REMOTE=/nonexistent PULSE_SERVER=unix:/nonexistent ./node_modules/.bin/
 ```
 
 Parts: `hear`, `answer`, `interrupt`; options in the file's head. It needs the models of a Lotsman that has spoken once.
-`voice-gaps.ts` needs a display (`headless-run`).
+`command` and `echo` for the command words. `voice-gaps.ts` needs a display (`headless-run`).
