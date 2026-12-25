@@ -77,8 +77,8 @@ microphone, "Mmh…" only after a second without an answer, command words.
 | "Warte mal.", "Einen Moment bitte." while it works | waited as a message | 0.7 to 1.4, nothing is said until the person goes on |
 
 The recogniser writes in steps of about 1.3 s: that is the spread. "Stopp den Testlauf bitte." and "Warte nicht auf die
-Tests." stay messages. **"Ruhe!" is not reliable**: the model wrote "Buhl!" or "Cool". Then the voice goes on, or stops and the wrong word goes
-out as a message.
+Tests." stay messages. **"Ruhe!" is not reliable**: the model wrote "Buhl!" or "Cool". Then the voice goes on, or it
+stops and the wrong word goes out as a message.
 
 **Lotsman saying "Stopp" itself** (`echo`). Its own voice says "… laut sagen Stopp" and "… warte einen Moment", and the
 microphone hears it 26 dB down, 10 dB down (a canceller that hardly works), and 10 dB down with 0.4 s delay (as over
@@ -96,14 +96,14 @@ long pause again; and real voices, since everything here was one synthetic one.
 | Lotsman's process in a conversation | +170 (the recogniser), the same after four answers |
 | Voice process | 142 to 184, **ended with the conversation** |
 | The offline model of the second hearing | no longer loaded, about 900 less |
-| Lotsman's process after the conversation | **still +140 to 150** |
+| Lotsman's process after the conversation | **still +140 to 155** |
 
 The last line is not what it should be. The recogniser is closed with the conversation, however it ends, and its memory
 is free, but the C library keeps it for the process. Four times opened and closed in a row: 62 MB became 203, 307, 419
 and 427. With a `malloc_trim` after closing it was back at about 93 to 121 every time. So it is no leak and it is used
 again, but the system does not get it back. The call belongs into `close()` of `@gjsify/sherpa-native`; Lotsman cannot
-make it from JavaScript. The old loop loaded the model again after every answer and so paid this per answer; now it is
-once per conversation.
+make it from JavaScript. The old loop loaded the model again after every answer, so it must have paid this per answer (not
+measured in the app); now it is once per conversation.
 
 **On a phone with 6 GB** nothing was measured. From older numbers (ADR 0010): the recogniser takes 332 MB there, and the
 second hearing, which is gone, took about 1.0 GB.
