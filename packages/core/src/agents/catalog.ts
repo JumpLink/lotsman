@@ -17,16 +17,30 @@
  * not at build time, and the one directory written then is `/app/extra` — the rest of `/app` is the
  * read-only build result. `apply_extra` unpacks there, so the prefix is under it. See `data/README.md`.
  *
+ * **Why a second place, `BUILT_IN_PREFIX`.** A Flatpak in one file, the kind a person downloads from a release
+ * page, cannot carry `extra-data`: installing it ends with "Extra data missing in detached metadata" (measured
+ * with flatpak 1.18.6). There the agent is part of the build, and exporting a build leaves `/app/extra` out.
+ *
  * **What `env` is.** A set of flags the agent's launcher passes at spawn (`AgentCommand.env`), such as
  * `OPENCODE_DISABLE_AUTOUPDATE`. It is never a credential: AGENTS.md § Privacy bans one in a launcher
  * `env`, and the validator only checks that values are strings — it cannot tell a flag from a token, so
  * that rule is a review rule for whoever edits the file.
  */
 
+import { existsSync } from 'node:fs';
+
 import raw from '../../data/bundled-agents.json' with { type: 'json' };
 
 /** Where bundled agents are unpacked. Off PATH on purpose — see the file header. */
 export const BUNDLED_PREFIX = '/app/extra/agents';
+
+/** Where a Flatpak in one file has them, which cannot fetch `extra-data`. Off PATH as well. */
+export const BUILT_IN_PREFIX = '/app/lib/agents';
+
+/** The path is a shipped copy, not an install of the person's. */
+export function isBundledPath(path: string): boolean {
+  return [BUNDLED_PREFIX, BUILT_IN_PREFIX].some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
 
 const ARCHES = ['x86_64', 'aarch64'] as const;
 
@@ -200,7 +214,8 @@ export const BUNDLED_CATALOG: BundledCatalog = parseBundledCatalog(raw);
 
 export const BUNDLED_AGENTS: readonly BundledAgent[] = BUNDLED_CATALOG.agents;
 
-/** The absolute path of the agent's binary: its path inside the archive, under the install directory. */
-export function bundledProgram(entry: BundledAgent): string {
-  return `${entry.installPath}/${entry.binary}`;
+/** The absolute path of the agent's binary: its path inside the archive, under the directory this build has it in. */
+export function bundledProgram(entry: BundledAgent, exists: (path: string) => boolean = existsSync): string {
+  const builtIn = `${BUILT_IN_PREFIX}/${entry.id}/${entry.binary}`;
+  return exists(builtIn) ? builtIn : `${entry.installPath}/${entry.binary}`;
 }

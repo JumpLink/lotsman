@@ -49,15 +49,17 @@ export { describeChoice, type AgentChoice, type AgentChoiceSource } from './agen
 export {
   BUNDLED_AGENTS,
   BUNDLED_CATALOG,
+  BUILT_IN_PREFIX,
   BUNDLED_PREFIX,
   bundledProgram,
+  isBundledPath,
   parseBundledCatalog,
   type BundledAgent,
   type BundledArch,
   type BundledCatalog,
   type BundledDist,
 } from './agents/catalog.ts';
-export { flatpakAgentModule, type FlatpakAgentModule } from './agents/flatpak-module.ts';
+export { builtInAgentModule, flatpakAgentModule, type FlatpakAgentModule } from './agents/flatpak-module.ts';
 export {
   detectAgents,
   parseVersionOutput,

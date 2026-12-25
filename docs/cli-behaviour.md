@@ -14,8 +14,9 @@ from it: a new field goes there first, with a title and a description.
 `packages/core/data/bundled-agents.json` under `BUNDLED_PREFIX` (`agents/catalog.ts` there, the one place the
 prefix is written), never `/app/bin` — there it would shadow the person's own opencode, which carries
 their login. The prefix is `/app/extra/agents`, not `/app/libexec`: the archive is Flatpak `extra-data`,
-fetched at *install* time, and `apply_extra` can write only `/app/extra` (data/README.md).
-`detectAgents` ignores a host hit under the prefix; `resolveAgent` takes the setting, else the first
+fetched at *install* time, and `apply_extra` can write only `/app/extra` (data/README.md). The Flatpak in one file has
+them under `BUILT_IN_PREFIX` instead; `isBundledPath` knows both.
+`detectAgents` ignores a host hit under either; `resolveAgent` takes the setting, else the first
 host install, else the first bundled copy (`agents/detect.ts`, pure over facts gathered by
 `probe.ts`). **The person's own agent is the default; the shipped opencode (own isolated config and
 login) runs only for a person with none, or by setting, `agent.source: "bundled"`** ([ADR
