@@ -619,5 +619,6 @@ main()
     );
     loop.quit();
   });
-loop.run();
+// Not `run()`: the bundle’s top level is a promise job, and a loop nested in one runs no other job.
+await loop.runAsync();
 imports.system.exit(failed ? 1 : 0);

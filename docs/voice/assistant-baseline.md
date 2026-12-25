@@ -1,0 +1,76 @@
+# Where a voice conversation stands
+
+Measured on 2026-12-25 for [ADR 0061](../adr/0061-the-main-session-as-voice-assistant.md): what a conversation with the
+main session needs, what is built, and how long each step takes.
+
+**How.** The app's own engines and `HandsFree`, `ReadAloud` and `LotsmanChat`, driven by two probes
+(`app/tests/probes/voice-turn-timing.ts`, `voice-gaps.ts`). The speech is synthetic (Piper, Thorsten medium) and is fed
+in at real-time pace as if it came from a microphone; what Lotsman says goes to a silent stand-in player. No microphone
+and no speaker was used. The agent is a stand-in that answers at once.
+
+**Where.** i9-10900K, busy with other work (load 14 to 36 on 20 threads), so the times are upper values for this
+computer. Three to four sentences per case: enough to see seconds, not tenths.
+
+**Not measured:** a real agent, a real room, a real headset, the phone. Phone numbers below are older ones from
+[ADR 0010](../adr/0010-conversation-mode.md) and marked.
+
+## What is there
+
+| A conversation needs | State | Seen in the run |
+|---|---|---|
+| Start by tap, hold or key | built | Works. The key and `app.listen` start the chat that is **on screen**, not the main session (read in the code) |
+| Hearing | built | Local, 68 MB model, German. Listens 3.7 s after the first tap |
+| Hearing each sentence a second time with a larger model | built, though ADR 0010 says it was withdrawn | 0.6 to 1 s slower per turn, about 900 MB more, text no better here |
+| End of turn | built | A finished sentence leaves after 2.6 s, a pause of 2.5 s inside a sentence does not split it. "Stopp." needs 4.5 s |
+| Interrupting | wired, does not hold | Long sentences stop the voice after 0.8 to 1.9 s. **"Stopp." and "Warte mal." do not stop it and are lost** |
+| Not hearing itself | wired, unproven in a room | With a simulated echo 26 dB down it did not interrupt itself. An interruption then starts with Lotsman's own words |
+| First sound | built | "Mmh…" 0.1 s after the message is sent. The first one in a conversation takes 2 s more, the voice starts cold |
+| Speaking while tools run | half | What the agent writes in between is spoken. If it writes nothing, 8 s of work were 8 s of silence |
+| "Stopp" while it works | missing | The word waits in the queue as a message; the turn goes on |
+| Spoken questions and answers | missing | The question is not spoken. "Ja" leaves it open and waits as a message |
+| Going on after a pause | built | Ends after 30 s of silence, with a warning; a tap goes on in the same chat |
+| Listening again after an answer | built, slow | 2.4 s: the recogniser is closed and loaded again after every answer. What is said meanwhile is kept |
+| Being told that a child is done, in a conversation | half | Spoken, but only after a full turn of the agent |
+| The same after the conversation | missing | Nothing is said, the notice is only on screen |
+| Night, locked screen, company | missing | Nothing in the voice code asks for them |
+| Reminders | missing | Nothing in Lotsman starts at a time |
+| Speaking on the phone to the main session of the PC | possible, never tried | Another device's chat gets the same voice parts as a local one (read in the code). Reaching the PC away from home needs a VPN or [ADR 0059](../adr/0059-devices-over-the-internet.md) |
+
+## How long it takes
+
+Times in seconds, median and range.
+
+| Step | This computer | Note |
+|---|---|---|
+| Tap to listening | 3.7 | 2.0 when only the model is loaded; 6.1 with the second hearing. Phone: model alone about 6 (ADR 0010) |
+| End of speech to end of turn | 1.7 | the waiting time of the setting *Normal* |
+| End of speech to message sent | 2.63 (2.61 to 2.64) | 3.40 (3.20 to 3.60) with the second hearing |
+| … "Ja." and "Nein." | 1.7 | short answers are known |
+| … "Stopp." | 4.5 | taken for an unfinished sentence |
+| … *Short* patience instead | 1.61 (1.61 to 1.65) | but it split the sentence with the 2.5 s pause |
+| Message sent to "Mmh…" | 0.08 | |
+| Message sent to first answer sentence | 0.86 | agent at 0 s, 28 words a second |
+| **Last word to first answer sentence** | **3.45** | **no agent time in it.** ADR 0009 allows 2.5 for everything |
+| Voice, per sentence | 0.06 to 0.5 | cold start 1.8 to 2.5 |
+| End of answer to listening again | 2.42 (2.37 to 2.69) | about 6 on the phone, estimated from the model's load time there |
+
+Memory: the streaming model 162 MB, with the second hearing 1,065 MB.
+
+**The agent's own time comes on top and is not known.** As a hint only: the phone assistant Sprechstunde measured 0.5 s
+to the first word with a small hosted model and a short prompt. A coding agent with its tools will need longer.
+
+## What follows
+
+1. The loop alone uses more than the whole budget. A faster model does not help before the loop is faster.
+2. A person cannot stop it by voice with the words people use.
+3. Everything that waits for the person is silent, which makes blind use impossible today.
+
+## Doing it again
+
+```sh
+./node_modules/.bin/gjsify build app/tests/probes/voice-turn-timing.ts --app gjs --outfile /tmp/timing.gjs.mjs
+PIPEWIRE_REMOTE=/nonexistent PULSE_SERVER=unix:/nonexistent ./node_modules/.bin/gjsify run /tmp/timing.gjs.mjs hear
+```
+
+Parts: `hear`, `answer`, `interrupt`; options in the file's head. It needs the models of a Lotsman that has spoken once.
+`voice-gaps.ts` needs a display (`headless-run`).

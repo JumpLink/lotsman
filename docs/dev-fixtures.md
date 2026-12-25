@@ -602,6 +602,12 @@ The split exists because a look-alike cannot answer a question about our widget 
 the permission dialog left libadwaita's focus fallback in place, and the plain probe said the focus was
 on the allow button while the app's own screenshot showed a highlighted label instead.
 
+**A voice conversation without a sound.** `app/tests/probes/voice-turn-timing.ts` feeds synthetic speech through the
+app's engines and `HandsFree` and times every step; `voice-gaps.ts` shows in the real chat what stays silent;
+`assistant-layout.ts` is the staged page of ADR 0061. Results: [assistant-baseline.md](voice/assistant-baseline.md) and
+[design/assistant.md](design/assistant.md). A probe that waits in a main loop ends with `await loop.runAsync()`: the
+bundle is a promise job itself, and `loop.run()` inside one never settles another.
+
 `dropdown-no-selection.mjs` is a look-alike of the first kind and the reason the config row has a
 placeholder row: `Gtk.DropDown` has no unselected state, and it says so in numbers rather than in a
 comment — see [the model-policy hook](#lotsman_app_model_policy--the-state-lotsmans-own-window-cannot-reach).

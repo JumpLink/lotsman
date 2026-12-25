@@ -1,0 +1,189 @@
+# 61. The main session as a voice assistant
+
+- Status: **Proposed**
+- Date: 2026-12-25
+- Deciders: Pascal Garber
+- Related: [ADR 0021](0021-the-main-session.md) (the main session; its follow-up 1 is answered here, points 4 and 10
+  are narrowed), [ADR 0010](0010-conversation-mode.md) and [0009](0009-voice-as-a-surface.md) (conversation),
+  [ADR 0011](0011-language-first-commands-as-shortcuts.md) (confirmation),
+  [ADR 0020](0020-context-limit.md) and [0029](0029-starting-a-session-over.md) (context, starting over),
+  [ADR 0030](0030-devices.md), [0040](0040-continuing-a-session-on-another-device.md) and
+  [0059](0059-devices-over-the-internet.md) (devices), [where we stand](../voice/assistant-baseline.md),
+  [the layout](../design/assistant.md)
+
+## Context
+
+The person wants to talk with the main session as with ChatGPT's voice mode or Sprechstunde: start and watch other
+sessions, at the PC and on the way. ADR 0010 built the conversation and ADR 0021 the main session. They do not yet make
+an assistant together. Measured ([baseline](../voice/assistant-baseline.md)):
+
+- From the last word to the first sentence of the answer pass 3.4 s **without any agent time**. The budget is 2.5 s.
+- "Stopp" and "Warte mal" do not stop the voice.
+- Questions of agents are not spoken, "ja" does not answer them, and long work is silent.
+
+ChatGPT's voice mode now listens and speaks at the same time and hands long work to stronger models while the talk goes
+on. That is OpenAI's own description ([1], [2]), not something we tested.
+
+## Decision
+
+**A small, fast model talks. Strong agents work in sessions of their own. Everything that must be reliable (questions,
+notices, "Stopp") is done by Lotsman itself, without a model.**
+
+Points marked **(P)** are the person's choice; the text gives the recommendation.
+
+### 1. What it does
+
+1. **It starts, steers, watches and sums up sessions, answers questions, and reminds.** All but reminding exists as
+   tools (ADR 0021, point 3). Work of more than one step goes to a session.
+2. **The main session has a model of its own, a fast one (P).** Lotsman proposes one when the voice assistant is set up
+   and never changes it by itself. Target: 2.5 s from the last word to the first sentence, at the median.
+3. **While it waits it says little.** "Mmh…" only if no answer came within a second. After 4 s "Einen Moment." After
+   20 s once "Ich bin noch dran." Then nothing. The progress of a session is spoken only when asked for.
+4. **Reminders** are a local list with a time and a sentence, made by a tool, shown and deletable in the app. Lotsman
+   must be running; one that was missed is told at the next start.
+
+### 2. When it speaks up by itself
+
+1. **In a conversation**, "‹title› ist fertig", "… ist gescheitert" and "… wartet auf dich" are fixed sentences spoken
+   by Lotsman in the next pause, several as one. They never cut into the person's words. The agent gets the notice too,
+   but the person does not wait for its turn.
+2. **After a conversation** Lotsman stays silent and shows a notification, as today, with **one exception (P)**: a
+   notice it promised ("Ich sage dir Bescheid") is spoken once. Recommended, because the microphone closes after 30 s of
+   silence and most work takes longer.
+3. **That exception never applies** at night (22 to 7 o'clock, adjustable), with Do Not Disturb on, or on a locked
+   device without a headset. Then it is a notification; on a locked screen without content.
+4. **In company:** a switch *Text only* on the page. Lotsman listens and answers in writing. Text from a `private`
+   profile is read aloud only in a conversation the person started.
+5. **Lotsman never opens the microphone by itself**, not after a notice and not for a question.
+
+### 3. Interrupting, and closed answers
+
+1. **A few words are commands, not messages**, and Lotsman handles them at once, without the agent:
+
+   | Word | While it speaks | While it works |
+   |---|---|---|
+   | "Stopp", "Halt", "Ruhe" | silent, listens | stops the main session's turn, like the Stop button; other sessions go on |
+   | "Warte", "Moment" | silent, waits up to 2 minutes | the same; the work goes on |
+
+   They count only as the whole utterance, and need neither the 300 ms of voice nor the long pause of a sentence.
+2. **A correction goes ahead.** An utterance that starts with "nein", "halt" or "ich meinte" during a turn is sent now
+   (ADR 0010, "Send now"); others wait in the queue.
+3. **A question is spoken by Lotsman from a fixed template** (ADR 0021, point 4). Only "ja" or "nein" as the whole
+   utterance counts, and only if it **began after the question was spoken**: the template itself contains both words,
+   and the echo must not answer. After two unclear answers the question stays on screen and Lotsman says so.
+4. **"Ja" grants this one request, once. Never by voice:** "always", Auto or a bypass mode, a new root folder, switching
+   on an MCP server, sign-ins and accounts, pairing and device rights, deleting anything. Lotsman says "Das geht nur mit
+   einem Tipp" and shows it. This narrows ADR 0021, point 4: a start in Auto or in a bypass mode needs a tap.
+5. **On a locked phone** a conversation reads and tells only (ADR 0021, point 10). **One change (P):** a conversation
+   begun on the unlocked phone keeps its rights until it ends, or a phone in the pocket could start nothing.
+
+### 4. At the PC and on the way
+
+1. **One assistant, on one device.** The person picks which device's main session is theirs, normally the PC. The phone
+   shows that one.
+2. **The phone hears and speaks itself; only text crosses.** Audio never travels between devices. This fits a bad
+   connection, keeps the voice on the phone and needs no new channel: another device's chat already uses the phone's
+   voice parts. This was read in the code, not tried.
+3. **What works when:** at home, or through a VPN, with the pairing of today. Elsewhere it needs the relay of ADR 0059,
+   which is not built **(P)**.
+4. **When the connection breaks**, Lotsman says so once. What was said stays visible as "nicht gesendet". It goes out by
+   itself if the connection is back within 2 minutes in the same conversation, later only by a tap: an old order must
+   not surprise anybody.
+5. **Going on elsewhere** is opening the same chat on the other device. Moving a session (ADR 0040) is needed only when
+   the PC is switched off.
+6. **Headset button:** a press does what a tap on the control does. The way there is to appear as a media player
+   (MPRIS), which the desktop sends the button to. Assumed for GNOME and Phosh, not tested. A Bluetooth headset with an
+   open microphone usually sounds worse; that is to be measured too.
+
+### 5. Speech in and out
+
+| | Local (default) | Server, chosen per device (ADR 0022) |
+|---|---|---|
+| Hearing | 162 MB, 1.7 s to the end of a turn; phone: 332 MB, about 6 s to load (ADR 0010) | Mistral realtime: $0.008 a minute, under 0.5 s claimed ([3]) |
+| Voice | Piper Thorsten: 0.1 to 0.5 s a sentence | Mistral: $13 per million characters ([3]); or Pocket on a computer of one's own, about 0.2 s claimed ([4]) |
+| Privacy | nothing leaves the device | the provider hears every word |
+| Battery | not measured | not measured |
+
+1. **Local stays the default on every device.** Off by default, a mark whenever the microphone is open, and a local-only
+   profile never reaches a server: unchanged.
+2. **No second hearing (P).** ADR 0010 measured it as worse and slower and says it is not built, but the app does it
+   since 2026-12-11 (`2cb1e458`). The new measurement agrees with the ADR. It is switched off.
+3. **The recogniser stays loaded for the whole conversation**, and the voice is started with the microphone.
+4. **The voice stays Thorsten (P)** until a listening test with Pocket's German voice, which needs more memory. Piper's
+   German voices have an unclear licence for commercial use.
+5. **Speech-native models are not built now.** They would hear and speak instead of our loop:
+
+   | Model | Price, looked up 2026-12-25 |
+   |---|---|
+   | OpenAI GPT-Live 1.2 | $0.05 a minute, $0.02 on standby ([5]) |
+   | Google Gemini Live | about $0.005 a minute in, $0.018 out ([6]) |
+   | Kyutai Moshi (open) | wants a 24 GB graphics card, no German stated ([7]) |
+
+   They interrupt better, but the voice always leaves the device, and the model would be a second agent beside ACP with
+   its own tools and its own gate. If one comes, then as an option per profile, off, and never for local-only.
+
+### 6. What it remembers
+
+1. **A new day starts a new conversation.** The first words after a night, or after 4 hours of silence, start the main
+   session over (ADR 0029) with a short note: open sessions, open questions, reminders. At most 2,000 characters. The
+   old conversation stays in the list.
+2. **A notebook (P):** one text file of at most 4,000 characters with lasting facts ("Berichte immer auf Deutsch"). It
+   changes only when the person says so ("merk dir …"), each change is shown, and the person can edit or empty it.
+   Nothing from a `private` session goes in. It is never in a repository.
+3. **The context limit of ADR 0020 is the safety net**, not the plan. Each day starts with about 6,000 characters plus
+   the role. What a long day costs is to be measured with the chosen model.
+
+### 7. The page
+
+The main session gets a page of its own: **the direction *calm***. One control for talking in the thumb's reach, the
+last exchange in large type, the sessions with their state, typing and all chats one tap away. The control never moves,
+says in words what a tap does, and a tap always does the one likely thing: talk, interrupt, or end. Pictures, the second
+direction and the measurements: [the layout](../design/assistant.md) **(P)**.
+
+## Order of work
+
+Each slice is useful alone.
+
+1. **A loop that is quick and can be stopped.** Second hearing off, recogniser kept loaded, voice warm, command words.
+   Done when the probe shows under 2 s to the first sentence without agent time, under 0.5 s back to listening, and
+   "Stopp" working.
+2. **Spoken questions, closed answers,** and the list of what never goes by voice.
+3. **Notices and waiting phrases** as fixed sentences, promised notices, night and *Text only*.
+4. **The page**; the talk key and `app.listen` go to the main session.
+5. **The fast model**: proposal at setup, a check of answer length, measured with a real agent.
+6. **New day, notebook, reminders.** Three small changes.
+7. **On the way**: choose the assistant's device, prove a conversation from the phone at home, headset button. Then
+   ADR 0059.
+
+## Consequences
+
+- The assistant is usable without looking after slice 2, not only after the new page.
+- Command words and answers are German first; other languages need lists of their own.
+- Fixed sentences sound less natural than a model's. They are quick, free and cannot be talked into anything.
+- A small model misunderstands more. It cannot grant anything, so a mistake costs a wrong session, not a permission.
+- Interrupting on a phone speaker depends on echo cancelling, which is uneven on the 6T (ADR 0010). Until that is
+  measured in a room, a tap is the sure way there.
+
+## Alternatives
+
+- **One strong model for everything.** Simple, but the talk stands still while it works.
+- **Audio from the phone to the PC.** Better models on the PC, but every gap in the network becomes a gap in hearing,
+  and the voice leaves the phone.
+- **Speaking up whenever something happens.** Rejected: an assistant that talks unasked is switched off.
+- **LiveKit as in Sprechstunde.** Still no (ADR 0010, point 8). Taken over from it: few and short waiting phrases, and
+  facts put into the instruction instead of fetched by a tool, which costs a round of the model.
+
+## Sources
+
+Looked up on 2026-12-25. Prices and speeds are the vendors' statements.
+
+[1]: https://help.openai.com/en/articles/8400625-voice-mode-faq
+[2]: https://help.openai.com/en/articles/20001638-retiring-advanced-and-standard-voice-in-chatgpt
+[3]: https://docs.mistral.ai/inference/pricing
+[4]: https://github.com/kyutai-labs/pocket-tts
+[5]: https://developers.openai.com/api/docs/pricing
+[6]: https://aistudio.google.com/docs/pricing
+[7]: https://github.com/kyutai-labs/moshi
+
+[1] and [2] OpenAI, ChatGPT voice · [3] Mistral, prices · [4] Kyutai, Pocket TTS · [5] OpenAI, prices · [6] Google,
+prices · [7] Kyutai, Moshi

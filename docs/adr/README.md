@@ -69,4 +69,5 @@ parts stays **Accepted** and names the record and the parts.
 | [0058](0058-interrupted-turns-on-a-server.md) | Interrupted turns on a server ask the person's devices | Accepted |
 | [0059](0059-devices-over-the-internet.md) | Devices over the internet go through the person's own relay | Proposed |
 | [0060](0060-a-working-folder-of-its-own.md) | A working folder of its own for a chat | Accepted |
+| [0061](0061-the-main-session-as-voice-assistant.md) | The main session as a voice assistant | Proposed |
 | [0062](0062-a-hosts-limits-for-every-agent.md) | A host's limits hold for every agent | Proposed |
