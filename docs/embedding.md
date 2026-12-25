@@ -496,6 +496,8 @@ What the widget does with it:
   built insensitive with the reason as its tooltip.
 - **Remembering the choice**: `readAloud` is the initial state (applied only if the voice is ready),
   `onReadAloud(on)` reports each change so the host can persist it.
+- **A voice that loads slowly**: `speech` may carry `prepare()` and `release()`. A conversation calls the first
+  when it starts and after each `cancel()`, the second when it ends. Neither may make a sound or throw.
 - **A `speak` that throws** switches the feature off and reports through `onNotice`; the turn
   continues.
 

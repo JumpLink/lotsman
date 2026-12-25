@@ -262,4 +262,95 @@ export default async () => {
       expect(aloud.audible).toBe(false);
     });
   });
+
+  await describe('ReadAloud in a conversation', async () => {
+    const warm = () => {
+      const engine = fakeEngine();
+      const log: string[] = [];
+      const aloud = readAloud({
+        engine: { ...engine, prepare: () => log.push('prepare'), release: () => log.push('release') },
+      });
+      return { aloud, engine, log };
+    };
+
+    await it('loads the voice with the conversation, again after a cut, and gives it back', async () => {
+      const { aloud, log } = warm();
+      aloud.setConversation(true);
+      same(log, ['prepare']);
+      aloud.feed(REPLY);
+      // Cancelling ends the voice's process: the next answer would wait for a new one.
+      aloud.interrupt();
+      same(log, ['prepare', 'prepare']);
+      aloud.setConversation(false);
+      same(log, ['prepare', 'prepare', 'release']);
+    });
+
+    await it('keeps the voice for a chat that is read aloud anyway, and loads none for typed chats', async () => {
+      const { aloud, log } = warm();
+      aloud.setEnabled(true);
+      aloud.feed(REPLY);
+      aloud.stop();
+      same(log, []);
+      aloud.setConversation(true);
+      aloud.setConversation(false);
+      same(log, ['prepare']);
+    });
+
+    await it('a late "Mmh…" fills a silence and never stands before an answer', async () => {
+      for (const [between, wanted] of [
+        [() => {}, ['Mmh…']],
+        // The first words are here, the sentence is not finished: it comes in a moment.
+        [(aloud: ReturnType<typeof readAloud>) => aloud.feed('Drei Sitz'), []],
+      ] as const) {
+        const { aloud, engine } = warm();
+        aloud.setConversation(true);
+        let late: () => void = () => {};
+        const said = aloud.acknowledgeLate(
+          'Mmh…',
+          new Promise<void>((resolve) => (late = resolve)),
+          () => true,
+        );
+        same(engine.spoken, []);
+        between(aloud);
+        late();
+        await said;
+        same(engine.spoken, wanted);
+      }
+      const { aloud, engine } = warm();
+      aloud.setConversation(true);
+      await aloud.acknowledgeLate('Mmh…', Promise.resolve(), () => false);
+      same(engine.spoken, []);
+    });
+
+    await it('"Warte" keeps the answer until the wait is over', async () => {
+      const { aloud, engine } = warm();
+      aloud.setConversation(true);
+      aloud.hold();
+      aloud.acknowledge('Mmh…');
+      aloud.feed('Drei Sitzungen laufen. Zwei ');
+      expect(aloud.audible).toBe(false);
+      same(engine.spoken, []);
+      aloud.release();
+      same(engine.spoken, ['Drei Sitzungen laufen.']);
+      aloud.feed('sind fertig.');
+      aloud.end();
+      same(engine.spoken, ['Drei Sitzungen laufen.', 'Zwei sind fertig.']);
+    });
+
+    await it('an answer the person moved on from is not read after the wait', async () => {
+      const { aloud, engine } = warm();
+      aloud.setConversation(true);
+      aloud.hold();
+      aloud.feed('Drei Sitzungen laufen. ');
+      aloud.stop();
+      aloud.release();
+      same(engine.spoken, []);
+      // Nor does a wait outlast its conversation.
+      aloud.hold();
+      aloud.setConversation(false);
+      aloud.setConversation(true);
+      aloud.feed('Hallo. ');
+      same(engine.spoken, ['Hallo.']);
+    });
+  });
 };

@@ -61,6 +61,14 @@ export interface SpeechEngine {
    * `local-only` is checked by the engine instead of being the host's promise.
    */
   readonly bind?: (context: SpeechBinding) => SpeechEngine;
+  /**
+   * Load the voice, without a sound and in the background, so the first answer does not wait for it
+   * (about 2 s, ADR 0061). Called when a conversation starts and after each `cancel()` in it; must not
+   * throw. Absent: the voice loads with its first sentence.
+   */
+  readonly prepare?: () => void;
+  /** The conversation is over and nothing else is read aloud: give the voice's memory back. */
+  readonly release?: () => void;
 }
 
 export interface SpeechBinding {
@@ -103,6 +111,10 @@ export class ReadAloud {
   #spoken = false;
   /** The person talked over this reply (`interrupt`): the rest of it is not read. */
   #interrupted = false;
+  /** The person asked to wait (`hold`): what would be said is kept, up to `release`. */
+  #waiting: string[] | null = null;
+  /** Bumped by everything that makes a late filler word superfluous: an answer, another filler. */
+  #filler = 0;
   /** The last sentences handed to the engine, oldest first: what an echo would repeat. */
   #recent: string[] = [];
 
@@ -161,7 +173,17 @@ export class ReadAloud {
   setConversation(on: boolean): void {
     if (on === this.#conversation) return;
     this.#conversation = on;
-    if (!on) this.stop();
+    if (on) {
+      this.#prepare();
+      return;
+    }
+    this.#waiting = null;
+    this.stop();
+    if (!this.#enabled) this.#engine.release?.();
+  }
+
+  #prepare(): void {
+    if (this.#conversation) this.#engine.prepare?.();
   }
 
   /**
@@ -184,6 +206,8 @@ export class ReadAloud {
   /** Streamed Markdown from the agent. Each sentence goes to the engine as soon as it is complete. */
   feed(markdown: string): void {
     if (!this.#active || this.#interrupted) return;
+    // The answer is coming: a filler would only stand in its way.
+    if (markdown.trim() !== '') this.#filler++;
     this.#say(this.#chunker.feed(markdown));
   }
 
@@ -192,8 +216,33 @@ export class ReadAloud {
    * point 2). Gated like every other voice here: a person who reads the answer does not hear a filler.
    */
   acknowledge(text: string): void {
-    if (!this.#active) return;
+    if (!this.#active || this.#waiting) return;
     this.#say([text]);
+  }
+
+  /**
+   * The same, but only if no answer began until `late` resolves, and `wanted` still
+   * holds: a word that fills a silence, not one that delays a quick answer by its own length (ADR 0061).
+   */
+  async acknowledgeLate(text: string, late: Promise<void>, wanted: () => boolean): Promise<void> {
+    const filler = ++this.#filler;
+    await late;
+    if (filler === this.#filler && wanted()) this.acknowledge(text);
+  }
+
+  /**
+   * "Warte": say nothing until `release()`. The answer that comes meanwhile is kept and read then. A
+   * `stop()` still drops it, so an answer the person has moved on from is not read late.
+   */
+  hold(): void {
+    this.#waiting ??= [];
+  }
+
+  /** The wait is over: read what was kept. */
+  release(): void {
+    const kept = this.#waiting;
+    this.#waiting = null;
+    if (kept) this.#say(kept);
   }
 
   /** The reply is over: speak the tail that has no sentence end of its own. */
@@ -229,10 +278,13 @@ export class ReadAloud {
   stop(): void {
     this.#chunker = sentenceChunker(this.#opts);
     this.#interrupted = false;
+    if (this.#waiting) this.#waiting = [];
     if (!this.#spoken) return;
     this.#spoken = false;
     try {
       this.#engine.synthesis.cancel();
+      // Cancelling ends the local voice's process; the next answer should not wait for a new one.
+      this.#prepare();
     } catch (error) {
       this.#opts.onNotice?.(`reading aloud could not be stopped: ${describe(error)}`);
     }
@@ -240,6 +292,11 @@ export class ReadAloud {
 
   /** A failing engine switches the feature off rather than throwing into the caller's event handler. */
   #say(sentences: readonly string[]): void {
+    if (this.#waiting) {
+      this.#waiting.push(...sentences);
+      return;
+    }
+    if (sentences.length > 0) this.#filler++;
     for (const sentence of sentences) {
       try {
         const first = !this.#spoken;

@@ -90,6 +90,8 @@ function mismatches(
         (previous[j] ?? 0) + 1,
         (row[j - 1] ?? 0) + 1,
         (previous[j - 1] ?? 0) + (same ? 0 : 1),
+        // Two words written as one: "laut sagen" comes back as "Lautsagen".
+        j > 1 && word === (spoken[j - 2] ?? '') + against ? (previous[j - 2] ?? 0) : Number.POSITIVE_INFINITY,
       );
     }
     previous = row;
@@ -116,6 +118,23 @@ export function isEcho(heard: string, spoken: readonly string[]): boolean {
   }
   // An echo runs across sentence ends, so the comparison is against everything said, in order.
   return mismatches(words, sentences.flat()) <= Math.floor(words.length / 5);
+}
+
+/**
+ * What the person said, out of a text that starts with Lotsman's own words: talking over the voice, the
+ * microphone first hears what the echo canceller left of it ("Ich habe mir die drei Sitzungen. Nein,
+ * die andere…"). The longest start that repeats the voice is cut. Its last words must match exactly, or
+ * the one wrong word a long echo may have would swallow the person's first.
+ */
+export function withoutEchoPrefix(heard: string, spoken: readonly string[]): string {
+  const raw = heard.split(/\s+/).filter((word) => word !== '');
+  for (let length = raw.length; length > 0; length--) {
+    const start = raw.slice(0, length).join(' ');
+    if (!isEchoWhileSpeaking(start, spoken)) continue;
+    if (echoTokens(start).length > 4 && !isEcho(start, spoken)) continue;
+    return raw.slice(length).join(' ');
+  }
+  return heard.trim();
 }
 
 /**

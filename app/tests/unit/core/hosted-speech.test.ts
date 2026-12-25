@@ -275,4 +275,22 @@ export default async () => {
       expect(bindSpeech(local, { voice: null, onNotice: () => undefined })).toBe(local);
     });
   });
+
+  await describe('the local voice of a hosted engine', async () => {
+    await it('is loaded ahead only where it will be the one that speaks', async () => {
+      let prepared = 0;
+      let released = 0;
+      const engine = hostedSpeechEngine(
+        { ...fakeLocal(), prepare: () => void prepared++, release: () => void released++ },
+        { settings: () => MISTRAL, synthesize: async () => new Uint8Array(), play: async () => {} },
+      );
+      bindSpeech(engine, { voice: 'any', onNotice: () => {} }).prepare?.();
+      expect(prepared).toBe(0);
+      const local = bindSpeech(engine, { voice: 'local-only', onNotice: () => {} });
+      local.prepare?.();
+      expect(prepared).toBe(1);
+      local.release?.();
+      expect(released).toBe(1);
+    });
+  });
 };
