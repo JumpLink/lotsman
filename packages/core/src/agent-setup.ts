@@ -37,7 +37,7 @@ import { fileConfigCache } from './config-cache-file.ts';
 import { emptyStateView, type EmptyStateView } from './empty-state.ts';
 import type { HostLimits } from './limits/host-limits.ts';
 import { offeredUnderLimits, type LimitLookup, type NotOffered } from './limits/offered.ts';
-import { modelBlock, modelPolicyUnder } from './model-policy.ts';
+import { modelBlock, modelPolicyUnder, type ModelPolicy } from './model-policy.ts';
 import { fileNewSessionMemory, type NewSessionMemoryStore } from './new-session-file.ts';
 import { rememberNewSession, type NewSessionMemory, type NewSessionSpec } from './new-session.ts';
 import { optionsProber, type OptionsProber, type OptionsSweep } from './options-probe.ts';
@@ -225,9 +225,12 @@ export class AgentSetup {
     );
   }
 
-  /** Whether an agent last offered nothing but free models, which do not answer under limits (ADR 0062). */
-  needsProvider(agentId: string): boolean {
-    const policy = modelPolicyUnder(this.limits, undefined);
+  /**
+   * Whether an agent last offered nothing that may be used here, only free models: those do not answer under limits
+   * (ADR 0062), and `modelPolicy` may rule out more.
+   */
+  needsProvider(agentId: string, modelPolicy?: ModelPolicy): boolean {
+    const policy = modelPolicyUnder(this.limits, modelPolicy);
     return modelBlock(this.cache.read(agentId), policy)?.needsProvider === true;
   }
 

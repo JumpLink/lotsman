@@ -308,6 +308,25 @@ export default async () => {
       expect(waiting('host', null)).toBe(null);
     });
 
+    await it('knows which agent needs a provider first, by the limits and by the host’s own rule', async () => {
+      await inFolder(async (dir) => {
+        const cache = (known: string) => {
+          const store = setupIn(dir, () => computer([])).cache;
+          store.write('opencode', model(known));
+          return store;
+        };
+        const needs = (known: string, limits: 'none' | undefined, policy?: typeof denyFreeHostedModels) =>
+          setupIn(dir, () => computer([]), {
+            cache: cache(known),
+            ...(limits ? { limits } : {}),
+          }).needsProvider('opencode', policy);
+        expect(needs('opencode/x-free', undefined)).toBe(true);
+        expect(needs('vendor/paid', undefined)).toBe(false);
+        expect(needs('opencode/x-free', 'none')).toBe(false);
+        expect(needs('opencode/x-free', 'none', denyFreeHostedModels)).toBe(true);
+      });
+    });
+
     await it('under limits no warning about it, but Send is off until there is a provider', () => {
       const seen = (known: string | null) => waiting('bundled', known, true) as AgentSnapshot;
       expect(seen('opencode/x-free').freeModel).toBe(null);

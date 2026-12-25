@@ -229,7 +229,7 @@ export interface ModelBlock {
   readonly cause: 'denied' | 'unknown';
   /** What a person is told. Fixed English, lotsman's own words, no agent text and no model id. */
   readonly reason: string;
-  /** All the agent offers are free models, and none of them is allowed: only a provider helps. */
+  /** Nothing the agent offers is allowed, free models among it: only a provider helps. */
   readonly needsProvider?: true;
 }
 
@@ -281,7 +281,8 @@ export function modelBlock(
   );
   if (control === undefined || control.kind !== 'select') return unknown;
   if (modelAllowed(policy, control.currentValue)) return null;
-  if (control.values.every(({ value }) => isFreeModel(value) && !modelAllowed(policy, value)))
+  const { values } = control;
+  if (values.some(({ value }) => isFreeModel(value)) && allowedModelValues(values, policy).length === 0)
     return { cause: 'denied', reason: _(MODEL_NEEDS_PROVIDER_REASON), needsProvider: true };
   return { cause: 'denied', reason: _(MODEL_DENIED_REASON) };
 }

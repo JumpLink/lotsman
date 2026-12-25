@@ -228,6 +228,10 @@ export default async function modelPolicy(): Promise<void> {
       const only = modelBlock(offering('opencode/x-free', 'opencode/big-pickle'), policy);
       expect(only?.needsProvider).toBe(true);
       expect(only?.reason).toContain('Connect a provider');
+      // An allowlist leaves nothing either; an agent without free models has no provider to connect.
+      const list = modelPolicyUnder(limits, allowOnlyProviders(['other']));
+      expect(modelBlock(offering('opencode/x-free', 'local/a'), list)?.needsProvider).toBe(true);
+      expect(modelBlock(offering('vendor/a', 'vendor/b'), list)?.needsProvider).toBe(undefined);
       const more = modelBlock(offering('opencode/x-free', 'vendor/paid'), policy);
       expect(more?.cause).toBe('denied');
       expect(more?.needsProvider).toBe(undefined);

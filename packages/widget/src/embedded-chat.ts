@@ -151,13 +151,13 @@ export class EmbeddedChat extends Adw.Bin {
     // opencode without a login takes a free model by itself, which one only it knows. The warning about it, or that
     // a provider is needed, has to stand there before the first message, so this one is asked first; it takes a
     // second or two.
-    if (
-      first?.id === OPENCODE_COMMAND.id &&
-      (this.setup.cache.probed(first.id) === null || this.setup.needsProvider(first.id))
-    ) {
+    const needsProvider =
+      first !== undefined && this.setup.needsProvider(first.id, this.#options.modelPolicy);
+    if (first?.id === OPENCODE_COMMAND.id && (this.setup.cache.probed(first.id) === null || needsProvider)) {
       this.#wait(_('Starting the assistant…'));
       await Promise.race([
-        this.setup.probe([first]),
+        // The person may have signed in elsewhere since.
+        this.setup.probe([first], { force: needsProvider }),
         new Promise<void>((resolve) =>
           GLib.timeout_add(GLib.PRIORITY_DEFAULT, OFFER_WAIT_MS, () => (resolve(), GLib.SOURCE_REMOVE)),
         ),
@@ -196,7 +196,7 @@ export class EmbeddedChat extends Adw.Bin {
         ? 'in-warning'
         : first === undefined ||
           this.setup.cache.read(first.id) === null ||
-          this.setup.needsProvider(first.id),
+          this.setup.needsProvider(first.id, this.#options.modelPolicy),
       ...own,
       newChat: own.newChat === undefined ? { cwd: work, home: GLib.get_home_dir() } : own.newChat,
       ...this.setup.chatOptions(),
