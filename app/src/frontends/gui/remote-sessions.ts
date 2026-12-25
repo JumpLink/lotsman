@@ -768,7 +768,10 @@ export class RemoteSessionsPane {
     this.#sessions.unfollow(open.device, open.sessionId);
     this.page.remove(open.chat);
     // The chat leaves as a viewer; the session goes on at its origin.
-    void open.chat.shutdown().finally(() => open.caller?.link.close());
+    void open.chat.shutdown().finally(() => {
+      open.caller?.link.close();
+      open.chat.release();
+    });
   }
 
   /**

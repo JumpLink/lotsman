@@ -30,6 +30,7 @@ import { _, fmt } from '@lotsman/core';
 import { CSS, installWidgetCss } from './css.ts';
 import type { MediaKind, MediaRef } from './media-refs.ts';
 import { clampZoom, fitScale, focusedScroll, ZOOM_DOUBLE_TAP, ZOOM_MAX, ZOOM_STEP } from './media-zoom.ts';
+import { releaseSoon } from './release.ts';
 
 /** A thumbnail's box in logical pixels: the height of a few lines of text, a phone's column wide. */
 const THUMB_WIDTH_PX = 240;
@@ -284,14 +285,17 @@ export function presentMediaViewer(anchor: Gtk.Widget, ref: MediaRef): void {
     const video = new Gtk.Video({ autoplay: true, hexpand: true, vexpand: true });
     video.set_filename(ref.path);
     toolbar.set_content(video);
-    // A dialog's widgets outlive its close until the collector runs; the sound must not.
+    // A dialog's widgets outlive its close for a moment (`releaseSoon`); the sound must not.
     release = () => {
       video.get_media_stream()?.pause();
       video.set_file(null);
     };
   }
   dialog.set_child(toolbar);
-  dialog.connect('closed', () => release());
+  dialog.connect('closed', () => {
+    release();
+    releaseSoon(dialog);
+  });
   dialog.present(anchor);
 }
 

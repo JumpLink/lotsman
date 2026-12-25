@@ -65,6 +65,7 @@ import {
   type McpTogglesView,
 } from '@lotsman/core';
 import { CSS } from './css.ts';
+import { releaseSoon } from './release.ts';
 import { scrollArea, type ScrollAreaFactory } from './scroll-area.ts';
 
 /** From this window width up the menu is a popover; below it, a bottom sheet. */
@@ -183,6 +184,8 @@ export class ConfigRow {
       breakpoint.connect('apply', () => this.#setCompact(true));
       breakpoint.connect('unapply', () => this.#setCompact(false));
       bin.add_breakpoint(breakpoint);
+      // Its handlers hold this row (`release.ts`).
+      bin.connect('destroy', () => breakpoint.run_dispose());
       // The row starts compact, so a phone never shows the wide line for a frame. A wide window
       // applies no breakpoint and so reports nothing: read it once the bin has a width.
       bin.add_tick_callback(() => {
@@ -652,13 +655,17 @@ export function openMenu(
       popover.position = Gtk.PositionType.BOTTOM;
       popover.set_pointing_to(at);
     }
-    popover.connect('closed', () => popover.unparent());
+    popover.connect('closed', () => {
+      popover.unparent();
+      releaseSoon(popover);
+    });
     fill(() => popover.popdown(), nav);
     popover.popup();
     return;
   }
   const dialog = new Adw.Dialog({ child: nav, contentWidth: MENU_WIDTH_PX, followsContentSize: true });
   fill(() => dialog.close(), nav);
+  dialog.connect('closed', () => releaseSoon(dialog));
   dialog.present(anchor);
 }
 

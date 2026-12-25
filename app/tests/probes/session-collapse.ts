@@ -80,10 +80,10 @@ async function shoot(window: Gtk.Window, path: string | null): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  // The context bin's part, so the menu a row was built with can be read back.
-  const menus: Gio.MenuModel[] = [];
+  // The context bin's part, so the menu a row would open can be read.
+  const menus: (() => Gio.MenuModel | null)[] = [];
   const priel = {
-    newContextBin: (child: Gtk.Widget, menu: Gio.MenuModel) => (menus.push(menu), child),
+    newContextBin: (child: Gtk.Widget, menuOf: () => Gio.MenuModel | null) => (menus.push(menuOf), child),
     newScrollView: (child: Gtk.Widget) => new Gtk.ScrolledWindow({ child }),
     newRefreshView: (child: Gtk.Widget) =>
       Object.assign(child, { onRefreshRequested: () => {}, refreshing: false }),
@@ -149,14 +149,14 @@ async function main(): Promise<void> {
   list.setActivity(waiting);
 
   // A script or watcher keeps the agent of the last row alive (ADR 0016): marked, and it can be ended.
-  const soloMenu = menus[4]!;
-  const before = soloMenu.get_n_items();
+  const offers = (): number => menus[4]!()?.get_n_items() ?? 0;
+  const before = offers();
   list.setActivity(new Map<string, RowActivity>([['solo', 'background']]), new Set(['solo']));
   await pause(100);
-  check('background work offers to end the agent', soloMenu.get_n_items() === before + 1, `${before} + 1`);
+  check('background work offers to end the agent', offers() === before + 1, `${before} + 1`);
   await shoot(window, shot ? `${shot}-background.png` : null);
   list.setActivity(new Map());
-  check('and no longer once it is over', soloMenu.get_n_items() === before, `${soloMenu.get_n_items()}`);
+  check('and no longer once it is over', offers() === before, `${offers()}`);
   list.setActivity(waiting);
 
   list.setSessions([

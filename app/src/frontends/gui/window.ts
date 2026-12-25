@@ -94,6 +94,7 @@ import {
   childrenOf,
   isAgentChild,
   isMoved,
+  forList,
   labelOf,
   listedOf,
   needsNaming,
@@ -452,8 +453,7 @@ export interface MainWindowOptions {
    */
   readonly loadSessions: () => readonly SessionRecord[];
   /**
-   * The same sessions as they are now, for everything after the start: `loadSessions` reads every transcript,
-   * which stops this window for as long as that takes.
+   * The same sessions as they are now, for everything after the start.
    */
   readonly listed: OwnSessions;
   /**
@@ -465,8 +465,8 @@ export interface MainWindowOptions {
     readonly heads: () => readonly SessionHead[];
   };
   /**
-   * One record as the store holds it now, or `undefined`. Opening and switching use this: `loadSessions`
-   * reads and parses every transcript of the store.
+   * One record as the store holds it now, or `undefined`, with its transcript. Opening and switching use this:
+   * the listed records have none.
    */
   readonly loadSession: (id: string) => SessionRecord | undefined;
   /** Which agent to start on the first prompt. Resolved in `main.ts`: `LOTSMAN_APP_AGENT`, else the available setting, else the bundled copy, else a host install. */
@@ -847,8 +847,11 @@ export class MainWindow extends Adw.ApplicationWindow {
   #offeredNotice: Adw.AlertDialog | null = null;
   /** The subagents looked for in the store already, once each. */
   readonly #seenSubagents = new Set<string>();
-  /** The records the sidebar lists, newest first — the list a new conversation is added to. */
-  #records: SessionRecord[] = [];
+  /**
+   * The records the sidebar lists, newest first — the list a new conversation is added to. Without their
+   * transcripts, whoever they come from: only `#list` writes this, and `#fresh` reads one whole.
+   */
+  #records: readonly SessionRecord[] = [];
   /** Chats made read-only because their session continues on another device (ADR 0040). */
   readonly #movedChats = new WeakSet<LotsmanChat>();
   /** The `LOTSMAN_APP_NEW_CHAT` poll, so a close cannot fire it into a window that is gone. */
@@ -1802,9 +1805,15 @@ export class MainWindow extends Adw.ApplicationWindow {
       .then(() => this.#release(chat))
       .finally(() => {
         this.#retiring.delete(chat);
-        this.#stack.remove(chat);
+        this.#drop(chat);
       });
     this.#retiring.set(chat, done);
+  }
+
+  /** Take a chat that is over out of the window, and out of memory. */
+  #drop(chat: LotsmanChat): void {
+    this.#stack.remove(chat);
+    chat.release();
   }
 
   /** End a gone chat's hosted session (plan session-host 3.6): the chat detached, the agent goes too. */
@@ -1973,7 +1982,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#settleProposal(chat, null);
       this.#revokeToken(chat);
       this.#pool.remove(chat);
-      this.#stack.remove(chat);
+      this.#drop(chat);
     };
     if (spec.supervised) {
       void chat.startSupervised(spec, prompt).then((sent) => {
@@ -2039,7 +2048,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     const renameSession = this.#options.renameSession;
     if (!renameSession) return;
     const renamed = renameSession(id, title);
-    this.#records = this.#records.map((record) => (record.id === id ? renamed : record));
+    this.#list(this.#records.map((record) => (record.id === id ? renamed : record)));
     this.#sessions.setSessions(this.#records);
     this.#showActivity();
     if (this.#openRecord?.id === id) {
@@ -2076,7 +2085,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       const id = chat.openSessionId;
       if (id === null || !this.#ranTurn.has(chat) || this.#namingTried.has(id)) continue;
       const listed = this.#records.find((record) => record.id === id);
-      if (!listed || !needsNaming(listed)) continue;
+      // An agent's title may be the start of the first prompt, which the list does not hold.
+      const unsure = listed?.agentTitle !== undefined && !listed.title;
+      if (!listed || !(unsure || needsNaming(listed))) continue;
       this.#namingTried.add(id);
       const record = this.#fresh(listed);
       const failed = (error: unknown): void =>
@@ -2090,7 +2101,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           failed(error);
           return;
         }
-        this.#records = this.#records.map((existing) => (existing.id === id ? named : existing));
+        this.#list(this.#records.map((existing) => (existing.id === id ? named : existing)));
         this.#sessions.setSessions(this.#records);
         this.#showActivity();
         if (this.#openRecord?.id === id) {
@@ -2705,7 +2716,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       else all = false;
     }
     if (fresh.length > 0) {
-      this.#records = [...fresh, ...this.#records];
+      this.#list([...fresh, ...this.#records]);
       this.#sessions.setSessions(this.#records);
       this.#showActivity();
     }
@@ -2899,7 +2910,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ];
     });
     if (!changed && gone.size === 0) return;
-    this.#records = records;
+    this.#list(records);
     this.#forgetGone(gone);
     this.#sessions.setSessions(records);
     this.#showActivity();
@@ -3149,7 +3160,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       console.log(`lotsman: start over — ${id} cannot be started over here`);
       this.#revokeToken(fresh);
       this.#pool.remove(fresh);
-      this.#stack.remove(fresh);
+      this.#drop(fresh);
       return;
     }
     const shown = old !== undefined && old === this.#pool.visible;
@@ -3262,7 +3273,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         console.log(`lotsman: rename — ${error instanceof Error ? error.message : String(error)}`);
         return;
       }
-      this.#records = this.#records.map((record) => (record.id === id ? renamed : record));
+      this.#list(this.#records.map((record) => (record.id === id ? renamed : record)));
       this.#sessions.setSessions(this.#records);
       this.#showActivity();
       if (this.#openRecord?.id === id) {
@@ -3378,7 +3389,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       }
     }
     record = keepListedRecord(record, this.#records);
-    this.#records = [record, ...this.#records.filter((existing) => existing.id !== record.id)];
+    this.#list([record, ...this.#records.filter((existing) => existing.id !== record.id)]);
     this.#sessions.setSessions(this.#records);
     this.#showActivity();
     // A chat the person has left while its first prompt was on the way gets its row, not the pane.
@@ -3393,7 +3404,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     const listed = this.#records.find((record) => record.id === id);
     if (!listed || listed.cwd === cwd) return;
     const record = { ...listed, cwd };
-    this.#records = this.#records.map((each) => (each.id === id ? record : each));
+    this.#list(this.#records.map((each) => (each.id === id ? record : each)));
     this.#sessions.setSessions(this.#records);
     this.#showActivity();
     if (this.#pool.visible?.openSessionId !== id) return;
@@ -3406,7 +3417,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     const listed = this.#records.find((record) => record.id === id);
     if (!listed || (listed.agentAccount ?? null) === account) return;
     const record = withAccount(listed, account);
-    this.#records = this.#records.map((each) => (each.id === id ? record : each));
+    this.#list(this.#records.map((each) => (each.id === id ? record : each)));
     this.#sessions.setSessions(this.#records);
     if (this.#pool.visible?.openSessionId === id) this.#setOpenRecord(record);
   }
@@ -3752,7 +3763,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   #refreshSessions(): void {
     try {
-      this.#records = refreshedList(this.#records, this.#options.listed.heads(), this.#options.loadSession);
+      this.#list(refreshedList(this.#records, this.#options.listed.heads(), this.#options.loadSession));
       this.#sessions.setSessions(this.#records);
       // The fresh records know better than what a chat retired since then was remembered with.
       this.#lastTurnFailed.clear();
@@ -3763,10 +3774,14 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#sessions.endRefresh();
   }
 
+  #list(records: readonly SessionRecord[]): void {
+    this.#records = records.map(forList);
+  }
+
   #load(start: StartRead): void {
     try {
       if ('error' in start) throw start.error;
-      this.#records = [...start.records];
+      this.#list(start.records);
       this.#sessions.setSessions(this.#records);
       // First run: nothing to list, so the window is the chat. With sessions it stays on the list's
       // "pick one" page, as before.
@@ -3788,7 +3803,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /**
    * The record as the store holds it now. The window's list was read at startup, and a session that
    * streamed or was created since is longer on disk — showing the startup copy would be a transcript
-   * that loses its own last answer. A read that fails falls back to the copy in hand.
+   * that loses its own last answer. A read that fails falls back to the copy in hand, which has no transcript.
    */
   #fresh(record: SessionRecord): SessionRecord {
     try {

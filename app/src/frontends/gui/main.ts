@@ -262,7 +262,7 @@ import { cleanSessionTmp, SessionTmpCleaner } from '../../core/session-tmp-clean
 import { FileInbox } from '../../core/file-inbox.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { windowDevices } from '../../core/window-node.ts';
-import { ownSessions } from '../../core/own-sessions.ts';
+import { ownSessions, refreshedList } from '../../core/own-sessions.ts';
 import { hostedPorts, lazyTakeOverHost, takeOverHost } from '../../core/take-over-source.ts';
 import { readAgentState } from '../../core/agent-state-files.ts';
 import { detectAuth, oauthLogin, oauthLogout, freshBearer, tokenStoreOver } from '../../core/mcp-oauth.ts';
@@ -1510,10 +1510,7 @@ const status = await runAdwaitaApp({
         turnWriter.flush();
         sessionStore.update(id, (record) => withParent(record, parent));
       },
-      loadSessions: () => {
-        turnWriter.flush();
-        return forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL);
-      },
+      loadSessions: () => refreshedList([], mySessions.heads(), (id) => sessionStore.get(id)),
       listed: mySessions,
       shelf: {
         call: (op, args) =>

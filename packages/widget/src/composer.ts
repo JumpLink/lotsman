@@ -1014,6 +1014,8 @@ export class Composer {
     const changed = clipboard.connect('changed', () => paste.set_enabled(clipboardHasImage(clipboard)));
     bar.connect('destroy', () => {
       clipboard.disconnect(changed);
+      // The action's handler holds this composer (`release.ts`).
+      bar.insert_action_group('composer', null);
       this.cancelPaste();
     });
 

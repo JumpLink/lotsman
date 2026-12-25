@@ -83,3 +83,29 @@ bundle, and every addon in this tree is build-time tooling that runs under Node.
 unpublishable through 0.53.0 (`packages/napi/**` is not a workspace member — its release leg builds
 a meson prebuild per platform first, and the 0.53.0 tarball never landed); 0.54.0 publishes it
 again, so the pin can come back if a build ever does carry an addon.
+
+## A widget out of the window is not freed
+
+`stack.remove(chat)` or `popover.unparent()` ends nothing in GJS. A parent holds its child natively, so GJS keeps
+the child's JS object and the closures connected to it; a closure like `() => this.#send()` holds the chat, and the
+chat holds the child. The collector sees half of that circle and never frees it. Measured on GJS 1.90.2 and GTK 4.24.2:
+after opening one chat 20 times, 43 chats were alive and one was in the window.
+
+**What leaves for good goes through `releaseWidgets` or `releaseSoon`** (`packages/widget/src/release.ts`), which disposes
+of it from the parent down. What is no widget and has handlers (a breakpoint, an action group, an adjustment) is let go by
+whoever connected it. The same holds for what outlives the widget: a window has one link to `lotsman listen` for all its
+chats, and one handler left there kept every closed chat, although its widgets were released. `scripts/probes/window-memory.mjs` fails when something stays.
+
+**Late is as bad as never.** The collector weighs its own cells and knows nothing of the GTK memory behind them, and malloc
+keeps what it once had. Rows that were dropped and waited for a collection took the process to 2.4 GB after 40 searches,
+with 50 MB in use afterwards. So build less, and release at once.
+
+**What GJS and Priel do**, for whoever meets it next:
+
+- After a widget is let go GJS runs a full collection about ten seconds later (`trigger_gc_if_needed`), on the main thread,
+  so the window stands still for as long as the whole JS heap takes. What a window keeps, it pays for at each of them.
+- `PrielContextBin` (0.0.2) builds its `GtkPopoverMenu` as soon as it has a model, 100 KB and more even for an empty one.
+  The session list gives a bin its model when the row is pressed, or a key is while it has the focus.
+- `PrielScrollView` (0.0.2) crashes when it is disposed twice, and a widget that was disposed is disposed again when it is
+  freed. `release.ts` empties it instead.
+- `System.dumpMemoryInfo` and `System.dumpHeap` append to a file that is there.

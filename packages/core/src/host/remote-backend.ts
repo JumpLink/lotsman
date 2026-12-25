@@ -200,9 +200,15 @@ export class RemoteBackend {
         return null;
       },
     );
-    caller.link.onClose(() => {
+    const forget = caller.link.onClose(() => {
       if (!this.#detached) this.#events.onNotice?.('The session host went away.');
     });
+    // The link outlives every chat on it, so what a chat leaves there keeps that chat in memory.
+    const unlisten = this.#unlisten;
+    this.#unlisten = () => {
+      unlisten();
+      forget();
+    };
   }
 
   /** The id of this viewer on the host, once it answered. */

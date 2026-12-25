@@ -854,6 +854,23 @@ export function labelFromStart(
   return { label: labelOf({ ...head, turns }), settled };
 }
 
+/**
+ * `record` for a list that is kept: of its transcript only the lines its label is read from (`labelOf`), for most
+ * records none. A list lives as long as its window, and transcripts are most of what a store holds.
+ */
+export function forList(record: SessionRecord): SessionRecord {
+  if (record.turns.length === 0) return record;
+  const { turns, ...head } = record;
+  const read: TranscriptEntry[] = [];
+  labelFromStart(head, function* () {
+    for (const turn of turns) {
+      read.push(turn);
+      yield turn;
+    }
+  });
+  return { ...head, turns: read.filter(({ kind }) => kind === 'user' || kind === 'agent') };
+}
+
 /** Whitespace folded, an ellipsis at the end dropped: how two cuts of one prompt are compared. */
 function promptKey(text: string): string {
   return text.replace(/\s+/g, ' ').replace(/…$/, '').trim().toLowerCase();
