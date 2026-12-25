@@ -11,7 +11,7 @@
  * through npm 11, pnpm 12.30 and Volta 2.0.2.
  */
 
-import { BUNDLED_PREFIX } from './catalog.ts';
+import { isBundledPath } from './catalog.ts';
 import { agentLabel } from './new-chat.ts';
 
 /** One program Lotsman knows how to look at: an agent itself, or the adapter its chats run through. */
@@ -146,7 +146,7 @@ export function classifyInstall(known: KnownProgram, facts: ProgramFacts): Progr
   });
   const manifest = facts.package?.manifest ?? null;
   const paths = [facts.real, facts.path, manifest].filter((path): path is string => path !== null);
-  if (facts.bundled || paths.some((path) => path.startsWith(`${BUNDLED_PREFIX}/`))) return of('bundled');
+  if (facts.bundled || paths.some(isBundledPath)) return of('bundled');
   if (paths.some((path) => /\/volta-shim$|\/tools\/image\/packages\//.test(path))) return of('volta');
   if (ownInstall(known, facts, paths)) return of(facts.writable ? 'own' : 'system');
   for (const [manager, pattern] of MANAGERS) {

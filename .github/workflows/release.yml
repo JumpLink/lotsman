@@ -18,7 +18,7 @@ name: Release
 # Three artifacts: `ship-deb-rpm-appimage` (.deb, .rpm, .AppImage — all from `gjsify.ship`, the GUI
 # binary `lotsman-app`), `ship-macos-windows` (both macos-app-zips, windows-dir-zip, .msi), and
 # `ship-flatpak` (eu.jumplink.Lotsman.flatpak, from the hand-maintained manifest that stages both
-# `lotsman` and `lotsman-app` and bundles opencode as extra-data).
+# `lotsman` and `lotsman-app`, with opencode built in).
 on:
   push:
     tags: ['v*']
@@ -319,7 +319,7 @@ jobs:
       - name: Install system prerequisites
         run: >
           dnf install -y --setopt=install_weak_deps=False
-          git tar xz findutils gjs flatpak flatpak-builder jq
+          git tar xz findutils gjs flatpak flatpak-builder jq dbus-daemon xorg-x11-server-Xvfb
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -392,8 +392,9 @@ jobs:
           echo "Bootstrapping @gjsify/cli@$VERSION (from app/package.json)"
           npm install -g "@gjsify/cli@$VERSION"
 
-      # Same manifest, one change: the `git` source becomes this checkout. The builder's own
-      # output directories are skipped so a re-run does not copy them into the source tree.
+      # Same manifest, two changes. The `git` source becomes this checkout; the builder's own output
+      # directories are skipped so a re-run does not copy them into the source tree. And opencode becomes
+      # part of the build: a Flatpak in one file cannot fetch extra-data and then does not install at all.
       - name: Point the manifest at this checkout
         run: |
           set -eu
@@ -402,6 +403,11 @@ jobs:
                     then {type: "dir", path: ".", skip: [".git", ".flatpak-builder", "flatpak-build", "repo"]}
                     else . end)' \
             eu.jumplink.Lotsman.json > eu.jumplink.Lotsman.ci.json
+          node scripts/flatpak-agent-module opencode --built-in --out opencode.built-in.json
+          jq --slurpfile agent opencode.built-in.json \
+            '.modules |= map(if .name == "opencode" then $agent[0] else . end)' \
+            eu.jumplink.Lotsman.ci.json > with-agent.json && mv with-agent.json eu.jumplink.Lotsman.ci.json
+          jq -e '[.modules[].sources[]? | select(type == "object" and .type == "extra-data")] | length == 0' eu.jumplink.Lotsman.ci.json >/dev/null
           # Only lotsman's own source becomes the checkout; other modules (Priel) stay pinned git.
           jq -e '[.modules[] | select(.name == "lotsman") | .sources[]? | select(type == "object" and .type == "git")] | length == 0' eu.jumplink.Lotsman.ci.json >/dev/null
 
@@ -418,6 +424,9 @@ jobs:
           set -eu
           ls -la eu.jumplink.Lotsman.flatpak
           [ -s eu.jumplink.Lotsman.flatpak ] || { echo "::error::missing or empty eu.jumplink.Lotsman.flatpak"; exit 1; }
+
+      - name: Install the bundle and start it
+        run: scripts/check-flatpak.sh eu.jumplink.Lotsman.flatpak
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -170,6 +170,10 @@ The module installs `/app/bin/apply_extra`, and flatpak runs only that one file.
 `extra-data` of its own, merge the generated script's `commands` into your `apply_extra` rather than adding the
 module as it is. The unpack path (`/app/extra/agents/<id>`) is fixed: `apply_extra` can write nowhere else.
 
+**You hand out one `.flatpak` file instead of a repository?** Then use `--built-in` (in code `builtInAgentModule`). A
+file cannot fetch `extra-data` and does not install at all with the module above. Built in, the agent is part of your
+app, about 90 MB larger, under `/app/lib/agents/<id>`; `bundledProgram()` finds either place.
+
 ## 4. Create the widget
 
 ```ts

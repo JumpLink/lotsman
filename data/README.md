@@ -174,6 +174,12 @@ the read-only build result — so the archive unpacks to `/app/extra/agents/open
 `/app/bin` it would shadow the person's own opencode. `apply_extra` uses the runtime's
 `tar` and `gzip` (both present in `org.gnome.Platform//51`).
 
+**The file on the release page has it built in.** A Flatpak in one file cannot carry `extra-data`: up to 0.8.0 installing
+it ended with "Extra data missing in detached metadata" (flatpak 1.18.6). `release.yml` therefore replaces the module by
+`scripts/flatpak-agent-module opencode --built-in`, which unpacks to `/app/lib/agents/opencode/` (`BUILT_IN_PREFIX`;
+exporting a build leaves `/app/extra` out). `bundledProgram()` looks there first. `scripts/check-flatpak.sh FILE` installs
+such a file in a throwaway place and starts the command line, the shipped opencode and the window; the release runs it.
+
 **The archive is an npm tarball, not a GitHub release.** opencode v2 is published as
 `@opencode/cli`, one binary package per platform in the wrapper's `optionalDependencies`
 (`@opencode/cli-linux-x64`, `-linux-arm64`; glibc, because the GNOME runtime is). The tarball

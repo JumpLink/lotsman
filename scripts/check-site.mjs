@@ -42,6 +42,8 @@ if (!args.includes('--oauth-only')) {
     'Windows installer': /\.msi"/,
     'Windows folder': /\.windows\.x64\.zip"/,
   };
+  // Taken off a release on purpose. 0.8.1: the Flatpak in one file did not install.
+  const withheld = new Set(['0.8.1 Flatpak']);
   // The tool's own marks beside the macOS and Windows files, per language.
   const unsigned = { en: ['Not notarized', 'Unsigned'], de: ['Nicht notarisiert', 'Nicht signiert'] };
   const released = new Set();
@@ -52,8 +54,11 @@ if (!args.includes('--oauth-only')) {
     for (const name of ['privacy', 'legal-notice', 'support'])
       if (!existsSync(join(site, lang, name, 'index.html')))
         problems.push(`${lang}/${name}/index.html is missing`);
-    for (const [name, pattern] of Object.entries(downloads))
-      if (!pattern.test(page)) problems.push(`${lang}: no download for ${name}`);
+    for (const [name, pattern] of Object.entries(downloads)) {
+      const wanted = !withheld.has(`${version} ${name}`);
+      if (pattern.test(page) !== wanted)
+        problems.push(`${lang}: ${wanted ? 'no download' : 'a withdrawn download'} for ${name}`);
+    }
     for (const mark of unsigned[lang])
       if (!page.includes(mark)) problems.push(`${lang}: no download is marked "${mark}"`);
     for (const [, tag] of page.matchAll(/\/releases\/download\/v([^/"]+)\//g)) released.add(tag);
