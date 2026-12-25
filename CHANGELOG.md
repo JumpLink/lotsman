@@ -27,6 +27,11 @@ and also records changes that are not a release of their own.
   it or it holds work that is nowhere else; then the log says why it stays. A `TMPDIR` you set yourself stays yours.
   `LOTSMAN_SESSION_TMP=0` turns it off.
 
+- **Old temporary files can be removed in *Disk Use*** ([ADR 0057](docs/adr/0057-disk-space-and-what-agents-leave.md)).
+  It shows what programs left in `/tmp` and `/var/tmp`, how much that is, and that `/tmp` is memory where it is. What
+  one program made is one row. Files that may be written by hand stand apart and are not ticked, and what is still
+  used, changed within a day or holds a git folder stays. Lotsman asks once and looks at each again before it goes.
+
 - **A paired device has a picture of what it is**: desktop, laptop, phone, tablet or server, with the sign of Linux,
   macOS or Windows in it. It stands on the rows of its sessions, on the *Devices* page and where a session is moved
   to, and it stays while the device is away. A device says its form itself; on Linux `CHASSIS=` in

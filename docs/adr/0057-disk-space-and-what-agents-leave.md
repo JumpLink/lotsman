@@ -74,11 +74,8 @@ A full disk shows as something else: a build that fails, a file that is not save
     what went. No agent and no paired device can switch it on.
 16. **An agent for the rest**: a supervised session as in ADR 0053, points 13 to 16, with the list and the rule to ask.
     It proposes; Lotsman removes.
-17. **Old temporary files, after a yes** (decided, not built yet). *Disk Use* gets one entry for what lies in `/tmp` and
-    `/var/tmp`: the person's own, unchanged for 24 hours, used by no program, no name of the system, no git folder. Files
-    somebody wrote by hand are counted and shown apart and are not ticked. One question with the number and the size;
-    everything is looked at again right before. No agent can start it.
-18. **A session has a temporary folder of its own, and it goes with the session.** Below.
+17. **Old temporary files, after a yes.** At the end of this section.
+18. **A session has a temporary folder of its own, and it goes with the session.** Next.
 
 ### The temporary folder of a session (point 18)
 
@@ -133,6 +130,35 @@ by the person or by the session that started this one, and a day lies between th
 bring about that the folder of a sub-session of its own goes a day later, as it can end that session; nothing else. No
 tool and no paired device can start a removal or change its rule, and there is no setting for it.
 
+### Old temporary files (point 17)
+
+*Disk Use* has one line, *Old Temporary Files*, with the number and the size of what programs left in `/tmp` and
+`/var/tmp`. Behind it is a page to decide on.
+
+- **Offered** is what is the person's own, has not changed for a day (the newest thing in it, by `ctime`), and has none of
+  the reasons to stay: a program uses it; a session works in it; a socket, a pipe or a lock; a git folder; another file
+  system; or a name that programs look for again, as `claude-<uid>`, `.X11-unix`, `systemd-private-*` or `ssh-*`.
+  Everything that stays is counted by its first reason, with the size.
+- **What a program uses** is read from its environment, command line, mapped and open files, working directory and
+  sockets, and from the mounts of every program, which name what a container was given. Of other users' programs only
+  the command line and the mounts can be read.
+- **A program of the person's own that lets nobody look keeps everything**, and the page names it. Eight are known not to
+  matter, because every desktop runs them and what they keep there has a name of its own: `systemd`, `(sd-pam)`, `ssh-agent`,
+  `gpg-agent`, the GNOME keyring, `fusermount` in both versions and KWin. Without that list nothing would ever be offered.
+  Any other is looked at again for a second, because a program that is just ending cannot be read either.
+- **What one program made is one row**, by the name without its made-up part: 4000 folders of one test are one decision.
+- **What may be written by hand stands apart and is not ticked**: whatever holds a script, a note, a patch, a drawing or a
+  document outside of folders that builds fill. This errs on the careful side, so test data with a `notes.md` is there too.
+- **The folders of sessions that rest** (point 18) can be chosen as well, by the session's title, and are not ticked
+  either. Only one whose agent does not run and that was not used for a day; the other rules of point 18 hold.
+- **One question** with the number, the size, how much of it is memory, the largest kinds, and the names of what may be
+  written by hand. Then at most 200 at a time are looked at again, the programs included, and each once more right
+  before it goes. What has a reason to stay by then stays, and is listed with it.
+- **No agent and no paired device reaches it**: it is a page of the window and nothing else, and it never runs by itself. Other
+  than with a session's own folder nobody wrote down whose these are.
+- **The look is cheap**: when the page is opened, in processes of the lowest priority, 400 names at a time, a minute at
+  most. What was not reached is not offered, and the page says that there is more.
+
 ## Consequences
 
 - **A branch merged by squash or rebase counts as not merged**: its commits are not in the default branch. It is shown
@@ -161,6 +187,12 @@ tool and no paired device can start a removal or change its rule, and there is n
   tests on GJS went from 35 s past their limit of 120 s, because the test runner replaced a small file twice per test.
 - Whoever needs the memory for that sets `TMPDIR` themselves, in Lotsman's environment or in the agent's settings, to
   `/tmp` for example. It wins, and Lotsman then removes nothing there. For one command, `TMPDIR=/tmp` before it is enough.
+- **A program that only names a file when it needs it is not seen**: a job that reads an old file in `/tmp` once a day,
+  or another user's service that has it open. It is why a person decides, and why a day must have passed.
+- While `sudo` or another program with more rights runs in a terminal, nothing in `/tmp` is offered.
+- Measured on 183,000 files in 33,000 entries, on disk: a look takes 3 s, and the main loop waits 25 ms at most, 100 ms when the
+  page is drawn. Removing takes about 2 ms per entry, so 16,000 of them take 40 s, and several times
+  that on a busy computer, because it runs at the lowest priority; the page can be closed meanwhile.
 - What the agent still writes to `/tmp` by name is nobody's. opencode puts the sockets of its terminals there whatever
   `TMPDIR` says.
 - Measured with the real agents, without a login (`scripts/probes/acp-tmpdir.mjs`; claude-agent-acp, opencode and pi-acp):

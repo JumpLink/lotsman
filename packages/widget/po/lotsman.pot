@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-24 13:50+0100\n"
+"POT-Creation-Date: 2026-12-25 08:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -170,96 +170,96 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:594
+#: packages/core/src/agent-session.ts:595
 msgid ""
 "Lotsman may start this session by itself, so it asks you every time. That "
 "cannot be changed here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:597
+#: packages/core/src/agent-session.ts:598
 msgid ""
 "This session must ask before the agent does anything, and the agent could "
 "not be set to ask. Nothing was sent."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1937 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:1940 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1939
+#: packages/core/src/agent-session.ts:1942
 msgid "The chat is on its way to another account."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1956
+#: packages/core/src/agent-session.ts:1959
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1961
+#: packages/core/src/agent-session.ts:1964
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1976
+#: packages/core/src/agent-session.ts:1979
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2043
+#: packages/core/src/agent-session.ts:2046
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2044
+#: packages/core/src/agent-session.ts:2047
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2049
+#: packages/core/src/agent-session.ts:2052
 msgid "Still running: {names}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2750
+#: packages/core/src/agent-session.ts:2754
 msgid "Its folder cannot be changed now."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2756
+#: packages/core/src/agent-session.ts:2760
 msgid "The folder cannot be created here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2761
+#: packages/core/src/agent-session.ts:2765
 msgid "The folder could not be created: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2767
+#: packages/core/src/agent-session.ts:2771
 msgid "This agent cannot go on with a chat in another folder."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2785
+#: packages/core/src/agent-session.ts:2789
 msgid "The chat could not be opened in {folder}: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2814
+#: packages/core/src/agent-session.ts:2818
 msgid "This chat cannot go on with another account."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2824
+#: packages/core/src/agent-session.ts:2828
 msgid ""
 "The agent is still working or waits for your answer. Change the account when "
 "it has finished."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2858
 #: packages/core/src/agent-session.ts:2862
+#: packages/core/src/agent-session.ts:2866
 msgid "Another chat was opened meanwhile."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2871
+#: packages/core/src/agent-session.ts:2875
 msgid ""
 "The chat could not be opened with {account}, so it stays where it was: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3745
+#: packages/core/src/agent-session.ts:3749
 #: packages/core/src/host/child-chat.ts:217
 msgid "The message did not go through: {reason}"
 msgstr ""
@@ -1715,40 +1715,40 @@ msgstr ""
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:544
+#: packages/core/src/questions/device-node.ts:553
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:567
+#: packages/core/src/questions/device-node.ts:576
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:594
+#: packages/core/src/questions/device-node.ts:603
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:799
+#: packages/core/src/questions/device-node.ts:808
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:820
+#: packages/core/src/questions/device-node.ts:829
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1004
+#: packages/core/src/questions/device-node.ts:1013
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1006
+#: packages/core/src/questions/device-node.ts:1015
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1007
+#: packages/core/src/questions/device-node.ts:1016
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1027
+#: packages/core/src/questions/device-node.ts:1036
 msgid "the device that asked it is revoked"
 msgstr ""
 

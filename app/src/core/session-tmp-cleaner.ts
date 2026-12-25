@@ -67,6 +67,18 @@ export interface CleanerOptions {
   readonly heads: () => readonly SessionHead[];
   readonly log: (line: string) => void;
   readonly now?: () => number;
+  /**
+   * For a person who looks at *Disk Use*: the folders of sessions that go on, but whose agent does not run, of
+   * which this says so. Without it only what has ended counts, and that goes by itself.
+   */
+  readonly rests?: (session: string) => boolean;
+}
+
+/** The temporary folder of sessions that rest, which a person may empty. */
+export interface RestingFolder {
+  readonly name: string;
+  readonly sessions: readonly string[];
+  readonly bytes: number;
 }
 
 export interface PassResult {
@@ -136,6 +148,36 @@ export class SessionTmpCleaner {
     return { removed, kept };
   }
 
+  /** With `rests`: the folders a person may have removed, largest first. What has a reason to stay is left out. */
+  async resting(): Promise<readonly RestingFolder[]> {
+    const { folders } = this.#options;
+    const names = folders.names();
+    if (names.length === 0) return [];
+    const root = folders.root;
+    const ends = this.#ends(root);
+    const found: RestingFolder[] = [];
+    let use: InUse | null = null;
+    for (const [at, name] of names.entries()) {
+      if (at % AT_ONCE === 0) await breath();
+      const [note, path] = [folders.note(name), join(root, name)];
+      if (note === null || ends(note, name) === null || !existsSync(path) || isEmpty(path)) continue;
+      use ??= await this.#inUse(root);
+      const look = await this.#look(path);
+      if (look === null || this.#because(note, look, use, name).length > 0) continue;
+      if ((await this.#outsideWorktrees(path, look)) === null) continue;
+      found.push({ name, sessions: note.sessions, bytes: look.bytes });
+    }
+    return found.sort((a, b) => b.bytes - a.bytes);
+  }
+
+  /** With `rests`: remove one of them, by every rule but the end of its sessions. */
+  async removeResting(name: string): Promise<boolean> {
+    const { folders } = this.#options;
+    const root = folders.root;
+    if (!folders.names().includes(name) || existsSync(join(root, LEAVING + name))) return false;
+    return (await this.#one(root, name, await this.#inUse(root))) === null;
+  }
+
   /** Whether a look is worth it: cheap, from the notes alone. */
   #isDue(root: string, name: string, endOf: (note: FolderNote, name: string) => number | null): boolean {
     const note = this.#options.folders.note(name);
@@ -164,6 +206,12 @@ export class SessionTmpCleaner {
       asks: (id: string) =>
         questions.some((q) => q.sessionId === id && q.origin === undefined && isOpen(q, now)),
     };
+    const { rests } = this.#options;
+    /** 0: nobody asks for an end, so only the folder's own times count. */
+    const restsNow = (note: FolderNote): number | null =>
+      note.sessions.length > 0 && note.tasks.length === 0 && note.sessions.every((id) => rests!(id))
+        ? 0
+        : null;
     return (note, name) => {
       const isUsed = guests.some(
         ({ id, cwd }) =>
@@ -172,6 +220,8 @@ export class SessionTmpCleaner {
           !this.#options.folders.hasEnded(id),
       );
       const at = isUsed ? null : folderEndedAt(note, about);
+      // What has ended is not offered: it goes by itself.
+      if (rests) return isUsed || at !== null ? null : restsNow(note);
       return at === null ? null : Math.max(at, note.leftAt ?? 0);
     };
   }
@@ -299,7 +349,7 @@ export class SessionTmpCleaner {
     // Its session came back meanwhile: the note is about the new folder now, even before that is made.
     const isSame = JSON.stringify(folders.note(name)) === JSON.stringify(note);
     if (isSame && !existsSync(join(root, name))) this.#drop(root, name, note);
-    log(`temporary files: removed ${name} of an ended session, ${Math.round(bytes / 1_000_000)} MB`);
+    log(`temporary files: removed ${name}, ${Math.round(bytes / 1_000_000)} MB`);
     return null;
   }
 

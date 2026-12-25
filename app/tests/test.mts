@@ -78,6 +78,7 @@ import memoryAgent from './unit/core/memory-agent.test.ts';
 import supervised from './unit/core/supervised.test.ts';
 import memoryWatch from './unit/core/memory-watch.test.ts';
 import diskSpace from './unit/core/disk-space.test.ts';
+import oldFiles from './unit/core/old-files.test.ts';
 import worktrees from './unit/core/worktrees.test.ts';
 import shellPath from './unit/core/shell-path.test.ts';
 import catalog from './unit/core/catalog.test.ts';
@@ -316,6 +317,7 @@ run({
   supervised,
   memoryWatch,
   diskSpace,
+  oldFiles,
   worktrees,
   shellPath,
   catalog,

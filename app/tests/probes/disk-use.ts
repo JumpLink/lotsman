@@ -111,6 +111,13 @@ async function probe(window: Adw.ApplicationWindow): Promise<void> {
         shown.path.endsWith('about-settings')
           ? { removed: false, because: [], refused: true }
           : removeWorktree(shown, folders),
+      // A page of its own, with a probe of its own (`old-files.ts`); nothing is looked for here.
+      oldFiles: {
+        look: async () => ({ roots: [], files: [], blind: [], more: false }),
+        remove: async () => ({ removed: [], stayed: [] }),
+        resting: async () => [],
+        removeResting: async () => false,
+      },
     },
     sessions: () => sessions,
     titleOf: (id) => (id === 'ses_done' ? 'Search in long lists' : 'The new settings page'),

@@ -49,6 +49,7 @@ app/src/core/memory-watch.ts
 app/src/core/migrate.ts
 app/src/core/network.ts
 app/src/core/notices.ts
+app/src/core/old-files.ts
 app/src/core/own-mcp.ts
 app/src/core/own-sessions.ts
 app/src/core/paths.ts
@@ -76,6 +77,8 @@ app/src/core/session-naming.ts
 app/src/core/session-offer.ts
 app/src/core/session-reset.ts
 app/src/core/session-scopes.ts
+app/src/core/session-tmp-cleaner.ts
+app/src/core/session-tmp.ts
 app/src/core/settings.ts
 app/src/core/settings-view.ts
 app/src/core/shelf-actions.ts
@@ -143,6 +146,7 @@ app/src/frontends/gui/mcp-requests.ts
 app/src/frontends/gui/memory-page.ts
 app/src/frontends/gui/model-install.ts
 app/src/frontends/gui/model-policy-hook.ts
+app/src/frontends/gui/old-files-page.ts
 app/src/frontends/gui/preferences.ts
 app/src/frontends/gui/priel-prefix.ts
 app/src/frontends/gui/priel.ts

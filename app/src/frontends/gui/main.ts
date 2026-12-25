@@ -138,9 +138,15 @@ import { askToStart } from './ask-start.ts';
 import { offerNeedsYes } from '../../core/session-offer.ts';
 import { remoteSource } from '../../core/remote-source.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
-import { stagedDisk, stagedFileSystems, stagedWorktrees } from '../../core/disk-notice.ts';
+import { stagedDisk, stagedFileSystems, stagedOldFiles, stagedWorktrees } from '../../core/disk-notice.ts';
 import { readFileSystems, startDiskWatch } from '../../core/disk-watch.ts';
-import { lookAtWorktrees, measureWorktrees, removeWorktree } from '../../core/worktree-desk.ts';
+import { lookAtOldFiles, removeOldFiles } from '../../core/old-files.ts';
+import {
+  lookAtWorktrees,
+  measureWorktrees,
+  removeWorktree,
+  type SessionFolder,
+} from '../../core/worktree-desk.ts';
 import { incidentStore, parseMemoryReport } from '../../core/memory-cause.ts';
 import { stagedLeftOvers, stagedMemory, stagedReport } from '../../core/memory-notice.ts';
 import {
@@ -241,7 +247,7 @@ import { adapterVersionsFile, configCacheFile, listenPaths, optionsProbeDir } fr
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { installSessionScopes } from '../../core/session-scopes.ts';
 import { installSessionTmp, sessionFolders } from '../../core/session-tmp.ts';
-import { cleanSessionTmp } from '../../core/session-tmp-cleaner.ts';
+import { cleanSessionTmp, SessionTmpCleaner } from '../../core/session-tmp-cleaner.ts';
 import { FileInbox } from '../../core/file-inbox.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { windowDevices } from '../../core/window-node.ts';
@@ -737,6 +743,18 @@ const diskWatch = diskStaged
       log: (line) => console.log(`lotsman: ${line}`),
       onNotice: (low) => tellDisk(low),
     });
+/** The only place that names them: whatever looks or removes is handed its folders. */
+const OLD_FILE_ROOTS = ['/tmp', '/var/tmp'];
+/** The temporary folders of sessions that rest, by what this window knows of them now (ADR 0057). */
+const restingFolders = (sessions: () => readonly SessionFolder[]): SessionTmpCleaner | null =>
+  tmpFolders &&
+  new SessionTmpCleaner({
+    folders: tmpFolders,
+    stateDir: listenPaths().stateDir,
+    heads: () => sessionStore.heads(),
+    log: (line) => console.log(`lotsman: ${line}`),
+    rests: (id) => sessions().some((one) => one.id === id && !one.goesOn),
+  });
 const diskHost: DiskHost = {
   follow: (listener) => {
     tellDisk = listener;
@@ -755,6 +773,33 @@ const diskHost: DiskHost = {
       : measureWorktrees(paths, onSize, signal),
   remove: async (shown, sessions) =>
     diskStaged ? { removed: false, because: [] } : removeWorktree(shown, sessions),
+  oldFiles: {
+    look: async (sessions, signal, onProgress) =>
+      diskStaged
+        ? stagedOldFiles()
+        : lookAtOldFiles({
+            roots: OLD_FILE_ROOTS,
+            folders: sessions.map(({ cwd }) => cwd),
+            signal,
+            onProgress,
+          }),
+    remove: async (chosen, sessions, onProgress) =>
+      diskStaged
+        ? { removed: [], stayed: chosen }
+        : removeOldFiles(chosen, {
+            roots: OLD_FILE_ROOTS,
+            folders: () => sessions().map(({ cwd }) => cwd),
+            onProgress,
+          }),
+    resting: async (sessions) =>
+      diskStaged
+        ? sessions()
+            .slice(0, 2)
+            .map(({ id }, at) => ({ name: `staged${at}`, sessions: [id], bytes: (2 - at) * 180_000_000 }))
+        : ((await restingFolders(sessions)?.resting()) ?? []),
+    removeResting: async (name, sessions) =>
+      !diskStaged && ((await restingFolders(sessions)?.removeResting(name)) ?? false),
+  },
 };
 // Read each time: whoever runs the sessions, `listen` or this window, writes it.
 const endedAgents = (): ReadonlySet<string> => new Set(readEndedAgents(listenPaths().stateDir));
