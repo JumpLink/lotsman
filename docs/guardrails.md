@@ -130,7 +130,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    transcript; execute, delete and unknown kinds are still asked. The mode is never in a session record.
    **A spoken "ja" is a person's yes, for `allow_once` only** ([ADR 0061](adr/0061-the-main-session-as-voice-assistant.md),
    point 3, `spoken-question.ts`): it must have begun after Lotsman said the question to its end, and the question must
-   have said in full what is allowed. Everything else needs a tap; a locked screen takes no spoken answer.
+   have said in full what is allowed. Everything else needs a tap; a locked screen takes no spoken answer. A question of
+   another session is held to the same, and only if its title can be said safely (`spoken-name.ts`): a title is a model's
+   text and must not pass for the question.
    **A session Lotsman may start by itself is always asked ([ADR 0053](adr/0053-finding-what-uses-the-memory.md)):**
    no Auto, no stored grant, no `*_always`, and only on an agent that can be held in a mode that asks. The mark
    `supervised` on its record only takes away.

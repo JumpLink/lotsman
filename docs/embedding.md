@@ -280,6 +280,12 @@ voice can say in full, such as a named file inside the chat's folder. Your MCP t
 `hostTools.hostConfirmed` is answered by `confirmTool` alone: Lotsman says "You confirm that in the window". For tax data
 `'tell'` is the safer choice, since nothing tells one voice from another.
 
+**Something to say in a conversation**: `conversation.notices` returns one text or `null`. Call `chat.speakNotices()` when
+there is news; the chat asks in the next pause, never while somebody speaks or a question waits, and says it once.
+`chat.setQuestionsElsewhere(list)` does the same for questions of other chats of yours, `nameSession` from `@lotsman/core`
+says whether one can be named. **Text only**: `conversation.onTextOnly` adds the switch to the options, `textOnly` is how
+it starts, `chat.setTextOnly(on)` is the switch from your side. All of these are off when you leave them out.
+
 A large talk view for a side
 panel, and a package with ready engines, are planned: [ADR 0061](adr/0061-the-main-session-as-voice-assistant.md),
 point 8.
