@@ -37,6 +37,11 @@ const SUBAGENT_RULE =
   'agent is invisible to the person, cannot be stopped, keeps no transcript, and a background job ' +
   'can end your own process.';
 
+/** The same words as `SESSION_TMP_RULE` in `packages/core/src/agents/session-tmp.ts`, held to them by a test. */
+const SESSION_TMP_RULE =
+  "$TMPDIR is this session's own folder: use it instead of /tmp. It is removed a day after the session has " +
+  'ended, so keep what matters somewhere else.';
+
 /** Whether lotsman's own server holds the session tools: a token, and not the ask-only scope. */
 function holdsSessionTools(config: Record<string, unknown>): boolean {
   const env = (config['env'] ?? {}) as Record<string, unknown>;
@@ -198,6 +203,13 @@ function registerServers(pi: PiMcpApi, raw: string): void {
       console.error(`lotsman: MCP server ${server.name} not registered: ${String(error)}`);
     }
   }
-  if (sessionTools)
-    pi.on?.('before_agent_start', (event) => ({ systemPrompt: `${event.systemPrompt}\n\n${SUBAGENT_RULE}` }));
+  const { TMPDIR, LOTSMAN_TMPDIR } = process.env;
+  const rules = [
+    ...(sessionTools ? [SUBAGENT_RULE] : []),
+    ...(TMPDIR && TMPDIR === LOTSMAN_TMPDIR ? [SESSION_TMP_RULE] : []),
+  ];
+  if (rules.length > 0)
+    pi.on?.('before_agent_start', (event) => ({
+      systemPrompt: [event.systemPrompt, ...rules].join('\n\n'),
+    }));
 }

@@ -21,6 +21,11 @@ and also records changes that are not a release of their own.
   can be removed after a question that names each; the branches stay. The others say why they are kept. Agents ask with
   `lotsman_disk` before a large build.
 
+- **Every session has a temporary folder of its own** ([ADR 0057](docs/adr/0057-disk-space-and-what-agents-leave.md)).
+  Agents get it as `TMPDIR`, on disk instead of in `/tmp`, and keep it over restarts and account changes. A day after
+  the session was archived or deleted Lotsman removes it, unless a program uses it or it holds work that is nowhere
+  else; then the log says why it stays. A `TMPDIR` you set yourself stays yours. `LOTSMAN_SESSION_TMP=0` turns it off.
+
 - **A paired device has a picture of what it is**: desktop, laptop, phone, tablet or server, with the sign of Linux,
   macOS or Windows in it. It stands on the rows of its sessions, on the *Devices* page and where a session is moved
   to, and it stays while the device is away. A device says its form itself; on Linux `CHASSIS=` in

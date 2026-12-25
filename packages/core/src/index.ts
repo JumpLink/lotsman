@@ -374,6 +374,16 @@ export {
   type ScopeSettings,
 } from './agents/scope.ts';
 export {
+  hasOwnTmp,
+  inSessionTmp,
+  SESSION_TMP_ENV,
+  SESSION_TMP_RULE,
+  setSessionTmp,
+  withSessionTmp,
+  type SessionTmp,
+  type SessionTmpFolder,
+} from './agents/session-tmp.ts';
+export {
   AGENT_GROUP_ENV,
   cgroupMemory,
   cgroupOf,
@@ -460,6 +470,30 @@ export {
   type WorktreeSession,
   type WorktreeState,
 } from './disk/worktrees.ts';
+export {
+  COMMITS_SCRIPT,
+  FOLDER_PATH_MOST,
+  folderEndedAt,
+  folderKeptBecause,
+  folderLookFrom,
+  inUseFrom,
+  isAllPushed,
+  isFolderName,
+  isGoodRoot,
+  isSafeCheckout,
+  LEAVING,
+  LOOK_SCRIPT,
+  REMOVE_SCRIPT,
+  REPOSITORY_SCRIPT,
+  repositoryFrom,
+  usePattern,
+  USE_SCRIPT,
+  type FolderKept,
+  type FolderLook,
+  type FolderOwners,
+  type InUse,
+  type Repository,
+} from './disk/session-folders.ts';
 export { diskNotice, fileSystemName, keptTexts, refusedText } from './disk/words.ts';
 export { canSupervise } from './supervised.ts';
 export { sessionMeta, type SessionMeta } from './session-meta.ts';

@@ -77,6 +77,8 @@ import { keepEndedAgents } from '../../core/ended-agents.ts';
 import { memoryNotice } from '../../core/memory-notice.ts';
 import { memoryReport, roomForSession, startMemoryWatch } from '../../core/memory-watch.ts';
 import { restUnwatchedAgents } from '../../core/rest-unwatched.ts';
+import { cleanSessionTmp } from '../../core/session-tmp-cleaner.ts';
+import { sessionFolders } from '../../core/session-tmp.ts';
 import { restartNeedsConfirmation } from '../../core/self-control.ts';
 import { builtVersion, runProfile } from '../../core/build-profile.ts';
 import { readAgentState } from '../../core/agent-state-files.ts';
@@ -247,6 +249,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     let sessionHost: RunningHost | null = null;
     let memoryWatch: ReturnType<typeof startMemoryWatch> = null;
     let resting: ReturnType<typeof restUnwatchedAgents> | null = null;
+    let tmpCleaner: ReturnType<typeof cleanSessionTmp> | null = null;
     let takeOverFor: { service: RunningHost['service']; host: TakeOverHost } | null = null;
     const takeOverSource = (): TakeOverHost | null => {
       if (!sessionHost) return null;
@@ -499,6 +502,14 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         // The chats run here, so whatever asked in one before this start is gone with its agent.
         windowQuestions.cancelStale();
         resting = restUnwatchedAgents(service, (line) => err(fmt(_('  sessions: {line}'), { line })));
+        const folders = sessionFolders(listen.stateDir, () => undefined);
+        if (folders)
+          tmpCleaner = cleanSessionTmp({
+            folders,
+            stateDir: listen.stateDir,
+            heads: () => sessionStore.heads(),
+            log: (line) => err(fmt(_('  sessions: {line}'), { line })),
+          });
         serveTunnel = (deviceId, link) =>
           serveHostLink(link, {
             service,
@@ -634,6 +645,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       clearInterval(turnTimer);
       unwatched?.close();
       resting?.close();
+      tmpCleaner?.close();
       updates.stop();
       agentUse.close();
       memoryWatch?.close();

@@ -184,6 +184,9 @@ window or device shows ends; its session stays, and the next message starts it a
 ([ADR 0015](adr/0015-parallel-conversations.md)). When the device itself runs short, no session starts by
 itself, then idle agents end, and in an emergency the largest session is stopped; the log says `memory: …`.
 `Environment=LOTSMAN_MEMORY_WATCH=0` turns that off ([ADR 0050](adr/0050-reacting-when-memory-runs-low.md)).
+Each agent also gets a temporary folder of its session's own, below `~/.cache/lotsman/tmp`, which goes a day after the
+session was archived or deleted; `Environment=LOTSMAN_SESSION_TMP=0` leaves agents in `/tmp`
+([ADR 0057](adr/0057-disk-space-and-what-agents-leave.md)).
 The log also names what uses the most, and `memory-incidents.json` in the state directory keeps the last ten times
 ([ADR 0053](adr/0053-finding-what-uses-the-memory.md)).
 

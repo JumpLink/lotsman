@@ -23,7 +23,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { envKnob, type LotsmanPaths } from '@lotsman/core';
+import { currentSandboxFacts, envKnob, isSandboxed, type LotsmanPaths } from '@lotsman/core';
 
 import { runDirName } from './build-profile.ts';
 
@@ -82,6 +82,21 @@ export function configCacheFile(env: NodeJS.ProcessEnv = process.env, name: stri
 /** The `session/new` folder of the options probe: inside the cache, so no project gets its empty session. */
 export function optionsProbeDir(env: NodeJS.ProcessEnv = process.env, name: string = runDirName()): string {
   return join(xdgCacheHome(env), name, 'options-probe');
+}
+
+/**
+ * Where the sessions' temporary folders are (ADR 0057 point 18). `LOTSMAN_SESSION_TMP` names another place.
+ * In a Flatpak it is not `$XDG_CACHE_HOME`: that one is 80 bytes long, too much for a socket below it, while the
+ * folder in the home is the same one for the sandbox and for the agents on the host.
+ */
+export function sessionTmpRoot(
+  env: NodeJS.ProcessEnv = process.env,
+  name: string = runDirName(),
+  sandboxed: boolean = isSandboxed(currentSandboxFacts()),
+): string {
+  const cache = sandboxed ? join(homedir(), '.cache') : xdgCacheHome(env);
+  const other = envKnob(env, 'SESSION_TMP');
+  return other?.startsWith('/') ? other : join(cache, name, 'tmp');
 }
 
 /**

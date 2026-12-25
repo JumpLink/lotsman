@@ -36,6 +36,8 @@ function chat(options: { second?: FixtureAgentOptions; first?: FixtureAgentOptio
     work: new FixtureAgent({ sessionId: ID, ...options.second }),
   };
   const log: string[] = [];
+  /** Which session each agent was started for, and whose its temporary folder became. */
+  const folders: string[] = [];
   const turns: TranscriptEntry[] = [];
   const fail: { move?: Error; save?: Error } = {};
   let tick = 0;
@@ -98,12 +100,14 @@ function chat(options: { second?: FixtureAgentOptions; first?: FixtureAgentOptio
     open: async (o) => {
       const name = o.command.account === 'work' ? 'work' : 'first';
       log.push(`open ${name}`);
+      folders.push(`${name} for ${o.session}`);
       const client = new AcpClient({ transport: agents[name].transport, gate: o.gate });
       await client.initialize();
       return {
         client,
         logLines: [],
         agentInfo: 'FixtureAgent 0.1.0',
+        keepTmpFor: (id) => void folders.push(`${name} keeps for ${id}`),
         close: async () => void log.push(`close ${name}`),
       };
     },
@@ -112,6 +116,7 @@ function chat(options: { second?: FixtureAgentOptions; first?: FixtureAgentOptio
   return {
     agents,
     log,
+    folders,
     turns,
     fail,
     session,
@@ -155,6 +160,18 @@ export default async () => {
       expect(h.turns.at(-1)?.notice?.account).toBe('work');
       await h.session.prompt('two');
       expect([h.agents.first.prompts.length, h.agents.work.prompts.length]).toStrictEqual([1, 1]);
+    });
+
+    await it('starts the new agent for the same session, so its temporary folder comes along', async () => {
+      const h = chat();
+      await h.session.prompt('one');
+      await h.session.changeAccount('work');
+      expect(h.folders).toStrictEqual([
+        `first for ${ID}`,
+        `first keeps for ${ID}`,
+        `work for ${ID}`,
+        `work keeps for ${ID}`,
+      ]);
     });
 
     await it('goes back to the agent’s own login later, and does nothing for the account it is on', async () => {

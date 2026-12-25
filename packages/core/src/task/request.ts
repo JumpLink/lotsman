@@ -80,7 +80,7 @@ export async function runRequest(request: RequestRun, deps: RunDeps): Promise<Re
       );
       return { sessionId: session.sessionId, configOptions: session.configOptions ?? null, text: opening };
     },
-    { replyQuestions: false },
+    { replyQuestions: false, ...(request.sessionId ? { session: request.sessionId } : {}) },
   );
   return { run, how };
 }

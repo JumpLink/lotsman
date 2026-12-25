@@ -798,6 +798,7 @@ export interface AgentSessionOptions {
 interface AgentClientHandle {
   readonly client: AcpClient;
   readonly agentGroup?: string;
+  readonly keepTmpFor?: AgentHandle['keepTmpFor'];
   close(): void | Promise<void>;
 }
 
@@ -2649,6 +2650,7 @@ export class AgentSession {
       } catch (error) {
         throw new Error(unsavedMessage(describe(error)), { cause: error });
       }
+      handle.keepTmpFor?.(record.id);
       const session: BoundSession = {
         id: answer.sessionId,
         cwd: pending.cwd,
@@ -4211,6 +4213,7 @@ export class AgentSession {
         // reads as a different agent and retires the process.
         command: withMcpEnv(plain, mcp),
         mcpHold: this.#mcpHold(this.#session?.id ?? null, command),
+        session: this.#session?.id ?? null,
         gate: this.#gate(),
         concurrentPermissions: this.#inlinePermissions,
         // The AIR task and subagent updates (ADR 0016): this controller maps each child session to its
@@ -4234,6 +4237,7 @@ export class AgentSession {
         client: handle.client,
         close: handle.close,
         ...(handle.agentGroup === undefined ? {} : { agentGroup: handle.agentGroup }),
+        ...(handle.keepTmpFor ? { keepTmpFor: handle.keepTmpFor } : {}),
       };
       this.#mcpSpawned = fixed;
       this.#watchTasks(handle.client);
@@ -4747,6 +4751,8 @@ export class AgentSession {
       this.#loading = null;
     }
     this.#agentSession = session.id;
+    // The process may have been started for another one: then the folder is both of theirs.
+    handle.keepTmpFor?.(session.id);
     this.#opened.add(session.id);
     this.#mcpHeld.set(session.id, this.#mcpNames(session.id, session.agent?.id));
     this.#emitMcp();

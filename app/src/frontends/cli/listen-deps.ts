@@ -100,6 +100,7 @@ export function trackedAgents(): OpenAgents {
         client: handle.client,
         logLines: handle.logLines,
         agentInfo: handle.agentInfo,
+        ...(handle.keepTmpFor ? { keepTmpFor: handle.keepTmpFor } : {}),
         close: () => {
           handles.delete(handle);
           return handle.close();

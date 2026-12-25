@@ -1,7 +1,8 @@
 # 57. Disk space, and what agents leave behind
 
-- Status: **Accepted** for part 1 (points 1 to 14). Part 2 (points 15 to 18): **Proposed**
-- Date: 2026-12-24
+- Status: **Accepted** for part 1 (points 1 to 14) and, since 2026-12-25, for points 17 and 18. Points 15 and 16:
+  **Proposed**
+- Date: 2026-12-24, points 17 and 18 on 2026-12-25
 - Deciders: Pascal Garber
 - Related: [ADR 0053](0053-finding-what-uses-the-memory.md) (the same for memory),
   [ADR 0045](0045-interrupted-sessions-go-on.md) (a session whose folder is gone),
@@ -73,8 +74,58 @@ A full disk shows as something else: a build that fails, a file that is not save
     what went. No agent and no paired device can switch it on.
 16. **An agent for the rest**: a supervised session as in ADR 0053, points 13 to 16, with the list and the rule to ask.
     It proposes; Lotsman removes.
-17. **Caches and leftovers in temporary folders**, each kind with its own proof that it is made again or belongs to nobody.
-18. **A session hands its worktree back** when it is done, so that less is left over in the first place.
+17. **Old temporary files, after a yes** (decided, not built yet). *Disk Use* gets one entry for what lies in `/tmp` and
+    `/var/tmp`: the person's own, unchanged for 24 hours, used by no program, no name of the system, no git folder. Files
+    somebody wrote by hand are counted and shown apart and are not ticked. One question with the number and the size;
+    everything is looked at again right before. No agent can start it.
+18. **A session has a temporary folder of its own, and it goes with the session.** Below.
+
+### The temporary folder of a session (point 18)
+
+On one computer `/tmp`, which is memory there, held 24 GB in 15,900 entries, and nobody could say whose they were. So
+every agent Lotsman starts gets a `TMPDIR` that belongs to its session.
+
+- **Where.** `<cache>/lotsman/tmp/<six letters or digits>`, `0700`: on disk, and apart for the development build. In a
+  Flatpak it is `~/.cache` all the same, which is one folder for the sandbox and for the agents on the host.
+- **Short.** Programs put sockets into `TMPDIR`, and a socket's path ends at 107 bytes. The folder's path may have 76, so
+  that `ssh-agent`'s 31 fit below it. With a user name of 32 letters, the longest Linux allows, it has 70. The cache
+  folder of a Flatpak would have made it over 80.
+- **Whose it is** is a small file per folder in the state directory (`session-tmp/`), not in the session's record: the
+  folder is there before the session has an id, and after its record is gone. Sessions that share an agent process share
+  the folder. A later start of the agent, on another account too, finds it again.
+- **A `TMPDIR` somebody set stays**: in Lotsman's own environment, in the agent's settings, or on the host of a Flatpak.
+  If the folder cannot be made, the agent starts as before, and the log says so. `LOTSMAN_SESSION_TMP=0` turns it off.
+- **opencode's own libraries stay in `/tmp`** (`BUN_TMPDIR`): it unpacks 22 MB with fixed names, and one copy is enough.
+- **The agent is told** in one sentence, in the instructions of Lotsman's own MCP server and in Pi's system prompt.
+
+**When it goes.** Lotsman removes it by itself when all of this holds:
+
+- every session it belonged to is in the archive or deleted, for a day. A session that only rests has not ended. What
+  never became a session (a question for the list of models) belongs to nobody and has; a task's run has when no
+  question of it is open;
+- nothing in it changed for a day. That is the kernel's time (`ctime`), because unpacking an archive sets the other one back;
+- no program has it: in its environment, command line, working directory, open files or mapped libraries, or by still
+  running in the scope its agent had;
+- it holds no other file system and no file of another user;
+- every git checkout in it is safe to lose. A worktree of a repository elsewhere follows point 9 and is taken away by
+  that repository. A clone needs a remote outside temporary folders that has every commit of every branch, and no
+  stash, tag or ignored file of its own. A bare repository stays, and so does one whose settings could start a program:
+  an unpacked archive can bring those, and nobody is there to say yes.
+
+What cannot be told keeps it, and the reason is in the log and in `session-tmp-kept.json`. An empty folder goes earlier,
+whatever its session does: the next start makes a new one.
+
+**How.** The process that hosts the sessions looks once an hour, in processes of the lowest priority; one that has to
+stay is looked at again a day later. The folder is renamed first and then checked once more, so nothing can come into
+it by its name between the last look and the end. If its session came back meanwhile, it gets the old name again. No
+link is followed, and only folders that are written down are touched, because another Lotsman may keep its own in the
+same place.
+
+**Why this one without a question, when point 15 stays off.** A worktree was made by an agent, somewhere in the person's
+folders, and whether it is still wanted is a guess from its state. Here nothing is guessed about the owner: Lotsman made
+the folder, wrote down for which session, and told the agent that it goes. The end of the session is the person's own
+act, archive or delete, and a day lies between that and the removal. No agent, no tool and no paired device can start
+it or change its rule, and there is no setting for it.
 
 ## Consequences
 
@@ -91,3 +142,17 @@ A full disk shows as something else: a build that fails, a file that is not save
 - Measured with 60 synthetic worktrees of 1000 files: 0.7 s for the look, 11 ms for the free space, and the window's
   main loop never waited longer than 11 ms.
 - In a Flatpak all of it runs on the host. **Not tested in a real Flatpak or on a phone.**
+- **A session that is never archived keeps its folder.** *Tidy Up…* (ADR 0055) is what ends old ones.
+- **The folder is below the home.** A program that looks upwards from its temporary folder for a `package.json` or a
+  `.git` finds what lies in the home, which it did not from `/tmp`.
+- A test repository without a remote keeps a folder for good: nothing says that its commits do not matter.
+- What the agent still writes to `/tmp` by name is nobody's. opencode puts the sockets of its terminals there whatever
+  `TMPDIR` says.
+- Measured with the real agents, without a login (`scripts/probes/acp-tmpdir.mjs`; claude-agent-acp, opencode and pi-acp):
+  the shell and the MCP servers of all three inherit `TMPDIR`. Claude Code moves its whole `claude-<uid>` folder there,
+  and its socket too when there is no `XDG_RUNTIME_DIR`: with a path of 76 bytes, but not of 84, where it goes back to
+  `/tmp`. A `TMPDIR` in its `settings.json` wins. Pi leaves about 3 MB per session, a cache of Node's.
+- Measured: a pass over a folder of 200,000 files takes 3 to 6 s beside the window. With 1000 sessions the main loop waited
+  65 ms at most, and an agent's start looks up its folder in as long, once.
+- Checked in a sandbox of the GNOME runtime: a folder in `~/.cache` made inside is there on the host, and `flatpak-spawn`
+  hands the variable over. The packaged Lotsman was not started.

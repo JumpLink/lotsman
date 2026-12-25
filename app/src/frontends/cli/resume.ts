@@ -134,6 +134,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       const hold = mcpHoldFor(mcpSwitches(paths.settingsFile), launcher, record.cwd, names, on ?? null);
       const agent = await openAgent({
         command: launcher,
+        session: id,
         mcpHold: hold,
         gate: commandGate({ terminal, denyAll }),
         onLog: (line) => {
@@ -146,6 +147,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         },
       });
       handle = agent;
+      agent.keepTmpFor?.(id);
 
       // The cwd comes from the record, not from the shell: a session's scope is part of what it
       // is, and resuming it from somewhere else would change what it can reach.

@@ -180,6 +180,13 @@ const RC_PATH_AGAIN =
   'if [ -n "${LOTSMAN_RC_PATH:-}" ]; then PATH="$LOTSMAN_RC_PATH:$PATH"; export PATH; fi; unset LOTSMAN_RC_PATH';
 
 /**
+ * The session's temporary folder, as `TMPDIR` for the agent (`session-tmp.ts`). Only here is it known whether
+ * the person has one of their own on the host, from the user manager or a login file, and then that one stays.
+ */
+const SESSION_TMP =
+  'if [ -z "${TMPDIR:-}" ] && [ -d "${LOTSMAN_TMPDIR:-}" ]; then TMPDIR="$LOTSMAN_TMPDIR"; export TMPDIR; fi';
+
+/**
  * The inner script: POSIX `sh`, run after the rc has been sourced and the pipes fenced.
  *
  * `exec 0<&3 1>&4 3<&- 4>&-` hands the protocol pipes back to the agent and closes the parking fds,
@@ -192,7 +199,7 @@ const RC_PATH_AGAIN =
  * host, where `/bin/sh` is dash: every agent start failed). dash needs no `--` either, its `exec` has
  * no options to confuse.
  */
-const HOST_INNER_PRELUDE = `exec 0<&3 1>&4 3<&- 4>&-\n${RC_PATH_AGAIN}\ncase "$0" in -*) exec -- "$0" "$@" ;; esac\nexec "$0" "$@"`;
+const HOST_INNER_PRELUDE = `exec 0<&3 1>&4 3<&- 4>&-\n${RC_PATH_AGAIN}\n${SESSION_TMP}\ncase "$0" in -*) exec -- "$0" "$@" ;; esac\nexec "$0" "$@"`;
 
 /** Run the program. */
 const HOST_EXEC = HOST_INNER_PRELUDE;

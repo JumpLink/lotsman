@@ -240,6 +240,8 @@ import { autoUpdates, sharedUpdater } from '../../core/update-service.ts';
 import { adapterVersionsFile, configCacheFile, listenPaths, optionsProbeDir } from '../../core/paths.ts';
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { installSessionScopes } from '../../core/session-scopes.ts';
+import { installSessionTmp, sessionFolders } from '../../core/session-tmp.ts';
+import { cleanSessionTmp } from '../../core/session-tmp-cleaner.ts';
 import { FileInbox } from '../../core/file-inbox.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { windowDevices } from '../../core/window-node.ts';
@@ -518,6 +520,7 @@ let mcpDefaultsChanged = (): void => {};
 
 installAcpTrace(listenPaths().stateDir);
 installSessionScopes();
+installSessionTmp(listenPaths().stateDir, (line) => console.log(`lotsman: ${line}`));
 
 // Where an agent's `lotsman_run` lands: the window asks the person, then runs the task (run-requests.ts).
 const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath: process.execPath });
@@ -676,6 +679,16 @@ const memoryWatch = remoteHost
 const resting = remoteHost
   ? null
   : restUnwatchedAgents(sessionService, (line) => console.log(`lotsman: ${line}`));
+// Whoever hosts the sessions removes what ended ones left (ADR 0057): with the lock, so it is one process.
+const ownFolders = hostLock ? sessionFolders(listenPaths().stateDir, () => undefined) : null;
+const tmpCleaner = ownFolders
+  ? cleanSessionTmp({
+      folders: ownFolders,
+      stateDir: listenPaths().stateDir,
+      heads: () => sessionStore.heads(),
+      log: (line) => console.log(`lotsman: ${line}`),
+    })
+  : null;
 // Beside the paired devices, wherever the node runs: a picture for one that is away.
 const deviceLooks = new DeviceLooks(devicePaths(listenPaths().stateDir).dir);
 const memoryState = async (): Promise<MemoryWatchState> => {
@@ -1505,6 +1518,7 @@ await prober.stop();
 byItself?.stop();
 agentUse.close();
 resting?.close();
+tmpCleaner?.close();
 memoryWatch?.close();
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();

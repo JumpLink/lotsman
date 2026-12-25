@@ -18,6 +18,7 @@ import { interruptedFile, legacyMarkerFile } from './interrupted.ts';
 import { MAIN_PIN_FILE } from './main-session.ts';
 import { writePrivateFile } from './private-file.ts';
 import { lastOpenFile, resumeFile } from './self-control.ts';
+import { sessionFolders } from './session-tmp.ts';
 import { unsentFile } from './unsent-store.ts';
 
 type Json = Record<string, unknown>;
@@ -118,5 +119,7 @@ export function forgetSessions(stateDir: string, ids: readonly string[]): string
   } catch {
     left.push(join(stateDir, 'devices', 'inbox'));
   }
+  // Only the names: the folders go by the rule for all of them, a day later.
+  left.push(...(sessionFolders(stateDir, () => undefined)?.forget(gone) ?? []));
   return [...left, ...dropFromTrace(stateDir, ids)];
 }

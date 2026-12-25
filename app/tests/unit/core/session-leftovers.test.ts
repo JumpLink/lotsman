@@ -15,7 +15,9 @@ import { join } from 'node:path';
 
 import { InterruptedJournal, readInterruption } from '../../../src/core/interrupted.ts';
 import { forgetSessions } from '../../../src/core/session-leftovers.ts';
+import { SessionFolders } from '../../../src/core/session-tmp.ts';
 import { UnsentDrafts } from '../../../src/core/unsent-store.ts';
+import sessionTmp from './session-tmp.test.ts';
 
 const GONE = 'ses_fixture_gone';
 const KEPT = 'ses_fixture_kept';
@@ -39,6 +41,8 @@ function textsOf(dir: string): string[] {
 }
 
 export default async () => {
+  await sessionTmp();
+
   await describe('forgetSessions', async () => {
     await it('leaves no trace of the session in any file, and everything of the others', async () => {
       await withState((dir) => {
@@ -95,7 +99,13 @@ export default async () => {
           );
         }
 
+        const folders = new SessionFolders({ root: join(dir, 'r'), stateDir: dir, log: () => undefined });
+        const tmp = folders.folderFor(null, null)!;
+        tmp.keepFor(GONE);
+        tmp.keepFor(KEPT);
+
         expect(forgetSessions(dir, [GONE])).toStrictEqual([]);
+        expect(folders.note(tmp.path.split('/').at(-1)!)!.sessions).toStrictEqual([KEPT]);
 
         const texts = textsOf(dir);
         expect(texts.filter((text) => text.includes(GONE))).toStrictEqual([]);
