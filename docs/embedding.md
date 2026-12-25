@@ -52,11 +52,12 @@ export function embedChat(window: Adw.ApplicationWindow, dir: string): EmbeddedC
 
 - **Which agent.** The person's own Claude Code, opencode or Pi where there is one, with the picker in a new chat when
   there are several, their accounts and their last choice. If one lacks only its adapter, the chat offers to install it.
-- **No agent.** The opencode you ship starts with a free model and needs no account. If you ship none, one page with
-  one button says what it downloads, how large it is and from where. In your Flatpak without access to the host, this
-  is what everybody gets: add no permission for it.
-- **Before the first message** the chat says that the provider of a free model may keep what it gets, and offers to
-  connect another provider. If your `modelPolicy` allows no free model, connecting one comes first.
+- **No agent.** The chat takes the opencode you ship. If you ship none, one page with one button says what it downloads,
+  how large it is and from where. In your Flatpak without access to the host, this is what everybody gets: add no
+  permission for it.
+- **A provider first.** Without a login opencode has only free models, and those do not answer an agent that is held to
+  your tools. So the chat asks for a provider before the first message, and sends none to a free model. The person needs
+  an account there. Only with `limits: 'none'` does the chat start with a free model, with a warning about it.
 - **Limits.** Agents have your `mcpServers` and nothing else, and each call waits for your rules and the person. An
   agent that cannot be held to that is not offered, and the chat says why. Step 6 says what that covers. An app that
   wants agents with everything the person allowed them writes `limits: 'none'`.
@@ -321,7 +322,8 @@ providerOnboarding: true,
 ```
 
 The first new chat then shows **Connect a provider** (browser login, API key) and **Use free hosted
-models** — when, and only when, the agent reports no connection. An unreadable state shows the ordinary
+models** (**Not Now** under `limits` or a `modelPolicy` without free models) — when, and only when, the agent
+reports no connection. An unreadable state shows the ordinary
 chat, and a turn that fails on a login still offers **Log in…**. Add an entry of your own with
 `chat.hasLogin` and `chat.openLogin()` (for example a menu item). The mechanics, measurements and the
 private login server: [login.md](login.md).

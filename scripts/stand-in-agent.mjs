@@ -38,7 +38,7 @@
  * | `LOTSMAN_STANDIN_CONFIG_MODELS` | `3`     | How many models the list holds. `400` is the real size, and needs search.  |
  * | `LOTSMAN_STANDIN_CONFIG_REFUSE`  | unset   | Refuse every configuration change — the fail-closed state.                  |
  * | `LOTSMAN_STANDIN_CONFIG_PUSH`    | `1`     | Push `config_option_update` after a *model* change, as `opencode` does.    |
- * | `LOTSMAN_STANDIN_CONFIG_FREE`    | unset   | Put a free model (`opencode/big-pickle`) first and in use — the warning.   |
+ * | `LOTSMAN_STANDIN_CONFIG_FREE`    | unset   | Put a free model (`opencode/big-pickle`) first and in use — the warning. `only`: nothing but free models, as opencode without a login. |
  * | `LOTSMAN_STANDIN_USAGE`          | unset   | Push a `usage_update` after the answer, cost and all.                     |
  * | `LOTSMAN_STANDIN_RICH`           | unset   | Config row of three selects and two switches, Claude-shaped `usage_update`s (context, a 5-hour limit, a cost), and an answer with markdown. |
  * | `LOTSMAN_STANDIN_MARKDOWN`       | unset   | A long answer with every Markdown block (tables, code, lists, quote), in pieces of 12 characters. |
@@ -96,6 +96,7 @@ const CONFIG_MODELS = number('LOTSMAN_STANDIN_CONFIG_MODELS', 3);
 const CONFIG_REFUSE = flag('LOTSMAN_STANDIN_CONFIG_REFUSE');
 const CONFIG_PUSH = flag('LOTSMAN_STANDIN_CONFIG_PUSH', true);
 const CONFIG_FREE = flag('LOTSMAN_STANDIN_CONFIG_FREE');
+const CONFIG_ONLY_FREE = process.env.LOTSMAN_STANDIN_CONFIG_FREE === 'only';
 const USAGE = flag('LOTSMAN_STANDIN_USAGE');
 // A phone-sized agent: claude-agent-acp's shape — three selects and two switches — and an answer with
 // markdown, so the surface's compact config row and its markdown rendering can be looked at.
@@ -1066,6 +1067,7 @@ function buildConfigOptions() {
     value: `openrouter/vendor/model-${String(index).padStart(3, '0')}`,
     name: `model-${String(index).padStart(3, '0')}`,
   }));
+  if (CONFIG_ONLY_FREE) models.length = 0;
   if (CONFIG_FREE) models.unshift({ value: 'opencode/big-pickle', name: 'Big Pickle' });
   return [
     {

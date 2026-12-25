@@ -37,6 +37,7 @@ import { fileConfigCache } from './config-cache-file.ts';
 import { emptyStateView, type EmptyStateView } from './empty-state.ts';
 import type { HostLimits } from './limits/host-limits.ts';
 import { offeredUnderLimits, type LimitLookup, type NotOffered } from './limits/offered.ts';
+import { modelBlock, modelPolicyUnder } from './model-policy.ts';
 import { fileNewSessionMemory, type NewSessionMemoryStore } from './new-session-file.ts';
 import { rememberNewSession, type NewSessionMemory, type NewSessionSpec } from './new-session.ts';
 import { optionsProber, type OptionsProber, type OptionsSweep } from './options-probe.ts';
@@ -215,7 +216,19 @@ export class AgentSetup {
     agents: readonly NewChatAgent[] = this.#look.agents,
     how?: { readonly force?: boolean },
   ): Promise<void> {
-    return this.#prober.probe(agents, how);
+    // The person may have signed in elsewhere since: one that had only free models is asked again.
+    const again = how?.force ? [] : agents.filter(({ id }) => this.needsProvider(id));
+    if (again.length > 0) void this.#prober.probe(again, { force: true });
+    return this.#prober.probe(
+      agents.filter((agent) => !again.includes(agent)),
+      how,
+    );
+  }
+
+  /** Whether an agent last offered nothing but free models, which do not answer under limits (ADR 0062). */
+  needsProvider(agentId: string): boolean {
+    const policy = modelPolicyUnder(this.limits, undefined);
+    return modelBlock(this.cache.read(agentId), policy)?.needsProvider === true;
   }
 
   /** End a probe that runs, with its process. */
@@ -239,6 +252,15 @@ export class AgentSetup {
       configCache: this.cache,
       newSessionMemory: () => this.memory.read(),
       onNewSessionUsed: (spec) => this.#remember(spec),
+      ...(this.limits
+        ? {
+            onSignedIn: (id: string) =>
+              void this.probe(
+                this.#look.agents.filter((agent) => agent.id === id),
+                { force: true },
+              ),
+          }
+        : {}),
     };
   }
 
@@ -270,4 +292,5 @@ export interface AgentChatOptions {
   readonly configCache: ProbeStore;
   readonly newSessionMemory: () => NewSessionMemory;
   readonly onNewSessionUsed: (spec: NewSessionSpec) => void;
+  readonly onSignedIn?: (agentId: string) => void;
 }

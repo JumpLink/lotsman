@@ -77,13 +77,17 @@ heard of one.
 
 ## Decision: the first minute without an agent
 
-15. **With the shipped opencode the chat is there at once.** opencode is asked what it offers before the chat opens,
-    because which free model it takes is its own choice and changes. So the warning about free models stands there before
-    the first message. If opencode does not answer in 20 s, the chat opens with the warning all the same.
+15. **Under limits nothing promises a free model**, because none answers (measured below). `modelPolicyUnder` takes
+    opencode's free models away, on top of the host's own `modelPolicy`: they are not in the list, and no message goes to
+    one. A provider comes first: a page before the first chat, and a notice with the button for whoever says "Not Now".
+    An agent that offered nothing but free models is asked again at each start and after a login.
 16. **Without it, one page with one button**, with name, version, size and server at the button. Nothing is fetched
-    before the press, and only the pinned file is accepted. The page says who gets what the person writes.
-17. **Connecting an own provider comes second**: a button in the warning, not a page before the chat. Where the host's
-    `modelPolicy` allows no free model it comes first, and nothing promises one.
+    before the press, and only the pinned file is accepted. The page says that a provider comes next, or, where free models may be
+    used, who gets what the person writes.
+17. **With `limits: 'none'` a free model comes first and the own provider second.** opencode is asked what it offers
+    before the chat opens, because which free model it takes is its own choice and changes. The warning about it stands
+    there before the first message, with the button for a provider. If opencode does not answer in 20 s, the chat opens
+    with the warning all the same. Where the host's `modelPolicy` allows no free model it is as under limits.
 18. **At the limit of the free models** the chat says so and offers to connect a provider; the same if a free model is
     gone. This goes by opencode's own `errorName`, not by the words. Lotsman never changes the model by itself.
 
@@ -132,10 +136,11 @@ Run `acp-host-limits.mjs` again before a floor in `LIMITS_MEASURED` or the shipp
   or runs other programs as the person, is not kept out.
 - **A version newer than the measured one is trusted** to keep its switches. The probe has to be run to know.
 - **The names of the host's tools, resources and prompts** are listed to the agent without a question.
-- **Under limits a person without an account has no free model today** (measured above). The first page and the warning still speak of one.
-  Open: what a person without an account is offered then.
-- **Free models are not ours.** Their providers may end or limit them any day, and then a person without a provider
-  has a chat that explains itself, not an assistant.
+- **Under limits a person without an account with a provider has no assistant** (measured above), only a chat that says
+  what it needs. Open: what they are offered then.
+- **A free model is known by its name** (`isFreeModel`). One with another name is refused by the service; the chat then
+  says that free models do not answer here.
+- **Free models are not ours.** Also without limits their providers may end or limit them any day.
 - **What the tools return goes to the provider of the model.** Limits say what an agent can do, not who reads along.
 - **The agent's own transcript** is written where the agent keeps its sessions, in the person's folder.
 - **Settings an administrator installed for the whole computer** were not measured. Claude Code may still follow them.

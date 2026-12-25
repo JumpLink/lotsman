@@ -33,6 +33,7 @@ import {
   modelAllowed,
   modelBlock,
   modelControl,
+  modelPolicyUnder,
   MODEL_DENIED_REASON,
   MODEL_UNKNOWN_REASON,
   ModelDeniedError,
@@ -178,6 +179,58 @@ export default async function modelPolicy(): Promise<void> {
       expect(policy('')).toBe('deny');
       expect(policy('   ')).toBe('deny');
       expect(allowOnlyProviders([])('anthropic/claude-opus-5')).toBe('deny');
+    });
+  });
+
+  await describe('model policy — under limits', async () => {
+    const limits = { tools: 'host-only', dir: '/synthetic' } as const;
+    const offering = (...values: string[]): SessionConfigOption[] => [
+      {
+        ...options()[0]!,
+        currentValue: values[0]!,
+        options: values.map((value) => ({ value, name: value })),
+      } as SessionConfigOption,
+    ];
+
+    await it('takes away opencode’s free models and nothing else', async () => {
+      const policy = modelPolicyUnder(limits, undefined);
+      for (const free of ['opencode/x-free', 'opencode/big-pickle'])
+        expect(modelAllowed(policy, free)).toBe(false);
+      for (const other of ['opencode/paid', 'vendor/x-free', 'default'])
+        expect(modelAllowed(policy, other)).toBe(true);
+      expect(modelPolicyUnder(undefined, undefined)).toBe(undefined);
+    });
+
+    await it('is not stricter with an agent that names no model, unless the host is', async () => {
+      expect(modelBlock([], modelPolicyUnder(limits, undefined))).toBe(null);
+      expect(modelBlock(null, modelPolicyUnder(limits, undefined))).toBe(null);
+      expect(
+        modelBlock(
+          [],
+          modelPolicyUnder(limits, () => 'allow'),
+        )?.cause,
+      ).toBe('unknown');
+    });
+
+    await it('keeps the host’s own rule, a broken one too', async () => {
+      const own = modelPolicyUnder(limits, allowOnlyProviders(['vendor']));
+      expect(modelAllowed(own, 'vendor/a')).toBe(true);
+      expect(modelAllowed(own, 'other/a')).toBe(false);
+      expect(own?.allowsProvider?.('other')).toBe(false);
+      const broken = modelPolicyUnder(limits, () => {
+        throw new Error('x');
+      });
+      expect(modelAllowed(broken, 'vendor/a')).toBe(false);
+    });
+
+    await it('says that a provider is missing only when there is nothing else to pick', async () => {
+      const policy = modelPolicyUnder(limits, undefined);
+      const only = modelBlock(offering('opencode/x-free', 'opencode/big-pickle'), policy);
+      expect(only?.needsProvider).toBe(true);
+      expect(only?.reason).toContain('Connect a provider');
+      const more = modelBlock(offering('opencode/x-free', 'vendor/paid'), policy);
+      expect(more?.cause).toBe('denied');
+      expect(more?.needsProvider).toBe(undefined);
     });
   });
 

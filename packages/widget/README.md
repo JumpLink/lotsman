@@ -165,7 +165,10 @@ classification `lotsman listen` has used since ADR 0003: any id ending in `-free
 without the suffix (`FREE_MODELS_WITHOUT_SUFFIX`), plus an empty or blank id. Every one of them may keep
 what it is sent and train on it. Free also means hosted: the prompt goes to whoever runs it.
 
-**Without a policy the widget warns instead.** While a free model is in use, a card above the composer
+**Under `limits` opencode's free models are denied without a policy**, because they do not answer an agent held to
+the host's tools (ADR 0062). If an agent offers nothing else, a notice above the composer asks for a provider.
+
+**Without a policy and without `limits` the widget warns instead.** While a free model is in use, a card above the composer
 shows `FREE_MODEL_WARNING`. The person can close it; it comes back when they pick another free model
 and in the next conversation. With `denyFreeHostedModels` there is nothing to close: the prompt is
 refused.
@@ -247,7 +250,7 @@ would be lost.
 When on, the widget starts a private login server once (bounded to 10 s) to read which providers the agent
 has connected. It shows **Connect a provider** only if the agent reports none; browser login and API key
 are offered with provider counts, plus **Use free hosted models**, labelled as time-limited and sent to
-the hosting provider. An unreadable state shows the ordinary chat: the page is an offer, never a wall.
+the hosting provider. Under `limits`, or with a `modelPolicy` without free models, that button is **Not Now**. An unreadable state shows the ordinary chat: the page is an offer, never a wall.
 After a successful login the agent restarts. Nothing here reads or keeps a credential. Core's
 `probeConnections` and `onboardingView` are the pieces, if you want the signal elsewhere.
 

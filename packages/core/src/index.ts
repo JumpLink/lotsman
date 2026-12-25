@@ -1053,6 +1053,7 @@ export {
 export { usageSections, type UsageSection } from './account-usage.ts';
 export {
   freeModelNotice,
+  withoutFreeModels,
   isLimitNoticeKind,
   limitNotice,
   limitNoticeDue,
@@ -1376,11 +1377,14 @@ export {
   denyFreeHostedModels,
   freeModelInUse,
   modelInUse,
+  FREE_MODELS_NOT_USED,
   MODEL_DENIED_REASON,
+  MODEL_NEEDS_PROVIDER_REASON,
   MODEL_UNKNOWN_REASON,
   freeModelsAllowed,
   modelAllowed,
   modelBlock,
+  modelPolicyUnder,
   ModelDeniedError,
   providerOffered,
   type ModelBlock,

@@ -610,6 +610,41 @@ export default async () => {
       expect(JSON.stringify(params)).not.toContain('KEY');
     });
 
+    await it('sends nothing to a free model of opencode, and asks again after a login', async () => {
+      const offer = (value: string) => [
+        {
+          id: 'model',
+          name: 'Model',
+          category: 'model',
+          type: 'select' as const,
+          currentValue: value,
+          options: [{ value, name: value }],
+        },
+      ];
+      const before = await talking({}, { configOptions: offer('opencode/x-free') });
+      expect(before.sent('session/new').length).toBe(1);
+      expect(before.sent('session/prompt').length).toBe(0);
+      expect(before.session.snapshot.modelBlock?.needsProvider).toBe(true);
+      await before.session.restartAgent({ loginOf: 'opencode' });
+      expect(before.session.snapshot.modelBlock).toBe(null);
+
+      let cached = offer('opencode/x-free');
+      const h = chat(
+        { configCache: { read: () => cached, write: () => undefined } },
+        { configOptions: offer('vendor/paid') },
+      );
+      h.session.startConversation('/tmp');
+      expect(h.session.snapshot.modelBlock?.needsProvider).toBe(true);
+      // What it offered was before the login: that no longer stands in the way, until it is asked again.
+      await h.session.restartAgent({ loginOf: 'opencode' });
+      expect(h.session.snapshot.modelBlock).toBe(null);
+      cached = offer('opencode/y-free');
+      expect(h.session.snapshot.modelBlock?.needsProvider).toBe(true);
+      cached = offer('vendor/paid');
+      await h.session.prompt('hello');
+      expect(h.sent('session/prompt').length).toBe(1);
+    });
+
     await it('continues a chat begun under limits, and none that was not', async () => {
       const h = await talking();
       const [record] = h.created;
@@ -635,8 +670,24 @@ export default async () => {
 
   await describe('host limits — in a job', async () => {
     await it('puts each call to the job’s gate, and refuses without one', async () => {
-      const run = async (gate?: (title: string) => string | null, wire = true) => {
-        const agent = new FixtureAgent({ chunks: ['{"ok":true}'] });
+      const run = async (gate?: (title: string) => string | null, wire = true, model?: string) => {
+        const agent = new FixtureAgent({
+          chunks: ['{"ok":true}'],
+          ...(model
+            ? {
+                configOptions: [
+                  {
+                    id: 'model',
+                    name: 'Model',
+                    category: 'model',
+                    type: 'select' as const,
+                    currentValue: model,
+                    options: [{ value: model, name: model }],
+                  },
+                ],
+              }
+            : {}),
+        });
         let limited: OpenAgentOptions['limited'];
         const result = runJob({
           command: OPENCODE_COMMAND,
@@ -657,7 +708,7 @@ export default async () => {
         });
         const outcome = await result.then(
           () => 'ran',
-          () => 'failed',
+          (error: { kind?: string }) => (model ? error.kind : 'failed'),
         );
         const allow = (call: RelayCall) => limited!.allow(call, never);
         return { outcome, send: await allow(SEND), read: await allow(READ) };
@@ -665,6 +716,7 @@ export default async () => {
       expect(await run()).toStrictEqual({ outcome: 'ran', send: false, read: true });
       expect((await run((title) => (title === 'my-app.send_note' ? 'once' : null))).send).toBe(true);
       expect((await run(undefined, false)).outcome).toBe('failed');
+      expect((await run(undefined, true, 'opencode/x-free')).outcome).toBe('denied');
     });
   });
 };

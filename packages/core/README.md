@@ -170,7 +170,7 @@ Details and measurements: [docs/login.md](../../docs/login.md).
 |---|---|
 | `probeConnections(agent, { signal?, timeoutMs? })` | Ask a private login server which providers are connected, then close it. Any failure, timeout or abort is `{ kind: 'unknown' }`. |
 | `ConnectionFacts` | `unknown`, `connected`, or `none` with counts of providers offering a browser login and an API key. |
-| `onboardingView(input)` | The "Connect a provider" page as data, or `null` when the ordinary chat is right. Shown only with the option on, an agent found, a login that can run, **no** connection reported and no earlier "free models" choice. |
+| `onboardingView(input)` | The "Connect a provider" page as data, or `null` when the ordinary chat is right. Shown only with the option on, an agent found, a login that can run, **no** connection reported and no earlier choice to go on without. `freeModels: false` promises none. |
 | `connectionFacts(providers, custom?)` | `ConnectionFacts` from a parsed catalog; a keyless custom provider on loopback or the LAN counts as connected. |
 
 ### Custom providers
@@ -193,6 +193,7 @@ Details and measurements: [docs/custom-providers.md](../../docs/custom-providers
 |---|---|
 | `isFreeModel(id)`, `FREE_MODELS_WITHOUT_SUFFIX` | Whether an id is from a free tier: it ends in `-free`, or it is one of the few free ids without the suffix. Read at runtime off the agent's own list; no maintained id list. |
 | `freeModelFirst(values, free?)` | Sort free ids to the top of a model dropdown, keeping the agent's order in both groups. Never selects, never hides. |
+| `modelPolicyUnder(limits, policy)` | The policy that holds under `limits`: the host's own, and without opencode's free models, which do not answer there (ADR 0062). `AgentSession` and `runJob` apply it themselves. |
 | `freeModelInUse(options)` | The current model when it is free, else `null`. `AgentSnapshot.freeModel` carries it. |
 | `FREE_MODEL_WARNING`, `freeModelWarningDue(free, dismissed)` | The warning a free model earns (a `N_` msgid, translate with `_`), and whether it is still owed after the person closed it for one model. |
 

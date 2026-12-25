@@ -1,12 +1,13 @@
 /**
  * `EmbeddedChat` (ADR 0062) as an app gets it, over a computer made up here: a folder of small programs is all of
  * `PATH`. First nothing is there, then agents that cannot start or cannot be held, then an opencode without a
- * login, which is the stand-in on a free model. Checks what is on screen before the first message, and after the
- * free models' limit. Fetches nothing. Exits 1 on a failure.
+ * login, which is the stand-in with nothing but free models, then the same after a login. Checks that nothing
+ * promises a free model, that no message goes to one, and that a chat runs once there is another. Fetches nothing.
+ * Exits 1 on a failure.
  *
- * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{first,loading,failed,offers,chat,limit}.png`; `PROBE_WIDTH` and the
+ * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{first,loading,failed,offers,connect,chat,answer}.png`; `PROBE_WIDTH` and the
  * way to run it as in `mcp-page.ts`. `PROBE_DOWNLOAD=1` presses the button instead: it fetches the pinned opencode for
- * real, starts it and sends nothing.
+ * real, starts it and sends nothing. `PROBE_AGENT=<path of an opencode>` does the same with one that is here.
  */
 import '../support/run-folder.ts';
 
@@ -21,6 +22,9 @@ import {
   AgentSetup,
   firstRunView,
   FREE_MODEL_WARNING,
+  FREE_MODELS_NOT_USED,
+  MODEL_DENIED_REASON,
+  modelPolicyUnder,
   _,
   whichAsync,
   type FirstRunState,
@@ -76,7 +80,8 @@ const program = (name: string, script: string) =>
 void (async () => {
   const node = await whichAsync('node');
   // `tar` is all the download needs.
-  process.env['PATH'] = process.env['PROBE_DOWNLOAD'] ? `${bin}:/usr/bin:/bin` : bin;
+  process.env['PATH'] =
+    process.env['PROBE_DOWNLOAD'] || process.env['PROBE_AGENT'] ? `${bin}:/usr/bin:/bin` : bin;
   const window = new Adw.Window({
     defaultWidth: Number(GLib.getenv('PROBE_WIDTH') ?? '360'),
     defaultHeight: 740,
@@ -92,29 +97,52 @@ void (async () => {
   await chat.ready;
   await pause(300);
   const press = _('Download and Start');
-  if (process.env['PROBE_DOWNLOAD']) {
+  const real = process.env['PROBE_AGENT'];
+  if (process.env['PROBE_DOWNLOAD'] || real) {
     const start = Date.now();
-    check('no agent is here', chat.setup.found.agent === null);
-    button(window, press)?.emit('clicked');
-    await pause(2000);
-    await shoot(window, 'fetching');
+    if (real) {
+      program('opencode', `exec '${real}' "$@"`);
+      void chat.look();
+    } else {
+      check('no agent is here', chat.setup.found.agent === null);
+      button(window, press)?.emit('clicked');
+      await pause(2000);
+      await shoot(window, 'fetching');
+    }
     for (let i = 0; i < 1000 && !chat.chat; i += 1) await pause(100);
     check(`the chat is there after ${Math.round((Date.now() - start) / 1000)} s`, chat.chat !== null);
     const model = chat.setup.cache.read('opencode')?.find(({ category }) => category === 'model');
     print(`     it takes ${String(model?.currentValue)}`);
+    print(`     of ${JSON.stringify(model && 'options' in model ? model.options : null)}`);
     await pause(500);
-    check('with the warning about the free model', has(_(FREE_MODEL_WARNING)));
-    await shoot(window, 'fetched');
+    check('no free model is promised', !has(_('Use free hosted models')) && !has(_(FREE_MODEL_WARNING)));
+    if (chat.setup.needsProvider('opencode')) {
+      for (let i = 0; i < 150 && !has(_('Connect a provider')); i += 1) await pause(100);
+      check('it asks for a provider first', button(window, _('Connect a provider…')) !== undefined);
+      await shoot(window, 'fetched');
+      button(window, _('Not Now'))?.emit('clicked');
+      await pause(300);
+      check('without one the chat says why it cannot send', has(_(FREE_MODELS_NOT_USED)));
+    } else {
+      // A model server on this computer, say Ollama: opencode finds it by itself.
+      check('it asks for one of the other models', has(_(MODEL_DENIED_REASON)));
+    }
+    await shoot(window, 'fetched-chat');
   } else {
     check('the first page has its one button', button(window, press)?.get_mapped() === true);
     check('and says from where', has('registry.npmjs.org'));
     check('there is no chat yet', chat.chat === null);
+    check(
+      'no free model is promised',
+      has(_('After that you connect a provider of your own. This app does not use the free models.')),
+    );
     await shoot(window, 'first');
 
     // The other faces of that page, without a download.
     const face = new Adw.Window({ defaultWidth: window.defaultWidth, defaultHeight: 740 });
     const { found } = chat.setup;
-    const view = (state: FirstRunState) => firstRunView(found, state)!;
+    const view = (state: FirstRunState) =>
+      firstRunView(found, state, modelPolicyUnder(chat.setup.limits, undefined))!;
     const half = (found.download?.bytes ?? 0) / 2;
     const page = new FirstRunPage(view({ kind: 'loading', received: half }), {
       onFetch: () => undefined,
@@ -142,25 +170,52 @@ void (async () => {
     await shoot(window, 'offers');
 
     const standIn = join(GLib.get_current_dir(), 'scripts', 'stand-in-agent.mjs');
-    const env =
-      'LOTSMAN_STANDIN_CONFIG=1 LOTSMAN_STANDIN_CONFIG_FREE=1 LOTSMAN_STANDIN_PROMPT_ERROR=free-limit';
-    program('opencode', `[ "$1" = --version ] && echo 99.0.0 && exit\n${env} exec ${node} ${standIn}`);
+    // No login server in the stand-in: what is connected is not known, and the page about it is staged.
+    const opencode = (free: string) =>
+      program(
+        'opencode',
+        `[ "$1" = --version ] && echo 99.0.0 && exit\n[ "$1" = serve ] && exit 1\n` +
+          `LOTSMAN_STANDIN_SESSION_ID=ses_${free} LOTSMAN_STANDIN_CONFIG=1 LOTSMAN_STANDIN_CONFIG_FREE=${free} exec ${node} ${standIn}`,
+      );
+    opencode('only');
     await chat.look();
     await pause(500);
     check('the chat is there', chat.chat !== null);
-    check('the warning stands there before the first message', has(_(FREE_MODEL_WARNING)));
+    check('it says that a provider is needed', has(_(FREE_MODELS_NOT_USED)));
+    check('and offers no free model to try', !has(_(FREE_MODEL_WARNING)));
     check('with the other way beside it', button(window, _('Connect a Provider…')) !== undefined);
     check('and no folder, which means nothing here', !has(_('Folder')));
     check('the card says what is not available', has(_('Not Available in This App')));
     check('nothing was written down yet', chat.sessions.heads().length === 0);
     await shoot(window, 'chat');
 
+    // The entry does not send it. An app that does, for a button of its own, is told in the chat.
     chat.chat?.send('Hello');
-    for (let i = 0; i < 200 && !has(_('The limit of the free models is reached')); i += 1) await pause(50);
-    check('the limit is said', has(_('The limit of the free models is reached')));
-    check('the conversation is in the folder of the app', chat.sessions.heads().length === 1);
+    for (let i = 0; i < 100 && !has(_('Not delivered')); i += 1) await pause(50);
+    check('no message goes to a free model', has(_('Not delivered')));
+    check('and nothing asks for another model', chat.get_root() === window && !has(_('Close')));
+    chat.chat?.newChat();
+
+    chat.chat?.stageOnboarding();
+    await pause(300);
+    check('the page asks for a provider', button(window, _('Connect a provider…')) !== undefined);
+    check('and has no free models on it', !has(_('Use free hosted models')));
+    await shoot(window, 'connect');
+    button(window, _('Not Now'))?.emit('clicked');
+
+    // What a login changes: the agent offers other models. It is asked again.
+    opencode('0');
+    await chat.setup.probe();
+    await chat.chat?.restartAgent();
+    await pause(300);
+    check('with a provider the notice is gone', !has(_(FREE_MODELS_NOT_USED)));
+    chat.chat?.send('Hello');
+    for (let i = 0; i < 200 && chat.sessions.heads().length < 2; i += 1) await pause(50);
+    await pause(1500);
+    check('and the message is answered', !has(_('Not delivered')));
+    check('the conversations are in the folder of the app', chat.sessions.heads().length === 2);
     check('begun under limits', chat.sessions.heads()[0]?.hostOnly === true);
-    await shoot(window, 'limit');
+    await shoot(window, 'answer');
     check('the last choice is remembered', chat.setup.memory.read().agent?.id === 'opencode');
     const free = new AgentSetup({
       paths: { dataDir: root } as never,

@@ -56,7 +56,7 @@ export function firstRunFailure(why: InstallFailure): string {
   }
 }
 
-/** The page, or `null` when a chat can start. With `modelPolicy` it promises a free model only if the host allows one. */
+/** The page, or `null` when a chat can start. It promises a free model only if `modelPolicy` (`modelPolicyUnder`) allows one. */
 export function firstRunView(
   look: AgentLook,
   state: FirstRunState = { kind: 'waiting' },
