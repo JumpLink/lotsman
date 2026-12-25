@@ -17,7 +17,6 @@ import { InterruptedJournal, readInterruption } from '../../../src/core/interrup
 import { forgetSessions } from '../../../src/core/session-leftovers.ts';
 import { SessionFolders } from '../../../src/core/session-tmp.ts';
 import { UnsentDrafts } from '../../../src/core/unsent-store.ts';
-import sessionTmp from './session-tmp.test.ts';
 
 const GONE = 'ses_fixture_gone';
 const KEPT = 'ses_fixture_kept';
@@ -41,8 +40,6 @@ function textsOf(dir: string): string[] {
 }
 
 export default async () => {
-  await sessionTmp();
-
   await describe('forgetSessions', async () => {
     await it('leaves no trace of the session in any file, and everything of the others', async () => {
       await withState((dir) => {
