@@ -4,7 +4,8 @@
  * microphone and a voice that only notes its sentences: nothing sounds, nothing is recorded.
  *
  * It prints what happens today; it is a picture of where we stand, not a test of how it should be. It
- * exits 1 when a scene could not be played, or when a command word or a correction (built) fails.
+ * exits 1 when a scene could not be played, or when a command word, a correction or a spoken question
+ * (built) fails.
  *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/voice-gaps.ts --app gjs --outfile /tmp/voice-gaps.gjs.mjs
@@ -20,9 +21,14 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { standInCommand, type ConversationEngine, type SpeechEngine } from '@lotsman/core';
+import {
+  standInCommand,
+  type ConversationEngine,
+  type SpeechEngine,
+  type SpokenQuestionMode,
+} from '@lotsman/core';
 
-import { LotsmanChat } from '../../../packages/widget/src/chat.ts';
+import { LotsmanChat, type LotsmanChatOptions } from '../../../packages/widget/src/chat.ts';
 import { installWidgetCss } from '../../../packages/widget/src/css.ts';
 import { usePriel } from '../../../packages/widget/src/message-bar.ts';
 
@@ -102,7 +108,16 @@ interface Scene {
   readonly messages: () => string[];
 }
 
-async function scene(name: string, knobs: Record<string, string>, play: (s: Scene) => Promise<void>) {
+let mode: SpokenQuestionMode = 'answer';
+/** The scripted ear makes no sound, so an answer counts only once its text is surely later. */
+const ANSWER_AFTER_MS = 3000;
+
+async function scene(
+  name: string,
+  knobs: Record<string, string>,
+  play: (s: Scene) => Promise<void>,
+  more: Partial<LotsmanChatOptions> = {},
+) {
   for (const knob of KNOBS) GLib.unsetenv(knob);
   for (const [knob, value] of Object.entries(knobs)) GLib.setenv(knob, value, true);
   const say: string[] = [];
@@ -115,8 +130,9 @@ async function scene(name: string, knobs: Record<string, string>, play: (s: Scen
     appendTurns: (_id, entries) => {
       for (const entry of entries) if (entry.kind === 'user') messages.push(entry.text);
     },
-    conversation: { engine: scriptedEar(say), silenceSeconds: 0 },
+    conversation: { engine: scriptedEar(say), silenceSeconds: 0, questions: () => mode },
     speech: notingVoice(said),
+    ...more,
   });
   const window = new Gtk.Window({ defaultWidth: 360, defaultHeight: 740, child: chat });
   window.present();
@@ -192,20 +208,84 @@ async function main(): Promise<void> {
     GLib.setenv('LOTSMAN_STANDIN_DELAY_MS', '60', true);
   });
 
+  for (const answer of ['ja', 'nein', 'immer'] as const) {
+    await scene(
+      `A permission request, answered "${answer}"`,
+      { LOTSMAN_STANDIN_PERMISSION: '1' },
+      async ({ chat, say, said, messages }) => {
+        say.push('räum den ordner auf');
+        if (!(await until('the agent asks', () => chat.awaitingPerson, 6000))) return;
+        await until('the question is said', () => said.some((line) => line.includes('greeting.ts')));
+        const before = messages().length;
+        await sleep(ANSWER_AFTER_MS);
+        const lines = said.length;
+        say.push(answer);
+        await sleep(2000);
+        const open = chat.awaitingPerson;
+        console.log(
+          `  the question is ${open ? 'open' : 'answered'}, said to it: ${list(said.slice(lines))}`,
+        );
+        if (open !== (answer === 'immer')) wrong('the answer did not do what it says');
+        if (messages().length > before || chat.queuedTexts.length > 0)
+          wrong('the answer went out as a message');
+      },
+    );
+  }
+
+  mode = 'tell';
   await scene(
-    'A permission request',
+    'A permission request on a locked screen',
     { LOTSMAN_STANDIN_PERMISSION: '1' },
-    async ({ chat, say, said, messages }) => {
+    async ({ chat, say, said }) => {
       say.push('räum den ordner auf');
-      if (!(await until('the agent asks', () => chat.permissionAsked, 6000))) return;
-      await sleep(1500);
-      console.log(`  said, the question included: ${list(said)}`);
-      const before = messages().length;
+      if (!(await until('it is said', () => said.some((line) => line.includes('tap')), 6000))) return;
+      await sleep(ANSWER_AFTER_MS);
       say.push('ja');
-      await sleep(2500);
+      await sleep(2000);
       console.log(
-        `  the person says "ja": the question is ${chat.permissionAsked ? 'still open' : 'answered'}, messages sent: ${list(messages().slice(before))}, waiting in the queue: ${list(chat.queuedTexts)}`,
+        `  said: ${list(said.slice(-2))}, the question is ${chat.awaitingPerson ? 'open' : 'answered'}`,
       );
+      if (!chat.awaitingPerson) wrong('"ja" allowed it although only a tap may');
+    },
+  );
+  mode = 'answer';
+
+  await scene('A question of the agent, for the screen', {}, async ({ chat, say, said }) => {
+    void chat.askPerson({ question: 'Blau oder grün?', choices: ['Blau', 'Grün'], context: null });
+    if (!(await until('it is said', () => said.some((line) => line.includes('screen'))))) return;
+    await sleep(ANSWER_AFTER_MS);
+    say.push('ja');
+    await sleep(1500);
+    console.log(`  said: ${list(said)}, the question is ${chat.awaitingPerson ? 'open' : 'answered'}`);
+    if (!chat.awaitingPerson) wrong('"ja" answered a question that needs the screen');
+  });
+
+  let confirmed: (yes: boolean) => void = () => {};
+  await scene(
+    'A tool the host confirms itself',
+    { LOTSMAN_STANDIN_PERMISSION: '1' },
+    async ({ say, said }) => {
+      say.push('räum den ordner auf');
+      if (!(await until('it is said', () => said.some((line) => line.includes('confirm')), 6000))) return;
+      await sleep(ANSWER_AFTER_MS);
+      let answered = false;
+      const before = said.length;
+      const settle = confirmed;
+      confirmed = (yes) => {
+        answered = true;
+        settle(yes);
+      };
+      say.push('ja');
+      await sleep(1500);
+      console.log(
+        `  said to the "ja": ${list(said.slice(before))}, the host was ${answered ? '' : 'not '}answered`,
+      );
+      if (answered) wrong('"ja" answered for the host');
+      confirmed(false);
+    },
+    {
+      hostTools: { hostConfirmed: [{ kind: 'edit' }] },
+      confirmTool: () => new Promise<boolean>((resolve) => (confirmed = resolve)),
     },
   );
 

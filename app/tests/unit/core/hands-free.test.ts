@@ -2156,6 +2156,85 @@ export default async function run(): Promise<void> {
     });
   });
 
+  await describe('hands-free: an answer to what Lotsman asked', async () => {
+    /** The voice sounds for the first `voiceChunks`; `takes`: whether the word was for a question. */
+    const heard = async (script: Step[], voiceChunks: number, echo: boolean, takes = true) => {
+      const { engine, log } = fakeEngine([script], undefined, echo ? { opens: true } : undefined);
+      const since: Array<number | null> = [];
+      const events: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        silenceSeconds: 600,
+        now: () => log.reads * 100,
+        speaking: () => log.reads >= 1 && log.reads <= voiceChunks,
+        interruptVoice: () => {},
+        acknowledge: () => events.push('mmh'),
+        onHeard: (text, sinceVoiceMs) => {
+          events.push(`heard ${text}`);
+          since.push(sinceVoiceMs);
+          return takes;
+        },
+        onSend: (text) => events.push(`sent ${text}`),
+      });
+      void hf.start();
+      await tick(1200);
+      const listening = hf.state.kind === 'listening' && hf.state.partial === '';
+      hf.stop('cancelled');
+      return { since, events, listening };
+    };
+    const loud = (chunks: number, text = ''): Step[] =>
+      Array.from({ length: chunks }, () => ({ text, level: 0.1 }));
+
+    await it('is no message, and says how long after the voice it began', async () => {
+      // Voice up to 300 ms (the sample at 400 ms is the first to find it silent), quiet up to 1300 ms.
+      const said = await heard([...silent(13), ...loud(3), ...ended('Ja.'), ...gap()], 3, true);
+      expect(said.events.join()).toBe('heard Ja.');
+      expect(said.since.join()).toBe('900');
+      expect(said.listening).toBe(true);
+    });
+
+    await it('began before the voice ended: said so, whenever it is written down', async () => {
+      const said = await heard(
+        [...silent(2), ...loud(6), ...loud(2, 'Ja.'), ...ended('Ja.'), ...gap()],
+        5,
+        true,
+      );
+      expect(said.events[0]).toBe('heard Ja.');
+      expect((said.since[0] ?? 0) < 0).toBe(true);
+    });
+
+    await it('too quiet to be heard beginning: as early as it can have been', async () => {
+      const said = await heard([...silent(33), ...ended('Ja.'), ...gap()], 3, true);
+      // Written down 3.5 s after the voice (the script stands still in its echo), and a text trails its
+      // sound by up to 2 s.
+      expect(said.since.join()).toBe('1500');
+    });
+
+    await it('goes out like any other when nothing was asked', async () => {
+      const said = await heard([...ended('Ja.'), ...gap()], 0, false, false);
+      expect(said.events.join()).toBe('heard Ja.,mmh,sent Ja.');
+    });
+
+    await it('a sentence in two parts counts from its first word', async () => {
+      const said = await heard(
+        [
+          ...silent(5),
+          ...loud(3),
+          ...ended('Ja und'),
+          ...loud(3),
+          ...ended('zwar bald.'),
+          ...gap(),
+          ...gap(),
+        ],
+        0,
+        false,
+      );
+      expect(said.events.join()).toBe('heard Ja und zwar bald.');
+      expect((said.since[0] ?? 0) > 1e6).toBe(true);
+    });
+  });
+
   await describe('hands-free: send while listening', async () => {
     await it('takes nothing while an utterance is already on its way out', async () => {
       // "ja" is a closed answer: sent at its endpoint, after the second hearing. Its text is still

@@ -146,6 +146,8 @@ const RESIDUE_TEXT_MS = 500;
  * the room's tail and what the loop is behind.
  */
 export const COMMAND_ECHO_MS = 700;
+/** Quiet after which a sound is a new one, for whether an answer began under Lotsman's voice. */
+const UNDER_GAP_MS = 100;
 /** How long "Warte" keeps Lotsman silent and the conversation open, unless the person goes on. */
 export const WAIT_SECONDS = 120;
 
@@ -345,6 +347,12 @@ export interface HandsFreeOptions {
    * there are no command words, everything is a message.
    */
   readonly onCommand?: (command: VoiceCommand) => boolean;
+  /**
+   * Asked about each finished utterance before it is sent. `true`: it was an answer to something Lotsman
+   * asked (`SpokenQuestions.hear`) and is no message. `sinceVoiceMs`: how long after Lotsman's voice it
+   * began; negative when it began before the voice ended, `null` when that is not known.
+   */
+  readonly onHeard?: (text: string, sinceVoiceMs: number | null) => boolean;
   /**
    * The person went on or `WAIT_SECONDS` are over: the voice may speak again. Not called when the
    * conversation ends meanwhile; `onState` says that.
@@ -817,15 +825,36 @@ export class HandsFree {
     let soundAt: number | null = null;
     let soundMs = 0;
     let hushMs = 0;
+    // A sound that has lasted since Lotsman's voice, without a gap, began under it, or nobody knows.
+    let under = afterSpeech;
+    let gapMs = 0;
+    let soundUnder = false;
     const listenTo = (level: number, at: number, ms: number): void => {
       if (level >= loud) {
-        soundAt ??= at - ms;
+        if (soundAt === null) {
+          soundAt = at - ms;
+          soundUnder = under;
+        }
         soundMs = at - soundAt;
         hushMs = 0;
         return;
       }
       hushMs += ms;
       if (hushMs > SPEECH_TEXT_MS && (overVoice || partial === '')) soundAt = null;
+    };
+    // When the first text of this utterance came, and what `onHeard` is told of the whole message.
+    let textAt: number | null = null;
+    let beganAt: number | null = null;
+    const began = (): void => {
+      if (this.#held !== '') return;
+      // Not heard beginning, for being too quiet or under Lotsman's voice: the text trails the sound by
+      // no more than this.
+      const latest = textAt === null ? null : textAt - SPEECH_TEXT_MS;
+      beganAt = soundUnder && soundAt !== null ? latest : (soundAt ?? latest);
+    };
+    const listenUnder = (level: number, ms: number): void => {
+      gapMs = level >= loud ? 0 : gapMs + ms;
+      if (gapMs >= UNDER_GAP_MS) under = false;
     };
     // "Warte" came in the middle of a sentence: what is held waits with it, until the person goes on.
     let frozen = false;
@@ -838,6 +867,7 @@ export class HandsFree {
       soundAt = null;
       soundMs = 0;
       hushMs = 0;
+      textAt = null;
     };
     // The audio of the utterance under way, for the second hearing: everything since its first
     // word, and before that only the last `UTTERANCE_LEAD_SECONDS`.
@@ -1037,6 +1067,8 @@ export class HandsFree {
           // The voice ended (or a tap stopped it) with nobody talking over it: what the recogniser
           // made of it is the residue of Lotsman's own voice, never the person's turn.
           overVoice = false;
+          under = soundAt !== null && hushMs < UNDER_GAP_MS;
+          gapMs = 0;
           nextUtterance();
           echoSamples = echoTail;
           forget();
@@ -1045,11 +1077,12 @@ export class HandsFree {
           if (generation !== this.#generation) return;
           this.#set({ kind: 'listening', partial: '' });
         }
+        const level = rms(chunk);
+        listenUnder(level, seconds * 1000);
         if (echoSamples > 0) {
           echoSamples -= chunk.length;
           continue;
         }
-        const level = rms(chunk);
         this.#opts.onLevel?.(level);
         keep(chunk);
         listenTo(level, at, seconds * 1000);
@@ -1064,6 +1097,7 @@ export class HandsFree {
           this.#set({ kind: 'listening', partial: this.#held });
         }
         if (current !== '' && current !== partial) {
+          textAt ??= at;
           partial = current;
           this.#set({ kind: 'listening', partial: joinFragments(this.#held, partial, languages) });
         }
@@ -1073,6 +1107,14 @@ export class HandsFree {
           this.#held = '';
           resumed = false;
           this.#endWait();
+          if (this.#forQuestion(text, beganAt)) {
+            forget();
+            // What Lotsman said to it may have closed the microphone, or be sounding now.
+            if (generation === this.#generation && this.#state.kind === 'listening') {
+              this.#set({ kind: 'listening', partial: '' });
+            }
+            return;
+          }
           this.#acknowledge();
           const heard = utterance;
           const heardSamples = utteranceSamples;
@@ -1126,7 +1168,10 @@ export class HandsFree {
           const echo = near && !silenced && commandWasSpoken(current, this.#spokenNow());
           if (echo) this.#reportEcho(current);
           else if (this.#obey(command, silenced)) frozen = command === 'wait' && this.#held !== '';
-          else await send(current);
+          else {
+            began();
+            await send(current);
+          }
           if (generation !== this.#generation) return;
           nextUtterance();
           quietSeconds = 0;
@@ -1146,6 +1191,7 @@ export class HandsFree {
         if (frame.endpoint && current !== '' && turnEnded) {
           const said = joinFragments(this.#held, current, languages);
           const wait = graceMs(turnEnd(said, languages), times) / 1000;
+          began();
           nextUtterance();
           quietSeconds = 0;
           warned = false;
@@ -1305,6 +1351,16 @@ export class HandsFree {
     } catch {
       // A host that fails here must not cost the person their word: it goes out as a message.
       return done;
+    }
+  }
+
+  /** An answer to something Lotsman asked; a host that fails here must not cost the person their words. */
+  #forQuestion(text: string, beganAt: number | null): boolean {
+    try {
+      const since = beganAt === null ? null : beganAt - this.#voiceUntil;
+      return this.#opts.onHeard?.(text, since) === true;
+    } catch {
+      return false;
     }
   }
 

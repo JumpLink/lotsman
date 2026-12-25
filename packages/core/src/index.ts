@@ -1053,6 +1053,7 @@ export {
 export { usageSections, type UsageSection } from './account-usage.ts';
 export {
   freeModelNotice,
+  withoutFreeModels,
   isLimitNoticeKind,
   limitNotice,
   limitNoticeDue,
@@ -1378,11 +1379,14 @@ export {
   denyFreeHostedModels,
   freeModelInUse,
   modelInUse,
+  FREE_MODELS_NOT_USED,
   MODEL_DENIED_REASON,
+  MODEL_NEEDS_PROVIDER_REASON,
   MODEL_UNKNOWN_REASON,
   freeModelsAllowed,
   modelAllowed,
   modelBlock,
+  modelPolicyUnder,
   ModelDeniedError,
   providerOffered,
   type ModelBlock,
@@ -1850,6 +1854,7 @@ export {
   type ReadAloud,
   type ReadAloudOptions,
   type SpeechBinding,
+  type SpokenLine,
   type SpeechEngine,
   type SpeechSynthesisLike,
   type SpeechUtteranceLike,
@@ -1982,6 +1987,17 @@ export {
   isEchoWhileSpeaking,
   withoutEchoPrefix,
 } from './echo-net.ts';
+export {
+  ANSWER_ECHO_MS,
+  closedAnswer,
+  QUESTION_REPEATS,
+  QUESTION_TRIES,
+  speakQuestion,
+  SpokenQuestions,
+  type SpokenQuestion,
+  type SpokenQuestionMode,
+  type SpokenQuestionsOptions,
+} from './spoken-question.ts';
 export { GATE_LEAD_MS, GATE_QUIET_MS, GATE_TAIL_MS, ResidueGate } from './residue-gate.ts';
 export {
   commandOverVoice,

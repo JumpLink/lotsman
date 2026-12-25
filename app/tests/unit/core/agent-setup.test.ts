@@ -17,8 +17,10 @@ import {
   denyFreeHostedModels,
   firstRunView,
   lotsmanPathsUnder,
+  modelPolicyUnder,
   standInCommand,
   type AgentSetupOptions,
+  type AgentSnapshot,
   type BundledAgent,
   type FirstRunState,
   type ResolveContext,
@@ -219,9 +221,12 @@ export default async () => {
     await it('promises no free model where the host allows none', async () => {
       await inFolder(async (dir) => {
         const look = await setupIn(dir, () => computer([])).look();
-        const view = firstRunView(look, { kind: 'waiting' }, denyFreeHostedModels);
-        expect(view?.note).toContain('a provider of your own');
-        expect(`${view?.body} ${view?.note}`).not.toContain('no account');
+        const limits = { tools: 'host-only', dir } as const;
+        for (const policy of [denyFreeHostedModels, modelPolicyUnder(limits, undefined)]) {
+          const view = firstRunView(look, { kind: 'waiting' }, policy);
+          expect(view?.note).toContain('a provider of your own');
+          expect(`${view?.body} ${view?.note}`).not.toContain('no account');
+        }
       });
     });
 
@@ -283,15 +288,16 @@ export default async () => {
         options: [{ value: currentValue, name: currentValue }],
       },
     ];
-    const waiting = (source: 'host' | 'bundled', known: string | null) => {
+    const waiting = (source: 'host' | 'bundled', known: string | null, limited = false) => {
       const session = new AgentSession({
         command: standInCommand(),
+        ...(limited ? { limits: { tools: 'host-only', dir: '/synthetic' } as const } : {}),
         create: () => undefined,
         events: { onSnapshot: () => undefined, onEntries: () => undefined, onPermission: async () => null },
         configCache: { read: () => (known ? model(known) : null), write: () => undefined },
       });
       session.startConversation('/synthetic', { id: 'opencode', source });
-      return session.snapshot.freeModel;
+      return limited ? session.snapshot : session.snapshot.freeModel;
     };
 
     await it('from what the agent last offered, and for the shipped one also before that', () => {
@@ -300,6 +306,34 @@ export default async () => {
       expect(waiting('bundled', 'vendor/paid')).toBe(null);
       expect(waiting('bundled', null)).toBe('opencode');
       expect(waiting('host', null)).toBe(null);
+    });
+
+    await it('knows which agent needs a provider first, by the limits and by the host’s own rule', async () => {
+      await inFolder(async (dir) => {
+        const cache = (known: string) => {
+          const store = setupIn(dir, () => computer([])).cache;
+          store.write('opencode', model(known));
+          return store;
+        };
+        const needs = (known: string, limits: 'none' | undefined, policy?: typeof denyFreeHostedModels) =>
+          setupIn(dir, () => computer([]), {
+            cache: cache(known),
+            ...(limits ? { limits } : {}),
+          }).needsProvider('opencode', policy);
+        expect(needs('opencode/x-free', undefined)).toBe(true);
+        expect(needs('vendor/paid', undefined)).toBe(false);
+        expect(needs('opencode/x-free', 'none')).toBe(false);
+        expect(needs('opencode/x-free', 'none', denyFreeHostedModels)).toBe(true);
+      });
+    });
+
+    await it('under limits no warning about it, but Send is off until there is a provider', () => {
+      const seen = (known: string | null) => waiting('bundled', known, true) as AgentSnapshot;
+      expect(seen('opencode/x-free').freeModel).toBe(null);
+      expect(seen(null).freeModel).toBe(null);
+      expect(seen('opencode/x-free').modelBlock?.needsProvider).toBe(true);
+      expect(seen('vendor/paid').modelBlock).toBe(null);
+      expect(seen(null).modelBlock).toBe(null);
     });
   });
 };

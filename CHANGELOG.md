@@ -11,6 +11,11 @@ and also records changes that are not a release of their own.
 - **`lotsman agents --check [id]`** starts an agent as a chat does, opens a session and ends it, without a message. CI
   does it with the pinned opencode, so a copy that does not start (0.6.0 to 0.8.0) cannot be released again.
 
+- **In a conversation, Lotsman says aloud what an agent asks**
+  ([ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md), slice 2): "Darf der Agent greeting.ts in src ändern?"
+  "Ja" allows that one call, "Nein" declines it. Only a short answer after the question counts, never Lotsman's own
+  voice. What the voice cannot say in full, deleting, and everything that lasts needs a tap, and it says so. While the
+  screen is locked it only tells. An app that embeds the chat switches it on with `conversation.questions`.
 - **`EmbeddedChat`: an embedded chat that knows about agents as Lotsman does**
   ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)). An app names a folder and its MCP servers. It gets the
   person's agents with picker, accounts and last choice, the offer of a missing adapter, and the shipped opencode where
@@ -19,6 +24,8 @@ and also records changes that are not a release of their own.
   window uses it.
 - **The limit of opencode's free models is said as what it is**, also when such a model is gone, with a button to connect
   a provider. The warning about free models is there before the first message of a new chat.
+- **Under `limits` nothing promises a free model**: opencode's free models do not answer an agent held to the app's tools.
+  The chat asks for a provider before the first message, and asks the agent again after a login.
 - Under `limits`, resources and prompts of the app's server are asked about like its tools.
 
 - **An app that embeds the chat can limit every agent to the app's own tools**
@@ -416,6 +423,12 @@ and also records changes that are not a release of their own.
 - **An open window goes on with its sessions when `lotsman listen` ends.** It kept showing them as running and never
   connected to the next `listen`. It now says that they stand still, connects again and goes on with them; cards that
   nobody can answer any more go away.
+
+- **Old temporary files and saved worktrees can be cleaned up while Goldwarden runs.** The password store lets nobody see
+  what it has open, so everything counted as in use.
+
+- **A test that hangs in a session no longer ends Lotsman.** `gjsify run`, which starts Lotsman, ends its program when the
+  deadline in `GJSIFY_UNIT_HEARTBEAT` has passed. Agents inherited that variable, so a hanging test wrote the deadline.
 - **The Flatpak installs and starts.** The file on the release page could not be installed (a Flatpak in one file cannot
   fetch opencode), and the app in it lacked two native libraries. opencode is part of the file now, about 95 MB, and every
   release installs and starts it before it is published.

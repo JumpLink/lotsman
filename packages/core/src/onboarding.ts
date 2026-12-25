@@ -7,7 +7,8 @@
  * `authMethods` is the single terminal method and `session/new` succeeds with no login. So the
  * connection state comes from the same private `opencode serve` the login dialog already uses
  * (`probeConnections`), and the free hosted models work with **no** connection — which is why this is
- * an offer and never a wall: the person can always continue.
+ * an offer and never a wall: the person can always continue. Where those models may not be used (`freeModels`),
+ * another agent or an old conversation is still there to go on to.
  *
  * **Fail-closed means "say nothing we do not know".** An unreadable catalog, a login server that cannot
  * be started or an agent that has no login API is `unknown`, and `unknown` shows the ordinary chat,
@@ -56,8 +57,10 @@ export interface OnboardingInput {
   /** A login can be run from here (`loginUnavailableReason(agent) === null`). */
   readonly loginAvailable: boolean;
   readonly connection: ConnectionFacts;
-  /** The person chose to continue with the free models. */
+  /** The person chose to continue without a provider. */
   readonly dismissed: boolean;
+  /** Whether the free models may be used here. Absent: yes. */
+  readonly freeModels?: boolean;
 }
 
 export interface OnboardingPath {
@@ -72,7 +75,7 @@ export interface OnboardingView {
   readonly paths: readonly OnboardingPath[];
   /** The primary button: opens the login dialog. */
   readonly connect: string;
-  /** The secondary button: carry on without a provider. Says what the free models are. */
+  /** The secondary button: carry on without a provider, and what that means. */
   readonly free: string;
   readonly freeNote: string;
 }
@@ -87,11 +90,19 @@ export function onboardingView(input: OnboardingInput): OnboardingView | null {
   const paths: OnboardingPath[] = [];
   if (browser > 0) paths.push({ label: _('Browser login'), detail: count(browser) });
   if (key > 0) paths.push({ label: _('API key'), detail: count(key) });
+  const page = { title: _('Connect a provider'), paths, connect: _('Connect a provider…') };
+  if (input.freeModels === false)
+    return {
+      ...page,
+      body: _(
+        'The assistant needs a provider of AI models. You need an account there, and it may cost money.',
+      ),
+      free: _('Not Now'),
+      freeNote: _('Without a provider the assistant cannot answer.'),
+    };
   return {
-    title: _('Connect a provider'),
+    ...page,
     body: _('No provider is connected to this agent yet. Connect one to use your own models.'),
-    paths,
-    connect: _('Connect a provider…'),
     free: _('Use free hosted models'),
     freeNote: _(
       'Free hosted models need no account. They are time-limited, and what you send goes to the provider that hosts them.',

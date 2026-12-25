@@ -238,7 +238,7 @@ export interface HostedSpeechOptions {
 }
 
 interface Pending {
-  readonly text: string;
+  readonly utterance: SpeechUtteranceLike;
   readonly settings: SpeechProviderSettings;
   audio?: Promise<Uint8Array>;
 }
@@ -269,10 +269,10 @@ export class HostedSpeech implements SpeechSynthesisLike {
   speak(utterance: SpeechUtteranceLike): void {
     const settings = this.#opts.settings();
     if (speechRoute(settings, this.#opts.voice) === 'local' || this.#now() < this.#failedUntil) {
-      this.#speakLocally([utterance.text]);
+      this.#speakLocally([utterance]);
       return;
     }
-    this.#queue.push({ text: utterance.text, settings });
+    this.#queue.push({ utterance, settings });
     if (this.#current !== null) this.#prefetch(this.#controller.signal);
     void this.#pump();
   }
@@ -294,16 +294,20 @@ export class HostedSpeech implements SpeechSynthesisLike {
     }
   }
 
-  #speakLocally(texts: readonly string[]): void {
+  #speakLocally(utterances: readonly SpeechUtteranceLike[]): void {
     const local = this.#opts.local;
-    for (const text of texts) local.synthesis.speak(local.utterance(text));
+    for (const { text, onerror } of utterances) {
+      const utterance = local.utterance(text);
+      if (onerror) utterance.onerror = onerror;
+      local.synthesis.speak(utterance);
+    }
     this.#usedLocal = true;
   }
 
   /** Start the request for `item` once; a rejection is handled where it is awaited, never unhandled. */
   #fetch(item: Pending, signal: AbortSignal): Promise<Uint8Array> {
     if (!item.audio) {
-      item.audio = this.#opts.synthesize(item.settings, item.text, signal);
+      item.audio = this.#opts.synthesize(item.settings, item.utterance.text, signal);
       item.audio.catch(() => undefined);
     }
     return item.audio;
@@ -331,7 +335,7 @@ export class HostedSpeech implements SpeechSynthesisLike {
   }
 
   #fail(item: Pending, error: unknown): void {
-    const texts = [item.text, ...this.#queue.map((p) => p.text)];
+    const unsaid = [item.utterance, ...this.#queue.map((p) => p.utterance)];
     this.#controller.abort();
     this.#controller = new AbortController();
     this.#queue = [];
@@ -339,7 +343,7 @@ export class HostedSpeech implements SpeechSynthesisLike {
     this.#failedUntil = this.#now() + RETRY_AFTER_MS;
     const reason = error instanceof Error ? error.message : String(error);
     this.#opts.onNotice?.(fmt(_('Speaking with the local voice: {reason}.'), { reason }));
-    this.#speakLocally(texts);
+    this.#speakLocally(unsaid);
   }
 }
 

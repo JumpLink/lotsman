@@ -205,6 +205,7 @@ packages/core/src/session-meta.ts
 packages/core/src/slash-commands.ts
 packages/core/src/speakable.ts
 packages/core/src/spoken-messages.ts
+packages/core/src/spoken-question.ts
 packages/core/src/spoken-reply.ts
 packages/core/src/steering.ts
 packages/core/src/supervised.ts

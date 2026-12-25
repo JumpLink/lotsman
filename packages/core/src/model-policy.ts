@@ -50,6 +50,7 @@ import type { SessionConfigOption } from '@lotsman/acp/types';
 
 import { MODEL_CATEGORY, projectConfigOptions } from './config.ts';
 import { isFreeModel } from './free-models.ts';
+import type { HostLimits } from './limits/host-limits.ts';
 
 /** What a policy may answer about one model id. Neither value selects anything. */
 export type ModelDecision = 'allow' | 'deny';
@@ -64,9 +65,12 @@ export type ModelDecision = 'allow' | 'deny';
  * `allowsProvider`, when present, answers for a provider nobody has connected yet — one with no model
  * ids to ask about (`providerOffered`). It only decides what is *offered*; the prompt gate asks the
  * predicate itself either way.
+ *
+ * `allowsUnnamed`: also an agent that names no model may be prompted. Absent, it may not (`modelBlock`).
  */
 export type ModelPolicy = ((model: string) => ModelDecision) & {
   readonly allowsProvider?: (providerId: string) => boolean;
+  readonly allowsUnnamed?: true;
 };
 
 /**
@@ -91,7 +95,30 @@ export function modelAllowed(policy: ModelPolicy | undefined, model: string): bo
   }
 }
 
-/** Whether the host lets a chat start on opencode's free models. Asked with an invented one of them. */
+/**
+ * The host's policy, and under `limits` without opencode's free models: held to a host's tools, opencode gets no
+ * answer from them (ADR 0062, measured). A host that set no policy of its own is not made stricter otherwise.
+ */
+export function modelPolicyUnder(
+  limits: HostLimits | undefined,
+  policy: ModelPolicy | undefined,
+): ModelPolicy | undefined {
+  if (limits === undefined) return policy;
+  const judge = (model: string): ModelDecision =>
+    model.startsWith('opencode/') && isFreeModel(model)
+      ? 'deny'
+      : modelAllowed(policy, model)
+        ? 'allow'
+        : 'deny';
+  if (policy === undefined) return Object.assign(judge, { allowsUnnamed: true as const });
+  const { allowsProvider, allowsUnnamed } = policy;
+  return Object.assign(judge, {
+    ...(allowsProvider ? { allowsProvider } : {}),
+    ...(allowsUnnamed ? { allowsUnnamed } : {}),
+  });
+}
+
+/** Whether a chat may start on opencode's free models. Asked with an invented one of them. */
 export function freeModelsAllowed(policy: ModelPolicy | undefined): boolean {
   return modelAllowed(policy, 'opencode/example-free');
 }
@@ -202,6 +229,8 @@ export interface ModelBlock {
   readonly cause: 'denied' | 'unknown';
   /** What a person is told. Fixed English, lotsman's own words, no agent text and no model id. */
   readonly reason: string;
+  /** Nothing the agent offers is allowed, free models among it: only a provider helps. */
+  readonly needsProvider?: true;
 }
 
 /**
@@ -214,6 +243,12 @@ export interface ModelBlock {
  */
 export const MODEL_DENIED_REASON = N_(
   'This model is not allowed here. Pick another one from the model list, then send.',
+);
+
+/** The sentence when there is no other model to pick, and what a surface says beside its button for a login. */
+export const MODEL_NEEDS_PROVIDER_REASON = N_('Connect a provider first, then send.');
+export const FREE_MODELS_NOT_USED = N_(
+  'This app does not use the free models. Connect a provider of your own to use the assistant.',
 );
 
 /** The sentence for a model lotsman cannot name. It says what happened and does not blame the agent. */
@@ -237,16 +272,18 @@ export function modelBlock(
   policy?: ModelPolicy,
 ): ModelBlock | null {
   if (policy === undefined) return null;
-  if (options === null || options === undefined) {
-    return { cause: 'unknown', reason: _(MODEL_UNKNOWN_REASON) };
-  }
+  const unknown = policy.allowsUnnamed
+    ? null
+    : ({ cause: 'unknown', reason: _(MODEL_UNKNOWN_REASON) } as const);
+  if (options === null || options === undefined) return unknown;
   const control = projectConfigOptions(options).find(
     (candidate) => candidate.category === MODEL_CATEGORY && candidate.kind === 'select',
   );
-  if (control === undefined || control.kind !== 'select') {
-    return { cause: 'unknown', reason: _(MODEL_UNKNOWN_REASON) };
-  }
+  if (control === undefined || control.kind !== 'select') return unknown;
   if (modelAllowed(policy, control.currentValue)) return null;
+  const { values } = control;
+  if (values.some(({ value }) => isFreeModel(value)) && allowedModelValues(values, policy).length === 0)
+    return { cause: 'denied', reason: _(MODEL_NEEDS_PROVIDER_REASON), needsProvider: true };
   return { cause: 'denied', reason: _(MODEL_DENIED_REASON) };
 }
 

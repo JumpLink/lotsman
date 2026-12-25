@@ -74,6 +74,10 @@ import {
   type LimitNotice,
   type SentMessage,
   FREE_MODEL_WARNING,
+  FREE_MODELS_NOT_USED,
+  freeModelsAllowed,
+  modelPolicyUnder,
+  withoutFreeModels,
   freeModelWarningDue,
   endsInFailure,
   endsUnanswered,
@@ -205,6 +209,8 @@ import {
   type PermissionQuestion,
   type ConversationEngine,
   type HandsFree,
+  SpokenQuestions,
+  type SpokenQuestionMode,
   type PushToTalk,
   type ReadAloud,
   type Recorder,
@@ -508,6 +514,8 @@ export interface LotsmanChatOptions {
    * offer (ADR 0062). Starts nothing.
    */
   readonly providerOnboarding?: boolean | 'in-warning';
+  /** The person changed the providers of `agentId` in this chat, so it may offer other models now. */
+  readonly onSignedIn?: (agentId: string) => void;
   /** The host's idle page, into the `closed` slot. Absent: that state renders nothing. */
   readonly closedPage?: Gtk.Widget;
   /** The host's nothing-found page, into the `no-agent` slot. Absent: that state renders nothing. */
@@ -697,6 +705,13 @@ export interface LotsmanChatOptions {
     readonly endOfTurnMs?: number;
     /** The pause tolerance, asked whenever the microphone opens. Absent: normal. */
     readonly patience?: () => Patience;
+    /**
+     * Questions that wait for the person are said aloud by Lotsman (ADR 0061, point 3.3). `answer`: "ja"
+     * and "nein" count for what the voice can say in full, once and never for more. `tell`: they are only
+     * said. Asked each time, so a host may answer `tell` while the screen is locked. Absent: nothing is
+     * said and nothing said is an answer. A tool of `hostTools.hostConfirmed` is never answered by voice.
+     */
+    readonly questions?: () => SpokenQuestionMode;
   };
   /**
    * A new conversation has its session and its record — the host's chance to list it.
@@ -719,6 +734,11 @@ export interface LotsmanChatOptions {
 /** The main loop's timer as a promise: the host's clock for `ReadAloud.whenQuiet`. */
 /** How long an answer may take before "Mmh…" fills the silence. */
 const FILLER_AFTER_MS = 1000;
+
+/** For what only the screen can answer: an agent's own question, a confirmation of Lotsman's. */
+function waitsSentence(): string {
+  return `${_('A question waits on the screen.')} ${_('That only works with a tap.')}`;
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -821,6 +841,10 @@ export class LotsmanChat extends Adw.Bin {
   #briefHintTimer = 0;
   /** The hands-free mode, or `null` when the host offered no conversation engine. */
   readonly #handsFree: HandsFree | null;
+  /** The questions of this chat as the voice says them; `null` where the host does not want that. */
+  readonly #questions: SpokenQuestions | null;
+  /** Names for what waits and has no id of its own. */
+  #told = 0;
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
   readonly #queue: SendQueue = sendQueue({
     send: (text, queued, images, dictated, again, person) =>
@@ -1069,6 +1093,9 @@ export class LotsmanChat extends Adw.Bin {
   /** Hidden behind another chat in the host: silent, and a failure waits to be shown. */
   #background = false;
   readonly #modelPolicy: ModelPolicy | undefined;
+  /** Whether the free models may be used in this chat. */
+  readonly #freeModels: boolean;
+  readonly #onSignedIn: LotsmanChatOptions['onSignedIn'];
   readonly #confirmTool: LotsmanChatOptions['confirmTool'];
   readonly #allowCustomProviders: boolean;
   readonly #devices: Pick<LotsmanChatOptions, 'newChatDevices' | 'onNewChatDevice'>;
@@ -1142,6 +1169,8 @@ export class LotsmanChat extends Adw.Bin {
     this.#hostOnly = options.limits !== undefined;
     this.#connectInWarning = options.providerOnboarding === 'in-warning';
     this.#modelPolicy = options.modelPolicy;
+    this.#freeModels = freeModelsAllowed(modelPolicyUnder(options.limits, options.modelPolicy));
+    this.#onSignedIn = options.onSignedIn;
     this.#confirmTool = options.confirmTool;
     this.#allowCustomProviders = options.allowCustomProviders === true;
     // `this` rather than a window, which is why `PermissionDialog` and `FailureDialog` take a
@@ -1426,7 +1455,11 @@ export class LotsmanChat extends Adw.Bin {
             if (running && isCorrection(text)) this.sendNow();
           },
           onCommand: (command) => this.#obeyVoice(command),
-          onWaitOver: () => this.#readAloud?.release(),
+          onHeard: (text, sinceVoiceMs) => this.#questions?.hear(text, sinceVoiceMs) === true,
+          onWaitOver: () => {
+            this.#readAloud?.release();
+            this.#speakQuestions();
+          },
           onState: (state) => {
             // Answers are spoken for exactly as long as the conversation is on; leaving it (tap, Esc,
             // silence) silences what is still being spoken. The toggle is not involved.
@@ -1436,10 +1469,35 @@ export class LotsmanChat extends Adw.Bin {
                 state.kind === 'listening' ||
                 state.kind === 'speaking',
             );
+            if (this.#handsFree?.active === false) this.#questions?.rest();
+            else this.#speakQuestions();
             this.#renderDictation();
           },
         })
       : null;
+    const aloud = this.#readAloud;
+    const conversation = this.#handsFree;
+    const questions = options.conversation?.questions;
+    this.#questions =
+      aloud && conversation && questions
+        ? new SpokenQuestions({
+            mode: questions,
+            quiet: () => conversation.state.kind === 'listening' && !conversation.pending && !aloud.audible,
+            say: (text) => aloud.line(text),
+            settle: (id, optionId) => this.#permissions.settle(id, optionId),
+            show: (id) => {
+              const card = this.#permissions.card(id);
+              if (card) this.#transcript.revealCard(card);
+            },
+            onUnclear: (text) => this.#briefHint(fmt(_('Neither yes nor no: “{text}”'), { text })),
+          })
+        : null;
+    if (this.#questions) {
+      this.#agent.confirmations.subscribe(({ id, status }) => {
+        if (status === 'pending') this.#questions?.tell(`confirmation ${id}`, waitsSentence());
+        else this.#questions?.drop(`confirmation ${id}`);
+      });
+    }
     this.#composer = new Composer({
       // **From the controller's own `snapshot`, not from a hand-written initial value.** A literal
       // `idle / none / null` here would be a second source of truth for the composer's inputs that
@@ -1559,7 +1617,7 @@ export class LotsmanChat extends Adw.Bin {
     this._transcriptHost.child = this.#transcript.widget;
     this._composerHost.child = this.#composer.widget;
     this._usageHost.child = this.#usage.widget;
-    this._freeModelLabel.label = _(FREE_MODEL_WARNING);
+    this._stack.connect('notify::visible-child-name', () => this.#renderFreeModelNotice());
     this._freeModelDismiss.connect('clicked', () => {
       this.#freeModelDismissed = this.#agent.snapshot.freeModel;
       this.#renderFreeModelNotice();
@@ -1950,6 +2008,8 @@ export class LotsmanChat extends Adw.Bin {
   /** The cache of what agents offer changed outside this chat: redraw the row and the card. */
   refreshOffered(): void {
     this.#config.setView(this.#agent.configRow);
+    this.#composer.setInput(composerInput(this.#agent.snapshot, this.#unavailable));
+    this.#renderFreeModelNotice();
   }
 
   /**
@@ -2224,6 +2284,22 @@ export class LotsmanChat extends Adw.Bin {
     this.#cancelTurn();
     this.#briefHint(_('Stopped.'));
     return true;
+  }
+
+  /** Not inside the voice loop's own step: saying a question may close the microphone it is reading. */
+  #speakQuestions(): void {
+    if (this.#questions) void Promise.resolve().then(() => this.#questions?.next());
+  }
+
+  /** A question no voice answers waits until `done`. */
+  async #tellWhile<T>(sentence: string, done: Promise<T>): Promise<T> {
+    const id = `told ${++this.#told}`;
+    this.#questions?.tell(id, sentence);
+    try {
+      return await done;
+    } finally {
+      this.#questions?.drop(id);
+    }
   }
 
   /** Send while listening: what was heard so far goes out now, and the conversation goes on. */
@@ -2742,7 +2818,8 @@ export class LotsmanChat extends Adw.Bin {
 
   /** The banner this conversation is due: the controller's, or the one its record ends in. */
   get #limitNow(): LimitNotice | null {
-    return this.#agent.snapshot.limitNotice ?? (this.#turnFailed ? this.#recordedNotice : null);
+    const notice = this.#agent.snapshot.limitNotice ?? (this.#turnFailed ? this.#recordedNotice : null);
+    return notice && !this.#freeModels ? withoutFreeModels(notice) : notice;
   }
 
   /** The person picked an option. Another model settles the banner, which was about the one they left. */
@@ -2798,12 +2875,22 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   #renderFreeModelNotice(): void {
+    const { freeModel, modelBlock } = this.#agent.snapshot;
+    // Nothing to dismiss there: without a provider no message can go.
+    const needsProvider = modelBlock?.needsProvider === true;
+    // The page in front of the first chat asks for the same, larger.
+    const page = this._stack.visibleChildName;
+    const asked = needsProvider && (page === 'onboarding' || page === 'checking');
+    this._freeModelLabel.label = _(needsProvider ? FREE_MODELS_NOT_USED : FREE_MODEL_WARNING);
+    this._freeModelDismiss.visible = !needsProvider;
     this._freeModelNotice.visible =
       !this.#unavailable &&
+      !asked &&
       // One at a time: at the limit of the free models the other notice says what to do.
       !(this._limitNotice.visible && this.#limitNow?.free === true) &&
-      freeModelWarningDue(this.#agent.snapshot.freeModel, this.#freeModelDismissed);
-    this._freeModelConnect.visible = this.#connectInWarning && this._freeModelNotice.visible && this.hasLogin;
+      (needsProvider || freeModelWarningDue(freeModel, this.#freeModelDismissed));
+    this._freeModelConnect.visible =
+      (needsProvider || this.#connectInWarning) && this._freeModelNotice.visible && this.hasLogin;
   }
 
   /**
@@ -2835,6 +2922,8 @@ export class LotsmanChat extends Adw.Bin {
     const notice: FailureNotice | null = failureToShow(attachment, this.#shownFailure, this.#loginAgent);
     if (notice === null) return;
     this.#shownFailure = attachment;
+    // The notice above the entry says it, with the button that helps. "Pick another model" would not.
+    if (snapshot.modelBlock?.needsProvider) return;
     const action = failureAction(notice, {
       modelChoice: this.#config.hasModelControl(),
       login: this.hasLogin,
@@ -2991,7 +3080,7 @@ export class LotsmanChat extends Adw.Bin {
     );
     if (published) this.#targets.set(published.id, () => shown.card);
     try {
-      const end = await shown.done;
+      const end = await this.#tellWhile(waitsSentence(), shown.done);
       if ('answer' in end) {
         if (end.where === null) published?.settle(end.answer);
         return { kind: 'answered', answer: end.answer, where: end.where };
@@ -3018,7 +3107,7 @@ export class LotsmanChat extends Adw.Bin {
   ): { settle(end: { answer: AskAnswer; where: string | null } | { why: string }): void } {
     const shown = this.#asks.show(ask);
     this.#targets.set(questionId, () => shown.card);
-    void shown.done.then((end) => {
+    void this.#tellWhile(waitsSentence(), shown.done).then((end) => {
       this.#targets.delete(questionId);
       if ('answer' in end && end.where === null) onAnswer(end.answer);
     });
@@ -3056,7 +3145,7 @@ export class LotsmanChat extends Adw.Bin {
     } catch {
       published = null;
     }
-    if (published === null) return this.#permissions.show(question);
+    if (published === null) return this.#showPermission(question);
     // A remote answer settles the card with the agent's own option: the token is minted here.
     const stop = published.watch((answer) =>
       this.#permissions.settle(question.id, remoteChoice(question.view, answer)),
@@ -3064,13 +3153,24 @@ export class LotsmanChat extends Adw.Bin {
     this.#targets.set(published.id, () => this.#permissions.card(question.id));
     let chosen: string | null = null;
     try {
-      chosen = await this.#permissions.show(question);
+      chosen = await this.#showPermission(question);
     } finally {
       stop();
       this.#targets.delete(published.id);
     }
     published.settle(localAnswer(question.view, chosen));
     return chosen;
+  }
+
+  /** The card, and the voice for it where there is one. The card alone holds the question. */
+  async #showPermission(question: PermissionQuestion): Promise<string | null> {
+    const shown = this.#permissions.show(question);
+    this.#questions?.ask(question, this.#openRecord?.cwd ?? null);
+    try {
+      return await shown;
+    } finally {
+      this.#questions?.drop(question.id);
+    }
   }
 
   /**
@@ -3083,7 +3183,8 @@ export class LotsmanChat extends Adw.Bin {
   async #confirm(question: PermissionQuestion): Promise<boolean> {
     const confirm = this.#confirmTool;
     if (confirm === undefined) return false;
-    return (await confirm(question)) === true;
+    const sentence = _('You confirm that in the window.');
+    return (await this.#tellWhile(sentence, Promise.resolve(confirm(question)))) === true;
   }
 
   // ─── provider onboarding ─────────────────────────────────────────────────────────────────────
@@ -3097,6 +3198,7 @@ export class LotsmanChat extends Adw.Bin {
       loginAvailable: this.#onboardingStaged || this.hasLogin,
       connection: this.#connection,
       dismissed: this.#onboardingDismissed,
+      freeModels: this.#freeModels,
     };
     // **Built through the same factory an embedding host calls**, so the `null` that means "show the
     // ordinary chat instead" is `onboardingView`'s answer in both places rather than two readings of
@@ -3206,6 +3308,7 @@ export class LotsmanChat extends Adw.Bin {
           throw new Error('a turn is still running — send again once it ends');
         this.#connection = { kind: 'connected' };
         this.#refreshOnboarding();
+        this.#onSignedIn?.(agent.id);
       },
     });
     this.#login.show(this, controller);
@@ -3232,6 +3335,7 @@ export class LotsmanChat extends Adw.Bin {
       onChanged: async () => {
         if (!(await this.#agent.restartAgent({ loginOf: this.#loginAgent.id })))
           throw new Error('a turn is still running — it uses the change from the next start');
+        this.#onSignedIn?.(this.#loginAgent.id);
       },
     }).page;
   }

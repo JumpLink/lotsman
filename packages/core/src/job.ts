@@ -32,7 +32,7 @@ import {
 import type { AgentCommand } from './agents/stdio.ts';
 import { MODEL_CATEGORY, projectConfigOptions } from './config.ts';
 import { AuthRequiredError } from './failure.ts';
-import { modelAllowed, modelBlock, type ModelPolicy } from './model-policy.ts';
+import { modelAllowed, modelBlock, modelPolicyUnder, type ModelPolicy } from './model-policy.ts';
 import { chunkToText } from './policy.ts';
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
 import { sessionMeta } from './session-meta.ts';
@@ -296,12 +296,13 @@ export async function runJob<T>(options: JobOptions<T>): Promise<JobResult<T>> {
     sessionId = session.sessionId;
     log('session', { session: session.sessionId });
 
+    const policy = modelPolicyUnder(limits, options.modelPolicy);
     let configOptions = session.configOptions ?? null;
     if (options.model !== undefined) {
-      if (!modelAllowed(options.modelPolicy, options.model)) throw new JobError('denied');
+      if (!modelAllowed(policy, options.model)) throw new JobError('denied');
       configOptions = await selectModel(client, session.sessionId, configOptions, options.model);
     }
-    const block = modelBlock(configOptions, options.modelPolicy);
+    const block = modelBlock(configOptions, policy);
     if (block !== null) throw new JobError(block.cause === 'denied' ? 'denied' : 'unknown-model');
     const model = currentModel(configOptions);
     if (model === null) throw new JobError('unknown-model');

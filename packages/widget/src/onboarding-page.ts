@@ -17,7 +17,7 @@ import { CSS } from './css.ts';
 export interface OnboardingHandlers {
   /** "Connect a provider…": open the login dialog. */
   readonly onConnect: () => void;
-  /** "Use free hosted models": carry on to the ordinary chat page. */
+  /** "Use free hosted models" or "Not Now": carry on to the ordinary chat page. */
   readonly onContinue: () => void;
 }
 
