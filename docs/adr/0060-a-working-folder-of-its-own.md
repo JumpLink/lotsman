@@ -159,6 +159,16 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
 21. **An agent can ask for one for a session it starts**: `worktree` in the settings of `lotsman_session_start`, `true` or with
     a `branch` and a `from`; `cwd` says which repository. The rules of a start stay (ADR 0021, 0023): folders that need the
     person's yes are judged by that `cwd`. The answer names the path and the branch.
+    - Judged with it are the whole checkout and the repository's git folder. A folder can be a small part of a checkout, and
+      its `.git` can lead anywhere. The worktree is made only from the repository that was judged; on a card that waits for a
+      yes, one outside the folder is named. As with every start, this asks only where *Ask before a session is started* is on
+      (ADR 0021).
+    - `from` is `HEAD` of that folder, a branch, a remote's branch, a tag or a commit, and none of git's expressions. Without
+      it: the default branch as last fetched. Without `cwd` it is refused, so that nobody guesses the repository.
+    - A taken name, an unknown `from` and a nearly full disk are answers to the agent before anything is made.
+    - When the start waits for the person, or takes long, the answer comes before the worktree is there. Then
+      `lotsman_sessions_list` names path and branch.
+    - The checkout runs the filters the repository's own configuration names, as `git worktree add` does.
 22. **It cannot remove or restore one.** Ending its own sub-session leads to the removal a day later, and writing to it brings
     the folder back, since that is its own. A message from an agent to somebody else's session whose folder was put away
     is refused. No tool answers the question about ignored files.

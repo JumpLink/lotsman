@@ -29,6 +29,7 @@ import { FIRST_ACCOUNT } from './agents/accounts.ts';
 import { findNewChatAgent, type NewChatAgent } from './agents/new-chat.ts';
 import type { ResolvedSource } from './agents/resolve.ts';
 import type { ShortLived } from './cwd.ts';
+import { isBranchName, isStartPoint, type OwnFolderWish } from './disk/own-folder.ts';
 import { parsePermissionMode, type PermissionMode } from './permission-mode.ts';
 
 /** Which launcher a new session runs on. `source` is optional: a tool caller may name only the id. */
@@ -55,6 +56,8 @@ export interface NewSessionSpec {
    * ones that are on in new sessions.
    */
   readonly mcp?: readonly string[];
+  /** It gets a git worktree of its own, made from the repository `cwd` is in (ADR 0060). */
+  readonly worktree?: OwnFolderWish;
   /** Every act needs a person (`supervised.ts`). Set by Lotsman only; no agent's request can name it. */
   readonly supervised?: true;
 }
@@ -87,6 +90,7 @@ const SPEC_KEYS: ReadonlySet<string> = new Set([
   'cwd',
   'title',
   'mcp',
+  'worktree',
 ]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -104,6 +108,21 @@ function wantedOf(raw: Record<string, unknown>): WantedOptions | string {
     out[key] = value;
   }
   return out;
+}
+
+/** `true`, or an object with a `branch` and a `from`; `null`: none is wanted. */
+function worktreeOf(raw: unknown): OwnFolderWish | null | string {
+  if (raw === undefined || raw === false) return null;
+  if (raw === true) return { branch: null };
+  if (!isRecord(raw)) return '"worktree" must be true, or an object with "branch" and "from"';
+  for (const key of Object.keys(raw))
+    if (key !== 'branch' && key !== 'from') return `unknown field "worktree.${key}"`;
+  const { branch, from } = raw;
+  if (branch !== undefined && (typeof branch !== 'string' || !isBranchName(branch)))
+    return '"worktree.branch" must be the name of a new branch';
+  if (from !== undefined && (typeof from !== 'string' || !isStartPoint(from)))
+    return '"worktree.from" must be a branch, a tag, a commit or HEAD';
+  return { branch: branch ?? null, ...(from === undefined ? {} : { from }) };
 }
 
 /**
@@ -325,6 +344,12 @@ export function validateNewSessionSpec(raw: unknown, context: SpecContext): Spec
     }
   }
 
+  const worktree = worktreeOf(raw['worktree']);
+  if (typeof worktree === 'string') problems.push(worktree);
+  // The default folder is the person's last one: nothing a caller would name as its repository.
+  else if (worktree !== null && raw['cwd'] === undefined)
+    problems.push('"worktree" needs "cwd", which says the repository');
+
   if (problems.length > 0 || !agent) return { ok: false, problems };
   return {
     ok: true,
@@ -336,6 +361,7 @@ export function validateNewSessionSpec(raw: unknown, context: SpecContext): Spec
       cwd,
       ...(typeof title === 'string' && title.trim() !== '' ? { title: title.trim() } : {}),
       ...(mcp !== null ? { mcp } : {}),
+      ...(typeof worktree === 'object' && worktree !== null ? { worktree } : {}),
     },
   };
 }

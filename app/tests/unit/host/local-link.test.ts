@@ -194,6 +194,21 @@ export default async () => {
       await server.close();
     });
 
+    await it('the host says what it understood of a wish', async () => {
+      const { makeOwnFolder } = maker();
+      const { service, server, caller } = await hostAndWindow(new FixtureAgent(), {
+        optionsFor: (spec) => ({ ...spec, makeOwnFolder }),
+      });
+      const raw = new RemoteBackend(caller, { command: OPENCODE_COMMAND, events: viewer().events });
+      await raw.command('startConversation', ['/fixture']);
+      const wish = { branch: 'x', from: 'main', common: '/fixture/.git' };
+      expect(await raw.command('chooseNewChatOwnFolder', [{ ...wish, more: 1 }])).toStrictEqual(wish);
+      expect(await raw.command('chooseNewChatOwnFolder', [null])).toBe(null);
+      caller.link.close();
+      await service.close(0);
+      await server.close();
+    });
+
     await it('an older host offers none', async () => {
       const { service, server, caller } = await hostAndWindow(new FixtureAgent());
       const v = viewer();

@@ -74,6 +74,8 @@ export interface NewChatDeviceLabel {
 /** A worktree of its own for the waiting chat, as the card shows it. */
 export interface OwnFolderView {
   readonly on: boolean;
+  /** The name of its branch as it is written there. */
+  readonly branch: string;
   readonly detail: string;
   /** Git takes no branch of the name that is written there. */
   readonly wrongName: boolean;
@@ -286,7 +288,9 @@ export class NewChatCardView {
   setOwnFolder(own: OwnFolderView | null): void {
     this.#syncing = true;
     this.#own.visible = own !== null;
-    if (own === null) this.#ownBranch.text = '';
+    const branch = own?.branch ?? '';
+    // Not while it is typed: setting it moves the cursor.
+    if (this.#ownBranch.text !== branch) this.#ownBranch.text = branch;
     this.#ownSwitch.active = own?.on === true;
     this.#ownSwitch.subtitle = own?.detail ?? '';
     this.#ownBranch.visible = own?.on === true;

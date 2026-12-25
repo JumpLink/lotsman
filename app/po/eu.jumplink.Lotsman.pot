@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 09:20+0100\n"
+"POT-Creation-Date: 2026-12-25 11:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -579,8 +579,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:269 app/src/frontends/gui/window.ts:3714
-#: app/src/frontends/gui/window.ts:4594
+#: app/src/core/session-host.ts:269 app/src/frontends/gui/window.ts:3731
+#: app/src/frontends/gui/window.ts:4611
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -1161,13 +1161,13 @@ msgid "--account goes with --agent: name the agent it belongs to"
 msgstr ""
 
 #: app/src/frontends/cli/choose.ts:60 app/src/frontends/cli/listen-deps.ts:149
-#: app/src/frontends/cli/listen.ts:161 app/src/frontends/cli/listen.ts:289
+#: app/src/frontends/cli/listen.ts:162 app/src/frontends/cli/listen.ts:291
 #: app/src/frontends/cli/questions.ts:33
 msgid "  {problem}"
 msgstr ""
 
-#: app/src/frontends/cli/choose.ts:65 app/src/frontends/cli/listen.ts:194
-#: app/src/frontends/cli/listen.ts:240 app/src/frontends/cli/provider.ts:210
+#: app/src/frontends/cli/choose.ts:65 app/src/frontends/cli/listen.ts:195
+#: app/src/frontends/cli/listen.ts:241 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr ""
 
@@ -1286,113 +1286,114 @@ msgstr ""
 msgid "  {warning}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:114
+#: app/src/frontends/cli/listen.ts:115
 msgid "  #{questionId}: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:144
+#: app/src/frontends/cli/listen.ts:145
 msgid "  #{questionId}: {reason}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:198 app/src/frontends/cli/listen.ts:308
+#: app/src/frontends/cli/listen.ts:199 app/src/frontends/cli/listen.ts:310
 msgid "  {name}: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:222
+#: app/src/frontends/cli/listen.ts:223
 msgid "ask the person when an agent has a question and carry the answer back"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:225
+#: app/src/frontends/cli/listen.ts:226
 msgid "do not echo the agents' log lines"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:228
+#: app/src/frontends/cli/listen.ts:229
 msgid ""
 "port for other paired devices to reach this one (default: any free port)"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:286 app/src/frontends/cli/listen.ts:355
+#: app/src/frontends/cli/listen.ts:288 app/src/frontends/cli/listen.ts:357
 msgid "listen is still starting"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:290
+#: app/src/frontends/cli/listen.ts:292
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:302 app/src/frontends/gui/main.ts:578
+#: app/src/frontends/cli/listen.ts:304 app/src/frontends/gui/main.ts:578
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:329
+#: app/src/frontends/cli/listen.ts:331
 msgid "  {dropped} permission question(s) from an earlier listen cancelled"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:331
+#: app/src/frontends/cli/listen.ts:333
 msgid ""
 "lotsman listen — listening for answers, questions via {channel}, state in "
 "{dir}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:368
+#: app/src/frontends/cli/listen.ts:370
 msgid ""
 "  devices: {kind} (pid {pid}) already runs the device node of this profile; "
 "not starting a second"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:378
+#: app/src/frontends/cli/listen.ts:380
 msgid "  devices: listening on port {port} for paired devices"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:387
+#: app/src/frontends/cli/listen.ts:389
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:398 app/src/frontends/cli/listen.ts:407
-#: app/src/frontends/cli/listen.ts:409
+#: app/src/frontends/cli/listen.ts:400 app/src/frontends/cli/listen.ts:409
+#: app/src/frontends/cli/listen.ts:411
 msgid "  memory: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:406
+#: app/src/frontends/cli/listen.ts:408
 msgid "Memory is fine again."
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:471 app/src/frontends/cli/listen.ts:504
-#: app/src/frontends/cli/listen.ts:511 app/src/frontends/cli/listen.ts:533
-#: app/src/frontends/cli/listen.ts:541 app/src/frontends/cli/listen.ts:588
+#: app/src/frontends/cli/listen.ts:473 app/src/frontends/cli/listen.ts:506
+#: app/src/frontends/cli/listen.ts:513 app/src/frontends/cli/listen.ts:515
+#: app/src/frontends/cli/listen.ts:541 app/src/frontends/cli/listen.ts:549
+#: app/src/frontends/cli/listen.ts:596
 msgid "  sessions: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:535
+#: app/src/frontends/cli/listen.ts:543
 msgid "  sessions: a window opened now runs its chats here"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:549
+#: app/src/frontends/cli/listen.ts:557
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:556
+#: app/src/frontends/cli/listen.ts:564
 msgid "  sessions: not hosted ({reason})"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:576
+#: app/src/frontends/cli/listen.ts:584
 msgid "Agent update"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:579
+#: app/src/frontends/cli/listen.ts:587
 msgid "  agent updates: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:600
+#: app/src/frontends/cli/listen.ts:608
 msgid "  stopping: {why}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:609
+#: app/src/frontends/cli/listen.ts:617
 msgid "  window answer: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:612
+#: app/src/frontends/cli/listen.ts:620
 msgid "  window answer: {reason}"
 msgstr ""
 
@@ -2029,7 +2030,7 @@ msgid "Continue All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:106
-#: app/src/frontends/gui/window.ts:3689
+#: app/src/frontends/gui/window.ts:3706
 msgid "OK"
 msgstr ""
 
@@ -2051,7 +2052,7 @@ msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:125
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:809
+#: app/src/frontends/gui/window.ts:811
 msgid "Open"
 msgstr ""
 
@@ -2465,7 +2466,7 @@ msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:1011
+#: app/src/frontends/gui/main.ts:1017
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2540,7 +2541,7 @@ msgstr ""
 msgid "Only Lotsman on"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:2722
+#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:2739
 msgid "Undo"
 msgstr ""
 
@@ -3515,8 +3516,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:909
 #: app/src/frontends/gui/session-list.ts:230
-#: app/src/frontends/gui/window.blp:345 app/src/frontends/gui/window.ts:2364
-#: app/src/frontends/gui/window.ts:3154
+#: app/src/frontends/gui/window.blp:345 app/src/frontends/gui/window.ts:2381
+#: app/src/frontends/gui/window.ts:3171
 msgid "Main session"
 msgstr ""
 
@@ -3738,7 +3739,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:511
-#: app/src/frontends/gui/window.ts:1619
+#: app/src/frontends/gui/window.ts:1621
 msgid "Start"
 msgstr ""
 
@@ -3855,7 +3856,7 @@ msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:164
 #: app/src/frontends/gui/window.blp:189 app/src/frontends/gui/window.blp:453
-#: app/src/frontends/gui/window.ts:2816
+#: app/src/frontends/gui/window.ts:2833
 msgid "Unarchive"
 msgstr ""
 
@@ -4271,80 +4272,80 @@ msgstr ""
 msgid "Open Folder"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:808
+#: app/src/frontends/gui/window.ts:810
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1048 app/src/frontends/gui/window.ts:1054
-#: app/src/frontends/gui/window.ts:1057
+#: app/src/frontends/gui/window.ts:1050 app/src/frontends/gui/window.ts:1056
+#: app/src/frontends/gui/window.ts:1059
 msgid "Details"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1048
+#: app/src/frontends/gui/window.ts:1050
 msgid "Got it"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1239
+#: app/src/frontends/gui/window.ts:1241
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2561
+#: app/src/frontends/gui/window.ts:2578
 msgid "The folder could not be opened: {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2565
+#: app/src/frontends/gui/window.ts:2582
 msgid "it is not there"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2589
+#: app/src/frontends/gui/window.ts:2606
 msgid "Session ID copied"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2612
+#: app/src/frontends/gui/window.ts:2629
 msgid "Back to {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2642
+#: app/src/frontends/gui/window.ts:2659
 msgid "The chat it belongs to is just being closed. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2655
+#: app/src/frontends/gui/window.ts:2672
 msgid "Tell the subagent “{name}”:"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3459
+#: app/src/frontends/gui/window.ts:3476
 msgid "{n} chat stayed where it was"
 msgid_plural "{n} chats stayed where they were"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/window.ts:3473
+#: app/src/frontends/gui/window.ts:3490
 msgid "Subagent of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3556
+#: app/src/frontends/gui/window.ts:3573
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3563 app/src/frontends/gui/window.ts:3651
+#: app/src/frontends/gui/window.ts:3580 app/src/frontends/gui/window.ts:3668
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3566 app/src/frontends/gui/window.ts:3665
+#: app/src/frontends/gui/window.ts:3583 app/src/frontends/gui/window.ts:3682
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3569
+#: app/src/frontends/gui/window.ts:3586
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3578 app/src/frontends/gui/window.ts:3635
+#: app/src/frontends/gui/window.ts:3595 app/src/frontends/gui/window.ts:3652
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3666
+#: app/src/frontends/gui/window.ts:3683
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 

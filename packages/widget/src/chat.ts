@@ -174,8 +174,10 @@ import {
   EMPTY_NEW_SESSION_MEMORY,
   isBranchName,
   newChatCard,
+  ownFolderElsewhere,
   ownFolderLine,
   type OwnFolderOffer,
+  type OwnFolderWish,
   rememberedFor,
   unsentImageCount,
   unsentImagesLine,
@@ -283,12 +285,14 @@ interface OwnFolderChoice {
   readonly on: boolean;
   /** As it is written on the card. */
   readonly branch: string;
+  /** What an agent asked for with its start: where it begins, and in which repository. */
+  readonly asked?: OwnFolderWish;
 }
 
 /** Worktrees for new chats, as a host makes and remembers them (ADR 0060). */
 export interface OwnFolderHost {
   /** What a new chat in `cwd` could start from; `null` where there can be none. */
-  readonly look: (cwd: string) => Promise<OwnFolderOffer | null>;
+  readonly look: (cwd: string, from?: string) => Promise<OwnFolderOffer | null>;
   readonly make: NonNullable<AgentSessionOptions['makeOwnFolder']>;
   /** Whether the last new chat in this repository got one. */
   readonly remembered: (offer: OwnFolderOffer) => boolean;
@@ -1696,7 +1700,7 @@ export class LotsmanChat extends Adw.Bin {
     });
     this.#waitingCwd = spec.cwd;
     this.#agent.chooseNewChatFolder(spec.cwd);
-    this.#lookForOwnFolder();
+    this.#lookForOwnFolder(spec.worktree);
     this.#agent.chooseNewChatMode(spec.mode);
     // Exactly the spec's servers; the person can still switch any of them before sending.
     if (spec.mcp !== undefined) this.#agent.chooseNewChatServers(spec.mcp);
@@ -1708,6 +1712,35 @@ export class LotsmanChat extends Adw.Bin {
     this.#card.setProposal(proposalCaption(asksFor));
     this.#clearEntry();
     this.restoreDraft(prompt);
+    return true;
+  }
+
+  /**
+   * `proposeNewChat` for a start that wants a worktree of its own (ADR 0060). `false` also when the host behind this
+   * chat makes none, or does not know what it is told about it: then nothing was sent, and nothing may run in the
+   * folder itself.
+   */
+  async proposeInWorktree(
+    spec: NewSessionSpec,
+    prompt: string,
+    send: boolean,
+    asksFor: readonly string[] = [],
+  ): Promise<boolean> {
+    if (!spec.worktree || !this.proposeNewChat(spec, send ? '' : prompt, false, asksFor)) return false;
+    try {
+      // `ChatBackend` types the in-process call; a remote one hands back the host's answer.
+      const kept = await (this.#agent.chooseNewChatOwnFolder(spec.worktree) as
+        | OwnFolderWish
+        | null
+        | Promise<OwnFolderWish | null>);
+      if (kept?.common !== spec.worktree.common || kept?.from !== spec.worktree.from) return false;
+    } catch {
+      return false;
+    }
+    if (send) {
+      this.#card.setProposal(null);
+      this.prompt(prompt);
+    }
     return true;
   }
 
@@ -1875,21 +1908,25 @@ export class LotsmanChat extends Adw.Bin {
 
   /**
    * Whether the waiting chat's folder can have a worktree of its own. Off at first, and on only for the person's
-   * own new chat in a repository where the last one had it: a start somebody proposed says what it wants.
+   * own new chat in a repository where the last one had it: a start somebody proposed says what it wants, `asked`.
    */
-  #lookForOwnFolder(): void {
+  #lookForOwnFolder(asked?: OwnFolderWish): void {
     const host = this.#ownFolderHost;
     this.#ownFolder = null;
     this.#renderOwnFolder();
     const cwd = this.#waitingCwd;
     if (!host || cwd === null) return;
     const waiting = (this.#ownFolderLook = {});
-    void host.look(cwd).then(
+    void host.look(cwd, asked?.from).then(
       (offer) => {
         // Another chat, another folder, or it began meanwhile.
         if (offer === null || this.#ownFolderLook !== waiting || this.#waitingCwd !== cwd) return;
         if (this.#agent.turnRunning) return;
-        this.#wantOwnFolder({ offer, on: !this.#filledIn && host.remembered(offer), branch: '' });
+        this.#wantOwnFolder(
+          asked
+            ? { offer, on: true, branch: asked.branch ?? '', asked }
+            : { offer, on: !this.#filledIn && host.remembered(offer), branch: '' },
+        );
       },
       () => undefined,
     );
@@ -1900,7 +1937,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#ownFolder = own;
     // An older session host does not know the wish. It says so by its snapshot, and then the switch is not there.
     if (this.#makesOwnFolder && (own.on || before?.on))
-      this.#agent.chooseNewChatOwnFolder(own.on ? { branch: own.branch.trim() || null } : null);
+      this.#agent.chooseNewChatOwnFolder(own.on ? { ...own.asked, branch: own.branch.trim() || null } : null);
     this.#renderOwnFolder();
   }
 
@@ -1909,7 +1946,10 @@ export class LotsmanChat extends Adw.Bin {
     this.#card.setOwnFolder(
       own && {
         on: own.on,
-        detail: ownFolderLine(own.offer, new Date()),
+        branch: own.branch,
+        detail: [own.asked && ownFolderElsewhere(own.offer), ownFolderLine(own.offer, new Date())]
+          .filter(Boolean)
+          .join(' '),
         wrongName: own.branch.trim() !== '' && !isBranchName(own.branch.trim()),
       },
     );

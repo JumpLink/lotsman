@@ -888,7 +888,7 @@ export class AgentSession {
   /** Set while a chat's own worktree is being made (ADR 0060). */
   #makingFolder: AbortController | null = null;
   /** Made for a chat that has no session yet, and what for: a start that failed is tried again in it. */
-  #made: { readonly from: string; readonly branch: string | null; readonly folder: MadeFolder } | null = null;
+  #made: { readonly cwd: string; readonly wish: OwnFolderWish; readonly folder: MadeFolder } | null = null;
   /** The one the first turn that runs now starts in. */
   #startingIn: MadeFolder | null = null;
   readonly #saveFolder: NonNullable<AgentSessionOptions['saveFolder']>;
@@ -1841,14 +1841,21 @@ export class AgentSession {
 
   /**
    * The waiting new chat gets a worktree of its own, made with its first message (ADR 0060); `null`: it runs in
-   * the chosen folder itself. Throws where none can be made, so that nobody takes silence for a yes.
+   * the chosen folder itself. Throws where none can be made, so that nobody takes silence for a yes. Answers with
+   * the wish as it was understood: a host from before `from` and `common` drops them.
    */
-  chooseNewChatOwnFolder(wish: OwnFolderWish | null): void {
+  chooseNewChatOwnFolder(wish: OwnFolderWish | null): OwnFolderWish | null {
     const pending = this.#pending;
-    if (!pending) return;
+    if (!pending) return null;
     if (wish !== null && !this.#makeOwnFolder) throw new OwnFolderError({ why: 'unable' });
     const { own: _own, ...rest } = pending;
-    this.#pending = { ...rest, ...(wish === null ? {} : { own: { branch: wish.branch } }) };
+    const kept = wish && {
+      branch: wish.branch,
+      ...(wish.from === undefined ? {} : { from: wish.from }),
+      ...(wish.common === undefined ? {} : { common: wish.common }),
+    };
+    this.#pending = { ...rest, ...(kept === null ? {} : { own: kept }) };
+    return kept;
   }
 
   /** The worktree for `pending`: the one of a start that failed after it was made, or a new one. */
@@ -1856,8 +1863,9 @@ export class AgentSession {
     const left = this.#made;
     if (
       left &&
-      left.from === pending.cwd &&
-      left.branch === wish.branch &&
+      left.cwd === pending.cwd &&
+      left.wish.branch === wish.branch &&
+      left.wish.from === wish.from &&
       !this.#folderGone(left.folder.cwd)
     )
       return left.folder;
@@ -1870,7 +1878,7 @@ export class AgentSession {
     this.#emit();
     try {
       const folder = await this.#makeOwnFolder(pending.cwd, wish, making.signal);
-      this.#made = { from: pending.cwd, branch: wish.branch, folder };
+      this.#made = { cwd: pending.cwd, wish, folder };
       return folder;
     } finally {
       this.#makingFolder = null;

@@ -1,20 +1,21 @@
 /**
  * *Own Working Folder* where `lotsman listen` holds the sessions and the window only views them (ADR 0060). The
  * app's own `main.ts` runs here; `scripts/probes/own-folder-listen.mjs` starts it beside a real `listen` in a
- * throwaway home, says how to build it, and looks at what the service did. Exits 1 on a failure.
+ * throwaway home, says how to build it, and looks at what the service did. With `PROBE_CHILD=1` agents ask for one
+ * for a session below them. Exits 1 on a failure.
  */
 import Adw from '@girs/adw-1';
 import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import Graphene from '@girs/graphene-1.0';
 import Gtk from '@girs/gtk-4.0';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { createSessionStore } from '@lotsman/session';
 
 import { LotsmanChat } from '../../../packages/widget/src/chat.ts';
-import { ownFoldersRoot, sessionsFile } from '../../src/core/paths.ts';
+import { ownFoldersRoot, sessionsFile, settingsFile } from '../../src/core/paths.ts';
 
 const env = (name: string): string => GLib.getenv(name) ?? '';
 const repository = env('LOTSMAN_APP_CWD');
@@ -56,7 +57,7 @@ async function shoot(window: Gtk.Window, name: string, wait = 700): Promise<void
 }
 
 const notesDir = `${ownFoldersRoot()}.d`;
-const notes = (): { path: string; state: string; sessions: string[] }[] =>
+const notes = (): { path: string; branch: string; state: string; sessions: string[] }[] =>
   existsSync(notesDir)
     ? readdirSync(notesDir).map((file) => JSON.parse(readFileSync(join(notesDir, file), 'utf8')))
     : [];
@@ -77,6 +78,64 @@ async function drive(): Promise<void> {
   const send = (text: string): void => check(`"${text}" is sent`, chat().send(text), 'sent');
 
   await sleep(1500);
+  if (env('PROBE_CHILD') === '1') {
+    /** A new chat whose agent asks for a session with `worktree`; what it was told, once that is there. */
+    const parent = async (text: string, worktree: object, cwd = repository): Promise<() => string> => {
+      const settings = { agent: 'opencode', mode: 'manual', cwd, worktree };
+      const known = new Set(heads().map(({ id }) => id));
+      writeFileSync(
+        env('PROBE_TOOL'),
+        `lotsman_session_start ${JSON.stringify({ settings, prompt: `Kind von ${text}` })}`,
+      );
+      await newChat();
+      send(text);
+      await until('its session', () => heads().some(({ id, parent }) => !known.has(id) && !parent));
+      const { id } = heads().find((one) => !known.has(one.id) && !one.parent)!;
+      return () => JSON.stringify(createSessionStore(sessionsFile()).get(id) ?? null);
+    };
+    const childOn = (branch: string) => {
+      const note = notes().find((one) => one.branch === branch);
+      const head = heads().find(({ id }) => id === note?.sessions[0]);
+      return note && head?.parent ? { note, head } : null;
+    };
+    const first = await parent('eins', { branch: 'feat/child', from: 'taken' });
+    await until('the agent has its answer', () => first().includes('Its worktree is'), 30_000);
+    const { note, head } = childOn('feat/child')!;
+    check('the session below runs in its worktree', head.cwd, note.path);
+    check('with the files', existsSync(join(note.path, 'one')));
+    check('the answer names path and branch', first().includes(`${note.path}, on branch feat/child`));
+
+    const second = await parent('zwei', { branch: 'taken' });
+    await until('the refusal', () => second().includes('already is a branch'), 30_000);
+    check('a name that is taken starts nothing', [notes().length, heads().length], [1, 3]);
+
+    // From now on the person is asked.
+    const file = settingsFile();
+    const settings = JSON.parse(readFileSync(file, 'utf8')) as { mainSession: { default: object } };
+    Object.assign(settings.mainSession.default, { askBeforeStart: true });
+    writeFileSync(file, JSON.stringify(settings));
+    const third = await parent('drei', { branch: 'feat/asked', from: 'HEAD' });
+    await until('the card', () => name()?.text === 'feat/asked', 30_000);
+    check('with the switch on', toggle()!.active);
+    check(
+      'its folder is the repository, and nothing more is said',
+      toggle()!.subtitle!.includes('.git'),
+      false,
+    );
+    check('and nothing made yet', [notes().length, heads().length], [1, 4]);
+    await shoot(window, '5-asked');
+    send(chat().unsent);
+    await until('its session after the yes', () => childOn('feat/asked') !== null, 30_000);
+    check('it runs there', childOn('feat/asked')!.head.cwd, childOn('feat/asked')!.note.path);
+    check('the agent was told where to look', third().includes('lotsman_sessions_list then names'));
+
+    await parent('vier', { branch: 'feat/out' }, join(repository, 'planted'));
+    await until('the card', () => name()?.text === 'feat/out', 30_000);
+    check('a repository elsewhere is named on it', toggle()!.subtitle!.includes('other.git'));
+    check('and nothing is made of it', notes().length, 2);
+    await shoot(window, '6-elsewhere');
+    return;
+  }
   await newChat();
   if (env('PROBE_OLDER') !== '') {
     await sleep(4000);
@@ -156,6 +215,9 @@ drive()
   .catch(async (error: unknown) => {
     failed = true;
     console.log(`FAIL ${String(error)}`);
+    // Only the stand-in's words are in this home.
+    for (const { id } of heads())
+      console.log(`     ${JSON.stringify(createSessionStore(sessionsFile()).get(id)).slice(-900)}`);
     const window = (Gio.Application.get_default() as Adw.Application | null)?.get_active_window();
     if (window) await shoot(window, 'failed');
   })

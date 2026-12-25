@@ -494,6 +494,8 @@ export interface MainWindowOptions {
     readonly root: () => string;
     /** `fresh` takes the place of `old` (ADR 0029), and with it its worktree. */
     readonly moved: (old: string, fresh: string) => void;
+    /** For the starts agents ask for. */
+    readonly desk: NonNullable<SessionHost['ownFolder']>;
   };
   /** What New chat remembered at startup: the agent used last and, per agent, model and effort. */
   readonly newSessionMemory?: NewSessionMemory;
@@ -1893,6 +1895,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         },
         shows: (id) => this.#liveChat(id) !== undefined,
         changeAccount: async (id, account) => (await this.#chatToMove(id)).moveToAccount(account),
+        ...(this.#options.ownFolder ? { ownFolder: this.#options.ownFolder.desk } : {}),
         // A top-level session on purpose (`root`) gets no parent; otherwise the asking session, or the pin.
         start: (spec, prompt, ask, parent, root, asksFor) =>
           this.#proposeStart(spec, prompt, ask, root ? null : (parent ?? this.#mainPin), asksFor),
@@ -1978,21 +1981,35 @@ export class MainWindow extends Adw.ApplicationWindow {
       });
       return settled;
     }
+    if (spec.worktree) {
+      void chat.proposeInWorktree(spec, prompt, !ask, asksFor).then((filled) => {
+        if (!filled) {
+          // Said as a failure: nobody set it aside.
+          this.#settleProposal(chat, null, 'folder');
+          discard();
+        } else if (ask) this.#showProposal(chat);
+      });
+      return settled;
+    }
     if (!chat.proposeNewChat(spec, prompt, !ask, asksFor)) {
       discard();
       return settled;
     }
-    if (ask) {
-      this.#askedCards.add(chat);
-      this.#awaitedOpen = null;
-      this.#setOpenRecord(null);
-      this.#sessions.clearSelection();
-      this.#show(chat);
-      this._contentPage.title = APP_NAME;
-      this._contentHeader.showTitle = false;
-      this._split.showContent = true;
-    }
+    if (ask) this.#showProposal(chat);
     return settled;
+  }
+
+  /** A filled card that waits for the person. */
+  #showProposal(chat: LotsmanChat): void {
+    if (this.#closing) return;
+    this.#askedCards.add(chat);
+    this.#awaitedOpen = null;
+    this.#setOpenRecord(null);
+    this.#sessions.clearSelection();
+    this.#show(chat);
+    this._contentPage.title = APP_NAME;
+    this._contentHeader.showTitle = false;
+    this._split.showContent = true;
   }
 
   /**

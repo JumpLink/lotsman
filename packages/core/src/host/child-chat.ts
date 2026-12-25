@@ -232,7 +232,9 @@ export class ChildChat implements ChatBackend, SubagentPage {
   chooseNewChatFolder(): void {}
   chooseNewChatMode(): void {}
   chooseNewChatOptions(): void {}
-  chooseNewChatOwnFolder(): void {}
+  chooseNewChatOwnFolder(): null {
+    return null;
+  }
   chooseNewChatServers(): void {}
   setMcpServer(): void {}
   setPermissionMode(): void {}
