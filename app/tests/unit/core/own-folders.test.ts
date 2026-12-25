@@ -266,6 +266,10 @@ export default async () => {
   };
 
   await describe('own folders: real repositories', async () => {
+    await it('git is asked from a folder that is always there, not from where Lotsman was started', async () => {
+      expect((await runQuietly(['pwd'], { limitMs: 5000 })).stdout).toBe('/\n');
+    });
+
     await it('knows where git’s names for branches end', async () => {
       for (const name of NAMES) {
         const { code } = await runQuietly(['git', 'check-ref-format', '--branch', name], { limitMs: 5000 });
