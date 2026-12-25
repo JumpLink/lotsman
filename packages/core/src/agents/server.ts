@@ -24,7 +24,7 @@ import type { HttpResponse, Send } from '../login/api.ts';
 
 import { prepareIsolation } from './isolation.ts';
 import { isSandboxed, type SandboxFacts } from './sandbox.ts';
-import type { AgentCommand } from './stdio.ts';
+import { inheritedEnv, type AgentCommand } from './stdio.ts';
 
 export const SERVER_START_TIMEOUT_MS = 20_000;
 
@@ -102,7 +102,7 @@ export function startServer(
       // the server demand exactly the Basic-auth password `makeSend` sends, whatever a `service.json`
       // of the person's own `opencode serve --service` holds (lotsman never reads that file).
       env: {
-        ...process.env,
+        ...inheritedEnv(process.env),
         ...launch.env,
         OPENCODE_SERVER_PASSWORD: password,
         OPENCODE_PASSWORD: password,

@@ -403,6 +403,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **A test that hangs in a session no longer ends Lotsman.** `gjsify run`, which starts Lotsman, ends its program when the
+  deadline in `GJSIFY_UNIT_HEARTBEAT` has passed. Agents inherited that variable, so a hanging test wrote the deadline.
 - **The Flatpak installs and starts.** The file on the release page could not be installed (a Flatpak in one file cannot
   fetch opencode), and the app in it lacked two native libraries. opencode is part of the file now, about 95 MB, and every
   release installs and starts it before it is published.

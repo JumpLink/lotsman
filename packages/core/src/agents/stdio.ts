@@ -155,6 +155,17 @@ export function plainFilesEnv(env: Readonly<Record<string, string | undefined>>)
 }
 
 /**
+ * What an agent inherits: this environment without `GJSIFY_UNIT_HEARTBEAT`. `gjsify run` names a file there and ends
+ * its program when the deadline in it has passed. It is meant for a test bundle, but everything below inherits it: on
+ * 2026-12-25 a test that hung in one agent's session got Lotsman killed, with all twenty sessions.
+ */
+export function inheritedEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const passed = { ...env };
+  delete passed.GJSIFY_UNIT_HEARTBEAT;
+  return passed;
+}
+
+/**
  * The agent's whole group was ended because memory ran out: its own limit, the limit of all sessions, or the
  * device. Told by the scope's result, never by the exit, which is a bare SIGKILL like any other.
  */
@@ -219,7 +230,7 @@ export class StdioChannel implements RawChannel {
       // `terminate` can signal at once. See `#signal`.
       detached: true,
       ...(cwd ? { cwd } : {}),
-      ...(env ? { env: { ...process.env, ...env } } : {}),
+      env: { ...inheritedEnv(process.env), ...env },
       // Only a `.bat`/`.cmd` carrier gets a shell — never every program. See `needsWindowsShell`.
       ...(needsWindowsShell(actual.program) ? { shell: true } : {}),
     });
