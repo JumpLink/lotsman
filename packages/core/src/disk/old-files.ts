@@ -189,10 +189,25 @@ export function oldLooksFrom(output: string): readonly OldLook[] | null {
 }
 
 /**
+ * Programs of every desktop that hide what they have open, because they hold keys or rights. What they keep in a
+ * folder for temporary files has a name of `LIVING`.
+ */
+const KNOWN_BLIND: ReadonlySet<string> = new Set([
+  'systemd',
+  '(sd-pam)',
+  'ssh-agent',
+  'gpg-agent',
+  'gnome-keyring-d',
+  'fusermount',
+  'fusermount3',
+  'kwin_wayland',
+]);
+
+/**
  * What the programs that run have to do with the folders on its input: their environment, command line, mapped and
  * open files, working directory, sockets, and mounts, which also names what a container was given. Of other users'
  * programs only the command line and the mounts can be read. `blind`: a program of the person's own that lets
- * nobody read it.
+ * nobody read it, also not a second later: one that is just ending cannot be read for a moment either.
  */
 export const OLD_USE_SCRIPT = `
 P=
@@ -231,30 +246,28 @@ ls -l /proc/[0-9]*/cwd 2>/dev/null | sed -n 's/^.* \\/proc\\/\\([0-9]*\\)\\/cwd 
     case "$F" in *"$cwd
 "*) tr '\\n\\0' '\\001\\n' < "/proc/$pid/cmdline" 2>/dev/null | sed "s|^\\(\\./\\)*|used $cwd/|" ;; esac
   done
-for p in /proc/[0-9]*; do
+closed() {
   name=; state=; user=
   while read -r key value rest; do
     case $key in Name:) name="$value\${rest:+ $rest}" ;; State:) state=$value ;; Uid:) user=$value; break ;; esac
-  done 2>/dev/null < "$p/status"
-  [ "$user" = "$M" ] && [ "$state" != Z ] && [ "$state" != X ] || continue
-  { true < "$p/environ"; } 2>/dev/null || [ ! -d "$p" ] || printf 'blind %s\\n' "$name"
+  done 2>/dev/null < "$1/status"
+  [ "$user" = "$M" ] && [ "$state" != Z ] && [ "$state" != X ] || return 1
+  ! { true < "$1/environ"; } 2>/dev/null && [ -d "$1" ]
+}
+odd=
+for p in /proc/[0-9]*; do
+  closed "$p" || continue
+  case $name in ${[...KNOWN_BLIND].map((name) => `'${name}'`).join(' | ')}) printf 'blind %s\\n' "$name" ;; *) odd="$odd $p" ;; esac
 done
+for again in 1 2 3 4 5; do
+  [ -n "$odd" ] || break
+  sleep 0.2
+  still=
+  for p in $odd; do ! closed "$p" || still="$still $p"; done
+  odd=$still
+done
+for p in $odd; do ! closed "$p" || printf 'blind %s\\n' "$name"; done
 echo done`;
-
-/**
- * Programs of every desktop that hide what they have open, because they hold keys or rights. What they keep in a
- * folder for temporary files has a name of `LIVING`.
- */
-const KNOWN_BLIND: ReadonlySet<string> = new Set([
-  'systemd',
-  '(sd-pam)',
-  'ssh-agent',
-  'gpg-agent',
-  'gnome-keyring-d',
-  'fusermount',
-  'fusermount3',
-  'kwin_wayland',
-]);
 
 export interface OldUse {
   /** Whether a program has something to do with it. */
@@ -321,6 +334,9 @@ export function oldKeptBecause(
 /**
  * Removes the names on its input from the folder on its first line; the second is a time, in seconds. Each is
  * looked at once more: whatever changed after that time, or holds what must stay, stays. Says which are still there.
+ *
+ * A hundred at a time, and one by one only where something in them is odd: a process of the lowest priority waits long
+ * for its turn on a busy computer, so a few for each entry made 200 of them take half a minute there.
  */
 export const OLD_REMOVE_SCRIPT = `
 IFS= read -r root
@@ -328,21 +344,38 @@ IFS= read -r limit
 me=$(id -u)
 case "$root" in /?*) ;; *) exit 1 ;; esac
 renice -n 19 -p $$ >/dev/null 2>&1
-while IFS= read -r name; do
-  case "$name" in '' | . | .. | */*) continue ;; esac
-  p="$root/$name"
-  [ -e "$p" ] || [ -L "$p" ] || continue
-  odd=$(find "$p" -xdev \\( -newerct "@$limit" -o ! -user "$me" -o -name .git -o -type s -o -type p \\) -print -quit 2>&1 </dev/null)
-  if [ -z "$odd" ]; then
-    rm -rf --one-file-system -- "$p" </dev/null 2>/dev/null
-    # A package manager's read-only folders are opened first, or it could not empty them.
+take() {
+  odd=$(find "$@" -xdev \\( -newerct "@$limit" -o ! -user "$me" -o -name .git -o -type s -o -type p \\) -print -quit 2>&1 </dev/null)
+  if [ -n "$odd" ]; then
+    [ $# -gt 1 ] || return 0
+    for one in "$@"; do take "$one"; done
+    return 0
+  fi
+  rm -rf --one-file-system -- "$@" </dev/null 2>/dev/null
+  # A package manager's read-only folders are opened first, or it could not empty them.
+  for p in "$@"; do
     if [ -d "$p" ] && [ ! -L "$p" ]; then
       find "$p" -xdev -type d ! -perm -u=rwx -exec chmod u+rwx {} + </dev/null 2>/dev/null
       rm -rf --one-file-system -- "$p" </dev/null 2>/dev/null
     fi
-  fi
-  [ ! -e "$p" ] && [ ! -L "$p" ] || printf 'left %s\\n' "$name"
+  done
+}
+some() {
+  [ $# -gt 0 ] || return 0
+  take "$@"
+  for p in "$@"; do
+    [ ! -e "$p" ] && [ ! -L "$p" ] || printf 'left %s\\n' "\${p##*/}"
+  done
+}
+set --
+while IFS= read -r name; do
+  case "$name" in '' | . | .. | */*) continue ;; esac
+  p="$root/$name"
+  [ -e "$p" ] || [ -L "$p" ] || continue
+  set -- "$@" "$p"
+  [ $# -lt 100 ] || { some "$@"; set --; }
 done
+some "$@"
 echo done`;
 
 /** The names that are still there; `null` when that was not said. */

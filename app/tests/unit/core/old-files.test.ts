@@ -8,6 +8,7 @@ import { describe, expect, it } from '@gjsify/unit';
 import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -21,8 +22,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  OLD_REMOVE_SCRIPT,
+  OLD_USE_SCRIPT,
   oldFamilies,
   oldKeptBecause,
+  oldLeftFrom,
   oldLooksFrom,
   oldNamesFrom,
   oldUseFrom,
@@ -31,7 +35,7 @@ import {
   type OldLook,
 } from '@lotsman/core';
 
-import { lookAtOldFiles, removeOldFiles, type OldFilesLook } from '../../../src/core/old-files.ts';
+import { lookAtOldFiles, partsOf, removeOldFiles, type OldFilesLook } from '../../../src/core/old-files.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const later = (): number => Date.now() + 2 * DAY;
@@ -256,6 +260,28 @@ export default async () => {
       expect(oldKeptBecause(look(), { used: null, inSession: false }, 9 * DAY)).toStrictEqual(['unknown']);
     });
 
+    await it('a program that stays closed is still named after a second look', async () => {
+      if (process.getuid?.() === 0) return;
+      await withPlace(async ({ dir, root }) => {
+        // Whoever may run a program but not read it cannot look into it either.
+        const shut = join(dir, 'shut-program');
+        copyFileSync('/usr/bin/sleep', shut);
+        chmodSync(shut, 0o111);
+        const program = spawn(shut, ['30'], { stdio: 'ignore' });
+        try {
+          const { stdout } = spawnSync('sh', ['-c', OLD_USE_SCRIPT], {
+            input: `${root}\n`,
+            encoding: 'utf8',
+          });
+          expect(oldUseFrom(stdout)!.blind).toContain('shut-program');
+        } finally {
+          const end = new Promise((done) => program.on('exit', done));
+          program.kill();
+          await end;
+        }
+      });
+    });
+
     await it('what another user or another disk has in it, and what could not be read', async () => {
       const about = { used: false, inSession: false };
       expect(oldKeptBecause(look({ otherUser: true }), about, 9 * DAY)).toStrictEqual(['other-user']);
@@ -331,21 +357,56 @@ export default async () => {
       });
     });
 
-    await it('several hundred, in parts, and says how far it is', async () => {
-      await withPlace(async ({ root, folder, look: lookNow }) => {
-        for (let at = 0; at < 210; at += 1) folder(`many-${String(at).padStart(6, '0')}`);
-        const { files, blind } = await lookNow();
-        expect(files.length).toBe(210);
-        if (blind.length > 0) return;
-        const steps: number[] = [];
-        const { removed } = await removeOldFiles(files, {
-          roots: [root],
-          folders: () => [],
-          now: later,
-          onProgress: (done) => void steps.push(done),
+    await it('one that must stay does not keep its neighbours, nor go with them', async () => {
+      await withPlace(async ({ root, folder }) => {
+        const names = ['one-1', 'one-2', 'one-3', 'one-4'];
+        for (const name of names) folder(name);
+        // Come after the look of the desk: only the script itself can see them.
+        mkdirSync(join(root, 'one-2', '.git'));
+        spawnSync('mkfifo', [join(root, 'one-3', 'pipe')]);
+        const limit = String(Math.floor(later() / 1000));
+        const { stdout } = spawnSync('sh', ['-c', OLD_REMOVE_SCRIPT], {
+          input: `${[root, limit, ...names].join('\n')}\n`,
+          encoding: 'utf8',
         });
-        expect([removed.length, steps]).toStrictEqual([210, [200, 210]]);
-        expect(readdirSync(root)).toStrictEqual([]);
+        expect([...oldLeftFrom(stdout)!].sort()).toStrictEqual(['one-2', 'one-3']);
+        expect(readdirSync(root).sort()).toStrictEqual(['one-2', 'one-3']);
+        expect(existsSync(join(root, 'one-2', 'data.bin'))).toBe(true);
+      });
+    });
+
+    await it('in parts, by number, by files inside, and one folder for temporary files at a time', () => {
+      const sizes = (files: readonly OldFile[]) => [...partsOf(files)].map((part) => part.length);
+      const many = (count: number, more: Partial<OldFile> = {}) =>
+        Array.from({ length: count }, (_, at) => file(`many-${at}`, more));
+      expect(sizes(many(450))).toStrictEqual([200, 200, 50]);
+      expect(sizes(many(5, { files: 2000 }))).toStrictEqual([2, 2, 1]);
+      expect(sizes(many(2, { files: 9000 }))).toStrictEqual([1, 1]);
+      expect(sizes([...many(2), ...many(3, { root: '/v' })])).toStrictEqual([2, 3]);
+      expect(sizes([])).toStrictEqual([]);
+    });
+
+    // Two parts with one entry each: every part starts programs, and those wait long on a busy computer.
+    await it('part after part, and says how far it is', async () => {
+      await withPlace(async ({ dir, root }) => {
+        const roots = [root, join(dir, 'second')];
+        mkdirSync(roots[1]!);
+        for (const one of roots) writeFileSync(join(one, 'left-over'), '');
+        const steps: string[] = [];
+        const { removed, stayed } = await removeOldFiles(
+          roots.map((one) => file('left-over', { root: one, kind: 'file' })),
+          {
+            roots,
+            folders: () => [],
+            now: later,
+            onProgress: (done, total) => void steps.push(`${done}/${total}`),
+          },
+        );
+        expect(steps).toStrictEqual(['1/2', '2/2']);
+        for (const { root: one } of removed) expect(readdirSync(one)).toStrictEqual([]);
+        // What stays does so only because of a program that cannot be looked into, wherever the tests run.
+        for (const { because } of stayed) expect(because).toStrictEqual(['unknown']);
+        expect(removed.length + stayed.length).toBe(2);
       });
     });
   });

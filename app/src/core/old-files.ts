@@ -143,7 +143,7 @@ export async function lookAtOldFiles(options: OldFilesOptions): Promise<OldFiles
 }
 
 /** Parts small enough that what was seen right before is still true at their end. */
-function* parts(chosen: readonly OldFile[]): Generator<readonly OldFile[]> {
+export function* partsOf(chosen: readonly OldFile[]): Generator<readonly OldFile[]> {
   let part: OldFile[] = [];
   let count = 0;
   for (const file of chosen) {
@@ -178,7 +178,7 @@ export async function removeOldFiles(
   const stayed: OldFile[] = [];
   const wanted = [...chosen].sort((a, b) => a.root.localeCompare(b.root));
   let done = 0;
-  for (const part of parts(wanted)) {
+  for (const part of partsOf(wanted)) {
     const root = part[0]!.root;
     const isKnown = roots.includes(root);
     const again = isKnown

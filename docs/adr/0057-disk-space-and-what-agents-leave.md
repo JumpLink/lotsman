@@ -145,6 +145,7 @@ tool and no paired device can start a removal or change its rule, and there is n
 - **A program of the person's own that lets nobody look keeps everything**, and the page names it. Eight are known not to
   matter, because every desktop runs them and what they keep there has a name of its own: `systemd`, `(sd-pam)`, `ssh-agent`,
   `gpg-agent`, the GNOME keyring, `fusermount` in both versions and KWin. Without that list nothing would ever be offered.
+  Any other is looked at again for a second, because a program that is just ending cannot be read either.
 - **What one program made is one row**, by the name without its made-up part: 4000 folders of one test are one decision.
 - **What may be written by hand stands apart and is not ticked**: whatever holds a script, a note, a patch, a drawing or a
   document outside of folders that builds fill. This errs on the careful side, so test data with a `notes.md` is there too.
@@ -190,7 +191,8 @@ tool and no paired device can start a removal or change its rule, and there is n
   or another user's service that has it open. It is why a person decides, and why a day must have passed.
 - While `sudo` or another program with more rights runs in a terminal, nothing in `/tmp` is offered.
 - Measured on 183,000 files in 33,000 entries, on disk: a look takes 3 s, and the main loop waits 25 ms at most, 100 ms when the
-  page is drawn. Removing takes about 8 ms per entry, so 16,000 of them take two minutes; the page can be closed meanwhile.
+  page is drawn. Removing takes about 2 ms per entry, so 16,000 of them take 40 s, and several times
+  that on a busy computer, because it runs at the lowest priority; the page can be closed meanwhile.
 - What the agent still writes to `/tmp` by name is nobody's. opencode puts the sockets of its terminals there whatever
   `TMPDIR` says.
 - Measured with the real agents, without a login (`scripts/probes/acp-tmpdir.mjs`; claude-agent-acp, opencode and pi-acp):
