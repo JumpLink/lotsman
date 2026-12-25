@@ -1,12 +1,12 @@
 # 63. When the processor is overloaded
 
-- Status: **Proposed**
+- Status: **Accepted**
 - Date: 2026-12-25
 - Deciders: Pascal Garber
 - Related: [ADR 0050](0050-reacting-when-memory-runs-low.md) (the same for memory),
   [ADR 0047](0047-a-memory-limit-per-session.md) (scopes, and the lower weight of agents),
   [ADR 0053](0053-finding-what-uses-the-memory.md) (names of programs),
-  [ADR 0023](0023-sessions-that-start-sessions.md) (who may start sessions), issue #540
+  [ADR 0023](0023-session-tools-in-every-session.md) (who may start sessions), issue #540
 
 ## Context
 
@@ -85,12 +85,13 @@ so a sum of those would have blamed nobody.
 - **No session is ended, paused or slowed** because of the processor. A full processor loses no work.
 - A person's own new chat, a card they start, a start on another device and sessions that go on after a restart do not
   wait.
+- `nice` and the weight of ADR 0047 stay as they are.
 - No history, and no setting. `LOTSMAN_PROCESSOR_WATCH=0` turns all of it off.
 
 ## Without `/proc/pressure`
 
 A phone's kernel without PSI, macOS and Windows have no such file. Then there is no notice, no start waits, the tools say
-nothing about the processor, and the menu entry is not there. Nothing is logged as an error. The load number is not used
+nothing about the processor, and the menu entry is hidden. Nothing is logged as an error. The load number is not used
 instead, because of point 1. Without cgroups v2 the notice comes without names.
 
 ## Consequences
@@ -98,4 +99,12 @@ instead, because of point 1. Without cgroups v2 the notice comes without names.
 - A unit whose processes clear their environment and lose their parent belongs to nobody.
 - In a Flatpak agents have no scope of their own, so sessions there are mostly not told apart.
 - A program an agent opened for the person counts as the session's, as in ADR 0050.
+- **A container goes on when its session has ended**, and is then named as an ended session's.
+- A container of another person, or of root, is "a container".
 - Between the start of an overload and the notice lie about five minutes.
+- Work with a low priority counts like any other: a full processor is a full processor.
+- Measured on real processes in limited scopes (`app/tests/probes/processor-use.ts`): a scope held to 0.8 and a container
+  held to 0.6 threads, started by one synthetic agent, were found as 1.40 threads of its session. The main loop waited
+  16 ms at most. A search of 142 units takes 12 ms.
+- **A real overload of a whole device was not produced for a test**: the marks and the waiting are tested with generated
+  readings. **Not tested in a real Flatpak or on a phone.**
