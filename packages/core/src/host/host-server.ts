@@ -543,6 +543,10 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       if (!options.memoryReport) throw new Error('this host does not look at the memory');
       return options.memoryReport();
     }
+    if (op === 'agent.sessions') {
+      if (principalOf().kind !== 'person') throw new Error('only a window of this machine asks that');
+      return options.service.agentSessions();
+    }
     if (op === 'memory.rest') {
       if (principalOf().kind !== 'person') throw new Error('only a window of this machine asks that');
       const id = args['id'];
