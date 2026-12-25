@@ -10,7 +10,7 @@ import { createInterface } from 'node:readline';
 export function runMcpServer() {
   const name = process.env.PROBE_NAME;
   const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
-  appendFileSync(process.env.PROBE_LOG, `${name} started ${process.pid}\n`);
+  appendFileSync(process.env.PROBE_LOG, `${name} started ${process.pid} ${process.env.TMPDIR ?? 'unset'}\n`);
   createInterface({ input: process.stdin })
     .on('line', (line) => {
       const m = JSON.parse(line);
@@ -64,18 +64,26 @@ export function fakeApi(offers, onRequest = () => {}) {
         model: request.model,
         usage: { input_tokens: 1, output_tokens: 1 },
       };
-      // "DELEGATE" in the newest message starts the subagent `helper`, once.
+      // "DELEGATE" in the newest message starts the subagent `helper`, once; "SHELL:" runs the rest of its line.
       const last = JSON.stringify(request.messages?.at(-1) ?? '');
       const agentTool = (request.tools ?? []).find(({ name }) => name === 'Agent' || name === 'Task')?.name;
       const delegate = agentTool !== undefined && last.includes('DELEGATE') && !last.includes('tool_result');
-      const input = { description: 'help', prompt: 'Say ok.', subagent_type: 'helper' };
-      const block = delegate
-        ? { type: 'tool_use', id: `toolu_${offers.length}`, name: agentTool, input: {} }
+      const shellTool = (request.tools ?? []).find(({ name }) => /^(bash|shell)$/i.test(name))?.name;
+      // Anywhere in the talk: an agent may put a message of its own after the person's.
+      const talk = JSON.stringify(request.messages ?? []);
+      const command = talk.includes('tool_result') ? undefined : /SHELL:(.*?)END/.exec(talk)?.[1]?.trim();
+      const shell = shellTool !== undefined && command !== undefined;
+      const input = shell
+        ? { command, description: 'look' }
+        : { description: 'help', prompt: 'Say ok.', subagent_type: 'helper' };
+      const calls = shell || delegate;
+      const block = calls
+        ? { type: 'tool_use', id: `toolu_${offers.length}`, name: shell ? shellTool : agentTool, input: {} }
         : { type: 'text', text: '' };
-      const delta = delegate
+      const delta = calls
         ? { type: 'input_json_delta', partial_json: JSON.stringify(input) }
         : { type: 'text_delta', text: 'ok' };
-      const stop_reason = delegate ? 'tool_use' : 'end_turn';
+      const stop_reason = calls ? 'tool_use' : 'end_turn';
       if (!request.stream) {
         res.setHeader('content-type', 'application/json');
         return res.end(

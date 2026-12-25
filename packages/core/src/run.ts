@@ -24,7 +24,9 @@ import { classifyAuthMethods } from '@lotsman/acp/gate';
 
 import { trackAgent } from './agents/agent-group.ts';
 import { withMcpHold, type McpHold } from './agents/own-mcp.ts';
+import { currentSandboxFacts, isSandboxed } from './agents/sandbox.ts';
 import { nextAgentScope } from './agents/scope.ts';
+import { sessionTmpFolder, withSessionTmp, type SessionTmpFolder } from './agents/session-tmp.ts';
 import { StdioChannel, type AgentCommand } from './agents/stdio.ts';
 import { acpTraceSink } from './acp-trace.ts';
 import { channelTransport, tracedTransport } from '@lotsman/acp/transport';
@@ -39,6 +41,11 @@ export interface AgentHandle {
   readonly agentInfo: string;
   /** The id of its processes (`agent-group.ts`). Absent in a test's handle. */
   readonly agentGroup?: string;
+  /**
+   * Its temporary folder belongs to this session from now on (`agents/session-tmp.ts`). For a session that is
+   * kept: one that was only opened to ask something has none. Absent when the agent has no such folder.
+   */
+  readonly keepTmpFor?: SessionTmpFolder['keepFor'];
   /**
    * End the agent. Resolves once the process has ended (bounded by `CLOSE_WAIT_MS`), so a caller that is
    * about to start a replacement can wait for the old one instead of racing its shutdown.
@@ -79,6 +86,8 @@ export interface OpenAgentOptions {
    * agent does as it likes.
    */
   mcpHold?: McpHold;
+  /** The session it is started for, when there is one already: it gets the temporary folder it had before. */
+  session?: string | null;
 }
 
 let startGate: ((agentId: string) => Promise<void> | null) | null = null;
@@ -103,9 +112,13 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
   const updating = options.whileUpdating || options.command.bundled ? null : startGate?.(options.command.id);
   if (updating) await updating;
   const logLines: string[] = [];
+  const scope = nextAgentScope();
+  const command = options.mcpHold ? withMcpHold(options.command, options.mcpHold) : options.command;
+  const tmp = sessionTmpFolder(command, { session: options.session ?? null, scope: scope?.unit ?? null });
+  const onHost = isSandboxed(currentSandboxFacts()) && command.bundled !== true;
   const channel = new StdioChannel({
-    command: options.mcpHold ? withMcpHold(options.command, options.mcpHold) : options.command,
-    scope: nextAgentScope(),
+    command: tmp ? withSessionTmp(command, tmp.path, onHost) : command,
+    scope,
     onStderr: (line) => {
       logLines.push(line);
       options.onLog?.(line);
@@ -154,6 +167,7 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
       logLines,
       agentInfo: info ? `${info.name} ${info.version}` : 'an unnamed agent',
       agentGroup: group.id,
+      ...(tmp ? { keepTmpFor: tmp.keepFor } : {}),
       close: closeAndWait,
     };
   } catch (error) {

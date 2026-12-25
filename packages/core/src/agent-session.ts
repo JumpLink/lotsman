@@ -94,6 +94,7 @@ import {
 
 import { agentKey } from './agents/accounts.ts';
 import { sameCommand, type RecordedResolution } from './agents/resolve.ts';
+import { sessionOpened } from './agents/session-tmp.ts';
 import type { AgentCommand, AgentOutOfMemoryError } from './agents/stdio.ts';
 import {
   adoptTasks,
@@ -798,6 +799,7 @@ export interface AgentSessionOptions {
 interface AgentClientHandle {
   readonly client: AcpClient;
   readonly agentGroup?: string;
+  readonly keepTmpFor?: AgentHandle['keepTmpFor'];
   close(): void | Promise<void>;
 }
 
@@ -1570,6 +1572,7 @@ export class AgentSession {
     this.confirmations.expireAll('session-ended');
     this.#session = session;
     this.#pending = null;
+    if (session !== null) sessionOpened(session.id);
     // Opening a chat is a try again, as New chat is: each prompt resolves its session's agent anew.
     this.#forgiveStartFailure();
     // What this controller saved is newer than a record read before it.
@@ -2649,6 +2652,7 @@ export class AgentSession {
       } catch (error) {
         throw new Error(unsavedMessage(describe(error)), { cause: error });
       }
+      handle.keepTmpFor?.(record.id);
       const session: BoundSession = {
         id: answer.sessionId,
         cwd: pending.cwd,
@@ -4211,6 +4215,7 @@ export class AgentSession {
         // reads as a different agent and retires the process.
         command: withMcpEnv(plain, mcp),
         mcpHold: this.#mcpHold(this.#session?.id ?? null, command),
+        session: this.#session?.id ?? null,
         gate: this.#gate(),
         concurrentPermissions: this.#inlinePermissions,
         // The AIR task and subagent updates (ADR 0016): this controller maps each child session to its
@@ -4234,6 +4239,7 @@ export class AgentSession {
         client: handle.client,
         close: handle.close,
         ...(handle.agentGroup === undefined ? {} : { agentGroup: handle.agentGroup }),
+        ...(handle.keepTmpFor ? { keepTmpFor: handle.keepTmpFor } : {}),
       };
       this.#mcpSpawned = fixed;
       this.#watchTasks(handle.client);
@@ -4747,6 +4753,8 @@ export class AgentSession {
       this.#loading = null;
     }
     this.#agentSession = session.id;
+    // The process may have been started for another one: then the folder is both of theirs.
+    handle.keepTmpFor?.(session.id);
     this.#opened.add(session.id);
     this.#mcpHeld.set(session.id, this.#mcpNames(session.id, session.agent?.id));
     this.#emitMcp();

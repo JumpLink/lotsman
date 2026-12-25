@@ -47,7 +47,7 @@ done`;
  * Everything git knows about one worktree, a word and its value per line; read by `worktreeStateFrom`. The
  * file system monitor stays off: it is a program the repository names, and its answer would be taken on trust.
  */
-const INSPECT_SCRIPT = `
+export const INSPECT_SCRIPT = `
 IFS= read -r w
 g() { git -c core.fsmonitor=false -c core.quotePath=false -C "$w" "$@" </dev/null 2>/dev/null; }
 dir=$(g rev-parse --absolute-git-dir) || exit 1

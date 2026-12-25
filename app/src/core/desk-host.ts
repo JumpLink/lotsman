@@ -97,7 +97,11 @@ function mcpOf(window: DeskWindow, id: string | null): readonly string[] | null 
   return record.mcp ?? window.mcpServers().map((offer) => offer.name);
 }
 
-export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
+export function deskHost(
+  window: DeskWindow,
+  host?: DeskHostSide,
+  onEnded?: (id: string) => void,
+): SessionHost {
   return {
     heads: () => window.heads(),
     head: (id) => window.head(id),
@@ -133,7 +137,11 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
     ...(window.listOn ? { listOn: window.listOn } : {}),
     ...(window.readOn ? { readOn: window.readOn } : {}),
     cancel: (id) => window.cancelChat(id) ?? host?.cancel(id) ?? false,
-    end: (id) => window.end(id),
+    end: async (id) => {
+      await window.end(id);
+      // Only here: the desk ends a session for the one that started it, and nobody archives such a one.
+      onEnded?.(id);
+    },
     room: roomForSession,
     // The mode the agent last offered as current, from the cache the New chat card reads. None known
     // asks: the strict answer.

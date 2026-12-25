@@ -27,7 +27,7 @@ import { storedQuota, type QuotaAnswer } from '../../core/quota.ts';
 import { runInbox, type RunInbox } from '../../core/run-inbox.ts';
 import { readSkill } from '../../core/skills.ts';
 import { runAction, statusView, tasksView } from './task-commands.ts';
-import { parseParamPairs } from '@lotsman/core';
+import { parseParamPairs, SESSION_TMP_RULE } from '@lotsman/core';
 
 const NO_ARGUMENTS = { type: 'object', properties: {}, additionalProperties: false } as const;
 
@@ -79,9 +79,20 @@ const READ_TOOLS: ReadonlySet<string> = new Set([
 export const readOnlyTools = (tools: readonly ToolDefinition[]): readonly ToolDefinition[] =>
   tools.filter(({ name }) => READ_TOOLS.has(name));
 
-/** The server's `instructions`: the subagent rule where the session tools are, else none. */
-export function lotsmanInstructions(token: string | null, askOnly: boolean): string | null {
-  return token !== null && token !== '' && !askOnly ? SUBAGENT_RULE : null;
+/**
+ * The server's `instructions`: the subagent rule where the session tools are, and what `TMPDIR` is where Lotsman
+ * gave the agent one (`ownTmp`, ADR 0057). Else none.
+ */
+export function lotsmanInstructions(
+  token: string | null,
+  askOnly: boolean,
+  ownTmp: boolean = false,
+): string | null {
+  const rules = [
+    ...(token !== null && token !== '' && !askOnly ? [SUBAGENT_RULE] : []),
+    ...(ownTmp ? [SESSION_TMP_RULE] : []),
+  ];
+  return rules.length > 0 ? rules.join('\n\n') : null;
 }
 
 export function lotsmanTools(

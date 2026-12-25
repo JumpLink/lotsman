@@ -9,7 +9,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createToolServer } from '@lotsman/core';
+import { createToolServer, SESSION_TMP_RULE } from '@lotsman/core';
 
 import lotsmanPi from '../../../../pi-extension/extension.ts';
 import { lotsmanInstructions, lotsmanTools } from '../../../src/frontends/cli/tools.ts';
@@ -50,6 +50,9 @@ export default async () => {
       mentionsTheRule(lotsmanInstructions('synthetic-token', false)!);
       expect(lotsmanInstructions(null, false)).toBeNull();
       expect(lotsmanInstructions('synthetic-token', true)).toBeNull();
+      // What TMPDIR is, wherever Lotsman gave the agent one.
+      expect(lotsmanInstructions('synthetic-token', true, true)).toBe(SESSION_TMP_RULE);
+      expect(lotsmanInstructions('synthetic-token', false, true)!.endsWith(SESSION_TMP_RULE)).toBe(true);
       const server = createToolServer({
         name: 'lotsman',
         version: '1',
@@ -70,6 +73,9 @@ export default async () => {
     });
 
     await it("Pi's system prompt says so when its lotsman server holds a session token", async () => {
+      // These tests may run in a session of Lotsman's themselves.
+      const { TMPDIR, LOTSMAN_TMPDIR } = process.env;
+      delete process.env['LOTSMAN_TMPDIR'];
       const run = async (env: Record<string, string>) => {
         const handlers = new Map<string, (event: { systemPrompt: string }) => unknown>();
         process.env['LOTSMAN_MCP_SERVERS'] = JSON.stringify([
@@ -89,7 +95,14 @@ export default async () => {
       mentionsTheRule(told!.systemPrompt);
       expect(await run({ LOTSMAN_SESSION_TOKEN: 'synthetic', LOTSMAN_TOOLS_SCOPE: 'ask' })).toBeUndefined();
       expect(await run({})).toBeUndefined();
+      process.env['TMPDIR'] = process.env['LOTSMAN_TMPDIR'] = '/synthetic/tmp';
+      expect((await run({}))!.systemPrompt).toBe(`BASE\n\n${SESSION_TMP_RULE}`);
+      process.env['TMPDIR'] = '/synthetic/own';
+      expect(await run({})).toBeUndefined();
       expect(process.env['LOTSMAN_MCP_SERVERS']).toBeUndefined();
+      for (const [name, value] of Object.entries({ TMPDIR, LOTSMAN_TMPDIR }))
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
     });
 
     await it('Pi’s extension leaves no token behind when it cannot hold Pi’s own servers', async () => {

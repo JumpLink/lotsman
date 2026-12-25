@@ -161,7 +161,11 @@ export async function runSession(
     profile: ProfileSession,
     meta: SessionMeta,
   ) => Promise<Started>,
-  options: { readonly replyQuestions: boolean } = { replyQuestions: true },
+  options: {
+    readonly replyQuestions: boolean;
+    /** The session the run goes on with, when it is no new one. */
+    readonly session?: string;
+  } = { replyQuestions: true },
 ): Promise<RunResult> {
   const profile = profileOf(deps.profiles, task);
   const resolved = sessionOf(deps, profile);
@@ -208,11 +212,13 @@ export async function runSession(
       handle = await deps.open({
         command: resolved.command,
         gate: { permission: gate },
+        session: options.session ?? null,
         ...atStart,
         ...(deps.onAgentLog ? { onLog: deps.onAgentLog } : {}),
       });
       started = await start(handle.client, person ? [person.server] : [], resolved, meta);
       sessionId = started.sessionId;
+      handle.keepTmpFor?.(sessionId, 'task');
       try {
         await pinSession(handle.client, started.sessionId, started.configOptions, resolved);
         break;

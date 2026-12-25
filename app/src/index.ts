@@ -46,6 +46,7 @@ import { listenPaths } from './core/paths.ts';
 import { shareAgentUse } from './core/agent-use.ts';
 import { installAcpTrace } from './core/acp-trace.ts';
 import { installSessionScopes } from './core/session-scopes.ts';
+import { installSessionTmp } from './core/session-tmp.ts';
 
 // The one place the process environment becomes paths; everything below is handed them. The
 // one-time move from the directories lotsman wrote happens here too (`core/migrate.ts`), and its
@@ -59,6 +60,7 @@ const { paths, notes } = migratedPaths(process.env, profile);
 const listen = listenPaths(process.env, dirNameFor(profile));
 installAcpTrace(listen.stateDir);
 installSessionScopes();
+installSessionTmp(listen.stateDir, (line) => console.error(`lotsman: ${line}`));
 shareAgentUse();
 for (const note of notes) console.error(`lotsman: ${note}`);
 

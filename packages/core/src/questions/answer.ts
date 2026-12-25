@@ -219,23 +219,29 @@ export async function answerQuestion(idText: string, text: string, deps: RunDeps
       : parsed.kind === 'text'
         ? parsed.text
         : text.trim();
-    const run = await runSession(task, deps, now, async (client, extra, profile, meta) => {
-      const servers = serversFor(task, profile);
-      const continued = await continueSession(client, task.cwd, question.sessionId, servers, extra, meta);
-      if (continued) {
-        how = continued.how;
-        return { sessionId: question.sessionId, configOptions: continued.configOptions, text: answerText };
-      }
-      how = 'follow-up';
-      const session = await withAuthHint('session/new', () =>
-        client.newSession({ cwd: task.cwd, mcpServers: [...servers, ...extra], ...meta }),
-      );
-      return {
-        sessionId: session.sessionId,
-        configOptions: session.configOptions ?? null,
-        text: withPreamble(profile.preamble, followUpPrompt(task, question, answerText)),
-      };
-    });
+    const run = await runSession(
+      task,
+      deps,
+      now,
+      async (client, extra, profile, meta) => {
+        const servers = serversFor(task, profile);
+        const continued = await continueSession(client, task.cwd, question.sessionId, servers, extra, meta);
+        if (continued) {
+          how = continued.how;
+          return { sessionId: question.sessionId, configOptions: continued.configOptions, text: answerText };
+        }
+        how = 'follow-up';
+        const session = await withAuthHint('session/new', () =>
+          client.newSession({ cwd: task.cwd, mcpServers: [...servers, ...extra], ...meta }),
+        );
+        return {
+          sessionId: session.sessionId,
+          configOptions: session.configOptions ?? null,
+          text: withPreamble(profile.preamble, followUpPrompt(task, question, answerText)),
+        };
+      },
+      { replyQuestions: true, session: question.sessionId },
+    );
     const said = {
       loaded: 'resumed the session with session/load',
       resumed: 'resumed the session with session/resume',

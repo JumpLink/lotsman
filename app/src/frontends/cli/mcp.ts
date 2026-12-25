@@ -11,7 +11,7 @@ import { createInterface } from 'node:readline';
 import { _ } from '../../i18n.ts';
 import type { CommandModule } from 'yargs';
 
-import { createToolServer, type LotsmanPaths, type ToolDefinition } from '@lotsman/core';
+import { createToolServer, inSessionTmp, type LotsmanPaths, type ToolDefinition } from '@lotsman/core';
 
 import type { ListenPaths } from '../../core/paths.ts';
 import { controlInbox } from '../../core/control-inbox.ts';
@@ -41,7 +41,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     const token = process.env[SESSION_TOKEN_ENV]?.trim() || process.env[MAIN_TOKEN_ENV]?.trim() || null;
     const scope = process.env[TOOLS_SCOPE_ENV]?.trim();
     const askOnly = scope === 'ask';
-    const instructions = scope === 'read' ? null : lotsmanInstructions(token, askOnly);
+    const instructions =
+      scope === 'read' ? null : lotsmanInstructions(token, askOnly, inSessionTmp(process.env));
     const allowed = (tools: readonly ToolDefinition[]) => (scope === 'read' ? readOnlyTools(tools) : tools);
     const server = createToolServer({
       name: MCP_SERVER_NAME,

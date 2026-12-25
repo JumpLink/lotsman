@@ -139,6 +139,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         }),
       );
 
+      agent.keepTmpFor?.(created.id);
       if (!text) {
         out(created.id);
         return;
