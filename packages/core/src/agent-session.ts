@@ -230,7 +230,9 @@ import {
 } from './host-tools.ts';
 import {
   freeModelInUse,
+  freeModelsAllowed,
   modelBlock,
+  modelPolicyUnder,
   ModelDeniedError,
   type ModelBlock,
   type ModelPolicy,
@@ -1016,6 +1018,8 @@ export class AgentSession {
   readonly #turnContext: (() => string | null) | undefined;
   readonly #hostTools: HostToolPolicy | undefined;
   readonly #limits: HostLimits | undefined;
+  /** Per agent, what it had offered when the person signed in (`#offerIsOld`). */
+  readonly #offeredBeforeLogin = new Map<string, string>();
   /**
    * The always-allows given in this window's sessions, under `hostTools.alwaysAllow: 'session'`.
    *
@@ -1328,7 +1332,7 @@ export class AgentSession {
     this.#mcpKnown = options.mcpKnown ?? (() => []);
     this.#ownMcpServers = options.ownMcpServers;
     this.#canHoldOwnMcp = options.canHoldOwnMcp ?? (() => true);
-    this.#modelPolicy = options.modelPolicy;
+    this.#modelPolicy = modelPolicyUnder(options.limits, options.modelPolicy);
     this.#turnContext = options.turnContext;
     this.#hostTools = options.hostTools;
     this.#limits = options.limits;
@@ -1367,7 +1371,7 @@ export class AgentSession {
       attachment: this.#attachment,
       sessionId: this.#session?.id ?? null,
       startsConversation: this.#pending !== null,
-      modelBlock: this.#modelBlock(),
+      modelBlock: this.#modelBlockShown(),
       freeModel: this.#freeModelShown(),
       compaction: this.#compaction,
       limitNotice: (this.#session && this.#limitNotices.get(this.#session.id)) ?? null,
@@ -1505,6 +1509,25 @@ export class AgentSession {
    */
   #modelBlock(): ModelBlock | null {
     return modelBlock(this.#configOptions, this.#modelPolicy);
+  }
+
+  /**
+   * The same for the composer, under limits also before an agent runs: by what it last offered, so that nobody
+   * writes a message to a free model that will refuse it. After a login that answer is no longer the truth.
+   */
+  #modelBlockShown(): ModelBlock | null {
+    if (!this.#limits || this.#configOptions !== null) return this.#modelBlock();
+    const { options, unknown } = this.#shownRow();
+    const model = projectConfigOptions(options).find(({ category }) => category === MODEL_CATEGORY);
+    if (!model || unknown?.has(model.id) || this.#offerIsOld()) return this.#modelBlock();
+    return modelBlock(options, this.#modelPolicy);
+  }
+
+  /** Whether what the chat's agent last offered is from before a login. */
+  #offerIsOld(): boolean {
+    const chat = this.#session?.agent ?? this.#pending?.agent;
+    const before = this.#offeredBeforeLogin.get(chat?.id ?? this.#command.id);
+    return before !== undefined && before === JSON.stringify(this.#cachedOptions(chat));
   }
 
   /** The composer's two agent facts. The join between `turn.ts`'s model and `composer-state.ts`. */
@@ -1663,6 +1686,8 @@ export class AgentSession {
    * it offers it counts as one.
    */
   #freeModelShown(): string | null {
+    // Under limits none is used: the warning would offer to try one.
+    if (this.#limits && !freeModelsAllowed(this.#modelPolicy)) return null;
     const { options } = this.#shownRow();
     if (options !== null) return freeModelInUse(options);
     const chat = this.#session ?? this.#pending;
@@ -2102,7 +2127,14 @@ export class AgentSession {
     } = {},
   ): Promise<boolean> {
     // Before the turn check, and by name: a login counts also while a turn runs or no agent does.
-    if (options.loginOf !== undefined) this.#limitMemory.forget(options.loginOf);
+    if (options.loginOf !== undefined) {
+      this.#limitMemory.forget(options.loginOf);
+      if (this.#limits)
+        this.#offeredBeforeLogin.set(
+          options.loginOf,
+          JSON.stringify(this.#configCache?.read(options.loginOf) ?? null),
+        );
+    }
     if (this.#rewinding || this.#changingAccount) return false;
     if (this.#turn && !options.stop) return false;
     if (options.stop) await this.#stopAndRetire();

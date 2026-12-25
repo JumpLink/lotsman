@@ -19,6 +19,8 @@ and also records changes that are not a release of their own.
   window uses it.
 - **The limit of opencode's free models is said as what it is**, also when such a model is gone, with a button to connect
   a provider. The warning about free models is there before the first message of a new chat.
+- **Under `limits` nothing promises a free model**: opencode's free models do not answer an agent held to the app's tools.
+  The chat asks for a provider before the first message, and asks the agent again after a login.
 - Under `limits`, resources and prompts of the app's server are asked about like its tools.
 
 - **An app that embeds the chat can limit every agent to the app's own tools**

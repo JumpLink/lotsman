@@ -74,6 +74,10 @@ import {
   type LimitNotice,
   type SentMessage,
   FREE_MODEL_WARNING,
+  FREE_MODELS_NOT_USED,
+  freeModelsAllowed,
+  modelPolicyUnder,
+  withoutFreeModels,
   freeModelWarningDue,
   endsInFailure,
   endsUnanswered,
@@ -508,6 +512,8 @@ export interface LotsmanChatOptions {
    * offer (ADR 0062). Starts nothing.
    */
   readonly providerOnboarding?: boolean | 'in-warning';
+  /** The person changed the providers of `agentId` in this chat, so it may offer other models now. */
+  readonly onSignedIn?: (agentId: string) => void;
   /** The host's idle page, into the `closed` slot. Absent: that state renders nothing. */
   readonly closedPage?: Gtk.Widget;
   /** The host's nothing-found page, into the `no-agent` slot. Absent: that state renders nothing. */
@@ -1069,6 +1075,9 @@ export class LotsmanChat extends Adw.Bin {
   /** Hidden behind another chat in the host: silent, and a failure waits to be shown. */
   #background = false;
   readonly #modelPolicy: ModelPolicy | undefined;
+  /** Whether the free models may be used in this chat. */
+  readonly #freeModels: boolean;
+  readonly #onSignedIn: LotsmanChatOptions['onSignedIn'];
   readonly #confirmTool: LotsmanChatOptions['confirmTool'];
   readonly #allowCustomProviders: boolean;
   readonly #devices: Pick<LotsmanChatOptions, 'newChatDevices' | 'onNewChatDevice'>;
@@ -1142,6 +1151,8 @@ export class LotsmanChat extends Adw.Bin {
     this.#hostOnly = options.limits !== undefined;
     this.#connectInWarning = options.providerOnboarding === 'in-warning';
     this.#modelPolicy = options.modelPolicy;
+    this.#freeModels = freeModelsAllowed(modelPolicyUnder(options.limits, options.modelPolicy));
+    this.#onSignedIn = options.onSignedIn;
     this.#confirmTool = options.confirmTool;
     this.#allowCustomProviders = options.allowCustomProviders === true;
     // `this` rather than a window, which is why `PermissionDialog` and `FailureDialog` take a
@@ -1559,7 +1570,7 @@ export class LotsmanChat extends Adw.Bin {
     this._transcriptHost.child = this.#transcript.widget;
     this._composerHost.child = this.#composer.widget;
     this._usageHost.child = this.#usage.widget;
-    this._freeModelLabel.label = _(FREE_MODEL_WARNING);
+    this._stack.connect('notify::visible-child-name', () => this.#renderFreeModelNotice());
     this._freeModelDismiss.connect('clicked', () => {
       this.#freeModelDismissed = this.#agent.snapshot.freeModel;
       this.#renderFreeModelNotice();
@@ -1950,6 +1961,8 @@ export class LotsmanChat extends Adw.Bin {
   /** The cache of what agents offer changed outside this chat: redraw the row and the card. */
   refreshOffered(): void {
     this.#config.setView(this.#agent.configRow);
+    this.#composer.setInput(composerInput(this.#agent.snapshot, this.#unavailable));
+    this.#renderFreeModelNotice();
   }
 
   /**
@@ -2742,7 +2755,8 @@ export class LotsmanChat extends Adw.Bin {
 
   /** The banner this conversation is due: the controller's, or the one its record ends in. */
   get #limitNow(): LimitNotice | null {
-    return this.#agent.snapshot.limitNotice ?? (this.#turnFailed ? this.#recordedNotice : null);
+    const notice = this.#agent.snapshot.limitNotice ?? (this.#turnFailed ? this.#recordedNotice : null);
+    return notice && !this.#freeModels ? withoutFreeModels(notice) : notice;
   }
 
   /** The person picked an option. Another model settles the banner, which was about the one they left. */
@@ -2798,12 +2812,22 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   #renderFreeModelNotice(): void {
+    const { freeModel, modelBlock } = this.#agent.snapshot;
+    // Nothing to dismiss there: without a provider no message can go.
+    const needsProvider = modelBlock?.needsProvider === true;
+    // The page in front of the first chat asks for the same, larger.
+    const page = this._stack.visibleChildName;
+    const asked = needsProvider && (page === 'onboarding' || page === 'checking');
+    this._freeModelLabel.label = _(needsProvider ? FREE_MODELS_NOT_USED : FREE_MODEL_WARNING);
+    this._freeModelDismiss.visible = !needsProvider;
     this._freeModelNotice.visible =
       !this.#unavailable &&
+      !asked &&
       // One at a time: at the limit of the free models the other notice says what to do.
       !(this._limitNotice.visible && this.#limitNow?.free === true) &&
-      freeModelWarningDue(this.#agent.snapshot.freeModel, this.#freeModelDismissed);
-    this._freeModelConnect.visible = this.#connectInWarning && this._freeModelNotice.visible && this.hasLogin;
+      (needsProvider || freeModelWarningDue(freeModel, this.#freeModelDismissed));
+    this._freeModelConnect.visible =
+      (needsProvider || this.#connectInWarning) && this._freeModelNotice.visible && this.hasLogin;
   }
 
   /**
@@ -2835,6 +2859,8 @@ export class LotsmanChat extends Adw.Bin {
     const notice: FailureNotice | null = failureToShow(attachment, this.#shownFailure, this.#loginAgent);
     if (notice === null) return;
     this.#shownFailure = attachment;
+    // The notice above the entry says it, with the button that helps. "Pick another model" would not.
+    if (snapshot.modelBlock?.needsProvider) return;
     const action = failureAction(notice, {
       modelChoice: this.#config.hasModelControl(),
       login: this.hasLogin,
@@ -3097,6 +3123,7 @@ export class LotsmanChat extends Adw.Bin {
       loginAvailable: this.#onboardingStaged || this.hasLogin,
       connection: this.#connection,
       dismissed: this.#onboardingDismissed,
+      freeModels: this.#freeModels,
     };
     // **Built through the same factory an embedding host calls**, so the `null` that means "show the
     // ordinary chat instead" is `onboardingView`'s answer in both places rather than two readings of
@@ -3206,6 +3233,7 @@ export class LotsmanChat extends Adw.Bin {
           throw new Error('a turn is still running — send again once it ends');
         this.#connection = { kind: 'connected' };
         this.#refreshOnboarding();
+        this.#onSignedIn?.(agent.id);
       },
     });
     this.#login.show(this, controller);
@@ -3232,6 +3260,7 @@ export class LotsmanChat extends Adw.Bin {
       onChanged: async () => {
         if (!(await this.#agent.restartAgent({ loginOf: this.#loginAgent.id })))
           throw new Error('a turn is still running — it uses the change from the next start');
+        this.#onSignedIn?.(this.#loginAgent.id);
       },
     }).page;
   }

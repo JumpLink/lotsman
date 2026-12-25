@@ -85,6 +85,14 @@ export default async () => {
       expect(view?.freeNote).toContain('time-limited');
     });
 
+    await it('promises no free model where none may be used, and is still no wall', async () => {
+      const view = onboardingView({ ...BASE, freeModels: false });
+      expect(`${view?.title} ${view?.body} ${view?.free} ${view?.freeNote}`).not.toContain('free');
+      expect(view?.connect).toContain('Connect');
+      expect(view?.free).toBe('Not Now');
+      expect(view?.freeNote).toContain('cannot answer');
+    });
+
     await it('omits a way in no provider offers, and says "1 provider" in the singular', async () => {
       const view = onboardingView({ ...BASE, connection: { kind: 'none', browser: 0, key: 1 } });
       expect(JSON.stringify(view?.paths)).toBe(JSON.stringify([{ label: 'API key', detail: '1 provider' }]));

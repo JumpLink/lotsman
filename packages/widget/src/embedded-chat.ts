@@ -26,12 +26,14 @@ import {
   firstRunView,
   freeModelsAllowed,
   lotsmanPathsUnder,
+  modelPolicyUnder,
   OPENCODE_COMMAND,
   transcriptHistory,
   type AgentChatOptions,
   type AgentLook,
   type AgentSetupOptions,
   type FirstRunState,
+  type ModelPolicy,
 } from '@lotsman/core';
 import {
   createSessionStore,
@@ -130,6 +132,11 @@ export class EmbeddedChat extends Adw.Bin {
     await Promise.all([this.setup.stop(), this.#chat?.shutdown()]);
   }
 
+  /** What the host allows, without the free models where limits hold. */
+  get #policy(): ModelPolicy | undefined {
+    return modelPolicyUnder(this.setup.limits, this.#options.modelPolicy);
+  }
+
   #log(line: string): void {
     if (this.#options.onNotice) this.#options.onNotice(line);
     else console.error(line);
@@ -141,12 +148,16 @@ export class EmbeddedChat extends Adw.Bin {
     if (look.agent === null) return this.#draw(look, { kind: 'waiting' });
     let { agents } = look;
     const [first] = agents;
-    // opencode without a login takes a free model by itself, which one only it knows. The warning about it has to
-    // stand there before the first message, so this one is asked first; it takes a second or two.
-    if (first?.id === OPENCODE_COMMAND.id && this.setup.cache.probed(first.id) === null) {
+    // opencode without a login takes a free model by itself, which one only it knows. The warning about it, or that
+    // a provider is needed, has to stand there before the first message, so this one is asked first; it takes a
+    // second or two.
+    const needsProvider =
+      first !== undefined && this.setup.needsProvider(first.id, this.#options.modelPolicy);
+    if (first?.id === OPENCODE_COMMAND.id && (this.setup.cache.probed(first.id) === null || needsProvider)) {
       this.#wait(_('Starting the assistant…'));
       await Promise.race([
-        this.setup.probe([first]),
+        // The person may have signed in elsewhere since.
+        this.setup.probe([first], { force: needsProvider }),
         new Promise<void>((resolve) =>
           GLib.timeout_add(GLib.PRIORITY_DEFAULT, OFFER_WAIT_MS, () => (resolve(), GLib.SOURCE_REMOVE)),
         ),
@@ -169,6 +180,7 @@ export class EmbeddedChat extends Adw.Bin {
       ...own
     } = this.#options;
     const { sessions } = this;
+    const [first] = this.setup.found.agents;
     const work = join(dir, 'work');
     if (own.newChat === undefined) mkdirSync(work, { recursive: true, mode: 0o700 });
     const chat = new LotsmanChat({
@@ -178,8 +190,13 @@ export class EmbeddedChat extends Adw.Bin {
       saveWanted: (id, wanted) => void sessions.update(id, (record) => withWanted(record, wanted)),
       saveReported: (id, reported) => void sessions.update(id, (record) => withReported(record, reported)),
       saveFolder: (id, cwd, news) => void sessions.update(id, (record) => withFolder(record, cwd, news)),
-      // Where the host allows no free model, a provider is the first thing the person needs.
-      providerOnboarding: freeModelsAllowed(this.#options.modelPolicy) ? 'in-warning' : true,
+      // Without free models a provider is the first thing the person needs. What the agent offered tells better
+      // than the login server whether there is one that works here; if it was not asked, the server is.
+      providerOnboarding: freeModelsAllowed(this.#policy)
+        ? 'in-warning'
+        : first === undefined ||
+          this.setup.cache.read(first.id) === null ||
+          this.setup.needsProvider(first.id, this.#options.modelPolicy),
       ...own,
       newChat: own.newChat === undefined ? { cwd: work, home: GLib.get_home_dir() } : own.newChat,
       ...this.setup.chatOptions(),
@@ -205,7 +222,7 @@ export class EmbeddedChat extends Adw.Bin {
   }
 
   #draw(look: AgentLook, state: FirstRunState): void {
-    const view = firstRunView(look, state, this.#options.modelPolicy);
+    const view = firstRunView(look, state, this.#policy);
     if (view === null || this.#ended) return;
     if (this.#page) return this.#page.update(view);
     this.#page = new FirstRunPage(view, {

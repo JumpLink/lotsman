@@ -16,6 +16,7 @@
 import type { FailureKind } from './failure.ts';
 import { failureNotice } from './failure.ts';
 import { _ } from './i18n.ts';
+import { FREE_MODELS_NOT_USED } from './model-policy.ts';
 
 /** What becomes a banner rather than a dialog. `'refusal'` is the model's own, by `stopReason`, no failure. */
 export type LimitNoticeKind = 'rate-limit' | 'model' | 'refusal';
@@ -100,6 +101,12 @@ export function freeModelNotice(
     until,
     free: true,
   };
+}
+
+/** The same banner where free models may not be used at all: "later" or "another one" would be no way on. */
+export function withoutFreeModels(notice: LimitNotice): LimitNotice {
+  if (notice.free !== true) return notice;
+  return { ...notice, heading: _('The free models do not answer here'), body: _(FREE_MODELS_NOT_USED) };
 }
 
 /** Whether `notice` is due on screen: not dismissed in this form, and its limit not over at `nowMs`. */
