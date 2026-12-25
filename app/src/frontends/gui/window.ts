@@ -225,7 +225,14 @@ import {
 } from '../../core/continue-sessions.ts';
 import { withoutMessages } from '../../core/continuation-text.ts';
 import { DiedAtWork } from '../../core/died-at-work.ts';
-import { AGENT_GONE_GRACE_MS, agentDied, type DeskState, type LiveWork } from '../../core/interrupted.ts';
+import type { HandedOver, HostWatcher } from '../../core/host-relink.ts';
+import {
+  AGENT_GONE_GRACE_MS,
+  agentDied,
+  type DeskState,
+  type Interruption,
+  type LiveWork,
+} from '../../core/interrupted.ts';
 import { ArchivedFolderLine } from './archived-folder-line.ts';
 import { ContinueStrip } from './continue-strip.ts';
 import {
@@ -409,6 +416,8 @@ export interface MainWindowOptions {
    * session there, built from plain values; the store and the agents are `listen`'s.
    */
   readonly remoteBackend?: ChatBackendFactory;
+  /** Hear when that `listen` ends and when the next one answers (ADR 0045). */
+  readonly watchHostLink?: (watcher: HostWatcher) => void;
   /** Requests an agent filed with `lotsman_run`: asked about in the open conversation, run after a yes. */
   readonly runRequests?: RunRequestHost;
   /** Questions asked on other devices, mirrored into the store by `listen`; answered through it (ADR 0030). */
@@ -885,6 +894,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** The interrupted sessions this copy goes on with (ADR 0045); `null` until self-control is served. */
   #continue: ContinueSessions | null = null;
   readonly #continueStrips: ContinueStrip[] = [];
+  /** The sessions that worked when the `listen` that ran them ended; `null` while one is there. */
+  #cutByHost: ReadonlySet<string> | null = null;
   /** Sub-sessions that worked in `listen` when the last window ended; the desk watches them once known. */
   readonly #awaited: string[] = [];
   /** What the host said runs or waits, by session id; this window's own chats win over it. */
@@ -1565,7 +1576,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       for (const chat of Array.from(this.#proposed.keys()))
         if (!this.#askedCards.has(chat) && startFailed(chat))
           this.#settleProposal(chat, null, startFailure(chat));
-      this.#waitingBanner.revealed = this.#waitingHidden() !== undefined;
+      this.#waitingBanner.revealed = this.#cutByHost === null && this.#waitingHidden() !== undefined;
       this.#scheduleSweep();
       return GLib.SOURCE_REMOVE;
     });
@@ -1670,12 +1681,14 @@ export class MainWindow extends Adw.ApplicationWindow {
         ...(this.#continue?.marks() ?? []),
         ...this.#hostActivity,
         ...this.#pool.activity(),
+        // What the chats show is what they were doing when it ended.
+        ...[...(this.#cutByHost ?? [])].map((id) => [id, 'queued'] as const),
       ]),
       this.#pool.endable(),
       this.#hostAgents,
     );
     const view = this.#continue?.view;
-    if (view) for (const strip of this.#continueStrips) strip.show(view);
+    if (view) for (const strip of this.#continueStrips) strip.show(view, this.#cutByHost?.size ?? null);
   }
 
   /**
@@ -2439,7 +2452,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     for (const holder of this.#desk.noticeHolders()) {
       const id = holder ?? this.#mainPin;
       // It is about to be continued, or waits for the person's tap: its notices go with that.
-      if (id !== null && this.#continue?.holds(id)) continue;
+      if (id !== null && (this.#continue?.holds(id) || this.#continue?.leavesNotices(id))) continue;
       // Between a main session's reset and its first prompt nothing is pinned: its fresh chat takes them.
       const chat = id === null ? this.#freshMain() : this.#liveChat(id);
       if (id === null && !chat) continue;
@@ -4641,6 +4654,57 @@ export class MainWindow extends Adw.ApplicationWindow {
       }
     };
     this.#takeInterruption(host);
+    this.#options.watchHostLink?.({
+      lost: () => this.#hostLost(),
+      back: (handed) => this.#hostBack(host, handed),
+    });
+  }
+
+  /** The `listen` that runs the sessions ended. The chats keep what they showed last, so say that it is over. */
+  #hostLost(): void {
+    if (this.#closing || this.#cutByHost !== null) return;
+    const here = this.#pool.all.flatMap((chat) => workOf(chat) ?? []);
+    const worked = here.filter(({ turn, tasks }) => turn || tasks).map(({ id }) => id);
+    this.#cutByHost = new Set([...worked, ...this.#hostActivity.keys()]);
+    console.log(`lotsman: lotsman listen ended; ${this.#cutByHost.size} session(s) cut off`);
+    this.#onActivity();
+  }
+
+  /**
+   * The next `listen` answers: go on with what the end of the last one cut off, as a new window would. Its chats
+   * are viewers of sessions that are gone, so each is replaced, with what the person had written in it.
+   */
+  #hostBack(host: SelfControlHost, handed: HandedOver): void {
+    if (this.#closing) return;
+    // The chats still hold what waited in their queues, and nobody else does.
+    recordUnfinished(host, this.#unfinished());
+    const left = host.takeAgain(handed);
+    this.#continue?.close();
+    this.#cutByHost = null;
+    this.#hostActivity = new Map();
+    this.#hostAgents = new Set();
+    this.#desk.cutOff(
+      [...left.go, ...left.offer, ...left.skipped.map(({ entry }) => entry)].map(({ id }) => id),
+    );
+    const shown = this.#pool.visible;
+    const id = shown?.openSessionId ?? null;
+    const unsent = shown && id === null ? shown.unsent : null;
+    const content = this._split.showContent;
+    // A copy: each one leaves the pool.
+    for (const chat of Array.from(this.#pool.all)) this.#retire(chat);
+    if (unsent !== null) this.#startNewChat(null, unsent);
+    this._split.showContent = content;
+    // The desk lives on with its notices, and hands them out itself.
+    this.#goOnWith(host, { ...left, notices: {} }, handed.taken);
+    const record = id === null ? undefined : this.#records.find((one) => one.id === id);
+    if (!record) return;
+    void Promise.allSettled(this.#retiring.values()).then(() => {
+      // The person may have opened something else meanwhile.
+      if (this.#closing || this.#pool.visible) return;
+      const now = this._split.showContent;
+      this.#open(record);
+      this._split.showContent = now;
+    });
   }
 
   /**
@@ -4651,8 +4715,6 @@ export class MainWindow extends Adw.ApplicationWindow {
     const taken = host.takeInterruption();
     if (!taken) return;
     const { left, unsent, recorded } = taken;
-    for (const { id, messages } of [...left.go, ...left.offer])
-      if (messages) this.#drafts.without(id, messages);
     const byId = (id: string | null) =>
       id === null ? undefined : this.#records.find((record) => record.id === id);
     // After a quit the window starts as it always did; the development copy goes back to where it was, so
@@ -4668,8 +4730,15 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (this.#pool.visible) this.#pool.visible.restoreDraft(words);
       else console.log('lotsman: resume — no composer to put the unsent text into, dropped');
     }
-    const continued = new Set([...left.go, ...left.offer].map(({ id }) => id));
-    this.#awaited.push(...left.awaited.filter((id) => !continued.has(id)));
+    this.#goOnWith(host, left, recorded);
+  }
+
+  #goOnWith(host: SelfControlHost, left: Interruption, recorded: () => void): void {
+    const cut = [...left.go, ...left.offer, ...left.skipped.map(({ entry }) => entry)];
+    // It goes with the continuation, so it must not stand in the entry as the person's words too.
+    for (const { id, messages } of cut) if (messages) this.#drafts.without(id, messages);
+    const known = new Set(cut.map(({ id }) => id));
+    this.#awaited.push(...left.awaited.filter((id) => !known.has(id)));
     this.#continue = new ContinueSessions(this.#continuePorts(host));
     // Held back by `holds` from here on, so restoring them wakes nobody before its turn.
     this.#continue.take(left, () => this.#desk.restoreNotices(left.notices));
@@ -4791,6 +4860,10 @@ export class MainWindow extends Adw.ApplicationWindow {
           if (answer === 'always') this.#options.autoAfterRestart?.switchOn();
           this.#continue?.answerAuto(answer !== 'no');
         },
+        onGoOnStanding: () => this.#continue?.goOnStanding(),
+        onDismissStanding: () => this.#continue?.dismissStanding(),
+        onOpenStanding: (id) => this.#openListed(id),
+        onRestartApp: () => this.#restartApp?.(),
         onOpenLost: (id) => {
           this.#openListed(id);
           this.#continue?.dismissLost(id);

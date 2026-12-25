@@ -1127,6 +1127,14 @@ export class SessionDesk {
     if (this.#interested(id) && !this.#seen.has(id)) this.#seen.set(id, 'running');
   }
 
+  /**
+   * What ran `ids` ended while they worked. They are at rest now without having finished, so their holders must
+   * not be told that they did; the next time they work and stop counts again.
+   */
+  cutOff(ids: readonly string[]): void {
+    for (const id of ids) this.#seen.delete(id);
+  }
+
   /** `id` worked when an earlier window ended and does not go on: whoever holds it is told. */
   notContinued(id: string, facts: NotContinued = {}): void {
     const holder = this.#held.get(id);

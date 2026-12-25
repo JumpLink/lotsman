@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { SessionService, type LeftTurn, type PublishedQuestion } from '@lotsman/core';
 
 import { leftTurnsText, type AskedTurn } from '../../../src/core/left-turns-question.ts';
+import { CLEAR_MS, TRIAL_MS } from '../../../src/core/death-count.ts';
 import { AGENT_GONE_GRACE_MS } from '../../../src/core/interrupted.ts';
 import {
   TurnJournal,
@@ -16,9 +17,10 @@ import {
   type TurnSource,
 } from '../../../src/core/host-turns.ts';
 
-/** What may be continued unasked, by id. */
-const takeInterrupted = (dir: string, now?: number): string[] =>
-  takeTurns(dir, now).flatMap(({ id, continued }) => (continued ? [] : [id]));
+/** Everything the last host left, by id. */
+const takeInterrupted = (dir: string): string[] => takeTurns(dir).map(({ id }) => id);
+/** The same as the turns themselves, without what a death adds to each. */
+const takeLeft = (dir: string) => takeTurns(dir).map(({ deaths: _deaths, died: _died, ...turn }) => turn);
 
 const running = (...ids: string[]): TurnSource[] =>
   ids.map((id) => ({
@@ -50,7 +52,7 @@ export default async () => {
         const journal = new TurnJournal(dir);
         journal.sync(running('a', 'b'), 1000);
         journal.sync(running('b'), 2000);
-        expect(takeInterrupted(dir, 3000).join()).toBe('b');
+        expect(takeInterrupted(dir).join()).toBe('b');
         expect(existsSync(journalFile(dir))).toBe(false);
       });
     });
@@ -70,7 +72,7 @@ export default async () => {
         const journal = new TurnJournal(dir);
         journal.sync(running('a'), 1000);
         journal.sync(waiting(true), 2000);
-        expect(takeTurns(dir, 3000)).toStrictEqual([{ id: 'a', at: 1000, ranAuto: true, tasksOnly: true }]);
+        expect(takeLeft(dir)).toStrictEqual([{ id: 'a', at: 1000, ranAuto: true, tasksOnly: true }]);
         journal.sync(waiting(false), 4000);
         expect(existsSync(journalFile(dir))).toBe(false);
       });
@@ -81,7 +83,7 @@ export default async () => {
         const journal = new TurnJournal(dir);
         journal.sync(running('a', 'b'), 1000);
         journal.sync([...died('a'), ...died('b', true)], 1001);
-        expect(takeInterrupted(dir, 1002).join()).toBe('a');
+        expect(takeInterrupted(dir).join()).toBe('a');
       });
     });
 
@@ -91,16 +93,50 @@ export default async () => {
         journal.sync(running('a'), 1000);
         journal.freeze();
         journal.sync([], 2000);
-        expect(takeInterrupted(dir, 3000).join()).toBe('a');
+        expect(takeInterrupted(dir).join()).toBe('a');
       });
     });
 
-    await it('a continuation that is cut off again is not continued a second time', async () => {
+    await it('a death is counted on what worked, a stop on nothing', async () => {
+      withDir((dir) => {
+        const first = new TurnJournal(dir);
+        first.sync(running('a'), 1000);
+        first.freeze();
+        expect(takeTurns(dir)).toStrictEqual([{ id: 'a', at: 1000 }]);
+        const second = new TurnJournal(dir);
+        second.hold([{ id: 'a', at: 1000 }]);
+        second.continuing('a', 2000);
+        second.sync(running('a'), 2100);
+        // It had just been continued, and still: the stop says nothing about it.
+        second.freeze();
+        expect(takeTurns(dir)).toStrictEqual([{ id: 'a', at: 2000 }]);
+        const third = new TurnJournal(dir);
+        third.continuing('a', 3000);
+        third.sync(running('a'), 3100);
+        const [died] = takeTurns(dir);
+        expect(died).toStrictEqual({ id: 'a', at: 3000, trial: true, deaths: 1, died: true });
+        // The first death, however soon after the restart it came: it goes on.
+      });
+    });
+
+    await it('what waits for its place is not counted, over a second death either', async () => {
+      withDir((dir) => {
+        new TurnJournal(dir).sync(running('a'), 1000);
+        new TurnJournal(dir).hold(takeTurns(dir));
+        expect(takeTurns(dir)).toStrictEqual([{ id: 'a', at: 1000, deaths: 1 }]);
+      });
+    });
+
+    await it('the count is gone once a continued turn has run well', async () => {
       withDir((dir) => {
         const journal = new TurnJournal(dir);
-        journal.continuing('a');
-        journal.sync(running('a'), 1000);
-        expect(takeInterrupted(dir, 2000).length).toBe(0);
+        journal.hold([{ id: 'a', at: 0, deaths: 2, died: true }]);
+        journal.continuing('a', 1000);
+        journal.sync(running('a'), 1000 + TRIAL_MS);
+        const raw = () => JSON.parse(readFileSync(journalFile(dir), 'utf8')).a;
+        expect(raw()).toStrictEqual({ at: 1000, deaths: 2 });
+        journal.sync(running('a'), 1000 + CLEAR_MS);
+        expect(raw()).toStrictEqual({ at: 1000 });
       });
     });
 
@@ -110,14 +146,33 @@ export default async () => {
         journal.continuing('a');
         journal.sync([], 1000);
         journal.sync(running('a'), 2000);
-        expect(takeInterrupted(dir, 3000).join()).toBe('a');
+        expect(takeLeft(dir)).toStrictEqual([{ id: 'a', at: 2000 }]);
       });
     });
 
-    await it('a continuation that takes the host down at once is not continued a second time', async () => {
+    await it('a continuation that takes the host down at once a second time is to blame', async () => {
       withDir((dir) => {
         new TurnJournal(dir).continuing('a', 1000);
-        expect(takeInterrupted(dir, 2000).length).toBe(0);
+        const once = takeTurns(dir);
+        expect(once[0]?.blamed).toBe(undefined);
+        const next = new TurnJournal(dir);
+        next.hold(once);
+        next.continuing('a', 2000);
+        const twice = takeTurns(dir);
+        expect(twice[0]?.blamed).toBe(true);
+        // It stays so while it waits for the person, whatever the host dies of next.
+        const third = new TurnJournal(dir);
+        third.hold(twice);
+        third.sync(running('b'), 3000);
+        expect(takeTurns(dir).map(({ id, blamed, trial }) => [id, blamed, trial])).toStrictEqual([
+          ['a', true, undefined],
+          ['b', undefined, undefined],
+        ]);
+        // Woken by a message, its count goes on.
+        const fourth = new TurnJournal(dir);
+        fourth.hold(twice);
+        fourth.sync(running('a'), 4000);
+        expect(takeTurns(dir).map(({ deaths, blamed }) => [deaths, blamed])).toStrictEqual([[3, true]]);
       });
     });
 
@@ -127,7 +182,7 @@ export default async () => {
         journal.sync(running('a'), 1000);
         journal.sync(died('a'), 2000);
         journal.freeze();
-        expect(takeInterrupted(dir, 3000).join()).toBe('a');
+        expect(takeInterrupted(dir).join()).toBe('a');
       });
     });
 
@@ -141,10 +196,16 @@ export default async () => {
       });
     });
 
-    await it('an old entry is left alone', async () => {
+    await it('an old entry is kept for a window, which says so, and never gone on with here', async () => {
       withDir((dir) => {
         new TurnJournal(dir).sync(running('a'), 0);
-        expect(takeInterrupted(dir, 25 * 60 * 60 * 1000).length).toBe(0);
+        expect(takeInterrupted(dir)).toStrictEqual(['a']);
+      });
+      await withTurns([], { turns: [{ id: 'a', at: 0 }] }, async ({ left, prompts }) => {
+        left.begin(0);
+        await wait(20);
+        expect(prompts.length).toBe(0);
+        expect(left.offer().length).toBe(1);
       });
     });
 
@@ -157,7 +218,10 @@ export default async () => {
         ]);
         journal.continuing('a', 1100);
         journal.sync(running('a'), 2000);
-        expect(takeInterrupted(dir, 3000)).toStrictEqual(['b']);
+        expect(takeTurns(dir).map(({ id, deaths }) => [id, deaths])).toStrictEqual([
+          ['a', 1],
+          ['b', undefined],
+        ]);
       });
     });
 
@@ -169,9 +233,9 @@ export default async () => {
         ];
         journal.sync(inMode('manual'), 1000);
         journal.sync(inMode('auto'), 2000);
-        expect(takeTurns(dir, 3000)).toStrictEqual([{ id: 'a', at: 1000, ranAuto: true }]);
+        expect(takeLeft(dir)).toStrictEqual([{ id: 'a', at: 1000, ranAuto: true }]);
         journal.sync(inMode('manual'), 4000);
-        expect(takeTurns(dir, 5000)).toStrictEqual([{ id: 'a', at: 1000 }]);
+        expect(takeLeft(dir)).toStrictEqual([{ id: 'a', at: 1000 }]);
       });
     });
 
@@ -182,11 +246,11 @@ export default async () => {
         const journal = new TurnJournal(dir);
         journal.sync(asking('Bash'), 1000);
         journal.sync(died('a'), 1001);
-        expect(takeTurns(dir, 2000)).toStrictEqual([{ id: 'a', at: 1000, asked: 'Bash' }]);
+        expect(takeLeft(dir)).toStrictEqual([{ id: 'a', at: 1000, asked: 'Bash' }]);
         const next = new TurnJournal(dir);
         next.sync(asking('Bash'), 3000);
         next.sync(asking(null), 3001);
-        expect(takeTurns(dir, 4000)).toStrictEqual([{ id: 'a', at: 3000 }]);
+        expect(takeLeft(dir)).toStrictEqual([{ id: 'a', at: 3000 }]);
       });
     });
 
@@ -197,10 +261,10 @@ export default async () => {
         journal.handOver('a');
         expect(existsSync(journalFile(dir))).toBe(false);
         journal.sync(running('a'), 2000);
-        expect(takeTurns(dir, 3000)).toStrictEqual([{ id: 'a', at: 2000, continued: true }]);
+        expect(takeLeft(dir)).toStrictEqual([{ id: 'a', at: 2000, trial: true }]);
         journal.sync([], 4000);
         journal.sync(running('a'), 5000);
-        expect(takeTurns(dir, 6000)).toStrictEqual([{ id: 'a', at: 5000 }]);
+        expect(takeLeft(dir)).toStrictEqual([{ id: 'a', at: 5000 }]);
       });
     });
 
@@ -209,7 +273,7 @@ export default async () => {
         left.begin(0);
         await until(() => prompts.length === 1 && left.left === 0);
         // Marked before its prompt went out, and the one that could not be opened is off the record.
-        expect(takeInterrupted(dir)).toStrictEqual([]);
+        expect(takeTurns(dir).map(({ id, trial }) => [id, trial])).toStrictEqual([['a', true]]);
         expect(prompts).toStrictEqual(['a manual: go on, a']);
         expect(service.all.length).toBe(1);
         expect(service.all[0]!.viewers).toBe(0);
@@ -224,7 +288,7 @@ export default async () => {
         await until(() => prompts.length === 1 && log.some((line) => line.includes('folder is gone')));
         expect(prompts).toStrictEqual(['a manual: go on, a']);
         expect(left.offer().map(({ id }) => id)).toStrictEqual(['lost']);
-        expect(takeInterrupted(dir)).toStrictEqual(['lost']);
+        expect(takeInterrupted(dir).includes('lost')).toBe(true);
       });
     });
 
@@ -269,7 +333,7 @@ export default async () => {
         const journal = new TurnJournal(dir);
         journal.hold([{ id: 'a', at: 1000, ranAuto: true }]);
         journal.continuing('a', 2000);
-        expect(takeTurns(dir, 3000)).toStrictEqual([{ id: 'a', at: 2000, ranAuto: true, continued: true }]);
+        expect(takeLeft(dir)).toStrictEqual([{ id: 'a', at: 2000, ranAuto: true, trial: true }]);
       });
     });
   });
@@ -325,12 +389,71 @@ export default async () => {
       });
     });
 
-    await it('one that was a continuation already is only handed over', async () => {
-      await withTurns([], { turns: [{ id: 'a', at: 1, continued: true }] }, async ({ left, prompts }) => {
+    await it('the one Lotsman dies of is only handed over; the others go on at once', async () => {
+      const at = Date.now();
+      const turns = [
+        { id: 'bad', at, deaths: 2, blamed: true as const },
+        { id: 'a', at, deaths: 1, died: true as const },
+        { id: 'b', at, deaths: 3, died: true as const },
+      ];
+      const told: number[] = [];
+      const tell = (count: number) => void told.push(count);
+      await withTurns([], { turns, tell }, async ({ left, prompts }) => {
         left.begin(0);
+        await until(() => prompts.length === 2);
         await wait(20);
-        expect(prompts.length).toBe(0);
-        expect(left.offer()).toStrictEqual([{ id: 'a', at: 1, continued: true }]);
+        expect(prompts.length).toBe(2);
+        expect(told).toStrictEqual([1]);
+        expect(left.offer()).toStrictEqual([turns[0]]);
+      });
+    });
+
+    await it('nobody knows which one it is: they go on one at a time', async () => {
+      const at = Date.now();
+      const turns = ['a', 'b'].map((id) => ({
+        id,
+        at,
+        deaths: 2,
+        trial: true as const,
+        died: true as const,
+      }));
+      await withTurns([], { turns }, async ({ left, prompts, service }) => {
+        const find = service.find.bind(service);
+        // The first one's turn goes on for as long as the test says.
+        let runs = true;
+        service.find = (id) =>
+          id === 'a' && prompts.length > 0 ? ({ controller: { turnRunning: runs } } as never) : find(id);
+        left.begin(0);
+        await until(() => prompts.length === 1);
+        await wait(50);
+        expect(prompts.length).toBe(1);
+        expect(left.left).toBe(1);
+        runs = false;
+        left.stop();
+        left.begin(0);
+        await until(() => prompts.length === 2);
+      });
+    });
+
+    await it('with nobody to go on with them, somebody is told how many stand still, once', async () => {
+      const told: number[] = [];
+      const tell = (count: number) => void told.push(count);
+      await withTurns(['a', 'b'], { alone: false, tell }, async ({ left }) => {
+        left.begin(0);
+        await until(() => told.length > 0);
+        left.offer();
+        left.back();
+        await wait(20);
+        expect(told).toStrictEqual([2]);
+      });
+      // A window that came in time shows them itself.
+      told.length = 0;
+      await withTurns(['a'], { alone: false, tell }, async ({ left }) => {
+        left.begin(20);
+        left.offer();
+        left.taken();
+        await wait(50);
+        expect(told.length).toBe(0);
       });
     });
   });
@@ -453,10 +576,10 @@ export default async () => {
       });
     });
 
-    await it('it names none that was continued already, and none older than a day', async () => {
+    await it('it names none that is to blame, and none older than a day', async () => {
       const asks = devices();
       const turns = [
-        { id: 'twice', at: Date.now(), continued: true as const },
+        { id: 'bad', at: Date.now(), deaths: 2, blamed: true as const },
         { id: 'old', at: 1 },
         { id: 'a', at: Date.now() },
       ];
@@ -526,7 +649,7 @@ async function withTurns(
   options: Partial<
     Pick<
       ConstructorParameters<typeof LeftTurns>[1],
-      'room' | 'alone' | 'folderGone' | 'autoAfterRestart' | 'ask'
+      'room' | 'alone' | 'folderGone' | 'autoAfterRestart' | 'ask' | 'tell'
     >
   > & {
     readonly turns?: readonly LeftTurn[];

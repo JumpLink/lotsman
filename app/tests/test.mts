@@ -140,6 +140,8 @@ import deviceTunnel from './unit/host/device-tunnel.test.ts';
 import hostFolders from './unit/host/folders.test.ts';
 import diedAtWork from './unit/core/died-at-work.test.ts';
 import interrupted from './unit/core/interrupted.test.ts';
+import deathCount from './unit/core/death-count.test.ts';
+import hostRelink from './unit/core/host-relink.test.ts';
 import continueSessions from './unit/core/continue-sessions.test.ts';
 import hostTurns from './unit/core/host-turns.test.ts';
 import listenMcp from './unit/core/listen-mcp.test.ts';
@@ -374,6 +376,8 @@ run({
   hostFolders,
   diedAtWork,
   interrupted,
+  deathCount,
+  hostRelink,
   continueSessions,
   hostTurns,
   listenMcp,

@@ -17,6 +17,7 @@ app/src/core/continuation-queue.ts
 app/src/core/continuation-text.ts
 app/src/core/continue-sessions.ts
 app/src/core/control-inbox.ts
+app/src/core/death-count.ts
 app/src/core/desk-host.ts
 app/src/core/desktop-channel.ts
 app/src/core/device-choice.ts
@@ -33,6 +34,7 @@ app/src/core/file-inbox.ts
 app/src/core/folder-keeper.ts
 app/src/core/folder-setup.ts
 app/src/core/global-mcp.ts
+app/src/core/host-relink.ts
 app/src/core/host-turns.ts
 app/src/core/interrupted.ts
 app/src/core/left-turns-question.ts
