@@ -14,6 +14,7 @@ import { createToolServer } from '@lotsman/core';
 import { ownMcpEnabled, ownMcpServer, withOwnMcp } from '../../../src/core/own-mcp.ts';
 import { parseSettings } from '../../../src/core/settings.ts';
 import type { ListenPaths } from '../../../src/core/paths.ts';
+import type { ProcessorNow } from '../../../src/core/processor-watch.ts';
 import { runState } from '../../../src/core/run-state.ts';
 import { statusView, tasksView } from '../../../src/frontends/cli/task-commands.ts';
 import {
@@ -74,6 +75,22 @@ const send = async (
   const line = await server.handleLine(JSON.stringify({ jsonrpc: '2.0', id, method, params }));
   return JSON.parse(line!) as Reply;
 };
+
+/** The tools on a device whose processor the test sets, with nothing in its memory. */
+const toolsOn = (listen: ListenPaths, processor: ProcessorNow | null) =>
+  lotsmanTools(
+    listen,
+    undefined,
+    null,
+    {},
+    null,
+    undefined,
+    false,
+    undefined,
+    async () => ({ now: null, incidents: [] }),
+    undefined,
+    async () => processor,
+  );
 
 export default async () => {
   await describe('lotsman mcp: protocol', async () => {
@@ -223,10 +240,25 @@ export default async () => {
   await describe('lotsman mcp: one implementation behind `lotsman status` and the tool', async () => {
     await it('the tools say what the status and tasks views say', async () => {
       await withListen(async (listen) => {
-        const [status, tasks] = lotsmanTools(listen);
+        const [status, tasks] = toolsOn(listen, null);
         expect((await tasks!.run({})).text).toBe(tasksView(listen).text);
         expect((await status!.run({})).text).toBe(statusView(listen).text);
         expect(tasksView(listen).text).toContain('demo (topic, day=today) — A demo task');
+      });
+    });
+
+    await it('status and memory say when the processor is overloaded, and name no session', async () => {
+      await withListen(async (listen) => {
+        const tools = toolsOn(listen, { overloaded: true, waiting: 57 });
+        for (const name of ['lotsman_status', 'lotsman_memory']) {
+          const answer = await tools.find((tool) => tool.name === name)!.run({});
+          expect(answer.text).toContain('Processor: overloaded for minutes');
+          expect(answer.text).toContain('Hold back large builds and test runs');
+          expect((answer.data as Record<string, unknown>)['processor']).toStrictEqual({
+            overloaded: true,
+            waiting: 57,
+          });
+        }
       });
     });
   });

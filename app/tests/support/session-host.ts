@@ -355,6 +355,10 @@ export class TestSessionHost implements SessionHost {
     await this.#children.get(id)?.turn;
   }
 
+  /** Set by a test whose starts wait for the processor (ADR 0063). */
+  holdStart?: SessionHost['holdStart'];
+  dropStart?: SessionHost['dropStart'];
+
   room(): SessionRoom {
     return this.memory;
   }

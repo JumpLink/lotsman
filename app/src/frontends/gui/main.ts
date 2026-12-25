@@ -95,7 +95,11 @@ import {
   callShelf,
   parseLiveEntries,
   endLeftOvers,
+  liveAgentGroups,
+  lookAtProcessor,
   parseMemoryState,
+  PROCESSOR_FINE,
+  type SessionOfGroup,
   readLeftOvers,
   MEMORY_FINE,
   type MemoryWatchState,
@@ -160,6 +164,7 @@ import {
   memoryReport,
   memoryTooTight,
   readMemory,
+  roomForSession,
   sessionRoom,
   startMemoryWatch,
 } from '../../core/memory-watch.ts';
@@ -220,6 +225,10 @@ import { APP_CSS } from './css.ts';
 import { readHooks } from './hooks.ts';
 import type { DiskHost } from './disk-page.ts';
 import type { MemoryUseHost } from './memory-page.ts';
+import type { ProcessorHost } from './processor-page.ts';
+import { stagedProcessor } from '../../core/processor-notice.ts';
+import { parseAgentSessions, startProcessorWatch } from '../../core/processor-watch.ts';
+import { WaitingStarts } from '../../core/waiting-starts.ts';
 import { modelPolicyFromHook } from './model-policy-hook.ts';
 import { dictationFromHook } from './dictation-hook.ts';
 import { installHoldActions, installListenAction } from './hold-actions.ts';
@@ -243,7 +252,7 @@ import { mcpSwitchesOf, withDefaultsFrom, type McpSwitches } from '../../core/mc
 import type { OwnServersOfAgent } from './mcp-page.ts';
 import type { McpServer } from '@lotsman/acp';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { hostname, tmpdir } from 'node:os';
+import { cpus, hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answerInbox } from '../../core/answer-inbox.ts';
 import { ProgramUpdates } from './program-updates.ts';
@@ -763,6 +772,49 @@ const memoryUse: MemoryUseHost = {
   leftOvers: async () => stagedLeftOvers(hooks.memory) ?? readLeftOvers(endedAgents()),
   endLeftOvers: async (chosen) => (stagedLeftOvers(hooks.memory) ? 0 : endLeftOvers(chosen, endedAgents())),
 };
+// The window looks at the processor as well: only it starts sub-sessions, and only it can tell somebody (ADR 0063).
+let tellProcessor: () => void = () => {};
+/** Agents in `lotsman listen`, as of the last look at it. */
+let hostedAgents = 0;
+const agentsHere = async (): Promise<readonly SessionOfGroup[]> =>
+  remoteHost
+    ? // An older `listen` does not know the question; then no session is named.
+      parseAgentSessions(await remoteHost.call('agent.sessions').catch(() => []))
+    : sessionService.agentSessions();
+const processorStaged = stagedProcessor(hooks.processor, []) !== null;
+const processorWatch = processorStaged
+  ? null
+  : startProcessorWatch({
+      active: () => (remoteHost ? hostedAgents : liveAgentGroups().length) > 0,
+      users: () => lookAtProcessor(10, agentsHere),
+      onState: (state) => {
+        console.log(
+          `lotsman: processor ${state.overloaded ? 'overloaded' : 'fine'}, ${state.users.length} named`,
+        );
+        tellProcessor();
+      },
+      log: (line) => console.log(`lotsman: ${line}`),
+    });
+const waitingStarts = processorWatch
+  ? new WaitingStarts({
+      overloaded: () => processorWatch.state.overloaded,
+      room: () => roomForSession().enough,
+      onChange: () => tellProcessor(),
+    })
+  : null;
+const processorHost: ProcessorHost = {
+  threads: cpus().length,
+  state: (ids) => stagedProcessor(hooks.processor, ids)?.state ?? processorWatch?.state ?? PROCESSOR_FINE,
+  waiting: (ids) => stagedProcessor(hooks.processor, ids)?.waiting ?? waitingStarts?.list ?? [],
+  look: (ids) => {
+    const staged = stagedProcessor(hooks.processor, ids);
+    return staged ? Promise.resolve(staged.state.users) : lookAtProcessor(3, agentsHere);
+  },
+  hold: (about) => waitingStarts?.hold(about) ?? null,
+  takeBack: (id) => void waitingStarts?.takeBack(id),
+  startNow: (id) => waitingStarts?.startNow(id) ?? false,
+  follow: (listener) => (tellProcessor = listener),
+};
 // The window looks at the disk itself, also when `listen` hosts: the look is one `df`, and only a window can say
 // it to somebody (ADR 0057).
 let tellDisk: Parameters<DiskHost['follow']>[0] = () => {};
@@ -1071,7 +1123,11 @@ const status = await runAdwaitaApp({
               vouchedOf(vouchedIn(sessionService, vouchFor, { id, proof })),
           }),
       hostLive: remoteHost
-        ? async () => parseLiveEntries(await remoteHost.call('list'))
+        ? async () => {
+            const entries = parseLiveEntries(await remoteHost.call('list'));
+            hostedAgents = entries.filter((entry) => entry.agent).length;
+            return entries;
+          }
         : async () => {
             const result = await callHost(sessionService, { kind: 'person' }, 'list', {});
             return result.ok ? parseLiveEntries(result.value) : [];
@@ -1081,6 +1137,7 @@ const status = await runAdwaitaApp({
         : (id, stop) => sessionService.restart(id, stop),
       memoryState,
       memoryUse,
+      ...(processorWatch || processorStaged ? { processor: processorHost } : {}),
       // Where there is no `/proc`, nothing could be told of a worktree.
       ...(process.platform === 'linux' ? { disk: diskHost } : {}),
       supervisedMcpServers: () => readOnlyMcpServers(paths.settingsFile),
