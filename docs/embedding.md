@@ -440,6 +440,10 @@ sends the text to a cloud service cannot be read off a `speechSynthesis`-shaped 
 enforces `off` and trusts you for the rest. If the conversation can contain client data, pick a local
 engine.
 
+The microphone (`dictation`, `conversation`) works the same way: the host brings the engine. A large talk view for a side
+panel, and a package with ready engines, are planned: [ADR 0061](adr/0061-the-main-session-as-voice-assistant.md),
+point 8.
+
 ## Headless jobs: no widget
 
 Some work has nobody watching it: read a receipt, classify a mail, extract fields from a PDF's text.

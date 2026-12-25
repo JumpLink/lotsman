@@ -28,6 +28,7 @@ import { SCENES, type SceneName } from '../support/assistant-scenes.ts';
 import {
   calmStage,
   chatStage,
+  hostWindow,
   STAGE_CSS,
   type Direction,
   type Stage,
@@ -37,6 +38,8 @@ import {
 /** The phone's width, and the least a finger needs. */
 const PHONE_PX = 360;
 const TARGET_PX = 44;
+/** The least a known host gives its assistant's side panel. */
+const NARROW_PANEL_PX = 320;
 const WIDE_PX = 860;
 /** A voice may be seen moving, a wait may tick; anything above is GTK's own clock left running. */
 const MAX_FPS: Partial<Record<SceneName, number>> = { listening: 10, speaking: 10, question: 10 };
@@ -228,6 +231,24 @@ async function costs(): Promise<void> {
   settings.gtkEnableAnimations = true;
 }
 
+/** The talk view in another app's side panel: every state fits the narrowest one, and the control stays. */
+async function inHost(): Promise<void> {
+  const stage = calmStage(host, true);
+  stage.show('speaking');
+  window.content = hostWindow(stage);
+  shown = stage;
+  await pause(400);
+  await shoot('host-panel-light');
+  const at = boundsOf(stage.talk);
+  for (const scene of SCENES) {
+    stage.show(scene);
+    await pause(150);
+    checkPage(`panel ${scene}`, stage, scene, at);
+    const [least] = stage.widget.measure(Gtk.Orientation.HORIZONTAL, -1);
+    check(`panel ${scene} fits ${NARROW_PANEL_PX} px`, least <= NARROW_PANEL_PX, `needs ${least}`);
+  }
+}
+
 function interactive(direction: Direction): void {
   const stage = open(direction);
   const keys = new Gtk.EventControllerKey({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
@@ -258,6 +279,7 @@ async function main(): Promise<void> {
   }
   await look('calm');
   await look('chat');
+  if (window.get_width() >= WIDE_PX) await inHost();
   await costs();
   print(failures ? `${failures} FAILED` : 'OK: both directions in every state');
   loop.quit();
