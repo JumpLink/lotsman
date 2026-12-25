@@ -12,7 +12,12 @@ import { join } from 'node:path';
 import { createToolServer, SESSION_TMP_RULE } from '@lotsman/core';
 
 import lotsmanPi from '../../../../pi-extension/extension.ts';
-import { lotsmanInstructions, lotsmanTools, WORKTREE_RULE } from '../../../src/frontends/cli/tools.ts';
+import {
+  LIST_RULE,
+  lotsmanInstructions,
+  lotsmanTools,
+  WORKTREE_RULE,
+} from '../../../src/frontends/cli/tools.ts';
 import { controlInbox } from '../../../src/core/control-inbox.ts';
 import type { ListenPaths } from '../../../src/core/paths.ts';
 
@@ -49,6 +54,7 @@ export default async () => {
     await it('the server instructions say so only where the session tools are', async () => {
       mentionsTheRule(lotsmanInstructions('synthetic-token', false)!);
       expect(lotsmanInstructions('synthetic-token', false)!).toContain(WORKTREE_RULE);
+      expect(lotsmanInstructions('synthetic-token', false)!).toContain(LIST_RULE);
       expect(lotsmanInstructions(null, false)).toBeNull();
       expect(lotsmanInstructions('synthetic-token', true)).toBeNull();
       // What TMPDIR is, wherever Lotsman gave the agent one.
@@ -95,6 +101,7 @@ export default async () => {
       expect(told!.systemPrompt.startsWith('BASE')).toBe(true);
       mentionsTheRule(told!.systemPrompt);
       expect(told!.systemPrompt).toContain(WORKTREE_RULE);
+      expect(told!.systemPrompt).toContain(LIST_RULE);
       expect(await run({ LOTSMAN_SESSION_TOKEN: 'synthetic', LOTSMAN_TOOLS_SCOPE: 'ask' })).toBeUndefined();
       expect(await run({})).toBeUndefined();
       process.env['TMPDIR'] = process.env['LOTSMAN_TMPDIR'] = '/synthetic/tmp';

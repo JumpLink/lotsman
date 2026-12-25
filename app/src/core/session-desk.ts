@@ -71,6 +71,7 @@ import {
 } from '@lotsman/core';
 import {
   archivedIds,
+  byRecency,
   failureAtEnd,
   isAgentChild,
   labelOf,
@@ -95,6 +96,20 @@ import {
 import type { TokenScope } from './main-session.ts';
 import type { SessionRoom } from './memory-watch.ts';
 import { olderSubagents } from './session-groups.ts';
+import {
+  chooseSessions,
+  isSearch,
+  LIST_KEYS,
+  listedTitle,
+  listWish,
+  MODELS_LISTED,
+  modelsInUse,
+  modelsWith,
+  moreData,
+  moreLines,
+  nearModels,
+  wordsOf,
+} from './session-list.ts';
 import type { MainSessionSettings } from './settings.ts';
 import type { HeldStart, WaitingStart } from './waiting-starts.ts';
 
@@ -631,6 +646,8 @@ export interface AgentOffer {
   readonly label: string;
   /** `null`: the agent has not answered here yet, or has no such choice. */
   readonly models: readonly OfferedValue[] | null;
+  /** How many models `models` leaves out: an agent with many shows its default and those in use (#550). */
+  readonly moreModels?: number;
   readonly efforts: readonly OfferedValue[] | null;
   /** The model it starts on when none is named, when known. */
   readonly defaultModel: string | null;
@@ -680,10 +697,14 @@ function offerText(offer: AgentOffer): string {
       ...usedUp,
     ].join('\n');
   const parts = [`${head}:`];
-  if (offer.models)
+  if (offer.models) {
+    const more = offer.moreModels
+      ? `${offer.models.length > 0 ? '; ' : ''}${offer.moreModels} more, agent="${offer.id}" lists them`
+      : '';
     parts.push(
-      `  models: ${valueList(offer.models)}${offer.defaultModel ? `; default: ${offer.defaultModel}` : ''}`,
+      `  models: ${valueList(offer.models)}${more}${offer.defaultModel ? `; default: ${offer.defaultModel}` : ''}`,
     );
+  }
   if (offer.efforts) parts.push(`  efforts: ${valueList(offer.efforts)}`);
   parts.push('  modes: manual, auto', ...usedUp);
   return parts.join('\n');
@@ -1887,26 +1908,50 @@ export class SessionDesk {
     if ('ok' in device) return device;
     const { device: _device, ...rest } = args;
     if (kind === 'sessions_list') {
-      const extra = onlyKeys(rest, ['archived']);
+      if (rest['agent'] !== undefined)
+        return refused('Refused: the models of an agent on another device are not known here.');
+      const extra = onlyKeys(rest, ['archived', ...LIST_KEYS]);
       if (extra) return refused(extra);
+      const wish = listWish(rest);
+      if (wish.status === 'failed' || wish.status === 'ended')
+        return refused(`Refused: another device tells only which sessions are running, waiting or idle.`);
       if (!this.#host.listOn) return refused(`Refused: ${device.name} cannot be listed from here.`);
       const all = await this.#host.listOn(device.id);
       const reached = caller.main || this.#open ? all : startedFrom(caller.id, all);
       const wanted = rest['archived'] === true;
-      const sessions = reached.filter((row) => (row.archived === true) === wanted);
-      const left = wanted ? 0 : reached.length - sessions.length;
+      const visible = reached.filter((row) => (row.archived === true) === wanted);
+      const left = wanted ? 0 : reached.length - visible.length;
+      const own = new Set(startedFrom(caller.id, all));
+      const listed = chooseSessions(
+        visible.map((row) => ({
+          row,
+          title: row.label,
+          updatedAt: row.updatedAt,
+          status: row.activity ?? ('idle' as const),
+          own: own.has(row),
+          subagent: row.agentChild === true,
+        })),
+        wish,
+      );
+      const sessions = listed.rows.map(({ row }) => ({ ...row, label: listedTitle(row.label) }));
       const rows = sessions.map((row) => `${row.id}  ${row.activity ?? 'idle'}  ${row.agent}  ${row.label}`);
+      const what = wanted ? 'archived sessions' : 'sessions';
+      const none =
+        visible.length === 0 ? `No ${what} on ${device.name}.` : `No such ${what} on ${device.name}.`;
       return {
         ok: true,
-        text:
-          rows.length === 0 && left === 0
-            ? `No ${wanted ? 'archived ' : ''}sessions on ${device.name}.`
-            : [
-                `${wanted ? 'Archived sessions' : 'Sessions'} on ${device.name}:`,
-                ...rows,
-                ...archivedLeft(left),
-              ].join('\n'),
-        data: { device: device.id, sessions, ...(left > 0 ? { moreArchived: left } : {}) },
+        text: [
+          rows.length === 0 ? none : `${wanted ? 'Archived sessions' : 'Sessions'} on ${device.name}:`,
+          ...rows,
+          ...moreLines(listed, wish),
+          ...archivedLeft(left),
+        ].join('\n'),
+        data: {
+          device: device.id,
+          sessions,
+          ...moreData(listed),
+          ...(left > 0 ? { moreArchived: left } : {}),
+        },
       };
     }
     if (kind === 'session_read') {
@@ -2028,10 +2073,92 @@ export class SessionDesk {
       problems.push(
         valid === null
           ? `agent "${spec.agent.id}" has no ${field} choice, so "${wish}" cannot be applied; leave "${field}" out`
-          : `agent "${spec.agent.id}" offers no ${field} "${wish}"; valid ${field} ids: ${valueList(valid)}`,
+          : `agent "${spec.agent.id}" offers no ${field} "${wish}"; ${
+              field === 'model' && valid.length > MODELS_LISTED
+                ? this.#modelHelp(spec.agent, valid, wish)
+                : `valid ${field} ids: ${valueList(valid)}`
+            }`,
       );
     }
     return problems.length > 0 ? `Refused: ${problems.join('; ')}.` : out;
+  }
+
+  /** What helps after a wish that none of an agent's many models matched: the near ones, and where the rest is. */
+  #modelHelp(agent: NewSessionSpec['agent'], models: readonly OfferedValue[], wish: string): string {
+    const near = nearModels(models, wish);
+    const some = near.length > 0 ? near : this.#modelsUsed(agent, models);
+    return (
+      `it offers ${models.length} models` +
+      (some.length > 0 ? `; ${near.length > 0 ? 'near ids' : 'ids in use'}: ${valueList(some)}` : '') +
+      `; lotsman_sessions_list with agent="${agent.id}" lists all, and with a word in their name only those`
+    );
+  }
+
+  /** The models `agent` is used with, by any session here: its default first, then the last used. */
+  #modelsUsed(
+    agent: { readonly id: string; readonly account?: string },
+    models: readonly OfferedValue[],
+  ): OfferedValue[] {
+    const used = this.#host
+      .heads()
+      .filter((head) => head.agent === agent.id && head.agentAccount === agent.account)
+      .sort(byRecency)
+      .flatMap((head) => this.#host.modelOf?.(head.id) ?? head.reported?.model ?? head.wanted?.model ?? []);
+    return modelsInUse(models, used, defaultModelOf(this.#host.offered(agent.id, agent.account)));
+  }
+
+  /**
+   * Every agent as a start may name it. One with many models shows the default and those in use, unless `agent`
+   * asks for its models: then all of them, or those with every one of `words`.
+   */
+  #offers(asked: { readonly agent: string; readonly words: readonly string[] } | null): AgentOffer[] {
+    const views = this.#quotaHint(() => this.#quotaViews(), []);
+    return this.#host
+      .specContext()
+      .agents.filter((agent) => asked === null || agent.id === asked.agent)
+      .map((agent) => {
+        const offer = agentOffer(agent, this.#host.offered(agent.id, agent.account));
+        const all = offer.models;
+        const ids = all?.map((model) => model.id);
+        const usedUp = quotaBlocks(views, agentKey(agent.id, agent.account), ids).map(quotaBlockText);
+        const models =
+          all === null
+            ? null
+            : asked !== null
+              ? modelsWith(all, asked.words)
+              : all.length > MODELS_LISTED
+                ? this.#modelsUsed(agent, all)
+                : all;
+        const more = asked === null && all && models ? all.length - models.length : 0;
+        return {
+          ...offer,
+          models,
+          ...(more > 0 ? { moreModels: more } : {}),
+          ...(usedUp.length > 0 ? { usedUp } : {}),
+        };
+      });
+  }
+
+  /** `sessions_list` for one agent: what it offers, with every model, and no sessions. */
+  #offerOf(args: Record<string, unknown>): ControlResponse {
+    const extra = onlyKeys(args, ['agent', 'word']);
+    if (extra) return refused(`${extra} beside "agent", which lists the models of one agent and no sessions`);
+    const words = wordsOf(args['word']);
+    const agent = args['agent'];
+    const agents = typeof agent === 'string' ? this.#offers({ agent, words }) : [];
+    if (agents.length === 0) {
+      const ids = new Set(this.#host.specContext().agents.map(({ id }) => id));
+      return refused(`Refused: "agent" must be one of: ${[...ids].join(', ')}.`);
+    }
+    const none = words.length > 0 && agents.every(({ models }) => !models || models.length === 0);
+    return {
+      ok: true,
+      text: [
+        ...(none ? [`No model of ${agents[0]!.id} has "${words.join(' ')}" in its id or name.`] : []),
+        ...agents.map(offerText),
+      ].join('\n'),
+      data: { agents },
+    };
   }
 
   #idOf(args: Record<string, unknown>, keys: readonly string[]): string {
@@ -2382,8 +2509,10 @@ export class SessionDesk {
   }
 
   #list(caller: Caller, args: Record<string, unknown>): ControlResponse {
-    const extra = onlyKeys(args, ['archived']);
+    if (args['agent'] !== undefined) return this.#offerOf(args);
+    const extra = onlyKeys(args, ['archived', ...LIST_KEYS]);
     if (extra) return refused(extra);
+    const wish = listWish(args);
     const wanted = args['archived'] === true;
     const records = this.#host.heads();
     const away = archivedIds(records);
@@ -2399,35 +2528,41 @@ export class SessionDesk {
       : reached.filter((record) => away.has(record.id) && !isAgentChild(record)).length;
     // Here too: a start that took long has answered before its worktree was there.
     const worktrees = this.#host.ownFolder?.bySession();
-    const sessions = visible
-      .filter((record) => !isAgentChild(record) || older.get(record.parent!)?.has(record.id) !== true)
-      .map((record) => {
-        const subagent = isAgentChild(record);
-        const holder = subagent ? record.parent! : this.holderOf(record.id);
-        const worktree = worktrees?.get(record.id);
-        return {
-          id: record.id,
-          title: record.label,
-          agent: record.agent,
-          ...(record.agentAccount === undefined ? {} : { account: record.agentAccount }),
-          status: this.#status(record.id, () => this.#failureOf(record)),
-          held: this.#held.get(record.id) === caller.key,
-          ...(holder !== null ? { parent: holder } : {}),
-          ...(subagent ? { subagent } : {}),
-          ...(worktree ? { worktree } : {}),
-        };
-      });
-    const left = visible.length - sessions.length;
-    const views = this.#quotaHint(() => this.#quotaViews(), []);
-    const agents = this.#host.specContext().agents.map((agent) => {
-      const offer = agentOffer(agent, this.#host.offered(agent.id, agent.account));
-      const models = offer.models?.map((model) => model.id);
-      const usedUp = quotaBlocks(views, agentKey(agent.id, agent.account), models).map(quotaBlockText);
+    // A search looks at those too: it names what it wants.
+    const shown = isSearch(wish)
+      ? visible
+      : visible.filter(
+          (record) => !isAgentChild(record) || older.get(record.parent!)?.has(record.id) !== true,
+        );
+    const listed = chooseSessions(
+      shown.map((record) => ({
+        record,
+        title: record.label,
+        updatedAt: record.updatedAt,
+        status: this.#status(record.id, () => this.#failureOf(record)),
+        own: this.#below(record.id, caller.key),
+        subagent: isAgentChild(record),
+      })),
+      wish,
+    );
+    const sessions = listed.rows.map(({ record, status }) => {
+      const subagent = isAgentChild(record);
+      const holder = subagent ? record.parent! : this.holderOf(record.id);
+      const worktree = worktrees?.get(record.id);
       return {
-        ...offer,
-        ...(usedUp.length > 0 ? { usedUp } : {}),
+        id: record.id,
+        title: listedTitle(record.label),
+        agent: record.agent,
+        ...(record.agentAccount === undefined ? {} : { account: record.agentAccount }),
+        status,
+        held: this.#held.get(record.id) === caller.key,
+        ...(holder !== null ? { parent: holder } : {}),
+        ...(subagent ? { subagent } : {}),
+        ...(worktree ? { worktree } : {}),
       };
     });
+    const left = visible.length - shown.length;
+    const agents = this.#offers(null);
     const own = this.#mcpOf(caller);
     const offers = this.#host.specContext().mcpServers ?? [];
     const mcpServers = offers.map((offer) => ({
@@ -2444,11 +2579,13 @@ export class SessionDesk {
     const rows =
       sessions.length === 0
         ? [
-            wanted
-              ? 'No archived sessions in your reach.'
-              : caller.main
-                ? 'No sessions.'
-                : 'No sessions in your reach: you have started none.',
+            visible.length > 0
+              ? `No such ${wanted ? 'archived ' : ''}sessions in your reach.`
+              : wanted
+                ? 'No archived sessions in your reach.'
+                : caller.main
+                  ? 'No sessions.'
+                  : 'No sessions in your reach: you have started none.',
             ...archivedLeft(archived),
           ].join('\n')
         : sessions
@@ -2458,7 +2595,11 @@ export class SessionDesk {
                 `${'subagent' in row ? `  subagent of ${row.parent}` : 'parent' in row && !row.held ? `  under ${row.parent}` : ''}` +
                 `  ${row.title}${row.worktree ? `  in ${row.worktree.path} on ${row.worktree.branch}` : ''}`,
             )
-            .concat(left > 0 ? [`(${left} more ended subagents)`] : [], archivedLeft(archived))
+            .concat(
+              moreLines(listed, wish),
+              left > 0 ? [`(${left} more ended subagents)`] : [],
+              archivedLeft(archived),
+            )
             .join('\n');
     const waits = [...this.#starting].filter(({ key, waits }) => key === caller.key && waits !== null);
     const text = [
@@ -2493,6 +2634,7 @@ export class SessionDesk {
               })),
             }
           : {}),
+        ...moreData(listed),
         ...(left > 0 ? { moreSubagents: left } : {}),
         ...(archived > 0 ? { moreArchived: archived } : {}),
         agents,

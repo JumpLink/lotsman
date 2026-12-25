@@ -50,6 +50,7 @@ import configRow from './unit/core/config-row.test.ts';
 import mcpToggles from './unit/core/mcp-toggles.test.ts';
 import sessionInfo from './unit/core/session-info.test.ts';
 import piMcp from './unit/core/pi-mcp.test.ts';
+import sessionList from './unit/mcp/session-list.test.ts';
 import subagents from './unit/mcp/subagents.test.ts';
 import failure from './unit/core/failure.test.ts';
 import limitNotice from './unit/core/limit-notice.test.ts';
@@ -397,6 +398,7 @@ run({
   mcpToggles,
   sessionInfo,
   piMcp,
+  sessionList,
   subagents,
   cwd,
   devtoolsDeny,

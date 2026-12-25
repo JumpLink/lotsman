@@ -27,6 +27,7 @@ import { reportForAgents, type MemoryReport } from '../../core/memory-cause.ts';
 import { mcpInbox, type McpInbox } from '../../core/mcp-inbox.ts';
 import { storedQuota, type QuotaAnswer } from '../../core/quota.ts';
 import { runInbox, type RunInbox } from '../../core/run-inbox.ts';
+import { LIST_STATUSES, MAX_SESSIONS_LISTED, SESSIONS_LISTED } from '../../core/session-list.ts';
 import { readSkill } from '../../core/skills.ts';
 import { runAction, statusView, tasksView } from './task-commands.ts';
 import { parseParamPairs, SESSION_TMP_RULE } from '@lotsman/core';
@@ -79,6 +80,13 @@ export const WORKTREE_RULE =
   'worktree of its own: set settings.worktree in lotsman_session_start instead of running git worktree ' +
   'add, so that Lotsman knows whose it is. The rules of the repository itself come first.';
 
+/** The list leaves out most of a long history and of hundreds of models (#550), so an agent has to know how to ask. */
+export const LIST_RULE =
+  'lotsman_sessions_list is short on purpose: the sessions that work, wait or failed, your own and the ' +
+  'latest, and of an agent with many models its default and those in use. The rest is there: word searches ' +
+  'the titles, status filters, limit and skip go on, and agent="…" lists every model of one agent (with ' +
+  'word: those with it in their name). A model you know by name needs no look: just start with it.';
+
 /** The tools a supervised session has (`TOOLS_SCOPE_ENV=read`, ADR 0053): those that change and ask nothing. */
 const READ_TOOLS: ReadonlySet<string> = new Set([
   TOOL_STATUS,
@@ -100,7 +108,7 @@ export function lotsmanInstructions(
   ownTmp: boolean = false,
 ): string | null {
   const rules = [
-    ...(token !== null && token !== '' && !askOnly ? [SUBAGENT_RULE, WORKTREE_RULE] : []),
+    ...(token !== null && token !== '' && !askOnly ? [SUBAGENT_RULE, WORKTREE_RULE, LIST_RULE] : []),
     ...(ownTmp ? [SESSION_TMP_RULE] : []),
   ];
   return rules.length > 0 ? rules.join('\n\n') : null;
@@ -526,10 +534,12 @@ export function sessionTools(
         "when the folder (for a worktree, also its repository) is outside their roots, the mode is not manual or the agent's own mode skips " +
         'permission questions, and it starts only when they send it; a card they set aside comes back as ' +
         'a notice. Model and effort may be an id or a name lotsman_sessions_list shows; an unknown one is ' +
-        'refused with the valid ids. Refused past the limit of children running at once, past the depth ' +
-        'limit of the session tree, or when memory is low. Answers "started" with the id and the applied ' +
-        'settings, or "pending"; you then get a notice when its turn ends. While the processor is overloaded the ' +
-        'answer is "waiting": it starts later by itself, and you get a notice then.',
+        'refused with the ids that fit best. The list shows few models of an agent that has many, yet every ' +
+        'model of the agent can be started: lotsman_sessions_list with agent="…" names them all. Refused ' +
+        'past the limit of children running at once, past the depth limit of the session tree, or when ' +
+        'memory is low. Answers "started" with the id and the applied settings, or "pending"; you then ' +
+        'get a notice when its turn ends. While the processor is overloaded the answer is "waiting": it ' +
+        'starts later by itself, and you get a notice then.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -690,13 +700,44 @@ export function sessionTools(
         'The sessions in your reach: id, title, agent, status, whether you hold it, and its parent (the ' +
         'main session sees every session in Lotsman); then each agent a session can start on, with the ' +
         'models, efforts and modes it offered, and how many of your sessions run against the limit. ' +
-        'Read-only. Sessions the person archived are left out. With device: the sessions on that paired ' +
-        'device instead.',
+        'Read-only. Short by default: the sessions that work, wait or failed, your own and the latest, ' +
+        `${SESSIONS_LISTED} in all, with a count of the rest; of an agent with many models its default, those ` +
+        'in use and a count. For the rest: word (in the title), status, limit and skip; agent="…" lists all ' +
+        'models of that one agent. Sessions the person archived are left out. With device: the sessions on ' +
+        'that paired device instead.',
       inputSchema: {
         type: 'object',
         properties: {
           device: onDevice,
           archived: { type: 'boolean', description: 'List the archived sessions instead.' },
+          word: {
+            type: 'string',
+            description:
+              'Only sessions with this in their title (several words: all of them). With agent: only models ' +
+              'with it in their id or name.',
+          },
+          status: {
+            type: 'string',
+            enum: [...LIST_STATUSES],
+            description: 'Only sessions that do this now. Another device knows no failed or ended ones.',
+          },
+          limit: {
+            type: 'integer',
+            minimum: 1,
+            maximum: MAX_SESSIONS_LISTED,
+            description: `How many sessions to list. Omitted: ${SESSIONS_LISTED}.`,
+          },
+          skip: {
+            type: 'integer',
+            minimum: 0,
+            description: 'How many to pass over, to go on where the last answer stopped.',
+          },
+          agent: {
+            type: 'string',
+            description:
+              'An agent id: list everything this one agent offers, with every model, and no sessions. Only ' +
+              'word goes with it.',
+          },
         },
         additionalProperties: false,
       },

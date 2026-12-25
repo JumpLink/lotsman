@@ -162,6 +162,12 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
+- **`lotsman_sessions_list` answers short** (#550, [ADR 0023](docs/adr/0023-session-tools-in-every-session.md)): 15
+  sessions, first those that work, wait or failed, then the caller's own and the latest, and of an agent with more than
+  12 models its default, those in use and a count. The rest is reached with `word`, `status`, `limit` and `skip`, and all
+  models of one agent with `agent`. The same holds for archived sessions and for a paired device. With hundreds of
+  sessions and models an answer was over 100,000 characters; it is now below 8 KB. A start with an unknown model of such
+  an agent names the nearest ones instead of all.
 - **A conversation is quicker and can be stopped by voice** ([ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md)).
   "Stopp" and "Warte", said alone, are commands: "Stopp" silences the voice, and while Lotsman works it ends the turn;
   "Warte" keeps Lotsman silent for up to two minutes. "Nein, …" and "Ich meinte …" go to the agent at once instead of
