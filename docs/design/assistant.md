@@ -30,6 +30,16 @@ content, wired to nothing. `app/tests/probes/assistant-layout.ts` shows it, chec
 the control count, and a list of old messages does not help. Whoever wants to read back or write at length opens the
 chat as it is today. *Chat* is the better one if the main session is mostly typed to.
 
+## In another app
+
+The same view in the side panel of a host app, which switches it on ([ADR 0061](../adr/0061-the-main-session-as-voice-assistant.md),
+point 8). The panel has its own title, so there is no header bar; there is one conversation, so there is no list of
+sessions, and the button on the right leads to the text of the chat. Staged with an invented app.
+
+![](screenshots/assistant-host-panel.png)
+
+The view needs 264 px. The narrowest panel we know asks for 320, and every state fits there.
+
 ## Rules both keep
 
 - **The control never moves** and has a name that says what a tap does: "Tippen und sprechen", "Unterbrechen",

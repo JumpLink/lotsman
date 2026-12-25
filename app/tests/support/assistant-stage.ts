@@ -17,7 +17,14 @@ import Pango from '@girs/pango-1.0';
 // Reached past the barrel on purpose: a staged window, built from the parts the real one will use.
 import { ChatBackground } from '../../../packages/widget/src/chat-background.ts';
 import { avatarOf } from '../../src/frontends/gui/session-avatar.ts';
-import { SCENE, type Scene, type SceneName, type StagedSession, type Water } from './assistant-scenes.ts';
+import {
+  PANEL_SCENE,
+  SCENE,
+  type Scene,
+  type SceneName,
+  type StagedSession,
+  type Water,
+} from './assistant-scenes.ts';
 
 export type Direction = 'calm' | 'chat';
 
@@ -304,8 +311,13 @@ function header(title: Gtk.Widget, host: StageHost | null): Adw.HeaderBar {
 /**
  * Direction "calm": one exchange, one control. The whole lower middle is the control, so a thumb that
  * cannot see finds it, and it never moves between states.
+ *
+ * `panel`: the same view inside another app's side panel. The panel has a title of its own and that app
+ * has one conversation, so there is no header bar, no list of sessions and no way to other chats, only
+ * the way to this chat's text.
  */
-export function calmStage(host: StageHost): Stage {
+export function calmStage(host: StageHost, panel = false): Stage {
+  const scenes = panel ? PANEL_SCENE : SCENE;
   const title = new Adw.WindowTitle({ title: 'Lotsman' });
 
   const small = text('', ['stage-small', ...HEARD], 0.5);
@@ -338,7 +350,7 @@ export function calmStage(host: StageHost): Stage {
     marginStart: 12,
     marginEnd: 12,
   });
-  below.append(list);
+  if (!panel) below.append(list);
 
   const disc = new BoatDisc(132);
   const mark = new Gtk.Image({
@@ -377,7 +389,9 @@ export function calmStage(host: StageHost): Stage {
     if (on) typed.grab_focus();
   };
   const keyboard = roundButton('input-keyboard-symbolic', 'Schreiben', () => setTyping(!typing.visible));
-  const chats = roundButton('view-list-symbolic', 'Alle Chats', () => host.openChats());
+  const chats = panel
+    ? roundButton('format-justify-left-symbolic', 'Verlauf', () => host.openChats())
+    : roundButton('view-list-symbolic', 'Alle Chats', () => host.openChats());
   const thumb = new Gtk.Box({ spacing: 6, marginStart: 12, marginEnd: 12, marginBottom: 12 });
   thumb.append(keyboard);
   thumb.append(talk);
@@ -402,13 +416,13 @@ export function calmStage(host: StageHost): Stage {
   body.append(side);
   const view = new Adw.ToolbarView({ content: body });
   // Nothing but the name and the menu up here: what is used often is where the thumb is.
-  view.add_top_bar(header(title, null));
+  if (!panel) view.add_top_bar(header(title, null));
 
   let current: Scene = SCENE.rest;
   let answers: Gtk.Widget | null = null;
   let wide = false;
   const show = (name: SceneName): void => {
-    const scene = SCENE[name];
+    const scene = scenes[name];
     current = scene;
     state.label = scene.status;
     state.cssClasses = ['stage-state', ...(scene.mark.tone === 'open' ? ['is-open'] : [])];
@@ -586,3 +600,62 @@ export function chatStage(host: StageHost): Stage {
     },
   };
 }
+
+/**
+ * A bookkeeping app that embeds the talk view in its side panel: the app's own page on the left, its own
+ * title bar over the panel, and in it `calmStage` as a panel. Invented app, invented receipts.
+ */
+export function hostWindow(stage: Stage): Gtk.Widget {
+  const receipts = new Adw.PreferencesGroup({ title: 'Ohne Kategorie' });
+  for (const [name, detail] of [
+    ['Bürobedarf', '14. März · 23,80 €'],
+    ['Fahrkarte', '2. April · 41,00 €'],
+    ['Fachbuch', '19. Mai · 34,90 €'],
+  ] as const) {
+    const row = new Adw.ActionRow({ title: name, subtitle: detail });
+    row.add_suffix(new Gtk.Button({ label: 'Zuordnen', valign: Gtk.Align.CENTER }));
+    receipts.add(row);
+  }
+  const done = new Adw.PreferencesGroup({ title: 'Zugeordnet' });
+  for (const [name, detail] of [
+    ['Werkzeug', 'Arbeitsmittel · 118,00 €'],
+    ['Porto', 'Büro · 9,50 €'],
+  ] as const)
+    done.add(new Adw.ActionRow({ title: name, subtitle: detail }));
+  const list = new Adw.PreferencesPage({ hexpand: true });
+  list.add(receipts);
+  list.add(done);
+
+  const heading = new Gtk.Box({
+    spacing: 8,
+    marginTop: 12,
+    marginBottom: 12,
+    marginStart: 14,
+    marginEnd: 10,
+  });
+  heading.append(new Gtk.Image({ iconName: 'starred-symbolic', cssClasses: ['accent'] }));
+  heading.append(new Gtk.Label({ label: 'Assistent', xalign: 0, hexpand: true, cssClasses: ['heading'] }));
+  const close = new Gtk.Button({ iconName: 'window-close-symbolic', cssClasses: ['flat', 'circular'] });
+  setName(close, 'Schließen');
+  heading.append(close);
+  const panel = new Gtk.Box({
+    orientation: Gtk.Orientation.VERTICAL,
+    widthRequest: HOST_PANEL_PX,
+    hexpand: false,
+  });
+  panel.append(heading);
+  panel.append(new Gtk.Separator());
+  stage.widget.vexpand = true;
+  panel.append(stage.widget);
+
+  const body = new Gtk.Box();
+  body.append(list);
+  body.append(new Gtk.Separator({ orientation: Gtk.Orientation.VERTICAL }));
+  body.append(panel);
+  const view = new Adw.ToolbarView({ content: body });
+  view.add_top_bar(new Adw.HeaderBar({ titleWidget: new Adw.WindowTitle({ title: 'Belege 2025' }) }));
+  return view;
+}
+
+/** The side panel of the staged host. The narrowest one known asks for 320 px. */
+export const HOST_PANEL_PX = 360;
