@@ -1,7 +1,7 @@
 /**
  * A link inside another link (plan 4.8): the session host's frames (`host-server.ts`) carried over the
  * device channel, so a paired device follows and drives a session with the same calls a window uses over
- * the local link. The device node multiplexes any number of them on one channel (`DeviceNode`, topic
+ * the local link. The device node multiplexes any number of them on one channel (`DeviceTunnels`, topic
  * `s.link`); this file is only the end a server or a `LinkCaller` holds.
  *
  * What the frames may do is the server's check, per call, against the device's rights (`mayCall`). A
@@ -15,13 +15,21 @@ import { LinkCaller, type Frame, type FrameLink } from './local-link.ts';
 /** The topic of tunnel frames on the device channel. */
 export const TUNNEL_TOPIC = 's.link';
 
-/** One frame on the device channel: tunnel `t`, which end it goes to, and the frame or the end. */
+/** One frame on the device channel: tunnel `t`, which end it goes to, and one of `f`, `ack`, `from`, `end`. */
 export interface TunnelFrame {
   readonly t: string;
   readonly to: 'origin' | 'viewer';
   readonly f?: Frame;
+  /** The number of `f`, from 1. An older Lotsman sends none. */
+  readonly n?: number;
+  /** All frames up to this number arrived. */
+  readonly ack?: number;
+  /** Send the frames from this number on (again). */
+  readonly from?: number;
   readonly end?: true;
 }
+
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
 
 export function parseTunnelFrame(value: unknown): TunnelFrame | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -29,9 +37,13 @@ export function parseTunnelFrame(value: unknown): TunnelFrame | null {
   if (typeof v['t'] !== 'string' || v['t'] === '' || v['t'].length > 64) return null;
   if (v['to'] !== 'origin' && v['to'] !== 'viewer') return null;
   const f = v['f'];
-  if (v['end'] === true) return { t: v['t'], to: v['to'], end: true };
+  const t = v['t'];
+  const to = v['to'] as TunnelFrame['to'];
+  if (v['end'] === true) return { t, to, end: true };
+  if (isCount(v['ack'])) return { t, to, ack: v['ack'] };
+  if (isCount(v['from'])) return { t, to, from: v['from'] };
   if (typeof f !== 'object' || f === null || Array.isArray(f)) return null;
-  return { t: v['t'], to: v['to'], f: f as Frame };
+  return { t, to, f: f as Frame, ...(isCount(v['n']) ? { n: v['n'] } : {}) };
 }
 
 /** One end of a tunnel: frames handed in by the node, frames out through `send`. */
@@ -81,7 +93,7 @@ export class TunnelLink implements FrameLink {
     if (!this.#closed) this.#onFrame(frame);
   }
 
-  /** The other end (or the channel under it) went away. */
+  /** The other end went away. */
   ended(): void {
     if (this.#closed) return;
     this.#closed = true;

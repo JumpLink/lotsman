@@ -140,6 +140,7 @@ import subagentSessions from './unit/host/subagent-sessions.test.ts';
 import subagentWriting from './unit/host/subagent-writing.test.ts';
 import twinUpdates from './unit/core/twin-updates.test.ts';
 import deviceTunnel from './unit/host/device-tunnel.test.ts';
+import deviceTunnels from './unit/host/device-tunnels.test.ts';
 import hostFolders from './unit/host/folders.test.ts';
 import diedAtWork from './unit/core/died-at-work.test.ts';
 import interrupted from './unit/core/interrupted.test.ts';
@@ -381,6 +382,7 @@ run({
   localLink,
   deviceDesk,
   deviceTunnel,
+  deviceTunnels,
   hostFolders,
   diedAtWork,
   interrupted,
