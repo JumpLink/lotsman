@@ -9,6 +9,7 @@
  * command that installs the adapter.
  */
 
+import { mkdirSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 
 import { _, fmt } from '../../i18n.ts';
@@ -36,14 +37,19 @@ import {
   knownProgramName,
   recordLine,
   resolveAgent,
+  resolveDefaultWithNote,
+  resolveRecorded,
   selectPrograms,
   updateRecord,
+  withThrowawayAgent,
   type AgentCommand,
   type AgentDetection,
   type AgentUpdateMode,
   type LotsmanPaths,
   type ProgramState,
   type ProgramUpdater,
+  type ResolveContext,
+  type ThrowawayAgent,
   type UpdateRecord,
 } from '@lotsman/core';
 import {
@@ -57,7 +63,8 @@ import {
 } from '../../core/settings.ts';
 
 import { err, out, pickArgv } from './output.ts';
-import { adapterVersionsFile, listenPaths } from '../../core/paths.ts';
+import { resolveContext } from '../../core/agent-accounts.ts';
+import { adapterVersionsFile, listenPaths, optionsProbeDir } from '../../core/paths.ts';
 import { sharedUpdater } from '../../core/update-service.ts';
 import {
   readUpdateRecords,
@@ -205,6 +212,51 @@ async function installFromCatalog(paths: LotsmanPaths, id: string, yes: boolean)
   }
 }
 
+/**
+ * `--check [id]`: does this agent start? The way a chat starts it, up to an open session, and then it ends. No
+ * message is sent, so it costs nothing. CI does this with the shipped opencode (`scripts/check-shipped-agent`):
+ * 0.6 to 0.8.0 shipped one that did not start, and nothing had tried. Returns the exit code.
+ */
+export async function checkAgent(
+  spec: string,
+  context: ResolveContext,
+  setting: Settings['agent'],
+  cwd: string,
+  open?: ThrowawayAgent['open'],
+): Promise<number> {
+  const parsed = spec === '' ? { choice: null } : parseChoiceSpec(spec, launcherIds());
+  if ('problem' in parsed) {
+    err(parsed.problem);
+    return 1;
+  }
+  const { choice } = parsed;
+  const found = choice
+    ? resolveRecorded(choice.id, choice.source, context)
+    : { agent: resolveDefaultWithNote(context, setting).agent };
+  if ('problem' in found || found.agent === null) {
+    err('problem' in found ? found.problem : NO_AGENT_REMEDY);
+    return 1;
+  }
+  const { command: agent, source, version } = found.agent;
+  const name = `${agent.id} (${[SOURCE_LABEL[source], version].filter(Boolean).join(', ')})`;
+  try {
+    await withThrowawayAgent({ command: agent, cwd, ...(open ? { open } : {}) }, async (client, meta) => {
+      const { sessionId } = await client.newSession({ cwd, mcpServers: [], ...meta });
+      if (client.supportsCloseSession) await client.closeSession({ sessionId }).catch(() => undefined);
+    });
+  } catch (error) {
+    err(
+      fmt(_('{agent} did not start: {reason}'), {
+        agent: name,
+        reason: error instanceof Error ? error.message : String(error),
+      }),
+    );
+    return 1;
+  }
+  out(fmt(_('{agent} starts and opens a session'), { agent: name }));
+  return 0;
+}
+
 export interface UpdateTerminal {
   readonly updater: ProgramUpdater;
   readonly confirm: (question: string) => Promise<boolean>;
@@ -334,6 +386,10 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         type: 'string',
         describe: _('download the pinned copy of a catalog agent for this user (default: opencode)'),
       })
+      .option('check', {
+        type: 'string',
+        describe: _('start an agent and end it again, without a message: <id>, <id>:host or <id>:bundled'),
+      })
       .option('update', {
         type: 'string',
         describe: _('update an agent and its adapter: <id>, or only <id>:adapter (opencode, claude, pi)'),
@@ -381,6 +437,19 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         process.exitCode = 1;
         return;
       }
+    }
+    const check = pickArgv<string>(argv as Record<string, unknown>, 'check');
+    if (check !== undefined) {
+      const cwd = optionsProbeDir();
+      mkdirSync(cwd, { recursive: true, mode: 0o700 });
+      process.exitCode = await checkAgent(
+        check,
+        // In a Flatpak the host is asked only where the answer matters.
+        resolveContext(paths, true, !check.endsWith(':bundled')),
+        readSettings(file).settings.agent,
+        cwd,
+      );
+      return;
     }
     const updates = pickArgv<AgentUpdateMode>(argv as Record<string, unknown>, 'updates');
     if (updates !== undefined) {

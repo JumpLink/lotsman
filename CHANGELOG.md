@@ -8,6 +8,9 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **`lotsman agents --check [id]`** starts an agent as a chat does, opens a session and ends it, without a message. CI
+  does it with the pinned opencode, so a copy that does not start (0.6.0 to 0.8.0) cannot be released again.
+
 - **An app that embeds the chat can limit every agent to the app's own tools**
   ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)): `limits: { tools: 'host-only', dir }` for `LotsmanChat`
   and `runJob`. No shell, no files, no web, no servers, hooks or memory of the person's. Lotsman stands between the agent

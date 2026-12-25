@@ -185,7 +185,9 @@ platform package's own `latest` tag: that one points at an unrelated 1.18.18 wit
 
 **Refreshing the pin:** `./scripts/refresh-bundled-agent` (dry run) and `--write`. It resolves the
 version, verifies the registry's sha512, computes the sha256 `extra-data` needs, checks the binary's
-path in the archive, and updates both `bundled-agents.json` and the module in `package.json`. Then
+path in the archive, and updates both `bundled-agents.json` and the module in `package.json`. Then it builds the CLI and starts
+the new version once, up to an open session (`scripts/check-shipped-agent`); if that fails, do not
+commit the pin. Then
 re-run the `gjsify flatpak init --force …` line from AGENTS.md § Packaging. The catalog tests fail
 when the module in either `package.json` or the generated `eu.jumplink.Lotsman.json` disagrees with
 the catalog, so a forgotten `init --force` is red.

@@ -27,6 +27,7 @@ import {
   type ProbeStore,
 } from '@lotsman/core';
 
+import { checkAgent } from '../../../src/frontends/cli/agents.ts';
 import {
   FixtureAgent,
   opencodeConfigOptions,
@@ -378,6 +379,31 @@ export default async () => {
       expect(h.seen.opened).toBe(1);
       expect(h.seen.killed).toBe(1);
       t.done();
+    });
+  });
+
+  await describe('lotsman agents --check', async () => {
+    const context = (path: string | null): ResolveContext => ({
+      isolationFor: () => ({ home: '', config: '', data: '', state: '', cache: '' }),
+      detections: [{ id: 'opencode', title: 'OpenCode', source: 'host', path, version: '2.0.0' } as never],
+      bundledAvailable: () => false,
+    });
+
+    await it('opens a session, sends no message, and ends the agent', async () => {
+      const h = harness();
+      expect(await checkAgent('opencode', context('/fixture/opencode'), null, '/fixture', h.open)).toBe(0);
+      expect(h.methods().includes('session/new')).toBe(true);
+      expect(h.methods().includes('session/prompt')).toBe(false);
+      expect(h.seen).toStrictEqual({ opened: 1, closed: 1, killed: 0 });
+    });
+
+    await it('fails for an agent that ends at once, and for one that is not there', async () => {
+      const h = harness();
+      const ends = () => Promise.reject(new Error('the agent exited with code 1'));
+      expect(await checkAgent('opencode', context('/fixture/opencode'), null, '/fixture', ends)).toBe(1);
+      expect(await checkAgent('opencode:bundled', context(null), null, '/fixture', h.open)).toBe(1);
+      expect(await checkAgent('nobody', context(null), null, '/fixture', h.open)).toBe(1);
+      expect(h.seen.opened).toBe(0);
     });
   });
 
