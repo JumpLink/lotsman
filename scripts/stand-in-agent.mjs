@@ -56,6 +56,7 @@
  * | `LOTSMAN_STANDIN_TASKS`          | unset   | The first turn leaves a stoppable background script and a watcher behind; so many ms later the watcher wakes the agent. |
  * | `LOTSMAN_STANDIN_SUBAGENTS`      | unset   | The first turn starts two subagents the way opencode does: child sessions that outlive the turn. So many ms later one asks to write a file and ends, and the other fails. Each says what it does, and `session/close` with its id stops it. After `session/resume` each takes a prompt, running or ended. |
  * | `LOTSMAN_STANDIN_UNIQUE_ID`      | unset   | Name the first session after the process (`ses_standin_p<pid>`): a window starts one process per chat, and a session started over needs a second id. |
+ * | `LOTSMAN_STANDIN_CALLS`          | unset   | JSON, `[[server, tool, args?], …]`: the first turn calls these tools of its servers one after another, each with a row, and says what came back. For a host's own tools. |
  * | `LOTSMAN_STANDIN_TOOL`           | unset   | `<tool> <json>`: the first turn starts the `lotsman` server of its list and calls that tool; every turn says which servers the session has. |
  *
  * ```sh
@@ -115,6 +116,7 @@ const STEER_BACKGROUND = process.env.LOTSMAN_STANDIN_STEER === 'background';
 const TASKS_MS = number('LOTSMAN_STANDIN_TASKS', 0);
 const SUBAGENTS_MS = number('LOTSMAN_STANDIN_SUBAGENTS', 0);
 const TOOL = process.env.LOTSMAN_STANDIN_TOOL?.trim() ?? '';
+const CALLS = JSON.parse(process.env.LOTSMAN_STANDIN_CALLS || '[]');
 const SCRIPT_MS = number('LOTSMAN_STANDIN_SCRIPT_MS', 0);
 
 /**
@@ -403,7 +405,10 @@ input.on('line', (line) => {
   if (typeof message !== 'object' || message === null || message.method === undefined) return;
   if (message.id === undefined && !CLIENT_NOTIFICATIONS.has(message.method)) return;
   const { id, method, params = {} } = message;
-  if (Array.isArray(params.mcpServers)) servers = params.mcpServers;
+  if (Array.isArray(params.mcpServers)) {
+    servers = params.mcpServers;
+    if (CALLS.length > 0) connectServers();
+  }
   switch (method) {
     case 'initialize':
       clientNotices = params.clientCapabilities?.session?.notices != null;
@@ -562,6 +567,74 @@ async function sayTool(sessionId) {
   say(await callTool(name, args === '' ? {} : JSON.parse(args)).catch((error) => String(error)));
 }
 
+/** `LOTSMAN_STANDIN_CALLS`: the servers of the session, each started and asked for its tools at once, as a real agent does. */
+const links = new Map();
+
+function connectServers() {
+  for (const { name, command, args = [], env = [] } of servers) {
+    if (links.has(name)) continue;
+    const given = Object.fromEntries(env.map((entry) => [entry.name, entry.value]));
+    const child = spawn(command, args, {
+      env: { ...process.env, ...given },
+      stdio: ['pipe', 'pipe', 'ignore'],
+    });
+    const waiting = new Map();
+    let last = 0;
+    const post = (message) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
+    const request = (method, params = {}) =>
+      new Promise((resolve, reject) => {
+        waiting.set((last += 1), { resolve, reject });
+        post({ id: last, method, params });
+      });
+    child.stdin.on('error', () => undefined);
+    child.on('error', () => undefined);
+    // The servers of a session go with its agent.
+    process.stdin.on('end', () => child.kill());
+    child.on('exit', () => {
+      for (const { reject } of waiting.values()) reject(new Error(`the ${name} server is gone`));
+    });
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      const { id, result, error } = JSON.parse(line);
+      waiting.get(id)?.[error ? 'reject' : 'resolve'](error ? new Error(error.message) : result);
+      waiting.delete(id);
+    });
+    const clientInfo = { name: 'stand-in', version: '0' };
+    const ready = request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo })
+      .then(() => post({ method: 'notifications/initialized' }))
+      .then(() => request('tools/list'));
+    ready.catch(() => undefined);
+    links.set(name, { request, ready });
+  }
+}
+
+/** The calls themselves, titled as Claude Code titles them. */
+async function callHostTools(sessionId) {
+  for (const [server, tool, rawInput = {}] of CALLS.splice(0)) {
+    const toolCallId = `call_${server}_${tool}`;
+    const call = { toolCallId, title: `mcp__${server}__${tool}`, kind: 'other', rawInput };
+    notify(sessionId, { sessionUpdate: 'tool_call', ...call, status: 'in_progress' });
+    let status = 'completed';
+    let text;
+    try {
+      const link = links.get(server);
+      if (!link) throw new Error(`there is no ${server} server in this session`);
+      await link.ready;
+      const result = await link.request('tools/call', { name: tool, arguments: rawInput });
+      if (result.isError) status = 'failed';
+      text = result.content?.[0]?.text ?? '';
+    } catch (error) {
+      status = 'failed';
+      text = String(error);
+    }
+    notify(sessionId, { sessionUpdate: 'tool_call_update', toolCallId, status });
+    notify(sessionId, {
+      sessionUpdate: 'agent_message_chunk',
+      messageId: 'msg_standin_calls',
+      content: { type: 'text', text: `${tool}: ${text}\n\n` },
+    });
+  }
+}
+
 /** One tool call to the `lotsman` server of the list, over a process of its own, as a real agent makes it. */
 async function callTool(name, args) {
   const own = servers.find((server) => server.name === 'lotsman');
@@ -678,6 +751,7 @@ async function runTurn(id, sessionId, prompt) {
     }
 
     if (TOOL) await sayTool(sessionId);
+    await callHostTools(sessionId);
     const answer = MARKDOWN
       ? MARKDOWN_ANSWER.match(/[^]{1,12}/g)
       : RICH
