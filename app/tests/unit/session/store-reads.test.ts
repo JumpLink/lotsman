@@ -23,8 +23,10 @@ import { join } from 'node:path';
 
 import {
   createSessionStore,
+  forList,
   HEADS_LOOK_MS,
   labelOf,
+  needsNaming,
   newSession,
   type SessionRecord,
   type SessionStore,
@@ -342,10 +344,42 @@ export default async () => {
         );
         const read: string[] = [];
         const list = refreshedList(known, store.heads(), (id) => (read.push(id), store.get(id)));
-        expect(read.sort()).toStrictEqual(['ses_b', 'ses_new']);
+        expect(read.sort()).toStrictEqual(['ses_b']);
         const shown = (records: readonly SessionRecord[]) =>
-          records.map((record) => `${record.id} ${labelOf(record)} ${record.turns.length}`).sort();
+          records.map((record) => `${record.id} ${labelOf(record)}`).sort();
         expect(shown(list)).toStrictEqual(shown(store.all()));
+      });
+    });
+
+    await it('holds no transcript, only the lines a name is read from', async () => {
+      withStore(({ store }) => {
+        const talk = [say('user', 'the first question'), say('tool', 'a tool'), say('agent', 'the answer')];
+        const more = [...talk, say('user', 'and then'), say('agent', 'more'), say('user', 'a third')];
+        store.create(session('ses_titled', { title: 'Titled', turns: more }));
+        store.create(session('ses_bare', { turns: more }));
+        store.create(
+          session('ses_prompt', { title: 'Own', agentTitle: 'the first', turns: more, namedTitle: 'Named' }),
+        );
+        const list = refreshedList([], store.heads(), (id) => store.get(id));
+        const kept = Object.fromEntries(list.map(({ id, turns }) => [id, turns.map(({ text }) => text)]));
+        expect(kept).toStrictEqual({
+          ses_titled: [],
+          ses_bare: ['the first question', 'the answer', 'and then'],
+          ses_prompt: ['the first question'],
+        });
+        expect(list.map(labelOf).sort()).toStrictEqual(store.all().map(labelOf).sort());
+        expect(list.map(needsNaming)).toStrictEqual(store.all().map(needsNaming));
+        // Taking a listed record into another list changes nothing.
+        expect(list.map(forList)).toStrictEqual(list);
+      });
+    });
+
+    await it('reads no transcript at the start of a store whose sessions have titles', async () => {
+      withStore(({ store }) => {
+        store.create(session('ses_a', { title: 'A', turns: [say('user', 'a')] }));
+        const read: string[] = [];
+        refreshedList([], store.heads(), (id) => (read.push(id), store.get(id)));
+        expect(read).toStrictEqual([]);
       });
     });
   });

@@ -6,6 +6,7 @@
 
 import { READ_WINDOW, type SessionSource } from '@lotsman/core';
 import {
+  forList,
   forPrincipal,
   isAgentChild,
   labelOf,
@@ -52,8 +53,9 @@ export function ownSessions(
 
 /**
  * The list of a window brought up to date with the store: `known` as it was read before, `heads` as they are
- * now. A conversation is read (`load`) only where a row could not be drawn from what is there: a session the
- * window does not have yet, or one whose name comes from lines it has not seen.
+ * now. A conversation is read (`load`) only where a row could not be drawn from what is there: its name comes from
+ * lines the window has not seen. **No transcript is in the list**: it stays for as long as the window, and with
+ * every session's it held several hundred megabytes, which each collection of the JS engine walked again.
  */
 export function refreshedList(
   known: readonly SessionRecord[],
@@ -63,11 +65,9 @@ export function refreshedList(
   const byId = new Map(known.map((record) => [record.id, record]));
   return heads.flatMap(({ label, ...head }) => {
     if (isAgentChild(head)) return [{ ...head, turns: [] }];
-    const before = byId.get(head.id);
-    if (before) {
-      const record = { ...head, turns: before.turns };
-      if (labelOf(record) === label) return [record];
-    }
-    return load(head.id) ?? [];
+    const record = { ...head, turns: byId.get(head.id)?.turns ?? [] };
+    if (labelOf(record) === label) return [record];
+    const read = load(head.id);
+    return read ? forList(read) : [];
   });
 }
