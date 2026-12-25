@@ -30,7 +30,14 @@ and also records changes that are not a release of their own.
   *Disk Use* lists these folders with their chats and says what keeps one. *Remove Now…* saves the commits, what was
   staged, and the changed and new files to a file beside the sessions, checks it, and only then deletes the folder. A
   button in the chat brings everything back to the same place, on a new branch if the old one has moved on. Ignored files
-  that nobody can make again are named first, and without your yes the folder stays. Nothing is removed by itself.
+  that nobody can make again are named first, and without your yes the folder stays.
+
+- **An archived chat gives its working folder back** ([ADR 0060](docs/adr/0060-a-working-folder-of-its-own.md)). An hour
+  after you archive a chat with a working folder of its own, Lotsman saves its commits and changes and removes the
+  folder; for a session an agent started and ended it takes a day. Your next message brings folder, branch and changes
+  back before the agent starts. The chat says under its banner what happened or why the folder stays. Ignored files such
+  as `.env` are never removed without asking. Deleting a chat deletes what was saved too, and the question before says
+  how much exists only there. *Remove working folders of archived chats* in Preferences turns it off.
 
 - **Archive sessions, and delete them for good** ([ADR 0055](docs/adr/0055-archiving-and-deleting-sessions.md)).
   Swipe a row, or use its menu: the session leaves the list with everything it started, and *Undo* brings it back.

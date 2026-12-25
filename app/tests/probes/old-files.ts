@@ -97,6 +97,7 @@ function open(window: Adw.ApplicationWindow, files: OldFilesHost, staged: boolea
     },
     sessions: () => sessions,
     users: () => [],
+    keep: () => undefined,
     titleOf: (id) => (id === 'ses_one' ? 'Search in long lists' : 'The new settings page'),
     open: () => undefined,
   });

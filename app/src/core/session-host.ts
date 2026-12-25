@@ -62,6 +62,8 @@ import {
   transcriptHistory,
   folderGone,
   makeFolder,
+  runsAgent,
+  works,
 } from '@lotsman/core';
 import type { McpServer } from '@lotsman/acp/types';
 import {
@@ -69,6 +71,7 @@ import {
   LOCAL_PRINCIPAL,
   createSessionStore,
   createTurnWriter,
+  holdsPrompt,
   isAgentChild,
   type SessionStore,
   type TurnWriter,
@@ -82,13 +85,14 @@ import {
 import { _, fmt } from '../i18n.ts';
 
 import { fileConfigCache } from './config-cache.ts';
+import { ArchivedFolders, overTimes } from './archived-folders.ts';
 import { FolderKeeper } from './folder-keeper.ts';
 import { OwnFolders } from './own-folders.ts';
 import { configCacheFile, listenPaths, ownFoldersRoot } from './paths.ts';
 import { quotaStore } from './quota.ts';
 import { agentCallsOpen, remoteAgentReach } from './agent-calls.ts';
 import { devicePaths, readDevices } from './devices-state.ts';
-import { contextLimitSetting, folderSetupOf, readSettings } from './settings.ts';
+import { contextLimitSetting, folderSetupOf, keepsArchivedFolders, readSettings } from './settings.ts';
 import { serversWithoutWindow, withOwnToken } from './listen-mcp.ts';
 import { vouchFor } from './main-session.ts';
 
@@ -147,7 +151,13 @@ export function hostSessionOptions(
    * Archives and deletes this profile's sessions (ADR 0055) beside `service`, which holds the live ones.
    * `forget`: what this process keeps of a deleted one in memory; called before the files are cleaned.
    */
-  shelfFor: (service: SessionService, forget?: (ids: ReadonlySet<string>) => void) => SessionShelf;
+  shelfFor: (
+    service: SessionService,
+    folders: ArchivedFolders,
+    forget?: (ids: ReadonlySet<string>) => void,
+  ) => SessionShelf;
+  /** The worktrees of archived chats; whoever hosts the sessions starts it. */
+  archivedFolders: (service: SessionService) => ArchivedFolders;
   /** A stored session as a device resumes it (plan 4.8): the host's own record and resolution. */
   resume: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
   /** A subagent's stored session, to be read without an agent (ADR 0051). */
@@ -190,12 +200,38 @@ export function hostSessionOptions(
     agentReach: remoteAgentReach(
       () => agentCallsOpen(readSettings(paths.settingsFile).settings.agentCalls),
       (id) => own.head(id),
+      (id) => worktrees.isAway(id),
     ),
     takeImage: (device, tid, session) =>
       new FileInbox(join(listenPaths().stateDir, 'devices', 'inbox')).take(device, tid, session),
     deviceName: (id) => readDevices(devicePaths(listenPaths().stateDir)).get(id)?.name ?? null,
     flush: () => writer.flush(),
-    shelfFor: (service, forget) => {
+    archivedFolders: (service) =>
+      new ArchivedFolders({
+        folders: worktrees,
+        keeper: new FolderKeeper({
+          folders: worktrees,
+          log: (line) => console.log(`lotsman: ${line}`),
+          gentle: true,
+        }),
+        stateDir: listenPaths().stateDir,
+        heads: () => {
+          writer.flush();
+          return store.heads();
+        },
+        works: (id) => {
+          const hosted = service.find(id);
+          return hosted !== undefined && (works(hosted) || runsAgent(hosted));
+        },
+        // Settings nobody can read say nothing about it, so the folders stay.
+        isOn: () => {
+          const { settings, problem } = readSettings(paths.settingsFile);
+          return problem === null && !keepsArchivedFolders(settings);
+        },
+        log: (line) => console.log(`lotsman: ${line}`),
+        times: overTimes(),
+      }),
+    shelfFor: (service, folders, forget) => {
       const { stateDir } = listenPaths();
       const questions = questionBook(stateDir, () => new Date());
       return new SessionShelf({
@@ -214,6 +250,7 @@ export function hostSessionOptions(
           forget?.(new Set(ids));
           return [...forgetSetAside(paths.settingsFile, ids), ...forgetSessions(stateDir, ids)];
         },
+        folders,
         log: (line) => console.log(`lotsman: sessions — ${line}`),
       });
     },
@@ -297,7 +334,11 @@ export function hostSessionOptions(
       configCache,
       limitMemory,
       inheritedEnv: process.env,
-      append: (id, entries) => writer.append(id, entries),
+      append: (id, entries) => {
+        // Whoever ended it or started it over: it goes on in its folder (ADR 0060).
+        if (holdsPrompt(entries)) worktrees.goesOn(id);
+        writer.append(id, entries);
+      },
       history: transcriptHistory(store, writer),
       create: (record) => {
         writer.flush();

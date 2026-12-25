@@ -60,6 +60,8 @@ export interface DiskUseOptions {
   readonly users: AskUsers;
   readonly titleOf: TitleOf;
   readonly open: (id: string) => void;
+  /** *Keep Folder*: for the ignored files of `key`, in the folder of session `id`. */
+  readonly keep: (id: string, key: string) => void;
 }
 
 /** Of a long list of files the first few say what it is. */
@@ -358,6 +360,7 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
           host,
           users: options.users,
           titleOf: options.titleOf,
+          keep: options.keep,
           open: (id) => {
             dialog.close();
             options.open(id);

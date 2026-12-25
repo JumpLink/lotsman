@@ -169,6 +169,7 @@ export function stagedChatFolders(users: readonly FolderUser[]): readonly KeptFo
     sessions: users.slice(at, at + 1).map(({ id }) => id),
     saved: null,
     replaced: false,
+    deleted: false,
     bytes: null,
     stays: [],
     ignored: null,

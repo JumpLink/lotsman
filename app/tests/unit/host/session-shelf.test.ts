@@ -21,7 +21,9 @@ import {
   serveHostLink,
   type AgentCopies,
   type AgentCopiesPorts,
+  type FolderAtStake,
   type Principal,
+  type ShelfFolders,
 } from '@lotsman/core';
 import {
   archivedIds,
@@ -52,6 +54,7 @@ async function withShelf(
   more: {
     readonly asks?: (id: string) => boolean;
     readonly agents?: Partial<AgentCopies>;
+    readonly folders?: ShelfFolders;
   } = {},
 ): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'lotsman-shelf-'));
@@ -77,6 +80,7 @@ async function withShelf(
       ...more.agents,
     },
     forget: (ids) => (forgotten.push(...ids), []),
+    ...(more.folders ? { folders: more.folders } : {}),
     now: () => NOW,
   });
   try {
@@ -94,6 +98,21 @@ async function withShelf(
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+const STAKE: FolderAtStake = { what: 'saved', commits: 1, files: 2 };
+
+/** Worktrees that write down what they are asked for. */
+function shelfFolders(stake: () => FolderAtStake | null = () => STAKE) {
+  const log: unknown[] = [];
+  const folders: ShelfFolders = {
+    changes: 0,
+    about: () => ({ what: 'saved' }),
+    answer: async (id, key, remove) => (log.push([id, key, remove]), { what: remove ? 'saved' : 'kept' }),
+    atStake: async () => stake(),
+    forget: (gone, told) => void log.push([...gone].map((id) => [id, told(id)])),
+  };
+  return { folders, log };
 }
 
 export default async () => {
@@ -241,6 +260,95 @@ export default async () => {
       await h.says('A late word.').catch(() => undefined);
       expect([h.store.get(ROOT), h.store.get(CHILD)]).toStrictEqual([undefined, undefined]);
       await h.close();
+    });
+  });
+
+  await describe('session shelf — the worktrees of its sessions (ADR 0060)', async () => {
+    const PERSON: Principal = { kind: 'person' };
+
+    await it('a delete takes one along only when its question said so', async () => {
+      const { folders, log } = shelfFolders();
+      await withShelf(
+        async ({ shelf, add }) => {
+          for (const id of ['told', 'unasked', 'older']) add(id);
+          const [answer] = parseDeleteAnswers(
+            await callShelf(shelf, PERSON, 'delete.ask', { ids: ['told'] }),
+          );
+          expect(answer?.folder).toStrictEqual(STAKE);
+          await callShelf(shelf, PERSON, 'delete', { ids: ['told'], folders: true });
+          await callShelf(shelf, PERSON, 'delete', { ids: ['unasked'], folders: true });
+          // A window from before there was the sentence asks too, but its person has not read it.
+          await callShelf(shelf, PERSON, 'delete.ask', { ids: ['older'] });
+          await callShelf(shelf, PERSON, 'delete', { ids: ['older'] });
+          expect(log).toStrictEqual([[['told', STAKE]], [['unasked', null]], [['older', null]]]);
+        },
+        { folders },
+      );
+    });
+
+    await it('what cannot be looked at is not promised, and a failure there undoes no delete', async () => {
+      const { folders } = shelfFolders(() => {
+        throw new Error('no git here');
+      });
+      const failing: ShelfFolders = {
+        ...folders,
+        forget: () => {
+          throw new Error('/state/note.json');
+        },
+      };
+      await withShelf(
+        async ({ shelf, add, store }) => {
+          add('a');
+          const [answer] = await shelf.ask(['a']);
+          expect([answer?.id, answer?.folder]).toStrictEqual(['a', undefined]);
+          expect(await shelf.delete(['a'], false, true)).toStrictEqual({
+            done: ['a'],
+            busy: [],
+            kept: [],
+            left: ['/state/note.json'],
+          });
+          expect(store.get('a')).toBe(undefined);
+        },
+        { folders: failing },
+      );
+    });
+
+    await it('the answer about ignored files needs the right to delete, and names the files', async () => {
+      const { folders, log } = shelfFolders();
+      const device = (...rights: ('view' | 'start')[]): Principal => ({ kind: 'device', id: 'd', rights });
+      await withShelf(
+        async ({ shelf, add }) => {
+          add('a');
+          const answer = (who: Principal, more: Record<string, unknown> = {}): Promise<unknown> =>
+            callShelf(shelf, who, 'archive.folder.answer', {
+              ids: ['a'],
+              key: 'k',
+              remove: true,
+              ...more,
+            }).catch(() => 'refused');
+          for (const who of [
+            device('view'),
+            { kind: 'session', id: 'ses_x' },
+            { kind: 'agent', device: 'd', session: 'ses_x', rights: ['view', 'start'] },
+          ] as const)
+            expect(await answer(who)).toBe('refused');
+          expect(await answer(PERSON, { key: undefined })).toBe('refused');
+          expect(await answer(PERSON, { remove: 'yes' })).toBe('refused');
+          expect(await answer(PERSON, { ids: ['nobody'] })).toBe(null);
+          expect(log).toStrictEqual([]);
+          expect(await answer(device('view', 'start'))).toStrictEqual({ what: 'saved' });
+          expect(await answer(PERSON, { remove: false })).toStrictEqual({ what: 'kept' });
+          expect(log).toStrictEqual([
+            ['a', 'k', true],
+            ['a', 'k', false],
+          ]);
+          expect(await callShelf(shelf, PERSON, 'archive.folder', { ids: ['a'] })).toStrictEqual({
+            what: 'saved',
+          });
+          expect(await callShelf(shelf, PERSON, 'archive.folder', { ids: ['nobody'] })).toBe(null);
+        },
+        { folders },
+      );
     });
   });
 

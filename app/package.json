@@ -30,8 +30,9 @@
     "dev": "gjsify run build:gjs && gjsify run start",
     "dev:app": "gjsify run build:app && gjsify run start:app",
     "dev:app:dev": "gjsify run build:app:dev && gjsify run start:app:dev",
-    "test": "gjsify test && gjsify run test:folders",
+    "test": "gjsify test && gjsify run test:folders && gjsify run test:keeper",
     "test:folders": "gjsify test --entry tests/test-folders.mts --outdir dist/folders",
+    "test:keeper": "gjsify test --entry tests/test-keeper.mts --outdir dist/keeper",
     "test:real-agent": "gjsify build tests/integration/acp-real-agent.ts --app gjs --outfile dist/acp-real-agent.gjs.mjs && gjsify run dist/acp-real-agent.gjs.mjs",
     "test:i18n": "gjsify run i18n:compile && gjsify build tests/probes/i18n-de.ts --app gjs --outfile dist/i18n-de.gjs.mjs && LANGUAGE=de LANG=de_DE.UTF-8 gjsify run dist/i18n-de.gjs.mjs",
     "test:schema": "node ../scripts/check-schema.mjs"

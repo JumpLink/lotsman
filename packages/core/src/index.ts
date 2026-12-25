@@ -477,10 +477,12 @@ export {
   isBranchName,
   isOwnFolderId,
   isStartPoint,
+  hasNoChat,
   neverUsed,
   OWN_FOLDER_LOCK,
   ownBranchName,
   ownFolderElsewhere,
+  ownFolderGoesLine,
   ownFolderLine,
   ownFolderMade,
   ownFolderName,
@@ -489,6 +491,7 @@ export {
   ownFolderProblemText,
   ownFolderReach,
   UNUSED_MS,
+  type DeletedChat,
   type OwnFolderNote,
   type OwnFolderOffer,
   type OwnFolderProblem,
@@ -575,6 +578,25 @@ export {
   type RestoreAnswer,
   type SavedState,
 } from './disk/saved-folder.ts';
+export {
+  archivedFolderText,
+  atStakeText,
+  folderOver,
+  ignoredText,
+  isDue,
+  keepFolderLabel,
+  OVER_TIMES,
+  parseArchivedFolder,
+  parseAtStake,
+  removeAnywayLabel,
+  sessionOver,
+  waitOn,
+  type ArchivedFolderView,
+  type FolderAtStake,
+  type FolderWait,
+  type Over,
+  type OverTimes,
+} from './disk/over-folder.ts';
 export { diskNotice, fileSystemName, keptTexts, refusedText } from './disk/words.ts';
 export { canSupervise } from './supervised.ts';
 export { sessionMeta, type SessionMeta } from './session-meta.ts';
@@ -642,8 +664,10 @@ export { ChildChat, storedSubagent, type StoredSubagent } from './host/child-cha
 export { ownAgentSession, type ChatBackend, type ChatBackendFactory } from './host/chat-backend.ts';
 export { HostedSession, type HostedView, type ViewerEvents } from './host/hosted-session.ts';
 export {
+  runsAgent,
   SessionService,
   statusOf,
+  works,
   type LiveStatus,
   type RestartOutcome,
   type SessionServiceOptions,
@@ -660,6 +684,7 @@ export {
   type ArchiveOutcome,
   type DeleteAnswer,
   type DeleteOutcome,
+  type ShelfFolders,
   type ShelfOp,
   type ShelfPorts,
 } from './host/session-shelf.ts';

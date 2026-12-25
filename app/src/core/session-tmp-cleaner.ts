@@ -33,7 +33,7 @@ import {
   type InUse,
   type Repository,
 } from '@lotsman/core';
-import { archivedIds, localParentOf, type SessionHead } from '@lotsman/session';
+import { archivedSince, type SessionHead } from '@lotsman/session';
 
 import { runQuietly } from './disk-script.ts';
 import { writePrivateFile } from './private-file.ts';
@@ -88,18 +88,10 @@ export interface PassResult {
 
 /** When each archived session was put away: by itself, or with what it hangs under. */
 function archivedTimes(heads: readonly SessionHead[]): (id: string) => number | null {
-  const byId = new Map(heads.map((head) => [head.id, head]));
-  const away = archivedIds(heads);
+  const since = archivedSince(heads);
   return (id) => {
-    if (!away.has(id)) return null;
-    const seen = new Set<string>();
-    for (let at = byId.get(id); at && !seen.has(at.id);) {
-      seen.add(at.id);
-      if (at.archivedAt !== undefined) return Date.parse(at.archivedAt);
-      const up = localParentOf(at);
-      at = up === null ? undefined : byId.get(up);
-    }
-    return null;
+    const at = since(id);
+    return at === null ? null : Date.parse(at);
   };
 }
 

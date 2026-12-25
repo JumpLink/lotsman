@@ -76,6 +76,7 @@ sessions out unless it is asked for them.
 | its lines in the debug log of the agents' traffic | `acp-trace*.jsonl` |
 | pictures a device sent ahead for it | `devices/inbox/` |
 | its name on its temporary folder; the folder itself a day later ([0057](0057-disk-space-and-what-agents-leave.md)) | `session-tmp/` |
+| the worktree Lotsman made for it and what was saved of it, when no other session has it and the question said so ([0060](0060-a-working-folder-of-its-own.md)) | `worktrees/`, `worktrees.d/` |
 | the agent's transcript, where the agent can delete, on every account in the settings that has one, and a copy that was set aside ([0056](0056-several-accounts-for-one-agent.md)) | the agent's own store |
 
 | Stays | Why |

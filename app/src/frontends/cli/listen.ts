@@ -77,6 +77,7 @@ import { keepEndedAgents } from '../../core/ended-agents.ts';
 import { memoryNotice } from '../../core/memory-notice.ts';
 import { memoryReport, roomForSession, startMemoryWatch } from '../../core/memory-watch.ts';
 import { restUnwatchedAgents } from '../../core/rest-unwatched.ts';
+import type { ArchivedFolders } from '../../core/archived-folders.ts';
 import { FolderKeeper, settleFolders } from '../../core/folder-keeper.ts';
 import { OwnFolders, tidyOwnFolders } from '../../core/own-folders.ts';
 import { cleanSessionTmp } from '../../core/session-tmp-cleaner.ts';
@@ -254,6 +255,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     let tmpCleaner: ReturnType<typeof cleanSessionTmp> | null = null;
     let folderTidier: ReturnType<typeof tidyOwnFolders> | null = null;
     let folderSettler: ReturnType<typeof settleFolders> | null = null;
+    let archivedFolders: ArchivedFolders | null = null;
     let takeOverFor: { service: RunningHost['service']; host: TakeOverHost } | null = null;
     const takeOverSource = (): TakeOverHost | null => {
       if (!sessionHost) return null;
@@ -474,7 +476,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       },
       log: (line) => err(fmt(_('  sessions: {line}'), { line })),
     });
-    const shelf = hostOptions.shelfFor(service, (ids) => {
+    const archived = hostOptions.archivedFolders(service);
+    const shelf = hostOptions.shelfFor(service, archived, (ids) => {
       left.forget(ids);
       for (const id of ids) turnJournal.drop(id);
     });
@@ -518,6 +521,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         const chatFolders = new OwnFolders({ root: ownFoldersRoot(), log: said });
         folderTidier = tidyOwnFolders(chatFolders, () => sessionStore.heads().map(({ cwd }) => cwd), said);
         folderSettler = settleFolders(new FolderKeeper({ folders: chatFolders, log: said }), said);
+        archived.start();
+        archivedFolders = archived;
         serveTunnel = (deviceId, link) =>
           serveHostLink(link, {
             service,
@@ -656,6 +661,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       tmpCleaner?.close();
       folderTidier?.close();
       folderSettler?.close();
+      archivedFolders?.close();
       updates.stop();
       agentUse.close();
       memoryWatch?.close();

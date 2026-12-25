@@ -41,6 +41,7 @@ export declare const InternalChildren: [
   'parentButton',
   'noticeBanner',
   'archivedBanner',
+  'archivedFolderHost',
 ];
 
 /** The `_`-prefixed members GJS installs for them. Merge it into the class interface. */
@@ -64,4 +65,5 @@ export interface Children {
   _parentButton: Gtk.Button;
   _noticeBanner: Adw.Banner;
   _archivedBanner: Adw.Banner;
+  _archivedFolderHost: Adw.Bin;
 }

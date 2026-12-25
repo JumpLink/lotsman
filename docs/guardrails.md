@@ -42,17 +42,21 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   window and provider names, and the id the person gave a further account (`claude@work`), never a session,
   whose account it is or an amount of money ([ADR 0046](adr/0046-asking-for-the-allowance.md)). Lotsman asks the agent, never the provider, and
   never reads the agent's credential for it. Backup tier: `derived`.
-- **A git worktree is removed only by a person's yes** in a dialog that names it
+- **A git worktree Lotsman did not make is removed only by a person's yes** in a dialog that names it
   ([ADR 0057](adr/0057-disk-space-and-what-agents-leave.md)), after everything that could keep it was looked at again,
   and never with `--force`. No tool lets an agent do it. What cannot be told keeps it. `<state dir>/disk-told.json`
   (`0600`) holds mount points and stages, no path of a project. Backup tier: `derived`.
 - **A worktree Lotsman made for a chat** ([ADR 0060](adr/0060-a-working-folder-of-its-own.md)) is in
   `$XDG_DATA_HOME/lotsman/worktrees/`, and `worktrees.d/` beside it (`0600`) says which session has which, with the path of
-  the repository. *Remove Now* in *Disk Use* is a person's yes as well, and no tool has one; its folder goes only after
+  the repository. It goes by itself an hour after the person archived the chat, or a day after the session that started
+  it ended it: the archive is the yes. `keepArchivedFolders` in the settings turns that off. The time is counted while
+  Lotsman runs, never read off a clock, and only sessions that are in the store and over count (`<state dir>/archived-folders.json`,
+  `0600`, backup tier `derived`). *Remove Now* in *Disk Use* is a person's yes as well, and no tool has one; the folder goes only after
   everything in it that git does not ignore was saved and read back. **At every moment the whole folder or that file is
   there**, also after a crash. `worktrees.d/<id>.bundle` (`0600`) is that file: commits, changes and untracked files, so
   it can hold a secret, and none of it ever gets into the repository but what was committed or staged there before. It
-  goes with the note. Ignored files that nobody can make again are named first, and a yes is to exactly these. An agent
+  goes with the note, and with its session when the question before the delete said so. Ignored files that nobody can make
+  again are never removed by themselves: they are named first, and a yes is to exactly these. An agent
   can neither remove nor bring back. Only one that no session ever got is taken back by itself: after a
   start that failed, or ten minutes after a crash by the process that hosts the sessions, never when a file of somebody's is in it. By force only one that git was
   still making, and only at `worktrees/<id>/<name>` of this very directory. Backup tier: `state`.

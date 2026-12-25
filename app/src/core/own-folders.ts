@@ -18,6 +18,7 @@ import {
   isOwnFolderId,
   isStartPoint,
   MOST_COPY_LIST,
+  hasNoChat,
   neverUsed,
   notFetchedLine,
   OWN_FOLDER_LOCK,
@@ -267,6 +268,18 @@ done`;
 const lines = (...all: readonly string[]): string => `${all.join('\n')}\n`;
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+/** `note` without what it says of the ends of `ids`. */
+export function without(note: OwnFolderNote, ids: ReadonlySet<string>): OwnFolderNote {
+  const { ended, replaced, ...rest } = note;
+  const ends = Object.entries(ended ?? {}).filter(([id]) => !ids.has(id));
+  const others = (replaced ?? []).filter((id) => !ids.has(id));
+  return {
+    ...rest,
+    ...(ends.length > 0 ? { ended: Object.fromEntries(ends) } : {}),
+    ...(others.length > 0 ? { replaced: others } : {}),
+  };
+}
+
 export interface OwnFoldersOptions {
   /** Where the worktrees are, `…/worktrees`; the notes are in `…/worktrees.d`. */
   readonly root: string;
@@ -436,7 +449,7 @@ export class OwnFolders {
     const { copied, line } = note.checkout
       ? await this.#copy(note.checkout, note.path, signal)
       : { copied: [], line: null };
-    if (copied.length > 0) this.write(id, { ...note, copied });
+    if (copied.length > 0) this.write(id, { ...(this.note(id) ?? note), copied });
     const { setup } = this.#setupOf(id, note, new AbortController().signal);
     return { ...(line ? { lines: [line] } : {}), ...(setup ? { setup } : {}) };
   }
@@ -545,9 +558,63 @@ export class OwnFolders {
     return all;
   }
 
-  /** `session` works where `other` does: it took that one's place (ADR 0029). */
+  /** The worktree of `session` was saved and removed, or is about to be gone. */
+  isAway(session: string): boolean {
+    return this.ids().some((id) => {
+      const note = this.note(id);
+      return (
+        note !== null && note.state !== 'made' && note.state !== 'making' && note.sessions.includes(session)
+      );
+    });
+  }
+
+  /** `session` works where `other` does: it took that one's place (ADR 0029), which counts for nothing from now on. */
   joinAs(other: string, session: string): void {
-    for (const id of this.ids()) if (this.note(id)?.sessions.includes(other)) this.#join(id, session);
+    for (const id of this.ids()) {
+      if (!this.note(id)?.sessions.includes(other)) continue;
+      this.#join(id, session);
+      this.#change(id, (note) => ({ ...note, replaced: [...new Set([...(note.replaced ?? []), other])] }));
+    }
+  }
+
+  /**
+   * Whoever started `session` ended it for good. `cwd`: where it works, for one that is a guest in the worktree of
+   * another. Not for a stop, and not for an agent that rests.
+   */
+  end(session: string, cwd: string | null): void {
+    for (const id of this.ids())
+      this.#change(id, (note) =>
+        note.sessions.includes(session) || (cwd !== null && isInside(cwd, note.path))
+          ? { ...note, ended: { ...note.ended, [session]: this.#now() } }
+          : null,
+      );
+  }
+
+  /** `session` got a message: whoever ended it or started it over, it goes on. */
+  goesOn(session: string): void {
+    for (const id of this.ids())
+      this.#change(id, (note) =>
+        note.ended?.[session] === undefined && !note.replaced?.includes(session)
+          ? null
+          : without(note, new Set([session])),
+      );
+  }
+
+  /** Change what is written down; `null` leaves it. Not for its state, which is for whoever has the lock. */
+  #change(id: string, change: (note: OwnFolderNote) => OwnFolderNote | null): void {
+    try {
+      const note = this.note(id);
+      const next = note && change(note);
+      if (next) this.write(id, next);
+    } catch (error) {
+      this.#options.log(`a chat's working folder was not written down: ${reasonOf(error)}`);
+    }
+  }
+
+  /** Nothing of it is left: neither a folder nor a saved state that anybody wants. */
+  drop(id: string): void {
+    const note = this.note(id);
+    if (note !== null) this.#forget(id, note);
   }
 
   /** The six characters of the worktree that `cwd` is or was in, by the notes. */
@@ -594,7 +661,10 @@ export class OwnFolders {
 
   /** Those that no chat has. */
   unused(): string[] {
-    return this.ids().filter((id) => this.note(id)?.sessions.length === 0);
+    return this.ids().filter((id) => {
+      const note = this.note(id);
+      return note !== null && hasNoChat(note);
+    });
   }
 
   async #undo(id: string, note: OwnFolderNote, how: 'half' | 'whole', branch: boolean): Promise<boolean> {

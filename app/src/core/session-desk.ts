@@ -212,6 +212,8 @@ export interface SessionHost {
     check(cwd: string, wish: OwnFolderWish): Promise<OwnFolderOffer | OwnFolderProblem>;
     /** The one each session has. */
     bySession(): ReadonlyMap<string, { readonly path: string; readonly branch: string }>;
+    /** Whether the worktree of `session` was saved and removed, and a message would bring it back. */
+    isAway?(session: string): boolean;
   };
   /** Whether the device has the memory for one more session (ADR 0050). */
   room(): SessionRoom;
@@ -1956,6 +1958,10 @@ export class SessionDesk {
     // agent again on this device, beside the one that carries on there.
     const moved = this.#host.head(id)?.movedTo;
     if (moved) return refused(`Refused: session ${id} continues on ${moved.name}. Send it there.`);
+    if (!this.#below(id, caller.key) && this.#host.ownFolder?.isAway?.(id))
+      return refused(
+        `Refused: session ${id} was put away with its working folder, and only its person or whoever started it brings that back.`,
+      );
     const limit = this.#calls.check(caller.key, this.#keyOf(id));
     if (limit) return refused(limit);
     // A retired child is reopened, which starts its agent again: the same limit and check as a start.

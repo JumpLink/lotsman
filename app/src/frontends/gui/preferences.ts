@@ -119,6 +119,9 @@ export interface PreferencesActions {
   readonly memoryAgents?: () => readonly MemoryAgentChoice[];
   /** Whether sessions that ran in Auto go on in it after a restart (ADR 0045). Absent: no such switch. */
   readonly loadAutoAfterRestart?: () => boolean;
+  /** Whether the working folders of archived chats stay (ADR 0060). */
+  readonly loadKeepArchivedFolders?: () => boolean;
+  readonly saveKeepArchivedFolders?: (on: boolean) => { readonly backup: string | null };
   /** Persist it; throws like `save`. */
   readonly saveAutoAfterRestart?: (on: boolean) => { readonly backup: string | null };
   /** The person's setup commands for new worktrees, by the repository's git folder (ADR 0060). */
@@ -626,6 +629,8 @@ export class PreferencesDialog {
     group.add(ask);
     const auto = this.#autoRow(save);
     if (auto) group.add(auto);
+    const folders = this.#archivedFoldersRow(save);
+    if (folders) group.add(folders);
     return group;
   }
 
@@ -673,6 +678,29 @@ export class PreferencesDialog {
       group.add(row);
     }
     return group;
+  }
+
+  /** On is what Lotsman does by itself, so the row is the other way round than what the file says. */
+  #archivedFoldersRow(save: (write: () => { readonly backup: string | null }) => void): Adw.SwitchRow | null {
+    const { loadKeepArchivedFolders, saveKeepArchivedFolders } = this.#actions;
+    if (!loadKeepArchivedFolders || !saveKeepArchivedFolders) return null;
+    let keeps = true;
+    try {
+      keeps = loadKeepArchivedFolders();
+    } catch {
+      // Unreadable settings: nothing is removed.
+    }
+    const row = new Adw.SwitchRow({
+      title: _('Remove working folders of archived chats'),
+      subtitle: _(
+        'An hour after you archive a chat with a working folder of its own, Lotsman saves its changes and commits and removes the folder. Your next message in the chat brings it back. Files that git ignores are not saved: when they cannot be made again, you are asked first.',
+      ),
+      active: !keeps,
+    });
+    row.connect('notify::active', () => {
+      if (!this.#rendering) save(() => saveKeepArchivedFolders(!row.active));
+    });
+    return row;
   }
 
   /** The same choice as “Always” on the window's card about Auto. */

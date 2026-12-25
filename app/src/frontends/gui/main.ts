@@ -186,6 +186,8 @@ import {
   withOwnFolder,
   withNewChatMemory,
   autoAfterRestart,
+  keepsArchivedFolders,
+  withArchivedFoldersKept,
   withAutoAfterRestart,
   withPermissionMode,
   withDictationAutoSend,
@@ -262,6 +264,7 @@ import {
 } from '../../core/paths.ts';
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { installSessionScopes } from '../../core/session-scopes.ts';
+import { keptFolders, withKept, type ArchivedFolders } from '../../core/archived-folders.ts';
 import { FolderKeeper, settleFolders } from '../../core/folder-keeper.ts';
 import { OwnFolders, tidyOwnFolders } from '../../core/own-folders.ts';
 import { installSessionTmp, sessionFolders } from '../../core/session-tmp.ts';
@@ -682,13 +685,13 @@ const sessionService = new SessionService({
 // a viewer there and survives the window; otherwise this process hosts and holds the lock.
 const remoteHost = await connectSessionHost(listenPaths().stateDir);
 let windowShelf: SessionShelf | undefined;
+let windowArchived: ArchivedFolders | undefined;
 /** Archiving and deleting where this window holds the sessions itself (ADR 0055): one for it and its devices. */
 function ownShelf(): SessionShelf {
-  windowShelf ??= hostSessionOptions(
-    paths,
-    { store: sessionStore, writer: turnWriter },
-    () => mcpServers,
-  ).shelfFor(sessionService);
+  if (windowShelf) return windowShelf;
+  const host = hostSessionOptions(paths, { store: sessionStore, writer: turnWriter }, () => mcpServers);
+  windowArchived = host.archivedFolders(sessionService);
+  windowShelf = host.shelfFor(sessionService, windowArchived);
   return windowShelf;
 }
 const hostLock = remoteHost ? null : holdHostLock(listenPaths().stateDir);
@@ -812,11 +815,13 @@ const diskHost: DiskHost = {
   remove: async (shown, sessions) =>
     diskStaged ? { removed: false, because: [] } : removeWorktree(shown, sessions),
   chatFolders: async (users, signal, onProgress) =>
-    diskStaged ? stagedChatFolders(users) : folderKeeper.list(users, signal, onProgress),
-  removeChatFolder: async (id, agreed, users) =>
+    diskStaged
+      ? stagedChatFolders(users)
+      : withKept(await folderKeeper.list(users, signal, onProgress), keptFolders(listenPaths().stateDir)),
+  removeChatFolder: async (id, agreed, users, forGood) =>
     diskStaged
       ? { removed: false, stays: ['busy'], ignored: null, toSave: null }
-      : folderKeeper.remove(id, { agreed, users }),
+      : folderKeeper.remove(id, { agreed, users, forGood }),
   oldFiles: {
     look: async (sessions, signal, onProgress) =>
       diskStaged
@@ -882,6 +887,10 @@ if (!remoteHost) windowQuestions.cancelStale();
 const turnWriter = createTurnWriter(sessionStore);
 /** What is read again and again of the store, by this window and by paired devices: never a whole pass. */
 const mySessions = ownSessions(sessionStore, () => turnWriter.flush());
+if (hostLock) {
+  ownShelf();
+  windowArchived?.start();
+}
 windowTakeOver = takeOverHost(
   hostedPorts({
     store: sessionStore,
@@ -1048,7 +1057,10 @@ const status = await runAdwaitaApp({
     const win = new MainWindow(app, {
       hooks,
       sessionService,
-      ...(tmpFolders ? { sessionEnded: (id: string) => tmpFolders.end(id) } : {}),
+      sessionEnded: (id: string) => {
+        tmpFolders?.end(id);
+        chatFolders.end(id, mySessions.head(id)?.cwd ?? null);
+      },
       deviceLooks,
       // The sessions the host runs: `listen`'s over the link, else this process's own service.
       ...(remoteHost
@@ -1174,6 +1186,7 @@ const status = await runAdwaitaApp({
           check: async (cwd, wish) =>
             (await nearlyFull(ownFoldersRoot())) ? { why: 'space' } : chatFolders.check(cwd, wish),
           bySession: () => chatFolders.bySession(),
+          isAway: (session) => chatFolders.isAway(session),
         },
         setup: ({ common }) => folderSetupOf(readSettings(paths.settingsFile).settings, common) ?? '',
         saveSetup: ({ common }, command) =>
@@ -1181,6 +1194,8 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withFolderSetup(readSettings(paths.settingsFile).settings, common, command),
           ),
+        goesWithArchive: () =>
+          process.platform === 'linux' && !keepsArchivedFolders(readSettings(paths.settingsFile).settings),
         remembered: ({ common }) => wantsOwnFolder(readSettings(paths.settingsFile).settings, common),
         remember: ({ common }, on) => {
           const { settings } = readSettings(paths.settingsFile);
@@ -1444,6 +1459,12 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withAutoAfterRestart(readSettings(paths.settingsFile).settings, on),
           ),
+        loadKeepArchivedFolders: () => keepsArchivedFolders(readSettings(paths.settingsFile).settings),
+        saveKeepArchivedFolders: (on) =>
+          saveSettings(
+            paths.settingsFile,
+            withArchivedFoldersKept(readSettings(paths.settingsFile).settings, on),
+          ),
         loadFolderSetup: () => readSettings(paths.settingsFile).settings.folderSetup ?? {},
         saveFolderSetup: (common, command) =>
           saveSettings(
@@ -1645,6 +1666,7 @@ resting?.close();
 tmpCleaner?.close();
 folderTidier?.close();
 folderSettler?.close();
+windowArchived?.close();
 memoryWatch?.close();
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();

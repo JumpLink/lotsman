@@ -305,6 +305,62 @@ export default async () => {
       expect(h.heard()[0]).toContain('put away and is back');
     });
 
+    await it('a message brings it back by itself, before any agent is started', async () => {
+      const h = chat({ saved: SAVED, hold: true });
+      const session = h.open();
+      const sent = session.prompt('go on');
+      await new Promise((done) => setTimeout(done, 5));
+      expect([h.saved.asked, h.opened(), session.snapshot.missingFolder?.saved?.coming]).toStrictEqual([
+        [null],
+        0,
+        true,
+      ]);
+      h.release();
+      await sent;
+      expect([h.opened(), h.heard().length, h.made, session.snapshot.missingFolder]).toStrictEqual([
+        1,
+        1,
+        [],
+        null,
+      ]);
+      expect(h.heard()[0]).toContain('put away and is back');
+      expect(h.heard()[0]!.endsWith('\n\ngo on')).toBe(true);
+      await session.prompt('and now');
+      expect([h.saved.asked.length, h.heard().at(-1)]).toStrictEqual([1, 'and now']);
+    });
+
+    await it('when it cannot come back the message stays, with the reason, and goes out later once', async () => {
+      const h = chat({ saved: SAVED });
+      h.fail.back = new NotRestoredError({ why: 'repository' });
+      const session = h.open();
+      await session.prompt('go on');
+      expect([h.opened(), h.heard().length, h.made]).toStrictEqual([0, 0, []]);
+      expect(session.snapshot.missingFolder?.saved?.stuck).toBe('repository');
+      const waiting = waitingToGoOn(undelivered(h.turns));
+      expect(waiting.map((one) => one.text)).toStrictEqual(['go on']);
+      delete h.fail.back;
+      await session.prompt(
+        '',
+        [],
+        null,
+        [],
+        waiting.map((one) => one.at),
+      );
+      expect([h.heard().length, h.heard()[0]!.endsWith('\n\ngo on')]).toStrictEqual([1, true]);
+      expect(session.snapshot.missingFolder).toBe(null);
+    });
+
+    await it('Stop while it comes back sends nothing', async () => {
+      const h = chat({ saved: SAVED, hold: true });
+      const session = h.open();
+      const sent = session.prompt('go on');
+      await new Promise((done) => setTimeout(done, 5));
+      session.stop();
+      h.release();
+      await sent;
+      expect([h.opened(), h.heard().length]).toStrictEqual([0, 0]);
+    });
+
     await it('a message written meanwhile waits for it', async () => {
       const h = chat({ saved: SAVED, hold: true });
       const session = h.open();

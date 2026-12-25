@@ -176,6 +176,7 @@ import {
   isBranchName,
   newChatCard,
   ownFolderElsewhere,
+  ownFolderGoesLine,
   ownFolderLine,
   type OwnFolderOffer,
   type OwnFolderWish,
@@ -299,6 +300,8 @@ export interface OwnFolderHost {
   /** What a new chat in `cwd` could start from; `null` where there can be none. */
   readonly look: (cwd: string, from?: string) => Promise<OwnFolderOffer | null>;
   readonly make: NonNullable<AgentSessionOptions['makeOwnFolder']>;
+  /** Whether it is saved and removed when the chat has been archived for a while. */
+  readonly goesWithArchive?: () => boolean;
   /** Whether the last new chat in this repository got one. */
   readonly remembered: (offer: OwnFolderOffer) => boolean;
   /** The person started a new chat there, with one of its own or without. */
@@ -1966,7 +1969,11 @@ export class LotsmanChat extends Adw.Bin {
         on: own.on,
         branch: own.branch,
         setup: this.#agent.snapshot.setsUpFolder ? own.setup : null,
-        detail: [own.asked && ownFolderElsewhere(own.offer), ownFolderLine(own.offer, new Date())]
+        detail: [
+          own.asked && ownFolderElsewhere(own.offer),
+          ownFolderLine(own.offer, new Date()),
+          this.#ownFolderHost?.goesWithArchive?.() && ownFolderGoesLine(),
+        ]
           .filter(Boolean)
           .join(' '),
         wrongName: own.branch.trim() !== '' && !isBranchName(own.branch.trim()),
@@ -2023,7 +2030,9 @@ export class LotsmanChat extends Adw.Bin {
     this._folderChoose.visible = saved ? stuck === 'repository' : elsewhere;
     this._folderChoose.label = saved ? _('Choose the Repository…') : _('Choose Another Folder…');
     this._folderWithout.visible = stuck !== undefined;
-    const free = !this.#restoringFolder && !this.turnRunning && !saved?.coming;
+    // By the state on screen: a turn that failed is still counted as running while its last snapshot is drawn.
+    const isBusy = turnRunning(this.#agent.snapshot.state);
+    const free = !this.#restoringFolder && !isBusy && !saved?.coming;
     for (const button of [this._folderCreate, this._folderChoose, this._folderWithout])
       button.sensitive = free;
   }

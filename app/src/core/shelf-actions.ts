@@ -22,6 +22,7 @@ import {
   archivedText,
   deleteLeftovers,
   deleteQuestion,
+  folderText,
   unarchivedText,
   type DeleteQuestion,
 } from './shelf-words.ts';
@@ -171,11 +172,12 @@ export class ShelfActions {
           )
         ).flat();
         return [
+          folderText(answers),
           agentCopyText(answers),
           ...(working.length > 0 ? [_('A session it started works right now, and is stopped.')] : []),
         ]
           .filter((part) => part !== '')
-          .join(' ');
+          .join('\n\n');
       },
       (all) => void this.#delete(key, targets(all).calls, said, announced),
     );
@@ -214,7 +216,7 @@ export class ShelfActions {
       calls.map(async ({ device, name, ids, keys }) => {
         const stop = keys.some((one) => said.has(one));
         try {
-          const outcome = parseDeleted(await ports.call(device, 'delete', { ids, stop }));
+          const outcome = parseDeleted(await ports.call(device, 'delete', { ids, stop, folders: true }));
           done += outcome.done.length;
           kept.push(...outcome.kept.filter(({ id }) => !announced.has(copyOf(device, id))));
           left.push(...outcome.left);

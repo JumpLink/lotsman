@@ -74,6 +74,15 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
     (`lotsman_session_stop` with `end`), because that one may still look at the files. Undoing the archive in that hour
     costs nothing. A session that moved to another device counts as archived here. The process that hosts the sessions
     looks, as for temporary folders; the archive itself never waits and never fails because of the folder.
+    - **The time is counted, never read off a clock.** The host looks every five minutes and adds up what passed between two
+      looks, at most ten minutes at a time. So a computer that slept, a clock that was set and an archive time that makes no
+      sense are never "long ago". While Lotsman or the computer is off nothing is counted; the hour or the day then takes
+      longer. `<state dir>/archived-folders.json` (`0600`) keeps the count over a restart.
+    - Another archive, a message or a new end begins it anew.
+    - **Over is only who is found.** Every session that has the folder or works in it must be in the store and over. One that
+      is missing there, a store that cannot be read and an empty one keep the folder.
+    - One folder after the other, the programs at the lowest priority, the first look ten minutes after the start.
+    - *Remove working folders of archived chats* in Preferences turns it off (`keepArchivedFolders`). *Remove Now* stays.
 12. **It stays while** one of these holds, and is looked at again an hour later:
     - another session that goes on works in it, a child for example. One that was replaced by starting over does not
       count until somebody writes to it;
@@ -87,7 +96,9 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
 13. **What the person sees.** The switch in New Chat says that the folder goes with the archive. An archived chat says
     under its banner "Folder saved and removed", or why it stays. For ignored files that is the question: it names them,
     with *Remove Anyway* and *Keep Folder*. Nothing is asked in a dialog at archiving, because *Tidy Up…* archives many at
-    once and a phone may be the one that does it. No answer keeps the folder. *Disk Use* lists Lotsman's own worktrees
+    once and a phone may be the one that does it. No answer keeps the folder. *Keep Folder* holds for exactly these files:
+    it is asked again only when they are others. *Remove Anyway* does not wait for the quiet hour of point 12, because the
+    person is there. *Disk Use* lists Lotsman's own worktrees
     with their chat, the same reason and the same buttons, and *Remove Now* for those that only wait.
 
 ### How the state is saved
@@ -144,6 +155,10 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
     - **It stays as long as the session.** After a return it is kept until the next save replaces it. Deleting the session
       deletes folder and bundle; the question before it says how many files and commits exist only there. A folder that a
       program still uses then goes later.
+    - A delete cannot be undone (ADR 0055), so a bundle goes at once. **Only what the question said goes**: a folder in which
+      more came up since stays, and so does all of it when an older window or device deletes without that sentence. It also
+      stays with ignored files that cannot be made again. *Disk Use* then lists it without a chat, with *Delete…*.
+    - When another session has the folder or works in it, it belongs to that one from then on.
 
 ### Ready to work
 
@@ -176,7 +191,9 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
 ### Coming back
 
 18. **When the person brings the session back or writes to it.** Opening and reading change nothing (ADR 0055). The message
-    waits until the folder is there. It is the same path, because agents file their history under it.
+    waits until the folder is there, and no agent is started before. If it does not come back, the message stays as one that was
+    not delivered, with the reason and the buttons of point 20. It is the same path, because agents file their history
+    under it.
 19. **The branch is never moved.**
 
     | The branch now | What happens |
@@ -211,8 +228,9 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
     - When the start waits for the person, or takes long, the answer comes before the worktree is there. Then
       `lotsman_sessions_list` names path and branch.
     - The checkout runs the filters the repository's own configuration names, as `git worktree add` does.
-22. **It cannot remove or restore one.** Ending its own sub-session leads to the removal a day later, and writing to it brings
-    the folder back, since that is its own. A message from an agent to somebody else's session whose folder was put away
+22. **It cannot remove or restore one.** Ending its own sub-session leads to the removal a day later. An ended session takes no
+    more messages from the agent that ended it, so only the person's brings the folder back. One archived without being ended
+    is brought back by a message of the agent that started it, since that is its own. A message from an agent to somebody else's session whose folder was put away
     is refused. No tool answers the question about ignored files.
 23. **Agents are told to prefer this** to `git worktree add` when a sub-session changes files. It is advice: a repository's own
     rules win, and worktrees agents make by themselves stay possible and stay under ADR 0057.
@@ -251,7 +269,8 @@ Each is useful by itself; nothing is removed by itself before slice 5.
 2. **For sub-sessions**: `worktree` in `lotsman_session_start`, and the advice.
 3. **Ready to work**: fetching, `.worktreeinclude`, the setup command.
 4. **Save and restore by hand**: *Remove Now* in *Disk Use*, and the way back with a button in the chat.
-5. **With the archive**, a message that brings the folder back by itself, the end of a sub-session, a move and a delete; the question about ignored files.
+5. **With the archive**, a message that brings the folder back by itself, the end of a sub-session, a move and a delete; the
+   question about ignored files; a setting to turn it off.
 6. **On paired devices**, and a folder that somebody removed.
 
 ## Consequences

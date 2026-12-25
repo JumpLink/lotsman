@@ -105,13 +105,13 @@ export function missingFolderBody(missing: MissingFolder, home: string | null = 
     return branch === null
       ? fmt(
           _(
-            'Saved on {date}: {what}. It comes back to the same place. Files that git ignores do not come back, so what was installed or built there has to be made again.',
+            'Saved on {date}: {what}. Your next message brings it back to the same place. Files that git ignores do not come back, so what was installed or built there has to be made again.',
           ),
           about,
         )
       : fmt(
           _(
-            'Saved on {date}: {what}. It comes back to the same place, on its branch {branch}. Files that git ignores do not come back, so what was installed or built there has to be made again.',
+            'Saved on {date}: {what}. Your next message brings it back to the same place, on its branch {branch}. Files that git ignores do not come back, so what was installed or built there has to be made again.',
           ),
           { ...about, branch },
         );

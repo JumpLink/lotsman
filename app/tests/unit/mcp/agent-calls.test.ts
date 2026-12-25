@@ -61,6 +61,15 @@ export default async function run(): Promise<void> {
       expect(reach('ses_person', from)).toBe(true);
       expect(reach('ses_unknown', from)).toBe(false);
     });
+    await it('one whose folder was put away is only for whoever started it (ADR 0060)', async () => {
+      const reach = remoteAgentReach(
+        () => true,
+        (id) => records.find((record) => record.id === id),
+        () => true,
+      );
+      expect(reach('ses_child', from)).toBe(true);
+      expect(reach('ses_person', from)).toBe(false);
+    });
   });
 
   await describe('agent calls (ADR 0035 §5)', async () => {

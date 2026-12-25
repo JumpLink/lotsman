@@ -115,7 +115,7 @@ gjsify install                              # never npm install
 gjsify foreach -A check                      # type-check everything
 node scripts/check-schema.mjs                # code against refs/acp/schema.v1.json
 gjsify workspace lotsman-cli build            # → app/dist/lotsman.gjs.mjs
-gjsify workspace lotsman-cli test             # @gjsify/unit, GJS and Node
+gjsify workspace lotsman-cli test             # @gjsify/unit, GJS and Node; three runs: test.mts, test-folders.mts, test-keeper.mts
 gjsify workspace lotsman-cli test:real-agent  # real stdio chain against a real agent
 gjsify run app/dist/lotsman.gjs.mjs <command>
 gjsify workspace lotsman-cli build:app        # → app/dist/lotsman-app.gjs.mjs (GTK bundle)

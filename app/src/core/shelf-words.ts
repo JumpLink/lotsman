@@ -1,6 +1,6 @@
 /** What the window says about archiving and deleting (ADR 0055), so the tests read it without a display. */
 
-import type { DeleteAnswer, DeleteOutcome } from '@lotsman/core';
+import { atStakeText, savedSummary, type DeleteAnswer, type DeleteOutcome } from '@lotsman/core';
 
 import { _, _n, fmt } from '../i18n.ts';
 
@@ -55,12 +55,7 @@ export function deleteQuestion(subject: {
   readonly unreachable: readonly string[];
 }): DeleteQuestion {
   const lines = [
-    fmt(
-      _(
-        '“{name}” is deleted for good, with everything Lotsman keeps of it. Files its agent wrote in the folder stay.',
-      ),
-      { name: subject.label },
-    ),
+    fmt(_('“{name}” is deleted for good, with everything Lotsman keeps of it.'), { name: subject.label }),
     ...(subject.works ? [_('It works right now, and is stopped.')] : []),
     ...(subject.alsoOn.length > 0
       ? [
@@ -111,6 +106,30 @@ export function agentCopyText(answers: readonly DeleteAnswer[]): string {
     ...(unknown
       ? [fmt(_('The agent ({agent}) could not be asked, so its own copy may stay.'), { agent: unknown })]
       : []),
+  ].join(' ');
+}
+
+/** What becomes of the files in their folders: they stay, but for the worktrees Lotsman made (ADR 0060). */
+export function folderText(answers: readonly DeleteAnswer[]): string {
+  const all = answers.flatMap(({ folder }) => (folder ? [folder] : []));
+  const [stays, goes] = [
+    all.find(({ what }) => what === 'stays'),
+    all.filter(({ what }) => what !== 'stays'),
+  ];
+  const sum = (of: 'commits' | 'files'): number => goes.reduce((n, one) => n + one[of], 0);
+  if (all.length === 0) return _('Files its agent wrote in the folder stay.');
+  return [
+    ...(goes.length === 1 ? [atStakeText(goes[0]!)] : []),
+    ...(goes.length > 1
+      ? [
+          fmt(_('{count} working folders go too. {what} exist only there.'), {
+            count: String(goes.length),
+            what: savedSummary({ commits: sum('commits'), files: sum('files') }),
+          }),
+        ]
+      : []),
+    ...(stays ? [atStakeText(stays)] : []),
+    ...(goes.length > 0 && all.length < answers.length ? [_('Files in other folders stay.')] : []),
   ].join(' ');
 }
 

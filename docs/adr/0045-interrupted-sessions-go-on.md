@@ -140,7 +140,8 @@ reaches the model after the load, because an agent may start empty without a wor
 - **Another folder is stored only once the agent has loaded the session there.** Another version of the agent
   may refuse; then the record is as it was.
 - **Lotsman runs no git and creates no worktree again.** The `.git` file that would say that it was one went
-  with the folder, so the note says "if it was a git worktree".
+  with the folder, so the note says "if it was a git worktree". The exception is a worktree Lotsman made and put away
+  itself: the next message brings it back ([ADR 0060](0060-a-working-folder-of-its-own.md)).
 - **A parent agent has no button.** Its notice says what it can do itself: create the folder, as a worktree if
   it was one, and send a message that says what is in it.
 
