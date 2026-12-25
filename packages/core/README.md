@@ -199,7 +199,7 @@ Details and measurements: [docs/custom-providers.md](../../docs/custom-providers
 
 Free hosted models are time-limited and what you send goes to the provider that hosts them. Lotsman
 labels them that way on the onboarding page; treat the same rule as yours (see
-[Privacy](../../docs/embedding.md#privacy-free-hosted-models-never-get-private-data)).
+[Privacy](../../docs/embedding.md#privacy-say-where-your-data-may-travel)).
 
 ### View models
 

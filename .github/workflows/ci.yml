@@ -133,3 +133,33 @@ jobs:
 
       - name: The shipped opencode starts (no login, no message)
         run: scripts/check-shipped-agent /tmp/shipped-agent
+
+  # An app that embeds the chat, built from the packages as npm would get them (docs/embedding.md). A job of its own:
+  # it needs GTK and a screen, and it installs everything a second time.
+  embed-host:
+    runs-on: ubuntu-latest
+    container:
+      image: quay.io/fedora/fedora:44
+    steps:
+      - name: Install system prerequisites
+        run: >
+          dnf install -y --setopt=install_weak_deps=False
+          git tar xz findutils procps-ng gjs gtk4 libadwaita adwaita-icon-theme gettext
+          dbus-daemon xorg-x11-server-Xvfb libsoup3 gstreamer1 gstreamer1-plugins-base
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Cache npm's downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-embed-${{ hashFiles('packages/*/package.json', 'examples/embed/package.json') }}
+          restore-keys: npm-embed-
+
+      - name: The example app embeds the packed packages
+        run: scripts/check-embed-host

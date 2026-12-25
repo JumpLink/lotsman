@@ -13,7 +13,8 @@ session list, the menu and the preferences. The full walkthrough, from data dire
 the [host guide](../../docs/embedding.md); the design of the split is
 [ADR 0001](../../docs/adr/0001-lotsman-as-an-embeddable-widget.md).
 
-Requires GJS with GTK 4 and libadwaita, and an ACP agent (opencode today) on `PATH` or bundled.
+Requires GJS with GTK 4 and libadwaita. The agent is the person's own (Claude Code, opencode, Pi), or the shipped or
+downloaded opencode.
 
 ## Install and import
 
@@ -39,34 +40,23 @@ import { LotsmanChat } from '@lotsman/widget';
 `EmbeddedChat` is the chat with everything about agents done ([ADR 0062](../../docs/adr/0062-a-hosts-limits-for-every-agent.md)):
 
 ```ts
-import type Adw from '@girs/adw-1';
-
-import type { McpServer } from '@lotsman/core';
-import { EmbeddedChat } from '@lotsman/widget';
-
-export function embedChat(window: Adw.ApplicationWindow, dir: string): EmbeddedChat {
-  const mcpServers: McpServer[] = [
-    { name: 'my-tools', command: '/usr/bin/my-mcp-server', args: [], env: [] },
-  ];
-
-  const chat = new EmbeddedChat({
-    // A folder of your app's own, only for this: conversations, a downloaded agent, the last choice.
+/** The whole embedding. `more` is for a test of the app, which names a stand-in as the agent. */
+export function assistant(
+  dir: string,
+  tools: McpServer,
+  more: Partial<EmbeddedChatOptions> = {},
+): EmbeddedChat {
+  return new EmbeddedChat({
+    // A folder of the app's own, only for the chat: conversations, a downloaded agent, the last choice.
     dir,
-    // All an agent can use. The person is asked about each call, except of the tools named here.
-    mcpServers,
+    // All an agent can use. The person is asked about each call, except of the tools named in `unasked`.
+    mcpServers: [tools],
     limits: { unasked: [{ kind: 'read' }] },
-    // May only narrow: 'decline' refuses without asking, 'ask' asks the person.
-    gate: (question) => (question.view.kind === 'delete' ? 'decline' : 'ask'),
-    onNotice: (message) => console.log(`agent: ${message}`),
+    // Your own words for your own tools. `null`: Lotsman's.
+    toolPresenter: (call) => (call.title?.endsWith('add_note') ? { title: 'Write a note' } : null),
+    onNotice: (line) => console.error(`assistant: ${line}`),
+    ...more,
   });
-  window.set_content(chat);
-
-  // Hold the window until the agent's process is gone, then close for real.
-  window.connect('close-request', () => {
-    void chat.shutdown().finally(() => window.destroy());
-    return true;
-  });
-  return chat;
 }
 ```
 
@@ -81,12 +71,13 @@ export function embedChat(window: Adw.ApplicationWindow, dir: string): EmbeddedC
   accounts, one agent for a test. Every other option is one of `LotsmanChat` below. `onChat(chat)` gives you the
   `LotsmanChat` once it is there. Await `chat.ready` in a test.
 - `chat.look()` looks again after the person installed something.
+- Close the window only after `await chat.shutdown()`: it ends the agent's program.
 
 `LotsmanChat` is the chat alone: you find the agent, store the conversations and set `limits` yourself. `AgentSetup`
 and its `chatOptions()` (`@lotsman/core`) are what `EmbeddedChat` uses for that.
 
-This is `app/tests/examples/embed.ts`, which is type-checked with the app. Each line is explained in the
-[host guide](../../docs/embedding.md).
+This is from [`examples/embed`](../../examples/embed/README.md), a finished app that CI builds from the packed packages
+and drives. The rest is in the [host guide](../../docs/embedding.md).
 
 ## `LotsmanChatOptions`
 

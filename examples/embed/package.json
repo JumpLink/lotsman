@@ -1,0 +1,28 @@
+{
+  "name": "lotsman-embed-example",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LGPL-3.0-or-later",
+  "type": "module",
+  "description": "A small notes app with the Lotsman chat in a side panel. See README.md.",
+  "scripts": {
+    "check": "gjsify tsc --noEmit --project tsconfig.json",
+    "build": "gjsify build src/main.ts --app gjs --outfile dist/main.gjs.mjs && gjsify build src/notes-server.ts --app gjs --outfile dist/notes-server.gjs.mjs",
+    "start": "gjs -m dist/main.gjs.mjs"
+  },
+  "dependencies": {
+    "@lotsman/core": "^0.8.1",
+    "@lotsman/widget": "^0.8.1"
+  },
+  "devDependencies": {
+    "@girs/adw-1": "^5.5.0",
+    "@girs/gio-2.0": "^5.5.0",
+    "@girs/gjs": "^5.5.0",
+    "@girs/glib-2.0": "^5.5.0",
+    "@girs/gobject-2.0": "^5.5.0",
+    "@girs/gtk-4.0": "^5.5.0",
+    "@gjsify/cli": "0.64.75",
+    "@types/node": "^24.0.0",
+    "typescript": "^6.0.3"
+  }
+}

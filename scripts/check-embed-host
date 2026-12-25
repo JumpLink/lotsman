@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Can an app embed the chat with the packages as npm would get them? Packs the four, installs them with
+# examples/embed into an empty folder outside this repository, type-checks and builds it, and drives it against
+# the stand-in agent. Fails when a file is missing from a package, a dependency is not declared, or an option that
+# the example uses breaks.
+#
+#   scripts/check-embed-host [folder]
+#
+# `folder` is kept, to look at it afterwards. Needs node, npm, gjs, GTK 4, libadwaita, and Xvfb or a program in
+# $HEADLESS that runs its arguments on a screen of their own. Sends nothing to a model.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+work="${1:-}"
+if [ -z "$work" ]; then
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+fi
+mkdir -p "$work/packed" "$work/home"
+
+for name in acp session core widget; do
+  (cd "packages/$name" && npm pack --silent --pack-destination "$work/packed" >/dev/null)
+done
+cp -r examples/embed "$work/app"
+rm -rf "$work/app/node_modules" "$work/app/dist"
+cp scripts/stand-in-agent.mjs "$work/stand-in-agent.mjs"
+cd "$work/app"
+
+# The example as it is, only that these four come from the files just packed.
+node --input-type=module - "$work/packed" <<'JS'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+const [, , packed] = process.argv;
+const app = JSON.parse(readFileSync('package.json', 'utf8'));
+for (const file of readdirSync(packed)) {
+  const [, name] = file.match(/^lotsman-(\w+)-\d/);
+  app.dependencies[`@lotsman/${name}`] = `file:${packed}/${file}`;
+}
+writeFileSync('package.json', JSON.stringify(app, null, 2));
+JS
+npm install --no-audit --no-fund --ignore-scripts --loglevel=error
+echo "ok   the packed packages install"
+
+gjsify=node_modules/.bin/gjsify
+build() {
+  "$gjsify" build "$1.ts" --app gjs --outfile "dist/$(basename "$1").gjs.mjs" >"$work/$(basename "$1").log" 2>&1 ||
+    { tail -40 "$work/$(basename "$1").log"; return 1; }
+}
+"$gjsify" tsc --noEmit --project tsconfig.json & jobs=($!)
+for one in src/main src/notes-server test/check; do build "$one" & jobs+=($!); done
+for job in "${jobs[@]}"; do wait "$job"; done
+for po in node_modules/@lotsman/widget/po/*.po; do msgfmt -c -o /dev/null "$po"; done
+echo "ok   it fits their types, builds, and finds the translations"
+
+screen() {
+  local seconds=$1; shift
+  if [ -n "${HEADLESS:-}" ]; then set -- "$HEADLESS" "$@"; else set -- xvfb-run -a -s "-screen 0 1280x1024x24" dbus-run-session -- "$@"; fi
+  env -i PATH="$PATH" HOME="$work/home" LANG=C.UTF-8 TMPDIR="${TMPDIR:-/tmp}" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-$work/home}" \
+    LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=cairo GSETTINGS_BACKEND=memory DATA="$work/data" STAND_IN="$work/stand-in-agent.mjs" \
+    timeout "$seconds" "$@"
+}
+
+mkdir -p "$work/data"
+screen 90 gjs -m dist/check.gjs.mjs
+! pgrep -f "$work/(stand-in|app/dist)" >/dev/null || { echo "FAIL a process is left"; pgrep -af "$work/"; exit 1; }
+echo "ok   no process is left"
+
+# The app itself, with no agent on the computer: it has to start and stay.
+status=0
+out=$(PATH=$(dirname "$(command -v gjs)") screen 10 gjs -m dist/main.gjs.mjs 2>&1) || status=$?
+[ "$status" -eq 124 ] && ! grep -qE 'JS ERROR|threw an exception' <<<"$out" ||
+  { echo "FAIL the app ended with $status"; echo "$out"; exit 1; }
+echo "ok   the app starts and stays"

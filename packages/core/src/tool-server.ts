@@ -29,6 +29,8 @@ export interface ToolDefinition {
   readonly description: string;
   /** JSON Schema of the arguments; an object, as MCP requires. */
   readonly inputSchema: Readonly<Record<string, unknown>>;
+  /** MCP's hints. Under `limits`, `readOnlyHint: true` makes the tool a `read` (ADR 0062). Absent: none are sent. */
+  readonly annotations?: { readonly readOnlyHint?: boolean; readonly destructiveHint?: boolean };
   /** The result's text, and the same facts as data. A throw becomes a tool error (`isError`), not a protocol error. */
   readonly run: (
     args: Readonly<Record<string, unknown>>,
@@ -143,10 +145,11 @@ export function createToolServer(options: ToolServerOptions): ToolServer {
         return ok({});
       case 'tools/list':
         return ok({
-          tools: options.tools.map(({ name, description, inputSchema }) => ({
+          tools: options.tools.map(({ name, description, inputSchema, annotations }) => ({
             name,
             description,
             inputSchema,
+            ...(annotations ? { annotations } : {}),
           })),
         });
       case 'tools/call': {

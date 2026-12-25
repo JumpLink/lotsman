@@ -23,6 +23,9 @@
  * could only tap it, so an older library falls back to the gjsify bar and keeps the keyboard inset.
  */
 
+// A host's compiler sees only what is imported, so the declaration of the optional library is named here.
+/// <reference path="./types/priel-optional.d.ts" />
+
 import GdkNs from '@girs/gdk-4.0';
 import GLibNs from '@girs/glib-2.0';
 import type GObject from '@girs/gobject-2.0';

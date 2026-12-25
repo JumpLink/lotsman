@@ -87,6 +87,7 @@ import {
   sentTogether,
   type Undelivered,
   noticeOnRecord,
+  OPENCODE_COMMAND,
   pictureCount,
   picturesToResend,
   sentAfter,
@@ -1624,7 +1625,7 @@ export class LotsmanChat extends Adw.Bin {
     });
     this.#renderFreeModelNotice();
     for (const button of [this._freeModelConnect, this._limitConnect])
-      button.connect('clicked', () => this.openLogin());
+      button.connect('clicked', () => void this.#connectChatAgent());
     this._limitChooseModel.connect('clicked', () => void this.#chooseModel());
     this._limitAccount.connect('clicked', () => {
       const offer = accountToGoOnWith(this.#accounts());
@@ -2731,7 +2732,7 @@ export class LotsmanChat extends Adw.Bin {
           ? `${accountConsequence()} ${_('How much it has left is not known.')}`
           : accountConsequence();
     }
-    this._limitConnect.visible = notice.free === true && this.hasLogin;
+    this._limitConnect.visible = notice.free === true && this.#canConnect;
     // Without a running agent there is no model list yet: the button loads the session first.
     this._limitChooseModel.visible = this.#config.hasModelControl() || !this.#agent.agentRunning;
     if (notice.until !== null) {
@@ -2890,7 +2891,7 @@ export class LotsmanChat extends Adw.Bin {
       !(this._limitNotice.visible && this.#limitNow?.free === true) &&
       (needsProvider || freeModelWarningDue(freeModel, this.#freeModelDismissed));
     this._freeModelConnect.visible =
-      (needsProvider || this.#connectInWarning) && this._freeModelNotice.visible && this.hasLogin;
+      (needsProvider || this.#connectInWarning) && this._freeModelNotice.visible && this.#canConnect;
   }
 
   /**
@@ -3265,14 +3266,34 @@ export class LotsmanChat extends Adw.Bin {
     );
   }
 
+  /** The agent of the chat on screen, where it may be another one than the host's default. */
+  get #chatAgent(): AgentRef | undefined {
+    return this.#openRecord ? agentRefOf(this.#openRecord) : this.#newChatAgents[this.#newChatAgentIndex];
+  }
+
+  /** Whether the notices above the entry can offer a login. For an agent picked by hand only opencode has one. */
+  get #canConnect(): boolean {
+    const agent = this.#chatAgent;
+    if (agent === undefined || agent.id === this.#loginAgent.id) return this.hasLogin;
+    return this.#resolveAgent !== undefined && agent.id === OPENCODE_COMMAND.id;
+  }
+
+  /** The login their button opens: that of the chat's own agent. */
+  async #connectChatAgent(): Promise<void> {
+    const agent = this.#chatAgent;
+    if (agent === undefined || agent.id === this.#loginAgent.id || !this.#resolveAgent)
+      return this.#openLogin();
+    const found = await this.#resolveAgent(agent.id, agent.source, agent.account);
+    if ('problem' in found) return this.#onNotice(found.problem);
+    this.#openLogin(undefined, found.agent.command);
+  }
+
   /**
    * The agent a sign-in is for: on the account of the chat on screen, because a login anywhere else would
    * replace the one that is there.
    */
   async #signInAgent(): Promise<AgentCommand> {
-    const agent = this.#openRecord
-      ? agentRefOf(this.#openRecord)
-      : this.#newChatAgents[this.#newChatAgentIndex];
+    const agent = this.#chatAgent;
     if (agent?.account === undefined || agent.id !== this.#loginAgent.id || !this.#resolveAgent)
       return this.#loginAgent;
     const found = await this.#resolveAgent(agent.id, agent.source, agent.account);
@@ -3290,8 +3311,7 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /** `done` runs after a successful login — the settings page reads its list again then. */
-  #openLogin(done?: () => void): void {
-    const agent = this.#loginAgent;
+  #openLogin(done?: () => void, agent = this.#loginAgent): void {
     const policy = this.#modelPolicy;
     const controller = new LoginController({
       openSession: () => openLoginSession(agent),
@@ -3306,7 +3326,7 @@ export class LotsmanChat extends Adw.Bin {
         // A turn in flight is left alone, so say so instead of claiming a restart that did not happen.
         if (!(await this.#agent.restartAgent({ loginOf: agent.id })))
           throw new Error('a turn is still running — send again once it ends');
-        this.#connection = { kind: 'connected' };
+        if (agent === this.#loginAgent) this.#connection = { kind: 'connected' };
         this.#refreshOnboarding();
         this.#onSignedIn?.(agent.id);
       },
