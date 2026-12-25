@@ -925,7 +925,7 @@ msgstr "Dateien, die der Agent im Ordner geschrieben hat, bleiben."
 
 #: app/src/core/shelf-words.ts:125
 msgid "{count} working folders go too. {what} exist only there."
-msgstr "{count} Arbeitsordner gehen mit. {what} gibt es nur dort."
+msgstr "{count} Arbeitsordner werden mitgelöscht. {what} gibt es nur dort."
 
 #: app/src/core/shelf-words.ts:132
 msgid "Files in other folders stay."

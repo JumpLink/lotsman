@@ -377,7 +377,11 @@ async function drive(): Promise<void> {
       await openChat(id);
       window.activate_action('delete', null);
       const gone = await dialog();
-      await until('what goes with it', () => shows(gone, 'gespeicherter Arbeitsordner geht mit'), 30_000);
+      await until(
+        'what goes with it',
+        () => shows(gone, 'gespeicherter Arbeitsordner wird mitgelöscht'),
+        30_000,
+      );
       await shoot(window, '26-delete');
       await answer('delete');
       await until('nothing of it is left', () => noteOf(cwd) === undefined, 20_000);

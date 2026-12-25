@@ -1290,20 +1290,20 @@ msgstr ""
 
 #: packages/core/src/disk/over-folder.ts:187
 msgid "Its saved working folder goes too."
-msgstr "Sein gespeicherter Arbeitsordner geht mit."
+msgstr "Sein gespeicherter Arbeitsordner wird mitgelöscht."
 
 #: packages/core/src/disk/over-folder.ts:188
 msgid "Its saved working folder goes too, with {what} that exist only there."
-msgstr "Sein gespeicherter Arbeitsordner geht mit. Nur dort gibt es: {what}."
+msgstr "Sein gespeicherter Arbeitsordner wird mitgelöscht. Nur dort gibt es: {what}."
 
 #: packages/core/src/disk/over-folder.ts:192
 msgid ""
 "Its working folder goes too. Everything in it is also in the repository."
-msgstr "Sein Arbeitsordner geht mit. Alles darin steht auch im Repository."
+msgstr "Sein Arbeitsordner wird mitgelöscht. Alles darin steht auch im Repository."
 
 #: packages/core/src/disk/over-folder.ts:193
 msgid "Its working folder goes too, with {what} that exist only there."
-msgstr "Sein Arbeitsordner geht mit. Nur dort gibt es: {what}."
+msgstr "Sein Arbeitsordner wird mitgelöscht. Nur dort gibt es: {what}."
 
 #: packages/core/src/disk/own-folder.ts:235
 msgid ""
