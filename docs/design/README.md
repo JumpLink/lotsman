@@ -28,6 +28,8 @@ the baseline `@lotsman/widget` inherits ([ADR 0001](../adr/0001-lotsman-as-an-em
 - **Visuals only.** The redesign kept the permission-dialog response order, focus, the default
   response, fail-closed answers, hooks, the transcript format and Enter / Shift+Enter unchanged.
 
+The planned page of the main session is in [assistant.md](assistant.md).
+
 ## Screenshots
 
 Shot on a headless mutter against the stand-in agent and a synthetic home under `/tmp`, so no
