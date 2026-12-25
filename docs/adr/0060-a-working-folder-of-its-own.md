@@ -1,7 +1,6 @@
 # 60. A working folder of its own for a chat
 
-- Status: **Proposed** until the person has seen the rules for removing (points 11 to 13). Slices 1 to 4 may be built before
-  that, slice 5 not.
+- Status: **Accepted**
 - Date: 2026-12-25
 - Deciders: Pascal Garber
 - Related: [ADR 0057](0057-disk-space-and-what-agents-leave.md) (worktrees nobody owns, temporary folders; amended
@@ -193,8 +192,7 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
 
 ## Order of work
 
-Each is useful by itself; nothing is removed by itself before slice 5, and that one waits for the person's word on points
-11 to 13.
+Each is useful by itself; nothing is removed by itself before slice 5.
 
 1. **The switch in New Chat**: folder, branch, note, mark and lock, from the default branch as last fetched. *Disk Use* shows
    whose they are and removes them after a yes under the rules it has.
