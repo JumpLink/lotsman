@@ -114,9 +114,13 @@ opencode 2.1.4 and 2.6.7, Pi 1.11.0 with `pi-acp` 0.0.36.
 
 - `session/new` answers in one to four seconds. The model it starts with was not the same each time; all it offers are
   free ones.
-- The three free models tried refused the first message at once, with `errorName: "provider.free-limit"` and no time.
-  Whether this is a limit for the address that day or always so without an account is not known. **So "works at once
-  with a free model" was seen up to the first message, and an answer was not.**
+- **A free model answers without an account, but not under limits.** The same model, within two minutes, one message
+  each: it answered with no configuration, with sharing off, and with only the shell denied. With all of opencode's
+  own tools denied it refused at once, with and without a host's tools, with `errorName: "provider.free-limit"`. An
+  answer before and after the first refusal rules out a limit that was used up. opencode's documentation says
+  "Free-tier chat models require OpenCode; use paid models or Go from other clients"
+  (<https://opencode.ai/docs/zen/>); that this is the reason is an assumption. We did not look for a set of tools that
+  gets past it.
 - A model that is gone answers `Model is unavailable.`; a saved default that is gone is replaced without a word.
 - From the press on the button to the chat it took 14 s: 114 MB, checked and unpacked.
 
@@ -128,6 +132,8 @@ Run `acp-host-limits.mjs` again before a floor in `LIMITS_MEASURED` or the shipp
   or runs other programs as the person, is not kept out.
 - **A version newer than the measured one is trusted** to keep its switches. The probe has to be run to know.
 - **The names of the host's tools, resources and prompts** are listed to the agent without a question.
+- **Under limits a person without an account has no free model today** (measured above). The first page and the warning still speak of one.
+  Open: what a person without an account is offered then.
 - **Free models are not ours.** Their providers may end or limit them any day, and then a person without a provider
   has a chat that explains itself, not an assistant.
 - **What the tools return goes to the provider of the model.** Limits say what an agent can do, not who reads along.

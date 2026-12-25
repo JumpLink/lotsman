@@ -256,8 +256,9 @@ const QUOTA_EXCEEDED = -32003;
 const USAGE_LIMIT_NAMES = new Set(['provider.go-limit']);
 
 /**
- * The free models' limit for somebody without an account. Measured on 2026-12-25 with opencode 2.1.4 and no
- * login: every free model tried refused at once, so another one is no way on. It names no time.
+ * What opencode's free service answers when it refuses somebody without an account. It names no time. **It is not
+ * always a limit that was used up**: measured on 2026-12-25 with 2.1.4, a free model answers without an account,
+ * and refuses the very first message with this name when opencode's own tools are all denied, as `limits` does.
  */
 const FREE_LIMIT = 'provider.free-limit';
 
