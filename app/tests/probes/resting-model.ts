@@ -13,6 +13,8 @@
  * LOTSMAN_STANDIN_CONFIG=1 <werkstatt>/scripts/headless-run --size 360x720 -- ./node_modules/.bin/gjsify run app/dist/resting-model.gjs.mjs
  * ```
  */
+import '../support/run-folder.ts';
+
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';

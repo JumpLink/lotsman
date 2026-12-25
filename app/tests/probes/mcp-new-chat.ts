@@ -7,6 +7,8 @@
  * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{card,running,sheet,proposal}.png`; `PROBE_WIDTH` as in `mcp-page.ts`,
  * and run the same way. Synthetic servers only; none is started (the stand-in ignores the list).
  */
+import '../support/run-folder.ts';
+
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';

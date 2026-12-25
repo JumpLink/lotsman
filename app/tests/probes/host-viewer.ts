@@ -16,6 +16,8 @@
  *
  * Exits 1 on any failure.
  */
+import '../support/run-folder.ts';
+
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';

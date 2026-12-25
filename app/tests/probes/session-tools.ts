@@ -16,6 +16,8 @@
  * ```
  */
 
+import '../support/run-folder.ts';
+
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';

@@ -5,6 +5,8 @@
  *
  * Built and run like `steer-running-turn.ts`; pictures `<prefix>-<width>-{moving,moved}.png`.
  */
+import '../support/run-folder.ts';
+
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Graphene from '@girs/graphene-1.0';

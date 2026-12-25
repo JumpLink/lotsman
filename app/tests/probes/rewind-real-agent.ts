@@ -7,6 +7,8 @@
  *   gjsify run dist/rewind-real.gjs.mjs
  */
 
+import '../support/run-folder.ts';
+
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

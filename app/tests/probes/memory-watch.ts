@@ -7,6 +7,8 @@
  *   LOTSMAN_PROBE_PLAIN=1 gjsify run dist/memory-watch.gjs.mjs   # as in a Flatpak: without scopes
  */
 
+import '../support/run-folder.ts';
+
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
