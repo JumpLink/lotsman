@@ -15,7 +15,10 @@
 // `extra-data` needs is computed here from the same bytes. Nothing is trusted from the script's own
 // output: the catalog tests fail when the module in package.json disagrees with the data file.
 //
-// After --write, re-run the `gjsify flatpak init --force …` line from AGENTS.md § Packaging so the
+// After --write it starts the new version once, as a chat does (scripts/check-shipped-agent): a pin whose program
+// does not start must not be committed. No message is sent.
+//
+// Then re-run the `gjsify flatpak init --force …` line from AGENTS.md § Packaging so the
 // generated eu.jumplink.Lotsman.json follows.
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -131,5 +134,14 @@ if (!write) {
     [PACKAGE_JSON, JSON.stringify(pkg, null, 2) + '\n'],
   ];
   for (const [path, text] of files) writeFileSync(path, text);
-  console.log('\nwritten. Next: the `gjsify flatpak init --force …` line from AGENTS.md § Packaging, then the tests.');
+  console.log(`\nwritten. Starting ${AGENT_ID} ${version} once…`);
+  const root = join(HERE, '..');
+  for (const [program, ...argv] of [
+    [join(root, 'node_modules/.bin/gjsify'), 'workspace', 'lotsman-cli', 'build'],
+    [join(HERE, 'check-shipped-agent')],
+  ]) {
+    const { status } = spawnSync(program, argv, { cwd: root, stdio: 'inherit' });
+    if (status !== 0) fail(`${AGENT_ID} ${version} was not seen to start; do not commit this pin`);
+  }
+  console.log('\nNext: the `gjsify flatpak init --force …` line from AGENTS.md § Packaging, then the tests.');
 }

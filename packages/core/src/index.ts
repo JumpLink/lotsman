@@ -1234,6 +1234,8 @@ export {
   type OptionsSweep,
   type VersionLookup,
   type ProbeOutcome,
+  withThrowawayAgent,
+  type ThrowawayAgent,
 } from './options-probe.ts';
 export { agentVersion, packageVersionOf } from './agents/agent-version.ts';
 export {

@@ -8,6 +8,9 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **`lotsman agents --check [id]`** starts an agent as a chat does, opens a session and ends it, without a message. CI
+  does it with the pinned opencode, so a copy that does not start (0.6.0 to 0.8.0) cannot be released again.
+
 - **`EmbeddedChat`: an embedded chat that knows about agents as Lotsman does**
   ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)). An app names a folder and its MCP servers. It gets the
   person's agents with picker, accounts and last choice, the offer of a missing adapter, and the shipped opencode where

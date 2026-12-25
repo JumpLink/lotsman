@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 17:05+0100\n"
+"POT-Creation-Date: 2026-12-25 17:09+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -922,125 +922,139 @@ msgstr ""
 msgid "The folder {cwd} was not allowed."
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:169
+#: app/src/frontends/cli/agents.ts:176
 msgid "no agent called {id} in the catalog"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:173
+#: app/src/frontends/cli/agents.ts:180
 msgid "{title} {version} is already installed"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:178
+#: app/src/frontends/cli/agents.ts:185
 msgid "{title} has no download for this platform"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:182
+#: app/src/frontends/cli/agents.ts:189
 msgid "Download {title} {version} ({megabytes} MB) from {url}?"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:189
+#: app/src/frontends/cli/agents.ts:196
 msgid "nothing was downloaded; pass --yes to confirm without asking"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:194
+#: app/src/frontends/cli/agents.ts:201
 msgid "installed {program}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:229
+#: app/src/frontends/cli/agents.ts:249
+msgid "{agent} did not start: {reason}"
+msgstr ""
+
+#: app/src/frontends/cli/agents.ts:256
+msgid "{agent} starts and opens a session"
+msgstr ""
+
+#: app/src/frontends/cli/agents.ts:281
 msgid "no agent called {id}; try one of: {ids}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:238
+#: app/src/frontends/cli/agents.ts:290
 msgid "{id} is not installed"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:253
+#: app/src/frontends/cli/agents.ts:305
 msgid "{name} {version} is up to date"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:257
+#: app/src/frontends/cli/agents.ts:309
 msgid "Update {name} from {from} to {to} with \"{command}\"?"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:264
+#: app/src/frontends/cli/agents.ts:316
 msgid "{name} was not updated; pass --yes to confirm without asking"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:272
+#: app/src/frontends/cli/agents.ts:324
 msgid "updated {name} from {from} to {to}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:276
+#: app/src/frontends/cli/agents.ts:328
 msgid "the updater finished, but {path} is still {version}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:284
+#: app/src/frontends/cli/agents.ts:336
 msgid "{program} was not found; run this yourself: {command}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:293
+#: app/src/frontends/cli/agents.ts:345
 msgid "the update did not finish; run this yourself: {command}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:298
+#: app/src/frontends/cli/agents.ts:350
 msgid "{name} does not work after the update: {reason}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:305
+#: app/src/frontends/cli/agents.ts:357
 msgid "Go back to {version} with \"{command}\"?"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:310
+#: app/src/frontends/cli/agents.ts:362
 msgid "to go back yourself: {command}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:317
+#: app/src/frontends/cli/agents.ts:369
 msgid "{name} is back at {version}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:319
+#: app/src/frontends/cli/agents.ts:371
 msgid "going back did not work; run this yourself: {command}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:326
+#: app/src/frontends/cli/agents.ts:378
 msgid "list the agent launchers Lotsman knows how to start"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:331
+#: app/src/frontends/cli/agents.ts:383
 msgid ""
 "remember which agent to start: <id>, <id>:host, <id>:bundled, or none to "
 "clear"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:335
+#: app/src/frontends/cli/agents.ts:387
 msgid ""
 "download the pinned copy of a catalog agent for this user (default: opencode)"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:339
+#: app/src/frontends/cli/agents.ts:391
+msgid ""
+"start an agent and end it again, without a message: <id>, <id>:host or "
+"<id>:bundled"
+msgstr ""
+
+#: app/src/frontends/cli/agents.ts:395
 msgid ""
 "update an agent and its adapter: <id>, or only <id>:adapter (opencode, "
 "claude, pi)"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:344
+#: app/src/frontends/cli/agents.ts:400
 msgid ""
 "what to do about newer versions: off, tell, or auto (install them by itself)"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:348
+#: app/src/frontends/cli/agents.ts:404
 msgid "do not ask before downloading or updating"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:375 app/src/frontends/cli/agents.ts:388
+#: app/src/frontends/cli/agents.ts:431 app/src/frontends/cli/agents.ts:457
 msgid "the earlier settings file was moved to {backup}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:423
+#: app/src/frontends/cli/agents.ts:492
 msgid "updates of agents: {mode}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:427
+#: app/src/frontends/cli/agents.ts:496
 msgid "* the default for --agent"
 msgstr ""
 
