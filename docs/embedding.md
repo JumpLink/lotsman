@@ -2,8 +2,8 @@
 
 A step-by-step guide for a host application written in GJS (TypeScript or JavaScript) with GTK 4 and
 libadwaita that wants an agent chat inside its own window. You get a transcript, a composer, tool cards,
-an approval dialog and a provider login as **one widget**, `LotsmanChat`. You bring the window, the
-data directory, the agent choice and your own permission policy.
+an approval dialog and a provider login as **one widget**. You bring the window, a folder, your MCP
+servers and your own rules.
 
 Both packages are LGPL-3.0-or-later, so you may link them into an application under another licence;
 changes to the packages themselves stay LGPL. Reference: [`@lotsman/core`](../packages/core/README.md),
@@ -12,6 +12,58 @@ changes to the packages themselves stay LGPL. Reference: [`@lotsman/core`](../pa
 
 The finished code of this guide is `app/tests/examples/embed.ts`; it is type-checked with the app, so
 it matches the signatures.
+
+## The short way
+
+```ts
+import type Adw from '@girs/adw-1';
+
+import type { McpServer } from '@lotsman/core';
+import { EmbeddedChat } from '@lotsman/widget';
+
+export function embedChat(window: Adw.ApplicationWindow, dir: string): EmbeddedChat {
+  const mcpServers: McpServer[] = [
+    { name: 'my-tools', command: '/usr/bin/my-mcp-server', args: [], env: [] },
+  ];
+
+  const chat = new EmbeddedChat({
+    // A folder of your app's own, only for this: conversations, a downloaded agent, the last choice.
+    dir,
+    // All an agent can use. The person is asked about each call, except of the tools named here.
+    mcpServers,
+    limits: { unasked: [{ kind: 'read' }] },
+    // May only narrow: 'decline' refuses without asking, 'ask' asks the person.
+    gate: (question) => (question.view.kind === 'delete' ? 'decline' : 'ask'),
+    onNotice: (message) => console.log(`agent: ${message}`),
+  });
+  window.set_content(chat);
+
+  // Hold the window until the agent's process is gone, then close for real.
+  window.connect('close-request', () => {
+    void chat.shutdown().finally(() => window.destroy());
+    return true;
+  });
+  return chat;
+}
+```
+
+`EmbeddedChat` does for your app what Lotsman's window does for itself
+([ADR 0062](adr/0062-a-hosts-limits-for-every-agent.md)):
+
+- **Which agent.** The person's own Claude Code, opencode or Pi where there is one, with the picker in a new chat when
+  there are several, their accounts and their last choice. If one lacks only its adapter, the chat offers to install it.
+- **No agent.** The opencode you ship starts with a free model and needs no account. If you ship none, one page with
+  one button says what it downloads, how large it is and from where. In your Flatpak without access to the host, this
+  is what everybody gets: add no permission for it.
+- **Before the first message** the chat says that the provider of a free model may keep what it gets, and offers to
+  connect another provider. If your `modelPolicy` allows no free model, connecting one comes first.
+- **Limits.** Agents have your `mcpServers` and nothing else, and each call waits for your rules and the person. An
+  agent that cannot be held to that is not offered, and the chat says why. Step 6 says what that covers. An app that
+  wants agents with everything the person allowed them writes `limits: 'none'`.
+
+`onChat` gives you the `LotsmanChat` for your menu, `chat.sessions` the stored conversations, and every option below
+that is not about agents works here too. The numbered steps are for an app that wants to do a part itself with
+`LotsmanChat`; steps 1, 5, 6, 8 and 9 hold for both.
 
 ## 1. Depend on the packages
 
@@ -54,6 +106,8 @@ Moving `dataDir` moves all of it.
 own value.
 
 ## 3. Choose the agent
+
+`EmbeddedChat` does this step and the next by itself; without a widget of ours, `AgentSetup` in `@lotsman/core` has the same answers.
 
 The widget needs an `AgentCommand`. Resolve it with core, which prefers the person's own install and falls back to the bundled copy (own config and login, set up by whoever ships the app) only where they have none ([ADR 0038](adr/0038-the-persons-own-agents-first.md)). An app that must never pick up a personal config passes the setting `{ id: 'opencode', source: 'bundled' }`:
 
@@ -127,6 +181,8 @@ const chat = new LotsmanChat({
   appendTurns: (id, entries) => store.append(id, entries),
   resolveAgent: async (id, source, account) =>
     resolveRecorded(id, source, gatherResolveContext(paths, false, false), account),
+  mcpServers, // step 5
+  limits: { tools: 'host-only', dir: paths.dataDir }, // step 6
   …
 });
 window.set_content(chat);
@@ -170,6 +226,9 @@ conversation, call `chat.appendHostItem({ type, text, data?, icon? })` (needs `a
 
 ## 6. Limit the agent to your tools
 
+`EmbeddedChat` sets this by itself; there `limits` only names the tools that need no question. With `LotsmanChat` and
+`runJob` you write it.
+
 **An agent can do far more than call your server, and it does not have to ask first.** opencode, also the shipped
 copy, runs shell commands and your writing tools without a question, and the person's own agent brings their
 servers, hooks and files. If your app has private data, or shows an agent text that others wrote, set `limits`:
@@ -180,7 +239,8 @@ limits: { tools: 'host-only', dir: dataDir, unasked: [{ kind: 'read' }] },
 
 Every agent then has your `mcpServers` and nothing else: no shell, no files, no web, nothing of the person's
 settings. Each call of your tools waits for your rules below and for the person, except those in `unasked`; what is
-a `read` is what your server annotates as `readOnlyHint`. Your servers have to be stdio ones. `runJob` takes the
+a `read` is what your server annotates as `readOnlyHint`. Resources and prompts of your server are
+asked about like tools; reading one counts as a `read`. Your servers have to be stdio ones. `runJob` takes the
 same option. Offer the agents `offeredUnderLimits(context, setting)` returns: it leaves out those that cannot be held
 and says why. Chats begun without limits stay readable and are not continued. What was measured, and what does not
 hold: [ADR 0062](adr/0062-a-hosts-limits-for-every-agent.md).
@@ -458,6 +518,7 @@ try {
     command: agent, // the same AgentCommand you give the widget
     cwd: dataDir,
     prompt: `Extract merchant and total from this receipt:\n\n${text}`,
+    limits: { tools: 'host-only', dir: dataDir }, // no shell, no files: the receipt may try to steer the agent
     schema: z.toJSONSchema(Receipt), // optional; appended with one fixed instruction
     parse: Receipt.parse,
     modelPolicy: denyFreeHostedModels, // required

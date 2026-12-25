@@ -1,9 +1,10 @@
-# 62. A host's limits hold for every agent
+# 62. A host's limits hold for every agent, and one helper for hosts
 
-- Status: **Proposed**
+- Status: **Accepted**
 - Date: 2026-12-25
 - Deciders: Pascal Garber
 - Related: [ADR 0001](0001-lotsman-as-an-embeddable-widget.md) (the widget),
+  [ADR 0006](0006-per-user-agent-install.md) (the download),
   [ADR 0038](0038-the-persons-own-agents-first.md) (the person's own agents first),
   [ADR 0052](0052-which-mcp-servers-a-session-starts-with.md) (a session's servers),
   [ADR 0053](0053-finding-what-uses-the-memory.md) (supervised sessions)
@@ -19,7 +20,10 @@ work only when an agent asks. **Measured on 2026-12-25: opencode does not ask.**
 copy Lotsman ships) and 2.6.7 ran a shell command and an MCP server's writing tool without a question. Pi has no question
 of its own, and Claude Code asks nothing the person has allowed in their settings.
 
-## Decision
+The same app should not have to copy how Lotsman's window finds agents, and it has to work for a person who has never
+heard of one.
+
+## Decision: limits
 
 1. **A host says `limits: { tools: 'host-only', dir }`** to `LotsmanChat`, `AgentSession`, `runJob` or `openAgent`. There
    is one level. Without the option nothing changes.
@@ -52,6 +56,37 @@ of its own, and Claude Code asks nothing the person has allowed in their setting
 9. **The host's servers are stdio ones**, named with letters, digits and `-`. Others are refused: Lotsman does not stand
    in front of a remote server, and agents rewrite other names.
 
+10. **Resources and prompts are asked about like tools.** The agent may list them; reading one waits for the same
+    rules, under the name of the request (`resources/read`, `prompts/get`), and is a `read` for `unasked`. A request the
+    relay does not know gets MCP's "method not found" and no question: Claude Code and opencode 2.6.7 send
+    `server/discover` at each connection, which a person cannot judge. So a server has to answer `initialize`; one that
+    speaks only a newer way does not work here.
+
+## Decision: one helper for hosts
+
+11. **`AgentSetup` (core) knows about agents, `EmbeddedChat` (widget) draws it.** Agents, default, picker, accounts, last
+    choice, missing adapter, download, what each agent offers. Lotsman's window uses the same `AgentSetup`, so there is
+    one way. `LotsmanChat` and all its options stay.
+12. **The safe way is the short one.** The helper sets `limits` with the host's own folder. A host that wants none writes
+    `limits: 'none'`.
+13. **The default is Lotsman's** ([ADR 0038](0038-the-persons-own-agents-first.md)): the person's own agent first, then
+    the shipped or downloaded opencode. Under limits it is the first one that can be held.
+14. **What the helper remembers is in the host's folder**: the last choice, what agents offered, the conversations, a
+    downloaded agent. From Lotsman's settings file it takes one key, `agentAccounts` (names and folders), because the
+    person set their accounts up there. A chat that runs does not change its account in a host.
+
+## Decision: the first minute without an agent
+
+15. **With the shipped opencode the chat is there at once.** opencode is asked what it offers before the chat opens,
+    because which free model it takes is its own choice and changes. So the warning about free models stands there before
+    the first message. If opencode does not answer in 20 s, the chat opens with the warning all the same.
+16. **Without it, one page with one button**, with name, version, size and server at the button. Nothing is fetched
+    before the press, and only the pinned file is accepted. The page says who gets what the person writes.
+17. **Connecting an own provider comes second**: a button in the warning, not a page before the chat. Where the host's
+    `modelPolicy` allows no free model it comes first, and nothing promises one.
+18. **At the limit of the free models** the chat says so and offers to connect a provider; the same if a free model is
+    gone. This goes by opencode's own `errorName`, not by the words. Lotsman never changes the model by itself.
+
 ## What was measured
 
 `node scripts/probes/acp-host-limits.mjs`, 2026-12-25: a throwaway home whose invented settings allow everything, a local
@@ -75,14 +110,26 @@ opencode 2.1.4 and 2.6.7, Pi 1.11.0 with `pi-acp` 0.0.36.
 | **Begun without limits, continued under them** | | | |
 | the person's files are still in the history | yes | yes | yes, and the old list of tools too |
 
-Run it again before a floor in `LIMITS_MEASURED` or the shipped opencode is raised.
+**opencode 2.1.4 without a login**, 2026-12-25, in an empty home, with an invented word as the message:
+
+- `session/new` answers in one to four seconds. The model it starts with was not the same each time; all it offers are
+  free ones.
+- The three free models tried refused the first message at once, with `errorName: "provider.free-limit"` and no time.
+  Whether this is a limit for the address that day or always so without an account is not known. **So "works at once
+  with a free model" was seen up to the first message, and an answer was not.**
+- A model that is gone answers `Model is unavailable.`; a saved default that is gone is replaced without a word.
+- From the press on the button to the chat it took 14 s: 114 MB, checked and unpacked.
+
+Run `acp-host-limits.mjs` again before a floor in `LIMITS_MEASURED` or the shipped opencode is raised.
 
 ## What does not hold
 
 - **The model is held, not the program.** The agent runs as the person, without a sandbox. Whoever replaced the program,
   or runs other programs as the person, is not kept out.
 - **A version newer than the measured one is trusted** to keep its switches. The probe has to be run to know.
-- **Only tool calls are held.** Resources and prompts a host's server offers are passed on without a question.
+- **The names of the host's tools, resources and prompts** are listed to the agent without a question.
+- **Free models are not ours.** Their providers may end or limit them any day, and then a person without a provider
+  has a chat that explains itself, not an assistant.
 - **What the tools return goes to the provider of the model.** Limits say what an agent can do, not who reads along.
 - **The agent's own transcript** is written where the agent keeps its sessions, in the person's folder.
 - **Settings an administrator installed for the whole computer** were not measured. Claude Code may still follow them.
