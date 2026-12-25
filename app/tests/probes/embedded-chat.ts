@@ -117,8 +117,9 @@ void (async () => {
     await pause(500);
     check('no free model is promised', !has(_('Use free hosted models')) && !has(_(FREE_MODEL_WARNING)));
     if (chat.setup.needsProvider('opencode')) {
-      for (let i = 0; i < 150 && !has(_('Connect a provider')); i += 1) await pause(100);
-      check('it asks for a provider first', button(window, _('Connect a provider…')) !== undefined);
+      for (let i = 0; i < 150 && !button(window, _('Not Now')); i += 1) await pause(100);
+      check('it asks for a provider first', button(window, _('Not Now')) !== undefined);
+      check('and once', !has(_(FREE_MODELS_NOT_USED)));
       await shoot(window, 'fetched');
       button(window, _('Not Now'))?.emit('clicked');
       await pause(300);
@@ -198,7 +199,8 @@ void (async () => {
 
     chat.chat?.stageOnboarding();
     await pause(300);
-    check('the page asks for a provider', button(window, _('Connect a provider…')) !== undefined);
+    check('the page asks for a provider', button(window, _('Not Now')) !== undefined);
+    check('and nothing else does', !has(_(FREE_MODELS_NOT_USED)));
     check('and has no free models on it', !has(_('Use free hosted models')));
     await shoot(window, 'connect');
     button(window, _('Not Now'))?.emit('clicked');

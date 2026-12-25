@@ -81,9 +81,9 @@ heard of one.
     opencode's free models away, on top of the host's own `modelPolicy`: they are not in the list, and no message goes to
     one. A provider comes first: a page before the first chat, and a notice with the button for whoever says "Not Now".
     An agent that offered nothing but free models is asked again at each start and after a login.
-16. **Without it, one page with one button**, with name, version, size and server at the button. Nothing is fetched
-    before the press, and only the pinned file is accepted. The page says that a provider comes next, or, where free models may be
-    used, who gets what the person writes.
+16. **Without any agent, a shipped one included, one page with one button**, with name, version, size and server at the
+    button. Nothing is fetched before the press, and only the pinned file is accepted. The page says that a provider
+    comes next, or, where free models may be used, who gets what the person writes.
 17. **With `limits: 'none'` a free model comes first and the own provider second.** opencode is asked what it offers
     before the chat opens, because which free model it takes is its own choice and changes. The warning about it stands
     there before the first message, with the button for a provider. If opencode does not answer in 20 s, the chat opens
@@ -125,6 +125,8 @@ opencode 2.1.4 and 2.6.7, Pi 1.11.0 with `pi-acp` 0.0.36.
   "Free-tier chat models require OpenCode; use paid models or Go from other clients"
   (<https://opencode.ai/docs/zen/>); that this is the reason is an assumption. We did not look for a set of tools that
   gets past it.
+- Where a model server runs on the computer (Ollama), opencode offers its models too, without a login. The chat then asks
+  to pick one of those instead of asking for a provider. That they answer under limits was not measured.
 - A model that is gone answers `Model is unavailable.`; a saved default that is gone is replaced without a word.
 - From the press on the button to the chat it took 14 s: 114 MB, checked and unpacked.
 

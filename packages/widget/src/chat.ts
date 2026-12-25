@@ -2816,7 +2816,8 @@ export class LotsmanChat extends Adw.Bin {
     // Nothing to dismiss there: without a provider no message can go.
     const needsProvider = modelBlock?.needsProvider === true;
     // The page in front of the first chat asks for the same, larger.
-    const asked = needsProvider && this._stack.visibleChildName === 'onboarding';
+    const page = this._stack.visibleChildName;
+    const asked = needsProvider && (page === 'onboarding' || page === 'checking');
     this._freeModelLabel.label = _(needsProvider ? FREE_MODELS_NOT_USED : FREE_MODEL_WARNING);
     this._freeModelDismiss.visible = !needsProvider;
     this._freeModelNotice.visible =
