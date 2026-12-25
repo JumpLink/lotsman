@@ -50,7 +50,9 @@ cannot see what a session does later.
 7. **A scope ends with the Lotsman that started it**: `BindsTo=` and `StopPropagatedFrom=` name the unit
    Lotsman runs in. `BindsTo=` alone left the scope running over `systemctl restart` (measured). The scope
    gets SIGTERM, and SIGKILL after 5 s.
-8. **Without scopes everything stays as it was**: in a Flatpak, off Linux, without a user manager, or with
+8. **Agents wait first when the processor is full** (2026-12-25). `app-lotsman.slice` has `CPUWeight=50`, where
+   other apps have 100, and the example unit of `listen` has 300. An idle processor is still theirs entirely.
+9. **Without scopes everything stays as it was**: in a Flatpak, off Linux, without a user manager, or with
    systemd before 254 (`--expand-environment`, needed so that a `$` in an agent's arguments survives).
    `lotsman status` says which of the two it is. `LOTSMAN_SESSION_LIMITS=0` turns the limits off.
 
@@ -64,6 +66,8 @@ cannot see what a session does later.
 - A process that left the agent's group on its own still outlives the agent, as before, but no longer Lotsman.
 - A scope that had to be killed on Lotsman's own end stays listed as failed until the next login or
   `systemctl --user reset-failed`.
+- What an agent starts with its own `systemd-run --user` sits beside the slice, in `app.slice`: neither the
+  limits nor the weight reach it. Seen with a headless browser that used five cores for half an hour.
 - A start takes about 18 ms longer (measured).
 - The limits do not look at what else uses the memory. Reacting to that (no new sessions, ending idle agents,
   stopping the largest) is [ADR 0050](0050-reacting-when-memory-runs-low.md).
