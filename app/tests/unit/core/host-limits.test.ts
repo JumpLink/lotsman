@@ -248,6 +248,41 @@ export default async () => {
       ]);
     });
 
+    await it('asks about a resource and a prompt too, and answers a request it does not know by itself', async () => {
+      const calls: RelayCall[] = [];
+      let yes = false;
+      const h = link((call) => {
+        calls.push(call);
+        return yes;
+      });
+      const passes = ['initialize', 'ping', 'tools/list', 'resources/list', 'prompts/list'];
+      for (const [id, method] of passes.entries()) h.say({ jsonrpc: '2.0', id, method });
+      expect(h.toServer.length).toBe(passes.length);
+      const read = { jsonrpc: '2.0', id: 20, method: 'resources/read', params: { uri: 'note:1' } };
+      h.say(read);
+      h.say({ jsonrpc: '2.0', id: 21, method: 'prompts/get', params: { name: 'x' } });
+      h.say({ jsonrpc: '2.0', id: 22, method: 'server/discover' });
+      h.say({ jsonrpc: '2.0', method: 'resources/read', params: { uri: 'note:1' } });
+      await tick();
+      expect(h.toServer.length).toBe(passes.length);
+      expect(calls.map(({ tool, kind }) => `${tool} ${kind}`)).toStrictEqual([
+        'resources/read read',
+        'prompts/get read',
+      ]);
+      expect(calls[0]?.input).toStrictEqual({ uri: 'note:1' });
+      const answers = h.toAgent.map((line) => JSON.parse(line) as { id: number; error?: { code: number } });
+      expect(answers.map(({ id, error }) => [id, error?.code])).toStrictEqual([
+        // At once and without a question: agents send `server/discover` whenever they connect.
+        [22, -32_601],
+        [20, -32_000],
+        [21, -32_000],
+      ]);
+      yes = true;
+      h.say(read);
+      await tick();
+      expect(JSON.parse(h.toServer.at(-1)!)).toStrictEqual(read);
+    });
+
     await it('stands between a real process and a real server, which alone has its variables', async () => {
       await inFolder(async (dir) => {
         const log = join(dir, 'log');

@@ -31,6 +31,8 @@ export interface LimitNotice {
   readonly until: string | null;
   /** A plan's allowance is used up: another account may have some left (ADR 0056). */
   readonly usage?: true;
+  /** A free model refused: a provider of the person's own is a way on, so a surface offers to connect one. */
+  readonly free?: true;
 }
 
 /** Whether a failure of `kind` is a banner, not a dialog. */
@@ -72,6 +74,31 @@ export function limitNotice(
     at,
     until,
     ...(usage ? { usage: true as const } : {}),
+  };
+}
+
+/**
+ * The banner for a free model that refused. `rate-limit`: the limit all of them share. `model`: this one does
+ * not answer, which is how one that is gone looks (`isProviderError`).
+ */
+export function freeModelNotice(
+  kind: 'rate-limit' | 'model',
+  at: string,
+  until: string | null = null,
+): LimitNotice {
+  const limit = kind === 'rate-limit';
+  return {
+    kind,
+    heading: limit ? _('The limit of the free models is reached') : _('This free model does not answer'),
+    body: limit
+      ? _(
+          'Without an account they answer only so many messages, and the other free models may refuse now, too. ' +
+            'Connect a provider of your own to go on, or try again later.',
+        )
+      : _('Free models come and go. Choose another one, or connect a provider of your own.'),
+    at,
+    until,
+    free: true,
   };
 }
 

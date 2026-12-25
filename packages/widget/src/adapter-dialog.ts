@@ -49,6 +49,8 @@ export interface AdapterDialogHooks {
    * without it (a host that cannot restart itself) the person only gets the Close button.
    */
   readonly restart?: () => void;
+  /** The host uses the new adapter at once, so the outcome asks for no restart. */
+  readonly readyAtOnce?: boolean;
   /** Runs after a successful install, so the host can act on the new adapter before any restart. */
   readonly installed?: () => void;
 }
@@ -94,7 +96,7 @@ export class AdapterDialog {
       ending: (result) => {
         if (result === null) return null;
         if (result.ok) hooks.installed?.();
-        const { restart, ...view } = adapterOutcomeView(result, offer);
+        const { restart, ...view } = adapterOutcomeView(result, offer, hooks.readyAtOnce);
         const run = hooks.restart;
         return { ...view, act: restart && run ? { label: restart.now, close: restart.later, run } : null };
       },

@@ -85,7 +85,7 @@ import {
 } from '@lotsman/session';
 import { _, fmt } from '../i18n.ts';
 
-import { fileConfigCache } from './config-cache.ts';
+import { fileConfigCache } from '@lotsman/core';
 import { ArchivedFolders, overTimes } from './archived-folders.ts';
 import { FolderKeeper } from './folder-keeper.ts';
 import { OwnFolders } from './own-folders.ts';

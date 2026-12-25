@@ -25,6 +25,7 @@ import {
   adapterRowView,
   updateOfferView,
   type AdapterOffer,
+  type NotOffered,
   type ComposerPage,
   mcpTitle,
   NO_MCP_TOGGLES,
@@ -75,6 +76,12 @@ export interface NewChatDeviceLabel {
   readonly detail: string;
 }
 
+export function notOfferedRows(agents: readonly NotOffered[]): Gtk.Widget[] {
+  return agents.map(
+    ({ label, reason }) => new Adw.ActionRow({ title: label, subtitle: reason, useMarkup: false }),
+  );
+}
+
 /** Who filled the card, and which MCP servers that session asks for beyond its own (ADR 0052). */
 export function proposalCaption(asksFor: readonly string[]): string {
   const proposed = _('Proposed by an agent session. Nothing runs until you send it.');
@@ -101,6 +108,9 @@ export class NewChatCardView {
   readonly #setup: Adw.PreferencesGroup;
   #setupRows: Gtk.Widget[] = [];
   #setupKey = '';
+  /** Agents that are here and cannot be used in this app, with the reason. */
+  readonly #refused = new Adw.PreferencesGroup({ title: _('Not Available in This App'), visible: false });
+  #refusedRows: Gtk.Widget[] = [];
   readonly #updates: Adw.PreferencesGroup;
   #updateRows: Gtk.Widget[] = [];
   #updatesKey = '';
@@ -139,7 +149,7 @@ export class NewChatCardView {
     this.#where = new Adw.PreferencesGroup({ visible: false });
     this.#setup = new Adw.PreferencesGroup({
       title: _('Not set up yet'),
-      description: _('Installed on this device, but Lotsman cannot start them yet.'),
+      description: _('Installed on this device, but not ready to use yet.'),
       visible: false,
     });
     this.#updates = new Adw.PreferencesGroup({
@@ -152,6 +162,7 @@ export class NewChatCardView {
     column.append(this.#group);
     column.append(this.#own.widget);
     column.append(this.#setup);
+    column.append(this.#refused);
     column.append(this.#updates);
     column.append(this.#tools);
     this.widget = new Adw.Clamp({
@@ -246,6 +257,14 @@ export class NewChatCardView {
       this.#setup.add(row);
       return row;
     });
+  }
+
+  /** The agents a host with limits cannot offer (ADR 0062). Rows to read, nothing to press. */
+  setNotOffered(agents: readonly NotOffered[]): void {
+    this.#refused.visible = agents.length > 0;
+    for (const row of this.#refusedRows) this.#refused.remove(row);
+    this.#refusedRows = notOfferedRows(agents);
+    for (const row of this.#refusedRows) this.#refused.add(row);
   }
 
   /**

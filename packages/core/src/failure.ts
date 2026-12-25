@@ -255,6 +255,13 @@ const QUOTA_EXCEEDED = -32003;
 /** Names for a plan's allowance being used up, as opposed to too many requests at once (opencode, measured). */
 const USAGE_LIMIT_NAMES = new Set(['provider.go-limit']);
 
+/**
+ * What opencode's free service answers when it refuses somebody without an account. It names no time. **It is not
+ * always a limit that was used up**: measured on 2026-12-25 with 2.1.4, a free model answers without an account,
+ * and refuses the very first message with this name when opencode's own tools are all denied, as `limits` does.
+ */
+const FREE_LIMIT = 'provider.free-limit';
+
 /** From here on a wait is an allowance that has to renew, not a burst that has to pass. */
 const USAGE_LIMIT_SECONDS = 3600;
 
@@ -262,6 +269,8 @@ export interface RateLimit {
   readonly retryAfterSeconds: number | null;
   /** The plan's allowance is used up, rather than a short limit on requests. */
   readonly usage: boolean;
+  /** It is the limit of the free models, all of them together. */
+  readonly free?: true;
 }
 
 /** The record `data` is, one level into `error` too (the shape `{type:'error', error:{type}}` nests it). */
@@ -289,16 +298,31 @@ export function rateLimitOf(error: unknown, nowMs: number = Date.now()): RateLim
         [data['type'], data['errorName'], data['errorKind']].some((name) => names.has(String(name))),
       );
     const usage = named(USAGE_LIMIT_NAMES) || link.code === QUOTA_EXCEEDED;
+    const free = named(new Set([FREE_LIMIT]));
     const limited =
       usage ||
+      free ||
       named(RATE_LIMIT_TYPES) ||
       records.some((data) => data['status'] === 429 || data['statusCode'] === 429);
     if (!limited) continue;
     const after =
       records.map((data) => retryAfterOf(data, nowMs)).find((seconds) => seconds !== null) ?? null;
+    if (free) return { retryAfterSeconds: after, usage: false, free };
     return { retryAfterSeconds: after, usage: usage || (after ?? 0) >= USAGE_LIMIT_SECONDS };
   }
   return null;
+}
+
+/**
+ * The provider's own refusal, by the name the agent gives it. Measured: a model that is gone is
+ * `provider.invalid-request`, which is also a dozen other things, so only a caller that knows more (a free
+ * model is in use) can say something better than "an error".
+ */
+export function isProviderError(error: unknown): boolean {
+  return (
+    error instanceof RpcError &&
+    dataRecords(error).some((data) => String(data['errorName'] ?? '').startsWith('provider.'))
+  );
 }
 
 function retryAfterOf(data: Record<string, unknown>, nowMs: number): number | null {

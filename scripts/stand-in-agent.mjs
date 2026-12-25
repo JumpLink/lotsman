@@ -44,7 +44,7 @@
  * | `LOTSMAN_STANDIN_MARKDOWN`       | unset   | A long answer with every Markdown block (tables, code, lists, quote), in pieces of 12 characters. |
  * | `LOTSMAN_STANDIN_AUTH`           | unset   | Refuse `session/load` with `-32000` — trap 1, the auth dialog.        |
  * | `LOTSMAN_STANDIN_PROMPT_AUTH`    | unset   | Refuse `session/prompt` with the same `-32000` — issue #2, the model dialog. |
- * | `LOTSMAN_STANDIN_PROMPT_ERROR`   | unset   | Refuse `session/prompt` as opencode does: `limit` (usage limit used up, 429), `model` (the account's settings do not allow the model, 400), `empty` (`end_turn` with nothing said). |
+ * | `LOTSMAN_STANDIN_PROMPT_ERROR`   | unset   | Refuse `session/prompt` as opencode does: `limit` (usage limit used up, 429), `model` (the account's settings do not allow the model, 400), `free-limit` (the free models’ limit), `empty` (`end_turn` with nothing said). |
  * | `LOTSMAN_STANDIN_REFUSAL`        | unset   | The first model declines every message as claude-agent-acp reports it: the explanation (synthetic ids, a link) as a message of its own, then `stopReason: 'refusal'`. Any other model answers. Needs `LOTSMAN_STANDIN_CONFIG` to change it. |
  * | `LOTSMAN_STANDIN_FALLBACK`       | unset   | Another model answers instead of the first: `persistent` moves the session to it (`config_option_update`), `once` only says so. The notice is a `notice` for a client that announced `session.notices`, else a quote in the answer. |
  * | `LOTSMAN_STANDIN_REWIND`         | unset   | Announce session cursors and take `session/rewind`, as claude-agent-acp 0.119 does (ADR 0044). `1`, or a JSON list: the messages a loaded session already holds. |
@@ -636,6 +636,15 @@ async function runTurn(id, sessionId, prompt) {
           status: 429,
           retryAfterMs: 1_291_403_000,
         },
+      );
+    }
+    if (PROMPT_ERROR === 'free-limit') {
+      // Measured on 2026-12-25 against opencode 2.1.4 without a login: every free model answers this.
+      return replyError(
+        id,
+        -32_603,
+        'Internal error: Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.',
+        { service: 'session', errorName: 'provider.free-limit' },
       );
     }
     if (PROMPT_ERROR === 'model') {

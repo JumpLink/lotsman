@@ -91,6 +91,11 @@ export function modelAllowed(policy: ModelPolicy | undefined, model: string): bo
   }
 }
 
+/** Whether the host lets a chat start on opencode's free models. Asked with an invented one of them. */
+export function freeModelsAllowed(policy: ModelPolicy | undefined): boolean {
+  return modelAllowed(policy, 'opencode/example-free');
+}
+
 /**
  * Keep the values a policy allows, in the caller's order.
  *

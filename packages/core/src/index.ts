@@ -78,6 +78,7 @@ export {
   type DevAgentChoice,
 } from './agents/dev-agent.ts';
 export {
+  agentDownload,
   AgentInstallError,
   distFor,
   effectiveCatalog,
@@ -86,6 +87,7 @@ export {
   installedPath,
   installRoot,
   isInstalled,
+  type AgentDownload,
   type InstallFailure,
   type InstallOptions,
 } from './agents/install.ts';
@@ -971,6 +973,7 @@ export {
   parseNodeMajor,
   failureNotice,
   failureToShow,
+  isProviderError,
   isQuotaExhausted,
   rateLimitOf,
   rateLimitSentence,
@@ -1049,6 +1052,7 @@ export {
 } from './agents/account-edit.ts';
 export { usageSections, type UsageSection } from './account-usage.ts';
 export {
+  freeModelNotice,
   isLimitNoticeKind,
   limitNotice,
   limitNoticeDue,
@@ -1207,6 +1211,17 @@ export {
   type ConfigChoices,
   type ProbeStore,
 } from './config-cache.ts';
+export { fileConfigCache } from './config-cache-file.ts';
+export { accountsFromSettings } from './agents/accounts-file.ts';
+export { fileNewSessionMemory, type NewSessionMemoryStore } from './new-session-file.ts';
+export {
+  AgentSetup,
+  type AgentChatOptions,
+  type AgentLook,
+  type AgentSetupOptions,
+  type LimitsChoice,
+} from './agent-setup.ts';
+export { firstRunView, firstRunFailure, type FirstRunState, type FirstRunView } from './first-run.ts';
 export {
   agentVersionKey,
   needsProbe,
@@ -1363,6 +1378,7 @@ export {
   modelInUse,
   MODEL_DENIED_REASON,
   MODEL_UNKNOWN_REASON,
+  freeModelsAllowed,
   modelAllowed,
   modelBlock,
   ModelDeniedError,

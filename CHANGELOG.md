@@ -8,6 +8,16 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **`EmbeddedChat`: an embedded chat that knows about agents as Lotsman does**
+  ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)). An app names a folder and its MCP servers. It gets the
+  person's agents with picker, accounts and last choice, the offer of a missing adapter, and the shipped opencode where
+  there is none; if that is missing too, one page with one button fetches it. Agents are held to the app's tools unless
+  the app writes `limits: 'none'`. `AgentSetup` in `@lotsman/core` is the part without a widget, and Lotsman's own
+  window uses it.
+- **The limit of opencode's free models is said as what it is**, also when such a model is gone, with a button to connect
+  a provider. The warning about free models is there before the first message of a new chat.
+- Under `limits`, resources and prompts of the app's server are asked about like its tools.
+
 - **An app that embeds the chat can limit every agent to the app's own tools**
   ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)): `limits: { tools: 'host-only', dir }` for `LotsmanChat`
   and `runJob`. No shell, no files, no web, no servers, hooks or memory of the person's. Lotsman stands between the agent

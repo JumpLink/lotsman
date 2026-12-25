@@ -6,9 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from '@gjsify/unit';
 
 import type { SessionConfigOption } from '@lotsman/acp/types';
-import { sanitizeCachedOptions, withChoices } from '@lotsman/core';
-
-import { fileConfigCache } from '../../../src/core/config-cache.ts';
+import { fileConfigCache, sanitizeCachedOptions, withChoices } from '@lotsman/core';
 
 const options = [
   {
