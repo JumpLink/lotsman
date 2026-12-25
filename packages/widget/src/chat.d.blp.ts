@@ -29,6 +29,7 @@ export declare const InternalChildren: [
   'transcriptHost',
   'freeModelNotice',
   'freeModelLabel',
+  'freeModelConnect',
   'freeModelDismiss',
   'limitNotice',
   'limitHeading',
@@ -36,6 +37,7 @@ export declare const InternalChildren: [
   'limitAccountNote',
   'limitAccount',
   'limitAccountLabel',
+  'limitConnect',
   'limitChooseModel',
   'limitDismiss',
   'folderNotice',
@@ -73,6 +75,7 @@ export interface Children {
   _transcriptHost: Adw.Bin;
   _freeModelNotice: Gtk.Box;
   _freeModelLabel: Gtk.Label;
+  _freeModelConnect: Gtk.Button;
   _freeModelDismiss: Gtk.Button;
   _limitNotice: Gtk.Box;
   _limitHeading: Gtk.Label;
@@ -80,6 +83,7 @@ export interface Children {
   _limitAccountNote: Gtk.Label;
   _limitAccount: Gtk.Button;
   _limitAccountLabel: Gtk.Label;
+  _limitConnect: Gtk.Button;
   _limitChooseModel: Gtk.Button;
   _limitDismiss: Gtk.Button;
   _folderNotice: Gtk.Box;

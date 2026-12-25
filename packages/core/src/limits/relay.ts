@@ -9,10 +9,15 @@
  * It connects back here, and only then the real server is started, as a child of the host. So the server's
  * environment, which may hold a key, never reaches the agent.
  *
- * Messages pass both ways as they are, except `tools/call`: it waits for `allow`, and a no is answered here as
- * a tool error the model can read. **Everything that is not a clear yes is a no**: a throw, a call that was
- * cancelled meanwhile, a closed relay. What goes on is written anew from what was read, so the server cannot
- * read a line differently from the gate.
+ * Messages pass both ways as they are, except what brings something out of the server or does something there:
+ * `tools/call` waits for `allow`, and so does reading a resource or a prompt. A no is answered here in words the
+ * model can read. **Everything that is not a clear yes is a no**: a throw, a call that was cancelled meanwhile, a
+ * closed relay. What goes on is written anew from what was read, so the server cannot read a line differently from
+ * the gate.
+ *
+ * **A request this file does not know is answered as MCP answers one a server does not have**, and nobody is asked.
+ * Measured: Claude Code and opencode 2.6.7 send `server/discover` each time they connect. A person cannot judge
+ * that, and with this answer both go on with `initialize`.
  */
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
@@ -25,6 +30,7 @@ import { stubCommand } from './relay-stub.ts';
 /** One call an agent makes on a host's server. */
 export interface RelayCall {
   readonly server: string;
+  /** The tool's name; for a resource or a prompt the request itself, `resources/read` or `prompts/get`. */
   readonly tool: string;
   /** From the server's own annotations: `read`, `delete` for a destructive one, else `other`. */
   readonly kind: 'read' | 'delete' | 'other';
@@ -37,6 +43,29 @@ export type RelayGate = (call: RelayCall, signal: AbortSignal) => Promise<boolea
 /** What the model reads when a call was not allowed. */
 export const RELAY_REFUSED =
   'This call was not allowed, so nothing was done. Do not try it again unless the person asks for it.';
+
+/** The requests that only set up a connection or say what there is. */
+const PASSES: ReadonlySet<unknown> = new Set([
+  'initialize',
+  'ping',
+  'tools/list',
+  'resources/list',
+  'resources/templates/list',
+  'prompts/list',
+  'logging/setLevel',
+]);
+
+/** Requests that bring something out of the server. Asked about like a tool that reads. */
+const READS: ReadonlySet<string> = new Set([
+  'resources/read',
+  'resources/subscribe',
+  'resources/unsubscribe',
+  'prompts/get',
+  'completion/complete',
+]);
+
+/** JSON-RPC's own answer. */
+const NO_SUCH_METHOD = { code: -32_601, message: 'Method not found' };
 
 /** A tool result may hold a picture; a longer line is a broken peer. */
 const MAX_LINE = 64 * 1024 * 1024;
@@ -104,9 +133,13 @@ export class RelayLink {
     // A batch would need an answer in one piece; no agent here sends one, so it is refused, not looked into.
     if (!isRecord(message)) return false;
     const { method, id } = message;
-    if (method === 'tools/call') {
+    const told = typeof method === 'string' && method.startsWith('notifications/');
+    if (method !== undefined && !told && !PASSES.has(method)) {
       // Without an id nobody waits for the answer, and nobody could be told about a no.
-      if (typeof id === 'string' || typeof id === 'number') void this.#call(message, id);
+      if (typeof id !== 'string' && typeof id !== 'number') return true;
+      if (method === 'tools/call' || (typeof method === 'string' && READS.has(method)))
+        void this.#call(message, id);
+      else this.#toAgent(JSON.stringify({ jsonrpc: '2.0', id, error: NO_SUCH_METHOD }));
       return true;
     }
     if (method === 'tools/list') this.#listing.add(id);
@@ -137,14 +170,17 @@ export class RelayLink {
 
   async #call(message: Message, id: string | number): Promise<void> {
     const params = isRecord(message['params']) ? message['params'] : {};
-    const tool = params['name'];
+    const { method } = message;
+    const isTool = method === 'tools/call';
+    const tool = isTool ? params['name'] : method;
     const abort = new AbortController();
     this.#waiting.set(id, abort);
     let allowed = false;
     try {
       if (typeof tool === 'string') {
-        const kind = this.#tools.get(tool) ?? 'other';
-        const call = { server: this.#server, tool, kind, input: params['arguments'] ?? {} };
+        const kind = isTool ? (this.#tools.get(tool) ?? 'other') : 'read';
+        const input = isTool ? (params['arguments'] ?? {}) : params;
+        const call = { server: this.#server, tool, kind, input };
         allowed = (await this.#allow(call, abort.signal)) === true;
       }
     } catch {
@@ -153,8 +189,10 @@ export class RelayLink {
     if (this.#waiting.get(id) === abort) this.#waiting.delete(id);
     if (this.#closed || abort.signal.aborted) return;
     if (allowed) return this.#toServer(JSON.stringify(message));
-    const result = { content: [{ type: 'text', text: RELAY_REFUSED }], isError: true };
-    this.#toAgent(JSON.stringify({ jsonrpc: '2.0', id, result }));
+    const answer = isTool
+      ? { result: { content: [{ type: 'text', text: RELAY_REFUSED }], isError: true } }
+      : { error: { code: -32_000, message: RELAY_REFUSED } };
+    this.#toAgent(JSON.stringify({ jsonrpc: '2.0', id, ...answer }));
   }
 
   /** Whether the line is the server's list of its tools; then what it says about them is kept. */

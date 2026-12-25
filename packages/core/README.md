@@ -74,6 +74,10 @@ its own `LotsmanPaths`, normally with `lotsmanPathsUnder`.
 
 | Export | What it is |
 |---|---|
+| `AgentSetup` | All of this section in one object, for Lotsman's window and for a host ([ADR 0062](../../docs/adr/0062-a-hosts-limits-for-every-agent.md)): `look()` finds the agents, `chatOptions()` gives a `LotsmanChat` its options about them, `fetchAgent()` downloads the pinned opencode after the person said yes, `probe()` asks agents what they offer. **Agents are held to the host's tools unless you write `limits: 'none'`.** |
+| `firstRunView`, `firstRunFailure` | The page for a computer without an agent: what is fetched, how large, from where, and who reads along. |
+| `agentDownload` | What `installAgent` would fetch for this platform: agent, size and server. |
+| `fileNewSessionMemory`, `fileConfigCache`, `accountsFromSettings` | The last choice, what agents offered, and the accounts of Lotsman's settings file. Only that one key is taken. |
 | `LAUNCHERS`, `DEFAULT_AGENT`, `findLauncher`, `requireLauncher`, `launcherIds` | The agent commands lotsman can start from `PATH` (opencode today). |
 | `AgentCommand` | How one agent process is started: `id`, `title`, `program`, `args`, optional `cwd`, `env`, `bundled`. |
 | `gatherResolveContext(paths, readVersions?, probeHost?)` / `gatherResolveContextAsync(paths)` | Probe this machine once: which agents exist on `PATH`, which bundled copies exist. The async form never blocks, for a sandboxed app. |

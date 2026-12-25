@@ -663,6 +663,8 @@ function offerText(offer: AgentOffer): string {
  */
 const TURN_FAILURE_KINDS = [
   'usage-limit',
+  'free-limit',
+  'free-model',
   'rate-limit',
   'model',
   'quota',

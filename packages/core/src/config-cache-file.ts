@@ -1,5 +1,5 @@
 /**
- * The agents' last-offered options, in one JSON file under the XDG cache directory.
+ * The agents' last-offered options, in one JSON file. Where it is, is the host's (`AgentSetup`).
  *
  * **A cache, not settings.** It holds what an agent reported (ids, names, descriptions, categories,
  * possible values, its chosen values) so a new chat can show them before the agent starts. Nothing in it
@@ -13,7 +13,8 @@ import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'n
 import { dirname } from 'node:path';
 
 import type { SessionConfigOption } from '@lotsman/acp/types';
-import { sanitizeCachedOptions, type ProbeStore } from '@lotsman/core';
+
+import { sanitizeCachedOptions, type ProbeStore } from './config-cache.ts';
 
 type Stored = Record<string, unknown>;
 

@@ -124,6 +124,7 @@ import permission from './unit/core/permission.test.ts';
 import confirmation from './unit/core/confirmation.test.ts';
 import hostTools from './unit/core/host-tools.test.ts';
 import hostLimits from './unit/core/host-limits.test.ts';
+import agentSetup from './unit/core/agent-setup.test.ts';
 import resetMenu from './unit/core/reset-menu.test.ts';
 import rewind from './unit/core/rewind.test.ts';
 import agentSession from './unit/core/agent-session.test.ts';
@@ -361,6 +362,7 @@ run({
   confirmation,
   hostTools,
   hostLimits,
+  agentSetup,
   agentSession,
   keepOptions,
   hostedSession,

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 16:15+0100\n"
+"POT-Creation-Date: 2026-12-25 16:59+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1496,7 +1496,7 @@ msgstr "listen startet noch"
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:308 app/src/frontends/gui/main.ts:590
+#: app/src/frontends/cli/listen.ts:308 app/src/frontends/gui/main.ts:589
 msgid "This device is still starting. Try again in a moment."
 msgstr "Dieses Gerät startet noch. Versuche es gleich noch einmal."
 
@@ -2866,17 +2866,17 @@ msgstr "Nachsehen nicht möglich"
 msgid "Removing {at} of {all}…"
 msgstr "{at} von {all} wird entfernt …"
 
-#: app/src/frontends/gui/main.ts:462
+#: app/src/frontends/gui/main.ts:461
 msgid "Can be switched only with Lotsman’s Pi extension"
 msgstr "Nur mit Lotsmans Pi-Erweiterung schaltbar"
 
-#: app/src/frontends/gui/main.ts:589
+#: app/src/frontends/gui/main.ts:588
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 "Die Sitzungen dieses Geräts laufen in lotsman listen; übernimm sie dort."
 
-#: app/src/frontends/gui/main.ts:1050
+#: app/src/frontends/gui/main.ts:1041
 msgid ""
 "Lotsman is an AI assistant for your computer that works with different "
 "providers. It answers questions, works on your files and takes care of tasks "

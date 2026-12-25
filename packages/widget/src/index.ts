@@ -31,6 +31,8 @@
 
 import './i18n.ts';
 
+// The short way for a host: the chat with the agents, the limits and the first page done.
+export { EmbeddedChat, type EmbeddedChatOptions } from './embedded-chat.ts';
 export { LotsmanChat, type HostGateAnswer, type LotsmanChatOptions, type OwnFolderHost } from './chat.ts';
 // The no-agent page is the host's (ADR 0001); it offers the same adapter install the new chat card does.
 export { AdapterDialog, type AdapterDialogHooks, type UpdateHooks } from './adapter-dialog.ts';

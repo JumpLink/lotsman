@@ -29,6 +29,7 @@ import {
   type BundledArch,
   type BundledDist,
 } from './catalog.ts';
+import { DEFAULT_AGENT } from './launcher.ts';
 
 /**
  * Where per-user copies live: `<dataDir>/agent-binaries`. NOT `<dataDir>/agents` — `isolationDirs` keeps the
@@ -81,7 +82,33 @@ export function effectiveCatalog(
   );
 }
 
-export type InstallFailure = 'unsupported' | 'download' | 'size' | 'checksum' | 'unpack' | 'write';
+/** What can be fetched for somebody who has no agent. */
+export interface AgentDownload {
+  readonly agent: BundledAgent;
+  readonly bytes: number;
+  /** The server it comes from, `registry.npmjs.org`. */
+  readonly from: string;
+}
+
+/** The pinned default agent, if it is not here yet and there is one for this machine. */
+export function agentDownload(
+  dataDir: string,
+  options: Pick<InstallOptions, 'platform' | 'arch'> & { readonly catalog?: readonly BundledAgent[] } = {},
+): AgentDownload | null {
+  const agent = (options.catalog ?? BUNDLED_AGENTS).find(({ id }) => id === DEFAULT_AGENT);
+  const dist = agent ? distFor(agent, options.platform, options.arch) : null;
+  if (!agent || !dist || isInstalled(agent, dataDir)) return null;
+  return { agent, bytes: dist.size, from: new URL(dist.url).hostname };
+}
+
+export type InstallFailure =
+  | 'unsupported'
+  | 'stopped'
+  | 'download'
+  | 'size'
+  | 'checksum'
+  | 'unpack'
+  | 'write';
 
 /** A failed install. `kind` is for the caller's wording; nothing from a failed attempt stays on disk. */
 export class AgentInstallError extends Error {
@@ -99,6 +126,10 @@ export interface InstallOptions {
   readonly fetch?: typeof fetch;
   readonly platform?: NodeJS.Platform;
   readonly arch?: string;
+  /** How many of the archive's bytes have arrived. */
+  readonly onProgress?: (received: number) => void;
+  /** Stops the download; the install then rejects as `stopped`. Nothing stays on disk. */
+  readonly signal?: AbortSignal;
   /** Unpacks `archive` into `into`. Defaults to `tar -xzf`; injected for tests. */
   readonly unpack?: (archive: string, into: string) => Promise<void>;
 }
@@ -121,6 +152,29 @@ function tarUnpack(archive: string, into: string): Promise<void> {
           ),
     );
   });
+}
+
+/** The body as one piece, told as it arrives. Stops at once when more comes than `most`. */
+async function readBody(
+  response: Response,
+  most: number,
+  onProgress: (received: number) => void,
+): Promise<Uint8Array> {
+  if (!response.body) return new Uint8Array(await response.arrayBuffer());
+  const reader = response.body.getReader();
+  const bytes = new Uint8Array(most);
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return bytes.subarray(0, received);
+    if (received + value.byteLength > most) {
+      await reader.cancel().catch(() => undefined);
+      throw new AgentInstallError('size', `expected ${most} bytes, received more`);
+    }
+    bytes.set(value, received);
+    received += value.byteLength;
+    onProgress(received);
+  }
 }
 
 function removeQuietly(path: string): void {
@@ -163,12 +217,19 @@ export async function installAgent(
   }
 
   const get = options.fetch ?? fetch;
+  const { signal } = options;
+  const stopped = () => new AgentInstallError('stopped', 'the download was stopped');
   let bytes: Uint8Array;
   try {
-    const response = await get(dist.url);
+    const response = await get(dist.url, signal ? { signal } : {});
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    bytes = new Uint8Array(await response.arrayBuffer());
+    bytes = await readBody(response, dist.size, (received) => {
+      if (signal?.aborted) throw stopped();
+      options.onProgress?.(received);
+    });
   } catch (error) {
+    if (signal?.aborted) throw stopped();
+    if (error instanceof AgentInstallError) throw error;
     throw new AgentInstallError('download', `could not download ${dist.url}: ${(error as Error).message}`);
   }
   if (bytes.byteLength !== dist.size) {
