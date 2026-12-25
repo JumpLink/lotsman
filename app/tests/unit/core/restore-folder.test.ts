@@ -7,10 +7,11 @@ import {
   boundSession,
   conversationRecord,
   loadsElsewhere,
+  NotRestoredError,
   undelivered,
   waitingToGoOn,
 } from '@lotsman/core';
-import { type SessionRecord, type TranscriptEntry, withFolder } from '@lotsman/session';
+import { cleanFolderNews, type SessionRecord, type TranscriptEntry, withFolder } from '@lotsman/session';
 
 import { FixtureAgent, type FixtureAgentOptions } from '../../support/fixture-agent.ts';
 
@@ -18,12 +19,21 @@ const ID = 'ses_fixture_folder';
 const START = Date.parse('2026-10-01T12:00:00.000Z');
 const GONE = '/fixture/tree';
 
-function chat(options: FixtureAgentOptions & { agentId?: string } = {}) {
+type Saved = { at: number; commits: number; files: number; branch: string | null };
+const SAVED: Saved = { at: START, commits: 2, files: 1, branch: 'feat/a' };
+
+function chat(
+  options: FixtureAgentOptions & { agentId?: string; saved?: Saved; hold?: boolean; setup?: string } = {},
+) {
   const agent = new FixtureAgent({ sessionId: ID, ...options });
   const there = new Set<string>(['/fixture/other']);
   const made: string[] = [];
   const turns: TranscriptEntry[] = [];
-  const fail: { make?: Error } = {};
+  const fail: { make?: Error; back?: Error } = {};
+  /** The chat's own worktree, saved; `asked` are the repositories the way back was given. */
+  const saved = { view: (options.saved ?? null) as Saved | null, asked: [] as (string | null)[], runs: 0 };
+  let release: () => void = () => {};
+  const held = options.hold ? new Promise<void>((done) => (release = done)) : Promise.resolve();
   let tick = 0;
   const now = () => new Date(START + ++tick * 1000).toISOString();
   let record: SessionRecord = conversationRecord({
@@ -51,6 +61,28 @@ function chat(options: FixtureAgentOptions & { agentId?: string } = {}) {
         made.push(path);
         there.add(path);
       },
+      savedFolder: {
+        look: () => saved.view,
+        restore: async (cwd, repository) => {
+          saved.asked.push(repository);
+          await held;
+          if (fail.back) throw fail.back;
+          there.add(cwd);
+          return {
+            news: { how: 'back', branch: 'feat/a-restored', before: 'feat/a', checkout: '/fixture/main' },
+            lines: [{ title: 'one file came along' }],
+            ...(options.setup === undefined
+              ? {}
+              : {
+                  setup: {
+                    command: options.setup,
+                    log: '/fixture/log',
+                    run: async () => ((saved.runs += 1), { how: 'ended' as const, code: 0, ms: 5, tail: '' }),
+                  },
+                }),
+          };
+        },
+      },
       saveFolder: (_id, cwd, news) => void (record = withFolder(record, cwd, news)),
       open: async (o) => {
         opened += 1;
@@ -70,6 +102,8 @@ function chat(options: FixtureAgentOptions & { agentId?: string } = {}) {
     made,
     turns,
     fail,
+    saved,
+    release,
     open,
     heard,
     record: () => record,
@@ -215,6 +249,93 @@ export default async () => {
     });
   });
 
+  await describe('restore-folder — its own worktree, saved', async () => {
+    await it('comes back as it was, and the agent hears what is different', async () => {
+      const h = chat({ saved: SAVED, setup: 'make ready' });
+      const session = h.open();
+      expect(session.snapshot.missingFolder).toStrictEqual({ cwd: GONE, elsewhere: true, saved: SAVED });
+      await session.restoreFolder();
+      expect([h.made, h.saved.asked, session.snapshot.missingFolder]).toStrictEqual([[], [null], null]);
+      expect(h.turns.map((one) => one.text)).toStrictEqual([h.turns[0]!.text, 'one file came along']);
+      expect(h.turns[0]!.text).toContain('feat/a-restored');
+      // The setup command runs for the message that needs it, and once.
+      expect(h.saved.runs).toBe(0);
+      await session.prompt('go on');
+      for (const part of [
+        'put away and is back',
+        'feat/a-restored',
+        'feat/a ',
+        'ignores are gone',
+        'make ready',
+      ])
+        expect(h.heard()[0]).toContain(part);
+      expect(h.heard()[0]).not.toContain('empty');
+      expect(h.heard()[0]!.endsWith('\n\ngo on')).toBe(true);
+      await session.prompt('and now');
+      expect([h.heard().at(-1), h.saved.runs, h.record().folderNews]).toStrictEqual([
+        'and now',
+        1,
+        undefined,
+      ]);
+    });
+
+    await it('an open chat is told when it is put away, and when it is back', () => {
+      const h = chat();
+      h.there.add(GONE);
+      const session = h.open();
+      session.lookAtOwnFolder();
+      h.there.delete(GONE);
+      // Nothing is saved, so it is no folder of Lotsman's: that comes up with the next message.
+      session.lookAtOwnFolder();
+      expect(session.snapshot.missingFolder).toBe(null);
+      h.saved.view = SAVED;
+      session.lookAtOwnFolder();
+      expect(session.snapshot.missingFolder?.saved).toStrictEqual(SAVED);
+      h.there.add(GONE);
+      session.lookAtOwnFolder();
+      expect([session.snapshot.missingFolder, h.turns.length]).toStrictEqual([null, 0]);
+    });
+
+    await it('the agent is still told after a restart in between', async () => {
+      const h = chat({ saved: SAVED });
+      await h.open().restoreFolder();
+      expect(h.record().folderNews?.how).toBe('back');
+      const later = h.open();
+      await later.prompt('go on');
+      expect(h.heard()[0]).toContain('put away and is back');
+    });
+
+    await it('a message written meanwhile waits for it', async () => {
+      const h = chat({ saved: SAVED, hold: true });
+      const session = h.open();
+      const back = session.restoreFolder();
+      expect(session.snapshot.missingFolder?.saved).toStrictEqual({ ...SAVED, coming: true });
+      const sent = session.prompt('go on');
+      expect(await refusal(session.restoreFolder())).not.toBe('nothing');
+      expect(h.heard().length).toBe(0);
+      h.release();
+      await Promise.all([back, sent]);
+      expect([h.heard().length, h.made.length, h.saved.asked.length]).toStrictEqual([1, 0, 1]);
+    });
+
+    await it('says why not, takes the place of the repository, or goes on without the files', async () => {
+      const h = chat({ saved: SAVED });
+      h.fail.back = new NotRestoredError({ why: 'repository' });
+      const session = h.open();
+      expect(await refusal(session.restoreFolder())).toContain('still there');
+      expect(session.snapshot.missingFolder?.saved?.stuck).toBe('repository');
+      expect([h.made, h.turns.length, h.record().folderNews]).toStrictEqual([[], 0, undefined]);
+      h.fail.back = new NotRestoredError({ why: 'place' });
+      await refusal(session.restoreFolder('/fixture/other', 'repository'));
+      expect([session.snapshot.missingFolder?.saved?.stuck, h.saved.asked]).toStrictEqual([
+        'other',
+        [null, '/fixture/other'],
+      ]);
+      await session.restoreFolder(null, 'without');
+      expect([h.made, h.record().folderNews]).toStrictEqual([[GONE], { how: 'made' }]);
+    });
+  });
+
   await describe('restore-folder — another folder', async () => {
     await it('is stored once the agent has loaded the session there, and the agent is told', async () => {
       const h = chat();
@@ -260,6 +381,13 @@ export default async () => {
         how: 'moved',
         from: GONE,
       });
+      const back = { how: 'back', branch: null, checkout: '/a', missing: ['b'], setup: 'c' } as const;
+      expect(withFolder(record(), '/a', back).folderNews).toStrictEqual(back);
+      expect(cleanFolderNews({ ...back, allow: true })).toStrictEqual(back);
+      expect([
+        cleanFolderNews({ ...back, checkout: 'a' }),
+        cleanFolderNews({ how: 'back', checkout: '/a' }),
+      ]).toStrictEqual([null, null]);
       const odd = {
         ...record(),
         folderNews: { how: 'allow', permissions: 'all' },

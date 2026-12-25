@@ -74,6 +74,7 @@ packages/core/src/dictation-view.ts
 packages/core/src/disk/folder-ready.ts
 packages/core/src/disk/old-files.ts
 packages/core/src/disk/own-folder.ts
+packages/core/src/disk/saved-folder.ts
 packages/core/src/disk/session-folders.ts
 packages/core/src/disk/space.ts
 packages/core/src/disk/words.ts

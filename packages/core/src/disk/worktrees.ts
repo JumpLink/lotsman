@@ -170,7 +170,7 @@ export interface Worktree extends ListedWorktree {
   readonly inUse: boolean | null;
   /** Another worktree lies inside it. */
   readonly holdsAnother: boolean;
-  /** Lotsman made it for a chat (ADR 0060), and it is provably still that one. Its lock is Lotsman's too. */
+  /** Lotsman made it for a chat (ADR 0060), and it is provably still that one: saved before it goes (`saved-folder.ts`). */
   readonly own?: true;
 }
 
@@ -199,7 +199,7 @@ export const QUIET_MS = 24 * 60 * 60 * 1000;
 
 /** Every reason to keep `worktree`. None: it may be removed. */
 export function keptBecause(worktree: Worktree, now: number): readonly KeptReason[] {
-  const { state, sessions, inUse, locked, holdsAnother, own } = worktree;
+  const { state, sessions, inUse, locked, holdsAnother } = worktree;
   const reasons: KeptReason[] = [];
   const keep = (when: boolean, reason: KeptReason): void => {
     if (when) reasons.push(reason);
@@ -218,7 +218,7 @@ export function keptBecause(worktree: Worktree, now: number): readonly KeptReaso
     keep(state.onDefaultBranch, 'default-branch');
     keep(state.branch === null, 'no-branch');
   }
-  keep(locked && !own, 'locked');
+  keep(locked, 'locked');
   keep(state?.submodules === true, 'submodules');
   keep(holdsAnother, 'holds-another');
   if (state) keep(now - state.usedAt < QUIET_MS, 'recent');

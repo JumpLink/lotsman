@@ -82,6 +82,7 @@ import {
 import { _, fmt } from '../i18n.ts';
 
 import { fileConfigCache } from './config-cache.ts';
+import { FolderKeeper } from './folder-keeper.ts';
 import { OwnFolders } from './own-folders.ts';
 import { configCacheFile, listenPaths, ownFoldersRoot } from './paths.ts';
 import { quotaStore } from './quota.ts';
@@ -172,6 +173,10 @@ export function hostSessionOptions(
     log: (line) => console.log(`lotsman: ${line}`),
     // Read here and per start: the command never comes over the link (ADR 0060, point 17).
     setup: (common) => folderSetupOf(readSettings(paths.settingsFile).settings, common),
+  });
+  const keeper = new FolderKeeper({
+    folders: worktrees,
+    log: (line) => console.log(`lotsman: ${line}`),
   });
   const writer = shared?.writer ?? createTurnWriter(store);
   const own = ownSessions(store);
@@ -322,6 +327,10 @@ export function hostSessionOptions(
       folderGone,
       makeFolder,
       makeOwnFolder: (cwd, wish, signal) => worktrees.make(cwd, wish, signal),
+      savedFolder: {
+        look: (cwd) => keeper.saved(cwd),
+        restore: (cwd, repository) => keeper.restoreFor(cwd, repository),
+      },
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
       resolveAgent: async (id, source, account) => {
         try {

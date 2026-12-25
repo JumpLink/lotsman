@@ -7,6 +7,7 @@ import { confirmationAge } from '../confirmation.ts';
 import { displayCwd } from '../cwd.ts';
 import { _, fmt } from '../i18n.ts';
 import type { CopiedFile } from './folder-ready.ts';
+import { isSavedState, type SavedState } from './saved-folder.ts';
 import { isInside, repositoryName } from './worktrees.ts';
 
 /** What the person chose in New Chat, or an agent asks for a session it starts. */
@@ -109,10 +110,34 @@ export function ownFolderName(repository: string): string {
   return name === '' ? 'repository' : name;
 }
 
-/** What is written down about one, before the folder is made and as long as it is there. */
+/**
+ * - `making`: cut off in between, half of it may be there. No session has had it.
+ * - `made`: it is there.
+ * - `removing`: its state is in a checked bundle, and the folder is whole, here or as `<six>.old`.
+ * - `deleting`: the same, and nothing had changed. The folder may be there in part.
+ * - `saved`: only the bundle is there.
+ * - `restoring`: the bundle, and half of a folder as `<six>.new`.
+ */
+export type OwnFolderPhase = 'making' | 'made' | 'removing' | 'deleting' | 'saved' | 'restoring';
+const PHASES: ReadonlySet<unknown> = new Set<OwnFolderPhase>([
+  'making',
+  'made',
+  'removing',
+  'deleting',
+  'saved',
+  'restoring',
+]);
+/** Without what was saved, these say nothing. */
+const NEEDS_SAVED: ReadonlySet<unknown> = new Set<OwnFolderPhase>([
+  'removing',
+  'deleting',
+  'saved',
+  'restoring',
+]);
+
+/** What is written down about one, before the folder is made and as long as it or its saved state is there. */
 export interface OwnFolderNote {
-  /** `making`: cut off in between, half of it may be there. No session has had it. */
-  readonly state: 'making' | 'made';
+  readonly state: OwnFolderPhase;
   readonly repository: string;
   readonly common: string;
   readonly path: string;
@@ -125,6 +150,10 @@ export interface OwnFolderNote {
   readonly sessions: readonly string[];
   /** The ignored files that came along (`.worktreeinclude`). */
   readonly copied?: readonly CopiedFile[];
+  /** The checkout it was made from, where those came from. Absent in older notes. */
+  readonly checkout?: string;
+  /** What is in its bundle, also after it came back. */
+  readonly saved?: SavedState;
 }
 
 const isCopiedFile = (value: unknown): boolean => {
@@ -136,14 +165,17 @@ const isCopiedFile = (value: unknown): boolean => {
 export function ownFolderNoteFrom(value: unknown): OwnFolderNote | null {
   if (typeof value !== 'object' || value === null) return null;
   const one = value as Record<string, unknown>;
-  const { state, repository, common, path, branch, start, mark, madeAt, sessions, copied } = one;
-  if (state !== 'making' && state !== 'made') return null;
+  const { state, repository, common, path, branch, start, mark, madeAt, sessions, copied, checkout, saved } =
+    one;
+  if (!PHASES.has(state) || (NEEDS_SAVED.has(state) && saved === undefined)) return null;
   const texts = [repository, common, path, branch, start, mark];
   if (!texts.every((text) => typeof text === 'string' && text !== '' && !text.includes('\n'))) return null;
   if (!(common as string).startsWith('/') || !(path as string).startsWith('/')) return null;
   if (typeof madeAt !== 'number' || !Array.isArray(sessions)) return null;
   if (!sessions.every((id) => typeof id === 'string')) return null;
   if (copied !== undefined && !(Array.isArray(copied) && copied.every(isCopiedFile))) return null;
+  if (checkout !== undefined && !(typeof checkout === 'string' && /^\/[^\n]*$/.test(checkout))) return null;
+  if (saved !== undefined && !isSavedState(saved)) return null;
   return one as unknown as OwnFolderNote;
 }
 

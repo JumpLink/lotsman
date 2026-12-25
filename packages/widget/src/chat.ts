@@ -95,8 +95,9 @@ import {
   windowCanSignIn,
   folderGone,
   makeFolder,
-  createFolderLabel,
+  folderBackLabel,
   missingFolderBody,
+  missingFolderTitle,
   waitingToGoOn,
   type MissingFolder,
   shortLivedFolder,
@@ -733,10 +734,12 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _limitChooseModel: Gtk.Button;
   /** The chat's folder is gone. Shown by `#renderMissingFolder` only. */
   declare readonly _folderNotice: Gtk.Box;
+  declare readonly _folderHeading: Gtk.Label;
   declare readonly _folderBody: Gtk.Label;
   declare readonly _folderProblem: Gtk.Label;
   declare readonly _folderCreate: Gtk.Button;
   declare readonly _folderChoose: Gtk.Button;
+  declare readonly _folderWithout: Gtk.Button;
   /** The newer-adapter notice (issue #433). Shown by `#renderAdapterNotice` only. */
   declare readonly _setupNotice: Gtk.Box;
   declare readonly _setupCommand: Gtk.Label;
@@ -1528,9 +1531,9 @@ export class LotsmanChat extends Adw.Bin {
           ),
         );
     });
-    this._folderCreate.label = createFolderLabel();
     this._folderCreate.connect('clicked', () => void this.restoreFolder());
     this._folderChoose.connect('clicked', () => this.#chooseOtherFolder());
+    this._folderWithout.connect('clicked', () => void this.restoreFolder(null, 'without'));
     this._limitDismiss.connect('clicked', () => {
       const at = this.#limitNow?.at;
       if (at) this.#limitDismissed.add(at);
@@ -2013,16 +2016,24 @@ export class LotsmanChat extends Adw.Bin {
     this._folderBody.label = missingFolderBody(missing);
     this._folderProblem.label = this.#folderProblem ?? '';
     this._folderProblem.visible = this.#folderProblem !== null;
-    this._folderChoose.visible = missing.elsewhere;
-    const free = !this.#restoringFolder && !this.turnRunning;
-    this._folderCreate.sensitive = free;
-    this._folderChoose.sensitive = free;
+    const { saved, elsewhere } = missing;
+    const stuck = saved?.coming ? undefined : saved?.stuck;
+    this._folderHeading.label = missingFolderTitle(missing);
+    this._folderCreate.label = folderBackLabel(missing);
+    this._folderChoose.visible = saved ? stuck === 'repository' : elsewhere;
+    this._folderChoose.label = saved ? _('Choose the Repository…') : _('Choose Another Folder…');
+    this._folderWithout.visible = stuck !== undefined;
+    const free = !this.#restoringFolder && !this.turnRunning && !saved?.coming;
+    for (const button of [this._folderCreate, this._folderChoose, this._folderWithout])
+      button.sensitive = free;
   }
 
   #chooseOtherFolder(): void {
     const session = this.openSessionId;
     this.#askFolder((path) => {
-      if (this.openSessionId === session && this.#missingFolder?.elsewhere) void this.restoreFolder(path);
+      const missing = this.openSessionId === session ? this.#missingFolder : null;
+      if (missing?.saved) void this.restoreFolder(path, 'repository');
+      else if (missing?.elsewhere) void this.restoreFolder(path);
     });
   }
 
@@ -2030,14 +2041,14 @@ export class LotsmanChat extends Adw.Bin {
    * "Create the Folder and Go On", or the same in the folder `to`. **Only for a tap of the person's**, here or on
    * a card of the host's. What they wrote and never got an answer to goes out right after it.
    */
-  async restoreFolder(to: string | null = null): Promise<void> {
+  async restoreFolder(to: string | null = null, how?: 'repository' | 'without'): Promise<void> {
     if (this.#missingFolder === null || this.#restoringFolder || this.turnRunning) return;
     const session = this.openSessionId;
     this.#restoringFolder = true;
     this.#folderProblem = null;
     this.#renderMissingFolder();
     try {
-      await this.#agent.restoreFolder(to);
+      await (how === undefined ? this.#agent.restoreFolder(to) : this.#agent.restoreFolder(to, how));
     } catch (error) {
       if (this.openSessionId === session)
         this.#folderProblem = error instanceof Error ? error.message : String(error);
@@ -3949,10 +3960,12 @@ GObject.registerClass(
       'limitChooseModel',
       'limitDismiss',
       'folderNotice',
+      'folderHeading',
       'folderBody',
       'folderProblem',
       'folderCreate',
       'folderChoose',
+      'folderWithout',
       'steerNotice',
       'steerLabel',
       'steerStop',

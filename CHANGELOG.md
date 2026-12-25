@@ -26,6 +26,12 @@ and also records changes that are not a release of their own.
   is typed in New Chat and can be changed in Preferences; the first message waits for it, *Start Now* does not, and Stop
   ends it with everything it started. Only you can set it: no repository, agent or paired device can.
 
+- **A chat's own working folder can be put away and brought back** ([ADR 0060](docs/adr/0060-a-working-folder-of-its-own.md)).
+  *Disk Use* lists these folders with their chats and says what keeps one. *Remove Now…* saves the commits, what was
+  staged, and the changed and new files to a file beside the sessions, checks it, and only then deletes the folder. A
+  button in the chat brings everything back to the same place, on a new branch if the old one has moved on. Ignored files
+  that nobody can make again are named first, and without your yes the folder stays. Nothing is removed by itself.
+
 - **Archive sessions, and delete them for good** ([ADR 0055](docs/adr/0055-archiving-and-deleting-sessions.md)).
   Swipe a row, or use its menu: the session leaves the list with everything it started, and *Undo* brings it back.
   Archived sessions have a page of their own; a message in one, or *Unarchive*, puts it back into the list. *Tidy

@@ -20,6 +20,7 @@ import {
   stagedDisk,
   stagedFileSystems,
   stagedOldFiles,
+  stagedChatFolders,
   stagedWorktrees,
 } from '../../src/core/disk-notice.ts';
 import { runQuietly } from '../../src/core/disk-script.ts';
@@ -91,8 +92,11 @@ function open(window: Adw.ApplicationWindow, files: OldFilesHost, staged: boolea
       measure: async (paths, onSize) => paths.forEach((path, at) => onSize(path, (at + 3) * 217_000_000)),
       remove: async () => ({ removed: false, because: [] }),
       oldFiles: files,
+      chatFolders: async () => (staged ? stagedChatFolders([]) : []),
+      removeChatFolder: async () => ({ removed: false, stays: ['busy'], ignored: null, toSave: null }),
     },
     sessions: () => sessions,
+    users: () => [],
     titleOf: (id) => (id === 'ses_one' ? 'Search in long lists' : 'The new settings page'),
     open: () => undefined,
   });

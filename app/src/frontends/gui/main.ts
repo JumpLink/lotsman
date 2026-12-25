@@ -138,7 +138,13 @@ import { askToStart } from './ask-start.ts';
 import { offerNeedsYes } from '../../core/session-offer.ts';
 import { remoteSource } from '../../core/remote-source.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
-import { stagedDisk, stagedFileSystems, stagedOldFiles, stagedWorktrees } from '../../core/disk-notice.ts';
+import {
+  stagedChatFolders,
+  stagedDisk,
+  stagedFileSystems,
+  stagedOldFiles,
+  stagedWorktrees,
+} from '../../core/disk-notice.ts';
 import { nearlyFull, readFileSystems, startDiskWatch } from '../../core/disk-watch.ts';
 import { lookAtOldFiles, removeOldFiles } from '../../core/old-files.ts';
 import {
@@ -256,6 +262,7 @@ import {
 } from '../../core/paths.ts';
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { installSessionScopes } from '../../core/session-scopes.ts';
+import { FolderKeeper, settleFolders } from '../../core/folder-keeper.ts';
 import { OwnFolders, tidyOwnFolders } from '../../core/own-folders.ts';
 import { installSessionTmp, sessionFolders } from '../../core/session-tmp.ts';
 import { cleanSessionTmp, SessionTmpCleaner } from '../../core/session-tmp-cleaner.ts';
@@ -779,6 +786,13 @@ const folderTidier = hostLock
       (line) => console.log(`lotsman: ${line}`),
     )
   : null;
+const folderKeeper = new FolderKeeper({
+  folders: chatFolders,
+  log: (line) => console.log(`lotsman: ${line}`),
+});
+const folderSettler = hostLock
+  ? settleFolders(folderKeeper, (line) => console.log(`lotsman: ${line}`))
+  : null;
 const diskHost: DiskHost = {
   follow: (listener) => {
     tellDisk = listener;
@@ -796,7 +810,13 @@ const diskHost: DiskHost = {
       ? paths.forEach((path, at) => onSize(path, (at + 3) * 217_000_000))
       : measureWorktrees(paths, onSize, signal),
   remove: async (shown, sessions) =>
-    diskStaged ? { removed: false, because: [] } : removeWorktree(shown, sessions, chatFolders),
+    diskStaged ? { removed: false, because: [] } : removeWorktree(shown, sessions),
+  chatFolders: async (users, signal, onProgress) =>
+    diskStaged ? stagedChatFolders(users) : folderKeeper.list(users, signal, onProgress),
+  removeChatFolder: async (id, agreed, users) =>
+    diskStaged
+      ? { removed: false, stays: ['busy'], ignored: null, toSave: null }
+      : folderKeeper.remove(id, { agreed, users }),
   oldFiles: {
     look: async (sessions, signal, onProgress) =>
       diskStaged
@@ -1624,6 +1644,7 @@ agentUse.close();
 resting?.close();
 tmpCleaner?.close();
 folderTidier?.close();
+folderSettler?.close();
 memoryWatch?.close();
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();

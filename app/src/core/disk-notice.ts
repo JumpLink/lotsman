@@ -12,6 +12,7 @@ import {
 } from '@lotsman/core';
 
 import type { OldFilesLook } from './old-files.ts';
+import type { FolderUser, KeptFolder } from './folder-keeper.ts';
 import type { SessionFolder } from './worktree-desk.ts';
 
 const NAMES = { home: 'home', system: 'system', temporary: 'temporary files', folder: 'your working folder' };
@@ -151,9 +152,35 @@ export function stagedWorktrees(sessions: readonly SessionFolder[]): readonly Wo
     tree('search-in-lists', {}, first ? { sessions: [{ id: first.id, goesOn: false }] } : {}),
     tree('a-rather-long-name-for-a-branch-about-settings'),
     tree('quiet-colours', {}, { repository: 'example-library' }),
-    tree('still-going', {}, { own: true, locked: true, sessions: [{ id: second?.id ?? '', goesOn: true }] }),
+    tree('still-going', {}, { locked: true, sessions: [{ id: second?.id ?? '', goesOn: true }] }),
     tree('half-done', { merged: false, unpushed: 3, changed: 2 }),
     tree('with-settings', { localFiles: ['.env', 'notes/', 'test.db'] }),
     tree('not-readable', {}, { state: null }),
+  ];
+}
+
+/** Invented working folders of chats (ADR 0060): one that can go, one with ignored files, one at work, one saved. */
+export function stagedChatFolders(users: readonly FolderUser[]): readonly KeptFolder[] {
+  const folder = (name: string, at: number, more: Partial<KeptFolder> = {}): KeptFolder => ({
+    id: name.slice(0, 6),
+    path: `/home/user/.local/share/lotsman/worktrees/${name.slice(0, 6)}/example-app`,
+    repository: 'example-app',
+    branch: `refs/heads/feat/${name}`,
+    sessions: users.slice(at, at + 1).map(({ id }) => id),
+    saved: null,
+    bytes: null,
+    stays: [],
+    ignored: null,
+    toSave: null,
+    ...more,
+  });
+  return [
+    folder('quiet-colours', 0),
+    folder('with-settings', 1, { ignored: { names: ['.env', 'data/test.db'], count: 2, key: '0' } }),
+    folder('still-going', 2, { stays: ['session', 'unfinished'] }),
+    folder('put-away', 3, {
+      saved: { commit: '0'.repeat(40), branch: 'refs/heads/feat/put-away', at: 0, commits: 2, files: 5 },
+      bytes: 140_000,
+    }),
   ];
 }

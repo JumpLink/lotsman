@@ -281,6 +281,18 @@ export type FolderNews =
       readonly checkout: string;
       /** What the person's setup command did there, in the words the agent gets. */
       readonly setup?: string;
+    }
+  /** That worktree was put away and is back, as it was saved. */
+  | {
+      readonly how: 'back';
+      /** `null`: on none, as before. */
+      readonly branch: string | null;
+      /** The branch it was on, when that one had moved on or was in use elsewhere. */
+      readonly before?: string;
+      readonly checkout: string;
+      /** Files git could not bring back; of many, the first ones. */
+      readonly missing?: readonly string[];
+      readonly setup?: string;
     };
 
 export interface SessionRecord {
@@ -582,8 +594,21 @@ export function withAccount(record: SessionRecord, account: string | null): Sess
 
 /** `value` as `FolderNews`, `null` for anything else. */
 export function cleanFolderNews(value: unknown): FolderNews | null {
-  const { how, from, branch, checkout, setup } = (value ?? {}) as Record<string, unknown>;
+  const { how, from, branch, before, checkout, missing, setup } = (value ?? {}) as Record<string, unknown>;
   if (how === 'made') return { how };
+  if (how === 'back')
+    return (branch === null || typeof branch === 'string') &&
+      typeof checkout === 'string' &&
+      checkout.startsWith('/')
+      ? {
+          how,
+          branch,
+          checkout,
+          ...(typeof before === 'string' ? { before } : {}),
+          ...(Array.isArray(missing) && missing.every((one) => typeof one === 'string') ? { missing } : {}),
+          ...(typeof setup === 'string' ? { setup } : {}),
+        }
+      : null;
   if (how === 'own')
     return typeof branch === 'string' && typeof checkout === 'string' && checkout.startsWith('/')
       ? { how, branch, checkout, ...(typeof setup === 'string' ? { setup } : {}) }

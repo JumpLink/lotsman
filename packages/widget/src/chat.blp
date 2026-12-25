@@ -310,8 +310,8 @@ template $LotsmanChat: Adw.Bin {
             "card",
           ]
 
-          Gtk.Label {
-            label: _("The folder of this chat is gone");
+          Gtk.Label folderHeading {
+            use-markup: false;
             wrap: true;
             xalign: 0;
             margin-top: 12;
@@ -359,7 +359,12 @@ template $LotsmanChat: Adw.Bin {
             }
 
             Gtk.Button folderChoose {
-              label: _("Choose Another Folder…");
+              can-shrink: true;
+            }
+
+            Gtk.Button folderWithout {
+              label: _("Go On Without the Files");
+              visible: false;
               can-shrink: true;
             }
           }

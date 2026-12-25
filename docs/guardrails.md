@@ -48,7 +48,12 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   (`0600`) holds mount points and stages, no path of a project. Backup tier: `derived`.
 - **A worktree Lotsman made for a chat** ([ADR 0060](adr/0060-a-working-folder-of-its-own.md)) is in
   `$XDG_DATA_HOME/lotsman/worktrees/`, and `worktrees.d/` beside it (`0600`) says which session has which, with the path of
-  the repository. The two rules above hold for it too. Only one that no session ever got is taken back by itself: after a
+  the repository. *Remove Now* in *Disk Use* is a person's yes as well, and no tool has one; its folder goes only after
+  everything in it that git does not ignore was saved and read back. **At every moment the whole folder or that file is
+  there**, also after a crash. `worktrees.d/<id>.bundle` (`0600`) is that file: commits, changes and untracked files, so
+  it can hold a secret, and none of it ever gets into the repository but what was committed or staged there before. It
+  goes with the note. Ignored files that nobody can make again are named first, and a yes is to exactly these. An agent
+  can neither remove nor bring back. Only one that no session ever got is taken back by itself: after a
   start that failed, or ten minutes after a crash by the process that hosts the sessions, never when a file of somebody's is in it. By force only one that git was
   still making, and only at `worktrees/<id>/<name>` of this very directory. Backup tier: `state`.
 - **The setup command of such a worktree is the person's own** (same ADR, point 17): `folderSetup` in `settings.json`, typed

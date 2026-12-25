@@ -1,7 +1,8 @@
 /**
  * "Disk Use" (ADR 0057): how much space is free, and the git worktrees that agents left. One that is provably no
  * longer needed can be removed here, after a question that names each. The others say why they stay. What programs
- * left in the folders for temporary files has a page of its own behind one line (`old-files-page.ts`).
+ * left in the folders for temporary files has a page of its own behind one line (`old-files-page.ts`). The folders
+ * Lotsman made for chats are a group of their own, with their own rules (`chat-folders.ts`).
  */
 
 import Adw from '@girs/adw-1';
@@ -23,13 +24,15 @@ import {
   type Worktree,
 } from '@lotsman/core';
 
+import type { AskUsers, KeptFolder } from '../../core/folder-keeper.ts';
 import type { TitleOf } from '../../core/memory-notice.ts';
 import type { RemoveResult, SessionFolder, WorktreeLook } from '../../core/worktree-desk.ts';
 import { _, _n, fmt } from '../../i18n.ts';
+import { chatFolderRow, type ChatFoldersHost } from './chat-folders.ts';
 import { OldFilesEntry, type OldFilesHost } from './old-files-page.ts';
 
 /** What the app does for the page and the banner. The sessions are the window's to name. */
-export interface DiskHost {
+export interface DiskHost extends ChatFoldersHost {
   /** Hear what to tell the person now, and from then on. */
   follow(listener: (low: LowDisk | null) => void): void;
   /** They have read it. */
@@ -53,6 +56,8 @@ export interface DiskUseOptions {
   readonly host: Omit<DiskHost, 'follow' | 'told'>;
   /** Read each time: a session can begin while the page is open. */
   readonly sessions: () => readonly SessionFolder[];
+  /** The same sessions, and which of them are at work right now, as their host says. */
+  readonly users: AskUsers;
   readonly titleOf: TitleOf;
   readonly open: (id: string) => void;
 }
@@ -142,6 +147,13 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
     cssClasses: ['pill', 'destructive-action'],
   });
 
+  const slotFor = (path: string): Adw.Bin => {
+    const slot = new Adw.Bin({ valign: Gtk.Align.CENTER, child: spinner() });
+    sizeSlots.set(path, slot);
+    showSize(path);
+    return slot;
+  };
+
   const showSize = (path: string): void => {
     const slot = sizeSlots.get(path);
     const bytes = sizes.get(path);
@@ -215,16 +227,11 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
   const worktreeRow = (one: Worktree, reasons: readonly string[]): Adw.ExpanderRow => {
     const row = new Adw.ExpanderRow({
       title: branchName(one),
-      subtitle: [one.repository, ...(one.own ? [_('Made by Lotsman')] : []), ...reasons.slice(0, 1)].join(
-        ' · ',
-      ),
+      subtitle: [one.repository, ...reasons.slice(0, 1)].join(' · '),
       titleLines: 2,
       useMarkup: false,
     });
-    const slot = new Adw.Bin({ valign: Gtk.Align.CENTER, child: spinner() });
-    sizeSlots.set(one.path, slot);
-    showSize(one.path);
-    row.add_suffix(slot);
+    row.add_suffix(slotFor(one.path));
     if (reasons.length === 0) {
       const check = new Gtk.CheckButton({ active: !spared.has(one.path), valign: Gtk.Align.CENTER });
       check.update_property(
@@ -277,14 +284,16 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
     return group;
   };
 
+  const toast = (title: string): void => {
+    if (!closed) toasts.add_toast(new Adw.Toast({ title }));
+  };
+
   const oldFiles = new OldFilesEntry({
     host: host.oldFiles,
     sessions: options.sessions,
     titleOf: options.titleOf,
     show: (sub) => pages.push(sub),
-    toast: (title) => {
-      if (!closed) toasts.add_toast(new Adw.Toast({ title }));
-    },
+    toast,
     changed: () => {
       if (!closed) void load();
     },
@@ -297,7 +306,6 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
 
   const drawWorktrees = ({ worktrees, more }: WorktreeLook): readonly string[] => {
     chosen.clear();
-    sizeSlots.clear();
     if (worktrees.length === 0) {
       add(_('Worktrees'), [
         plainRow(_('None found'), _('Agents left no git worktrees of the folders your sessions use.')),
@@ -336,6 +344,37 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
     return [...done, ...kept].map(({ one }) => one.path);
   };
 
+  /** Of these the folders that are there, to be measured. */
+  const drawChatFolders = (all: readonly KeptFolder[]): readonly string[] => {
+    if (all.length === 0) return [];
+    const sorted = [...all].sort(
+      (a, b) =>
+        Number(a.saved !== null) - Number(b.saved !== null) || a.repository.localeCompare(b.repository),
+    );
+    add(
+      _('Working Folders of Chats'),
+      sorted.map((one) =>
+        chatFolderRow(one, {
+          host,
+          users: options.users,
+          titleOf: options.titleOf,
+          open: (id) => {
+            dialog.close();
+            options.open(id);
+          },
+          toast,
+          changed: () => {
+            if (!closed) void load();
+          },
+          sizeSlot: slotFor,
+          stopReading: () => stop.abort(),
+        }),
+      ),
+      _('Lotsman made these for one chat each. It saves what is in one before it removes the folder.'),
+    );
+    return sorted.filter(({ saved }) => saved === null).map(({ path }) => path);
+  };
+
   const load = async (): Promise<void> => {
     stop.abort();
     stop = new AbortController();
@@ -352,13 +391,22 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
       const looking = plainRow(_('Looking for worktrees…'));
       looking.add_prefix(spinner());
       const waiting = add(_('Worktrees'), [looking]);
-      const look = await host.look(options.sessions(), signal, (at, all) => {
+      const onProgress = (at: number, all: number): void => {
         if (!signal.aborted) looking.subtitle = fmt(_('{at} of {all}'), { at: String(at), all: String(all) });
-      });
+      };
+      const chats = await host.chatFolders(await options.users(), signal, onProgress);
+      if (signal.aborted) return;
+      const look = await host.look(options.sessions(), signal, onProgress);
       if (signal.aborted) return;
       page.remove(waiting);
       groups = groups.filter((group) => group !== waiting);
-      const paths = drawWorktrees(look);
+      sizeSlots.clear();
+      const inChats = drawChatFolders(chats);
+      // One of Lotsman's that no chat has yet, or whose note is not here, is in neither place: nobody may remove it.
+      const others = look.worktrees.filter(
+        ({ path, own }) => !own && !chats.some((one) => one.path === path),
+      );
+      const paths = [...inChats, ...drawWorktrees({ ...look, worktrees: others })];
       again.sensitive = true;
       await host.measure(
         paths,

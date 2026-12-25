@@ -7,7 +7,6 @@
 import {
   isInside,
   keptBecause,
-  OWN_FOLDER_LOCK,
   pathPatterns,
   pathsInUse,
   QUIET_MS,
@@ -240,26 +239,21 @@ export type RemoveResult =
 
 /**
  * Remove `shown`, which a person said yes to. Everything is looked at again right before, and git looks once
- * more: never with `--force`. The branch stays.
+ * more: never with `--force`. The branch stays. One Lotsman made is locked, and `FolderKeeper`'s to remove.
  */
 export async function removeWorktree(
   shown: Worktree,
   sessions: () => readonly SessionFolder[],
-  own: OwnFolders | null = null,
 ): Promise<RemoveResult> {
-  const { worktrees } = await lookAtWorktrees({ sessions: sessions(), only: shown.path, own });
+  const { worktrees } = await lookAtWorktrees({ sessions: sessions(), only: shown.path });
   const now = worktrees[0];
   if (!now?.state || !shown.state) return { removed: false, because: now ? ['unknown'] : [] };
   const because = keptBecause(now, Date.now());
   if (because.length > 0) return { removed: false, because };
   if (now.state.head !== shown.state.head || now.branch !== shown.branch) return { removed: false, because };
   // No limit: ended halfway, half a folder would be left.
-  const git = async (...rest: string[]): Promise<number | null> =>
-    (await runQuietly(['git', `--git-dir=${now.common}`, 'worktree', ...rest], { limitMs: null })).code;
-  const unlocked = now.own && now.locked && (await git('unlock', '--', now.path)) === 0;
-  const code = await git('remove', '--', now.path);
-  if (code === 0) own?.removed(now.path);
-  else if (unlocked) await git('lock', '--reason', OWN_FOLDER_LOCK, '--', now.path);
+  const argv = ['git', `--git-dir=${now.common}`, 'worktree', 'remove', '--', now.path];
+  const { code } = await runQuietly(argv, { limitMs: null });
   return code === 0 ? { removed: true } : { removed: false, because: [], refused: true };
 }
 

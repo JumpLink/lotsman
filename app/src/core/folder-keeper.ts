@@ -1,0 +1,689 @@
+/**
+ * Saves the worktree of a chat to a file and removes the folder, and brings it back (ADR 0060, points 9 to 20). The
+ * rules and scripts are `@lotsman/core`'s `disk/saved-folder.ts`; this file takes the steps, one after the other.
+ *
+ * **At every moment the whole folder or a checked bundle is there.** Each step that is done is written down before the
+ * next one begins, so whoever comes after a crash (`settle`) knows which of the two counts: up to the last look the
+ * folder, and it gets its name back; from then on the bundle, and the rest of the folder goes.
+ *
+ * Nothing here runs by itself. A removal is a person's yes to this one folder.
+ */
+
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmdirSync, statSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+
+import {
+  DELETE_SCRIPT,
+  folderStateFrom,
+  FORGET_SCRIPT,
+  isInside,
+  MOST_SAVED_BYTES,
+  NotRestoredError,
+  OLD_USE_SCRIPT,
+  oldUseFrom,
+  OWN_FOLDER_LOCK,
+  ownBranchName,
+  RESTORE_SCRIPT,
+  restoredFrom,
+  SAVE_SCRIPT,
+  type FolderState,
+  type FolderStays,
+  type IgnoredFiles,
+  type OldUse,
+  type OwnFolderNote,
+  type ReturnedFolder,
+  type SavedFolderView,
+  type SavedState,
+} from '@lotsman/core';
+
+import { runQuietly } from './disk-script.ts';
+import type { OwnFolders } from './own-folders.ts';
+import { UpdateLock, type ProcessView } from './update-lock.ts';
+
+const LOOK_MS = 60_000;
+const USE_MS = 30_000;
+const AT_ONCE = 3;
+/** Of the files a filter did not bring back, so many are named. */
+const MISSING_SHOWN = 20;
+
+/** The steps, in their order. What a test stops at. */
+export type KeeperStep =
+  | 'saved'
+  | 'bundle-in-place'
+  | 'removal-noted'
+  | 'renamed'
+  | 'looked-again'
+  | 'deletion-noted'
+  | 'deleted'
+  | 'forgotten'
+  | 'restore-noted'
+  | 'restored'
+  | 'back-in-place';
+
+export interface FolderKeeperOptions {
+  readonly folders: OwnFolders;
+  readonly log: (line: string) => void;
+  readonly now?: () => number;
+  readonly mostBytes?: number;
+  /** For tests. `at` is the shell function the scripts call with the name of a part; `after` follows each step. */
+  readonly stops?: { readonly at?: string; readonly after?: (step: KeeperStep) => void | Promise<void> };
+  readonly process?: ProcessView;
+  /** What programs have to do with some folders. Of the whole computer, so a test that is not about it says it itself. */
+  readonly use?: (places: readonly string[]) => Promise<OldUse | null>;
+}
+
+/** One of Lotsman's own worktrees, for a person to look at. */
+export interface KeptFolder {
+  readonly id: string;
+  readonly path: string;
+  readonly repository: string;
+  readonly branch: string | null;
+  /** The sessions it belongs to, and those that work in it. */
+  readonly sessions: readonly string[];
+  /** Its folder is gone, and this is what is saved. */
+  readonly saved: SavedState | null;
+  /** The size of the bundle, when that is all there is. */
+  readonly bytes: number | null;
+  readonly stays: readonly FolderStays[];
+  readonly ignored: IgnoredFiles | null;
+  readonly toSave: number | null;
+}
+
+export interface FolderUser {
+  readonly id: string;
+  readonly cwd: string;
+  /** It works, waits for the person, or has an agent that runs. */
+  readonly works: boolean;
+}
+
+export type AskUsers = () => readonly FolderUser[] | Promise<readonly FolderUser[]>;
+
+export interface RemoveRequest {
+  /** `IgnoredFiles.key` of the files the person was shown and does not need. */
+  readonly agreed: string | null;
+  /** Asked again at each look: a session can begin at any moment. Rejects when nobody knows, and the folder stays. */
+  readonly users: AskUsers;
+}
+
+export type RemovedFolder =
+  | { readonly removed: true; readonly saved: SavedState }
+  | {
+      readonly removed: false;
+      readonly stays: readonly FolderStays[];
+      /** The files nobody agreed to yet. */
+      readonly ignored: IgnoredFiles | null;
+      readonly toSave: number | null;
+    };
+
+export interface RestoredFolder {
+  readonly note: OwnFolderNote;
+  /** The branch it is on now; `null`: on none, as it was. */
+  readonly branch: string | null;
+  /** The branch it was on, when that one has moved on or is in use elsewhere. */
+  readonly before: string | null;
+  /** Files a filter of the person's did not bring back. */
+  readonly missing: readonly string[];
+}
+
+const lines = (...all: readonly string[]): string => `${all.join('\n')}\n`;
+const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const stay = (
+  stays: readonly FolderStays[],
+  state: Pick<FolderState, 'ignored' | 'bytes'> | null = null,
+): RemovedFolder => ({
+  removed: false,
+  stays,
+  ignored: state?.ignored ?? null,
+  toSave: state?.bytes ?? null,
+});
+
+export class FolderKeeper {
+  readonly #options: FolderKeeperOptions;
+  readonly #folders: OwnFolders;
+  readonly #now: () => number;
+
+  constructor(options: FolderKeeperOptions) {
+    this.#options = options;
+    this.#folders = options.folders;
+    this.#now = options.now ?? Date.now;
+  }
+
+  /** Every worktree Lotsman made that a chat has or had. Finishes first what was cut off. */
+  async list(
+    users: readonly FolderUser[],
+    signal?: AbortSignal,
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<readonly KeptFolder[]> {
+    await this.settle();
+    const all = this.#folders.ids().flatMap((id) => {
+      const note = this.#folders.note(id);
+      return note && note.state !== 'making' && note.sessions.length > 0 ? [{ id, note }] : [];
+    });
+    const there = all.filter(({ note }) => note.state === 'made');
+    const use = there.length === 0 ? null : await this.#use(there.map(({ id }) => this.#place(id)));
+    const found: KeptFolder[] = [];
+    let next = 0;
+    let done = 0;
+    const work = async (): Promise<void> => {
+      for (let at = next++; at < all.length && !signal?.aborted; at = next++) {
+        found[at] = await this.#entry(all[at]!.id, all[at]!.note, users, use, signal);
+        onProgress?.(++done, all.length);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(AT_ONCE, all.length) }, work));
+    return found.filter(Boolean);
+  }
+
+  async #entry(
+    id: string,
+    note: OwnFolderNote,
+    users: readonly FolderUser[],
+    use: OldUse | null,
+    signal?: AbortSignal,
+  ): Promise<KeptFolder> {
+    const guests = users.filter(({ cwd }) => isInside(cwd, note.path)).map((one) => one.id);
+    const about = {
+      id,
+      path: note.path,
+      repository: note.repository,
+      sessions: [...new Set([...note.sessions, ...guests])],
+    };
+    if (note.state === 'saved')
+      return {
+        ...about,
+        branch: note.saved!.branch,
+        saved: note.saved!,
+        bytes: sizeOf(this.#folders.bundle(id)),
+        stays: [],
+        ignored: null,
+        toSave: null,
+      };
+    const state = note.state === 'made' ? await this.#look(note, signal) : null;
+    return {
+      ...about,
+      branch: state?.branch ?? `refs/heads/${note.branch}`,
+      saved: null,
+      bytes: null,
+      stays:
+        note.state === 'made' ? this.#stays(note, state, users, use, this.#place(id)) : (['busy'] as const),
+      ignored: state?.ignored ?? null,
+      toSave: state?.bytes ?? null,
+    };
+  }
+
+  /**
+   * Save the state of one and remove its folder. Every look is made anew, whatever the person saw: right before, and
+   * once more when the folder has left its place and nobody can come into it by its name.
+   */
+  async remove(id: string, request: RemoveRequest): Promise<RemovedFolder> {
+    const release = this.#take(id);
+    if (release === null) return stay(['busy']);
+    try {
+      return await this.#remove(id, request);
+    } finally {
+      await this.#clear(id);
+      release();
+    }
+  }
+
+  async #remove(id: string, { agreed, users }: RemoveRequest): Promise<RemovedFolder> {
+    await this.#settle(id);
+    const note = this.#folders.note(id);
+    if (note?.state !== 'made') return stay([note === null || note.state === 'saved' ? 'gone' : 'busy']);
+    const place = this.#place(id);
+    const [first, use] = [await this.#look(note), await this.#use([place])];
+    const isAgreed = (state: FolderState | null): boolean =>
+      state?.ignored === null || (agreed !== null && state?.ignored?.key === agreed);
+    const because = this.#stays(note, first, await users(), use, place);
+    if (because.length > 0 || !isAgreed(first)) return stay(because, first);
+
+    const work = mkdtempSync(join(this.#folders.notesDir, `.work-${id}-`));
+    const state = await this.#look(note, undefined, { mode: 'save', work });
+    if (state === null) return stay(['failed']);
+    if (state.stays.length > 0 || state.saved === null || !isAgreed(state)) return stay(state.stays, state);
+    await this.#after('saved');
+    const { commits, files, branch } = state;
+    const saved: SavedState = { commit: state.saved, branch, at: this.#now(), commits, files };
+    renameSync(join(work, 'part'), this.#folders.bundle(id));
+    if (!(await this.#sync())) {
+      this.#folders.dropBundle(id);
+      return stay(['failed']);
+    }
+    await this.#after('bundle-in-place');
+    const removing: OwnFolderNote = { ...note, state: 'removing', saved };
+    this.#put(id, removing);
+    await this.#after('removal-noted');
+
+    const away = this.#away(id, note);
+    try {
+      mkdirSync(dirname(away), { recursive: true, mode: 0o700 });
+      renameSync(note.path, away);
+    } catch (error) {
+      this.#options.log(`a chat's working folder could not be moved: ${reasonOf(error)}`);
+      this.#putBack(id, removing);
+      return stay(['failed']);
+    }
+    let kept: RemovedFolder | null;
+    try {
+      kept = await this.#lookAgain(id, removing, state, work, users);
+    } catch (error) {
+      this.#options.log(`a chat's working folder was kept: ${reasonOf(error)}`);
+      kept = stay(['failed']);
+    }
+    if (kept !== null) {
+      this.#putBack(id, removing);
+      return kept;
+    }
+    await this.#after('deletion-noted');
+    await this.#finish(id, removing);
+    return { removed: true, saved };
+  }
+
+  /** Now that the folder has left its place; `null` when nothing changed, and then the deletion is noted. */
+  async #lookAgain(
+    id: string,
+    removing: OwnFolderNote,
+    state: FolderState,
+    work: string,
+    users: RemoveRequest['users'],
+  ): Promise<RemovedFolder | null> {
+    const note = removing;
+    const [place, away] = [this.#place(id), this.#away(id, note)];
+    await this.#after('renamed');
+    const left = this.#place(id, 'old');
+    // Programs first: what one of them wrote until then shows in the state.
+    const stillUsed = await this.#use([place, left]);
+    const sessions = await users();
+    const again = await this.#look(note, undefined, { mode: 'again', work, w: away });
+    const now = [
+      ...new Set([
+        ...this.#stays(note, again, sessions, stillUsed, place),
+        ...this.#stays(note, again, [], stillUsed, left),
+      ]),
+    ];
+    const isSame =
+      again?.saved === state.saved &&
+      again.branch === state.branch &&
+      again.ignored?.key === state.ignored?.key &&
+      !existsSync(note.path);
+    if (now.length > 0 || !isSame) return stay(now.length > 0 ? now : ['changed'], again);
+    await this.#after('looked-again');
+    this.#put(id, { ...removing, state: 'deleting' });
+    return (await this.#sync()) ? null : stay(['failed']);
+  }
+
+  /**
+   * Bring back what is saved of the folder `cwd` is in, to the same path. `repository` is where the person says that
+   * the repository is now. Throws a `NotRestoredError`, and then the bundle is there as before.
+   */
+  async restore(
+    cwd: string,
+    options: { readonly repository?: string | null; readonly signal?: AbortSignal } = {},
+  ): Promise<RestoredFolder> {
+    const id = this.#folders.idOf(cwd);
+    const release = id === null ? null : this.#take(id);
+    if (id === null || release === null) throw new NotRestoredError({ why: id === null ? 'bundle' : 'busy' });
+    try {
+      return await this.#restore(id, options);
+    } finally {
+      await this.#clear(id);
+      release();
+    }
+  }
+
+  async #restore(
+    id: string,
+    { repository, signal }: { readonly repository?: string | null; readonly signal?: AbortSignal },
+  ): Promise<RestoredFolder> {
+    await this.#settle(id);
+    const before = this.#folders.note(id);
+    // `deleting`: a rest of the old folder would not go. It is not in the way of a new one.
+    if (!before?.saved || (before.state !== 'saved' && before.state !== 'deleting'))
+      throw new NotRestoredError({ why: before?.state === 'made' ? 'place' : 'bundle' });
+    let { common, checkout } = before;
+    if (repository) {
+      const offer = await this.#folders.look(repository);
+      if (offer === null) throw new NotRestoredError({ why: 'repository' });
+      ({ common, checkout } = offer);
+    }
+    const note: OwnFolderNote = {
+      ...before,
+      common,
+      ...(checkout === undefined ? {} : { checkout }),
+      state: 'restoring',
+      // A new one: what git still knows under the old mark is none of this folder's.
+      mark: this.#folders.newMark(),
+    };
+    const fresh = this.#fresh(id, note);
+    // A script goes on for a moment when its Lotsman is killed, so it may have made something after the last look.
+    await this.#delete(fresh);
+    await this.#forget(id, before);
+    this.#put(id, note);
+    await this.#after('restore-noted');
+    mkdirSync(dirname(fresh), { recursive: true, mode: 0o700 });
+    const work = mkdtempSync(join(this.#folders.notesDir, `.work-${id}-`));
+    // Not `signal`: ended halfway, half a worktree would have to be taken back first.
+    const { stdout } = await this.#run(
+      RESTORE_SCRIPT,
+      lines(
+        common,
+        note.path,
+        fresh,
+        note.mark,
+        OWN_FOLDER_LOCK,
+        this.#folders.bundle(id),
+        before.saved.commit,
+        before.saved.branch ?? '',
+        work,
+      ),
+      null,
+      signal,
+    );
+    const answer = restoredFrom(stdout);
+    await this.#after('restored');
+    if (answer.why !== undefined) {
+      await this.#takeBack(id, note, before);
+      throw new NotRestoredError(answer);
+    }
+    try {
+      mkdirSync(dirname(note.path), { recursive: true, mode: 0o700 });
+      renameSync(fresh, note.path);
+    } catch (error) {
+      await this.#takeBack(id, note, before);
+      throw new NotRestoredError({ why: 'failed', said: reasonOf(error) });
+    }
+    rmdirQuietly(dirname(fresh));
+    await this.#after('back-in-place');
+    const { copied: _copied, ...rest } = note;
+    const made: OwnFolderNote = { ...rest, state: 'made', branch: answer.branch ?? note.branch };
+    this.#put(id, made);
+    const was = shortName(before.saved.branch);
+    return {
+      note: made,
+      branch: answer.branch,
+      before: was !== null && was !== answer.branch ? was : null,
+      missing: answer.missing,
+    };
+  }
+
+  /** What is saved of the folder `cwd` is in, while that is not there; for the card in the chat. */
+  saved(cwd: string): Omit<SavedFolderView, 'coming' | 'stuck'> | null {
+    const id = this.#folders.idOf(cwd);
+    const note = id === null ? null : this.#folders.note(id);
+    if (id === null || !note?.saved || note.state === 'made' || !existsSync(this.#folders.bundle(id)))
+      return null;
+    const { at, commits, files, branch } = note.saved;
+    return { at, commits, files, branch: shortName(branch) };
+  }
+
+  /** `restore` for a chat: with the copies, the setup command, and what its agent has to hear. */
+  async restoreFor(cwd: string, repository: string | null): Promise<ReturnedFolder> {
+    const { note, branch, before, missing } = await this.restore(cwd, { repository });
+    const id = this.#folders.idOf(cwd)!;
+    // A subfolder that was empty is not in what git saves.
+    mkdirSync(cwd, { recursive: true });
+    const ready = await this.#folders.readyAgain(id, new AbortController().signal);
+    return {
+      news: {
+        how: 'back',
+        branch,
+        ...(before === null ? {} : { before }),
+        checkout: note.checkout ?? note.common.replace(/\/\.git$/, ''),
+        ...(missing.length === 0 ? {} : { missing: missing.slice(0, MISSING_SHOWN) }),
+      },
+      ...ready,
+    };
+  }
+
+  /** Whether something is still cut off, or another process is at it. */
+  get isUnsettled(): boolean {
+    return this.#folders.ids().some((id) => this.#isCutOff(id));
+  }
+
+  #isCutOff(id: string): boolean {
+    const state = this.#folders.note(id)?.state;
+    return (
+      state === 'removing' || state === 'deleting' || state === 'restoring' || this.#rests(id).length > 0
+    );
+  }
+
+  /** Go on where a crash or a shutdown cut something off. What another process is at right now is left alone. */
+  async settle(ids: readonly string[] = this.#folders.ids()): Promise<void> {
+    for (const id of ids) {
+      if (!this.#isCutOff(id)) continue;
+      const release = this.#take(id);
+      if (release === null) continue;
+      try {
+        await this.#settle(id);
+        await this.#clear(id);
+      } catch (error) {
+        this.#options.log(`a chat's working folder: ${reasonOf(error)}`);
+      } finally {
+        release();
+      }
+    }
+  }
+
+  async #settle(id: string): Promise<void> {
+    const note = this.#folders.note(id);
+    if (note === null) return;
+    if (note.state === 'made') {
+      // Cut off before anything was noted.
+      if (this.#rests(id).length > 0) this.#putBack(id, note);
+    } else if (note.state === 'removing') {
+      // Neither there nor beside its place: somebody else took it. The bundle was checked before this was noted.
+      if (!existsSync(note.path) && !existsSync(this.#away(id, note))) await this.#finish(id, note);
+      else this.#putBack(id, note);
+    } else if (note.state === 'deleting') {
+      await this.#finish(id, note);
+    } else if (note.state === 'restoring') {
+      const isBack =
+        !existsSync(this.#fresh(id, note)) &&
+        (await this.#folders.proven(undefined, [{ ...note, state: 'made' }])).has(note.path);
+      const { copied: _copied, ...rest } = note;
+      if (isBack) this.#put(id, { ...rest, state: 'made' });
+      else await this.#takeBack(id, note, { ...note, state: 'saved' });
+    }
+  }
+
+  /** Half of a folder that was coming back: nobody has worked in it, and the bundle has everything. */
+  async #takeBack(id: string, note: OwnFolderNote, before: OwnFolderNote): Promise<void> {
+    await this.#delete(this.#fresh(id, note));
+    await this.#forget(id, note);
+    this.#put(id, { ...before, mark: note.mark, state: 'saved' });
+  }
+
+  /** The folder counts, and is whole. Its bundle goes: it may hold what nobody wants to have twice. */
+  #putBack(id: string, note: OwnFolderNote): void {
+    const away = this.#away(id, note);
+    try {
+      // Over an empty folder that somebody made there meanwhile, and over nothing else.
+      if (existsSync(away)) renameSync(away, note.path);
+    } catch (error) {
+      this.#options.log(`a chat's working folder is still at ${away}: ${reasonOf(error)}`);
+      return;
+    }
+    rmdirQuietly(dirname(away));
+    const { saved: _saved, ...rest } = note;
+    this.#put(id, { ...rest, state: 'made' });
+    this.#folders.dropBundle(id);
+  }
+
+  /** From here on the bundle counts. */
+  async #finish(id: string, note: OwnFolderNote): Promise<void> {
+    const isGone = await this.#delete(this.#away(id, note));
+    await this.#after('deleted');
+    const isForgotten = await this.#forget(id, note);
+    await this.#after('forgotten');
+    if (!isGone) this.#options.log(`not all of ${this.#away(id, note)} could be deleted`);
+    const isOver = isGone && isForgotten;
+    this.#put(id, { ...note, state: isOver ? 'saved' : 'deleting' });
+  }
+
+  async #delete(path: string): Promise<boolean> {
+    return (await this.#run(DELETE_SCRIPT, lines(path), null)).stdout.includes('gone');
+  }
+
+  async #forget(id: string, note: OwnFolderNote): Promise<boolean> {
+    // One Lotsman named itself, and nobody ever committed to.
+    const isUnused =
+      note.saved?.branch === `refs/heads/${ownBranchName(id)}` && note.saved.commits === 0 && note.start;
+    const { code } = await this.#run(
+      FORGET_SCRIPT,
+      lines(note.common, note.mark, isUnused ? ownBranchName(id) : '', note.start),
+      LOOK_MS,
+    );
+    // Without its repository there is nobody to tell.
+    return code === 0 || !existsSync(note.common);
+  }
+
+  #stays(
+    note: OwnFolderNote,
+    state: FolderState | null,
+    users: readonly FolderUser[],
+    use: OldUse | null,
+    place: string,
+  ): readonly FolderStays[] {
+    const found = new Set<FolderStays>(state?.stays ?? ['unknown']);
+    if (users.some(({ id, cwd, works }) => works && (note.sessions.includes(id) || isInside(cwd, note.path))))
+      found.add('session');
+    if (use === null) found.add('unknown');
+    else if (use.has(place, basename(note.path))) found.add('program');
+    else if (use.blind.length > 0) found.add('closed-program');
+    return [...found];
+  }
+
+  /** What programs have to do with the folders in `places`. */
+  async #use(places: readonly string[]): Promise<OldUse | null> {
+    if (this.#options.use) return this.#options.use(places);
+    const { stdout } = await runQuietly(['sh', '-c', OLD_USE_SCRIPT], {
+      input: lines(...places),
+      limitMs: USE_MS,
+    });
+    return oldUseFrom(stdout);
+  }
+
+  async #look(
+    note: OwnFolderNote,
+    signal?: AbortSignal,
+    how: { readonly mode: 'look' | 'save' | 'again'; readonly work?: string; readonly w?: string } = {
+      mode: 'look',
+    },
+  ): Promise<FolderState | null> {
+    const input = lines(
+      note.common,
+      note.path,
+      how.w ?? note.path,
+      note.mark,
+      note.checkout ?? '/nowhere',
+      how.mode,
+      how.work ?? '',
+      String(this.#options.mostBytes ?? MOST_SAVED_BYTES),
+      ...(note.copied ?? []).map(({ path, hash }) => `${hash} ${path}`),
+    );
+    // Saving a lot takes its time; the amount has a limit.
+    const { stdout } = await this.#run(SAVE_SCRIPT, input, how.mode === 'look' ? LOOK_MS : null, signal);
+    const state = folderStateFrom(stdout);
+    if (!signal?.aborted && (state === null || state.failedAt !== null))
+      this.#options.log(
+        `a chat's working folder was not saved: ${state?.failedAt ?? 'the script was cut off'}`,
+      );
+    return state;
+  }
+
+  #run(script: string, input: string, limitMs: number | null, signal?: AbortSignal) {
+    const at = this.#options.stops?.at ?? 'at() { :; }';
+    return runQuietly(['sh', '-c', `${at}\n${script}`], { input, limitMs, ...(signal ? { signal } : {}) });
+  }
+
+  async #after(step: KeeperStep): Promise<void> {
+    await this.#options.stops?.after?.(step);
+  }
+
+  /** With whoever has joined it since it was read. */
+  #put(id: string, note: OwnFolderNote): void {
+    const joined = this.#folders.note(id)?.sessions ?? [];
+    this.#folders.write(id, { ...note, sessions: [...new Set([...note.sessions, ...joined])] });
+  }
+
+  /** That the files have the names they have is on the disk too. */
+  async #sync(): Promise<boolean> {
+    return (await runQuietly(['sync', '--', this.#folders.notesDir], { limitMs: null })).code === 0;
+  }
+
+  /** Rests of a run, also of one that was cut off: they can hold what is in no commit. Only with the lock. */
+  async #clear(id: string): Promise<void> {
+    const rests = this.#rests(id);
+    if (rests.length > 0) await runQuietly(['rm', '-rf', '--', ...rests], { limitMs: null });
+  }
+
+  #rests(id: string): string[] {
+    const dir = this.#folders.notesDir;
+    return readdirSync(dir)
+      .filter((name) => name.startsWith(`.work-${id}-`))
+      .map((name) => join(dir, name));
+  }
+
+  #take(id: string): (() => void) | null {
+    const lock = new UpdateLock({
+      dir: this.#folders.notesDir,
+      name: id,
+      ...(this.#options.process ? { process: this.#options.process } : {}),
+    });
+    return lock.take(id);
+  }
+
+  /** The folder with the six characters, and those beside it where one waits that is going or coming. */
+  #place(id: string, which?: 'old' | 'new'): string {
+    return join(this.#folders.root, which ? `${id}.${which}` : id);
+  }
+  #away(id: string, note: OwnFolderNote): string {
+    return join(this.#place(id, 'old'), basename(note.path));
+  }
+  #fresh(id: string, note: OwnFolderNote): string {
+    return join(this.#place(id, 'new'), basename(note.path));
+  }
+}
+
+const shortName = (branch: string | null): string | null => branch?.replace(/^refs\/heads\//, '') ?? null;
+
+/** A lock of an earlier boot counts for ten minutes (`UpdateLock`). */
+const SETTLE_AGAIN_MS = 11 * 60_000;
+
+/**
+ * For the process that hosts the sessions, once at its start: finish what a crash cut off, and look once more later
+ * at what could not be told yet. Blocks nothing, and removes nothing nobody said yes to.
+ */
+export function settleFolders(
+  keeper: FolderKeeper,
+  log: (line: string) => void,
+  againMs = SETTLE_AGAIN_MS,
+): { close(): void } {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const settle = async (): Promise<void> => {
+    try {
+      if (keeper.isUnsettled) await keeper.settle();
+    } catch (error) {
+      log(`working folders: not finished: ${reasonOf(error)}`);
+    }
+  };
+  if (keeper.isUnsettled) timer = setTimeout(() => void settle(), againMs);
+  void settle();
+  return { close: () => void (timer && clearTimeout(timer)) };
+}
+
+function rmdirQuietly(path: string): void {
+  try {
+    rmdirSync(path);
+  } catch {
+    // Not empty, or gone already.
+  }
+}
+
+function sizeOf(path: string): number | null {
+  try {
+    return statSync(path).size;
+  } catch {
+    return null;
+  }
+}

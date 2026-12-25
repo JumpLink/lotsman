@@ -188,7 +188,14 @@ import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
 import { questionLine } from './questions/question-line.ts';
 import { accountEntry, onAccountRef, type AccountMove } from './change-account.ts';
-import { folderLine, folderNote, loadsElsewhere, type MissingFolder } from './restore-folder.ts';
+import { NotRestoredError } from './disk/saved-folder.ts';
+import {
+  folderLine,
+  folderNote,
+  loadsElsewhere,
+  type MissingFolder,
+  type SavedFolderView,
+} from './restore-folder.ts';
 import { setupLine, setupNote, type FolderLine, type SetupEnd } from './disk/folder-ready.ts';
 import type { OwnFolderWish } from './disk/own-folder.ts';
 import {
@@ -640,7 +647,7 @@ interface PendingConversation {
 }
 
 interface RunningSetup {
-  readonly folder: MadeFolder;
+  readonly folder: ReturnedFolder;
   readonly stop: AbortController;
   readonly now: () => void;
   readonly ended: Promise<SetupEnd>;
@@ -665,6 +672,19 @@ export interface MadeFolder {
   readonly keepFor: (sessionId: SessionId) => void;
   /** No chat came about: it goes again, unless something is in it. Never rejects. */
   readonly discard: () => Promise<void>;
+}
+
+/** One that came back: the session had it before, so there is nothing to keep or to discard. */
+export type ReturnedFolder = Pick<MadeFolder, 'news' | 'lines' | 'setup'>;
+
+export interface SavedFolderHost {
+  /** What is saved of the folder `cwd` is in; `null`: nothing. Cheap, it is asked when a folder is missing. */
+  readonly look: (cwd: string) => Omit<SavedFolderView, 'coming' | 'stuck'> | null;
+  /**
+   * Bring it back to the same place. `repository`: where the person says that the repository is now. Rejects with
+   * a `NotRestoredError`, and then everything that was saved is still there.
+   */
+  readonly restore: (cwd: string, repository: string | null) => Promise<ReturnedFolder>;
 }
 
 /**
@@ -764,6 +784,8 @@ export interface AgentSessionOptions {
    * `OwnFolderError`; nothing is left of it then. Absent: no chat here gets one.
    */
   readonly makeOwnFolder?: (cwd: string, wish: OwnFolderWish, signal: AbortSignal) => Promise<MadeFolder>;
+  /** The saved state of a chat's own worktree that was removed, and the way back (ADR 0060). Absent: none here. */
+  readonly savedFolder?: SavedFolderHost;
   /** Persist where a session runs and what its agent has to hear about it (`withFolder`). */
   readonly saveFolder?: (sessionId: SessionId, cwd: string, news: FolderNews | null) => void;
   /**
@@ -907,6 +929,7 @@ export class AgentSession {
   readonly #folderGone: (path: string) => boolean;
   readonly #makeFolder: ((path: string) => void) | undefined;
   readonly #makeOwnFolder: AgentSessionOptions['makeOwnFolder'];
+  readonly #savedFolder: SavedFolderHost | null;
   /** Set while a chat's own worktree is being made (ADR 0060). */
   #makingFolder: AbortController | null = null;
   /** Made for a chat that has no session yet, and what for: a start that failed is tried again in it. */
@@ -922,6 +945,10 @@ export class AgentSession {
   readonly #saveAccount: NonNullable<AgentSessionOptions['saveAccount']>;
   /** The open session's folder was not there when it was last looked for. */
   #folderMissing = false;
+  /** What is saved of it, when it was this chat's own worktree. */
+  #saved: SavedFolderView | null = null;
+  /** The folders that came back and whose setup command has not run yet, by session. */
+  readonly #returned = new Map<SessionId, ReturnedFolder>();
   /** What a session's agent still has to hear about its folder; newer than a record read before it. */
   readonly #folderNews = new Map<SessionId, FolderNews | null>();
   /** The session is being loaded in another folder or on another account: a message waits for how that ends. */
@@ -1253,6 +1280,7 @@ export class AgentSession {
     this.#folderGone = options.folderGone ?? (() => false);
     this.#makeFolder = options.makeFolder;
     this.#makeOwnFolder = options.makeOwnFolder;
+    this.#savedFolder = options.savedFolder ?? null;
     this.#saveFolder = options.saveFolder ?? (() => {});
     this.#toAccount = options.toAccount;
     this.#saveAccount = options.saveAccount ?? (() => {});
@@ -1316,7 +1344,11 @@ export class AgentSession {
       steerWait: this.#steerWait(),
       missingFolder:
         this.#session && this.#folderMissing
-          ? { cwd: this.#session.cwd, elsewhere: loadsElsewhere(this.#agentIdOf(this.#session)) }
+          ? {
+              cwd: this.#session.cwd,
+              elsewhere: loadsElsewhere(this.#agentIdOf(this.#session)),
+              ...(this.#saved ? { saved: this.#saved } : {}),
+            }
           : null,
       ...(this.#rewinding ? { rewinding: true as const } : {}),
       ...(this.#changingAccount ? { changingAccount: true as const } : {}),
@@ -1659,7 +1691,7 @@ export class AgentSession {
     }
     if (session !== null && !this.#folderNews.has(session.id))
       this.#folderNews.set(session.id, session.folderNews ?? null);
-    this.#folderMissing = session !== null && !session.agentChild && this.#lacksFolder(session);
+    this.#noteFolder(session, session !== null && !session.agentChild && this.#lacksFolder(session));
     if (session?.supervised) this.#supervised.add(session.id);
     if (session?.unanswered?.length) this.#unanswered.set(session.id, session.unanswered);
     else if (session !== null) this.#unanswered.delete(session.id);
@@ -1919,7 +1951,7 @@ export class AgentSession {
    * does not want to wait; then it goes on beside the chat. One that a try before this has brought to its end is not
    * run again.
    */
-  async #setUp(folder: MadeFolder): Promise<void> {
+  async #setUp(folder: ReturnedFolder): Promise<void> {
     const { setup } = folder;
     if (!setup) return;
     const before = this.#setup;
@@ -1951,37 +1983,39 @@ export class AgentSession {
     this.#setup?.now();
   }
 
-  #newsOf(folder: MadeFolder): FolderNews {
+  #newsOf(folder: ReturnedFolder): FolderNews {
     const { news, setup } = folder;
     const running = this.#setup?.folder === folder ? this.#setup : null;
-    return setup && running && news.how === 'own'
+    return setup && running && (news.how === 'own' || news.how === 'back')
       ? { ...news, setup: setupNote(setup.command, running.end, setup.log) }
       : news;
   }
 
   /** What the chat says of its new folder, and what its agent is told of the setup, now or once it is over. */
-  #tellOfFolder(session: BoundSession, folder: MadeFolder): void {
+  #tellOfFolder(session: BoundSession, folder: ReturnedFolder, ranFor: ReturnedFolder = folder): void {
     const { setup } = folder;
-    const running = this.#setup?.folder === folder ? this.#setup : null;
+    const running = this.#setup?.folder === ranFor ? this.#setup : null;
     if (running) this.#setup = null;
-    const say = (lines: readonly FolderLine[]): void => {
-      if (lines.length > 0)
-        this.#record(
-          session.id,
-          lines.map((line) => this.#folderEntry(session.id, line)),
-        );
-    };
+    const say = (lines: readonly FolderLine[]): void => this.#sayOfFolder(session.id, lines);
     say([...(folder.lines ?? []), ...(setup && running?.end ? [setupLine(setup.command, running.end)] : [])]);
     if (!setup || !running || running.end !== null) return;
     this.#stopSetup.set(session.id, running.stop);
     void running.ended.then((end) => {
       this.#stopSetup.delete(session.id);
       say([setupLine(setup.command, end)]);
-      if (folder.news.how !== 'own') return;
+      if (folder.news.how !== 'own' && folder.news.how !== 'back') return;
       const news = { ...folder.news, setup: setupNote(setup.command, end, setup.log) };
       this.#folderNews.set(session.id, news);
       this.#saveFolder(session.id, session.cwd, news);
     });
+  }
+
+  #sayOfFolder(sessionId: SessionId, lines: readonly FolderLine[]): void {
+    if (lines.length > 0)
+      this.#record(
+        sessionId,
+        lines.map((line) => this.#folderEntry(sessionId, line)),
+      );
   }
 
   #folderEntry(sessionId: SessionId, { title, detail, severity }: FolderLine): TranscriptEntry {
@@ -2977,8 +3011,29 @@ export class AgentSession {
    */
   #checkFolder(session: BoundSession): void {
     const lacking = this.#lacksFolder(session);
-    if (this.#session?.id === session.id) this.#folderMissing = lacking;
+    if (this.#session?.id === session.id) this.#noteFolder(session, lacking);
     if (lacking) throw new MissingFolderError(session.cwd);
+  }
+
+  #noteFolder(session: BoundSession | null, isMissing: boolean): void {
+    const saved = isMissing && session ? (this.#savedFolder?.look(session.cwd) ?? null) : null;
+    const stuck = this.#folderMissing ? this.#saved?.stuck : undefined;
+    this.#folderMissing = isMissing;
+    this.#saved = saved && { ...saved, ...(stuck ? { stuck } : {}) };
+  }
+
+  /**
+   * Its own worktree was saved and removed while the chat was open, by a window that does not host it. Looks at
+   * Lotsman's own note first, so no other session's folder is touched: that one may be on a disk that hangs.
+   */
+  lookAtOwnFolder(): void {
+    const session = this.#session;
+    if (!session || this.#turn || this.#processAlive || this.#movingSession) return;
+    // It got its name back, or somebody else brought it back.
+    if (this.#folderMissing && this.#saved && !this.#lacksFolder(session)) this.#haveFolder();
+    if (this.#folderMissing || !this.#savedFolder?.look(session.cwd) || !this.#lacksFolder(session)) return;
+    this.#noteFolder(session, true);
+    this.#emit();
   }
 
   #lacksFolder(session: BoundSession): boolean {
@@ -2993,13 +3048,20 @@ export class AgentSession {
    *
    * Another folder is taken only from an agent measured to load a session there, and stored only once it has
    * done so: another version of it may not, and the session would be lost in a folder it was never in.
+   *
+   * A worktree of Lotsman's own whose state is saved comes back as it was (ADR 0060). `how` is for when it did
+   * not: `repository`, `to` is where that is now; `without`, an empty folder after all.
    */
-  async restoreFolder(to: string | null = null): Promise<void> {
+  async restoreFolder(to: string | null = null, how?: 'repository' | 'without'): Promise<void> {
     const session = this.#session;
     if (!session || session.agentChild || this.#turn || this.#rewinding || this.#movingSession)
       throw new Error(_('Its folder cannot be changed now.'));
     if (!this.#lacksFolder(session)) {
       this.#haveFolder();
+      return;
+    }
+    if (this.#savedFolder && this.#saved && (to === null ? how !== 'without' : how === 'repository')) {
+      await this.#bringBack(session, this.#savedFolder, this.#saved, to);
       return;
     }
     if (to === null) {
@@ -3046,6 +3108,52 @@ export class AgentSession {
       this.#movingSession = null;
       this.#emit();
     }
+  }
+
+  async #bringBack(
+    session: BoundSession,
+    host: SavedFolderHost,
+    saved: SavedFolderView,
+    repository: string | null,
+  ): Promise<void> {
+    const { stuck: _stuck, ...about } = saved;
+    this.#saved = { ...about, coming: true };
+    const coming = host.restore(session.cwd, repository);
+    // A message that is written meanwhile waits for it.
+    this.#movingSession = coming.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.#emit();
+    const isOpen = (): boolean => this.#session?.id === session.id;
+    try {
+      const folder = await coming;
+      if (folder.setup) this.#returned.set(session.id, folder);
+      this.#newFolder(session, folder.news as Exclude<FolderNews, { how: 'own' }>);
+      this.#sayOfFolder(session.id, folder.lines ?? []);
+    } catch (error) {
+      const why = error instanceof NotRestoredError ? error.problem.why : 'failed';
+      if (isOpen())
+        this.#saved = { ...about, stuck: why === 'repository' || why === 'lacks' ? 'repository' : 'other' };
+      throw error;
+    } finally {
+      this.#movingSession = null;
+      this.#emit();
+    }
+  }
+
+  /** The person's setup command in a folder that came back, with the first message that needs it. */
+  async #setUpAgain(session: BoundSession): Promise<void> {
+    const folder = this.#returned.get(session.id);
+    if (!folder) return;
+    await this.#setUp(folder);
+    if (this.#cancelRequested) return;
+    this.#returned.delete(session.id);
+    const { lines: _said, ...rest } = folder;
+    const news = this.#newsOf(folder);
+    this.#folderNews.set(session.id, news);
+    this.#saveFolder(session.id, session.cwd, news);
+    this.#tellOfFolder(session, rest, folder);
   }
 
   /**
@@ -3147,6 +3255,7 @@ export class AgentSession {
 
   #haveFolder(): void {
     this.#folderMissing = false;
+    this.#saved = null;
     this.#forgiveStartFailure();
     this.#emit();
   }
@@ -3185,6 +3294,13 @@ export class AgentSession {
       // No resolver means one command for the whole window, and no extra await: the turn's timing is
       // measured in microtask ticks by the tests that pin it.
       this.#checkFolder(session);
+      if (this.#returned.has(session.id)) {
+        await this.#setUpAgain(session);
+        if (this.#cancelRequested) {
+          this.#endBeforeSending();
+          return;
+        }
+      }
       const resolve = session.agent ? this.#resolveAgent : undefined;
       const handle = await this.#connect(resolve ? await this.#commandFor(session, resolve) : this.#command);
       // Stop pressed during the handshake: no prompt was sent, so there is nothing to cancel and

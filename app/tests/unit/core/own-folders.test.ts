@@ -30,7 +30,6 @@ import {
   UNUSED_MS,
   type OwnFolderNote,
   type OwnFolderWish,
-  type Worktree,
 } from '@lotsman/core';
 
 import { runQuietly } from '../../../src/core/disk-script.ts';
@@ -571,7 +570,7 @@ export default async () => {
         // No session names the repository any more; the note still does.
         const [shown, ...more] = await lookAt(folders);
         expect([shown!.path, shown!.own, more.length]).toStrictEqual([made.cwd, true, 0]);
-        expect(keptBecause(shown!, Date.now())).toStrictEqual(['recent']);
+        expect(keptBecause(shown!, Date.now())).toStrictEqual(['locked', 'recent']);
         // Somebody else's lock on somebody else's worktree still counts.
         expect(
           (await lookAtWorktrees({ sessions: [{ id: 'a', cwd: main, goesOn: false }] })).worktrees.map(
@@ -581,30 +580,17 @@ export default async () => {
       });
     });
 
-    await it('Disk Use removes it under its rules', async () => {
-      await bench('', async ({ root, main, folders, git }) => {
-        const [made, other] = [
-          await folders.make(main, { branch: null }, never),
-          await folders.make(main, { branch: null }, never),
-        ];
+    await it('the way worktrees of others go is none for it', async () => {
+      await bench('', async ({ root, main, folders }) => {
+        const made = await folders.make(main, { branch: null }, never);
         made.keepFor('ses_1');
-        other.keepFor('ses_2');
-        await sh(root, `quiet "${made.cwd}" "${other.cwd}"`);
-        const seen = await lookAt(folders);
-        const [shown, second] = [made, other].map(({ cwd }) => seen.find(({ path }) => path === cwd)!) as [
-          Worktree,
-          Worktree,
-        ];
-        expect(keptBecause(shown, Date.now())).toStrictEqual([]);
-        writeFileSync(join(second.path, 'new'), 'x');
-        expect(await removeWorktree(second, () => [], folders)).toStrictEqual({
-          removed: false,
-          because: ['changed', 'recent'],
-        });
-        expect(await removeWorktree(shown, () => [], folders)).toStrictEqual({ removed: true });
-        expect(existsSync(join(made.cwd, '..'))).toBe(false);
-        expect(folders.ids()).toStrictEqual([basename(join(other.cwd, '..'))]);
-        expect(await git('worktree', 'list', '--porcelain')).toContain('locked made by Lotsman');
+        await sh(root, `quiet "${made.cwd}"`);
+        const [shown] = await lookAt(folders);
+        expect(keptBecause(shown!, Date.now())).toStrictEqual(['locked']);
+        expect(
+          await removeWorktree(shown!, () => [{ id: 'ses_1', cwd: made.cwd, goesOn: false }]),
+        ).toStrictEqual({ removed: false, because: ['locked'] });
+        expect(existsSync(made.cwd)).toBe(true);
       });
     });
 

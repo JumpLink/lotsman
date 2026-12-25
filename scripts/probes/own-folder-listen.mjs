@@ -18,6 +18,10 @@
  * `PROBE_SETUP=1`: ready to work. The service fetches, copies what `.worktreeinclude` names and runs the setup command
  * the person typed in the window: waited for, stopped, not waited for (*Start Now*), and failed.
  *
+ * `PROBE_SAVE=1`: *Remove Now* in the window's *Disk Use*, with the question about ignored files, and the way back in the
+ * chat, which the service goes: with a branch that moved on, with the repository moved away, and with the setup command.
+ * At the end the window is killed while it saves and while it deletes, and a new service goes on from there.
+ *
  * `PROBE_SHOT=<prefix>` saves pictures (in German). `PROBE_LISTEN=<bundle>` is the service, for one from before the
  * switch together with `PROBE_OLDER=1`. Exits 1 on a failed check.
  */
@@ -108,7 +112,8 @@ const env = {
   LOTSMAN_STANDIN_UNIQUE_ID: '1',
 };
 const below = process.env.PROBE_CHILD === '1';
-const ready = process.env.PROBE_SETUP === '1';
+const saves = process.env.PROBE_SAVE === '1';
+const ready = process.env.PROBE_SETUP === '1' || saves;
 const settings = (askBeforeStart) =>
   write(
     'config/lotsman-devel/settings.json',
@@ -119,7 +124,7 @@ const settings = (askBeforeStart) =>
       mainSession: { default: { roots: [repository], askBeforeStart } },
     }),
   );
-if (below) settings(false);
+if (below || saves) settings(false);
 const git = (...args) =>
   execFileSync(
     'git',
@@ -252,7 +257,9 @@ try {
     PROBE_OPENED: at('opened'),
     PROBE_TOOL: at('tool'),
     PROBE_SETUPS: at('setups'),
+    PROBE_AGENTS: at('agents'),
     ...older,
+    ...(saves ? { PROBE_SETUP: '' } : {}),
   });
   const ended = () => window.child.ended !== undefined;
   const agents = new Map();
@@ -262,11 +269,11 @@ try {
         // One that is over already, like a setup command that fails at once, tells nothing.
         if (!agents.has(pid) && existsSync(`/proc/${pid}`))
           agents.set(pid, startedBy(pid, service.child.pid));
-    return ended() || window.said().includes('MAKING');
+    return ended() || window.said().includes('MAKING') || window.said().includes('SAVING');
   };
   await until('the window is through', look, 90_000);
   check(
-    agents.size > (ready ? 2 : 0) && [...agents.values()].every(Boolean),
+    agents.size > (ready && !saves ? 2 : 0) && [...agents.values()].every(Boolean),
     'every agent and setup belongs to the service',
   );
   if (!older.PROBE_OLDER && !below && !ready) {
@@ -277,6 +284,53 @@ try {
       'the service was killed while it made one',
     );
   }
+  const bundles = () =>
+    (existsSync(notesDir) ? readdirSync(notesDir) : []).filter((f) => f.endsWith('.bundle'));
+  const killedIn = [];
+  if (saves && !ended()) {
+    // The window saves a folder with a lot in it. Wherever this meets it, nothing may be lost.
+    const id = /SAVING (\w+)/.exec(window.said())[1];
+    const about = () => notes().find(({ file }) => file === `${id}.json`).note;
+    const place = about().path;
+    const count = (dir) => (existsSync(dir) ? readdirSync(dir, { recursive: true }).length : 0);
+    const before = count(place);
+    const wait = process.env.PROBE_KILL ?? 'saving';
+    await until(
+      `the window is ${wait}`,
+      () =>
+        wait === 'deleting'
+          ? about().state === 'deleting'
+          : readdirSync(notesDir).some((name) => name.startsWith(`.work-${id}-`)),
+      30_000,
+    );
+    kill(window.child, 'SIGKILL');
+    killedIn.push(about().state);
+    kill(service.child, 'SIGKILL');
+    await sleep(300);
+    const away = join(dirname(dirname(place)), `${id}.old`, 'example');
+    check(
+      [place, away].some((dir) => count(dir) === before) || bundles().includes(`${id}.bundle`),
+      `killed while “${about().state}”: the folder or its bundle is there`,
+    );
+    await listen('after the crash');
+    await until('it goes on', () => ['made', 'saved'].includes(about().state));
+    await until('and tidies', () => !readdirSync(notesDir).some((name) => name.startsWith('.work-')));
+    console.log(`     it was “${killedIn[0]}”, and now it is “${about().state}”`);
+    if (about().state === 'made') check(count(place) === before, 'the whole folder is at its place');
+    else {
+      check(!existsSync(place) && !existsSync(dirname(away)), 'the folder is gone');
+      const read = at('by-hand');
+      execFileSync('git', ['clone', '-q', repository, read], { env });
+      execFileSync('git', ['-C', read, 'fetch', '-q', join(notesDir, `${id}.bundle`), 'refs/lotsman/saved'], {
+        env,
+      });
+      const files = execFileSync('git', ['-C', read, 'ls-tree', '-r', '--name-only', 'FETCH_HEAD^3'], {
+        env,
+      });
+      check(files.toString().trim().split('\n').length === 3000, 'and its bundle has all 3000 new files');
+    }
+    window.child.ended ??= 0;
+  }
   await until('the window ended', ended);
   console.log(
     window
@@ -285,7 +339,7 @@ try {
       .filter((line) => /^(ok|FAIL| {4})/.test(line))
       .join('\n'),
   );
-  check(window.child.ended === 0, 'the window’s part');
+  check(killedIn.length > 0 ? !/^FAIL/m.test(window.said()) : window.child.ended === 0, 'the window’s part');
   if (!older.PROBE_OLDER && !below && !ready) {
     const left = notes().find(({ note }) => note.sessions.length === 0);
     const second = await listen('after the crash');
