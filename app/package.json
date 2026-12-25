@@ -157,12 +157,12 @@
   },
   "dependencies": {
     "@atoll-os/priel": "0.0.2",
-    "@gjsify/media-capture": "0.64.74",
-    "@gjsify/model-store": "0.64.74",
-    "@gjsify/node-gi": "0.64.74",
-    "@gjsify/peer": "0.64.74",
-    "@gjsify/speech-recognition": "0.64.74",
-    "@gjsify/speech-synthesis": "0.64.74",
+    "@gjsify/media-capture": "0.64.75",
+    "@gjsify/model-store": "0.64.75",
+    "@gjsify/node-gi": "0.64.75",
+    "@gjsify/peer": "0.64.75",
+    "@gjsify/speech-recognition": "0.64.75",
+    "@gjsify/speech-synthesis": "0.64.75",
     "@lotsman/acp": "^0.8.0",
     "@lotsman/core": "^0.8.0",
     "@lotsman/session": "^0.8.0",
@@ -170,23 +170,23 @@
     "yargs": "^18.1.0"
   },
   "optionalDependencies": {
-    "@gjsify/node-runtime-darwin-arm64": "0.64.74",
-    "@gjsify/node-runtime-darwin-x64": "0.64.74",
-    "@gjsify/node-runtime-win32-x64": "0.64.74"
+    "@gjsify/node-runtime-darwin-arm64": "0.64.75",
+    "@gjsify/node-runtime-darwin-x64": "0.64.75",
+    "@gjsify/node-runtime-win32-x64": "0.64.75"
   },
   "devDependencies": {
-    "@gjsify/cli": "0.64.74",
-    "@gjsify/empty": "0.64.74",
-    "@gjsify/node-globals": "0.64.74",
-    "@gjsify/rolldown-native": "0.64.74",
-    "@gjsify/runtime": "0.64.74",
-    "@gjsify/unit": "0.64.74",
-    "@gjsify/ws": "0.64.74",
+    "@gjsify/cli": "0.64.75",
+    "@gjsify/empty": "0.64.75",
+    "@gjsify/node-globals": "0.64.75",
+    "@gjsify/rolldown-native": "0.64.75",
+    "@gjsify/runtime": "0.64.75",
+    "@gjsify/unit": "0.64.75",
+    "@gjsify/ws": "0.64.75",
     "@types/node": "^26.6.5",
     "@types/yargs": "^17.0.35",
     "oxfmt": "^0.74.0",
     "oxlint": "^1.89.0",
     "typescript": "^6.0.3",
-    "@gjsify/adwaita-app": "0.64.74"
+    "@gjsify/adwaita-app": "0.64.75"
   }
 }
