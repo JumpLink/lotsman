@@ -53,7 +53,7 @@ echo "ok   it fits their types, builds, and finds the translations"
 
 screen() {
   local seconds=$1; shift
-  if [ -n "${HEADLESS:-}" ]; then set -- "$HEADLESS" "$@"; else set -- xvfb-run -a dbus-run-session -- "$@"; fi
+  if [ -n "${HEADLESS:-}" ]; then set -- "$HEADLESS" "$@"; else set -- xvfb-run -a -s "-screen 0 1280x1024x24" dbus-run-session -- "$@"; fi
   env -i PATH="$PATH" HOME="$work/home" LANG=C.UTF-8 TMPDIR="${TMPDIR:-/tmp}" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-$work/home}" \
     LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=cairo GSETTINGS_BACKEND=memory DATA="$work/data" STAND_IN="$work/stand-in-agent.mjs" \
     timeout "$seconds" "$@"

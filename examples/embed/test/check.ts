@@ -30,7 +30,7 @@ const pause = (ms: number) =>
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => (resolve(), GLib.SOURCE_REMOVE)),
   );
 async function until(what: string, ready: () => boolean): Promise<void> {
-  for (let i = 0; i < 300 && !ready(); i += 1) await pause(50);
+  for (let i = 0; i < 300 && !ready(); i += 1) await pause(failed ? 5 : 50);
   check(what, ready());
 }
 
@@ -39,8 +39,9 @@ function shown<T extends Gtk.Widget>(root: Gtk.Widget, is: (one: Gtk.Widget) => 
   for (let one = root.get_first_child(); one; one = one.get_next_sibling()) found.push(...shown(one, is));
   return found;
 }
-const says = (root: Gtk.Widget, text: string) =>
-  shown(root, (one): one is Gtk.Label => one instanceof Gtk.Label).some(({ label }) => label.includes(text));
+const labels = (root: Gtk.Widget) =>
+  shown(root, (one): one is Gtk.Label => one instanceof Gtk.Label).map(({ label }) => label);
+const says = (root: Gtk.Widget, text: string) => labels(root).some((label) => label.includes(text));
 const button = (root: Gtk.Widget, text: string) =>
   shown(root, (one): one is Gtk.Button => one instanceof Gtk.Button).find(({ label }) => label === text);
 
@@ -73,7 +74,7 @@ async function drive(): Promise<void> {
   window.present();
   await chat.ready;
   await until('the notes are there', () => says(window, FIRST));
-  check('and the chat beside them', chat.chat !== null);
+  check('and the chat beside them', chat.chat?.get_mapped() === true);
 
   chat.chat?.send('Read my notes and write one about pears.');
   await until('the reading tool answers without a question', () => says(window, `read_notes: ${FIRST}`));
@@ -99,7 +100,12 @@ Adw.init();
 const loop = new GLib.MainLoop(null, false);
 void drive()
   .catch((error: unknown) => check(error instanceof Error ? String(error.stack) : String(error), false))
-  .finally(() => loop.quit());
+  .finally(() => {
+    // What was on screen tells more than the name of a check.
+    for (const one of failed ? Gtk.Window.list_toplevels() : [])
+      print(`     ${one.get_width()}x${one.get_height()}: ${labels(one).join(' | ')}`);
+    loop.quit();
+  });
 // Not `run()`: the top level of a bundle is a promise job, and a loop nested in one runs no other.
 await loop.runAsync();
 imports.system.exit(failed ? 1 : 0);

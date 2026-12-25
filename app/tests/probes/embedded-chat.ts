@@ -251,7 +251,7 @@ void (async () => {
     check('Claude Code needs no provider', button(window, connect) === undefined);
     await shoot(window, 'both');
     both.chat?.proposeNewChat(
-      { agent: { id: 'opencode', source: 'host' }, mode: 'ask', cwd: root },
+      { agent: { id: 'opencode', source: 'host' }, mode: 'manual', cwd: root },
       '',
       false,
     );
