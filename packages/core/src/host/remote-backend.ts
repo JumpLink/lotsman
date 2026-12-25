@@ -24,6 +24,7 @@ import type { PromptImage } from '../prompt-images.ts';
 import { AgentSession, type AgentSessionEvents, type AgentSessionOptions } from '../agent-session.ts';
 import type { AgentCommand } from '../agents/stdio.ts';
 import { ConfirmationBook } from '../confirmation.ts';
+import { ownFolderProblemText } from '../disk/own-folder.ts';
 import type { ChatBackend, ChatBackendFactory } from './chat-backend.ts';
 import type { Frame, LinkCaller } from './local-link.ts';
 
@@ -154,6 +155,8 @@ export class RemoteBackend {
         readonly cwd: string;
         /** The new session's parent (ADR 0034 amendment §11), as `start`'s `parent` takes it. */
         readonly parent?: StartParent;
+        /** A worktree of its own there (ADR 0060); `null`: that host names the branch. */
+        readonly worktree?: { readonly branch: string | null };
       };
       /**
        * Sends one image's bytes ahead as a file (ADR 0036 §4) and gives its transfer id; a device link
@@ -184,11 +187,22 @@ export class RemoteBackend {
               agent: target.start.agent,
               cwd: target.start.cwd,
               ...(target.start.parent ? { parent: { ...target.start.parent } } : {}),
+              ...(target.start.worktree ? { worktree: { ...target.start.worktree } } : {}),
             })
           : caller.call('open', { spec: specOf(options) as unknown as Frame[string] });
     this.#ready = opened.then(
       (value) => {
-        const { sub, state } = value as { sub: number; state: Record<string, unknown> };
+        const { sub, state, worktree } = value as {
+          sub: number;
+          state: Record<string, unknown>;
+          worktree?: unknown;
+        };
+        // A host that took the start and said nothing of the worktree would run it in the folder itself.
+        if (target.start?.worktree && worktree !== true) {
+          void caller.call('detach', { sub }).catch(() => undefined);
+          this.#events.onNotice?.(ownFolderProblemText({ why: 'unable' }));
+          return null;
+        }
         this.#sub = sub;
         this.#state = state;
         for (const frame of pending.splice(0)) if (frame['sub'] === sub) this.#frame(frame);

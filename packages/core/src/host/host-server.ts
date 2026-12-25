@@ -55,6 +55,9 @@ import type { SessionService } from './session-service.ts';
 import { callShelf, isShelfOp, type SessionShelf } from './session-shelf.ts';
 import { MEMORY_FINE, type MemoryWatchState } from '../memory/watchdog.ts';
 import { pipeLinks } from './tunnel.ts';
+import { folderAnswer, wantedBranch, type HostFolderOffer } from './worktree-offer.ts';
+import { OwnFolderError } from '../failure.ts';
+import type { OwnFolderProblem } from '../disk/own-folder.ts';
 import { originLine } from '../origin-line.ts';
 import { Buffer } from 'node:buffer';
 import { IMAGE_MAX_COUNT, PNG_MAX_BYTES, PREVIEW_MAX_EDGE, type PromptImage } from '../prompt-images.ts';
@@ -127,6 +130,11 @@ export interface HostServerOptions {
   readonly deviceRights?: (id: string) => readonly DeviceRight[] | null;
   /** What this machine offers a device that starts a session here (plan 4.5); absent: `info` fails. */
   readonly info?: () => HostInfo;
+  /** What a worktree for a new chat in `cwd` would be, on `branch` when a name is given. Absent: a device gets none. */
+  readonly worktreeOffer?: (
+    cwd: string,
+    branch: string | null,
+  ) => Promise<HostFolderOffer | OwnFolderProblem>;
   /** The subfolders of a path here, for "Run where?" (#323). Absent: the device types the path. */
   readonly folders?: (path: string) => unknown;
   /**
@@ -369,12 +377,13 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   ): void => link.send({ id: id as number, ...result });
 
   /**
-   * A device is not offered another folder: it would pick one of its own, and the session runs here. Nor a worktree
-   * for a new chat (ADR 0060), which it may not ask for.
+   * A device is not offered another folder: it would pick one of its own, and the session runs here. For a worktree
+   * (ADR 0060) it asks with `start`, and it does not hear what the setup command is.
    */
   const shownTo = (snapshot: AgentSnapshot): AgentSnapshot => {
     if (!isDevice()) return snapshot;
-    const { makesOwnFolder: _made, setsUpFolder: _sets, settingUp: _setup, ...rest } = snapshot;
+    const { makesOwnFolder: _made, setsUpFolder: _sets, settingUp, ...others } = snapshot;
+    const rest: AgentSnapshot = settingUp ? { ...others, waitsForSetup: true } : others;
     if (!rest.missingFolder) return rest;
     // Nor asked where the repository is now, which is a folder here as well.
     const { saved } = rest.missingFolder;
@@ -459,13 +468,13 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   };
 
   /**
-   * A new chat that never began goes with its last window: nobody can come back to it, and a worktree made for it
+   * A new chat that never began goes with its last viewer: nobody can come back to it, and a worktree made for it
    * would lie there until the next start (ADR 0060). One whose first message is on its way goes on.
    */
   const leave = ({ view, hosted }: Viewer): void => {
     view.detach();
     const { controller } = hosted;
-    if (isDevice() || hosted.viewers > 0 || controller.snapshot.sessionId !== null) return;
+    if (hosted.viewers > 0 || controller.snapshot.sessionId !== null) return;
     if (!controller.turnRunning) void options.service.release(hosted);
   };
 
@@ -568,6 +577,18 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       if (!options.folders) throw new Error('this host lists no folders');
       return options.folders(path);
     }
+    if (op === 'worktree.look') {
+      // What a worktree for a new chat there would be. The same rights as `folders`, for the same folders.
+      if (principalOf().kind === 'agent')
+        throw new Error('an agent on another device starts no session here');
+      check('read');
+      check('start');
+      const path = args['path'];
+      if (typeof path !== 'string' || !path.startsWith('/'))
+        throw new Error('the folder is not an absolute path');
+      if (!options.worktreeOffer) return folderAnswer({ why: 'unable' });
+      return folderAnswer(await options.worktreeOffer(path, wantedBranch(args['branch'])));
+    }
     if (op === 'start') {
       // A device's new session (plan 4.5): agent and folder by name, resolved here.
       if (!isDevice()) throw new Error('a window opens its sessions with open');
@@ -583,6 +604,16 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       const parent = parentOf(args['parent'], deviceId());
       // Resolved before the person is asked: they are asked about what would run, not a typo.
       const made = options.startFor({ agent, cwd });
+      const wanted = args['worktree'];
+      let own: { readonly branch: string | null; readonly common: string } | null = null;
+      if (typeof wanted === 'object' && wanted !== null) {
+        // Not on a yes for this one session: that question says nothing about a branch and a folder.
+        check('start');
+        const branch = wantedBranch((wanted as Record<string, unknown>)['branch']);
+        const found = (await options.worktreeOffer?.(made.cwd, branch)) ?? { why: 'unable' as const };
+        if ('why' in found) throw new OwnFolderError(found);
+        own = { branch, common: found.common };
+      }
       const asked = !mayCall(principalOf(), 'start').ok;
       await mayStart({ device: deviceId(), agent, cwd: made.cwd });
       const setParent = options.setParent;
@@ -606,8 +637,9 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         return { hosted: hosted.hosted, view: hosted.view };
       });
       viewer.view.startConversation(made.cwd, made.agent);
+      if (own) viewer.view.chooseNewChatOwnFolder(own);
       if (asked) allowedOnce.add(viewer.hosted);
-      return { sub: viewer.sub, state: stateOf(viewer.view) };
+      return { sub: viewer.sub, state: stateOf(viewer.view), ...(own ? { worktree: true } : {}) };
     }
     if (op === 'open') {
       if (isDevice()) throw new Error('a device does not open new sessions here');
@@ -753,7 +785,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       // A folder of this machine is picked at this machine.
       if (list[0] !== undefined && list[0] !== null)
         throw new Error('a device does not move a session to another folder');
-      list = list[1] === 'without' ? [null, 'without'] : [];
+      list = list[1] === 'without' || list[1] === 'again' ? [null, list[1]] : [];
     }
     if (method === 'rewindTargets') {
       // Exactly what was checked is passed on: a `1` must not pass here as "no" and start the agent there.

@@ -15,6 +15,7 @@ import {
   asChatBackend,
   connectLink,
   listenLink,
+  parseFolderAnswer,
   readHostFile,
   remoteBackends,
   serveHostLink,
@@ -30,6 +31,9 @@ import {
   type AgentSnapshot,
   type Frame,
   type FrameLink,
+  type HostFolderOffer,
+  type OwnFolderProblem,
+  type Principal,
   type PermissionQuestion,
 } from '@lotsman/core';
 
@@ -262,6 +266,191 @@ export default async () => {
       release();
       await service.close(0);
       await server.close();
+    });
+
+    /** A host whose link speaks for a paired device, and which makes worktrees. */
+    const forDevice = async (
+      rights: readonly DeviceRight[],
+      { setup, isAgent, isOld }: { setup?: Promise<void>; isAgent?: boolean; isOld?: boolean } = {},
+    ) => {
+      const { log, makeOwnFolder } = maker();
+      const principal: Principal = isAgent
+        ? { kind: 'agent', device: 'phone', session: 'ses_there', rights }
+        : { kind: 'device', id: 'phone', rights };
+      const offer: HostFolderOffer = {
+        common: '/fixture/.git',
+        from: 'main',
+        fetchedAt: 5,
+        setsUp: true,
+        goes: true,
+        on: false,
+      };
+      const started: string[] = [];
+      const host = await hostAndWindow(new FixtureAgent(), {
+        principal: () => principal,
+        askStart: async () => true,
+        startFor: ({ agent, cwd }) => {
+          started.push(cwd);
+          return {
+            spec: { command: OPENCODE_COMMAND },
+            agent: { id: agent.split(':')[0]!, source: 'host' },
+            cwd,
+          };
+        },
+        ...(isOld
+          ? {}
+          : {
+              worktreeOffer: async (cwd: string, branch: string | null) =>
+                cwd !== '/fixture'
+                  ? ({ why: 'no-repository' } as OwnFolderProblem)
+                  : branch === 'used'
+                    ? ({ why: 'taken', branch } as OwnFolderProblem)
+                    : offer,
+            }),
+        optionsFor: (spec) => ({
+          ...spec,
+          append: () => undefined,
+          makeOwnFolder: async (cwd, wish, signal) => {
+            log.push(`pinned to ${wish.common}`);
+            const made = await makeOwnFolder!(cwd, wish, signal);
+            if (!setup) return made;
+            const run = async () => (await setup, { how: 'ended' as const, code: 0, ms: 1, tail: '' });
+            return { ...made, setup: { command: 'secret-command', log: '/x', run } };
+          },
+        }),
+      });
+      const v = viewer();
+      const [back, notices]: [string[], string[]] = [[], []];
+      const start = (worktree?: { branch: string | null }) =>
+        new RemoteBackend(
+          host.caller,
+          {
+            command: OPENCODE_COMMAND,
+            events: {
+              ...v.events,
+              onNotStarted: (text) => back.push(text),
+              onNotice: (text) => notices.push(text),
+            },
+          },
+          { start: { agent: 'opencode:host', cwd: '/fixture', ...(worktree ? { worktree } : {}) } },
+        );
+      const look = (args: Frame) =>
+        host.caller.call('worktree.look', args).then(
+          (value) => value,
+          (error: Error) => error.message,
+        );
+      const end = async () => {
+        host.caller.link.close();
+        await host.service.close(0);
+        await host.server.close();
+      };
+      return { ...host, log, v, back, notices, start, look, started, end };
+    };
+
+    await it('a paired device hears what a worktree there would be, and no path and no command', async () => {
+      const h = await forDevice(['view', 'start']);
+      const offer = { from: 'main', fetchedAt: 5, setsUp: true, goes: true, on: false };
+      expect(await h.look({ path: '/fixture' })).toStrictEqual({ offer });
+      expect(await h.look({ path: '/fixture', branch: 'used' })).toStrictEqual({
+        problem: { why: 'taken', branch: 'used' },
+      });
+      expect(await h.look({ path: '/elsewhere' })).toStrictEqual({ problem: { why: 'no-repository' } });
+      expect(await h.look({ path: 'fixture' })).toContain('not an absolute path');
+      expect(await h.look({ path: '/fixture', branch: 7 })).toContain('not a name');
+      await h.end();
+    });
+
+    await it('it takes the right to start, and is no agent’s to ask', async () => {
+      for (const [rights, isAgent, why] of [
+        [['view'], false, 'may not drive'],
+        [['start'], false, 'may not view'],
+        [['view', 'start'], true, 'starts no session'],
+      ] as const) {
+        const h = await forDevice(rights, { isAgent });
+        expect(await h.look({ path: '/fixture' })).toContain(why);
+        await h.end();
+      }
+      // The yes to one session here does not reach a worktree the question said nothing about.
+      const h = await forDevice(['view']);
+      expect(await h.start({ branch: null }).ready).toBe(null);
+      expect([h.notices.length, h.service.all.length]).toStrictEqual([1, 0]);
+      expect(await h.start().ready).not.toBe(null);
+      await h.end();
+    });
+
+    await it('a device starts a chat in a worktree of its own there', async () => {
+      let ready: () => void = () => undefined;
+      const h = await forDevice(['view', 'start'], { setup: new Promise((done) => (ready = done)) });
+      const raw = h.start({ branch: 'feat/x' });
+      expect(await raw.ready).not.toBe(null);
+      const sent = raw.command('prompt', ['hello']);
+      // It waits for the setup, and hears neither what that is nor how to skip it.
+      expect(await until(() => h.v.snapshots.some((one) => one.waitsForSetup === true))).toBe(true);
+      expect(JSON.stringify(h.v.snapshots)).not.toContain('secret-command');
+      expect(h.v.snapshots.some((one) => 'settingUp' in one || 'makesOwnFolder' in one)).toBe(false);
+      ready();
+      await sent;
+      expect(await until(() => h.log.length === 3)).toBe(true);
+      expect(h.log.slice(0, 2)).toStrictEqual(['pinned to /fixture/.git', 'asked for feat/x from /fixture']);
+      expect(await until(() => h.v.snapshots.at(-1)?.waitsForSetup === undefined)).toBe(true);
+      await h.end();
+    });
+
+    await it('a name that was taken: refused before a chat is there, and the message back after', async () => {
+      const h = await forDevice(['view', 'start']);
+      expect(await h.start({ branch: 'used' }).ready).toBe(null);
+      expect(h.notices.at(-1)).toContain('already is a branch used');
+      expect(h.service.all.length).toBe(0);
+      const raw = h.start({ branch: 'taken' });
+      await raw.ready;
+      await raw.command('prompt', ['hello']);
+      expect(await until(() => h.back.length === 1)).toBe(true);
+      expect(h.back).toStrictEqual(['hello']);
+      // It leaves for the form: what never began is not left behind.
+      await raw.shutdown();
+      expect(await until(() => h.service.all.length === 0)).toBe(true);
+      await h.end();
+    });
+
+    await it('an older host is asked nothing twice, and never runs the chat in the folder instead', async () => {
+      const h = await forDevice(['view', 'start'], { isOld: true });
+      expect(parseFolderAnswer(await h.look({ path: '/fixture' }))).toStrictEqual({ why: 'unable' });
+      expect(await h.start({ branch: null }).ready).toBe(null);
+      await h.end();
+      // One from before the question answers a start without a word about the worktree.
+      const sent: Frame[] = [];
+      const old: FrameLink = {
+        send: (frame: Frame) => {
+          sent.push(frame);
+          const value = frame['op'] === 'start' ? { sub: 1, state: {} } : true;
+          setTimeout(() => hear({ id: frame['id']!, ok: true, value }), 0);
+        },
+        onFrame: (take: (frame: Frame) => void) => ((hear = take), () => undefined),
+        onClose: () => () => undefined,
+        close: () => undefined,
+      } as unknown as FrameLink;
+      let hear: (frame: Frame) => void = () => undefined;
+      const raw = new RemoteBackend(
+        new LinkCaller(old),
+        { command: OPENCODE_COMMAND, events: viewer().events },
+        { start: { agent: 'opencode:host', cwd: '/fixture', worktree: { branch: null } } },
+      );
+      expect(await raw.ready).toBe(null);
+      expect(sent.map((frame) => frame['op'])).toStrictEqual(['start', 'detach']);
+    });
+
+    await it('takes nothing from an answer it does not know', () => {
+      const offer = { from: 'main', fetchedAt: null, setsUp: false, goes: false, on: true };
+      expect(parseFolderAnswer({ offer })).toStrictEqual(offer);
+      for (const bad of [
+        null,
+        {},
+        { offer: { ...offer, from: '' } },
+        { offer: { ...offer, goes: 1 } },
+        { problem: { why: 'other', said: '/a/path' } },
+        { problem: { why: 'taken' } },
+      ])
+        expect(parseFolderAnswer(bad)).toBe(null);
     });
 
     await it('the calls right behind a bind reach the session it joins', async () => {

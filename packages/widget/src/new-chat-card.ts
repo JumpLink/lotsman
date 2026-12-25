@@ -34,6 +34,8 @@ import {
   type ProgramState,
 } from '@lotsman/core';
 
+import { OwnFolderGroup, type OwnFolderView } from './own-folder-group.ts';
+
 const CARD_MAX_WIDTH_PX = 480;
 const CHEVRON_ICON = 'go-next-symbolic';
 const FOLDER_ICON = 'folder-open-symbolic';
@@ -73,18 +75,6 @@ export interface NewChatDeviceLabel {
   readonly detail: string;
 }
 
-/** A worktree of its own for the waiting chat, as the card shows it. */
-export interface OwnFolderView {
-  readonly on: boolean;
-  /** The name of its branch as it is written there. */
-  readonly branch: string;
-  readonly detail: string;
-  /** The command that runs in it before the first message; `null` where none can. */
-  readonly setup: string | null;
-  /** Git takes no branch of the name that is written there. */
-  readonly wrongName: boolean;
-}
-
 /** Who filled the card, and which MCP servers that session asks for beyond its own (ADR 0052). */
 export function proposalCaption(asksFor: readonly string[]): string {
   const proposed = _('Proposed by an agent session. Nothing runs until you send it.');
@@ -103,14 +93,7 @@ export class NewChatCardView {
   #agentLabels: readonly string[] = [];
   #rows: Gtk.Widget[] = [];
   /** Right under the folder, and kept while the rows above are rebuilt: a name may be half written. */
-  readonly #own = new Adw.PreferencesGroup({ visible: false });
-  readonly #ownSwitch = new Adw.SwitchRow({
-    title: _('Own Working Folder'),
-    useMarkup: false,
-    subtitleLines: 6,
-  });
-  readonly #ownBranch = new Adw.EntryRow({ title: _('Branch Name (Optional)'), useMarkup: false });
-  readonly #ownSetup = new Adw.EntryRow({ title: _('Setup Command (Optional)'), useMarkup: false });
+  readonly #own: OwnFolderGroup;
   readonly #tools: Adw.PreferencesGroup;
   /** The *Device* row's group: shown only when another device can be chosen. */
   readonly #where: Adw.PreferencesGroup;
@@ -128,7 +111,7 @@ export class NewChatCardView {
   readonly #keepTools = new Adw.ButtonRow({ title: _('Use as Default for New Chats'), visible: false });
   #toggles: McpTogglesView = NO_MCP_TOGGLES;
   #proposed = false;
-  /** True while `setMcpToggles` or `setOwnFolder` moves a switch itself, so that move is not read as a click. */
+  /** True while `setMcpToggles` moves a switch itself, so that move is not read as a click. */
   #syncing = false;
   /** True while `setAgents` moves the selection itself, so that move is not read as a pick. */
   #selecting = false;
@@ -149,13 +132,9 @@ export class NewChatCardView {
       options.mcpDefaults?.keep(this.#toggles.toggles);
       this.#syncKeepTools();
     });
-    this.#own.add(this.#ownSwitch);
-    this.#own.add(this.#ownBranch);
-    this.#own.add(this.#ownSetup);
-    this.#ownSwitch.connect('notify::active', () => this.#ownChanged());
-    this.#ownBranch.connect('changed', () => this.#ownChanged());
-    this.#ownSetup.connect('changed', () => {
-      if (!this.#syncing) this.#options.onFolderSetup?.(this.#ownSetup.text);
+    this.#own = new OwnFolderGroup({
+      onChange: (on, branch) => options.onOwnFolder?.(on, branch),
+      onSetup: (command) => options.onFolderSetup?.(command),
     });
     this.#where = new Adw.PreferencesGroup({ visible: false });
     this.#setup = new Adw.PreferencesGroup({
@@ -171,7 +150,7 @@ export class NewChatCardView {
     const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 24 });
     column.append(this.#where);
     column.append(this.#group);
-    column.append(this.#own);
+    column.append(this.#own.widget);
     column.append(this.#setup);
     column.append(this.#updates);
     column.append(this.#tools);
@@ -295,24 +274,7 @@ export class NewChatCardView {
 
   /** `null`: the folder can have none, and nothing of it is shown. What was written goes with it. */
   setOwnFolder(own: OwnFolderView | null): void {
-    this.#syncing = true;
-    this.#own.visible = own !== null;
-    const branch = own?.branch ?? '';
-    // Not while it is typed: setting it moves the cursor.
-    if (this.#ownBranch.text !== branch) this.#ownBranch.text = branch;
-    this.#ownSwitch.active = own?.on === true;
-    this.#ownSwitch.subtitle = own?.detail ?? '';
-    this.#ownBranch.visible = own?.on === true;
-    const setup = own?.setup ?? '';
-    if (this.#ownSetup.text !== setup) this.#ownSetup.text = setup;
-    this.#ownSetup.visible = own?.on === true && own.setup !== null;
-    if (own?.wrongName) this.#ownBranch.add_css_class('error');
-    else this.#ownBranch.remove_css_class('error');
-    this.#syncing = false;
-  }
-
-  #ownChanged(): void {
-    if (!this.#syncing) this.#options.onOwnFolder?.(this.#ownSwitch.active, this.#ownBranch.text);
+    this.#own.set(own);
   }
 
   static #plainCaption(): string {

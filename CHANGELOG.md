@@ -50,6 +50,14 @@ and also records changes that are not a release of their own.
   as `.env` are never removed without asking. Deleting a chat deletes what was saved too, and the question before says
   how much exists only there. *Remove working folders of archived chats* in Preferences turns it off.
 
+- **A working folder of its own on a paired device** ([ADR 0060](docs/adr/0060-a-working-folder-of-its-own.md)). New Chat
+  offers the same switch there, with what that device answers. If the folder cannot be made, the message is back in the
+  entry, and *Change Folder or Branch* leads back to the form. A device with an older Lotsman shows no switch.
+
+- **A chat whose own working folder somebody removed says so** ([ADR 0060](docs/adr/0060-a-working-folder-of-its-own.md)),
+  and so does *Disk Use*. *Make the Folder Again* brings it back on its branch with what was committed. If the branch or
+  the repository is gone, the chat says that, and nothing else is touched.
+
 - **Archive sessions, and delete them for good** ([ADR 0055](docs/adr/0055-archiving-and-deleting-sessions.md)).
   Swipe a row, or use its menu: the session leaves the list with everything it started, and *Undo* brings it back.
   Archived sessions have a page of their own; a message in one, or *Unarchive*, puts it back into the list. *Tidy

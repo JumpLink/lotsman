@@ -603,6 +603,7 @@ const windowNode = windowDevices({
       resume: own.resume,
       info: own.info,
       folders: own.folders,
+      worktreeOffer: own.worktreeOffer,
       startFor: own.startFor,
       setParent: own.setParent,
       agentReach: own.agentReach,

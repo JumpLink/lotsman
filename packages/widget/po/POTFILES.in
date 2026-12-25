@@ -72,6 +72,7 @@ packages/core/src/devtools-deny.ts
 packages/core/src/dictation-context.ts
 packages/core/src/dictation-view.ts
 packages/core/src/disk/folder-ready.ts
+packages/core/src/disk/lost-folder.ts
 packages/core/src/disk/old-files.ts
 packages/core/src/disk/over-folder.ts
 packages/core/src/disk/own-folder.ts
@@ -107,6 +108,7 @@ packages/core/src/host/session-shelf.ts
 packages/core/src/host-tools.ts
 packages/core/src/host/tunnel.ts
 packages/core/src/host/unwatched-cards.ts
+packages/core/src/host/worktree-offer.ts
 packages/core/src/i18n.ts
 packages/core/src/index.ts
 packages/core/src/interrupt.ts
@@ -260,6 +262,7 @@ packages/widget/src/media-zoom.ts
 packages/widget/src/message-bar.ts
 packages/widget/src/new-chat-card.ts
 packages/widget/src/onboarding-page.ts
+packages/widget/src/own-folder-group.ts
 packages/widget/src/permission-body.blp
 packages/widget/src/permission-card.ts
 packages/widget/src/permission-dialog.ts

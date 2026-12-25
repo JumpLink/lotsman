@@ -147,11 +147,7 @@ async function removeNow(one: KeptFolder, title: string, parent: Gtk.Widget, opt
     }
     const [because] = result.stays;
     if (because !== undefined || result.ignored === null) {
-      options.toast(
-        fmt(_('The folder stays: {reason}'), {
-          reason: folderStaysText(because ?? 'unknown', result.toSave),
-        }),
-      );
+      options.toast(archivedFolderText({ what: 'stays', why: because ?? 'unknown', toSave: result.toSave }));
       return;
     }
     ignored = result.ignored;
@@ -164,6 +160,7 @@ export function chatFolderRow(one: KeptFolder, options: ChatFoldersOptions): Adw
     return title === null ? [] : [{ id, title }];
   });
   const name = titles[0]?.title ?? branchOf(one);
+  const isLost = one.stays.includes('lost');
   const reasons = one.stays.map((why) => folderStaysText(why, one.toSave));
   const row = new Adw.ExpanderRow({
     title: name,
@@ -173,7 +170,9 @@ export function chatFolderRow(one: KeptFolder, options: ChatFoldersOptions): Adw
         ? one.replaced
           ? _('Saved, but another folder is at its place')
           : archivedFolderText({ what: 'saved' })
-        : (reasons[0] ?? branchOf(one)),
+        : isLost
+          ? archivedFolderText({ what: 'stays', why: 'lost', toSave: null })
+          : (reasons[0] ?? branchOf(one)),
       ...(reasons.length === 0 && one.ignored
         ? [one.kept ? _('Kept for files that git ignores') : _('Holds files that git ignores')]
         : []),
@@ -189,7 +188,7 @@ export function chatFolderRow(one: KeptFolder, options: ChatFoldersOptions): Adw
         cssClasses: ['dim-label', 'numeric'],
       }),
     );
-  else row.add_suffix(options.sizeSlot(one.path));
+  else if (!isLost) row.add_suffix(options.sizeSlot(one.path));
 
   const details = (): Gtk.Widget[] => {
     const folder = plainRow(_('Folder'), displayCwd(one.path, GLib.get_home_dir()));
@@ -212,7 +211,11 @@ export function chatFolderRow(one: KeptFolder, options: ChatFoldersOptions): Adw
       ...titles.map(({ id, title }) => {
         const session = plainRow(
           title,
-          one.saved && !one.replaced ? _('Open the chat to bring the folder back') : _('Session'),
+          one.saved && !one.replaced
+            ? _('Open the chat to bring the folder back')
+            : isLost
+              ? _('Open the chat to make the folder again')
+              : _('Session'),
         );
         session.titleLines = 2;
         session.activatable = true;

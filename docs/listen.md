@@ -188,7 +188,8 @@ Each agent also gets a temporary folder of its session's own, below `~/.cache/lo
 session was archived, deleted or ended by the one that started it; `Environment=LOTSMAN_SESSION_TMP=0` leaves
 agents in `/tmp` ([ADR 0057](adr/0057-disk-space-and-what-agents-leave.md)).
 A worktree Lotsman made for a session is saved and removed an hour after that session was archived, and comes back with
-the next message; the log says `working folders: …` ([ADR 0060](adr/0060-a-working-folder-of-its-own.md)).
+the next message; the log says `working folders: …` ([ADR 0060](adr/0060-a-working-folder-of-its-own.md)). A paired device
+with `view` and `start` can start a session in one here; it is made, saved and restored by this device alone.
 The log also names what uses the most, and `memory-incidents.json` in the state directory keeps the last ten times
 ([ADR 0053](adr/0053-finding-what-uses-the-memory.md)).
 

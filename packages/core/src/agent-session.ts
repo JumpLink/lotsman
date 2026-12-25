@@ -188,6 +188,7 @@ import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
 import { questionLine } from './questions/question-line.ts';
 import { accountEntry, onAccountRef, type AccountMove } from './change-account.ts';
+import type { LostFolderView } from './disk/lost-folder.ts';
 import { NotRestoredError } from './disk/saved-folder.ts';
 import {
   folderLine,
@@ -503,6 +504,8 @@ export interface AgentSnapshot {
   readonly setsUpFolder?: true;
   /** That command runs and the first message waits for it, until `startNow`. Absent when not. */
   readonly settingUp?: { readonly command: string };
+  /** The same for a paired device, which is not told the command and cannot skip it. */
+  readonly waitsForSetup?: true;
   /**
    * A message can go into the turn that runs now (ADR 0037). Optional for an older host's snapshot,
    * where "Send now" stays a cancel.
@@ -697,6 +700,10 @@ export interface SavedFolderHost {
    * a `NotRestoredError`, and then everything that was saved is still there.
    */
   readonly restore: (cwd: string, repository: string | null) => Promise<ReturnedFolder>;
+  /** It is gone, and Lotsman did not remove it: nothing is saved. As cheap as `look`. */
+  readonly isLost: (cwd: string) => boolean;
+  /** Make such a one again, on its branch. Rejects with a `NotRemadeError`, and then nothing has changed. */
+  readonly remake: (cwd: string) => Promise<ReturnedFolder>;
 }
 
 /**
@@ -966,6 +973,8 @@ export class AgentSession {
   #folderMissing = false;
   /** What is saved of it, when it was this chat's own worktree. */
   #saved: SavedFolderView | null = null;
+  /** And this, when it was its own worktree and nobody saved it. */
+  #lostFolder: LostFolderView | null = null;
   /** The folders that came back and whose setup command has not run yet, by session. */
   readonly #returned = new Map<SessionId, ReturnedFolder>();
   /** What a session's agent still has to hear about its folder; newer than a record read before it. */
@@ -1369,6 +1378,7 @@ export class AgentSession {
               cwd: this.#session.cwd,
               elsewhere: loadsElsewhere(this.#agentIdOf(this.#session)),
               ...(this.#saved ? { saved: this.#saved } : {}),
+              ...(this.#lostFolder ? { lost: this.#lostFolder } : {}),
             }
           : null,
       ...(this.#rewinding ? { rewinding: true as const } : {}),
@@ -2007,7 +2017,7 @@ export class AgentSession {
   #newsOf(folder: ReturnedFolder): FolderNews {
     const { news, setup } = folder;
     const running = this.#setup?.folder === folder ? this.#setup : null;
-    return setup && running && (news.how === 'own' || news.how === 'back')
+    return setup && running && (news.how === 'own' || news.how === 'back' || news.how === 'again')
       ? { ...news, setup: setupNote(setup.command, running.end, setup.log) }
       : news;
   }
@@ -3073,6 +3083,8 @@ export class AgentSession {
     const stuck = this.#folderMissing ? this.#saved?.stuck : undefined;
     this.#folderMissing = isMissing;
     this.#saved = saved && { ...saved, ...(stuck ? { stuck } : {}) };
+    const isLost = isMissing && session !== null && saved === null && this.#savedFolder?.isLost(session.cwd);
+    this.#lostFolder = isLost ? (this.#lostFolder ?? {}) : null;
   }
 
   /**
@@ -3081,17 +3093,27 @@ export class AgentSession {
    */
   lookAtOwnFolder(): void {
     const session = this.#session;
-    if (!session || this.#turn || this.#processAlive || this.#movingSession) return;
+    if (!session || this.#turn || this.#movingSession) return;
+    if (this.#processAlive && !this.#lacksFolder(session)) return;
     // It got its name back, or somebody else brought it back.
-    if (this.#folderMissing && this.#saved && !this.#lacksFolder(session)) this.#haveFolder();
-    if (this.#folderMissing || !this.#savedFolder?.look(session.cwd) || !this.#lacksFolder(session)) return;
+    if (this.#folderMissing && (this.#saved || this.#lostFolder) && !this.#lacksFolder(session))
+      this.#haveFolder();
+    const host = this.#savedFolder;
+    if (this.#folderMissing || !host || !(host.look(session.cwd) || host.isLost(session.cwd))) return;
+    if (!this.#lacksFolder(session)) return;
     this.#noteFolder(session, true);
     this.#emit();
   }
 
   #lacksFolder(session: BoundSession): boolean {
-    if (this.#processAlive && this.#agentSession === session.id) return false;
+    if (this.#processAlive && this.#agentSession === session.id) return this.#restsInLost(session);
     return this.#folderGone(session.cwd);
+  }
+
+  /** An agent at rest whose own worktree somebody removed: whatever it did next would be in a folder that is not there. */
+  #restsInLost(session: BoundSession): boolean {
+    if (this.tasksRunning || this.permissionWaiting || this.confirmations.pending().length > 0) return false;
+    return this.#savedFolder?.isLost(session.cwd) === true;
   }
 
   /**
@@ -3103,9 +3125,10 @@ export class AgentSession {
    * done so: another version of it may not, and the session would be lost in a folder it was never in.
    *
    * A worktree of Lotsman's own whose state is saved comes back as it was (ADR 0060). `how` is for when it did
-   * not: `repository`, `to` is where that is now; `without`, an empty folder after all.
+   * not: `repository`, `to` is where that is now; `without`, an empty folder after all. `again`: one that somebody
+   * else removed is made on its branch, which only happens when the person says so.
    */
-  async restoreFolder(to: string | null = null, how?: 'repository' | 'without'): Promise<void> {
+  async restoreFolder(to: string | null = null, how?: 'repository' | 'without' | 'again'): Promise<void> {
     const session = this.#session;
     if (!session || session.agentChild || this.#turn || this.#rewinding || this.#movingSession)
       throw new Error(_('Its folder cannot be changed now.'));
@@ -3113,8 +3136,23 @@ export class AgentSession {
       this.#haveFolder();
       return;
     }
+    if (this.#processAlive && this.#agentSession === session.id) {
+      // It is still in the folder that was removed, also when one of the same name is there again.
+      const ending = this.#retireAfterPrevious();
+      this.#movingSession = ending.catch(() => undefined);
+      try {
+        await ending;
+      } finally {
+        this.#movingSession = null;
+      }
+      this.#setAttachment({ status: 'none' });
+    }
     if (this.#savedFolder && this.#saved && (to === null ? how !== 'without' : how === 'repository')) {
       await this.#bringBack(session, this.#savedFolder, this.#saved, to);
+      return;
+    }
+    if (how === 'again') {
+      await this.#makeAgain(session);
       return;
     }
     if (to === null) {
@@ -3172,7 +3210,34 @@ export class AgentSession {
     const { stuck: _stuck, ...about } = saved;
     const isOpen = (): boolean => this.#session?.id === session.id;
     if (isOpen()) this.#saved = { ...about, coming: true };
-    const coming = host.restore(session.cwd, repository);
+    try {
+      await this.#returnTo(session, host.restore(session.cwd, repository));
+    } catch (error) {
+      const why = error instanceof NotRestoredError ? error.problem.why : 'failed';
+      if (isOpen())
+        this.#saved = { ...about, stuck: why === 'repository' || why === 'lacks' ? 'repository' : 'other' };
+      throw error;
+    } finally {
+      this.#emit();
+    }
+  }
+
+  /** Its own worktree that somebody removed, anew on its branch. */
+  async #makeAgain(session: BoundSession): Promise<void> {
+    if (!this.#savedFolder?.isLost(session.cwd)) throw new Error(_('The folder cannot be created here.'));
+    const isOpen = (): boolean => this.#session?.id === session.id;
+    if (isOpen()) this.#lostFolder = { coming: true };
+    try {
+      await this.#returnTo(session, this.#savedFolder.remake(session.cwd));
+    } catch (error) {
+      if (isOpen()) this.#lostFolder = { stuck: true };
+      throw error;
+    } finally {
+      this.#emit();
+    }
+  }
+
+  async #returnTo(session: BoundSession, coming: Promise<ReturnedFolder>): Promise<void> {
     // A message that is written meanwhile waits for it.
     this.#movingSession = coming.then(
       () => undefined,
@@ -3184,14 +3249,8 @@ export class AgentSession {
       if (folder.setup) this.#returned.set(session.id, folder);
       this.#newFolder(session, folder.news as Exclude<FolderNews, { how: 'own' }>);
       this.#sayOfFolder(session.id, folder.lines ?? []);
-    } catch (error) {
-      const why = error instanceof NotRestoredError ? error.problem.why : 'failed';
-      if (isOpen())
-        this.#saved = { ...about, stuck: why === 'repository' || why === 'lacks' ? 'repository' : 'other' };
-      throw error;
     } finally {
       this.#movingSession = null;
-      this.#emit();
     }
   }
 
@@ -3309,6 +3368,7 @@ export class AgentSession {
   #haveFolder(): void {
     this.#folderMissing = false;
     this.#saved = null;
+    this.#lostFolder = null;
     this.#forgiveStartFailure();
     this.#emit();
   }
