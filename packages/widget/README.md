@@ -111,6 +111,7 @@ This is `app/tests/examples/embed.ts`, which is type-checked with the app. Each 
 | `noAgentPage` | `Gtk.Widget` | Your "no agent found" page. Absent: that state renders nothing. |
 | `gate` | `(question) => 'ask' \| 'decline' \| Promise<…>` | Your permission policy, asked **before** the person. See below. |
 | `modelPolicy` | `(model: string) => 'allow' \| 'deny'` | Which models your data may reach. Absent: every model, which is lotsman's own window. See below. |
+| `limits` | `HostLimits` | Hold every agent to `mcpServers`: no shell, no files, no web, nothing of the person's settings, each call asked about ([ADR 0062](../../docs/adr/0062-a-hosts-limits-for-every-agent.md)). Absent: `gate`, `hostTools` and `confirmTool` see only what the agent asks about, and opencode asks about nothing. |
 | `hostTools` | `HostToolPolicy` | The tools you confirm yourself (`hostConfirmed`), and whether an always-allow is the agent's to remember or lives one session (`alwaysAllow`). See below. |
 | `confirmTool` | `(question) => boolean \| Promise<boolean>` | Your own dialog for a `hostConfirmed` tool. `true` approves one call; everything else declines. See below. |
 | `toolPresenter` | `(call: ToolCallView) => ToolPresentation \| null` | Draw your own MCP calls in your words. Absent: every tool row is lotsman's. See below. |

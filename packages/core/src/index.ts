@@ -1113,6 +1113,29 @@ export {
   type ToolRef,
 } from './host-tools.ts';
 
+// ── A host's limits: every agent with the host's tools and nothing else (ADR 0062) ───────────────
+export {
+  atLeast,
+  heldServers,
+  limitProblem,
+  notHostOnlyText,
+  LIMITS_MEASURED,
+  LimitsError,
+  type HostLimits,
+  type LimitFacts,
+} from './limits/host-limits.ts';
+export { limitedCommand, limitOptions } from './limits/agent-limits.ts';
+export {
+  limitProblemOf,
+  offeredUnderLimits,
+  type LimitLookup,
+  type NotOffered,
+  type OfferedAgents,
+} from './limits/offered.ts';
+export { HostToolRelay, RELAY_REFUSED, RelayLink, type RelayCall, type RelayGate } from './limits/relay.ts';
+export { relayRequest, RELAY_ONCE, relayToolRef } from './limits/relay-question.ts';
+export { ownRuntime, stubCommand } from './limits/relay-stub.ts';
+
 // ── The view models a chat is drawn from ─────────────────────────────────────────────────────────
 export {
   composerView,

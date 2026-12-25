@@ -43,6 +43,8 @@ export interface ConversationInput {
   /** What the agent said it runs on, for a caller that asks for nothing else (`lotsman start`). */
   readonly reported?: WantedSettings;
   readonly supervised?: true;
+  /** Begun under a host's limits (ADR 0062). */
+  readonly hostOnly?: true;
   /** The names of the MCP servers it starts with (ADR 0052). Absent: the caller gave the agent no list. */
   readonly mcp?: readonly string[];
 }
@@ -60,6 +62,7 @@ export function conversationRecord(input: ConversationInput): SessionRecord {
     // reattached with — not what it *should* have been.
     reattach: input.supportsLoadSession ? 'load' : input.supportsResumeSession ? 'resume' : null,
     ...(input.supervised ? { supervised: true } : {}),
+    ...(input.hostOnly ? { hostOnly: true } : {}),
     ...(input.mcp ? { mcp: input.mcp } : {}),
   });
   const chosen = input.wanted ? withWanted(record, input.wanted) : record;

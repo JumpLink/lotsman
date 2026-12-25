@@ -115,6 +115,7 @@ export function boundSession(record: SessionRecord): BoundSession {
     ...(reported ? { reported } : {}),
     ...(isAgentChild(record) ? { agentChild: true as const } : {}),
     ...(record.supervised ? { supervised: true } : {}),
+    ...(record.hostOnly ? { hostOnly: true } : {}),
     ...(mcp ? { mcp } : {}),
     ...(unanswered.length > 0 ? { unanswered } : {}),
     ...(folderNews ? { folderNews } : {}),

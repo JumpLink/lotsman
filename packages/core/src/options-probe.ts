@@ -15,6 +15,7 @@ import { onlyTheList } from './agents/own-mcp.ts';
 import { resolveRecorded, type ResolveContext, type ResolvedAgent } from './agents/resolve.ts';
 import { whichAsync, type AgentCommand } from './agents/stdio.ts';
 import { sanitizeCachedOptions, type ProbeStore } from './config-cache.ts';
+import type { HostLimits } from './limits/host-limits.ts';
 import { openAgent, type AgentHandle } from './run.ts';
 import { sessionMeta, type SessionMeta } from './session-meta.ts';
 
@@ -45,6 +46,8 @@ export interface OptionsProbe {
   /** Ends the probe and its process, for an app that is quitting. */
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
+  /** Start it with nothing of the person's (ADR 0062): also a look runs an agent's hooks. */
+  readonly limits?: HostLimits;
   readonly open?: typeof openAgent;
   /** Why a probe failed. */
   readonly log?: (line: string) => void;
@@ -84,6 +87,8 @@ export interface ThrowawayAgent {
   readonly cwd: string;
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
+  /** See `OptionsProbe.limits`. */
+  readonly limits?: HostLimits;
   readonly open?: typeof openAgent;
   /** See `OpenAgentOptions.whileUpdating`. */
   readonly whileUpdating?: boolean;
@@ -117,19 +122,21 @@ export async function withThrowawayAgent<T>(
   const timer = setTimeout(() => stop(new Error('timed out')), agent.timeoutMs ?? PROBE_TIMEOUT_MS);
 
   // It asks for a list and ends: none of the agent's own servers has to start for that.
-  const hold = onlyTheList(agent.command, agent.cwd);
+  const { limits } = agent;
+  const hold = limits ? undefined : onlyTheList(agent.command, agent.cwd);
   const run = async (): Promise<T> => {
     handle = await (agent.open ?? openAgent)({
       command: agent.command,
       gate: DENY_EVERYTHING,
       ...(agent.whileUpdating ? { whileUpdating: true } : {}),
-      mcpHold: hold,
+      ...(hold ? { mcpHold: hold } : {}),
+      ...(limits ? { limited: { limits, servers: [], allow: () => false } } : {}),
       onSpawn: (close) => {
         kill = close;
         if (stopped) void reap();
       },
     });
-    return work(handle.client, sessionMeta(agent.command.id, { hold }));
+    return work(handle.client, sessionMeta(agent.command.id, { hold, limited: limits ? [] : undefined }));
   };
 
   try {
@@ -180,6 +187,8 @@ export interface OptionsSweep extends VersionLookup {
   readonly cwd: string;
   /** See `OptionsProbe.force`. */
   readonly force?: boolean;
+  /** See `OptionsProbe.limits`. */
+  readonly limits?: HostLimits;
   /** Stops the sweep, its lookups included. */
   readonly signal?: AbortSignal;
   /** An entry was written. */
@@ -216,6 +225,7 @@ export async function probeAgentOptions(sweep: OptionsSweep): Promise<void> {
         cwd: sweep.cwd,
         store: sweep.store,
         ...(sweep.force ? { force: true } : {}),
+        ...(sweep.limits ? { limits: sweep.limits } : {}),
         ...(signal ? { signal } : {}),
         ...(open ? { open } : {}),
         ...(log ? { log } : {}),

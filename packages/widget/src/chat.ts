@@ -166,6 +166,7 @@ import {
   type ConnectionFacts,
   type EmptyStateView,
   type FailureNotice,
+  type HostLimits,
   type HostToolPolicy,
   agentKey,
   agentLabel,
@@ -561,6 +562,15 @@ export interface LotsmanChatOptions {
    * the agent's to remember.
    */
   readonly hostTools?: HostToolPolicy;
+  /**
+   * Hold every agent to the host's own tools (ADR 0062): no shell, no files, no web, no server but
+   * `mcpServers`, nothing of the person's settings, hooks or memory files. Lotsman stands between the agent and
+   * those servers, so `hostTools`, `confirmTool` and `gate` see every call, by its real name, whichever agent
+   * it is. **Without it they see only what the agent asks about**, and opencode and Pi ask about no MCP tool.
+   *
+   * The servers have to be stdio ones. Which installed agents can be held: `limitProblem`.
+   */
+  readonly limits?: HostLimits;
   /**
    * The host's own confirmation for a tool it marked in `hostTools.hostConfirmed`.
    *
@@ -1201,6 +1211,7 @@ export class LotsmanChat extends Adw.Bin {
       // **The host's tool rules, to the same one place.** The widget keeps no copy of these either:
       // a tool the host confirms must be recognised in front of the wire, not in front of a dialog.
       ...(options.hostTools ? { hostTools: options.hostTools } : {}),
+      ...(options.limits ? { limits: options.limits } : {}),
       ...(options.now ? { now: options.now } : {}),
       events: {
         onSnapshot: (snapshot) => this.#onSnapshot(snapshot),
@@ -1223,6 +1234,10 @@ export class LotsmanChat extends Adw.Bin {
         // and resolves with the id that was pressed. It decides nothing about that id — a dismissal
         // arrives as an id the agent never offered, and what it means is `permission.ts`'s to say.
         onPermission: (question) => this.#ask(question),
+        // Auto, a grant or a tool that needs no question: the host's gate is asked there too.
+        ...(options.gate
+          ? { onHostGate: async (question) => (await options.gate!(question)) === 'ask' }
+          : {}),
         // Another viewer of the same hosted session answered (plan session-host 3.2).
         onPermissionSettled: (questionId, optionId) => this.#permissions.settle(questionId, optionId),
         // **The host's own dialog, for a tool the host confirms.** The widget draws nothing here and
