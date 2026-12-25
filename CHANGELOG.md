@@ -8,6 +8,13 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **An app that embeds the chat can limit every agent to the app's own tools**
+  ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)): `limits: { tools: 'host-only', dir }` for `LotsmanChat`
+  and `runJob`. No shell, no files, no web, no servers, hooks or memory of the person's. Lotsman stands between the agent
+  and the app's MCP servers, so `hostConfirmed`, `gate` and the person decide about each call, whichever agent it is.
+  Claude Code, opencode and Pi can be held; an agent that cannot be is not offered, with the reason. **Without `limits`
+  these rules see only what an agent asks about, and opencode asks about nothing**: measured with the shipped copy.
+
 - **A new chat can have a working folder of its own** ([ADR 0060](docs/adr/0060-a-working-folder-of-its-own.md)). In a git
   repository New Chat offers *Own Working Folder*: with the first message Lotsman makes a git worktree on a new branch, from
   the default branch as it was last fetched, so chats do not get in each other's way. The name of the branch is optional.
@@ -96,6 +103,9 @@ and also records changes that are not a release of their own.
   requests; the window does.
 
 ### Changed
+
+- **A host's `gate` is asked about every approval** ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)), also
+  one that Auto or an earlier "always" gives. Before, those went past it.
 
 - **"Select text" on a touch screen opens the whole message on a sheet**, with a handle at both ends of the
   selection. In the chat a selection had none and never reached past its paragraph. Hold a word or tap it twice; the

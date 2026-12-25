@@ -1,0 +1,99 @@
+# 62. A host's limits hold for every agent
+
+- Status: **Proposed**
+- Date: 2026-12-25
+- Deciders: Pascal Garber
+- Related: [ADR 0001](0001-lotsman-as-an-embeddable-widget.md) (the widget),
+  [ADR 0038](0038-the-persons-own-agents-first.md) (the person's own agents first),
+  [ADR 0052](0052-which-mcp-servers-a-session-starts-with.md) (a session's servers),
+  [ADR 0053](0053-finding-what-uses-the-memory.md) (supervised sessions)
+
+## Context
+
+An app that embeds the chat should use the agent a person already has. That agent brings the person's settings along:
+allowed shell commands, MCP servers, hooks, plugins, memory and project files. An app whose documents may hold text that
+steers an agent, and which has private data, must be able to say "only my MCP tools".
+
+`hostTools`, `confirmTool` and `gate` were meant for that, and they are answers to `session/request_permission`. So they
+work only when an agent asks. **Measured on 2026-12-25: opencode does not ask.** With an empty configuration, 2.1.4 (the
+copy Lotsman ships) and 2.6.7 ran a shell command and an MCP server's writing tool without a question. Pi has no question
+of its own, and Claude Code asks nothing the person has allowed in their settings.
+
+## Decision
+
+1. **A host says `limits: { tools: 'host-only', dir }`** to `LotsmanChat`, `AgentSession`, `runJob` or `openAgent`. There
+   is one level. Without the option nothing changes.
+2. **The agent is started with nothing of its own**, by switches of that agent:
+   - *Claude Code*: SDK options with each session call. No built-in tool, no settings file, no hooks, no memory, no server
+     but the list.
+   - *opencode*: a home and a config folder in the host's `dir`, and one config layer that denies everything but the
+     host's tools. The data folder stays the person's, because the login is there. The host's servers are in that layer
+     and not in `session/new`, because 2.1.4 reaches those only through its code mode, whose `fetch` no rule stops.
+   - *Pi*: `pi-acp` starts a small program from `dir`, which starts Pi with its own `--no-…` switches and one extension
+     that registers the host's servers.
+3. **Lotsman stands between the agent and the host's servers.** The agent gets a small program per server that knows a
+   port on this computer and a token. The real server is started by the host, so its variables never reach the agent.
+   Each `tools/call` waits for the chat: a `hostConfirmed` tool for the host's own dialog alone, any other for the
+   host's `gate` and then the person. The rule sees the
+   server's and the tool's real name, never the agent's spelling and never a name out of the arguments. Everything that
+   is not a clear yes is a no, and the model reads that nothing was done.
+4. **`unasked` names the tools that run without a question**, for example `[{ kind: 'read' }]`. The kind comes from the
+   server's own annotations. `hostConfirmed` and `gate` still come first.
+5. **`gate` is also asked when nobody else is**: in Auto, for an "always" given earlier, for an `unasked` tool. This
+   holds without limits too; before, those answers went past it.
+6. **What the agent asks about on its own is refused** under limits, with a notice. An "always" is remembered by Lotsman
+   for the chat, never by the agent.
+7. **An agent that cannot be held is not offered**, and the reason is a sentence for the person
+   (`offeredUnderLimits`). `openAgent` checks the installed version again and starts nothing if it is older than the
+   one measured, if it cannot be read, or if the agent would run outside the app's sandbox. Agents other than these
+   three are never offered. If an own opencode is too old, the shipped copy takes its place.
+8. **A chat begun without limits is not continued under them.** Its stored history still holds what the agent read then.
+   The record of a chat begun under limits says `hostOnly`: a fact about its past and no permission (guardrail 1).
+9. **The host's servers are stdio ones**, named with letters, digits and `-`. Others are refused: Lotsman does not stand
+   in front of a remote server, and agents rewrite other names.
+
+## What was measured
+
+`node scripts/probes/acp-host-limits.mjs`, 2026-12-25: a throwaway home whose invented settings allow everything, a local
+stand-in for the model that asks for tools it was not offered, and no network. Versions: `claude-agent-acp` 0.119.2,
+opencode 2.1.4 and 2.6.7, Pi 1.11.0 with `pi-acp` 0.0.36.
+
+| | Claude Code | opencode 2.1.4, 2.6.7 | Pi |
+|---|---|---|---|
+| **Without limits** | | | |
+| shell and file writes run without a question | yes | yes | yes |
+| the host's writing tool runs without a question | yes | yes (2.1.4: through code mode) | not seen: behind code mode |
+| the person's servers, hooks, plugins, extensions start | yes | yes | yes |
+| the person's rules, skills and memory reach the model | yes | yes | yes |
+| **With limits** | | | |
+| tools offered to the model | the host's | the host's | the host's |
+| shell, file write, web or code mode asked for all the same | nothing happens | nothing happens | nothing happens |
+| anything of the person's starts or is read | no | no | no |
+| the host's tool after a no, after a yes | does not run, runs once | the same | the same |
+| the same after another process took the session up | yes | yes | yes |
+| a yes after 70 s still counts | yes | yes | yes |
+| **Begun without limits, continued under them** | | | |
+| the person's files are still in the history | yes | yes | yes, and the old list of tools too |
+
+Run it again before a floor in `LIMITS_MEASURED` or the shipped opencode is raised.
+
+## What does not hold
+
+- **The model is held, not the program.** The agent runs as the person, without a sandbox. Whoever replaced the program,
+  or runs other programs as the person, is not kept out.
+- **A version newer than the measured one is trusted** to keep its switches. The probe has to be run to know.
+- **Only tool calls are held.** Resources and prompts a host's server offers are passed on without a question.
+- **What the tools return goes to the provider of the model.** Limits say what an agent can do, not who reads along.
+- **The agent's own transcript** is written where the agent keeps its sessions, in the person's folder.
+- **Settings an administrator installed for the whole computer** were not measured. Claude Code may still follow them.
+- **A provider set up only in the person's config file** is not there under limits: opencode's custom providers, Claude
+  Code's `apiKeyHelper`. The login itself is.
+- **A real login was not measured** with these limits: the model was a stand-in and its key an invented one.
+- **Without `limits`** a host's rules still see only what an agent asks about.
+
+## Consequences
+
+- A host with private data sets `limits` and marks its writing tools in `hostConfirmed`. Its server should still check
+  what it is asked to do.
+- The first message of a new agent process waits until the agent knows the host's tools: about half a second longer.
+- An update of an agent may need a look at the switches. The versions are in one place, and the probe says what broke.
