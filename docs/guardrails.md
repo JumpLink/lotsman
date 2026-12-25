@@ -50,6 +50,8 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   the session was archived, deleted, or ended by the one that started it. `<state dir>/session-tmp/` (`0600`) says
   which session has which folder; a folder that is not written down there is never touched. No tool, no setting and no
   paired device reaches it. Backup tier: `derived`.
+- **Old files in `/tmp` and `/var/tmp` go only after the person's yes in *Disk Use*** (same ADR, point 17). Those two
+  folders are named in one place (`main.ts`); tests and probes hand in a folder they made, never these.
 - **`LOTSMAN_ACP_TRACE=1`** writes the ACP wire of every agent this process starts (each line out, each
   line in, the close) to `<state dir>/acp-trace.jsonl`, `0600` in a `0700` directory. At 64 MB the file
   becomes `acp-trace.1.jsonl` and replaces the one before, so 128 MB is the most there is; the handshake
