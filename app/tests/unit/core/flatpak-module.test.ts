@@ -5,7 +5,14 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { BUNDLED_AGENTS, flatpakAgentModule } from '@lotsman/core';
+import {
+  builtInAgentModule,
+  BUILT_IN_PREFIX,
+  BUNDLED_AGENTS,
+  bundledProgram,
+  flatpakAgentModule,
+  isBundledPath,
+} from '@lotsman/core';
 import manifest from '../../../../eu.jumplink.Lotsman.json' with { type: 'json' };
 import pkg from '../../../../package.json' with { type: 'json' };
 
@@ -53,6 +60,30 @@ export default async () => {
         threw = true;
       }
       expect(threw).toBe(true);
+    });
+  });
+
+  await describe('builtInAgentModule, for a Flatpak in one file', async () => {
+    await it('has no extra-data, which such a file cannot fetch, and the same pins', async () => {
+      const { sources } = builtInAgentModule(opencode);
+      expect(sources.map((source) => source['type']).join()).toBe('file,file');
+      expect(sources.map((source) => source['sha256']).join()).toBe(
+        opencode.dist.map(({ sha256 }) => sha256).join(),
+      );
+    });
+
+    await it('unpacks where bundledProgram looks, outside of what an export leaves out', async () => {
+      const program = bundledProgram(opencode, () => true);
+      const commands = builtInAgentModule(opencode)['build-commands'];
+      expect(commands[commands.length - 1]).toBe(`chmod 0755 ${program}`);
+      expect(program.startsWith(`${BUILT_IN_PREFIX}/`) && !program.startsWith('/app/extra')).toBe(true);
+      expect(bundledProgram(opencode, () => false)).toBe(`${opencode.installPath}/${opencode.binary}`);
+    });
+
+    await it('counts both places as shipped, not as an install of the person’s', async () => {
+      expect(isBundledPath(bundledProgram(opencode, () => true))).toBe(true);
+      expect(isBundledPath(bundledProgram(opencode, () => false))).toBe(true);
+      expect(isBundledPath(`${BUILT_IN_PREFIX}-x/opencode`)).toBe(false);
     });
   });
 };

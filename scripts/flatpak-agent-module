@@ -4,13 +4,14 @@
 //   ./scripts/flatpak-agent-module opencode                  # JSON on stdout, every pinned arch
 //   ./scripts/flatpak-agent-module opencode --arch x86_64    # one arch (repeatable)
 //   ./scripts/flatpak-agent-module opencode --out agent.json # write a file instead
+//   ./scripts/flatpak-agent-module opencode --built-in       # part of the build, for a Flatpak in one file
 //
 // Reads packages/core/data/bundled-agents.json through the same validator the app uses, so an entry
 // without a sha256 or size fails here rather than shipping. Nothing is downloaded. A host drops the
 // output into its manifest's `modules` ahead of its own module; docs/embedding.md has the steps.
 import { writeFileSync } from 'node:fs';
 import { BUNDLED_AGENTS } from '../packages/core/src/agents/catalog.ts';
-import { flatpakAgentModule } from '../packages/core/src/agents/flatpak-module.ts';
+import { builtInAgentModule, flatpakAgentModule } from '../packages/core/src/agents/flatpak-module.ts';
 
 const args = process.argv.slice(2);
 const fail = (message) => {
@@ -20,9 +21,11 @@ const fail = (message) => {
 
 let id;
 let out;
+let make = flatpakAgentModule;
 const arches = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--arch') arches.push(args[++i] ?? fail('--arch needs a value'));
+  else if (args[i] === '--built-in') make = builtInAgentModule;
   else if (args[i] === '--out') out = args[++i] ?? fail('--out needs a path');
   else if (args[i].startsWith('--')) fail(`unknown option ${args[i]}`);
   else if (id === undefined) id = args[i];
@@ -35,7 +38,7 @@ if (agent === undefined) fail(`no bundled agent "${id}" (ids: ${BUNDLED_AGENTS.m
 
 let json;
 try {
-  json = `${JSON.stringify(flatpakAgentModule(agent, arches.length > 0 ? arches : undefined), null, 2)}\n`;
+  json = `${JSON.stringify(make(agent, arches.length > 0 ? arches : undefined), null, 2)}\n`;
 } catch (error) {
   fail(error.message);
 }

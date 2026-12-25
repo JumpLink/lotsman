@@ -93,6 +93,7 @@
         "printf '#!/usr/bin/gjs -m\\n' > /app/bin/lotsman",
         "cat app/dist/lotsman.gjs.mjs >> /app/bin/lotsman",
         "chmod 0755 /app/bin/lotsman",
+        "case $(uname -m) in aarch64) t=linux-arm64;; *) t=linux-x64;; esac; for p in http-soup-bridge sherpa-native; do d=node_modules/@gjsify/$p-$t/prebuilds/$t; install -Dm755 -t /app/lib $d/*.so && install -Dm644 -t /app/lib/girepository-1.0 $d/*.typelib || exit 1; done",
         "for mo in app/dist/locale/*/LC_MESSAGES/*.mo; do lang=${mo#app/dist/locale/}; lang=${lang%%/*}; install -Dm644 \"$mo\" \"/app/share/locale/$lang/LC_MESSAGES/$(basename $mo)\"; done",
         "install -Dm644 data/eu.jumplink.Lotsman.desktop /app/share/applications/eu.jumplink.Lotsman.desktop",
         "install -Dm644 data/eu.jumplink.Lotsman.metainfo.xml /app/share/metainfo/eu.jumplink.Lotsman.metainfo.xml",

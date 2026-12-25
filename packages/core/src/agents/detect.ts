@@ -13,7 +13,7 @@
 
 import { adapterSetupFor } from './host-agents.ts';
 import { describeChoice, type AgentChoice } from './choice.ts';
-import { BUNDLED_AGENTS, BUNDLED_PREFIX, bundledProgram, type BundledAgent } from './catalog.ts';
+import { BUNDLED_AGENTS, bundledProgram, isBundledPath, type BundledAgent } from './catalog.ts';
 
 /** What the machine said about one launcher id. */
 export interface AgentFacts {
@@ -49,16 +49,12 @@ export function parseVersionOutput(stdout: string): string | null {
   return line ? line.trim() : null;
 }
 
-function underPrefix(path: string): boolean {
-  return path === BUNDLED_PREFIX || path.startsWith(`${BUNDLED_PREFIX}/`);
-}
-
 export function detectAgents(
   facts: readonly AgentFacts[],
   catalog: readonly BundledAgent[] = BUNDLED_AGENTS,
 ): AgentDetection[] {
   return facts.map((fact): AgentDetection => {
-    if (fact.hostPath !== null && !underPrefix(fact.hostPath)) {
+    if (fact.hostPath !== null && !isBundledPath(fact.hostPath)) {
       return { id: fact.id, source: 'host', path: fact.hostPath, version: fact.hostVersion };
     }
     const entry = catalog.find((candidate) => candidate.id === fact.id);
