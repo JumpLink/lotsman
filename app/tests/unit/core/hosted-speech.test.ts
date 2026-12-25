@@ -21,6 +21,7 @@ import {
   speechSettingsProblem,
   type SpeechEngine,
   type SpeechProviderSettings,
+  type SpeechUtteranceLike,
 } from '@lotsman/core';
 
 function same(actual: unknown, expected: unknown): void {
@@ -232,6 +233,24 @@ export default async () => {
       speech.speak({ text: 'Vier.' });
       await tick();
       expect(asked).toBe(3);
+    });
+
+    await it('says when the local voice could not say a sentence either', async () => {
+      const local = fakeLocal();
+      let failed = 0;
+      const heard: SpeechUtteranceLike[] = [];
+      const speech = new HostedSpeech({
+        local: { ...local, synthesis: { ...local.synthesis, speak: (u) => void heard.push(u) } },
+        voice: 'any',
+        settings: () => MISTRAL,
+        synthesize: async () => Promise.reject(new Error('offline')),
+        play: async () => {},
+      });
+      speech.speak({ text: 'Darf er?', onerror: () => failed++ });
+      await tick();
+      expect(heard.map((u) => u.text).join()).toBe('Darf er?');
+      (heard[0]?.onerror as (() => void) | undefined)?.();
+      expect(failed).toBe(1);
     });
 
     await it('cancel stops the server playback and the local fallback', async () => {

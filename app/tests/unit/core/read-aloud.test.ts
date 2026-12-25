@@ -19,21 +19,30 @@ function same(actual: unknown, expected: unknown): void {
 interface Fake extends SpeechEngine {
   /** Every text handed to `speak`, in order, including the ones a later `cancel` threw away. */
   readonly spoken: string[];
+  /** The same as they were handed over. */
+  readonly queued: SpeechUtteranceLike[];
   readonly cancels: () => number;
 }
 
+/** What an engine does that could not say its last sentence. */
+const fail = (engine: Fake): void =>
+  (engine.queued[engine.queued.length - 1]?.onerror as (() => void) | undefined)?.();
+
 function fakeEngine(onSpeak?: (text: string) => void): Fake {
   const spoken: string[] = [];
+  const queued: SpeechUtteranceLike[] = [];
   let cancels = 0;
   let speaking = false;
   return {
     spoken,
+    queued,
     cancels: () => cancels,
     utterance: (text: string): SpeechUtteranceLike => ({ text }),
     synthesis: {
       speak(utterance: SpeechUtteranceLike): void {
         onSpeak?.(utterance.text);
         spoken.push(utterance.text);
+        queued.push(utterance);
         speaking = true;
       },
       cancel(): void {
@@ -335,6 +344,40 @@ export default async () => {
       aloud.feed('sind fertig.');
       aloud.end();
       same(engine.spoken, ['Drei Sitzungen laufen.', 'Zwei sind fertig.']);
+    });
+
+    await it('a line of its own comes after what the agent began to say, and knows whether it was cut', async () => {
+      const { aloud, engine } = warm();
+      expect(aloud.line('Darf er?')).toBe(null);
+      aloud.setConversation(true);
+      aloud.feed('Ich lege los');
+      const line = aloud.line('Darf er?');
+      same(engine.spoken, ['Ich lege los.', 'Darf er?']);
+      expect(line?.cut).toBe(false);
+      aloud.interrupt();
+      expect(line?.cut).toBe(true);
+      // The rest of that reply stays unread; a question is not part of it.
+      aloud.feed('und mache weiter. ');
+      const again = aloud.line('Darf er?');
+      same(engine.spoken, ['Ich lege los.', 'Darf er?', 'Darf er?']);
+      aloud.hold();
+      expect(aloud.line('Darf er?')).toBe(null);
+      expect(again?.cut).toBe(false);
+    });
+
+    await it('a line the engine could not say counts as not heard', async () => {
+      const { aloud, engine } = warm();
+      aloud.setConversation(true);
+      const line = aloud.line('Darf er?');
+      expect(line?.failed).toBe(false);
+      fail(engine);
+      expect(line?.cut && line.failed).toBe(true);
+      // Silenced by the person: the engine reports that as an error too, but nobody wants it again.
+      const cut = aloud.line('Darf er?');
+      aloud.stop();
+      fail(engine);
+      expect(cut?.cut).toBe(true);
+      expect(cut?.failed).toBe(false);
     });
 
     await it('an answer the person moved on from is not read after the wait', async () => {

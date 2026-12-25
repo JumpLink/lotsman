@@ -1,0 +1,336 @@
+/**
+ * Questions said aloud and their closed answers (ADR 0061, 3.3 and 3.4): what may be allowed by voice
+ * at all, which words count, and from when on.
+ */
+import { describe, expect, it } from '@gjsify/unit';
+import {
+  ANSWER_ECHO_MS,
+  closedAnswer,
+  permissionView,
+  speakQuestion,
+  SpokenQuestions,
+  type PermissionQuestion,
+  type PermissionView,
+  type SpokenQuestionMode,
+} from '@lotsman/core';
+
+const CWD = '/home/me/project';
+const OPTIONS = [
+  { optionId: 'once', name: 'Allow once', kind: 'allow_once' },
+  { optionId: 'always', name: 'Always', kind: 'allow_always' },
+  { optionId: 'no', name: 'Decline', kind: 'reject_once' },
+  { optionId: 'never', name: 'Never', kind: 'reject_always' },
+];
+
+/** Through the real projection, so a changed `rawInput` shape is noticed here. */
+function view(
+  kind: string,
+  rawInput: unknown,
+  path?: string,
+  more: Partial<PermissionView> = {},
+  options: unknown[] = OPTIONS,
+): PermissionView {
+  const request = {
+    sessionId: 'ses_test',
+    toolCall: {
+      toolCallId: 'call',
+      title: 'A tool',
+      kind,
+      rawInput,
+      ...(path ? { locations: [{ path }] } : {}),
+    },
+    options,
+  };
+  return { ...permissionView(request as unknown as Parameters<typeof permissionView>[0]), ...more };
+}
+const byVoice = (asked: PermissionView, cwd: string | null = CWD) => speakQuestion(asked, cwd).byVoice;
+const run = (command: string, more: object = {}) => view('execute', { command, ...more });
+const edit = view('edit', { file_path: `${CWD}/src/greeting.ts` }, `${CWD}/src/greeting.ts`);
+
+function chat(mode: () => SpokenQuestionMode | null = () => 'answer') {
+  const state = { quiet: true, held: false };
+  const said: string[] = [];
+  const lines: Array<{ cut: boolean; failed: boolean }> = [];
+  const settled: string[] = [];
+  const unclear: string[] = [];
+  const shown: string[] = [];
+  const questions = new SpokenQuestions({
+    mode,
+    quiet: () => state.quiet,
+    say: (text) => {
+      if (state.held) return null;
+      said.push(text);
+      lines.push({ cut: false, failed: false });
+      return lines[lines.length - 1]!;
+    },
+    settle: (id, option) => {
+      settled.push(`${id}: ${option}`);
+      questions.drop(id);
+    },
+    show: (id) => shown.push(id),
+    onUnclear: (text) => unclear.push(text),
+  });
+  const ask = (id: string, asked: PermissionView = edit) =>
+    questions.ask({ id, view: asked } satisfies PermissionQuestion, CWD);
+  return { questions, ask, state, said, lines, settled, unclear, shown };
+}
+
+export default async function run_(): Promise<void> {
+  await describe('what a voice may allow', async () => {
+    await it('files inside the folder, named', async () => {
+      expect(speakQuestion(edit, CWD)).toStrictEqual({
+        text: 'May the agent change greeting.ts in src?',
+        byVoice: true,
+      });
+      expect(speakQuestion(view('read', {}, `${CWD}/README.md:3`), CWD).text).toBe(
+        'May the agent read README.md?',
+      );
+      expect(speakQuestion({ ...edit, subagent: 'helper' }, CWD).text.includes('subagent')).toBe(true);
+    });
+
+    await it('nothing outside, hidden, unnamed or not to be read out', async () => {
+      expect(byVoice(view('edit', {}, '/etc/hosts'))).toBe(false);
+      expect(byVoice(view('edit', {}, `${CWD}-other/a.ts`))).toBe(false);
+      expect(byVoice(view('edit', {}, `${CWD}/../other/a.ts`))).toBe(false);
+      expect(byVoice(view('edit', {}, '../a.ts'))).toBe(false);
+      expect(byVoice(view('edit', {}, `${CWD}/.git/hooks/pre-commit`))).toBe(false);
+      expect(byVoice(view('edit', {}))).toBe(false);
+      expect(byVoice(view('edit', {}, `${CWD}/a\u202Eb.ts`))).toBe(false);
+      // The input names another file than the location the agent reports.
+      expect(byVoice(view('edit', { file_path: '/etc/hosts' }, `${CWD}/a.ts`))).toBe(false);
+      expect(byVoice(edit, null)).toBe(false);
+      // An app's own tool that calls itself read-only: no location, or its MCP name.
+      expect(byVoice(view('read', { path: `${CWD}/a.ts` }))).toBe(false);
+      expect(byVoice({ ...edit, tool: 'mcp__books__export' })).toBe(false);
+    });
+
+    await it('a short plain command, said word for word', async () => {
+      expect(speakQuestion(run('npm test', { description: 'Tests' }), CWD).text).toBe(
+        'May the agent run this command: npm test?',
+      );
+      for (const command of [
+        'rm -r build',
+        'npm run clean',
+        'sudo ls',
+        'git push --force',
+        'npm test; ls',
+        'echo a > b',
+        'ls $HOME',
+        'tar -x',
+        'npm test\nls',
+        `echo ${'a'.repeat(60)}`,
+      ])
+        expect(byVoice(run(command))).toBe(false);
+      // A field nobody told the person about.
+      expect(byVoice(run('npm test', { dangerouslyDisableSandbox: true }))).toBe(false);
+      expect(byVoice(view('execute', { command: ['npm', 'test'] }))).toBe(false);
+      expect(byVoice(view('execute', null))).toBe(false);
+    });
+
+    await it('a page, but not an address that carries something along', async () => {
+      expect(speakQuestion(view('fetch', { url: 'https://www.example.org/a' }), CWD).text).toBe(
+        'May the agent open a page of example.org?',
+      );
+      for (const url of [
+        'https://example.org/?q=secret',
+        'http://example.org/',
+        'https://me@example.org/',
+        'x',
+      ])
+        expect(byVoice(view('fetch', { url }))).toBe(false);
+    });
+
+    await it('never: deleting, moving, unknown tools, modes, and what is not clearly the agent’s one request', async () => {
+      for (const kind of ['delete', 'move', 'other', 'switch_mode', 'unknown', 'think', 'search'])
+        expect(byVoice(view(kind, { path: `${CWD}/a.ts` }, `${CWD}/a.ts`))).toBe(false);
+      expect(byVoice({ ...edit, foreign: true })).toBe(false);
+      expect(byVoice({ ...edit, answering: 'Another session' })).toBe(false);
+      expect(byVoice({ ...edit, changeNotShown: true })).toBe(false);
+      const onlyAlways = view('edit', {}, `${CWD}/a.ts`, {}, [OPTIONS[1], OPTIONS[2]]);
+      expect(byVoice(onlyAlways)).toBe(false);
+      const two = view('edit', {}, `${CWD}/a.ts`, {}, [...OPTIONS, { ...OPTIONS[0], optionId: 'other' }]);
+      expect(byVoice(two)).toBe(false);
+    });
+  });
+
+  await describe('closed answers', async () => {
+    await it('only the whole utterance', async () => {
+      for (const yes of ['Ja', 'ja.', 'Ja, bitte.', 'Yes.']) expect(closedAnswer(yes)).toBe(true);
+      for (const no of ['Nein', 'Nein danke.', 'nee', 'No.']) expect(closedAnswer(no)).toBe(false);
+      for (const other of ['', 'Ja ja', 'Ja, aber', 'Ja nein', 'Immer', 'Ok', 'bitte', 'Jahr'])
+        expect(closedAnswer(other)).toBe(null);
+    });
+
+    await it('"ja" allows once, "nein" declines, and both are said back', async () => {
+      const one = chat();
+      one.ask('q1');
+      expect(one.questions.hear('Ja.', 900)).toBe(true);
+      expect(one.settled.join()).toBe('q1: once');
+      expect(one.said[1]).toBe('Allowed.');
+      const other = chat();
+      other.ask('q1');
+      expect(other.questions.hear('Nein.', 900)).toBe(true);
+      expect(other.settled.join()).toBe('q1: no');
+      // Nothing waits any more: the next "ja" is a message again.
+      expect(other.questions.hear('Ja.', 900)).toBe(false);
+    });
+
+    await it('not one that began before the question was over, or nobody knows when', async () => {
+      for (const since of [-1, null]) {
+        const { ask, questions, settled, said } = chat();
+        ask('q1');
+        expect(questions.hear('Ja.', since)).toBe(true);
+        expect(settled.length).toBe(0);
+        // Asked once more, now with the words.
+        expect(said[1]!.endsWith('Please say yes or no.')).toBe(true);
+        // Which its own echo repeats: that must have begun later.
+        expect(questions.hear('Ja.', ANSWER_ECHO_MS - 1)).toBe(true);
+        expect(settled.length).toBe(0);
+      }
+      const late = chat();
+      late.ask('q1');
+      late.questions.hear('Hm.', 900);
+      late.questions.hear('Ja.', ANSWER_ECHO_MS);
+      expect(late.settled.join()).toBe('q1: once');
+    });
+
+    await it('not one to a question that was cut off', async () => {
+      const { ask, questions, settled, lines } = chat();
+      ask('q1');
+      lines[0]!.cut = true;
+      questions.hear('Ja.', 900);
+      expect(settled.length).toBe(0);
+      questions.hear('Ja.', 900);
+      expect(settled.join()).toBe('q1: once');
+    });
+
+    await it('two unclear answers leave it to the screen, and words are messages again', async () => {
+      const { ask, questions, settled, said, unclear, shown } = chat();
+      ask('q1');
+      expect(questions.hear('Was meinst du?', 900)).toBe(true);
+      expect(questions.hear('Ach so.', 900)).toBe(true);
+      expect(unclear.join('|')).toBe('Was meinst du?|Ach so.');
+      expect(said[2]).toBe('The question stays on the screen.');
+      expect(shown.join()).toBe('q1');
+      expect(questions.hear('Dann mach die Tests.', 900)).toBe(false);
+      expect(settled.length).toBe(0);
+    });
+
+    await it('a correction is a message, not an unclear answer', async () => {
+      const { ask, questions } = chat();
+      ask('q1');
+      expect(questions.hear('Nein, die andere Datei.', 900)).toBe(false);
+    });
+  });
+
+  await describe('questions in a conversation', async () => {
+    await it('wait for a quiet moment, and for the end of "Warte"', async () => {
+      const { ask, questions, state, said } = chat();
+      state.quiet = false;
+      ask('q1');
+      expect(said.length).toBe(0);
+      // Not asked yet: a "ja" now is to something else.
+      expect(questions.hear('Ja.', 900)).toBe(false);
+      state.quiet = true;
+      state.held = true;
+      questions.next();
+      expect(questions.hear('Ja.', 900)).toBe(false);
+      state.held = false;
+      questions.next();
+      expect(said.length).toBe(1);
+      questions.next();
+      expect(said.length).toBe(1);
+    });
+
+    await it('one the voice failed on is said again, and no answer counts before', async () => {
+      const { ask, questions, said, lines, settled } = chat();
+      ask('q1');
+      lines[0] = Object.assign(lines[0]!, { cut: true, failed: true });
+      questions.next();
+      expect(said.length).toBe(2);
+      questions.hear('Ja.', 900);
+      expect(settled.join()).toBe('q1: once');
+      // A voice that never works leaves it to the screen instead of trying for ever.
+      ask('q2');
+      for (let i = 0; i < 5; i++) {
+        Object.assign(lines[lines.length - 1]!, { cut: true, failed: true });
+        questions.next();
+      }
+      expect(said.length).toBe(5);
+      expect(questions.hear('Ja.', 900)).toBe(false);
+    });
+
+    await it('one after the other', async () => {
+      const { ask, questions, said, settled } = chat();
+      ask('q1');
+      ask('q2', run('npm test'));
+      expect(said.length).toBe(1);
+      questions.hear('Ja.', 900);
+      expect(said[said.length - 1]!.includes('npm test')).toBe(true);
+      questions.hear('Nein.', 900);
+      expect(settled.join()).toBe('q1: once,q2: no');
+    });
+
+    await it('only a tap allows the rest: it says so, shows it, and still takes a "nein"', async () => {
+      const { ask, questions, said, shown, settled } = chat();
+      ask('q1', view('delete', {}, `${CWD}/a.ts`));
+      expect(said[0]).toBe('The agent wants to delete something. That only works with a tap.');
+      expect(shown.join()).toBe('q1');
+      expect(questions.hear('Ja.', 900)).toBe(true);
+      expect(said[1]).toBe('That only works with a tap.');
+      expect(settled.length).toBe(0);
+      // Everything else is a message as before.
+      expect(questions.hear('Was genau?', 900)).toBe(false);
+      questions.hear('Nein.', 900);
+      expect(settled.join()).toBe('q1: no');
+    });
+
+    await it('several of those are one sentence, and no word answers one of them', async () => {
+      const { ask, questions, state, said, settled } = chat();
+      state.quiet = false;
+      for (const id of ['q1', 'q2', 'q3']) ask(id, view('delete', {}, `${CWD}/a.ts`));
+      state.quiet = true;
+      questions.next();
+      questions.next();
+      expect(said.join()).toBe('3 questions wait on the screen. That only works with a tap.');
+      questions.hear('Nein.', 900);
+      expect(settled.length).toBe(0);
+    });
+
+    await it('what is no permission question takes no answer at all', async () => {
+      const { questions, said, settled } = chat();
+      questions.tell('host', 'You confirm that in the window.');
+      expect(said.join()).toBe('You confirm that in the window.');
+      for (const word of ['Ja.', 'Nein.']) expect(questions.hear(word, 900)).toBe(true);
+      expect(settled.length).toBe(0);
+      questions.drop('host');
+      expect(questions.hear('Ja.', 900)).toBe(false);
+    });
+
+    await it('told only: neither "ja" nor "nein" counts, also when the screen locks after the question', async () => {
+      let mode: SpokenQuestionMode = 'answer';
+      const { ask, questions, settled } = chat(() => mode);
+      ask('q1');
+      mode = 'tell';
+      questions.hear('Ja.', 900);
+      questions.hear('Nein.', 900);
+      expect(settled.length).toBe(0);
+      const silent = chat(() => null);
+      silent.ask('q1');
+      expect(silent.said.length).toBe(0);
+      expect(silent.questions.hear('Ja.', 900)).toBe(false);
+    });
+
+    await it('answered on the screen: gone here too; the next conversation says again what waits', async () => {
+      const { ask, questions, said } = chat();
+      ask('q1');
+      questions.drop('q1');
+      expect(questions.hear('Ja.', 900)).toBe(false);
+      ask('q2');
+      questions.rest();
+      expect(questions.hear('Ja.', 900)).toBe(false);
+      questions.next();
+      expect(said.length).toBe(3);
+    });
+  });
+}
