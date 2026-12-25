@@ -111,6 +111,8 @@ async function probe(window: Adw.ApplicationWindow): Promise<void> {
         shown.path.endsWith('about-settings')
           ? { removed: false, because: [], refused: true }
           : removeWorktree(shown, folders),
+      chatFolders: async () => [],
+      removeChatFolder: async () => ({ removed: false, stays: ['busy'], ignored: null, toSave: null }),
       // A page of its own, with a probe of its own (`old-files.ts`); nothing is looked for here.
       oldFiles: {
         look: async () => ({ roots: [], files: [], blind: [], more: false }),
@@ -120,6 +122,7 @@ async function probe(window: Adw.ApplicationWindow): Promise<void> {
       },
     },
     sessions: () => sessions,
+    users: () => [],
     titleOf: (id) => (id === 'ses_done' ? 'Search in long lists' : 'The new settings page'),
     open: (id) => opened.push(id),
   });

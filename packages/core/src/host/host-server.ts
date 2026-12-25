@@ -375,9 +375,17 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   const shownTo = (snapshot: AgentSnapshot): AgentSnapshot => {
     if (!isDevice()) return snapshot;
     const { makesOwnFolder: _made, setsUpFolder: _sets, settingUp: _setup, ...rest } = snapshot;
-    return rest.missingFolder
-      ? { ...rest, missingFolder: { ...rest.missingFolder, elsewhere: false } }
-      : rest;
+    if (!rest.missingFolder) return rest;
+    // Nor asked where the repository is now, which is a folder here as well.
+    const { saved } = rest.missingFolder;
+    return {
+      ...rest,
+      missingFolder: {
+        ...rest.missingFolder,
+        elsewhere: false,
+        ...(saved?.stuck ? { saved: { ...saved, stuck: 'other' } } : {}),
+      },
+    };
   };
   const stateOf = (view: HostedView): Record<string, unknown> => {
     const state = backendState(view);
@@ -745,7 +753,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       // A folder of this machine is picked at this machine.
       if (list[0] !== undefined && list[0] !== null)
         throw new Error('a device does not move a session to another folder');
-      list = [];
+      list = list[1] === 'without' ? [null, 'without'] : [];
     }
     if (method === 'rewindTargets') {
       // Exactly what was checked is passed on: a `1` must not pass here as "no" and start the agent there.

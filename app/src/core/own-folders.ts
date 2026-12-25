@@ -358,18 +358,19 @@ export class OwnFolders {
         path: join(root, id, ownFolderName(offer.repository)),
         branch: wish.branch ?? ownBranchName(id),
         start: offer.start,
-        mark: randomBytes(16).toString('hex'),
+        mark: this.newMark(),
+        checkout: offer.checkout,
         madeAt: this.#now(),
         sessions: [],
       };
-      this.#write(id, note);
+      this.write(id, note);
     } catch (error) {
       throw new OwnFolderError({ why: 'other', said: reasonOf(error) });
     }
     // Still at it, for another Lotsman that looks for what was left behind (`tidy`).
     const beat = setInterval(() => {
       try {
-        this.#write(id, { ...note, madeAt: this.#now() });
+        this.write(id, { ...note, madeAt: this.#now() });
       } catch {
         // The next one, or the end, says it.
       }
@@ -399,17 +400,15 @@ export class OwnFolders {
     const made: OwnFolderNote = { ...note, state: 'made', ...(copied.length > 0 ? { copied } : {}) };
     try {
       if (signal.aborted) throw new Error('stopped');
-      this.#write(id, { ...made, madeAt: this.#now() });
+      this.write(id, { ...made, madeAt: this.#now() });
     } catch (error) {
       clearInterval(beat);
       await this.#undo(id, note, 'half', true);
       throw new OwnFolderError({ why: 'other', said: reasonOf(error) });
     }
     clearInterval(beat);
-    const command = this.#options.setup?.(note.common) ?? null;
-    const log = this.#log(id);
-    let running: Promise<unknown> = Promise.resolve();
     const ending = new AbortController();
+    const { setup, over } = this.#setupOf(id, note, ending.signal);
     return {
       cwd: join(note.path, subfolder),
       news: { how: 'own', branch: note.branch, checkout },
@@ -417,30 +416,50 @@ export class OwnFolders {
         ...(fetched === false ? [notFetchedLine(from, fetchedAt, new Date(this.#now()))] : []),
         ...(line ? [line] : []),
       ],
-      ...(command === null
-        ? {}
-        : {
-            setup: {
-              command,
-              log,
-              run: (stop: AbortSignal) => {
-                const run = this.#setUp(
-                  id,
-                  { command, cwd: note.path, log },
-                  AbortSignal.any([stop, ending.signal]),
-                );
-                running = run;
-                return run;
-              },
-            },
-          }),
+      ...(setup ? { setup } : {}),
       keepFor: (session) => this.#join(id, session),
       discard: async () => {
         ending.abort();
-        await running;
+        await over();
         await this.#undo(id, made, 'whole', true);
       },
     };
+  }
+
+  /**
+   * What makes a folder that came back ready to work, as at its beginning: the copies, and the setup command. Files
+   * that are there already, because they were saved, stay as they are.
+   */
+  async readyAgain(id: string, signal: AbortSignal): Promise<Pick<MadeFolder, 'lines' | 'setup'>> {
+    const note = this.note(id);
+    if (note?.state !== 'made') return {};
+    const { copied, line } = note.checkout
+      ? await this.#copy(note.checkout, note.path, signal)
+      : { copied: [], line: null };
+    if (copied.length > 0) this.write(id, { ...note, copied });
+    const { setup } = this.#setupOf(id, note, new AbortController().signal);
+    return { ...(line ? { lines: [line] } : {}), ...(setup ? { setup } : {}) };
+  }
+
+  /** The person's command for this repository, to run in the worktree; `over` settles when none of it runs. */
+  #setupOf(
+    id: string,
+    note: OwnFolderNote,
+    ending: AbortSignal,
+  ): { readonly setup: MadeFolder['setup']; readonly over: () => Promise<unknown> } {
+    const command = this.#options.setup?.(note.common) ?? null;
+    const log = this.#log(id);
+    let running: Promise<unknown> = Promise.resolve();
+    const run = (stop: AbortSignal): Promise<SetupEnd> => {
+      const one = this.#setUp(
+        id,
+        { command: command!, cwd: note.path, log },
+        AbortSignal.any([stop, ending]),
+      );
+      running = one;
+      return one;
+    };
+    return { setup: command === null ? undefined : { command, log, run }, over: () => running };
   }
 
   /** While it runs the note stays young, or another Lotsman would take the worktree for one left behind. */
@@ -448,7 +467,7 @@ export class OwnFolders {
     const beat = setInterval(() => {
       try {
         const note = this.note(id);
-        if (note?.sessions.length === 0) this.#write(id, { ...note, madeAt: this.#now() });
+        if (note?.sessions.length === 0) this.write(id, { ...note, madeAt: this.#now() });
       } catch {
         // The next one.
       }
@@ -531,12 +550,21 @@ export class OwnFolders {
     for (const id of this.ids()) if (this.note(id)?.sessions.includes(other)) this.#join(id, session);
   }
 
-  /** Those of the notes whose worktree is provably still the one Lotsman made, by its path. */
-  async proven(signal?: AbortSignal): Promise<ReadonlyMap<string, OwnFolderNote>> {
-    const made = this.ids().flatMap((id) => {
-      const note = this.note(id);
-      return note?.state === 'made' ? [note] : [];
-    });
+  /** The six characters of the worktree that `cwd` is or was in, by the notes. */
+  idOf(cwd: string): string | null {
+    const root = this.root;
+    if (!isInside(cwd, root)) return null;
+    const id = cwd.slice(root.length + 1).split('/')[0]!;
+    const note = isOwnFolderId(id) ? this.note(id) : null;
+    return note !== null && isInside(cwd, note.path) ? id : null;
+  }
+
+  /** Those of `notes` whose worktree is provably still the one Lotsman made, by its path. */
+  async proven(
+    signal?: AbortSignal,
+    notes: readonly (OwnFolderNote | null)[] = this.ids().map((id) => this.note(id)),
+  ): Promise<ReadonlyMap<string, OwnFolderNote>> {
+    const made = notes.flatMap((note) => (note?.state === 'made' ? [note] : []));
     if (made.length === 0) return new Map();
     const { stdout } = await runQuietly(['sh', '-c', PROVE_SCRIPT], {
       input: made.map(({ common, path, mark }) => lines(common, path, mark)).join(''),
@@ -547,14 +575,6 @@ export class OwnFolders {
     return new Map(made.filter(({ path }) => own.has(path)).map((note) => [note.path, note]));
   }
 
-  /** The worktree at `path` was removed; its note says nothing any more. */
-  removed(path: string): void {
-    for (const id of this.ids()) {
-      const note = this.note(id);
-      if (note?.path === path) this.#forget(id, note);
-    }
-  }
-
   /**
    * What a crash or a start that failed left behind, ten minutes later. `folders`: where sessions work, for the case
    * that one got its folder and the note did not hear of it. `only`: these alone.
@@ -562,7 +582,8 @@ export class OwnFolders {
   async tidy(folders: readonly string[], only: readonly string[] = this.ids()): Promise<void> {
     for (const id of only) {
       const note = this.note(id);
-      if (note === null || !neverUsed(note, this.#now())) continue;
+      if (note === null || (note.state !== 'making' && note.state !== 'made')) continue;
+      if (!neverUsed(note, this.#now())) continue;
       if (folders.some((cwd) => isInside(cwd, note.path))) continue;
       const ours = note.branch === ownBranchName(id);
       const how = note.state === 'making' ? 'half' : 'whole';
@@ -604,6 +625,7 @@ export class OwnFolders {
       // Not empty, or gone already.
     }
     rmSync(this.#log(id), { force: true });
+    this.dropBundle(id);
     rmSync(this.#file(id), { force: true });
   }
 
@@ -611,7 +633,7 @@ export class OwnFolders {
     try {
       const note = this.note(id);
       if (note === null || note.sessions.includes(session)) return;
-      this.#write(id, { ...note, sessions: [...note.sessions, session] });
+      this.write(id, { ...note, sessions: [...note.sessions, session] });
     } catch (error) {
       this.#options.log(`a chat's working folder was not written down: ${reasonOf(error)}`);
     }
@@ -625,12 +647,30 @@ export class OwnFolders {
     throw new Error('no free name');
   }
 
-  #write(id: string, note: OwnFolderNote): void {
+  newMark(): string {
+    return randomBytes(16).toString('hex');
+  }
+
+  /** For whoever holds the note: a chat that is being made, or `FolderKeeper` with its lock. */
+  write(id: string, note: OwnFolderNote): void {
     writePrivateFile(this.#file(id), `${JSON.stringify(note)}\n`, 'own');
   }
 
   #file(id: string): string {
     return join(this.#notes, `${id}.json`);
+  }
+
+  get notesDir(): string {
+    return this.#notes;
+  }
+
+  /** The saved state of one whose folder is gone, or came back from it. */
+  bundle(id: string): string {
+    return join(this.#notes, `${id}.bundle`);
+  }
+
+  dropBundle(id: string): void {
+    rmSync(this.bundle(id), { force: true });
   }
 
   /** What the setup command wrote. */

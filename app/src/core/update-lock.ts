@@ -119,6 +119,8 @@ const START_WAIT_MS = 5 * 60_000;
 
 export interface UpdateLockOptions {
   readonly dir: string;
+  /** Of the lock's file, for a lock on something else than updates. */
+  readonly name?: string;
   readonly now?: () => number;
   readonly process?: ProcessView;
   readonly stepMs?: number;
@@ -134,7 +136,7 @@ export class UpdateLock {
 
   constructor(options: UpdateLockOptions) {
     this.#dir = options.dir;
-    this.#file = join(options.dir, 'update.lock');
+    this.#file = join(options.dir, `${options.name ?? 'update'}.lock`);
     this.#now = options.now ?? Date.now;
     this.#process = options.process ?? thisProcess();
     this.#stepMs = options.stepMs ?? WAIT_STEP_MS;

@@ -422,7 +422,11 @@ export default async () => {
         const controller = service.find(STORED)!.controller;
         const snapshot = {
           ...controller.snapshot,
-          missingFolder: { cwd: '/synthetic/tree', elsewhere: true },
+          missingFolder: {
+            cwd: '/synthetic/tree',
+            elsewhere: true,
+            saved: { at: 1, commits: 1, files: 1, branch: null, stuck: 'repository' as const },
+          },
         };
         Object.defineProperty(controller, 'snapshot', { get: () => snapshot, configurable: true });
         Object.defineProperty(controller, 'restoreFolder', {
@@ -431,9 +435,13 @@ export default async () => {
         });
         await raw.command('restoreFolder', []);
         await raw.command('restoreFolder', [null]);
+        await raw.command('restoreFolder', [null, 'without']);
+        await raw.command('restoreFolder', [null, 'something']);
         expect((raw.read('snapshot') as typeof snapshot).missingFolder).toStrictEqual({
           cwd: '/synthetic/tree',
           elsewhere: false,
+          // Where the repository is now is picked at this machine too.
+          saved: { at: 1, commits: 1, files: 1, branch: null, stuck: 'other' },
         });
         for (const to of ['/synthetic/other', '', 0, {}])
           expect(await failure(raw.command('restoreFolder', [to]))).toContain('does not move a session');
@@ -444,7 +452,7 @@ export default async () => {
         expect(await failure(its.command('restoreFolder', []))).toContain('an agent does not restore');
         nodes.deny('start');
         expect(await failure(raw.command('restoreFolder', []))).toContain('may not drive');
-        expect(asked).toStrictEqual([[], []]);
+        expect(asked).toStrictEqual([[], [], [null, 'without'], []]);
         other.link.close();
         caller.link.close();
       } finally {

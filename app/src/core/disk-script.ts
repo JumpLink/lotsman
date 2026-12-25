@@ -42,7 +42,8 @@ export function runQuietly(argv: readonly string[], options: RunOptions): Promis
     : program;
   return new Promise((resolve) => {
     let stdout = '';
-    const child = spawn(first!, rest, { stdio: ['pipe', 'pipe', 'ignore'] });
+    // Not where Lotsman was started: git refuses everything in a folder that was deleted or whose repository is broken.
+    const child = spawn(first!, rest, { cwd: '/', stdio: ['pipe', 'pipe', 'ignore'] });
     const stop = (): void => void child.kill();
     const finish = (result: RunResult): void => {
       signal?.removeEventListener('abort', stop);

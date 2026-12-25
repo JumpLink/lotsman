@@ -288,6 +288,7 @@ import {
   showMoving,
 } from './take-over-dialogs.ts';
 import type { DeviceLooks } from '../../core/device-looks.ts';
+import type { FolderUser } from '../../core/folder-keeper.ts';
 import { deviceChoices, type DeviceChoice } from '../../core/device-choice.ts';
 import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
@@ -2298,6 +2299,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       showDiskUse(this, {
         host: disk,
         sessions: () => this.#sessionFolders(),
+        users: () => this.#folderUsers(),
         titleOf: this.#titleOf,
         open: (id) => {
           const record = this.#sessions.select(id);
@@ -2317,6 +2319,23 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#diskTold = key;
     if (low) this.#diskBanner.title = diskNotice(low);
     this.#diskBanner.revealed = low !== null;
+  }
+
+  /**
+   * Every session with its folder, and whether it is at work there, or its agent runs. The host is asked now: what
+   * `#watchHost` knows can be two seconds old. Rejects when it does not answer.
+   */
+  async #folderUsers(): Promise<FolderUser[]> {
+    const live = (await this.#options.hostLive?.()) ?? [];
+    const running = new Set([
+      ...liveActivity(live).keys(),
+      ...live.flatMap(({ id, agent }) => (agent ? [id] : [])),
+    ]);
+    return [...(this.#options.shelf?.heads() ?? this.#records)].map(({ id, cwd }) => ({
+      id,
+      cwd,
+      works: running.has(id) || this.#worksOrWaits(id) || this.#pool.find(id)?.agentRunning === true,
+    }));
   }
 
   /** Every session with its folder, the last used first, and whether that folder is still needed for it. */

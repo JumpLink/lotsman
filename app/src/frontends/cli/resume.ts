@@ -37,9 +37,12 @@ import {
 } from '@lotsman/session';
 import type { TranscriptEntry } from '@lotsman/session';
 
+import { FolderKeeper } from '../../core/folder-keeper.ts';
 import { serversWithoutWindow } from '../../core/listen-mcp.ts';
 import { mcpHoldFor, mcpSwitches } from '../../core/mcp-switches.ts';
+import { OwnFolders } from '../../core/own-folders.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
+import { ownFoldersRoot } from '../../core/paths.ts';
 import { agentForRecorded } from './choose.ts';
 import { commandGate } from './gate.ts';
 import { err, out, pickArgv, showUpdate } from './output.ts';
@@ -102,7 +105,15 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       return;
     }
     if (folderGone(record.cwd)) {
-      err(missingFolderText(record.cwd));
+      const log = (line: string): void => err(line);
+      const keeper = new FolderKeeper({ folders: new OwnFolders({ root: ownFoldersRoot(), log }), log });
+      err(
+        keeper.saved(record.cwd)
+          ? _(
+              'The folder of this session was saved and removed. Open the chat in the window to bring it back.',
+            )
+          : missingFolderText(record.cwd),
+      );
       process.exitCode = 1;
       return;
     }

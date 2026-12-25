@@ -2,7 +2,8 @@
  * *Own Working Folder* where `lotsman listen` holds the sessions and the window only views them (ADR 0060). The
  * app's own `main.ts` runs here; `scripts/probes/own-folder-listen.mjs` starts it beside a real `listen` in a
  * throwaway home, says how to build it, and looks at what the service did. With `PROBE_CHILD=1` agents ask for one
- * for a session below them; with `PROBE_SETUP=1` the person's setup command runs in it. Exits 1 on a failure.
+ * for a session below them; with `PROBE_SETUP=1` the person's setup command runs in it; with `PROBE_SAVE=1` it is saved,
+ * removed and brought back. Exits 1 on a failure.
  */
 import Adw from '@girs/adw-1';
 import Gio from '@girs/gio-2.0';
@@ -138,6 +139,196 @@ async function drive(): Promise<void> {
     check('a repository elsewhere is named on it', toggle()!.subtitle!.includes('other.git'));
     check('and nothing is made of it', notes().length, 2);
     await shoot(window, '6-elsewhere');
+    return;
+  }
+  if (env('PROBE_SAVE') === '1') {
+    const git = (cwd: string, ...args: string[]): string => {
+      const [, out, , code] = GLib.spawn_sync(
+        cwd,
+        ['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.org', ...args],
+        null,
+        GLib.SpawnFlags.SEARCH_PATH,
+        null,
+      );
+      if (code !== 0) throw new Error(`git ${args.join(' ')}: ${code}`);
+      return new TextDecoder().decode(out ?? new Uint8Array()).trim();
+    };
+    const button = (label: RegExp) =>
+      all(window, Gtk.Button).find((one) => label.test(one.label ?? '') && one.get_mapped()) ?? null;
+    const alert = () =>
+      window.visibleDialog instanceof Adw.AlertDialog ? (window.visibleDialog as Adw.AlertDialog) : null;
+    const dialog = async (): Promise<Adw.AlertDialog> => {
+      await until('the question', () => alert() !== null, 30_000);
+      return alert()!;
+    };
+    const answer = async (response: string): Promise<void> => {
+      const ask = await dialog();
+      ask.emit('response', response);
+      ask.force_close();
+      await sleep(400);
+    };
+    const row = (title: string) => all(window, Adw.ExpanderRow).find((one) => one.title === title) ?? null;
+    /** *Disk Use* on the row of the chat `title`, opened. */
+    const openDisk = async (title: string): Promise<Adw.ExpanderRow> => {
+      window.visibleDialog?.force_close();
+      // The one that closes is still on the screen for a moment, with the same rows.
+      await until('no dialog', () => all(window, Adw.ExpanderRow).length === 0);
+      window.activate_action('disk', null);
+      await until(`the folder of “${title}”`, () => row(title) !== null, 60_000);
+      row(title)!.expanded = true;
+      await sleep(500);
+      const one = row(title)!;
+      const page = all(window, Gtk.ScrolledWindow).find((scroller) => one.is_ancestor(scroller))!;
+      const [, bounds] = one.compute_bounds(page.get_child()!);
+      page.vadjustment.value += Math.max(0, bounds.origin.y - 60);
+      return one;
+    };
+    const remove = () => button(/^Jetzt entfernen/);
+    /** What keeps it can be another program on this computer that is there for a moment, so it looks more than once. */
+    const openRemovable = async (title: string): Promise<void> => {
+      for (let time = 0; time < 10; time++) {
+        const { subtitle } = await openDisk(title);
+        if (remove() !== null) return;
+        console.log(`     not yet: ${subtitle}`);
+        await sleep(2000);
+      }
+      throw new Error('never: Remove Now');
+    };
+    const chatIn = async (text: string, branch: string): Promise<string> => {
+      const known = new Set(heads().map(({ id }) => id));
+      await newChat();
+      await until('the switch', () => toggle() !== null);
+      toggle()!.active = true;
+      await until('the name', () => name() !== null);
+      name()!.text = branch;
+      send(text);
+      await until(
+        'its session',
+        () => heads().some(({ id }) => !known.has(id)) && !chat().turnRunning,
+        30_000,
+      );
+      return heads().find(({ id }) => !known.has(id))!.id;
+    };
+    const cwdOf = (id: string) => heads().find((one) => one.id === id)!.cwd;
+    const titleOf = (id: string) => heads().find((one) => one.id === id)!.label;
+    const noteOf = (cwd: string) => notes().find(({ path }) => path === cwd)!;
+    const said = (id: string) => JSON.stringify(createSessionStore(sessionsFile()).get(id));
+    const press = async (label: RegExp): Promise<void> => {
+      await until(`the button ${label}`, () => button(label)?.sensitive === true);
+      button(label)!.emit('clicked');
+    };
+
+    const id = await chatIn('eins', 'feat/a');
+    const cwd = cwdOf(id);
+    writeFileSync(join(cwd, 'own'), 'committed\n');
+    git(cwd, 'add', 'own');
+    git(cwd, 'commit', '-qm', 'own work');
+    writeFileSync(join(cwd, 'one'), 'staged\n');
+    git(cwd, 'add', 'one');
+    writeFileSync(join(cwd, 'one'), 'changed\n');
+    writeFileSync(join(cwd, 'untracked'), 'new\n');
+    const state = () => [
+      git(cwd, 'status', '--porcelain=v1'),
+      git(cwd, 'show', ':one'),
+      ...['one', 'own', 'untracked', 'newest'].map((file) => readFileSync(join(cwd, file), 'utf8')),
+      git(cwd, 'log', '-1', '--format=%H'),
+    ];
+    const before = state();
+
+    const working = await openDisk(titleOf(id));
+    check('its agent runs, so it stays', [remove(), working.subtitle.includes('Sitzung')], [null, true]);
+    await shoot(window, '12-stays');
+    window.visibleDialog?.force_close();
+    window.activate_action('new-chat', null);
+    const agents = () => readFileSync(env('PROBE_AGENTS'), 'utf8').trim().split('\n');
+    const endAgents = async (): Promise<void> => {
+      // What Lotsman does by itself after a while without work.
+      for (const pid of agents()) GLib.spawn_command_line_sync(`sh -c "kill ${pid} 2>/dev/null || :"`);
+      await until('no agent runs', () => agents().every((pid) => !existsSync(`/proc/${pid}`)));
+      await sleep(1500);
+    };
+    await endAgents();
+
+    // The one it got from `.worktreeinclude` is as it came; one that was changed is asked about.
+    writeFileSync(join(cwd, '.env'), 'SECRET=changed\n');
+    await openRemovable(titleOf(id));
+    await shoot(window, '13-remove-now');
+    remove()!.emit('clicked');
+    check('the question names the ignored file', (await dialog()).body.includes('\n.env\n'));
+    await shoot(window, '14-ignored');
+    await answer('keep');
+    check('no answer keeps it', [existsSync(join(cwd, '.env')), noteOf(cwd).state], [true, 'made']);
+    writeFileSync(join(cwd, '.env'), 'SECRET=synthetic\n');
+    // What the setup command made here has no name every build uses, so it is asked about like any other.
+    GLib.unlink(join(cwd, 'built'));
+    await openRemovable(titleOf(id));
+    remove()!.emit('clicked');
+    check('unchanged, it is no question', (await dialog()).body.includes('.env'), false);
+    await shoot(window, '15-question');
+    await answer('remove');
+    await until('it is saved and gone', () => noteOf(cwd).state === 'saved' && !existsSync(cwd), 30_000);
+    check('git knows nothing of it any more', git(repository, 'worktree', 'list').includes(cwd), false);
+    await openDisk(titleOf(id));
+    await shoot(window, '16-saved');
+    window.visibleDialog?.force_close();
+
+    // The branch moves on meanwhile, and the repository goes somewhere else.
+    git(repository, 'branch', '-f', 'feat/a', 'main');
+    // The head of the group that opens has the same title.
+    const open = all(await openDisk(titleOf(id)), Adw.ActionRow)
+      .filter((one) => one.title === titleOf(id))
+      .at(-1)!;
+    open.emit('activated');
+    await until('the card', () => shows(window._chatHost, 'gespeichert und entfernt'));
+    await shoot(window, '17-card');
+    GLib.rename(repository, `${repository}-moved`);
+    await press(/zurückholen/);
+    await until('it says why not', () => button(/Repository wählen/) !== null, 30_000);
+    check('and offers to go on without', button(/Ohne die Dateien/) !== null);
+    await shoot(window, '18-stuck');
+    // Gone on without, in an empty folder, what was saved is still there, and comes when that folder has moved.
+    await press(/Ohne die Dateien/);
+    await until(
+      'an empty folder',
+      () => existsSync(cwd) && !shows(window._chatHost, 'gespeichert und entfernt'),
+    );
+    const replaced = await openDisk(titleOf(id));
+    check('the list says what is at its place', replaced.subtitle.includes('ein anderer Ordner'));
+    check('and what was saved is still there', noteOf(cwd).state, 'saved');
+    await shoot(window, '18b-without');
+    window.visibleDialog?.force_close();
+    GLib.rename(cwd, `${repository}-aside`);
+    await press(/zurückholen/);
+    await until('it says why not again', () => button(/Repository wählen/) !== null, 30_000);
+    GLib.rename(`${repository}-moved`, repository);
+    await press(/Erneut versuchen/);
+    await until(
+      'it is back',
+      () => existsSync(join(cwd, 'untracked')) && noteOf(cwd).state === 'made',
+      30_000,
+    );
+    const [status, ...rest] = state();
+    check('as it was', [status, ...rest], before);
+    check('beside the branch that moved on', git(cwd, 'branch', '--show-current'), 'feat/a-restored');
+    await until('the card goes', () => !shows(window._chatHost, 'gespeichert und entfernt'));
+    check('nothing went out by itself', chat().turnRunning, false);
+    send('weiter');
+    await until('the answer', () => !chat().turnRunning && existsSync(join(cwd, 'built')), 30_000);
+    check('the setup command ran again', said(id).includes('echo done'));
+    check('and the ignored file came along', readFileSync(join(cwd, '.env'), 'utf8'), 'SECRET=synthetic\n');
+    await shoot(window, '19-back');
+
+    const large = await chatIn('groß', 'feat/large');
+    const there = cwdOf(large);
+    for (let at = 0; at < 3000; at += 1) writeFileSync(join(there, `f${at}`), `${at}\n`.repeat(400));
+    window.activate_action('new-chat', null);
+    await endAgents();
+    await openRemovable(titleOf(large));
+    remove()!.emit('clicked');
+    await dialog();
+    console.log(`SAVING ${there.split('/').at(-2)}`);
+    await answer('remove');
+    await sleep(30_000);
     return;
   }
   if (env('PROBE_SETUP') === '1') {
@@ -287,7 +478,10 @@ drive()
     for (const { id } of heads())
       console.log(`     ${JSON.stringify(createSessionStore(sessionsFile()).get(id)).slice(-900)}`);
     const window = (Gio.Application.get_default() as Adw.Application | null)?.get_active_window();
-    if (window) await shoot(window, 'failed');
+    if (window) {
+      for (const one of all(window, Adw.ExpanderRow)) console.log(`     row: ${one.title} · ${one.subtitle}`);
+      await shoot(window, 'failed');
+    }
   })
   .finally(() => {
     // Not from here: GJS does not leave out of a promise job while the app's loop runs.

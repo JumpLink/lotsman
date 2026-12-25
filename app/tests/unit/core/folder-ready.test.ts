@@ -38,6 +38,29 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 const text = (path: string): string => readFileSync(path, 'utf8');
 const listed = (path: string): string[] => (existsSync(path) ? readdirSync(path) : []);
 
+/** Makes a `sleep` one that nobody else on this computer has, so that a test finds only its own programs. */
+const OWN = `${process.pid}${Math.floor(Math.random() * 1e6)}`;
+/**
+ * The programs of this run that sleep that long, from /proc: the CI has no `pgrep`. Throws when it does not even see
+ * itself, so that "none" is never the answer of a look that failed.
+ */
+function sleeping(...lengths: readonly number[]): string[] {
+  const found = new Map<string, readonly string[]>();
+  for (const pid of readdirSync('/proc').filter((name) => /^[0-9]+$/.test(name))) {
+    try {
+      found.set(pid, readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0'));
+    } catch {
+      // It has just ended.
+    }
+  }
+  if ((found.get(String(process.pid))?.join('') ?? '') === '') throw new Error('/proc cannot be read');
+  return [...found.values()].flatMap(([program, length]) =>
+    program?.endsWith('sleep') && lengths.some((one) => length === `${one}.${OWN}`)
+      ? [`${program} ${length}`]
+      : [],
+  );
+}
+
 export default async () => {
   await describe('folder ready: the rules', async () => {
     await it('takes plain files within the limits, and names the rest', async () => {
@@ -229,7 +252,7 @@ export default async () => {
       await bench(`cat > ssh <<'S'
 #!/bin/sh
 printf '%s\\n' "$*" "$GIT_TERMINAL_PROMPT $GIT_ASKPASS $SSH_ASKPASS $SSH_ASKPASS_REQUIRE" >>"$(dirname "$0")/asked"
-sleep 47
+sleep 47.${OWN}
 S
         chmod +x ssh; git -C main remote set-url origin ssh://example.invalid/x.git; git -C main config core.sshCommand "$ROOT/ssh"`, async ({
         root,
@@ -243,11 +266,9 @@ S
         const asked = text(join(root, 'asked'));
         expect(asked).toContain('BatchMode=yes');
         expect(asked).toContain('0 false false never');
-        const left = await sh(
-          root,
-          `find main/.git -name '*.lock' -o -name 'tmp_*'; pgrep -fx 'sleep 47' || true`,
-        );
+        const left = await sh(root, `find main/.git -name '*.lock' -o -name 'tmp_*'`);
         expect(left.trim()).toBe('');
+        expect(sleeping(47)).toStrictEqual([]);
       });
     });
 
@@ -369,21 +390,20 @@ S
 
     await it('Stop and the time limit end all it started, also what left its group', async () => {
       await withFolder(async (dir) => {
-        const running = async (): Promise<string> =>
-          (await sh(dir, `pgrep -fx 'sleep 4[56]' || true`)).trim();
+        const running = () => sleeping(45, 46);
         const stop = new AbortController();
-        const stopped = run(dir, 'echo begun; setsid sleep 45 & sleep 46', stop.signal);
-        while (!(existsSync(join(dir, 'log')) && text(join(dir, 'log')).includes('begun'))) await wait(20);
+        const stopped = run(dir, `setsid sleep 45.${OWN} & sleep 46.${OWN}`, stop.signal);
+        while (running().length < 2) await wait(20);
         stop.abort();
         expect((await stopped).how).toBe('stopped');
-        expect(await running()).toBe('');
-        expect((await run(dir, 'sleep 45', never, 300)).how).toBe('late');
-        expect(await running()).toBe('');
+        expect(running()).toStrictEqual([]);
+        expect((await run(dir, `sleep 45.${OWN}`, never, 300)).how).toBe('late');
+        expect(running()).toStrictEqual([]);
         // What it leaves behind when it is done goes too, and nobody waits for that.
         const begun = Date.now();
-        expect((await run(dir, 'sleep 46 & echo ready')).how).toBe('ended');
+        expect((await run(dir, `sleep 46.${OWN} & echo ready`)).how).toBe('ended');
         expect(Date.now() - begun < 20_000).toBe(true);
-        expect(await running()).toBe('');
+        expect(running()).toStrictEqual([]);
       });
     });
 

@@ -103,19 +103,43 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
     - **None of the repository's programs run.** Lotsman builds the bundle in an empty repository of its own that only
       borrows the objects, without the person's git settings. So there is no hook, signing, filter or monitor that could
       run or fail.
-    - LFS files that were changed are saved whole. The unchanged ones are in the repository's own LFS store.
+    - LFS files that were changed are saved whole, and so is one whose content the repository's own LFS store does not
+      have. The unchanged ones are in that store.
+    - **A file git calls unchanged is saved whole too when a checkout would write other bytes**: line ends that do not fit
+      `.gitattributes`, `$Id$`, another encoding, a filter that never ran. If its bytes are the ones in git, the commit's
+      message names it instead, or it could not be told from the others.
     - A detached HEAD is saved as such.
-    - Not saved: modification times, empty folders, and the marks `assume-unchanged` and `skip-worktree`. The files behind
-      those marks are saved. A sparse checkout comes back complete.
+    - Not saved: modification times, empty folders, permissions other than the executable bit, extended attributes, the
+      history of the worktree's own HEAD, its `git config --worktree`, and the marks `assume-unchanged` and
+      `skip-worktree`. The files behind those marks are saved. A sparse checkout comes back complete.
+    - **It is read before it counts.** What cannot be read, belongs to another user or is mounted in it keeps the folder:
+      git passes over an unreadable folder without a word (measured).
 15. **The order:** save, check the bundle, write it to disk, note it down. Rename the folder, then look again: if a program
     has it or anything changed since, it gets its name back. Then delete it, and let git forget it. Cut off at any point,
     the next look goes on from the note. The branch stays; only one named by Lotsman that never got a commit goes too.
+    - **Checked** means fetched into an empty repository that knows only what the person's has, with every object there.
+    - **Look again** is exact: the saved commit has a fixed date, so the same state always gives the same commit. A change
+      of the same length with the old time shows too.
+    - The folder waits as `<the six>.old/<repository>` until it is deleted, and comes back through `<the six>.new/`.
+      Up to that last look the folder counts and gets its name back after a crash; from then on the bundle does, and the
+      rest of the folder goes. The process that hosts the sessions looks at its start, and once more eleven minutes later:
+      after a restart of the computer it cannot tell at once that the one before is gone.
+    - **The bundle goes only when the folder is proven to be there**, by its mark and both ways (point 9). If something else is
+      at its place, the folder waits beside it and *Disk Use* says so. What cannot be told, for example because the
+      repository is away, stays as it is.
+    - What would not be deleted of an earlier folder never gets the name back. As long as it is there, the folder that came
+      back is not removed.
+    - One lock per worktree (`<the six>.lock`), because *Disk Use* runs in the window and the way back in the host.
+    - A program of the person's that cannot be looked into keeps every folder, except the known ones of ADR 0057.
     - **By hand, without Lotsman** (measured), in the repository:
 
       ```bash
       git fetch <the six>.bundle refs/lotsman/saved && git stash store -m lotsman FETCH_HEAD
       git worktree add -b <branch> <folder> 'stash@{0}^1' && git -C <folder> stash pop --index
       ```
+
+      The test runs these very lines. Git by itself refuses names such as `git~1`, and gives files named in the commit's
+      message the line ends it would write.
 
     - **It stays as long as the session.** After a return it is kept until the next save replaces it. Deleting the session
       deletes folder and bundle; the question before it says how many files and commits exist only there. A folder that a
@@ -161,12 +185,16 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
     | was deleted | made again at the saved commit |
     | moved on, or is checked out elsewhere | the saved state comes back on a new branch, `<branch>-restored` |
 
-    What was changed comes back byte for byte. Unchanged files are checked out as git always does, with the person's
-    filters; if one fails, the chat names the files. The agent is told with the next message what is different, and that
+    What was changed comes back byte for byte, and is read back to be sure. Unchanged files are checked out last, as git
+    always does, with the person's filters; if one fails, the others come all the same and the chat names it. The agent is told with the next message what is different, and that
     ignored files and builds are gone.
 20. **When it cannot come back**, because the repository is gone or lacks the commit the bundle builds on, or something else is
     at the path, the chat says which. The bundle stays. The person can name the place where the repository is now, for
-    example a fresh clone, or go on without the files as in ADR 0045.
+    example a fresh clone, or go on without the files as in ADR 0045. A paired device can only go on without them.
+    - **After going on without the files** what was saved is still there, and *Disk Use* says so. When the person has moved
+      the folder that is at the path now, the chat offers the way back again. Open: a button that does this, or that
+      brings the saved state back beside it.
+    - The copies of point 16 are made again. The setup command runs with the first message after it.
 
 ### Agents and devices
 
@@ -222,8 +250,8 @@ Each is useful by itself; nothing is removed by itself before slice 5.
    whose they are and removes them after a yes under the rules it has.
 2. **For sub-sessions**: `worktree` in `lotsman_session_start`, and the advice.
 3. **Ready to work**: fetching, `.worktreeinclude`, the setup command.
-4. **Save and restore by hand**: *Remove Now*, and the way back.
-5. **With the archive**, the end of a sub-session, a move and a delete; the question about ignored files.
+4. **Save and restore by hand**: *Remove Now* in *Disk Use*, and the way back with a button in the chat.
+5. **With the archive**, a message that brings the folder back by itself, the end of a sub-session, a move and a delete; the question about ignored files.
 6. **On paired devices**, and a folder that somebody removed.
 
 ## Consequences
@@ -271,6 +299,10 @@ Each is useful by itself; nothing is removed by itself before slice 5.
   | delete the folder | 2.4 s | 35 ms |
   | restore, without the large file | 10.4 s | 15 ms |
 
+  With the code of slice 4, on a repository of the same number and size of files (load about 12): saving and removing took
+  5.5 s with nothing changed and 9.3 s with 700 files, bringing back 3.5 s. The main loop waited 12 ms at most, and in one
+  run 1.3 s; why is not known. Where a repository converts line ends, every file is read twice, which took 4 s more per
+  look.
 - **Checked** with the prototype in repositories made for it: every file but the ignored one came back byte for byte, and the
   index was the same, after the branch was deleted and all loose objects were collected. That covered staged and later
   changed files, deletions, links, the executable bit, CRLF, odd and non-UTF-8 names, hidden marks, a file turned into a

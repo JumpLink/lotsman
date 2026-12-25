@@ -554,6 +554,27 @@ export {
   type OldRoot,
   type OldUse,
 } from './disk/old-files.ts';
+export {
+  DELETE_SCRIPT,
+  folderStateFrom,
+  folderStaysText,
+  FORGET_SCRIPT,
+  MOST_SAVED_BYTES,
+  NotRestoredError,
+  notRestoredText,
+  RESTORE_SCRIPT,
+  restoredFrom,
+  SAVE_SCRIPT,
+  WHOSE_SCRIPT,
+  SAVED_REF,
+  savedSummary,
+  type FolderState,
+  type FolderStays,
+  type IgnoredFiles,
+  type NotRestored,
+  type RestoreAnswer,
+  type SavedState,
+} from './disk/saved-folder.ts';
 export { diskNotice, fileSystemName, keptTexts, refusedText } from './disk/words.ts';
 export { canSupervise } from './supervised.ts';
 export { sessionMeta, type SessionMeta } from './session-meta.ts';
@@ -604,6 +625,8 @@ export {
   type AgentSessionEvents,
   type AgentSessionOptions,
   type MadeFolder,
+  type ReturnedFolder,
+  type SavedFolderHost,
   type NewChatRef,
   type ResolveAgent,
   type AgentProcess,
@@ -961,8 +984,11 @@ export {
   folderLine,
   folderNote,
   loadsElsewhere,
+  folderBackLabel,
   missingFolderBody,
+  missingFolderTitle,
   type MissingFolder,
+  type SavedFolderView,
 } from './restore-folder.ts';
 export {
   accountChoices,

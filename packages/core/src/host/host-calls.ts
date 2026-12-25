@@ -141,6 +141,7 @@ export async function callHost(
       const id = hosted.controller.snapshot.sessionId;
       if (!id) continue;
       const tasks = hosted.runningTasks;
+      (hosted.controller as { readonly lookAtOwnFolder?: () => void }).lookAtOwnFolder?.();
       live.push({
         id,
         status: statusOf(hosted),

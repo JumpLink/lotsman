@@ -77,6 +77,7 @@ import { keepEndedAgents } from '../../core/ended-agents.ts';
 import { memoryNotice } from '../../core/memory-notice.ts';
 import { memoryReport, roomForSession, startMemoryWatch } from '../../core/memory-watch.ts';
 import { restUnwatchedAgents } from '../../core/rest-unwatched.ts';
+import { FolderKeeper, settleFolders } from '../../core/folder-keeper.ts';
 import { OwnFolders, tidyOwnFolders } from '../../core/own-folders.ts';
 import { cleanSessionTmp } from '../../core/session-tmp-cleaner.ts';
 import { sessionFolders } from '../../core/session-tmp.ts';
@@ -252,6 +253,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     let resting: ReturnType<typeof restUnwatchedAgents> | null = null;
     let tmpCleaner: ReturnType<typeof cleanSessionTmp> | null = null;
     let folderTidier: ReturnType<typeof tidyOwnFolders> | null = null;
+    let folderSettler: ReturnType<typeof settleFolders> | null = null;
     let takeOverFor: { service: RunningHost['service']; host: TakeOverHost } | null = null;
     const takeOverSource = (): TakeOverHost | null => {
       if (!sessionHost) return null;
@@ -513,11 +515,9 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
             log: (line) => err(fmt(_('  sessions: {line}'), { line })),
           });
         const said = (line: string): void => err(fmt(_('  sessions: {line}'), { line }));
-        folderTidier = tidyOwnFolders(
-          new OwnFolders({ root: ownFoldersRoot(), log: said }),
-          () => sessionStore.heads().map(({ cwd }) => cwd),
-          said,
-        );
+        const chatFolders = new OwnFolders({ root: ownFoldersRoot(), log: said });
+        folderTidier = tidyOwnFolders(chatFolders, () => sessionStore.heads().map(({ cwd }) => cwd), said);
+        folderSettler = settleFolders(new FolderKeeper({ folders: chatFolders, log: said }), said);
         serveTunnel = (deviceId, link) =>
           serveHostLink(link, {
             service,
@@ -655,6 +655,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       resting?.close();
       tmpCleaner?.close();
       folderTidier?.close();
+      folderSettler?.close();
       updates.stop();
       agentUse.close();
       memoryWatch?.close();

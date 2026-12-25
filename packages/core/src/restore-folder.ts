@@ -14,6 +14,7 @@ import type { FolderNews } from '@lotsman/session';
 
 import { STAND_IN_AGENT_ID } from './agents/dev-agent.ts';
 import { displayCwd } from './cwd.ts';
+import { savedSummary, type SavedState } from './disk/saved-folder.ts';
 import { _, fmt } from './i18n.ts';
 
 /** A stored session's folder that is not there. */
@@ -21,6 +22,17 @@ export interface MissingFolder {
   readonly cwd: string;
   /** Its agent can load the session in another folder. */
   readonly elsewhere: boolean;
+  /** It was Lotsman's own worktree for this chat, and its state is saved (ADR 0060). */
+  readonly saved?: SavedFolderView;
+}
+
+export interface SavedFolderView extends Pick<SavedState, 'at' | 'commits' | 'files'> {
+  /** The short name; `null`: on none. */
+  readonly branch: string | null;
+  /** It is on its way back right now. */
+  readonly coming?: true;
+  /** The last try failed. `repository`: the person can say where that is now. */
+  readonly stuck?: 'repository' | 'other';
 }
 
 /**
@@ -39,6 +51,23 @@ export function folderNote(cwd: string, news: FolderNews): string {
       `The checkout the person works in is ${news.checkout}. Rules and files that lie in the folders above that one are not above this worktree; look there when you need them.`,
       ...(news.setup === undefined ? [] : [news.setup]),
     ].join(' ');
+  if (news.how === 'back') {
+    const { branch, before, checkout, missing = [], setup } = news;
+    return [
+      `[Note from Lotsman, not written by the person] Your working folder, ${cwd}, was put away and is back: the commits, what was staged, and the changed and untracked files are as you left them.`,
+      ...(before === undefined
+        ? []
+        : [
+            `It is on the branch ${branch ?? '(none)'} now, because its earlier branch ${before} has moved on or is checked out elsewhere. Look at both before you commit or push.`,
+          ]),
+      'Files that git ignores are gone, so what was installed or built there has to be made again. File times are new.',
+      ...(missing.length === 0
+        ? []
+        : [`Git could not bring these files back, because a filter failed: ${missing.join(', ')}.`]),
+      `The checkout the person works in is ${checkout}.`,
+      ...(setup === undefined ? [] : [setup]),
+    ].join(' ');
+  }
   const what =
     news.how === 'made'
       ? `The working folder of this session, ${cwd}, was gone. The person had it made again, and it is empty.`
@@ -54,9 +83,39 @@ export function folderNote(cwd: string, news: FolderNews): string {
 /** The one button that always helps; on the card in the chat and on the one about a lost question. */
 export const createFolderLabel = (): string => _('Create the Folder and Go On');
 
+/** The heading of the card and its first button, by what there is to do. */
+export const missingFolderTitle = ({ saved }: MissingFolder): string =>
+  saved ? _('The folder of this chat was saved and removed') : _('The folder of this chat is gone');
+export const folderBackLabel = ({ saved }: MissingFolder): string =>
+  !saved
+    ? createFolderLabel()
+    : saved.coming
+      ? _('Bringing the Folder Back…')
+      : saved.stuck
+        ? _('Try Again')
+        : _('Bring Back the Folder');
+
 /** What the card says before the person decides. */
 export function missingFolderBody(missing: MissingFolder, home: string | null = homedir()): string {
   const folder = displayCwd(missing.cwd, home);
+  const { saved } = missing;
+  if (saved) {
+    const { branch } = saved;
+    const about = { date: new Date(saved.at).toLocaleDateString(), what: savedSummary(saved) };
+    return branch === null
+      ? fmt(
+          _(
+            'Saved on {date}: {what}. It comes back to the same place. Files that git ignores do not come back, so what was installed or built there has to be made again.',
+          ),
+          about,
+        )
+      : fmt(
+          _(
+            'Saved on {date}: {what}. It comes back to the same place, on its branch {branch}. Files that git ignores do not come back, so what was installed or built there has to be made again.',
+          ),
+          { ...about, branch },
+        );
+  }
   return fmt(
     _(
       '{folder} is no longer there. Lotsman can create it again, but it will be empty: the files that were in it do not come back. The agent is told.',
@@ -72,6 +131,22 @@ export function folderLine(
   home: string | null,
 ): string {
   const folder = displayCwd(cwd, home);
+  if (news.how === 'back') {
+    const { branch, before, missing = [] } = news;
+    return [
+      before !== undefined && branch !== null
+        ? fmt(
+            _(
+              'The folder {folder} is back as it was saved. Its branch {before} has moved on or is in use elsewhere, so it is on {branch} now.',
+            ),
+            { folder, before, branch },
+          )
+        : fmt(_('The folder {folder} is back as it was saved.'), { folder }),
+      ...(missing.length === 0
+        ? []
+        : [fmt(_('Git could not bring back: {files}'), { files: missing.join(', ') })]),
+    ].join(' ');
+  }
   return news.how === 'made'
     ? fmt(_('The folder {folder} was created again. It is empty.'), { folder })
     : fmt(_('This chat goes on in {folder}. Its earlier folder {from} is gone.'), {
