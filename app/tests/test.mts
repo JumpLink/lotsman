@@ -224,6 +224,8 @@ import pushToTalk from './unit/core/push-to-talk.test.ts';
 import holdGesture from './unit/core/hold-gesture.test.ts';
 import handsFreeTest from './unit/core/hands-free.test.ts';
 import spokenQuestionTest from './unit/core/spoken-question.test.ts';
+import spokenNoticesTest from './unit/core/spoken-notices.test.ts';
+import voiceNoticesTest from './unit/core/voice-notices.test.ts';
 import voiceCommandsTest from './unit/core/voice-commands.test.ts';
 import echoNetTest from './unit/core/echo-net.test.ts';
 import turnEndTest from './unit/core/turn-end.test.ts';
@@ -465,6 +467,8 @@ run({
   holdGesture,
   handsFreeTest,
   spokenQuestionTest,
+  spokenNoticesTest,
+  voiceNoticesTest,
   voiceCommandsTest,
   turnEndTest,
   echoNetTest,

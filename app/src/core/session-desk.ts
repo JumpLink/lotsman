@@ -807,6 +807,8 @@ export interface SessionDeskOptions {
   readonly realpath?: (path: string) => string;
   /** Called when a notice is ready to be taken (`takeNotices`), so the window can deliver it on idle. */
   readonly onNotice?: () => void;
+  /** The same moment as a fact, for the voice (`voice-notices.ts`). `holder`: `null` is a main session without an id. */
+  readonly onEvent?: (holder: string | null, id: string, title: string, event: NoticeEvent) => void;
 }
 
 /** Says that archived sessions were left out of a list, and how to get them. */
@@ -826,6 +828,7 @@ export class SessionDesk {
   readonly #now: () => number;
   readonly #realpath: ((path: string) => string) | undefined;
   readonly #onNotice: (() => void) | undefined;
+  readonly #onEvent: SessionDeskOptions['onEvent'];
   readonly #mint: (() => string) | undefined;
   /** Held session → the holder key of the session that holds it (`MAIN` or a session id). */
   readonly #held = new Map<string, string>();
@@ -882,6 +885,7 @@ export class SessionDesk {
     this.#now = options.now ?? Date.now;
     this.#realpath = options.realpath;
     this.#onNotice = options.onNotice;
+    this.#onEvent = options.onEvent;
     this.#mint = options.mint;
     this.#restoreTree(options.startRecords ?? this.#host.heads());
   }
@@ -1034,6 +1038,31 @@ export class SessionDesk {
     this.#seen.set(id, this.#host.live(id)?.status ?? 'idle');
   }
 
+  /** Take back that `id` waits for the person, if nobody took the notice yet. */
+  #unsay(id: string): void {
+    const holder = this.#held.get(id) ?? MAIN;
+    const lines = this.#notices.get(holder);
+    if (lines?.get(id) !== noticeLine(this.#host.head(id)?.label ?? id, { type: 'waiting' })) return;
+    lines.delete(id);
+    if (lines.size === 0) this.#notices.delete(holder);
+  }
+
+  /** The sessions that work for `holder` now, or wait: held or watched by it, and not at rest since. */
+  workingFor(holder: string): string[] {
+    const key = this.#keyOf(holder);
+    return [...this.#seen]
+      .filter(
+        ([id, status]) =>
+          (status === 'running' || status === 'waiting') && (this.#held.get(id) ?? MAIN) === key,
+      )
+      .map(([id]) => id);
+  }
+
+  /** Whether `id` was started by `holder`, or by a session below it. */
+  isBelow(id: string, holder: string): boolean {
+    return this.#below(id, this.#keyOf(holder));
+  }
+
   #interested(id: string): boolean {
     return this.#held.has(id) || this.#subscribed.has(id);
   }
@@ -1064,8 +1093,11 @@ export class SessionDesk {
     }
     if (!this.#interested(id) || this.#ended.has(id)) return;
     const live = now;
-    let event = noticeFor(this.#seen.get(id), live);
+    const before = this.#seen.get(id);
+    let event = noticeFor(before, live);
     this.#seen.set(id, live?.status ?? 'idle');
+    // Answered before its holder was told: what it would read is no longer true.
+    if (before === 'waiting' && live?.status === 'running') this.#unsay(id);
     if (event === null) return;
     const record = this.#host.head(id);
     // Over is not answered: a limit, a refusal or an empty turn leaves the agent idle. The record also tells
@@ -1076,6 +1108,7 @@ export class SessionDesk {
     const lines = this.#notices.get(holder) ?? new Map<string, string>();
     lines.set(id, noticeLine(record ? record.label : id, event));
     this.#notices.set(holder, lines);
+    this.#onEvent?.(holder === MAIN ? this.#mainId() : holder, id, record?.label ?? '', event);
     this.#onNotice?.();
   }
 

@@ -219,6 +219,56 @@ export default async () => {
     });
   });
 
+  await describe('session desk: what the voice is told (ADR 0061)', async () => {
+    await it('each event as a fact, whom it concerns, and what still works for whom', async () => {
+      const at = (id: string, parent?: string) => ({
+        ...newSession({ id, agent: 'alpha', cwd: '/synthetic', title: id, at: AT }),
+        ...(parent ? { parent } : {}),
+      });
+      const now = new Map<string, string>();
+      const events: string[] = [];
+      const desk = new SessionDesk({
+        host: {
+          ...emptyHost([at('main'), at('child', 'main'), at('grandchild', 'child'), at('own')]),
+          live: (id) => {
+            const status = now.get(id);
+            return status === undefined ? null : ({ status } as ReturnType<SessionHost['live']>);
+          },
+        },
+        token: 't',
+        mainId: () => 'main',
+        limits: { roots: [], maxChildren: 2, askBeforeStart: false },
+        onEvent: (holder, id, title, event) => events.push(`${holder}: ${id} ${title} ${event.type}`),
+      });
+      const go = (id: string, status: string) => {
+        now.set(id, status);
+        desk.observe(id);
+      };
+      for (const id of ['child', 'grandchild', 'own']) go(id, 'running');
+      expect(desk.workingFor('main')).toStrictEqual(['child']);
+      expect(desk.workingFor('child')).toStrictEqual(['grandchild']);
+      go('grandchild', 'waiting');
+      expect(desk.workingFor('child')).toStrictEqual(['grandchild']);
+      for (const id of ['child', 'grandchild', 'own']) go(id, 'idle');
+      expect(desk.workingFor('main').length).toBe(0);
+      expect(events).toStrictEqual([
+        'child: grandchild grandchild waiting',
+        'main: child child finished',
+        'child: grandchild grandchild finished',
+      ]);
+      // The person answered before the holder was told that it waits: nothing is left to tell.
+      desk.takeNotices('main');
+      go('child', 'running');
+      go('child', 'waiting');
+      expect(desk.noticeHolders().includes('main')).toBe(true);
+      go('child', 'running');
+      expect(desk.noticeHolders().includes('main')).toBe(false);
+      expect(desk.isBelow('grandchild', 'main')).toBe(true);
+      expect(desk.isBelow('child', 'grandchild')).toBe(false);
+      expect(desk.isBelow('own', 'main')).toBe(false);
+    });
+  });
+
   await describe('session desk: what a restart must not lose (ADR 0045)', async () => {
     const parent = newSession({
       id: 'ses_parent',
