@@ -210,8 +210,29 @@ Each is useful by itself; nothing is removed by itself before slice 5.
 - A bundle builds on the default branch. If that is rewritten and collected, the bundle can only be used with a
   repository that still has the commit.
 - A long-lived branch far away from the default branch makes a large bundle, and can reach the limit.
-- Settings kept by folder path do not apply in the new folder. For Claude Code those are the MCP servers a person added
-  for one project only (`projects` in `.claude.json`). Other agents: to be checked in slice 1.
+- **What agents keep by the folder's path**, measured by what reached the model in a session in the repository and in one in
+  a worktree of it elsewhere (`scripts/probes/acp-worktree.mjs`; Claude Code through its adapter 0.119.2, opencode 2.6.7,
+  Pi through pi-acp 0.0.36):
+
+  | In the worktree | Claude Code | opencode | Pi |
+  |---|---|---|---|
+  | rules in git (`CLAUDE.md`, `AGENTS.md`) | yes | yes | yes |
+  | rules in the folders above the repository | **no** | **no** | **no** |
+  | MCP servers from the project's file in git | yes | yes | **no** |
+  | `CLAUDE.local.md`, ignored by git | **no** | | |
+  | `.claude/settings.local.json` of the main checkout | yes | | |
+  | the agent's memory of the project | yes | | |
+  | MCP servers a person added for this path only | yes | | |
+  | `.pi/` in git, trusted for the main checkout | | | **no** |
+
+  - Claude Code looks up the main checkout by itself. By its documentation an "always allow" given in a worktree is kept there
+    too and holds for all worktrees.
+  - Pi keeps trust by path, and the closest folder above counts. Nothing trusts the new folder, so its project settings and
+    servers stay out until the person trusts it there. Lotsman does not do that for them.
+  - The rules above the repository are what point 7 tells the agent about. `CLAUDE.local.md` is one for `.worktreeinclude`
+    (point 16).
+  - Lotsman's list of an agent's own servers goes by the path, so in a worktree it lacks the ones Claude Code has for the main
+    checkout only. What is switched off stays off: that goes by name.
 - A new branch per chat: they add up, since only unused ones are removed.
 - A program that names a file in the folder only when it needs it is not seen (as in ADR 0057). Its next access fails.
 - **Measured** with a prototype, git 2.56, ext4, through Lotsman's own runner on GJS. The computer was busy (load about 33 on

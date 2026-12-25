@@ -8,6 +8,7 @@ import {
   AgentSession,
   LinkCaller,
   OPENCODE_COMMAND,
+  OwnFolderError,
   RemoteBackend,
   SessionService,
   asChatBackend,
@@ -127,6 +128,116 @@ export default async () => {
       expect(await until(() => !backend.turnRunning)).toBe(true);
       expect(stored.some((e) => e.kind === 'user')).toBe(true);
       caller.link.close();
+      await service.close(0);
+      await server.close();
+    });
+
+    /** A host that makes worktrees for new chats (ADR 0060), and what became of each. */
+    const maker = () => {
+      const log: string[] = [];
+      let release: () => void = () => undefined;
+      const makeOwnFolder: AgentSessionOptions['makeOwnFolder'] = async (cwd, { branch }, signal) => {
+        log.push(`asked for ${branch} from ${cwd}`);
+        if (branch === 'taken') throw new OwnFolderError({ why: 'taken', branch });
+        if (branch === 'slow')
+          await new Promise<void>((resolve) => {
+            release = resolve;
+            signal.addEventListener('abort', () => resolve());
+          });
+        if (signal.aborted) throw new OwnFolderError({ why: 'git', said: '' });
+        return {
+          cwd: '/own/1',
+          news: { how: 'own', branch: branch ?? 'lotsman/ab12cd', checkout: cwd },
+          keepFor: (id) => void log.push(`for ${id}`),
+          discard: async () => void log.push('gone'),
+        };
+      };
+      return { log, makeOwnFolder, release: () => release() };
+    };
+
+    await it('a new chat gets its worktree from the host: made, refused and stopped', async () => {
+      const { log, makeOwnFolder } = maker();
+      const { service, server, caller } = await hostAndWindow(new FixtureAgent(), {
+        optionsFor: (spec) => ({ ...spec, makeOwnFolder }),
+      });
+      const v = viewer();
+      const back: string[] = [];
+      const backend = remoteBackends(caller)({
+        command: OPENCODE_COMMAND,
+        events: { ...v.events, onNotStarted: (text) => back.push(text) },
+      });
+      backend.startConversation('/fixture');
+      expect(await until(() => v.snapshots.at(-1)?.makesOwnFolder === true)).toBe(true);
+      backend.chooseNewChatOwnFolder({ branch: 'taken' });
+      await backend.prompt('hello');
+      expect(back).toStrictEqual(['hello']);
+      const failed = v.snapshots.at(-1)!.attachment;
+      expect(failed.status === 'failed' && failed.kind).toBe('folder');
+      expect(failed.status === 'failed' ? failed.message : '').toContain('taken');
+
+      backend.chooseNewChatOwnFolder({ branch: 'slow' });
+      const stopped = backend.prompt('again');
+      expect(await until(() => v.snapshots.at(-1)?.makingFolder === true)).toBe(true);
+      expect(backend.turnRunning).toBe(true);
+      backend.stop();
+      await stopped;
+      expect(back).toStrictEqual(['hello', 'again']);
+      expect(v.snapshots.at(-1)?.makingFolder).toBe(undefined);
+
+      backend.chooseNewChatOwnFolder({ branch: null });
+      await backend.prompt('now');
+      const id = backend.snapshot.sessionId;
+      expect(log.slice(2)).toStrictEqual(['asked for null from /fixture', `for ${id}`]);
+      caller.link.close();
+      expect(await until(() => service.find(id!)?.viewers === 0)).toBe(true);
+      await service.close(0);
+      await server.close();
+    });
+
+    await it('an older host offers none', async () => {
+      const { service, server, caller } = await hostAndWindow(new FixtureAgent());
+      const v = viewer();
+      const backend = remoteBackends(caller)({ command: OPENCODE_COMMAND, events: v.events });
+      backend.startConversation('/fixture');
+      expect(await until(() => v.snapshots.length > 0)).toBe(true);
+      expect(v.snapshots.some((snapshot) => 'makesOwnFolder' in snapshot)).toBe(false);
+      caller.link.close();
+      await service.close(0);
+      await server.close();
+    });
+
+    await it('what was made for a chat that never began goes with its window', async () => {
+      const { log, makeOwnFolder, release } = maker();
+      const { service, server, caller } = await hostAndWindow(new FixtureAgent(), {
+        // The agent does not start: the worktree is there, and waits for the next try.
+        optionsFor: (spec) => ({
+          ...spec,
+          makeOwnFolder,
+          append: () => undefined,
+          create: () => {
+            throw new Error('the disk is full');
+          },
+        }),
+      });
+      const chat = (branch: string | null) => {
+        const backend = remoteBackends(caller)({ command: OPENCODE_COMMAND, events: viewer().events });
+        backend.startConversation('/fixture');
+        backend.chooseNewChatOwnFolder({ branch });
+        return { backend, turn: backend.prompt('hello') };
+      };
+      const failed = chat(null);
+      await failed.turn;
+      expect(log).toStrictEqual(['asked for null from /fixture']);
+      const slow = chat('slow');
+      expect(await until(() => log.length === 2)).toBe(true);
+      await failed.backend.shutdown();
+      expect(await until(() => log.includes('gone'))).toBe(true);
+      // The other one has its first message on the way: that goes on without a window.
+      slow.turn.catch(() => undefined);
+      caller.link.close();
+      expect(await until(() => service.all.length === 1 && service.all[0]!.viewers === 0)).toBe(true);
+      expect(service.all[0]!.controller.turnRunning).toBe(true);
+      release();
       await service.close(0);
       await server.close();
     });

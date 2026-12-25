@@ -95,6 +95,11 @@ export interface Settings {
   readonly lastCwd?: string;
   /** Those chosen before it, the newest first: where a new chat starts when `lastCwd` is gone. */
   readonly earlierCwds?: readonly string[];
+  /**
+   * Repositories, by their git folder, whose last new chat got a worktree of its own (ADR 0060): there the switch
+   * in New Chat starts switched on.
+   */
+  readonly ownFolders?: readonly string[];
   /** How a new chat answers permission questions: the last choice, never a per-session grant. Absent: `manual`. */
   readonly permissionMode?: PermissionMode;
   /**
@@ -237,6 +242,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'mcpServers' &&
       key !== 'lastCwd' &&
       key !== 'earlierCwds' &&
+      key !== 'ownFolders' &&
       key !== 'permissionMode' &&
       key !== 'autoAfterRestart' &&
       key !== 'readAloud' &&
@@ -283,6 +289,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const earlierCwds = value['earlierCwds'];
   if (earlierCwds !== undefined && !isFolderList(earlierCwds))
     return { problem: '"earlierCwds" must be a list of absolute paths', kind };
+  const ownFolders = value['ownFolders'];
+  if (ownFolders !== undefined && !isFolderList(ownFolders))
+    return { problem: '"ownFolders" must be a list of absolute paths', kind };
   const dictationAutoSend = value['dictationAutoSend'];
   if (dictationAutoSend !== undefined && typeof dictationAutoSend !== 'boolean')
     return { problem: '"dictationAutoSend" must be true or false', kind };
@@ -345,6 +354,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(globalMcp ? { mcpServers: globalMcp } : {}),
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
       ...(earlierCwds?.length ? { earlierCwds } : {}),
+      ...(ownFolders?.length ? { ownFolders } : {}),
       ...(permissionMode ? { permissionMode } : {}),
       ...(autoAfterRestart !== undefined ? { autoAfterRestart } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
@@ -676,6 +686,7 @@ export function withMainSession(settings: Settings, profile: string, entry: Main
 }
 
 const EARLIER_CWDS = 5;
+const OWN_FOLDERS_KEPT = 100;
 
 const isFolderList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((path) => typeof path === 'string' && path.startsWith('/'));
@@ -687,6 +698,17 @@ export function withLastCwd(settings: Settings, lastCwd: string): Settings {
     .slice(0, EARLIER_CWDS);
   const { earlierCwds: _old, ...rest } = settings;
   return { ...rest, lastCwd, ...(earlierCwds.length > 0 ? { earlierCwds } : {}) };
+}
+
+/** Whether the last new chat in the repository `common` got a worktree of its own. */
+export const wantsOwnFolder = (settings: Settings, common: string): boolean =>
+  settings.ownFolders?.includes(common) === true;
+
+export function withOwnFolder(settings: Settings, common: string, on: boolean): Settings {
+  const { ownFolders: before = [], ...rest } = settings;
+  const others = before.filter((one) => one !== common);
+  const ownFolders = on ? [common, ...others].slice(0, OWN_FOLDERS_KEPT) : others;
+  return { ...rest, ...(ownFolders.length > 0 ? { ownFolders } : {}) };
 }
 
 /** The folder a new chat starts in: the newest of the person's own choices that is still there. */

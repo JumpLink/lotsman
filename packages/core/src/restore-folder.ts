@@ -33,6 +33,11 @@ export const loadsElsewhere = (agentId: string): boolean => LOADS_ELSEWHERE.has(
 
 /** What goes in front of the next message to the agent. English, like every note to an agent. */
 export function folderNote(cwd: string, news: FolderNews): string {
+  if (news.how === 'own')
+    return [
+      `[Note from Lotsman, not written by the person] Your working folder, ${cwd}, is a git worktree that Lotsman made for this session alone, on its own branch ${news.branch}.`,
+      `The checkout the person works in is ${news.checkout}. Rules and files that lie in the folders above that one are not above this worktree; look there when you need them.`,
+    ].join(' ');
   const what =
     news.how === 'made'
       ? `The working folder of this session, ${cwd}, was gone. The person had it made again, and it is empty.`
@@ -60,7 +65,11 @@ export function missingFolderBody(missing: MissingFolder, home: string | null = 
 }
 
 /** The line in the transcript. */
-export function folderLine(cwd: string, news: FolderNews, home: string | null): string {
+export function folderLine(
+  cwd: string,
+  news: Exclude<FolderNews, { how: 'own' }>,
+  home: string | null,
+): string {
   const folder = displayCwd(cwd, home);
   return news.how === 'made'
     ? fmt(_('The folder {folder} was created again. It is empty.'), { folder })

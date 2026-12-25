@@ -78,6 +78,7 @@ import { isAuthRequired, RpcError, UnsupportedCapabilityError } from '@lotsman/a
 
 import { AgentExitError, AgentOutOfMemoryError } from './agents/stdio.ts';
 import { installCommandFor } from './agents/host-agents.ts';
+import { ownFolderProblemText, type OwnFolderProblem } from './disk/own-folder.ts';
 import { ModelDeniedError } from './model-policy.ts';
 import type { AgentAttachment } from './turn.ts';
 
@@ -213,6 +214,14 @@ export class MissingFolderError extends Error {
     super(missingFolderText(cwd, what));
     this.name = 'MissingFolderError';
     this.cwd = cwd;
+  }
+}
+
+/** The chat's own working folder could not be made (ADR 0060). Thrown before any process exists. */
+export class OwnFolderError extends Error {
+  constructor(readonly problem: OwnFolderProblem) {
+    super(ownFolderProblemText(problem));
+    this.name = 'OwnFolderError';
   }
 }
 
@@ -359,7 +368,7 @@ export function failureKind(error: unknown, context: FailureContext): FailureKin
   // so no branch below it can have anything to say about it. Ordering it first keeps that true even
   // if a host's policy throws something that happens to look like an `RpcError` further down.
   if (error instanceof ModelDeniedError) return 'denied';
-  if (error instanceof MissingFolderError) return 'folder';
+  if (error instanceof MissingFolderError || error instanceof OwnFolderError) return 'folder';
   if (outOfMemoryOf(error) !== null) return 'memory';
   if (isQuotaExhausted(error)) return 'quota';
   if (rateLimitOf(error) !== null) return 'rate-limit';

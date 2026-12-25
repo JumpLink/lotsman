@@ -21,6 +21,7 @@ import {
   type KnownMcp,
   IMAGES_REFUSED_PREFIX,
   LimitMemory,
+  OwnFolderError,
   type QuotaNews,
   CommandMemory,
   OPENCODE_COMMAND,
@@ -31,6 +32,7 @@ import {
   failureToShow,
   unsavedMessage,
   type AgentCommand,
+  type AgentSessionOptions,
   type AgentSnapshot,
   type AgentTasksView,
   type UsageView,
@@ -164,6 +166,10 @@ interface HarnessOptions extends FixtureAgentOptions {
   commandMemory?: CommandMemory;
   /** The folders that are not there; default none, as `/fixture` never is. */
   folderGone?: (path: string) => boolean;
+  /** Makes a new chat's own worktree (ADR 0060). */
+  makeOwnFolder?: AgentSessionOptions['makeOwnFolder'];
+  /** A new chat's first message that never went out. */
+  onNotStarted?: (text: string) => void;
   /** The window's command; default opencode. */
   command?: AgentCommand;
   /** The person's context limit per agent (ADR 0020). */
@@ -222,6 +228,7 @@ function harness(options: HarnessOptions = {}): Harness {
       onUsage: (view) => usageViews.push(view),
       onCommands: (commands) => commandViews.push(commands),
       onConversation: (record) => conversations.push(record),
+      ...(options.onNotStarted ? { onNotStarted: options.onNotStarted } : {}),
       // Spread so an absent hook stays absent: `onPermission: undefined` would be a hook that exists
       // and cannot ask, which is not the same thing the CLI has.
       ...(options.onPermission ? { onPermission: options.onPermission } : {}),
@@ -259,6 +266,7 @@ function harness(options: HarnessOptions = {}): Harness {
     ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
     ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
     ...(options.folderGone ? { folderGone: options.folderGone } : {}),
+    ...(options.makeOwnFolder ? { makeOwnFolder: options.makeOwnFolder } : {}),
     ...(options.closeGraceMs === undefined ? {} : { closeGraceMs: options.closeGraceMs }),
     // The gate lotsman passes is the gate the client answers with, so the refusal assertions are about
     // the wire and not about a local array — that is what makes guardrail 2 a measurement.
@@ -426,6 +434,153 @@ export default async () => {
       h.session.chooseNewChatFolder('/fixture');
       await h.session.prompt('hello');
       expect(h.created[0]?.cwd).toBe('/fixture');
+    });
+  });
+
+  await describe('agent-session — a worktree of its own for a new chat', async () => {
+    /** Makes `/own/1`, `/own/2`… and says what became of each. */
+    const maker = (fails: () => OwnFolderError | null = () => null) => {
+      const log: string[] = [];
+      let count = 0;
+      const makeOwnFolder: AgentSessionOptions['makeOwnFolder'] = async (cwd, { branch }) => {
+        const failure = fails();
+        if (failure) throw failure;
+        const path = `/own/${(count += 1)}`;
+        log.push(`${path} from ${cwd} on ${branch}`);
+        return {
+          cwd: path,
+          news: { how: 'own', branch: branch ?? 'lotsman/ab12cd', checkout: cwd },
+          keepFor: (id) => void log.push(`${path} for ${id}`),
+          discard: async () => void log.push(`${path} gone`),
+        };
+      };
+      return { log, makeOwnFolder };
+    };
+
+    await it('is made with the first message, and the agent works in it and is told once', async () => {
+      const { log, makeOwnFolder } = maker();
+      const h = harness({ bind: false, makeOwnFolder });
+      h.session.startConversation('/fixture');
+      h.session.chooseNewChatOwnFolder({ branch: 'feat/x' });
+      h.session.chooseNewChatAgent(null);
+      expect(log).toStrictEqual([]);
+      await h.session.prompt('hello');
+      const id = h.created[0]!.id;
+      expect(log).toStrictEqual(['/own/1 from /fixture on feat/x', `/own/1 for ${id}`]);
+      expect(h.created[0]?.cwd).toBe('/own/1');
+      expect(h.created[0]?.folderNews).toStrictEqual({ how: 'own', branch: 'feat/x', checkout: '/fixture' });
+      expect(h.snapshots.some((snapshot) => snapshot.makingFolder === true)).toBe(true);
+      expect(h.session.snapshot.makingFolder).toBe(undefined);
+      await h.session.prompt('again');
+      const [first, second] = h.agent.prompts.map((one) => JSON.stringify(one));
+      expect(first).toContain('is a git worktree that Lotsman made');
+      expect(second!.includes('git worktree')).toBe(false);
+      // The next new chat is an ordinary one again.
+      h.session.startConversation('/fixture');
+      await h.session.prompt('third');
+      expect(h.created[1]?.cwd).toBe('/fixture');
+      expect(h.created[1]?.folderNews).toBe(undefined);
+      expect(log.length).toBe(2);
+    });
+
+    await it('starts nowhere when it cannot be made, and the message goes back', async () => {
+      let failure: OwnFolderError | null = new OwnFolderError({ why: 'taken', branch: 'a' });
+      const { log, makeOwnFolder } = maker(() => failure);
+      const back: string[] = [];
+      const h = harness({ bind: false, makeOwnFolder, onNotStarted: (text) => back.push(text) });
+      h.session.startConversation('/fixture');
+      h.session.chooseNewChatOwnFolder({ branch: 'a' });
+      await h.session.prompt('hello');
+      expect(back).toStrictEqual(['hello']);
+      expect(h.opened.length).toBe(0);
+      expect(h.created.length).toBe(0);
+      const failed = h.session.snapshot.attachment;
+      expect(failed.status === 'failed' ? failed.kind : failed.status).toBe('folder');
+      const state = {
+        state: h.session.snapshot.state,
+        agent: agentStatus(failed),
+        sessionId: null,
+        startsConversation: true,
+      };
+      expect(composerView(state).status).toContain('already is a branch a');
+      expect(composerView(state).buttonEnabled).toBe(true);
+      failure = null;
+      h.session.chooseNewChatOwnFolder({ branch: 'b' });
+      await h.session.prompt('hello');
+      expect(log[0]).toBe('/own/1 from /fixture on b');
+      expect(h.session.snapshot.attachment.status).toBe('attached');
+      expect(h.created[0]?.cwd).toBe('/own/1');
+    });
+
+    await it('says nothing of a first try that failed once the next one works, also with an agent that runs', async () => {
+      let failure: OwnFolderError | null = null;
+      const h = harness({ bind: false, ...maker(() => failure) });
+      h.session.startConversation('/fixture');
+      await h.session.prompt('first');
+      h.session.startConversation('/fixture');
+      h.session.chooseNewChatOwnFolder({ branch: 'a' });
+      failure = new OwnFolderError({ why: 'taken', branch: 'a' });
+      await h.session.prompt('second');
+      expect(h.session.snapshot.attachment.status).toBe('failed');
+      failure = null;
+      await h.session.prompt('second');
+      expect(h.session.snapshot.attachment.status).toBe('attached');
+      expect(h.opened.length).toBe(1);
+    });
+
+    await it('waits for the next try when the agent does not start, and goes when there is none', async () => {
+      const { log, makeOwnFolder } = maker();
+      const h = harness({ bind: false, makeOwnFolder, failWith: new Error('it does not start') });
+      h.session.startConversation('/fixture');
+      h.session.chooseNewChatOwnFolder({ branch: null });
+      await h.session.prompt('hello');
+      await h.session.prompt('hello');
+      expect(log).toStrictEqual(['/own/1 from /fixture on null']);
+      // Another name: that is another worktree.
+      h.session.chooseNewChatOwnFolder({ branch: 'x' });
+      await h.session.prompt('hello');
+      expect(log.slice(1)).toStrictEqual(['/own/1 gone', '/own/2 from /fixture on x']);
+      h.session.startConversation('/fixture');
+      expect(log.at(-1)).toBe('/own/2 gone');
+      h.session.chooseNewChatOwnFolder({ branch: null });
+      await h.session.prompt('hello');
+      await h.session.shutdown();
+      expect(log.at(-1)).toBe('/own/3 gone');
+    });
+
+    await it('Stop ends the making, and the message goes back', async () => {
+      const back: string[] = [];
+      const makeOwnFolder: AgentSessionOptions['makeOwnFolder'] = (_cwd, _wish, signal) =>
+        new Promise((_resolve, reject) =>
+          signal.addEventListener('abort', () => reject(new OwnFolderError({ why: 'git', said: '' }))),
+        );
+      const h = harness({ bind: false, makeOwnFolder, onNotStarted: (text) => back.push(text) });
+      h.session.startConversation('/fixture');
+      h.session.chooseNewChatOwnFolder({ branch: null });
+      const turn = h.session.prompt('hello');
+      await h.waitUntil(() => h.session.snapshot.makingFolder === true);
+      h.session.stop();
+      await turn;
+      expect(back).toStrictEqual(['hello']);
+      expect(h.opened.length).toBe(0);
+      expect(h.session.snapshot.attachment.status).toBe('none');
+      expect(h.session.snapshot.state).toBe('stopped');
+    });
+
+    await it('is refused where none can be made, and forgotten with the folder', async () => {
+      const plain = harness({ bind: false });
+      plain.session.startConversation('/fixture');
+      expect(plain.session.snapshot.makesOwnFolder).toBe(undefined);
+      expect(() => plain.session.chooseNewChatOwnFolder({ branch: null })).toThrow();
+      const { log, makeOwnFolder } = maker();
+      const h = harness({ bind: false, makeOwnFolder });
+      expect(h.session.snapshot.makesOwnFolder).toBe(true);
+      h.session.startConversation('/fixture');
+      h.session.chooseNewChatOwnFolder({ branch: null });
+      h.session.chooseNewChatFolder('/other');
+      await h.session.prompt('hello');
+      expect(log).toStrictEqual([]);
+      expect(h.created[0]?.cwd).toBe('/other');
     });
   });
 

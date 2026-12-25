@@ -46,7 +46,12 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   ([ADR 0057](adr/0057-disk-space-and-what-agents-leave.md)), after everything that could keep it was looked at again,
   and never with `--force`. No tool lets an agent do it. What cannot be told keeps it. `<state dir>/disk-told.json`
   (`0600`) holds mount points and stages, no path of a project. Backup tier: `derived`.
-- **The one thing removed without a question is a session's own temporary folder** (same ADR, point 18), a day after
+- **A worktree Lotsman made for a chat** ([ADR 0060](adr/0060-a-working-folder-of-its-own.md)) is in
+  `$XDG_DATA_HOME/lotsman/worktrees/`, and `worktrees.d/` beside it (`0600`) says which session has which, with the path of
+  the repository. The two rules above hold for it too. Only one that no session ever got is taken back by itself: after a
+  start that failed, or ten minutes after a crash by the process that hosts the sessions, never when a file of somebody's is in it. By force only one that git was
+  still making, and only at `worktrees/<id>/<name>` of this very directory. Backup tier: `state`.
+- **The one thing of a session removed without a question is its own temporary folder** (same ADR, point 18), a day after
   the session was archived, deleted, or ended by the one that started it. `<state dir>/session-tmp/` (`0600`) says
   which session has which folder; a folder that is not written down there is never touched. No tool, no setting and no
   paired device reaches it. Backup tier: `derived`.

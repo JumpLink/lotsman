@@ -100,6 +100,19 @@ export function sessionTmpRoot(
 }
 
 /**
+ * Where the worktrees Lotsman makes for chats are (ADR 0060), and beside it `worktrees.d` with a note for each. In
+ * a Flatpak not the app's own data directory: the agents and git run on the host, and the path stays the same one.
+ */
+export function ownFoldersRoot(
+  env: NodeJS.ProcessEnv = process.env,
+  name: string = runDirName(),
+  sandboxed: boolean = isSandboxed(currentSandboxFacts()),
+): string {
+  const here = sandboxed && !envKnob(env, 'DATA_DIR');
+  return join(here ? join(homedir(), '.local', 'share', name) : dataDir(env, name), 'worktrees');
+}
+
+/**
  * The registry's latest adapter versions, checked at most once a day (issue #433): a cache, under
  * `$XDG_CACHE_HOME`. `LOTSMAN_ADAPTER_VERSIONS_FILE` overrides it.
  */

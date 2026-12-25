@@ -52,6 +52,8 @@ export interface NewChatCardOptions {
   /** A row that is a page of the composer's sheet was activated; open it over `anchor`. */
   readonly onPage: (page: ComposerPage, anchor: Gtk.Widget) => void;
   readonly onFolder: () => void;
+  /** The switch or the branch's name under it, each time either changes (ADR 0060). */
+  readonly onOwnFolder?: (on: boolean, branch: string) => void;
   /** A server's switch was flipped on the card. */
   readonly onMcpToggle?: (name: string, on: boolean) => void;
   readonly mcpDefaults?: McpDefaultsKeeper;
@@ -67,6 +69,14 @@ export interface NewChatCardOptions {
 export interface NewChatDeviceLabel {
   readonly title: string;
   readonly detail: string;
+}
+
+/** A worktree of its own for the waiting chat, as the card shows it. */
+export interface OwnFolderView {
+  readonly on: boolean;
+  readonly detail: string;
+  /** Git takes no branch of the name that is written there. */
+  readonly wrongName: boolean;
 }
 
 /** Who filled the card, and which MCP servers that session asks for beyond its own (ADR 0052). */
@@ -86,6 +96,14 @@ export class NewChatCardView {
   #agentRow: Adw.ComboRow | Adw.ActionRow | null = null;
   #agentLabels: readonly string[] = [];
   #rows: Gtk.Widget[] = [];
+  /** Right under the folder, and kept while the rows above are rebuilt: a name may be half written. */
+  readonly #own = new Adw.PreferencesGroup({ visible: false });
+  readonly #ownSwitch = new Adw.SwitchRow({
+    title: _('Own Working Folder'),
+    useMarkup: false,
+    subtitleLines: 6,
+  });
+  readonly #ownBranch = new Adw.EntryRow({ title: _('Branch Name (Optional)'), useMarkup: false });
   readonly #tools: Adw.PreferencesGroup;
   /** The *Device* row's group: shown only when another device can be chosen. */
   readonly #where: Adw.PreferencesGroup;
@@ -103,7 +121,7 @@ export class NewChatCardView {
   readonly #keepTools = new Adw.ButtonRow({ title: _('Use as Default for New Chats'), visible: false });
   #toggles: McpTogglesView = NO_MCP_TOGGLES;
   #proposed = false;
-  /** True while `setMcpToggles` moves a switch itself, so that move is not read as a click. */
+  /** True while `setMcpToggles` or `setOwnFolder` moves a switch itself, so that move is not read as a click. */
   #syncing = false;
   /** True while `setAgents` moves the selection itself, so that move is not read as a pick. */
   #selecting = false;
@@ -124,6 +142,10 @@ export class NewChatCardView {
       options.mcpDefaults?.keep(this.#toggles.toggles);
       this.#syncKeepTools();
     });
+    this.#own.add(this.#ownSwitch);
+    this.#own.add(this.#ownBranch);
+    this.#ownSwitch.connect('notify::active', () => this.#ownChanged());
+    this.#ownBranch.connect('changed', () => this.#ownChanged());
     this.#where = new Adw.PreferencesGroup({ visible: false });
     this.#setup = new Adw.PreferencesGroup({
       title: _('Not set up yet'),
@@ -138,6 +160,7 @@ export class NewChatCardView {
     const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 24 });
     column.append(this.#where);
     column.append(this.#group);
+    column.append(this.#own);
     column.append(this.#setup);
     column.append(this.#updates);
     column.append(this.#tools);
@@ -257,6 +280,23 @@ export class NewChatCardView {
       this.#updates.add(row);
       return row;
     });
+  }
+
+  /** `null`: the folder can have none, and nothing of it is shown. What was written goes with it. */
+  setOwnFolder(own: OwnFolderView | null): void {
+    this.#syncing = true;
+    this.#own.visible = own !== null;
+    if (own === null) this.#ownBranch.text = '';
+    this.#ownSwitch.active = own?.on === true;
+    this.#ownSwitch.subtitle = own?.detail ?? '';
+    this.#ownBranch.visible = own?.on === true;
+    if (own?.wrongName) this.#ownBranch.add_css_class('error');
+    else this.#ownBranch.remove_css_class('error');
+    this.#syncing = false;
+  }
+
+  #ownChanged(): void {
+    if (!this.#syncing) this.#options.onOwnFolder?.(this.#ownSwitch.active, this.#ownBranch.text);
   }
 
   static #plainCaption(): string {

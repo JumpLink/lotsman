@@ -164,6 +164,7 @@ import {
   type TakeOverTarget,
   type TranscriptHistory,
   folderGone,
+  folderTitle,
   type ShelfOp,
 } from '@lotsman/core';
 import {
@@ -189,6 +190,7 @@ import {
   type SpeechEngine,
   type VoiceSetup,
   type McpDefaultsKeeper,
+  type OwnFolderHost,
 } from '@lotsman/widget';
 import {
   APP_NAME,
@@ -486,6 +488,13 @@ export interface MainWindowOptions {
   readonly adapterOffers?: readonly AdapterOffer[];
   /** Called with the folder the person chose for a new conversation, so the host can remember it. */
   readonly onFolderUsed?: (cwd: string) => void;
+  /** Worktrees Lotsman makes for new chats (ADR 0060). Absent: New Chat does not offer them. */
+  readonly ownFolder?: OwnFolderHost & {
+    /** Where they all are, for a chat's header. */
+    readonly root: () => string;
+    /** `fresh` takes the place of `old` (ADR 0029), and with it its worktree. */
+    readonly moved: (old: string, fresh: string) => void;
+  };
   /** What New chat remembered at startup: the agent used last and, per agent, model and effort. */
   readonly newSessionMemory?: NewSessionMemory;
   /** The memory after a new conversation started, for the host to persist. */
@@ -827,6 +836,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** `win.take-over` and `win.take-over-quick`, switched with the remote session on screen. */
   readonly #takeOverActions: Gio.SimpleAction[] = [];
   #copyIdAction: Gio.SimpleAction | null = null;
+  #openFolderAction: Gio.SimpleAction | null = null;
   /** Sessions of this device the person is moving away now: one dialog and one offer each. */
   readonly #movingAway = new Set<string>();
   /** The pulls that run here, by device, and which device has to wait before it offers again. */
@@ -1163,6 +1173,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installOpenParent();
     this.#installTakeOver();
     this.#installCopyId();
+    this.#installOpenFolder();
     this.#installMainSession();
     this.#installOnlyHere();
     this.#installReceivedFiles();
@@ -1339,6 +1350,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.#lastCwd = cwd;
         options.onFolderUsed?.(cwd);
       },
+      // The main session works where it is.
+      ...(options.ownFolder && !main ? { ownFolder: options.ownFolder } : {}),
       // One memory for the window's chats, so the next New chat in any of them starts where this one did.
       newSessionMemory: () => this.#newSessionMemory,
       onNewSessionUsed: (spec) => {
@@ -2536,6 +2549,36 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#copyIdAction = action;
   }
 
+  /** `win.open-folder`: the working folder of the chat on screen, which can be one nobody finds by browsing. */
+  #installOpenFolder(): void {
+    const action = new Gio.SimpleAction({ name: 'open-folder', enabled: this.#openRecord !== null });
+    action.connect('activate', () => {
+      const cwd = this.#openRecord?.cwd;
+      if (cwd === undefined) return;
+      const fail = (reason: string): void =>
+        this._toasts.add_toast(
+          new Adw.Toast({
+            title: fmt(_('The folder could not be opened: {reason}'), { reason }),
+            useMarkup: false,
+          }),
+        );
+      if (folderGone(cwd)) return fail(_('it is not there'));
+      const launcher = new Gtk.FileLauncher({ file: Gio.File.new_for_path(cwd) });
+      launcher.launch(this, null, (_launcher, result) => {
+        try {
+          launcher.launch_finish(result);
+        } catch (error) {
+          // Closing the choice of a program is no failure.
+          if (error instanceof GLib.Error && error.matches(Gtk.DialogError, Gtk.DialogError.DISMISSED))
+            return;
+          fail(error instanceof Error ? error.message : String(error));
+        }
+      });
+    });
+    this.add_action(action);
+    this.#openFolderAction = action;
+  }
+
   #idOnScreen(): string | null {
     return this.#openRecord?.id ?? this.#remoteSessions?.current()?.sessionId ?? null;
   }
@@ -2558,6 +2601,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#openRecord = record;
     this.#syncShelfActions();
     if (this.#renameAction) this.#renameAction.enabled = record !== null;
+    if (this.#openFolderAction) this.#openFolderAction.enabled = record !== null;
     if (this.#copyIdAction) this.#copyIdAction.enabled = this.#idOnScreen() !== null;
     const subagent = record !== null && isAgentChild(record);
     if (this.#resetAction) this.#resetAction.enabled = record !== null && !subagent;
@@ -3139,6 +3183,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (!slot) return;
     this.#resetSlots.delete(chat);
     this.#desk.moved(slot.from, id);
+    this.#options.ownFolder?.moved(slot.from, id);
     const setParent = this.#options.setParent;
     try {
       if (setParent && slot.parent !== undefined) setParent(id, slot.parent);
@@ -3426,7 +3471,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this._contentTitle.title = labelOf(record);
     this._contentTitle.subtitle = isAgentChild(record)
       ? fmt(_('Subagent of {parent}'), { parent: this.#parentLabel(record) })
-      : displayCwd(record.cwd, GLib.get_home_dir());
+      : folderTitle(record.cwd, GLib.get_home_dir(), this.#options.ownFolder?.root() ?? null);
     this._contentHeader.showTitle = true;
   }
 

@@ -138,7 +138,12 @@ const hostOptions = (service: SessionService) => ({
       cwd,
     };
   },
-  optionsFor: (spec: { command: AgentSessionOptions['command'] }) => ({ ...spec }),
+  optionsFor: (spec: { command: AgentSessionOptions['command'] }) => ({
+    ...spec,
+    makeOwnFolder: async () => {
+      throw new Error('no device gets one');
+    },
+  }),
   resume: (id: string) =>
     id === STORED
       ? { spec: { command: OPENCODE_COMMAND }, session: { id: STORED, cwd: '/synthetic/project' } }
@@ -264,6 +269,13 @@ export default async () => {
           'does not open',
         );
         expect(await failure(raw.command('restartAgent', []))).toContain('may not do that');
+        // Nor does it have a worktree made here (ADR 0060).
+        expect(await failure(raw.command('chooseNewChatOwnFolder', [{ branch: null }]))).toContain(
+          'may not do that',
+        );
+        // The host could make one, and does not say so to a device.
+        expect(service.find(STORED)!.controller.snapshot.makesOwnFolder).toBe(true);
+        expect('makesOwnFolder' in (raw.read('snapshot') as object)).toBe(false);
         // The row's "Restart Agent" goes to the host, which checks the right on every call (#433).
         expect(await caller.call('restart', { id: STORED })).toBe('none');
         nodes.deny('start');

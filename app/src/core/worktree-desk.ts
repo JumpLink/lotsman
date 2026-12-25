@@ -7,6 +7,7 @@
 import {
   isInside,
   keptBecause,
+  OWN_FOLDER_LOCK,
   pathPatterns,
   pathsInUse,
   QUIET_MS,
@@ -21,6 +22,7 @@ import {
 } from '@lotsman/core';
 
 import { runQuietly } from './disk-script.ts';
+import type { OwnFolders } from './own-folders.ts';
 
 /** A session as far as a worktree is concerned. */
 export interface SessionFolder extends WorktreeSession {
@@ -148,6 +150,8 @@ export interface WorktreeLookOptions {
   readonly onProgress?: (done: number, total: number) => void;
   /** Look at this one alone; the others are only listed, for what lies in what. */
   readonly only?: string;
+  /** Those Lotsman made for chats (ADR 0060): looked at whether or not a session still names their folder. */
+  readonly own?: OwnFolders | null;
 }
 
 export interface WorktreeLook {
@@ -160,7 +164,11 @@ export async function lookAtWorktrees(options: WorktreeLookOptions): Promise<Wor
   const { sessions, signal, only } = options;
   const begun = Date.now();
   const all = [...new Set(sessions.map(({ cwd }) => cwd))].filter(plain);
-  const { real, commons } = await lookAtFolders(all.slice(0, FOLDERS_MOST), signal);
+  const [{ real, commons: used }, own] = await Promise.all([
+    lookAtFolders(all.slice(0, FOLDERS_MOST), signal),
+    options.own?.proven(signal) ?? new Map<string, never>(),
+  ]);
+  const commons = [...new Set([...used, ...[...own.values()].map(({ common }) => common)])];
   const listed = (
     await inTurns(commons, async (common) => {
       const said = await text(
@@ -203,6 +211,7 @@ export async function lookAtWorktrees(options: WorktreeLookOptions): Promise<Wor
         .map(({ id, goesOn }) => ({ id, goesOn })),
       inUse: inUse === null ? null : inUse.has(one.path),
       holdsAnother: listed.some(({ path }) => path !== one.path && isInside(path, one.path)),
+      ...(own.has(one.path) ? { own: true as const } : {}),
     };
   };
   return {
@@ -236,18 +245,21 @@ export type RemoveResult =
 export async function removeWorktree(
   shown: Worktree,
   sessions: () => readonly SessionFolder[],
+  own: OwnFolders | null = null,
 ): Promise<RemoveResult> {
-  const { worktrees } = await lookAtWorktrees({ sessions: sessions(), only: shown.path });
+  const { worktrees } = await lookAtWorktrees({ sessions: sessions(), only: shown.path, own });
   const now = worktrees[0];
   if (!now?.state || !shown.state) return { removed: false, because: now ? ['unknown'] : [] };
   const because = keptBecause(now, Date.now());
   if (because.length > 0) return { removed: false, because };
   if (now.state.head !== shown.state.head || now.branch !== shown.branch) return { removed: false, because };
   // No limit: ended halfway, half a folder would be left.
-  const { code } = await runQuietly(
-    ['git', `--git-dir=${now.common}`, 'worktree', 'remove', '--', now.path],
-    { limitMs: null },
-  );
+  const git = async (...rest: string[]): Promise<number | null> =>
+    (await runQuietly(['git', `--git-dir=${now.common}`, 'worktree', ...rest], { limitMs: null })).code;
+  const unlocked = now.own && now.locked && (await git('unlock', '--', now.path)) === 0;
+  const code = await git('remove', '--', now.path);
+  if (code === 0) own?.removed(now.path);
+  else if (unlocked) await git('lock', '--reason', OWN_FOLDER_LOCK, '--', now.path);
   return code === 0 ? { removed: true } : { removed: false, because: [], refused: true };
 }
 
