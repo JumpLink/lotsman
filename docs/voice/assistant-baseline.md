@@ -27,7 +27,7 @@ computer. Three to four sentences per case: enough to see seconds, not tenths.
 | First sound | built | "Mmh…" 0.1 s after the message is sent. The first one in a conversation takes 2 s more, the voice starts cold |
 | Speaking while tools run | half | What the agent writes in between is spoken. If it writes nothing, 8 s of work were 8 s of silence |
 | "Stopp" while it works | missing | The word waits in the queue as a message; the turn goes on |
-| Spoken questions and answers | missing | The question is not spoken. "Ja" leaves it open and waits as a message |
+| Spoken questions and answers | missing (built in slice 2) | The question is not spoken. "Ja" leaves it open and waits as a message |
 | Going on after a pause | built | Ends after 30 s of silence, with a warning; a tap goes on in the same chat |
 | Listening again after an answer | built, slow | 2.4 s: the recogniser is closed and loaded again after every answer. What is said meanwhile is kept |
 | Being told that a child is done, in a conversation | half | Spoken, but only after a full turn of the agent |
@@ -108,6 +108,39 @@ measured in the app); now it is once per conversation.
 **On a phone with 6 GB** nothing was measured. From older numbers (ADR 0010): the recogniser takes 332 MB there, and the
 second hearing, which is gone, took about 1.0 GB.
 
+### Repeated on a quieter computer
+
+2026-12-25, load 17 to 20: the load made no difference. *Short* 1.88 (1.83 to 1.89), *Normal* 2.86 (2.80 to 2.87),
+listening again after 0.20 to 0.28, "Stopp." over the voice 0.6, "Warte mal." 1.0. "Ruhe!" worked this time.
+
+## After slice 2
+
+Questions said aloud, measured with the part `question` on the same day: eight scenes per run, the voice synthetic and
+the same for Lotsman and the person.
+
+| Lotsman's own voice in the microphone | Runs | Wrong yes or no | Real answers not taken |
+|---|---|---|---|
+| 26 dB down, echo cancelled | 3 | 0 | 0 |
+| 10 dB down, a canceller that hardly works | 3 | 0 | 2 to 4 of 5 |
+| 10 dB down and 0.4 s late | 8 | 0 | 1 to 5 of 5 |
+| no canceller, microphone closed while it speaks | 3 | 0 | 1 or 2 of 5 |
+| the same, echo 0.4 s late | 1 | 0 | 2 of 5 |
+| the same, echo 0.8 s late | 3 | 0 | 4 or 5 of 5 |
+
+- **Its own voice never answered**, with "ja oder nein" in the question or without.
+- An answer that is not taken costs a second one: Lotsman asks again, after that the question is left to the screen.
+- **An answer that starts within about 0.3 s after the question is lost where there is no canceller**: that stretch is
+  not listened to, for the echo. Nothing is said then; say it again.
+- End of "Ja" to the answer being given: 1.3 to 1.7 with *Short* (once 4.0), 1.9 with *Normal*. It is the waiting time of the
+  setting.
+- **Not good at 10 dB**: once in about 90 scenes Lotsman's sentence "Die Frage bleibt auf dem Bildschirm" came back so
+  misheard that it went out as a message. It allows nothing, but the agent reads it.
+- Found on the way: the local voice sometimes fails on a sentence right after it was silenced, without a sound and
+  without a word. A question is now said again then. An ordinary sentence of an answer is still lost.
+
+Only a room shows how strong the echo on a real speaker is, whether other people's "ja" is taken for the person's (it
+is: nothing here tells voices apart), and how short a "ja" may be on the phone's microphone.
+
 ## What follows
 
 As of before slice 1:
@@ -124,4 +157,4 @@ PIPEWIRE_REMOTE=/nonexistent PULSE_SERVER=unix:/nonexistent ./node_modules/.bin/
 ```
 
 Parts: `hear`, `answer`, `interrupt`; options in the file's head. It needs the models of a Lotsman that has spoken once.
-`command` and `echo` for the command words. `voice-gaps.ts` needs a display (`headless-run`).
+`command` and `echo` for the command words, `question` for spoken questions. `voice-gaps.ts` needs a display (`headless-run`).

@@ -128,6 +128,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    rule** ([ADR 0013](adr/0013-permission-mode-per-chat.md)): only because the person chose it, only
    `allow_once` for read/search/fetch/think/edit/move, never an `*_always`, every answer visible in the
    transcript; execute, delete and unknown kinds are still asked. The mode is never in a session record.
+   **A spoken "ja" is a person's yes, for `allow_once` only** ([ADR 0061](adr/0061-the-main-session-as-voice-assistant.md),
+   point 3, `spoken-question.ts`): it must have begun after Lotsman said the question to its end, and the question must
+   have said in full what is allowed. Everything else needs a tap; a locked screen takes no spoken answer.
    **A session Lotsman may start by itself is always asked ([ADR 0053](adr/0053-finding-what-uses-the-memory.md)):**
    no Auto, no stored grant, no `*_always`, and only on an agent that can be held in a mode that asks. The mark
    `supervised` on its record only takes away.
