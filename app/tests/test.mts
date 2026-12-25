@@ -1,6 +1,8 @@
 // Test entry: aggregates every *.test.ts suite (each a default-exported async fn) and runs them
 // under @gjsify/unit, on GJS and Node both (`gjsify test`). Keep this list in sync when adding a
 // test file.
+import './support/run-folder.ts';
+
 import { run } from '@gjsify/unit';
 
 import jsonrpc from './unit/acp/jsonrpc.test.ts';

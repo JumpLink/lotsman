@@ -24,6 +24,8 @@
  * `PROBE_PNG` is a path prefix: `<prefix>-<bar>-{idle,stop,queued,sent}.png` at the window size
  * (`PROBE_WIDTH`, default 360). Exits 1 on any failure; without libpriel the Priel half is skipped with a line.
  */
+import '../support/run-folder.ts';
+
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Graphene from '@girs/graphene-1.0';

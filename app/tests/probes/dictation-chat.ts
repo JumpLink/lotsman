@@ -21,6 +21,8 @@
  *
  * Exits 1 on any failure. Without libpriel the Priel half is skipped and says so.
  */
+import '../support/run-folder.ts';
+
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';

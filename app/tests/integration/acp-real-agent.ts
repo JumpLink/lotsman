@@ -16,6 +16,8 @@
  *   gjsify workspace lotsman-cli test:real-agent
  */
 
+import '../support/run-folder.ts';
+
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

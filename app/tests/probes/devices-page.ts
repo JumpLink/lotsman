@@ -11,6 +11,8 @@
  * <werkstatt>/scripts/headless-run --size 360x780 -- ./node_modules/.bin/gjsify run /tmp/devices-page.gjs.mjs
  * ```
  */
+import '../support/run-folder.ts';
+
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

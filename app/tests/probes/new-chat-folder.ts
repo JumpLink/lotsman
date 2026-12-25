@@ -7,6 +7,8 @@
  * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{temporary,worktree}.png`; `PROBE_WIDTH` as in `mcp-page.ts`,
  * and run the same way.
  */
+import '../support/run-folder.ts';
+
 import Adw from '@girs/adw-1';
 import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
