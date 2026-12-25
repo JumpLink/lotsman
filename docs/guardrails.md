@@ -46,10 +46,10 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   ([ADR 0057](adr/0057-disk-space-and-what-agents-leave.md)), after everything that could keep it was looked at again,
   and never with `--force`. No tool lets an agent do it. What cannot be told keeps it. `<state dir>/disk-told.json`
   (`0600`) holds mount points and stages, no path of a project. Backup tier: `derived`.
-- **The one thing removed without a question is a session's own temporary folder** (same ADR, point 18), a day after the
-  person archived or deleted the session. `<state dir>/session-tmp/` (`0600`) says which session has which folder; a
-  folder that is not written down there is never touched. No tool, no setting and no paired device reaches it.
-  Backup tier: `derived`.
+- **The one thing removed without a question is a session's own temporary folder** (same ADR, point 18), a day after
+  the session was archived, deleted, or ended by the one that started it. `<state dir>/session-tmp/` (`0600`) says
+  which session has which folder; a folder that is not written down there is never touched. No tool, no setting and no
+  paired device reaches it. Backup tier: `derived`.
 - **`LOTSMAN_ACP_TRACE=1`** writes the ACP wire of every agent this process starts (each line out, each
   line in, the close) to `<state dir>/acp-trace.jsonl`, `0600` in a `0700` directory. At 64 MB the file
   becomes `acp-trace.1.jsonl` and replaces the one before, so 128 MB is the most there is; the handshake

@@ -100,9 +100,14 @@ every agent Lotsman starts gets a `TMPDIR` that belongs to its session.
 
 **When it goes.** Lotsman removes it by itself when all of this holds:
 
-- every session it belonged to is in the archive or deleted, for a day. A session that only rests has not ended. What
-  never became a session (a question for the list of models) belongs to nobody and has; a task's run has when no
-  question of it is open;
+- every session it belonged to has ended, a day ago or more. A session ends when it is archived or deleted, or when the
+  session that started it ends it (`lotsman_session_stop` with `end`), whichever came first: most leftovers were of such
+  sub-sessions, and nobody archives those. The desk writes that end into the folder's note once the agent is gone.
+  Whoever opens the session, writes to it or starts it takes it back. A stop alone is no end, and a session that only
+  rests has not ended. Each session ends for itself: the children of an ended one go on and keep their folders;
+- no session that goes on works in it, as a child does that its parent gave a worktree in there;
+- what never became a session (a question for the list of models) belongs to nobody and has ended; a task's run has when
+  no question of it is open;
 - nothing in it changed for a day. That is the kernel's time (`ctime`), because unpacking an archive sets the other one back;
 - no program has it: in its environment, command line, working directory, open files or mapped libraries, or by still
   running in the scope its agent had;
@@ -121,11 +126,12 @@ it by its name between the last look and the end. If its session came back meanw
 link is followed, and only folders that are written down are touched, because another Lotsman may keep its own in the
 same place.
 
-**Why this one without a question, when point 15 stays off.** A worktree was made by an agent, somewhere in the person's
-folders, and whether it is still wanted is a guess from its state. Here nothing is guessed about the owner: Lotsman made
-the folder, wrote down for which session, and told the agent that it goes. The end of the session is the person's own
-act, archive or delete, and a day lies between that and the removal. No agent, no tool and no paired device can start
-it or change its rule, and there is no setting for it.
+**Why this one without a question, when point 15 stays off.** A worktree was made by an agent, somewhere in the
+person's folders, and whether it is still wanted is a guess from its state. Here nothing is guessed about the owner:
+Lotsman made the folder, wrote down for which session, and told the agent that it goes. The end is an act of its own,
+by the person or by the session that started this one, and a day lies between that and the removal. So an agent can
+bring about that the folder of a sub-session of its own goes a day later, as it can end that session; nothing else. No
+tool and no paired device can start a removal or change its rule, and there is no setting for it.
 
 ## Consequences
 
@@ -142,7 +148,10 @@ it or change its rule, and there is no setting for it.
 - Measured with 60 synthetic worktrees of 1000 files: 0.7 s for the look, 11 ms for the free space, and the window's
   main loop never waited longer than 11 ms.
 - In a Flatpak all of it runs on the host. **Not tested in a real Flatpak or on a phone.**
-- **A session that is never archived keeps its folder.** *Tidy Up…* (ADR 0055) is what ends old ones.
+- **A session nobody ends keeps its folder.** *Tidy Up…* (ADR 0055) is what ends old ones.
+- **Nothing happens to a session that runs when this version starts.** Its agent has no `TMPDIR` of Lotsman's and goes
+  on in `/tmp` until its next start; from then on it has a folder. What it left in `/tmp` before stays there, for
+  point 17.
 - **The folder is below the home.** A program that looks upwards from its temporary folder for a `package.json` or a
   `.git` finds what lies in the home, which it did not from `/tmp`.
 - A test repository without a remote keeps a folder for good: nothing says that its commits do not matter.
@@ -160,5 +169,7 @@ it or change its rule, and there is no setting for it.
   `/tmp`. A `TMPDIR` in its `settings.json` wins. Pi leaves about 3 MB per session, a cache of Node's.
 - Measured: a pass over a folder of 200,000 files takes 3 to 6 s beside the window. With 1000 sessions the main loop waited
   65 ms at most, and an agent's start looks up its folder in as long, once.
+- Checked with Lotsman's own work: its tests on Node and on GJS pass with such a `TMPDIR` on disk, with the
+  longest path of 70 bytes, and so do two probes of its window.
 - Checked in a sandbox of the GNOME runtime: a folder in `~/.cache` made inside is there on the host, and `flatpak-spawn`
   hands the variable over. The packaged Lotsman was not started.
