@@ -348,6 +348,12 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **The window no longer grows for as long as it is open, and stands still less.** Every chat you had opened stayed in
+  memory until Lotsman was closed, and so did every settings menu; the list kept the whole transcript of every session;
+  and a row of the list cost so much to build that a few searches among 300 sessions took a gigabyte. A chat that is
+  closed is now really gone, the list holds no transcripts, and its rows stay when only their time changes or a search
+  ends.
+
 - **Many agents no longer slow down the whole desktop through gvfs.** Each file an agent's programs renamed or deleted
   with GLib went to `gvfsd-metadata`, which held 10 GB and a full core after two days of test runs. Agents, their MCP
   servers and the shipped `lotsman listen` unit now start with `GIO_USE_VFS=local`; set the variable yourself to keep gvfs.
