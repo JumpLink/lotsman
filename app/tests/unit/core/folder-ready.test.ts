@@ -38,6 +38,9 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 const text = (path: string): string => readFileSync(path, 'utf8');
 const listed = (path: string): string[] => (existsSync(path) ? readdirSync(path) : []);
 
+/** Makes a `sleep` one that nobody else on this computer has, so that a test finds only its own programs. */
+const OWN = `${process.pid}${Math.floor(Math.random() * 1e6)}`;
+
 export default async () => {
   await describe('folder ready: the rules', async () => {
     await it('takes plain files within the limits, and names the rest', async () => {
@@ -229,7 +232,7 @@ export default async () => {
       await bench(`cat > ssh <<'S'
 #!/bin/sh
 printf '%s\\n' "$*" "$GIT_TERMINAL_PROMPT $GIT_ASKPASS $SSH_ASKPASS $SSH_ASKPASS_REQUIRE" >>"$(dirname "$0")/asked"
-sleep 47
+sleep 47.${OWN}
 S
         chmod +x ssh; git -C main remote set-url origin ssh://example.invalid/x.git; git -C main config core.sshCommand "$ROOT/ssh"`, async ({
         root,
@@ -245,7 +248,7 @@ S
         expect(asked).toContain('0 false false never');
         const left = await sh(
           root,
-          `find main/.git -name '*.lock' -o -name 'tmp_*'; pgrep -fx 'sleep 47' || true`,
+          `find main/.git -name '*.lock' -o -name 'tmp_*'; pgrep -fx 'sleep 47[.]${OWN}' || true`,
         );
         expect(left.trim()).toBe('');
       });
@@ -370,18 +373,18 @@ S
     await it('Stop and the time limit end all it started, also what left its group', async () => {
       await withFolder(async (dir) => {
         const running = async (): Promise<string> =>
-          (await sh(dir, `pgrep -fx 'sleep 4[56]' || true`)).trim();
+          (await sh(dir, `pgrep -fx 'sleep 4[56][.]${OWN}' || true`)).trim();
         const stop = new AbortController();
-        const stopped = run(dir, 'echo begun; setsid sleep 45 & sleep 46', stop.signal);
-        while (!(existsSync(join(dir, 'log')) && text(join(dir, 'log')).includes('begun'))) await wait(20);
+        const stopped = run(dir, `setsid sleep 45.${OWN} & sleep 46.${OWN}`, stop.signal);
+        while ((await running()).split('\n').length < 2) await wait(20);
         stop.abort();
         expect((await stopped).how).toBe('stopped');
         expect(await running()).toBe('');
-        expect((await run(dir, 'sleep 45', never, 300)).how).toBe('late');
+        expect((await run(dir, `sleep 45.${OWN}`, never, 300)).how).toBe('late');
         expect(await running()).toBe('');
         // What it leaves behind when it is done goes too, and nobody waits for that.
         const begun = Date.now();
-        expect((await run(dir, 'sleep 46 & echo ready')).how).toBe('ended');
+        expect((await run(dir, `sleep 46.${OWN} & echo ready`)).how).toBe('ended');
         expect(Date.now() - begun < 20_000).toBe(true);
         expect(await running()).toBe('');
       });
