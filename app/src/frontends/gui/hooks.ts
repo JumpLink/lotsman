@@ -305,6 +305,15 @@ export interface LotsmanHooks extends FrameworkHooks {
    */
   memory?: string;
 
+  /**
+   * `LOTSMAN_APP_PROCESSOR` — show the banner of an overloaded processor (ADR 0063) without being it: `session`
+   * (the first session of the list, and two starts that wait), `container` or `fine`. Nothing is started.
+   */
+  processor?: string;
+
+  /** `LOTSMAN_APP_PROCESSOR_PAGE` — open *Processor Use* through `win.processor`, as the menu and the banner do. */
+  processorPage?: boolean;
+
   /** `LOTSMAN_APP_MEMORY_PAGE` — open *Memory Use* through `win.memory`, as the menu and the banner do. */
   memoryPage?: boolean;
 
@@ -446,6 +455,8 @@ export function readHooks(env: Record<string, string | undefined> = process.env)
     noticeDismiss: hookFlag(env, 'NOTICE_DISMISS'),
     memory: hookValue(env, 'MEMORY'),
     memoryPage: hookFlag(env, 'MEMORY_PAGE'),
+    processor: hookValue(env, 'PROCESSOR'),
+    processorPage: hookFlag(env, 'PROCESSOR_PAGE'),
     disk: hookValue(env, 'DISK'),
     diskPage: hookFlag(env, 'DISK_PAGE'),
     noAgent: hookFlag(env, 'NO_AGENT'),

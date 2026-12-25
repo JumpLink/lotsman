@@ -375,6 +375,14 @@ menu primary_menu {
       action: "win.memory";
     }
 
+    // `win.processor` (ADR 0063): what uses the processor, and the sessions that wait for it. Not there where the
+    // kernel does not say.
+    item {
+      label: _("Processor Use");
+      action: "win.processor";
+      hidden-when: "action-missing";
+    }
+
     // `win.disk` (ADR 0057): the free disk space, and the worktrees agents left.
     item {
       label: _("Disk Use");

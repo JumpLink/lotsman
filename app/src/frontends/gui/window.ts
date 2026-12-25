@@ -207,6 +207,7 @@ import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
 import { MemoryAgent, type MemoryAgentPorts } from '../../core/memory-agent.ts';
 import { memoryNotice, type TitleOf } from '../../core/memory-notice.ts';
+import { processorNotice } from '../../core/processor-notice.ts';
 import { moveOthersConfirmation } from '../../core/account-state.ts';
 import { ContinuationQueue } from '../../core/continuation-queue.ts';
 import { roomForSession } from '../../core/memory-watch.ts';
@@ -304,6 +305,7 @@ import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
 import { showDiskUse, type DiskHost } from './disk-page.ts';
 import { showMemoryUse, type MemoryUseHost } from './memory-page.ts';
+import { showProcessorUse, type ProcessorHost } from './processor-page.ts';
 import { showReceivedFiles } from './received-files.ts';
 import { showDeleteDialog, showDeleteLeftovers } from './delete-dialog.ts';
 import { showTidyDialog } from './tidy-dialog.ts';
@@ -435,6 +437,8 @@ export interface MainWindowOptions {
   readonly memoryState?: () => MemoryWatchState | Promise<MemoryWatchState>;
   /** What uses the memory (ADR 0053), for *Memory Use*. Absent: no entry, and the banner only closes. */
   readonly memoryUse?: MemoryUseHost;
+  /** Who uses an overloaded processor, and what waits for it (ADR 0063). Absent: no notice, nothing waits. */
+  readonly processor?: ProcessorHost;
   /** The free disk space and what agents left on it (ADR 0057). Absent: no banner and no entry. */
   readonly disk?: DiskHost;
   /** The agent that looks for the cause (ADR 0053); the window adds the start. */
@@ -830,6 +834,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   });
   readonly #memoryBanner = new Adw.Banner({ revealed: false, useMarkup: false });
   #memoryText: string | null = null;
+  /** Which overload the banner spoke of last (ADR 0063); its numbers change without a reason to say it again. */
+  #processorTold: string | null = null;
   readonly #diskBanner = new Adw.Banner({ revealed: false, useMarkup: false });
   /** Which disk at which stage the banner speaks of; the amount in its line does not change every minute. */
   #diskTold: string | null = null;
@@ -1073,10 +1079,9 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#stack.visibleChildName = 'closed';
     this.#waitingBanner.connect('button-clicked', () => this.#openWaiting());
     const content = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
-    this.#memoryBanner.buttonLabel = options.memoryUse ? _('Details') : _('Got it');
     this.#memoryBanner.connect('button-clicked', () => {
       this.#memoryBanner.revealed = false;
-      this.activate_action('memory', null);
+      this.activate_action(this.#memoryText === null ? 'processor' : 'memory', null);
     });
     content.append(this.#memoryBanner);
     this.#diskBanner.buttonLabel = _('Details');
@@ -1207,6 +1212,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installReceivedFiles();
     this.#installMemoryUse();
     this.#installDiskUse();
+    this.#installProcessorUse();
     this.#installSearch(app);
     if (options.shelf) this.#installShelf(options.shelf);
     // The voice belongs to the chat on screen: a hold or a listen never reaches a hidden one.
@@ -1935,6 +1941,9 @@ export class MainWindow extends Adw.ApplicationWindow {
         // A top-level session on purpose (`root`) gets no parent; otherwise the asking session, or the pin.
         start: (spec, prompt, ask, parent, root, asksFor) =>
           this.#proposeStart(spec, prompt, ask, root ? null : (parent ?? this.#mainPin), asksFor),
+        ...(this.#options.processor
+          ? { holdStart: this.#options.processor.hold, dropStart: this.#options.processor.takeBack }
+          : {}),
         send: (id, text, interrupt) => this.#sendTo(id, text, interrupt === true),
         // ADR 0032: the asking session's own chat shows the card; a session without a live chat is not asked.
         ask: async (id, ask) => {
@@ -2314,6 +2323,37 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.add_action(action);
   }
 
+  /** `win.processor` (ADR 0063): what uses the processor and what waits for it. */
+  #installProcessorUse(): void {
+    const host = this.#options.processor;
+    if (!host) return;
+    const ids = () => this.#records.map(({ id }) => id);
+    const action = new Gio.SimpleAction({ name: 'processor' });
+    let changed: (() => void) | null = null;
+    action.connect('activate', () => {
+      const page = showProcessorUse(this, {
+        threads: host.threads,
+        overloaded: () => host.state(ids()).overloaded,
+        waiting: () => host.waiting(ids()),
+        look: () => host.look(ids()),
+        startNow: host.startNow,
+        titleOf: this.#titleOf,
+        open: (id) => {
+          const record = this.#sessions.select(id);
+          if (record) this.#open(record);
+        },
+      });
+      changed = page.changed;
+      page.dialog.connect('closed', () => (changed = null));
+    });
+    this.add_action(action);
+    host.follow(() => {
+      this.#showProcessor();
+      changed?.();
+    });
+    this.#showProcessor();
+  }
+
   /** `win.disk` (ADR 0057): what takes the disk space, from the banner's button and the main menu. */
   #installDiskUse(): void {
     const { disk } = this.#options;
@@ -2484,10 +2524,39 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (this.#closing) return;
     this.#memoryAgent?.follow(state);
     const text = memoryNotice(state, this.#titleOf);
-    if (text === this.#memoryText) return;
+    if (text === this.#memoryText) {
+      // A title may be known by now that was not when the processor was measured.
+      if (text === null) this.#showProcessor();
+      return;
+    }
     this.#memoryText = text;
-    if (text !== null) this.#memoryBanner.title = text;
-    this.#memoryBanner.revealed = text !== null;
+    if (text === null) {
+      this.#memoryBanner.revealed = false;
+      this.#processorTold = null;
+      return this.#showProcessor();
+    }
+    this.#memoryBanner.buttonLabel = this.#options.memoryUse ? _('Details') : _('Got it');
+    this.#memoryBanner.title = text;
+    this.#memoryBanner.revealed = true;
+  }
+
+  /** The same line for an overloaded processor (ADR 0063), while memory has nothing to say. */
+  #showProcessor(): void {
+    const host = this.#options.processor;
+    if (!host || this.#closing || this.#memoryText !== null) return;
+    const ids = this.#records.map(({ id }) => id);
+    const state = host.state(ids);
+    const waiting = host.waiting(ids).length;
+    const text = processorNotice(state, host.threads, waiting, this.#titleOf);
+    // Dismissed, it comes back for another overload, and when the first session waits.
+    const told = text === null ? null : `${state.since} ${waiting > 0}`;
+    if (text !== null) {
+      this.#memoryBanner.buttonLabel = _('Details');
+      this.#memoryBanner.title = text;
+    }
+    if (told === this.#processorTold) return;
+    this.#processorTold = told;
+    this.#memoryBanner.revealed = told !== null;
   }
 
   /** One quiet line about what Lotsman updated by itself, here or in `lotsman listen`; it stays until read. */
@@ -4235,6 +4304,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (hooks.memoryPage === true) {
       console.log('lotsman: LOTSMAN_APP_MEMORY_PAGE — opening Memory Use');
       this.activate_action('memory', null);
+    }
+    if (hooks.processorPage === true) {
+      console.log('lotsman: LOTSMAN_APP_PROCESSOR_PAGE — opening Processor Use');
+      this.activate_action('processor', null);
     }
     if (hooks.diskPage === true) {
       console.log('lotsman: LOTSMAN_APP_DISK_PAGE — opening Disk Use');
