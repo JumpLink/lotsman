@@ -156,6 +156,7 @@ import {
   bindSpeech,
   staleDialog,
   VoiceGate,
+  isCorrection,
   voiceUnavailableTooltip,
   type AgentAttachment,
   type AgentCommand,
@@ -211,6 +212,7 @@ import {
   type ResolveAgent,
   type UsageView,
   type SpeechEngine,
+  type VoiceCommand,
   type VoiceSetup,
   type PersonAskOutcome,
   type AskAnswer,
@@ -715,6 +717,9 @@ export interface LotsmanChatOptions {
 }
 
 /** The main loop's timer as a promise: the host's clock for `ReadAloud.whenQuiet`. */
+/** How long an answer may take before "Mmh…" fills the silence. */
+const FILLER_AFTER_MS = 1000;
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
@@ -1399,18 +1404,29 @@ export class LotsmanChat extends Adw.Bin {
           busy: () => turnRunning(this.#agent.snapshot.state) || this.#queue.next !== null,
           // Said through read-aloud's own gate, and only when the turn goes out now: a queued
           // message waits behind a running turn, and a filler word there would talk over the answer.
+          // Only after a second without an answer (ADR 0061): before a quick one it would cost half a
+          // second. Not while the person is speaking again.
           acknowledge: (text) => {
             if (!turnRunning(this.#agent.snapshot.state) && this.#queue.next === null) {
-              this.#readAloud?.acknowledge(text);
+              void this.#readAloud?.acknowledgeLate(
+                text,
+                sleep(FILLER_AFTER_MS),
+                () => turnRunning(this.#agent.snapshot.state) && this.#handsFree?.pending !== true,
+              );
             }
           },
           // A spoken utterance never touches what is typed in the entry.
           // Marked as dictated: one that leaves the queue after the conversation ended has lost the
           // conversation's own marker, and `#startTurn` drops this one while the conversation is on.
           onSend: (text) => {
-            if (this.#unavailable === undefined)
-              void this.#queue.submit(text, this.#agent.snapshot.state, [], true);
+            if (this.#unavailable !== undefined) return;
+            const running = turnRunning(this.#agent.snapshot.state);
+            this.#queue.submit(text, this.#agent.snapshot.state, [], true);
+            // "Nein, die andere Sitzung" is of no use after the turn it corrects.
+            if (running && isCorrection(text)) this.sendNow();
           },
+          onCommand: (command) => this.#obeyVoice(command),
+          onWaitOver: () => this.#readAloud?.release(),
           onState: (state) => {
             // Answers are spoken for exactly as long as the conversation is on; leaving it (tap, Esc,
             // silence) silences what is still being spoken. The toggle is not involved.
@@ -2195,6 +2211,19 @@ export class LotsmanChat extends Adw.Bin {
     const dictated = this.#draftDictations.sent(message, heard);
     this.#clearEntry();
     this.#queue.submit(message, this.#agent.snapshot.state, images, dictated);
+  }
+
+  /** "Stopp" and "Warte" in a conversation (ADR 0061 point 3); `false`: there was nothing to stop. */
+  #obeyVoice(command: VoiceCommand): boolean {
+    if (command === 'wait') {
+      this.#readAloud?.hold();
+      this.#briefHint(_('Waiting. Go on when you are ready.'));
+      return true;
+    }
+    if (!turnRunning(this.#agent.snapshot.state)) return false;
+    this.#cancelTurn();
+    this.#briefHint(_('Stopped.'));
+    return true;
   }
 
   /** Send while listening: what was heard so far goes out now, and the conversation goes on. */
@@ -3595,9 +3624,8 @@ export class LotsmanChat extends Adw.Bin {
     try {
       this.#switchListening(this.#handsFree);
     } finally {
-      // And push to talk's hold on the engine with it — after the switch, not before: a mode that
-      // hears each utterance a second time with the same model has taken hold of it by now, so a
-      // loaded one changes hands instead of being freed and loaded again (about 6 s on a phone).
+      // And push to talk's model with it: a conversation has one of its own, and both together are
+      // about 1.3 GB on a phone. After the switch, because freeing it must not delay the tap's answer.
       this.#dictation?.unload();
     }
   }

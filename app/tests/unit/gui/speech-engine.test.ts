@@ -8,6 +8,7 @@ import {
   gjsifyVoiceSetup,
   hostedSynthesize,
   realSpeech,
+  voiceWarmth,
   withHostedSpeech,
   type FetchLike,
   type SynthesisModule,
@@ -111,6 +112,66 @@ export default async () => {
         .install(() => {}, abort.signal)
         .catch((error: Error) => (name = error.name));
       expect(name).toBe('AbortError');
+    });
+  });
+
+  await describe('voiceWarmth', async () => {
+    /** The package as it behaves: one helper, `speaking` some promise turns after `speak`. */
+    function fakeHelper(backend = 'sherpa-onnx (local helper process, voice Fake)') {
+      const log: string[] = [];
+      const chats = { speaking: false, pending: false, speak() {}, cancel() {} };
+      const pkg = {
+        describeSpeechSynthesisBackend: async () => backend,
+        speechSynthesis: chats,
+        SpeechSynthesis: class {
+          speaking = false;
+          speak(utterance: { text: string }): void {
+            log.push(`load${utterance.text}`);
+            void Promise.resolve().then(() => (this.speaking = true));
+          }
+          cancel(): void {
+            if (this.speaking) log.push('end');
+            this.speaking = false;
+          }
+        },
+        SpeechSynthesisUtterance: class {
+          constructor(readonly text: string) {}
+        },
+      };
+      return { warmth: voiceWarmth(pkg), log, chats };
+    }
+    const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 5));
+
+    await it('loads with an empty text and ends the process afterwards', async () => {
+      const { warmth, log } = fakeHelper();
+      warmth.prepare();
+      await settled();
+      expect(log.join()).toBe('load');
+      warmth.release();
+      await settled();
+      expect(log.at(-1)).toBe('end');
+    });
+
+    await it('touches neither a voice in use nor another backend', async () => {
+      const { warmth, log, chats } = fakeHelper();
+      chats.speaking = true;
+      warmth.prepare();
+      warmth.release();
+      await settled();
+      expect(log.length).toBe(0);
+      const spiel = fakeHelper('libspiel (gi://Spiel, system), 1 provider(s), 3 voice(s)');
+      spiel.warmth.prepare();
+      spiel.warmth.release();
+      await settled();
+      expect(spiel.log.length).toBe(0);
+    });
+
+    await it('a conversation that begins while the last one is given back keeps its voice', async () => {
+      const { warmth, log } = fakeHelper();
+      warmth.release();
+      warmth.prepare();
+      await settled();
+      expect(log.join()).toBe('load');
     });
   });
 
