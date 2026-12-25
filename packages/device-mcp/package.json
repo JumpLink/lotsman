@@ -44,14 +44,14 @@
     "README.md"
   ],
   "dependencies": {
-    "@gjsify/sqlite": "0.64.74",
+    "@gjsify/sqlite": "0.64.75",
     "@lotsman/core": "^0.8.0"
   },
   "devDependencies": {
     "@girs/gio-2.0": "5.4.0",
     "@girs/glib-2.0": "5.5.0",
-    "@gjsify/cli": "0.64.74",
-    "@gjsify/unit": "0.64.74",
+    "@gjsify/cli": "0.64.75",
+    "@gjsify/unit": "0.64.75",
     "@types/node": "^26.6.5",
     "typescript": "^6.0.3"
   }
