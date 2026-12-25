@@ -22,9 +22,14 @@
  * cache follow `XDG_*_HOME`, and `opencode acp` spawns its own `serve --stdio` child that exits with it
  * (nothing is left after a SIGTERM to `acp`). An npm cache (`~/.npm/_cacache`) is moved by
  * `npm_config_cache`.
+ *
+ * **`OPENCODE_DB` has a name in the catalog, not a blank.** The other variables are blanked so that the
+ * person's own values do not leak in. A blank `OPENCODE_DB` is different (measured on 2.1.4): opencode takes
+ * its data folder itself for the database file, sets that folder to `0600` and exits. The name
+ * `opencode.db` is what it uses when the variable is not set, inside its own data folder.
  */
 
-import { chmodSync, mkdirSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 
 export interface IsolationDirs {
@@ -74,5 +79,20 @@ export function prepareIsolation(env: Readonly<Record<string, string>> | undefin
   for (const dir of [...parents, ...dirs]) {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     chmodSync(dir, 0o700);
+  }
+  const data = env?.['XDG_DATA_HOME'];
+  if (data !== undefined && isAbsolute(data)) reopenFolders(data);
+}
+
+/**
+ * Give the owner back their folders in `dir`. Lotsman 0.6 to 0.8 started opencode 2.1.4 with a blank
+ * `OPENCODE_DB`, which left `<data>/opencode` at `0600`: a folder nobody can enter, so every later start
+ * failed as well, with the right variable too.
+ */
+function reopenFolders(dir: string): void {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const path = join(dir, entry.name);
+    if ((statSync(path).mode & 0o700) !== 0o700) chmodSync(path, 0o700);
   }
 }

@@ -4,6 +4,14 @@ Notable changes to lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
+## 0.8.1 — 2026-12-25
+
+### Fixed
+
+- **The shipped opencode starts again.** Since 0.6 (opencode 2.1.4) Lotsman gave its own copy a blank `OPENCODE_DB`.
+  opencode then took its data folder for the database file, closed that folder (`0600`) and ended at once, and so did
+  every later start. The variable has a name now, and a folder that was closed is opened again.
+
 ## 0.8.0 — 2026-12-18
 
 ### Changed
