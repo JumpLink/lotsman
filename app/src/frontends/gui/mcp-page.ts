@@ -224,7 +224,7 @@ export class McpServersPage {
   /** Lotsman's own server: always on, and listed so the page says what every session has. */
   #ownRow(): Adw.ActionRow {
     const row = new Adw.ActionRow({
-      title: 'lotsman',
+      title: 'Lotsman',
       subtitle: _('Lotsman itself · On in new sessions'),
       useMarkup: false,
     });

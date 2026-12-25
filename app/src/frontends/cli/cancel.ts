@@ -39,7 +39,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     const agentId = pickArgv<string>(raw, 'agent') ?? record?.agent;
     if (!agentId) {
       err(
-        fmt(_('no session with id {id} and no --agent — `lotsman sessions` lists what lotsman has'), { id }),
+        fmt(_('no session with id {id} and no --agent — `lotsman sessions` lists what Lotsman has'), { id }),
       );
       process.exitCode = 1;
       return;

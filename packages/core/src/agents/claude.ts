@@ -28,7 +28,7 @@ export const CLAUDE_SIGN_IN_PROGRAM = 'claude';
 export function claudeSignInHint(): string {
   return _(
     'Claude Code signs in through its own login: run `lotsman auth --agent claude` (it starts `claude auth login` ' +
-      'and the browser opens), or set ANTHROPIC_API_KEY. lotsman never sees or stores the login.',
+      'and the browser opens), or set ANTHROPIC_API_KEY. Lotsman never sees or stores the login.',
   );
 }
 

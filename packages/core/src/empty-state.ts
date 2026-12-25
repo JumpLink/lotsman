@@ -20,7 +20,7 @@ export const NO_AGENT_REMEDY =
   `install opencode (${INSTALL_COMMAND}, or see ${DOCS_URL}), ` +
   `install Claude Code's adapter (${CLAUDE_INSTALL_COMMAND}), ` +
   `install Pi and its adapter (${PI_INSTALL_COMMAND}), ` +
-  'or install lotsman from Flatpak, which bundles one';
+  'or install Lotsman from Flatpak, which bundles one';
 
 export type EmptyStateView =
   | { readonly kind: 'ready' }
@@ -50,14 +50,14 @@ export function emptyStateView(resolution: {
         ? fmt(
             _(
               '{agents} is installed, but Lotsman needs its adapter to talk to it. Install the adapter ' +
-                'below, or install opencode with the command under it. Then start lotsman again.',
+                'below, or install opencode with the command under it. Then start Lotsman again.',
             ),
             { agents: adapters.map((offer) => offer.label).join(', ') },
           )
         : _(
-            'lotsman starts a coding agent but found none on this machine. Install opencode with the command ' +
+            'Lotsman starts a coding agent but found none on this machine. Install opencode with the command ' +
               'below, or install the Claude Code adapter (claude-agent-acp) or Pi with its adapter (pi-acp) with npm, ' +
-              'or install lotsman from Flatpak, which bundles one. Then start lotsman again.',
+              'or install Lotsman from Flatpak, which bundles one. Then start Lotsman again.',
           ),
     commands: [INSTALL_COMMAND],
     adapters,

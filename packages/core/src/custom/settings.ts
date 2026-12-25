@@ -137,7 +137,7 @@ export type AddOutcome =
 
 export const PROVIDER_PRIVACY_NOTE =
   'A provider receives everything a chat sends it — your prompts, the files the agent reads, tool output — ' +
-  'and keeps it under its own terms. lotsman stores no key: the agent does.';
+  'and keeps it under its own terms. Lotsman stores no key: the agent does.';
 
 export const FREE_MODELS_PRIVACY_NOTE =
   'Free hosted models are listed first. Any of them may keep what it sees and train on it, so nothing ' +
@@ -147,10 +147,10 @@ export const FREE_MODELS_DENIED_NOTE = 'This app does not let a chat use free ho
 
 export const NOT_LOTSMAN_COPY_REASON =
   'Custom providers are added only to the opencode that comes with lotsman. Your own opencode keeps them in ' +
-  'its own config, which lotsman does not edit.';
+  'its own config, which Lotsman does not edit.';
 
 export const HOST_READ_ONLY_REASON =
-  'This is your own opencode: lotsman shows its logins and changes none of them. Log out with ' +
+  'This is your own opencode: Lotsman shows its logins and changes none of them. Log out with ' +
   '`opencode auth logout`.';
 
 const CUSTOM_OFF_REASON = 'this app does not add or remove custom providers';
@@ -448,7 +448,7 @@ export class ProviderSettingsController {
       const document = this.#files.read(file);
       if (!document.ok) throw new Error(`${file} could not be read (${document.problem})`);
       if (!documentProviderIds(document.raw).includes(id)) {
-        throw new Error(`${id} is not in lotsman's file — remove it where it was written`);
+        throw new Error(`${id} is not in Lotsman's file — remove it where it was written`);
       }
       // The key first: once the entry is gone opencode no longer lists the provider, and its credential
       // would be left behind with no way to reach it.

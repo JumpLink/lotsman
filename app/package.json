@@ -115,11 +115,11 @@
         "name": "Pascal Garber",
         "email": "pascal@jumplink.eu"
       },
-      "summary": "Work with coding agents and decide what they may do",
+      "summary": "AI assistant with the provider of your choice",
       "license": {
         "project": "AGPL-3.0-or-later"
       },
-      "description": "Lotsman is a client for the Agent Client Protocol (ACP). It starts an agent such as OpenCode as a subprocess, keeps the conversation, and shows what the agent says while it works. The agent and the model behind it are not part of Lotsman.",
+      "description": "Lotsman is an AI assistant for your computer that works with different providers. It answers questions, works on your files and takes care of tasks for you. What you write goes to the provider you choose. The versions for Windows and macOS are still early and little tested.",
       "homepageUrl": "https://jumplink.eu/lotsman/",
       "bugtrackerUrl": "https://github.com/JumpLink/lotsman/issues",
       "vcsBrowserUrl": "https://github.com/JumpLink/lotsman",

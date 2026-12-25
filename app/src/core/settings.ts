@@ -283,7 +283,7 @@ export function parseSettings(raw: string): ParsedSettings {
   }
   if (version !== SETTINGS_VERSION) {
     return {
-      problem: `settings version ${JSON.stringify(version)} is not known (this lotsman reads version ${SETTINGS_VERSION})`,
+      problem: `settings version ${JSON.stringify(version)} is not known (this Lotsman reads version ${SETTINGS_VERSION})`,
       kind,
     };
   }

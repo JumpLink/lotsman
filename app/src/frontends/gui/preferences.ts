@@ -203,7 +203,7 @@ const namingLine = () =>
     'When an agent gives a session no title of its own, a naming agent reads the first message and the first answer, gives the session a short title and picks the symbol of its avatar. A name you give a session always wins.',
   );
 
-const scopeLine = () => _('A change applies the next time lotsman starts. This window keeps its agent.');
+const scopeLine = () => _('A change applies the next time Lotsman starts. This window keeps its agent.');
 
 const modeLine = () =>
   _('How lotsman listen shows a question an agent asks. A change applies to the next question.');

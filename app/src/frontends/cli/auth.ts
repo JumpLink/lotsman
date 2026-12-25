@@ -118,7 +118,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         out(result.hint);
         return;
       case 'unusable':
-        err(_('the agent advertised an auth method without an id — nothing lotsman can do with it'));
+        err(_('the agent advertised an auth method without an id — nothing Lotsman can do with it'));
         process.exitCode = 1;
         return;
       case 'login-missing':

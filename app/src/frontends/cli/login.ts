@@ -126,7 +126,7 @@ export function providerListProblem(error: unknown): string {
     if (error.kind === 'unauthorized') {
       return fmt(
         _(
-          'opencode refused the request ({status}): it wants a password lotsman did not send — update lotsman and opencode',
+          'opencode refused the request ({status}): it wants a password Lotsman did not send — update Lotsman and opencode',
         ),
         { status: String(error.httpStatus) },
       );
@@ -239,7 +239,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       }
       const provider = providers.find((candidate) => candidate.id === wanted.toLowerCase());
       if (!provider) {
-        err(fmt(_('"{wanted}" is not a provider lotsman offers a login for. These are:'), { wanted }));
+        err(fmt(_('"{wanted}" is not a provider Lotsman offers a login for. These are:'), { wanted }));
         listProviders(providers);
         process.exitCode = 1;
         return;
@@ -296,7 +296,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
           err(
             prompt.mode === 'code'
               ? '  then paste the code the page shows you.'
-              : '  lotsman waits here until the provider is done. Ctrl-C cancels.',
+              : '  Lotsman waits here until the provider is done. Ctrl-C cancels.',
           );
         },
         askCode: () => readLine('code: '),

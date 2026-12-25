@@ -78,7 +78,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     const store = createSessionStore(paths.sessionsFile);
     const record = store.get(id);
     if (!record) {
-      err(fmt(_('no session with id {id} — `lotsman sessions` lists what lotsman has'), { id }));
+      err(fmt(_('no session with id {id} — `lotsman sessions` lists what Lotsman has'), { id }));
       process.exitCode = 1;
       return;
     }

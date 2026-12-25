@@ -1043,13 +1043,9 @@ const status = await runAdwaitaApp({
     applicationIcon: APP_ID,
     developerName: 'JumpLink / Art+Code Studio',
     version: APP_VERSION,
-    website: 'https://github.com/JumpLink/lotsman',
+    website: 'https://jumplink.eu/lotsman/',
     license: 'AGPL-3.0-or-later',
-    comments: _(
-      'An ACP client for GNOME: start a coding agent as a subprocess, watch it work, and answer ' +
-        'the questions it asks. The agent brings its own model, its own tools and its own login — ' +
-        'lotsman shows what it offers and asks before it acts. The same kernel as the command line.',
-    ),
+    comments: _('Lotsman is an AI assistant for your computer that works with different providers. It answers questions, works on your files and takes care of tasks for you.'),
   },
   // The same read `lotsman sessions` does, principal filter included: two surfaces listing different
   // sessions from one file would make one of them wrong, and nobody could say which.

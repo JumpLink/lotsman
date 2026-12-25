@@ -11,41 +11,26 @@ msgstr ""
 msgid "Lotsman"
 msgstr "Lotsman"
 
-msgid "Work with coding agents and decide what they may do"
-msgstr "Mit Coding-Agenten arbeiten und entscheiden, was sie dürfen"
+msgid "AI assistant with the provider of your choice"
+msgstr "KI-Assistent mit dem Anbieter deiner Wahl"
 
-msgid "A coding agent is a program that works on the files in a folder for you. It reads them, changes them and runs commands, and a language model decides the next step. Lotsman is the window in which you talk to such agents: you write what you want, watch what the agent does, and answer when it asks for permission."
-msgstr "Ein Coding-Agent ist ein Programm, das für dich an den Dateien in einem Ordner arbeitet. Er liest sie, ändert sie und führt Befehle aus, und ein Sprachmodell entscheidet über den nächsten Schritt. Lotsman ist das Fenster, in dem du mit solchen Agenten sprichst: Du schreibst, was du möchtest, siehst, was der Agent tut, und antwortest, wenn er um Erlaubnis fragt."
+msgid "Lotsman is an AI assistant for your computer that works with different providers. It answers questions, works on your files and takes care of tasks for you."
+msgstr "Lotsman ist ein KI-Assistent für deinen Computer, der mit verschiedenen Anbietern funktioniert. Er beantwortet Fragen, arbeitet mit deinen Dateien und erledigt Aufgaben für dich."
 
-msgid "Lotsman has no agent and no model of its own. It works with OpenCode, Claude Code and Pi, which run as programs on your computer and are connected through an open standard, the Agent Client Protocol (ACP). The Flatpak installs OpenCode along with Lotsman, a further download of about 110 MB; any other agent you install yourself. Most models need an account with their provider, and what you write goes to that provider."
-msgstr "Lotsman hat keinen eigenen Agenten und kein eigenes Modell. Es arbeitet mit OpenCode, Claude Code und Pi. Sie laufen als Programme auf deinem Rechner und sind über einen offenen Standard angebunden, das Agent Client Protocol (ACP). Das Flatpak installiert OpenCode zusammen mit Lotsman, das sind etwa 110 MB zusätzlich; jeden anderen Agenten installierst du selbst. Die meisten Modelle brauchen ein Konto beim Anbieter, und was du schreibst, geht an diesen Anbieter."
+msgid "Use Claude Code, OpenCode or Pi, with your own account or a free model"
+msgstr "Nutze Claude Code, OpenCode oder Pi, mit deinem Konto oder einem kostenlosen Modell"
 
-msgid "All sessions in one list, stored on your computer: open an earlier one and go on with it"
-msgstr "Alle Sitzungen in einer Liste, gespeichert auf deinem Rechner: Öffne eine frühere und mach dort weiter"
-
-msgid "The answer appears while the agent works, and you can stop the agent without losing the conversation"
-msgstr "Die Antwort erscheint, während der Agent arbeitet, und du kannst ihn anhalten, ohne die Unterhaltung zu verlieren"
-
-msgid "When the agent asks for permission, you allow it once, allow it always in this chat, or decline"
-msgstr "Wenn der Agent um Erlaubnis fragt, erlaubst du es einmal, erlaubst es in diesem Chat immer oder lehnst ab"
-
-msgid "Up to four pictures in a message, if the agent accepts pictures"
-msgstr "Bis zu vier Bilder in einer Nachricht, wenn der Agent Bilder annimmt"
-
-msgid "On Linux, speak instead of typing, and have answers read aloud"
+msgid "On Linux, speak instead of typing and have answers read aloud"
 msgstr "Unter Linux: sprechen statt tippen und Antworten vorlesen lassen"
 
-msgid "Pair two computers that run Lotsman, and see and answer the sessions of one on the other"
-msgstr "Zwei Rechner mit Lotsman koppeln und die Sitzungen des einen auf dem anderen sehen und beantworten"
+msgid "Pair your computers and answer from either one"
+msgstr "Kopple deine Computer und antworte von jedem aus"
 
-msgid "A window that also fits a phone screen, and a command line for the same sessions"
-msgstr "Ein Fenster, das auch auf einen Telefonbildschirm passt, und eine Kommandozeile für dieselben Sitzungen"
+msgid "Your conversations are stored on your own computer"
+msgstr "Deine Unterhaltungen werden auf deinem eigenen Computer gespeichert"
 
-msgid "An agent has to work on your files, so the Flatpak is an installer and not a sandbox: Lotsman and the agent can reach what you can reach."
-msgstr "Ein Agent muss an deinen Dateien arbeiten. Deshalb ist das Flatpak ein Installationsweg und keine Sandbox: Lotsman und der Agent erreichen, was du erreichst."
-
-msgid "On Linux, Lotsman is used every day. The versions for Windows and macOS are early and little tested, and they are not signed. When you open Lotsman for the first time, macOS says that Apple cannot check the app for malicious software, and Windows may warn about an unknown publisher. Both systems have a way to open this one app anyway: macOS in System Settings under Privacy & Security, Windows under More info in the warning. If Smart App Control is on in Windows 11, it may block Lotsman, and there is no exception for a single app."
-msgstr "Unter Linux wird Lotsman jeden Tag benutzt. Die Versionen für Windows und macOS sind früh und wenig getestet, und sie sind nicht signiert. Wenn du Lotsman zum ersten Mal öffnest, meldet macOS, dass Apple die App nicht auf schädliche Software überprüfen kann, und Windows warnt vielleicht vor einem unbekannten Herausgeber. Beide Systeme haben einen Weg, diese eine App trotzdem zu öffnen: macOS in den Systemeinstellungen unter Datenschutz & Sicherheit, Windows in der Warnung unter Weitere Informationen. Ist unter Windows 11 Smart App Control eingeschaltet, kann es Lotsman blockieren, und eine Ausnahme für eine einzelne App gibt es dort nicht."
+msgid "What you write goes to the provider you choose. The versions for Windows and macOS are still early and little tested."
+msgstr "Was du schreibst, geht an den Anbieter, den du wählst. Die Versionen für Windows und macOS sind noch früh und wenig getestet."
 
 msgid "A conversation with an agent, and your other sessions beside it"
 msgstr "Eine Unterhaltung mit einem Agenten, daneben deine anderen Sitzungen"

@@ -23,7 +23,7 @@ import { err, pickArgv, showSession, showSessionTable } from './output.ts';
 
 const command = (paths: LotsmanPaths): CommandModule => ({
   command: 'sessions',
-  describe: _('list the sessions lotsman has recorded'),
+  describe: _('list the sessions Lotsman has recorded'),
   builder: (yargs) =>
     yargs
       .option('all', { type: 'boolean', describe: _('include sessions of other principals') })
@@ -63,7 +63,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     } else {
       err(
         pickArgv<boolean>(raw, 'all') === true
-          ? 'lotsman has no sessions yet — `lotsman start` opens one'
+          ? 'Lotsman has no sessions yet — `lotsman start` opens one'
           : `no sessions for principal "${principal}" (try --all)`,
       );
     }

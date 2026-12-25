@@ -771,7 +771,7 @@ msgid "Not found on this machine"
 msgstr "Auf diesem Rechner nicht gefunden"
 
 #: app/src/core/settings-view.ts:149
-msgid "Not known to this version of lotsman"
+msgid "Not known to this version of Lotsman"
 msgstr "Dieser lotsman-Version nicht bekannt"
 
 #: app/src/core/settings-view.ts:169
@@ -792,10 +792,10 @@ msgstr "kein Agent verfügbar"
 
 #: app/src/core/settings-view.ts:186
 msgid ""
-"lotsman will not overwrite that file, so choosing an agent is turned off "
+"Lotsman will not overwrite that file, so choosing an agent is turned off "
 "here."
 msgstr ""
-"lotsman überschreibt diese Datei nicht, daher ist die Agentenauswahl hier "
+"Lotsman überschreibt diese Datei nicht, daher ist die Agentenauswahl hier "
 "abgeschaltet."
 
 #: app/src/core/settings-view.ts:188
@@ -804,10 +804,10 @@ msgstr "Deine nächste Auswahl verschiebt diese Datei zuerst nach {path}."
 
 #: app/src/core/settings-view.ts:193
 msgid ""
-"Your saved choice, {choice}, is not available here, so lotsman starts "
+"Your saved choice, {choice}, is not available here, so Lotsman starts "
 "{instead} instead."
 msgstr ""
-"Deine gespeicherte Auswahl, {choice}, ist hier nicht verfügbar; lotsman "
+"Deine gespeicherte Auswahl, {choice}, ist hier nicht verfügbar; Lotsman "
 "startet stattdessen {instead}."
 
 #: app/src/core/settings-view.ts:195
@@ -1102,8 +1102,8 @@ msgid "going back did not work; run this yourself: {command}"
 msgstr "das Zurückkehren hat nicht geklappt; führe selbst aus: {command}"
 
 #: app/src/frontends/cli/agents.ts:326
-msgid "list the agent launchers lotsman knows how to start"
-msgstr "die Agenten-Starter auflisten, die lotsman starten kann"
+msgid "list the agent launchers Lotsman knows how to start"
+msgstr "die Agenten-Starter auflisten, die Lotsman starten kann"
 
 #: app/src/frontends/cli/agents.ts:331
 msgid ""
@@ -1250,10 +1250,10 @@ msgstr "angemeldet — {title} hat seine eigene Anmeldung abgeschlossen"
 
 #: app/src/frontends/cli/auth.ts:121
 msgid ""
-"the agent advertised an auth method without an id — nothing lotsman can do "
+"the agent advertised an auth method without an id — nothing Lotsman can do "
 "with it"
 msgstr ""
-"der Agent bot eine Anmeldemethode ohne ID an — damit kann lotsman nichts "
+"der Agent bot eine Anmeldemethode ohne ID an — damit kann Lotsman nichts "
 "anfangen"
 
 #: app/src/frontends/cli/auth.ts:131
@@ -1283,10 +1283,10 @@ msgstr "der Agent, dem die Sitzung gehört"
 #: app/src/frontends/cli/cancel.ts:42
 msgid ""
 "no session with id {id} and no --agent — `lotsman sessions` lists what "
-"lotsman has"
+"Lotsman has"
 msgstr ""
 "keine Sitzung mit der ID {id} und kein --agent — „lotsman sessions“ listet "
-"auf, was lotsman kennt"
+"auf, was Lotsman kennt"
 
 #: app/src/frontends/cli/cancel.ts:49
 msgid "session {id} belongs to agent \"{agent}\", not \"{agentId}\""
@@ -1574,11 +1574,11 @@ msgstr ""
 
 #: app/src/frontends/cli/login.ts:129
 msgid ""
-"opencode refused the request ({status}): it wants a password lotsman did not "
-"send — update lotsman and opencode"
+"opencode refused the request ({status}): it wants a password Lotsman did not "
+"send — update Lotsman and opencode"
 msgstr ""
 "opencode hat die Anfrage abgelehnt ({status}): Es verlangt ein Passwort, das "
-"lotsman nicht gesendet hat — aktualisiere lotsman und opencode"
+"Lotsman nicht gesendet hat — aktualisiere Lotsman und opencode"
 
 #: app/src/frontends/cli/login.ts:135
 msgid "could not read the provider list: {message}"
@@ -1619,9 +1619,9 @@ msgstr ""
 "Installation)"
 
 #: app/src/frontends/cli/login.ts:242
-msgid "\"{wanted}\" is not a provider lotsman offers a login for. These are:"
+msgid "\"{wanted}\" is not a provider Lotsman offers a login for. These are:"
 msgstr ""
-"„{wanted}“ ist kein Anbieter, für den lotsman einen Login anbietet. Möglich "
+"„{wanted}“ ist kein Anbieter, für den Lotsman einen Login anbietet. Möglich "
 "sind:"
 
 #: app/src/frontends/cli/login.ts:265
@@ -1839,9 +1839,9 @@ msgid "refuse every tool call without asking"
 msgstr "jeden Werkzeugaufruf ohne Nachfrage ablehnen"
 
 #: app/src/frontends/cli/resume.ts:81
-msgid "no session with id {id} — `lotsman sessions` lists what lotsman has"
+msgid "no session with id {id} — `lotsman sessions` lists what Lotsman has"
 msgstr ""
-"keine Sitzung mit der ID {id} — „lotsman sessions“ listet auf, was lotsman "
+"keine Sitzung mit der ID {id} — „lotsman sessions“ listet auf, was Lotsman "
 "kennt"
 
 #: app/src/frontends/cli/resume.ts:88
@@ -1881,8 +1881,8 @@ msgid "print the result as JSON"
 msgstr "das Ergebnis als JSON ausgeben"
 
 #: app/src/frontends/cli/sessions.ts:26
-msgid "list the sessions lotsman has recorded"
-msgstr "die von lotsman aufgezeichneten Sitzungen auflisten"
+msgid "list the sessions Lotsman has recorded"
+msgstr "die von Lotsman aufgezeichneten Sitzungen auflisten"
 
 #: app/src/frontends/cli/sessions.ts:29
 msgid "include sessions of other principals"
@@ -2865,13 +2865,13 @@ msgstr ""
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
-"own tools and its own login — lotsman shows what it offers and asks before "
+"own tools and its own login — Lotsman shows what it offers and asks before "
 "it acts. The same kernel as the command line."
 msgstr ""
 "Ein ACP-Client für GNOME: Starte einen Coding-Agenten als Unterprozess, sieh "
 "ihm bei der Arbeit zu und beantworte seine Fragen. Der Agent bringt sein "
 "eigenes Modell, seine eigenen Werkzeuge und seinen eigenen Login mit — "
-"lotsman zeigt, was er anbietet, und fragt, bevor er handelt. Derselbe Kern "
+"Lotsman zeigt, was er anbietet, und fragt, bevor er handelt. Derselbe Kern "
 "wie die Befehlszeile."
 
 #: app/src/frontends/gui/mcp-login.ts:35
@@ -3775,7 +3775,7 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:206
 msgid ""
-"A change applies the next time lotsman starts. This window keeps its agent."
+"A change applies the next time Lotsman starts. This window keeps its agent."
 msgstr ""
 "Eine Änderung gilt beim nächsten Start von lotsman. Dieses Fenster behält "
 "seinen Agenten."

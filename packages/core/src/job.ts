@@ -66,10 +66,10 @@ export type JobErrorKind =
  * `error.message`. The host who needs more reads `kind`, `output` and `cause`.
  */
 const JOB_ERROR_MESSAGES: Readonly<Record<JobErrorKind, string>> = {
-  malformed: 'the agent answered, but the answer holds no JSON value lotsman can read',
+  malformed: 'the agent answered, but the answer holds no JSON value Lotsman can read',
   invalid: "the agent's JSON answer did not pass the host's parse",
   denied: 'the model this agent would use is not allowed by the host, so nothing was sent',
-  'unknown-model': 'lotsman cannot confirm which model this agent would use, so nothing was sent',
+  'unknown-model': 'Lotsman cannot confirm which model this agent would use, so nothing was sent',
   auth: 'the agent wants a login before it runs this job',
   refused: 'the agent did not finish the job: the turn ended early or a permission was declined',
   timeout: 'the job did not finish within its time limit and was cancelled',

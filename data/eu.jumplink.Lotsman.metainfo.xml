@@ -6,33 +6,23 @@
   <project_license>AGPL-3.0-or-later</project_license>
   <name>Lotsman</name>
   <!-- TRANSLATORS: One line, no full stop: what the app does for the person using it -->
-  <summary>Work with coding agents and decide what they may do</summary>
+  <summary>AI assistant with the provider of your choice</summary>
   <description>
-    <!-- TRANSLATORS: Opening paragraph, for a person who does not know what a coding agent is -->
-    <p>A coding agent is a program that works on the files in a folder for you. It reads them, changes them and runs commands, and a language model decides the next step. Lotsman is the window in which you talk to such agents: you write what you want, watch what the agent does, and answer when it asks for permission.</p>
-    <!-- TRANSLATORS: Second paragraph: which agents there are, and that the agent, the model and the account are not Lotsman's -->
-    <p>Lotsman has no agent and no model of its own. It works with OpenCode, Claude Code and Pi, which run as programs on your computer and are connected through an open standard, the Agent Client Protocol (ACP). The Flatpak installs OpenCode along with Lotsman, a further download of about 110 MB; any other agent you install yourself. Most models need an account with their provider, and what you write goes to that provider.</p>
+    <!-- TRANSLATORS: Opening paragraph: what Lotsman is -->
+    <p>Lotsman is an AI assistant for your computer that works with different providers. It answers questions, works on your files and takes care of tasks for you.</p>
     <!-- TRANSLATORS: Bullet list of what the app does -->
     <ul>
-      <!-- TRANSLATORS: Feature list: the session list -->
-      <li>All sessions in one list, stored on your computer: open an earlier one and go on with it</li>
-      <!-- TRANSLATORS: Feature list: streaming an answer and stopping it -->
-      <li>The answer appears while the agent works, and you can stop the agent without losing the conversation</li>
-      <!-- TRANSLATORS: Feature list: the permission question -->
-      <li>When the agent asks for permission, you allow it once, allow it always in this chat, or decline</li>
-      <!-- TRANSLATORS: Feature list: images in a message -->
-      <li>Up to four pictures in a message, if the agent accepts pictures</li>
+      <!-- TRANSLATORS: Feature list: agents and accounts -->
+      <li>Use Claude Code, OpenCode or Pi, with your own account or a free model</li>
       <!-- TRANSLATORS: Feature list: dictation and reading aloud, on Linux only -->
-      <li>On Linux, speak instead of typing, and have answers read aloud</li>
+      <li>On Linux, speak instead of typing and have answers read aloud</li>
       <!-- TRANSLATORS: Feature list: paired devices -->
-      <li>Pair two computers that run Lotsman, and see and answer the sessions of one on the other</li>
-      <!-- TRANSLATORS: Feature list: narrow layout and command line -->
-      <li>A window that also fits a phone screen, and a command line for the same sessions</li>
+      <li>Pair your computers and answer from either one</li>
+      <!-- TRANSLATORS: Feature list: where conversations are kept -->
+      <li>Your conversations are stored on your own computer</li>
     </ul>
-    <!-- TRANSLATORS: The Flatpak does not shield the person's files from the agent -->
-    <p>An agent has to work on your files, so the Flatpak is an installer and not a sandbox: Lotsman and the agent can reach what you can reach.</p>
-    <!-- TRANSLATORS: How far each platform is; keep it as plain as it is -->
-    <p>On Linux, Lotsman is used every day. The versions for Windows and macOS are early and little tested, and they are not signed. When you open Lotsman for the first time, macOS says that Apple cannot check the app for malicious software, and Windows may warn about an unknown publisher. Both systems have a way to open this one app anyway: macOS in System Settings under Privacy &amp; Security, Windows under More info in the warning. If Smart App Control is on in Windows 11, it may block Lotsman, and there is no exception for a single app.</p>
+    <!-- TRANSLATORS: Where the text goes, and how far each platform is -->
+    <p>What you write goes to the provider you choose. The versions for Windows and macOS are still early and little tested.</p>
   </description>
   <developer id="eu.jumplink">
     <name translate="no">Pascal Garber</name>
@@ -246,13 +236,13 @@
     <category>GTK</category>
   </categories>
   <keywords>
-    <keyword>ACP</keyword>
-    <keyword>agent</keyword>
-    <keyword>coding assistant</keyword>
     <keyword>AI</keyword>
-    <keyword>session</keyword>
-    <keyword>Adwaita</keyword>
-    <keyword>GNOME</keyword>
+    <keyword>assistant</keyword>
+    <keyword>chat</keyword>
+    <keyword>agent</keyword>
+    <keyword>ACP</keyword>
+    <keyword>Claude</keyword>
+    <keyword>OpenCode</keyword>
   </keywords>
   <branding>
     <color type="primary" scheme_preference="light">#93dbe6</color>

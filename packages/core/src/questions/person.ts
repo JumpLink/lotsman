@@ -115,7 +115,7 @@ export function personRefusal(task: Task, profile: Profile, input: PersonNeededI
   if (!task.personNeeded.enabled) return `task "${task.id}" does not have person_needed enabled`;
   if (!input.acceptsCode && !input.link) return null;
   if (!profile.model)
-    return `person_needed with acceptsCode or link needs a profile that names its model: "${profile.id}" names none, so lotsman cannot tell it is not a free hosted one`;
+    return `person_needed with acceptsCode or link needs a profile that names its model: "${profile.id}" names none, so Lotsman cannot tell it is not a free hosted one`;
   if (isFreeModel(profile.model))
     return `person_needed with acceptsCode or link is refused on the free model "${profile.model}": a code or link must not reach a free hosted model`;
   return null;

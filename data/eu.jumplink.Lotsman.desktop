@@ -1,12 +1,12 @@
 [Desktop Entry]
 Name=Lotsman
-Comment=Work with coding agents and decide what they may do
+Comment=AI assistant with the provider of your choice
 Exec=lotsman-app
 Icon=eu.jumplink.Lotsman
 Terminal=false
 Type=Application
 Categories=Development;GTK;
-Keywords=ACP;agent;coding assistant;AI;session;Adwaita;GNOME;
+Keywords=AI;assistant;chat;agent;ACP;Claude;OpenCode;
 StartupNotify=true
 StartupWMClass=eu.jumplink.Lotsman
 # VibeOS shrinks the window above its on-screen keyboard instead of sliding it under it (#139)

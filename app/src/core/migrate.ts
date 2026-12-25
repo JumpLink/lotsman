@@ -51,7 +51,7 @@ export function adoptLegacyDir(current: string, legacy: string): DirMove {
     const parent = dirname(current);
     if (!existsSync(parent)) mkdirSync(parent, { recursive: true, mode: 0o700 });
     renameSync(legacy, current);
-    return { dir: current, moved: true, note: `moved ${legacy} to ${current} (kurier is now lotsman)` };
+    return { dir: current, moved: true, note: `moved ${legacy} to ${current} (kurier is now Lotsman)` };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     return {

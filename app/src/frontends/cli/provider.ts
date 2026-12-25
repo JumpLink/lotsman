@@ -117,7 +117,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     if (action !== 'list' && !file) {
       return fail(
         'custom providers are written only for the bundled opencode — your own opencode keeps them in its ' +
-          'own config (~/.config/opencode), which lotsman does not edit. `lotsman agents --use opencode:bundled` switches.',
+          'own config (~/.config/opencode), which Lotsman does not edit. `lotsman agents --use opencode:bundled` switches.',
       );
     }
 
@@ -243,7 +243,7 @@ async function remove(server: OpencodeServer, file: string, id: string | undefin
     const elsewhere = (await api.configured(file)).find((provider) => provider.id === id);
     return fail(
       elsewhere
-        ? `${id} is in ${elsewhere.source}, which lotsman does not edit — remove it there`
+        ? `${id} is in ${elsewhere.source}, which Lotsman does not edit — remove it there`
         : `there is no custom provider "${id}"`,
     );
   }

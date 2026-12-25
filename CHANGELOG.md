@@ -101,6 +101,9 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
+- **Lotsman is written with a capital L** in the app, and the texts of the website, the package and *About* are short:
+  an AI assistant that works with different providers, without how it works inside.
+
 - **"Select text" on a touch screen opens the whole message on a sheet**, with a handle at both ends of the
   selection. In the chat a selection had none and never reached past its paragraph. Hold a word or tap it twice; the
   handles stay until you tap beside them, and *Copy* and *Select All* are buttons below the text.
