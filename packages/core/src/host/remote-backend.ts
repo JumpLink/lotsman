@@ -137,6 +137,10 @@ export class RemoteBackend {
   #state: Record<string, unknown>;
   #sub: number | null = null;
   #detached = false;
+  /** The link it was opened on is gone, and its `sub` with it: on a new link that number is another viewer's. */
+  #lost = false;
+  /** The permission questions on this surface that the host waits for. */
+  readonly #asked = new Set<string>();
   #unlisten: () => void = () => undefined;
 
   /**
@@ -215,6 +219,10 @@ export class RemoteBackend {
       },
     );
     const forget = caller.link.onClose(() => {
+      this.#lost = true;
+      this.#unlisten();
+      // Nobody is there to take an answer, so no card may go on offering one.
+      for (const id of this.#asked) this.#events.onPermissionSettled?.(id, null);
       if (!this.#detached) this.#events.onNotice?.('The session host went away.');
     });
     // The link outlives every chat on it, so what a chat leaves there keeps that chat in memory.
@@ -251,7 +259,7 @@ export class RemoteBackend {
     this.#detached = true;
     this.#unlisten();
     const sub = this.#sub;
-    if (sub !== null) await this.#caller.call('detach', { sub }).catch(() => undefined);
+    if (sub !== null && !this.#lost) await this.#caller.call('detach', { sub }).catch(() => undefined);
   }
 
   /** A sentence for the chat's notice line, unless this viewer has left. */
@@ -262,7 +270,10 @@ export class RemoteBackend {
   /** Send one command; resolves with the host's answer. */
   async command(method: string, args: readonly unknown[]): Promise<unknown> {
     const sub = await this.#ready;
-    if (sub === null || this.#detached) throw new Error('not connected to the session host');
+    if (this.#lost && !this.#detached && method === 'prompt')
+      // It never left, so the words are the person's again.
+      this.#events.onNotStarted?.(String(args[0] ?? ''), (args[1] ?? []) as readonly PromptImage[]);
+    if (sub === null || this.#detached || this.#lost) throw new Error('not connected to the session host');
     // Only a prompt starts a turn, so only it carries the turn's context.
     const extra = method === 'prompt' ? { context: this.#turnContext?.() ?? null } : {};
     if (
@@ -320,11 +331,21 @@ export class RemoteBackend {
       console.log(`lotsman: a host event failed — ${error instanceof Error ? error.message : String(error)}`);
     }
     if (typeof ask !== 'string') return;
-    void Promise.resolve(result).then(
-      (value) =>
-        this.#caller.call('reply', { ask, value: (value ?? null) as Frame[string] }).catch(() => undefined),
-      () => undefined,
-    );
+    const question =
+      event === 'onPermission' ? (args[0] as { readonly id?: string } | undefined)?.id : undefined;
+    if (question !== undefined) this.#asked.add(question);
+    void Promise.resolve(result)
+      .then(
+        (value) =>
+          // On a new link `ask` is another host's question.
+          this.#lost
+            ? undefined
+            : this.#caller
+                .call('reply', { ask, value: (value ?? null) as Frame[string] })
+                .catch(() => undefined),
+        () => undefined,
+      )
+      .finally(() => question !== undefined && this.#asked.delete(question));
   }
 }
 

@@ -12,8 +12,14 @@ export interface LeftTurn {
   readonly ranAuto?: true;
   /** The turn had ended; what the restart cut off is background work the session waited for. */
   readonly tasksOnly?: true;
-  /** It was a continuation already. */
-  readonly continued?: true;
+  /** How many times in a row its host died while it worked, this time included. */
+  readonly deaths?: number;
+  /** It had just been continued when the host died: it may be the one that did it. */
+  readonly trial?: true;
+  /** The host died. Absent: it was stopped, which says nothing about the turn. */
+  readonly died?: true;
+  /** The host kept dying with it, so nobody goes on with it unasked. */
+  readonly blamed?: true;
   /** What it had asked the person, unanswered (`questionLine`). For their eyes and the agent's, never an answer. */
   readonly asked?: string;
 }
@@ -33,7 +39,10 @@ export function parseLeftTurns(value: unknown): LeftTurn[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item): LeftTurn[] => {
     if (typeof item !== 'object' || item === null) return [];
-    const { id, at, ranAuto, tasksOnly, continued, asked } = item as Record<string, unknown>;
+    const { id, at, ranAuto, tasksOnly, deaths, trial, died, blamed, asked } = item as Record<
+      string,
+      unknown
+    >;
     if (typeof id !== 'string' || id === '' || typeof at !== 'number') return [];
     return [
       {
@@ -41,7 +50,10 @@ export function parseLeftTurns(value: unknown): LeftTurn[] {
         at,
         ...(ranAuto === true ? { ranAuto: true as const } : {}),
         ...(tasksOnly === true ? { tasksOnly: true as const } : {}),
-        ...(continued === true ? { continued: true as const } : {}),
+        ...(typeof deaths === 'number' && deaths > 0 ? { deaths } : {}),
+        ...(trial === true ? { trial: true as const } : {}),
+        ...(died === true ? { died: true as const } : {}),
+        ...(blamed === true ? { blamed: true as const } : {}),
         ...(typeof asked === 'string' && asked !== '' ? { asked } : {}),
       },
     ];

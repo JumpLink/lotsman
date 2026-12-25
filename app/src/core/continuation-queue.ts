@@ -3,13 +3,17 @@
  * each one only while there is memory for another agent, and one that fails in nobody's way.
  *
  * A place is taken for the *start* only, until the session's turn runs or its start failed. Waiting for whole
- * turns would leave the last of ten sessions standing for hours. Shared by the window and
- * `lotsman listen`; pure, no `gi://`.
+ * turns would leave the last of ten sessions standing for hours. The exception are the suspects of
+ * `death-count.ts` (`alone`): one of them at a time, and the next one once that one is off trial. They go last.
+ *
+ * Shared by the window and `lotsman listen`; pure, no `gi://`.
  */
+
+import { TRIAL_MS } from './death-count.ts';
 
 /** How many agents come up at the same time. */
 export const PARALLEL_STARTS = 2;
-/** How often a start that waits for memory looks again. */
+/** How often a start that waits, for memory or for the one on trial, looks again. */
 export const MEMORY_RETRY_MS = 5000;
 
 export type QueueState = 'queued' | 'starting';
@@ -19,6 +23,11 @@ export interface ContinuationQueueOptions {
   readonly start: (id: string) => Promise<void>;
   /** Whether there is memory for one more agent now. */
   readonly room: () => boolean;
+  /** Whether `id` goes on by itself, with no other one like it on trial. */
+  readonly alone?: (id: string) => boolean;
+  /** Whether its turn runs. One that has ended is off trial. */
+  readonly running?: (id: string) => boolean;
+  readonly now?: () => number;
   /** Something moved: a start began, ended or failed, or the queue was emptied. */
   readonly onChange?: () => void;
   readonly onFailed?: (id: string, error: unknown) => void;
@@ -34,6 +43,8 @@ export class ContinuationQueue {
   #total = 0;
   #retry = false;
   #short = false;
+  /** The last one that went on alone. */
+  #trial: { readonly id: string; readonly since: number } | null = null;
 
   constructor(options: ContinuationQueueOptions) {
     this.#options = options;
@@ -52,6 +63,11 @@ export class ContinuationQueue {
   /** It holds back because memory is short. */
   get shortOfMemory(): boolean {
     return this.#short;
+  }
+
+  /** What still waits does so because one session at a time is on trial. */
+  get oneAtATime(): boolean {
+    return this.#waiting.length > 0 && this.#waiting.every((id) => this.#alone(id));
   }
 
   stateOf(id: string): QueueState | null {
@@ -92,13 +108,39 @@ export class ContinuationQueue {
 
   #pump(): void {
     while (this.#waiting.length > 0 && this.#starting.size < (this.#options.parallel ?? PARALLEL_STARTS)) {
+      const next = this.#waiting.findIndex((id) => !this.#alone(id));
+      if (next === -1 && this.#onTrial()) {
+        this.#short = false;
+        this.#lookAgain();
+        return;
+      }
       this.#short = !this.#options.room();
       if (this.#short) {
         this.#lookAgain();
         return;
       }
-      this.#begin(this.#waiting.shift()!);
+      const [id] = this.#waiting.splice(Math.max(next, 0), 1);
+      if (next === -1) this.#trial = { id: id!, since: this.#now() };
+      this.#begin(id!);
     }
+  }
+
+  #alone(id: string): boolean {
+    return this.#options.alone?.(id) === true;
+  }
+
+  #now(): number {
+    return this.#options.now?.() ?? Date.now();
+  }
+
+  /** Somebody starts, or the last one that went on alone has not proved itself yet. */
+  #onTrial(): boolean {
+    if (this.#starting.size > 0) return true;
+    if (this.#trial === null) return false;
+    const { id, since } = this.#trial;
+    if (this.#options.running?.(id) === true && this.#now() - since < TRIAL_MS) return true;
+    this.#trial = null;
+    return false;
   }
 
   #begin(id: string): void {

@@ -11,6 +11,7 @@ import { join } from 'node:path';
 
 import { assertScopeIsNotAuthority } from '@lotsman/acp';
 
+import { CLEAR_MS, TRIAL_MS } from '../../../src/core/death-count.ts';
 import {
   AGENT_GONE_GRACE_MS,
   agentDied,
@@ -22,6 +23,8 @@ import {
   REFRESH_MS,
   seedInterrupted,
   withRestarted,
+  type InterruptedEntry,
+  type Interruption,
   type LiveWork,
 } from '../../../src/core/interrupted.ts';
 
@@ -35,6 +38,8 @@ const live = (id: string, over: Partial<LiveWork> = {}): LiveWork => ({
   ...over,
 });
 const idle = (id: string, over: Partial<LiveWork> = {}) => live(id, { turn: false, ...over });
+/** Who is not continued, and why. */
+const skips = (left: Interruption) => left.skipped.map(({ entry, why }) => [entry.id, why]);
 const ids = (entries: readonly { readonly id: string }[]) => entries.map(({ id }) => id);
 
 function withDir(run: (dir: string) => void): void {
@@ -208,22 +213,26 @@ export default async () => {
       });
     });
 
-    await it('at most once: a continuation that dies as well is not repeated', async () => {
+    /** Entries that waited, taken over by a new copy. */
+    const taken = (dir: string, go: readonly InterruptedEntry[], now: number) => {
+      const journal = new InterruptedJournal(dir, 'v1');
+      journal.carry(go, now);
+      return journal;
+    };
+
+    await it('a continuation that takes the copy down again stands still, one that waited does not', async () => {
       withDir((dir) => {
-        const journal = new InterruptedJournal(dir, 'v1');
-        journal.carry(
-          [
-            { id: 'a', at: 900, work: ['turn'] },
-            { id: 'b', at: 900, work: ['turn'] },
-          ],
-          1000,
-        );
+        new InterruptedJournal(dir, 'v1').sync([live('a'), live('b')], undefined, null, 900);
+        const first = readInterruption(dir, { now: 950 });
+        expect(ids(first.go)).toStrictEqual(['a', 'b']);
+        const journal = taken(dir, first.go, 1000);
         // On disk before the prompt goes out.
         journal.continuing('a', 1000);
         const before = readInterruption(dir, { now: 1000 });
-        expect(before.skipped).toStrictEqual([{ id: 'a', why: 'twice' }]);
+        expect(skips(before)).toStrictEqual([['a', 'crash']]);
         expect(ids(before.go)).toStrictEqual(['b']);
-        // Its agent is still coming up: no turn seen, and the mark stays.
+        expect(before.go[0]!.deaths).toBe(1);
+        // Its agent is still coming up: no turn seen, and the count stays.
         journal.sync([idle('a')], undefined, null, 1100);
         expect(readInterruption(dir, { now: 1100 }).skipped.length).toBe(1);
         journal.sync([live('a')], undefined, null, 1200);
@@ -233,6 +242,80 @@ export default async () => {
         journal.sync([idle('a')], undefined, null, 1300);
         journal.sync([live('a')], undefined, null, 1400);
         expect(ids(readInterruption(dir, { now: 1400 }).go)).toStrictEqual(['a', 'b']);
+      });
+    });
+
+    await it('the first death after a restart or a quit is the first, however soon it comes', async () => {
+      for (const end of ['restart', 'quit'] as const)
+        withDir((dir) => {
+          const first = new InterruptedJournal(dir, 'v1');
+          first.sync([live('a'), live('b')], undefined, null, 1000);
+          first.end(end, 1100);
+          const left = readInterruption(dir, { now: 1200 });
+          const second = taken(dir, [...left.go, ...left.offer], 1200);
+          for (const id of ['a', 'b']) second.continuing(id, 1300);
+          second.sync([live('a'), live('b')], undefined, null, 1400);
+          const { go, oneByOne, skipped } = readInterruption(dir, { now: 1500 });
+          expect(ids(go)).toStrictEqual(['a', 'b']);
+          expect(oneByOne.size + skipped.length).toBe(0);
+        });
+    });
+
+    await it('one that ran well starts from zero, one that only got through its trial does not', async () => {
+      withDir((dir) => {
+        const journal = taken(dir, [{ id: 'a', at: 900, work: ['turn'], deaths: 2 }], 1000);
+        journal.continuing('a', 1000);
+        const at = (ms: number) => {
+          journal.sync([live('a')], undefined, null, 1000 + ms);
+          const { go, skipped } = readInterruption(dir, { now: 1000 + ms });
+          return skipped.length > 0 ? 'blamed' : go[0]?.deaths;
+        };
+        expect(at(TRIAL_MS - 1)).toBe('blamed');
+        expect(at(TRIAL_MS)).toBe(3);
+        expect(at(CLEAR_MS)).toBe(1);
+      });
+    });
+
+    await it('an older copy’s `continued` is no evidence', async () => {
+      withDir((dir) => {
+        const entry = { id: 'a', at: 1000, work: ['turn'], continued: true };
+        const file = { version: 1, from: 'v0', at: 1000, ended: 'died', open: null, sessions: [entry] };
+        writeFileSync(interruptedFile(dir), JSON.stringify(file));
+        expect(ids(readInterruption(dir, { now: 1100 }).go)).toStrictEqual(['a']);
+      });
+    });
+
+    await it('what stands still is on record until it is dropped or works again, over a quit too', async () => {
+      withDir((dir) => {
+        const journal = new InterruptedJournal(dir, 'v1');
+        const entry = (id: string): InterruptedEntry => ({ id, at: 900, work: ['turn'], deaths: 2 });
+        journal.stand(entry('a'), 'crash', 1000);
+        journal.stand(entry('b'), 'failed', 1000);
+        journal.end('quit', 1100);
+        const left = readInterruption(dir, { now: 1200 });
+        expect(left.offer.length + left.go.length).toBe(0);
+        expect(left.skipped).toStrictEqual([
+          { entry: entry('a'), why: 'crash', known: true },
+          { entry: entry('b'), why: 'failed', known: true },
+        ]);
+        const next = new InterruptedJournal(dir, 'v2');
+        for (const { entry: one, why } of left.skipped) next.stand(one, why, 1300);
+        next.sync([live('a')], undefined, null, 1400);
+        next.sync([idle('a')], undefined, null, 1500);
+        expect(skips(readInterruption(dir, { now: 1600 }))).toStrictEqual([['b', 'failed']]);
+        next.drop('b');
+        expect(existsSync(interruptedFile(dir))).toBe(false);
+      });
+    });
+
+    await it('one it kept dying with stands still again at the next death, whoever woke it', async () => {
+      withDir((dir) => {
+        const journal = new InterruptedJournal(dir, 'v1');
+        journal.stand({ id: 'a', at: 900, work: ['turn'], deaths: 2 }, 'crash', 1000);
+        journal.sync([live('a'), live('b')], undefined, null, 1100);
+        const left = readInterruption(dir, { now: 1200 });
+        expect(skips(left)).toStrictEqual([['a', 'crash']]);
+        expect(ids(left.go)).toStrictEqual(['b']);
       });
     });
 
@@ -262,7 +345,7 @@ export default async () => {
         journal.carry([{ id: 'old', at: 0, work: ['turn'] }], INTERRUPTED_MAX_AGE_MS);
         const left = readInterruption(dir, { now: INTERRUPTED_MAX_AGE_MS + 1 });
         expect(left.go.length).toBe(0);
-        expect(left.skipped).toStrictEqual([{ id: 'old', why: 'old' }]);
+        expect(skips(left)).toStrictEqual([['old', 'old']]);
       });
     });
 
@@ -314,9 +397,8 @@ export default async () => {
         const second = new InterruptedJournal(dir, 'v2');
         second.carry(readInterruption(dir, { now: 1100 }).go, 1100);
         second.continuing('a', 1200);
-        expect(readInterruption(dir, { now: 1300 }).skipped).toStrictEqual([
-          { id: 'a', why: 'twice', asked: 'EnterWorktree' },
-        ]);
+        const [skipped] = readInterruption(dir, { now: 1300 }).skipped;
+        expect([skipped?.why, skipped?.entry.asked]).toStrictEqual(['crash', 'EnterWorktree']);
       });
     });
 
@@ -414,12 +496,38 @@ export default async () => {
       });
     });
 
-    await it('one that listen went on with already is not continued a second time', async () => {
+    await it('one that `listen` died of twice is not continued', async () => {
       withDir((dir) => {
-        const left = readInterruption(dir, { now: 1000, turns: [{ id: 'a', at: 900, continued: true }] });
+        const turn = { id: 'a', at: 900, deaths: 2, trial: true as const, died: true as const };
+        const left = readInterruption(dir, { now: 1000, turns: [turn] });
         expect(left.go.length).toBe(0);
-        expect(left.skipped).toStrictEqual([{ id: 'a', why: 'twice' }]);
+        expect(skips(left)).toStrictEqual([['a', 'crash']]);
       });
+    });
+
+    await it('a window that lives on counts what it continued itself, if `listen` died', async () => {
+      const again = (turn: { readonly died?: true; readonly deaths?: number }) => {
+        let left: Interruption | null = null;
+        withDir((dir) => {
+          const journal = new InterruptedJournal(dir, 'v1', true);
+          const waiting = (id: string): InterruptedEntry => ({ id, at: 900, work: ['turn'], deaths: 1 });
+          journal.carry([waiting('a'), waiting('b')], 1000);
+          journal.continuing('a', 1100);
+          journal.sync([live('a')], undefined, null, 1200);
+          // The next `listen` knows of one death only: the one before was in the life of another.
+          left = readInterruption(dir, { now: 1300, alive: true, turns: [{ id: 'a', at: 1150, ...turn }] });
+        });
+        return left as unknown as Interruption;
+      };
+      const died = again({ died: true, deaths: 1 });
+      expect(skips(died)).toStrictEqual([['a', 'crash']]);
+      // The one that waited in the window was not there when it happened.
+      expect(died.go.map(({ id, deaths }) => [id, deaths])).toStrictEqual([['b', 1]]);
+      const stopped = again({});
+      expect(stopped.go.map(({ id, deaths }) => [id, deaths])).toStrictEqual([
+        ['a', 1],
+        ['b', 1],
+      ]);
     });
   });
 

@@ -24,10 +24,17 @@ import {
 } from '@lotsman/core';
 
 import { ContinuationQueue } from './continuation-queue.ts';
+import { blamed, countDeath, deathsAfter, oneByOne, withoutTrial } from './death-count.ts';
 import { writePrivateFile } from './private-file.ts';
 import { AGENT_GONE_GRACE_MS, agentDied, INTERRUPTED_MAX_AGE_MS } from './interrupted.ts';
 
-type Entry = Omit<LeftTurn, 'id'>;
+/** `at` is when its turn began or was continued. */
+type Entry = Omit<LeftTurn, 'id'> & {
+  /** It waits for its place and does not work: a death now says nothing about it. */
+  readonly waits?: true;
+  /** The host was stopped while it worked, which says nothing about it either. */
+  readonly stopped?: true;
+};
 
 /** What the journal reads of a hosted session: `HostedSession` satisfies it. */
 export interface TurnSource {
@@ -58,8 +65,8 @@ export class TurnJournal {
   readonly #waiting = new Set<string>();
   /** Of those, the ones somebody else went on with meanwhile. */
   readonly #overtaken = new Set<string>();
-  /** Taken over by a window: their next turn is a continuation. */
-  readonly #handedOver = new Set<string>();
+  /** Taken over by a window, with their deaths so far: their next turn is a continuation. */
+  readonly #handedOver = new Map<string, number>();
   #written = '';
   #frozen = false;
 
@@ -98,10 +105,21 @@ export class TurnJournal {
       // Someone was faster than the line: that is a turn like any other.
       const overtaken = this.#waiting.delete(id);
       if (overtaken) this.#overtaken.add(id);
-      const before = overtaken ? undefined : this.#entries.get(id);
+      const held = this.#entries.get(id);
+      const before = overtaken ? undefined : held;
+      // The count of one the host kept dying with goes on, whoever woke it.
+      const handed = this.#handedOver.get(id) ?? (overtaken && held?.blamed ? held.deaths : undefined);
+      this.#handedOver.delete(id);
+      const at = before?.at ?? now;
+      const evidence =
+        handed !== undefined
+          ? deathsAfter(handed, 0)
+          : before?.trial || before?.deaths
+            ? deathsAfter(before.deaths ?? 0, now - at)
+            : {};
       this.#entries.set(id, {
-        at: before?.at ?? now,
-        ...(before?.continued || this.#handedOver.delete(id) ? { continued: true as const } : {}),
+        at,
+        ...evidence,
         ...(auto ? { ranAuto: true as const } : {}),
         ...(tasksOnly ? { tasksOnly: true as const } : {}),
         ...(asked ? { asked } : {}),
@@ -114,7 +132,7 @@ export class TurnJournal {
   hold(turns: readonly LeftTurn[]): void {
     for (const { id, ...entry } of turns) {
       this.#waiting.add(id);
-      this.#entries.set(id, entry);
+      this.#entries.set(id, { ...entry, waits: true });
     }
     this.#write();
   }
@@ -126,7 +144,7 @@ export class TurnJournal {
 
   /** A window goes on with `id`, and has it on its own record by now. */
   handOver(id: string): void {
-    this.#handedOver.add(id);
+    this.#handedOver.set(id, this.#entries.get(id)?.deaths ?? 0);
     this.drop(id);
   }
 
@@ -138,19 +156,26 @@ export class TurnJournal {
   }
 
   /**
-   * The turn about to start in `id` is a continuation: cut off again, it is not continued a second time.
-   * On disk before the turn starts, so one that takes the host down with it is not repeated either.
+   * The turn about to start in `id` is a continuation, so it is on trial (`death-count.ts`). On disk before the
+   * turn starts, so one that takes the host down with it at once is counted too.
    */
   continuing(id: string, now: number = Date.now()): void {
-    const ranAuto = this.#entries.get(id)?.ranAuto;
+    const { ranAuto, deaths = 0 } = this.#entries.get(id) ?? {};
     this.#waiting.delete(id);
-    this.#entries.set(id, { at: now, ...(ranAuto ? { ranAuto } : {}), continued: true });
+    this.#entries.set(id, { at: now, ...(ranAuto ? { ranAuto } : {}), ...deathsAfter(deaths, 0) });
     this.#write();
   }
 
-  /** The host is stopping: what is on disk now is what the next start continues. */
+  /**
+   * The host is stopping: what is on disk now is what the next start continues. It is stopped by somebody, not
+   * by a turn, and says so: without that it is a death.
+   */
   freeze(): void {
+    if (this.#frozen) return;
     this.#frozen = true;
+    for (const [id, entry] of this.#entries)
+      if (!this.#waiting.has(id)) this.#entries.set(id, { ...entry, stopped: true });
+    this.#write();
   }
 
   #write(): void {
@@ -163,10 +188,10 @@ export class TurnJournal {
 }
 
 /**
- * What the last host left, taken: the file is gone afterwards. With those that were a continuation already
- * (`continued`), which nobody may continue unasked once more.
+ * What the last host left, taken: the file is gone afterwards. If the host died, that is counted here, once, and
+ * whoever is to blame is marked for good. With those nobody goes on with unasked, so that a window can say so.
  */
-export function takeTurns(stateDir: string, now: number = Date.now()): LeftTurn[] {
+export function takeTurns(stateDir: string): LeftTurn[] {
   let value: unknown;
   try {
     value = JSON.parse(readFileSync(journalFile(stateDir), 'utf8'));
@@ -176,9 +201,17 @@ export function takeTurns(stateDir: string, now: number = Date.now()): LeftTurn[
     rmSync(journalFile(stateDir), { force: true });
   }
   if (typeof value !== 'object' || value === null) return [];
-  return parseLeftTurns(
-    Object.entries(value).map(([id, entry]) => ({ ...(entry as object | null), id })),
-  ).filter(({ at }) => now - at <= INTERRUPTED_MAX_AGE_MS);
+  const turns = Object.entries(value).flatMap(([id, entry]) => {
+    const { waits, stopped } = (entry ?? {}) as Partial<Entry>;
+    return parseLeftTurns([{ ...(entry as object | null), id }]).map((turn): LeftTurn => {
+      if (waits !== true && stopped !== true) return countDeath({ ...turn, died: true });
+      // It was not at work, or nobody died: no part of what is judged now.
+      const { died: _died, ...rest } = withoutTrial(turn);
+      return rest;
+    });
+  });
+  const guilty = blamed(turns);
+  return turns.map((turn) => (guilty.has(turn.id) ? { ...turn, blamed: true } : turn));
 }
 
 export interface ContinuePorts {
@@ -199,6 +232,11 @@ export interface ContinuePorts {
    * nobody to ask; it is tried again. The question names exactly these.
    */
   readonly ask?: (turns: readonly LeftTurn[]) => PublishedQuestion | null;
+  /**
+   * No window came: this many go on with nobody's help neither here nor by a question on a device. Said once, or
+   * nobody would hear of them until a window opens.
+   */
+  readonly tell?: (count: number) => void;
   /** The person's choice that what ran in Auto goes on in it. Absent: everything goes on in Manual. */
   readonly autoAfterRestart?: () => boolean;
 }
@@ -227,6 +265,7 @@ export class LeftTurns implements TurnOffer {
   readonly #ports: ContinuePorts;
   readonly #turns: Map<string, LeftTurn>;
   readonly #queue: ContinuationQueue;
+  #told = false;
   /** With a window that has not said yet that it has them. */
   #offered: string[] = [];
   #waited = false;
@@ -238,8 +277,11 @@ export class LeftTurns implements TurnOffer {
   constructor(turns: readonly LeftTurn[], ports: ContinuePorts) {
     this.#ports = ports;
     this.#turns = new Map(turns.map((turn) => [turn.id, turn]));
+    const suspects = oneByOne(turns);
     this.#queue = new ContinuationQueue({
       room: ports.room,
+      alone: (id) => suspects.has(id),
+      running: (id) => ports.service.find(id)?.controller.turnRunning === true,
       start: async (id) => {
         if (this.#overtaken(id)) return;
         if (ports.folderGone?.(id)) {
@@ -319,6 +361,17 @@ export class LeftTurns implements TurnOffer {
     if (!this.#waited || this.#offered.length > 0) return;
     if (this.#ports.alone) this.#queue.add(this.#open().map(({ id }) => id));
     else this.look();
+    this.#tell();
+  }
+
+  /** A window that opens shows them. Until then a line on the desktop has to do. */
+  #tell(): void {
+    if (this.#told) return;
+    const helped = this.#ports.alone || this.#question ? new Set(this.#open().map(({ id }) => id)) : null;
+    const count = [...this.#turns.keys()].filter((id) => !helped?.has(id)).length;
+    if (count === 0) return;
+    this.#told = true;
+    this.#ports.tell?.(count);
   }
 
   /** Called every second: ask when somebody can be asked, and close a question nothing is left of. */
@@ -366,10 +419,10 @@ export class LeftTurns implements TurnOffer {
     this.#question = null;
   }
 
-  /** Those that may go on: not a second time, not after a day, and not once somebody else did. */
+  /** Those that may go on: not one that is to blame, not after a day, and not once somebody else did. */
   #open(now: number = Date.now()): LeftTurn[] {
     return [...this.#turns.values()].filter(
-      ({ id, at, continued }) => !continued && now - at <= INTERRUPTED_MAX_AGE_MS && !this.#overtaken(id),
+      ({ id, at, blamed: guilty }) => !guilty && now - at <= INTERRUPTED_MAX_AGE_MS && !this.#overtaken(id),
     );
   }
 

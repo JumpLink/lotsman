@@ -3,7 +3,7 @@
  * Interrupted sessions go on, end to end (ADR 0045): the real window, the stand-in agent, a throwaway home.
  *
  *   gjsify workspace lotsman-cli build && gjsify workspace lotsman-cli build:app:dev
- *   <werkstatt>/scripts/headless-run --size 900x700 -- node scripts/probes/continue-sessions.mjs restart|crash|term|reboot|quit|listen|listen-alone|folder|listen-folder
+ *   <werkstatt>/scripts/headless-run --size 900x700 -- node scripts/probes/continue-sessions.mjs restart|crash|term|reboot|quit|listen|listen-alone|folder|listen-folder|listen-dies
  *
  * It names a first session with `scripts/continue-after-restart.mjs`, as for a copy too old to record its
  * own, then has the agents start five more: two roots, a child, a grandchild, and the child of a root whose
@@ -22,6 +22,12 @@
  * folder is still there, which must be told that it got no answer. `PROBE_DISMISS_AT=X,Y` then dismisses the card;
  * `PROBE_FOLDER_AT=X,Y` clicks "Create the Folder and Go On" on it instead, and the session must go on.
  * `listen-folder` is the same with the chats in a `lotsman listen` of this run, which is killed with the window.
+ *
+ * Without either, a fourth start must leave the session standing still that was going on alone when the window was
+ * killed, and go on with the other; `PROBE_STANDING_AT=X,Y` clicks "Continue All" on that notice.
+ *
+ * `listen-dies` is a `listen` that is killed while the window stays open, shortly after a restart somebody asked
+ * for: the same window must go on with every session, once.
  *
  * `PROBE_KEEP_AUTO=1` runs `restart`, `crash`, `term` or `listen-alone` with the person's choice that sessions go
  * on in Auto after every restart: exactly those that ran in Auto do, one in Manual stays in it, nothing is
@@ -49,10 +55,11 @@ import { controlInbox } from '../../app/src/core/control-inbox.ts';
 import { connectLink, LinkCaller, readHostFile } from '../../packages/core/src/host/local-link.ts';
 
 const how = process.argv[2];
-const inListen = how === 'listen' || how === 'listen-alone' || how === 'listen-folder';
-if (!inListen && !['restart', 'crash', 'term', 'reboot', 'quit', 'folder'].includes(how)) {
+const inListen = how?.startsWith('listen') === true;
+const LISTEN = ['listen', 'listen-alone', 'listen-folder', 'listen-dies'];
+if (![...LISTEN, 'restart', 'crash', 'term', 'reboot', 'quit', 'folder'].includes(how)) {
   console.error(
-    'usage: continue-sessions.mjs restart|crash|term|reboot|quit|listen|listen-alone|folder|listen-folder',
+    'usage: continue-sessions.mjs restart|crash|term|reboot|quit|listen|listen-alone|folder|listen-folder|listen-dies',
   );
   process.exit(2);
 }
@@ -460,6 +467,60 @@ async function restartListen({ cutOff, names, open, other }) {
   report(prompts(since), since, names);
 }
 
+/**
+ * `listen` is killed while the window stays open, shortly after both were restarted on request. The very window
+ * that was there must go on with every session, and be of use afterwards.
+ */
+async function listenDies({ cutOff, names, open }) {
+  const told = (id, since) =>
+    prompts(since).filter((prompt) => prompt.id === id && /\(version /i.test(prompt.text)).length;
+  const all = (since) => cutOff.every((id) => told(id, since) > 0);
+  const asked = Date.now();
+  const [oldWindow] = windows();
+  const [oldListen] = listeners();
+  process.kill(oldWindow, 'SIGTERM');
+  process.kill(oldListen, 'SIGTERM');
+  await gone(oldWindow);
+  await until('listen ends', () => !listeners().includes(oldListen));
+  await startListen('listen-2');
+  launch('second');
+  await until('all go on after the restart', () => all(asked), 60_000);
+  await sleep(2000);
+
+  const [window] = windows();
+  const [host] = listeners();
+  const since = Date.now();
+  process.kill(host, 'SIGKILL');
+  await until('listen is gone', () => !listeners().includes(host));
+  await sleep(1500);
+  shot('dead');
+  await startListen('listen-3');
+  await until('all go on after the death', () => all(since), 25_000);
+  await sleep(3000);
+  shot('back');
+  check(windows().join() === String(window), 'the window is the one that was there');
+  for (const id of cutOff)
+    check(told(id, since) === 1, `${names[id]} is told once after the death (${told(id, since)})`);
+  const live = await atHost();
+  check(
+    cutOff.every((id) => live.get(id)?.mode === 'manual' && live.get(id).cards.length === 1),
+    'each one is in Manual, with a card',
+  );
+  await ask(open, 'session_send', { id: cutOff[1], message: 'Later word' });
+  await onHost(async (caller) => {
+    const { cards } = live.get(cutOff[1]) ?? { cards: [] };
+    for (const question of cards)
+      await caller.call('answer', { id: cutOff[1], question, option: 'allow_once' });
+  });
+  await until(
+    'a message reaches a session',
+    () => prompts(since).some(({ text }) => text.includes('Later word')),
+    15_000,
+  );
+  check(true, 'the window still delivers a message');
+  report(prompts(since), since, names);
+}
+
 const recorded = () => {
   const file = join(stateDir, 'interrupted.json');
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { sessions: [] };
@@ -524,14 +585,14 @@ async function lostFolder(open) {
     'its question is kept for the person',
   );
 
-  await next('third');
+  const again = await next('third');
   await sleep(5000);
   shot('card-again');
   check(recorded().lost?.[0]?.id === lost, 'over another restart too');
-  check(
-    recorded().lost?.some(({ id }) => id === asker),
-    'beside the question of the one that was cut off a second time',
-  );
+  // Killed twice within minutes, and either of the two may be the reason.
+  const told = [open, asker].filter((id) => prompts(again).some((prompt) => prompt.id === id));
+  check(told.length === 1, `the two that ran both times go on one at a time (${told.length})`);
+  check(!!asks(asker), 'and the question of the one that waits is still on record');
   if (process.env.PROBE_FOLDER_AT) {
     check(!existsSync(at('tree')), 'nothing makes the folder by itself');
     const tapped = Date.now();
@@ -551,6 +612,27 @@ async function lostFolder(open) {
     await sleep(1500);
     shot('dismissed');
     check(!recorded().lost?.some(({ id }) => id === lost), 'until the card is dismissed');
+  } else {
+    // It was alone on trial, so this time it is known which one it was.
+    const [guilty] = told;
+    const other = guilty === open ? asker : open;
+    const last = await next('fourth');
+    const reached = (id, from = last) => prompts(from).some((prompt) => prompt.id === id);
+    await until('the other one goes on', () => reached(other));
+    await sleep(3000);
+    shot('standing');
+    const still = recorded()
+      .sessions.filter((entry) => entry.still)
+      .map(({ id }) => id);
+    check(!reached(guilty), 'the one that was going on alone is not started again');
+    check(still.join() === guilty, `and it alone is on record as standing still (${still.length})`);
+    if (process.env.PROBE_STANDING_AT) {
+      click(process.env.PROBE_STANDING_AT);
+      await until('it goes on at the tap', () => reached(guilty), 20_000);
+      await sleep(1500);
+      shot('standing-gone');
+      check(!recorded().sessions.some((entry) => entry.still), 'and nothing stands still any more');
+    }
   }
 }
 
@@ -602,7 +684,8 @@ try {
       [waited]: 'awaited child',
     };
 
-    if (inListen) await restartListen({ cutOff, names, open, other });
+    if (how === 'listen-dies') await listenDies({ cutOff, names, open });
+    else if (inListen) await restartListen({ cutOff, names, open, other });
     else {
       [pid] = windows();
       since = Date.now();
@@ -705,7 +788,7 @@ try {
   for (const own of [...windows(), ...listeners()]) process.kill(own, 'SIGKILL');
   for (const own of voices()) process.kill(own, 'SIGTERM');
   if (failed)
-    for (const log of ['listen-1', 'listen-2', 'first', 'second', 'third'])
+    for (const log of ['listen-1', 'listen-2', 'listen-3', 'first', 'second', 'third'])
       if (existsSync(at(`${log}.log`)))
         console.log(`--- ${log}\n${readFileSync(at(`${log}.log`), 'utf8').slice(-2500)}`);
   if (process.env.PROBE_KEEP) console.log(`kept: ${home}`);
