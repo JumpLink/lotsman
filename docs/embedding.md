@@ -89,7 +89,10 @@ such programs (stdio, no address), and they have to answer MCP's `initialize`.
   computer: everything it returns goes to the model.
 - **Your own words.** `toolPresenter` names a call for the person. Compare the end of `call.title`: each agent puts
   its own name of your server in front (`mcp__notes__add_note`, `notes_add_note`), and the title may be missing.
-  The status of the call stays the agent's.
+  The status of the call stays the agent's. The same words stand over the question about the call, with the real name
+  (`notes.add_note`) and the input under them. That needs limits: without them the name is the agent's to choose, and the
+  question shows it as it is.
+- **They are always on.** A new chat has no switch for them, since an agent has nothing else.
 - `chat.chat?.appendHostItem({ type, text })` adds a line about something your app did.
 
 ## Limits and your rules

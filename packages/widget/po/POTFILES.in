@@ -294,3 +294,4 @@ packages/widget/src/types/blp.d.ts
 packages/widget/src/types/priel-optional.d.ts
 packages/widget/src/usage-indicator.ts
 packages/widget/src/voice-dialogs.ts
+packages/widget/src/waiting-page.ts

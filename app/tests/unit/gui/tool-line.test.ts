@@ -3,13 +3,14 @@ import { describe, expect, it } from '@gjsify/unit';
 
 // Past the barrel, which exports the widget and therefore imports `Adw` — this module imports
 // nothing at all, which is what keeps these assertions running on Node as well as on GJS.
-import type { ToolCallView } from '@lotsman/core';
+import type { PermissionView, ToolCallView } from '@lotsman/core';
 import {
   parseToolLine,
   shortenHome,
   toolIcon,
   toolInputDetail,
   toolRow,
+  wordsOfApp,
   TOOL_FALLBACK_ICON,
   type ToolPresentation,
 } from '@lotsman/widget/tool-line';
@@ -102,6 +103,48 @@ export default async () => {
       expect(toolIcon('Reading list')).toBe(TOOL_FALLBACK_ICON);
     });
   });
+  await describe('wordsOfApp, over a question', async () => {
+    const input = { text: 'Pears' };
+    const view: PermissionView = {
+      tool: 'notes.add_note',
+      kind: 'other',
+      locations: [],
+      rawInput: '{}',
+      options: [],
+      hostTool: { server: 'notes', tool: 'add_note', input },
+    };
+    const words = { title: 'Write a note' };
+
+    await it('asks the app about the call Lotsman holds, by its real names', async () => {
+      const seen: ToolCallView[] = [];
+      expect(wordsOfApp(view, (call) => (seen.push(call), words))).toStrictEqual(words);
+      expect(seen[0]!.title).toBe('notes.add_note');
+      expect(seen[0]!.rawInput).toBe(input);
+      expect(seen[0]!.mcp).toStrictEqual([{ server: 'notes', tool: 'add_note', input, source: 'reported' }]);
+    });
+
+    await it('has none for a call whose name is the agent’s to choose', async () => {
+      const { hostTool: _own, ...named } = view;
+      let asked = false;
+      expect(wordsOfApp(named, () => ((asked = true), words))).toBe(null);
+      expect(asked).toBe(false);
+    });
+
+    await it('leaves the question as it is without a usable answer', async () => {
+      const warned: string[] = [];
+      const warn = (line: string) => warned.push(line);
+      expect(wordsOfApp(view, undefined, warn)).toBe(null);
+      expect(wordsOfApp(view, () => null, warn)).toBe(null);
+      expect(warned.length).toBe(0);
+      const broken = () => {
+        throw new Error('broken');
+      };
+      expect(wordsOfApp(view, broken, warn)).toBe(null);
+      expect(wordsOfApp(view, () => ({ title: ' ' }), warn)).toBe(null);
+      expect(warned.length).toBe(2);
+    });
+  });
+
   await describe('toolRow', async () => {
     const call: ToolCallView = {
       toolCallId: 'call_1',

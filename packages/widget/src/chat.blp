@@ -80,9 +80,9 @@ template $LotsmanChat: Adw.Bin {
 
       StackPage {
         name: "checking";
-        // Blank for the moment `providerOnboarding` reads the connection state, so "New chat" is not drawn
-        // and then replaced. Only ever shown while that probe runs; nothing else switches here.
-        child: Adw.Bin {};
+        // While `providerOnboarding` reads the connection state (one to three seconds), so "New chat" is not
+        // drawn and then replaced. Only ever shown while that probe runs; nothing else switches here.
+        child: Adw.Bin checkingHost {};
       }
 
       StackPage {

@@ -1326,7 +1326,8 @@ export class AgentSession {
     this.#moveWaitMs = options.moveWaitMs ?? MOVE_TO_BACKGROUND_MS;
     this.#mcpServers = options.mcpServers ? [...options.mcpServers] : undefined;
     this.#supervisedMcpServers = [...(options.supervisedMcpServers ?? [])];
-    this.#mcpDefaults = options.mcpDefaults ? new Set(options.mcpDefaults) : null;
+    // Under limits the app's servers are all an agent has, so none can be off (`mcpToggles`).
+    this.#mcpDefaults = options.mcpDefaults && !options.limits ? new Set(options.mcpDefaults) : null;
     this.#mcpOnPending = this.#mcpDefaults;
     this.#saveMcp = options.saveMcp ?? (() => {});
     this.#mcpKnown = options.mcpKnown ?? (() => []);
@@ -1894,7 +1895,7 @@ export class AgentSession {
    * spec and a session started over (ADR 0052). Does nothing once the chat has a session.
    */
   chooseNewChatServers(names: readonly string[]): void {
-    if (!this.#pending) return;
+    if (!this.#pending || this.#limits) return;
     this.#mcpOnPending = new Set(names);
     this.#emitMcp();
   }
@@ -3664,6 +3665,7 @@ export class AgentSession {
   }
 
   #mcpOnOf(sessionId: SessionId | null): McpOn {
+    if (this.#limits) return null;
     return sessionId === null ? this.#mcpOnPending : (this.#mcpOn.get(sessionId) ?? null);
   }
 
@@ -3685,7 +3687,7 @@ export class AgentSession {
     return this.#activeMcp(this.#session?.id ?? null);
   }
 
-  /** The toggles for the conversation on screen. */
+  /** The toggles for the conversation on screen. Under limits there is nothing to choose, so none is shown. */
   get mcpToggles(): McpTogglesView {
     const shown = this.#session?.id ?? null;
     const servers = this.#serversOf(shown);
@@ -3693,7 +3695,7 @@ export class AgentSession {
     const alsoOn = own === null ? this.#mcpNames(shown).filter((name) => markedAgent(name) !== null) : [];
     if (servers.length === 0 && own === null)
       return alsoOn.length > 0 ? { ...NO_MCP_TOGGLES, alsoOn } : NO_MCP_TOGGLES;
-    return mcpTogglesView({
+    const view = mcpTogglesView({
       alsoOn,
       servers,
       ...(own ? { own } : {}),
@@ -3707,6 +3709,7 @@ export class AgentSession {
         this.#handle?.client.supportsLoadSession === true,
       waiting: this.#mcpWaits(),
     });
+    return this.#limits ? { ...view, visible: false, selectable: false } : view;
   }
 
   /** The switch over the agent's own servers: there when its files name one that Lotsman has not. */
@@ -5042,12 +5045,13 @@ export class AgentSession {
     const answering = parseOrigin(this.#turnText)?.from.session;
     const about: Pick<
       PermissionView,
-      'subagent' | 'childSession' | 'foreign' | 'changeNotShown' | 'answering'
+      'subagent' | 'childSession' | 'foreign' | 'changeNotShown' | 'answering' | 'hostTool'
     > = {
       ...(subagent !== undefined ? { subagent } : {}),
       ...(subagent !== undefined && from.child !== undefined ? { childSession: from.child } : {}),
       ...(from.foreign ? { foreign: true as const } : {}),
       ...(answering !== undefined ? { answering } : {}),
+      ...(call ? { hostTool: { server: call.server, tool: call.tool, input: call.input } } : {}),
       // No tool line in this chat shows a subagent's call, so the card says when nothing shows the change.
       ...(elsewhere && lacksChange(request) ? { changeNotShown: true as const } : {}),
     };
@@ -5169,7 +5173,10 @@ export class AgentSession {
   async #ask(
     request: RequestPermissionRequest,
     narrowed?: readonly PermissionOption[],
-    from?: Pick<PermissionView, 'subagent' | 'childSession' | 'foreign' | 'changeNotShown' | 'answering'>,
+    from?: Pick<
+      PermissionView,
+      'subagent' | 'childSession' | 'foreign' | 'changeNotShown' | 'answering' | 'hostTool'
+    >,
   ): Promise<PermissionDecision> {
     this.#askedPermissions = true;
     return this.#waitingForYou(() => this.#desk.ask(request, narrowed, from));

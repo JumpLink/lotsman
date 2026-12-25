@@ -76,6 +76,11 @@ export type PermissionView = {
   foreign?: true;
   /** The session whose message started this turn (ADR 0035 §4): the card says "while answering" it. */
   answering?: string;
+  /**
+   * A call of the app's own tool that Lotsman holds under `limits` (ADR 0062). The names are those of the call
+   * itself, never the agent's title for it, so an app may put its own words over the question.
+   */
+  hostTool?: { server: string; tool: string; input: unknown };
   /** An edit-like call whose change is in no content the request or the session carries. */
   changeNotShown?: true;
   /**
@@ -669,7 +674,10 @@ export class PermissionDesk {
   ask(
     request: RequestPermissionRequest,
     narrowed?: readonly PermissionOption[],
-    from?: Pick<PermissionView, 'subagent' | 'childSession' | 'foreign' | 'changeNotShown' | 'answering'>,
+    from?: Pick<
+      PermissionView,
+      'subagent' | 'childSession' | 'foreign' | 'changeNotShown' | 'answering' | 'hostTool'
+    >,
   ): Promise<PermissionDecision> {
     // Who asks is the caller's to know (it maps child sessions, ADR 0016); a label, not a choice.
     const projected = { ...permissionView(request), ...from };

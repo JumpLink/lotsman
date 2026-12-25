@@ -530,6 +530,8 @@ export default async () => {
         expect(await h.allow(SEND)).toBe(false);
         expect(await h.allow(READ)).toBe(false);
         expect(h.asked.map(({ view }) => view.tool)).toStrictEqual(['my-app.send_note', 'my-app.read_note']);
+        // For the app's own words: the names of the call itself.
+        expect(h.asked[0]!.view.hostTool).toStrictEqual({ server: 'my-app', tool: 'send_note', input: {} });
       }
     });
 
@@ -598,6 +600,21 @@ export default async () => {
       ]);
       expect(h.asked.length).toBe(0);
       expect(h.notices.some((line) => line.startsWith('refused under the limits'))).toBe(true);
+    });
+
+    await it('shows no switch for the servers of the app, and keeps them on', async () => {
+      const h = chat({ mcpDefaults: [] });
+      h.session.startConversation('/tmp');
+      h.session.chooseNewChatServers([]);
+      h.session.setMcpServer('my-app', false);
+      expect(h.session.mcpToggles.visible).toBe(false);
+      expect(h.session.mcpToggles.selectable).toBe(false);
+      await h.session.prompt('hello');
+      expect((h.sent('session/new')[0]!['mcpServers'] as unknown[]).length).toBe(1);
+      expect(h.created[0]!.mcp).toStrictEqual(['my-app']);
+      const free = chat({ limits: undefined });
+      free.session.startConversation('/tmp');
+      expect(free.session.mcpToggles.visible).toBe(true);
     });
 
     await it('gives the agent the relay and never the server', async () => {

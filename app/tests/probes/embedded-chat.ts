@@ -95,6 +95,7 @@ void (async () => {
   });
   window.set_content(chat);
   window.present();
+  const looking = has(_('Looking for an agent…'));
   await chat.ready;
   await pause(300);
   const press = _('Download and Start');
@@ -111,6 +112,10 @@ void (async () => {
       await shoot(window, 'fetching');
     }
     for (let i = 0; i < 1000 && !chat.chat; i += 1) await pause(100);
+    if (chat.setup.needsProvider('opencode')) {
+      check('while it asks for the providers, it says so', has(_('Starting the assistant…')));
+      await shoot(window, 'waiting');
+    }
     check(`the chat is there after ${Math.round((Date.now() - start) / 1000)} s`, chat.chat !== null);
     const model = chat.setup.cache.read('opencode')?.find(({ category }) => category === 'model');
     print(`     it takes ${String(model?.currentValue)}`);
@@ -131,6 +136,7 @@ void (async () => {
     }
     await shoot(window, 'fetched-chat');
   } else {
+    check('while it looks, it says so', looking);
     check('the first page has its one button', button(window, press)?.get_mapped() === true);
     check('and says from where', has('registry.npmjs.org'));
     check('there is no chat yet', chat.chat === null);

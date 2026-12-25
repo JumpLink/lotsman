@@ -169,7 +169,9 @@ export function composerMenu(
       (control) => control !== model && control !== found && control !== agentMode,
     ),
     switches: view.switches,
-    tools: mcp.toggles.map((toggle) => toolRow(toggle, mcp.selectable, mcp.waiting === true)),
+    tools: (mcp.visible ? mcp.toggles : []).map((toggle) =>
+      toolRow(toggle, mcp.selectable, mcp.waiting === true),
+    ),
   };
   const hasMore = more.selects.length + more.switches.length + more.tools.length > 0;
   if (model === null) {

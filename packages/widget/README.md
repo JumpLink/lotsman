@@ -225,7 +225,9 @@ toolPresenter: (call) => {
 `null` draws lotsman's row. **The status stays the agent's**: a host that could restyle a failed call
 could hide that it failed. A presenter that throws, or returns no non-empty `title` or a field of the
 wrong type, falls back to lotsman's row and logs one `lotsman:` warning — a broken hook must never make a
-tool call vanish. Lines written by older lotsman versions carry no record and never reach the presenter.
+tool call vanish. **Under `limits` the question about a call has the same words on top**, with the real name (`shop.place_order`)
+and the input below them; if the presenter has none, the question is as before. Without `limits` the name in a question is
+the agent's to choose, so it is never replaced. Lines written by older lotsman versions carry no record and never reach the presenter.
 
 ### Host entries
 
