@@ -115,12 +115,12 @@
         "name": "Pascal Garber",
         "email": "pascal@jumplink.eu"
       },
-      "summary": "Start coding agents as subprocesses and drive their sessions",
+      "summary": "Work with coding agents and decide what they may do",
       "license": {
         "project": "AGPL-3.0-or-later"
       },
       "description": "Lotsman is a client for the Agent Client Protocol (ACP). It starts an agent such as OpenCode as a subprocess, keeps the conversation, and shows what the agent says while it works. The agent and the model behind it are not part of Lotsman.",
-      "homepageUrl": "https://github.com/JumpLink/lotsman",
+      "homepageUrl": "https://jumplink.eu/lotsman/",
       "bugtrackerUrl": "https://github.com/JumpLink/lotsman/issues",
       "vcsBrowserUrl": "https://github.com/JumpLink/lotsman",
       "typelibPackages": {
@@ -182,6 +182,7 @@
     "@gjsify/node-globals": "0.64.75",
     "@gjsify/rolldown-native": "0.64.75",
     "@gjsify/runtime": "0.64.75",
+    "@gjsify/site": "0.64.75",
     "@gjsify/unit": "0.64.75",
     "@gjsify/ws": "0.64.75",
     "@types/node": "^26.6.5",

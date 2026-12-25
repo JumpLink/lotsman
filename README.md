@@ -1,8 +1,10 @@
 # Lotsman
 
-An [ACP](https://agentclientprotocol.com) client: a command-line tool that starts a coding agent
-(currently [opencode](https://opencode.ai)) as a subprocess, talks to it over the **Agent Client
-Protocol** — JSON-RPC 2.0 over stdio — and keeps a local record of your sessions.
+**Website and downloads: <https://jumplink.eu/lotsman/>**
+
+An [ACP](https://agentclientprotocol.com) client: a window and a command-line tool that start a coding agent
+([OpenCode](https://opencode.ai), Claude Code or Pi) as a subprocess, talk to it over the **Agent Client
+Protocol** — JSON-RPC 2.0 over stdio — and keep a local record of your sessions.
 
 Lotsman has no agent of its own and no model of its own. It runs on **GJS** (GNOME's JavaScript
 runtime) via [gjsify](https://github.com/gjsify/gjsify), like [curlew](../curlew/README.md) and
@@ -11,9 +13,8 @@ runtime) via [gjsify](https://github.com/gjsify/gjsify), like [curlew](../curlew
 > **Formerly Kurier.** Everything up to and including 0.1.1 was released under that name. See
 > [CHANGELOG.md](CHANGELOG.md).
 
-> **Status: early.** One adapter (opencode), one prompt turn per `start`/`resume` call. A GTK4 /
-> libadwaita surface exists and is being built slice by slice; it runs from source, not yet from a
-> package — see [Run the surface](#run-the-surface).
+> **Status.** On Linux, Lotsman is used every day. The Windows and macOS packages are early, little
+> tested and not signed. What each release contains: [CHANGELOG.md](CHANGELOG.md).
 
 ## Why ACP instead of one SDK per agent
 
@@ -142,9 +143,7 @@ future call permission on its own — every request the agent makes is checked a
 
 ## What it does not do yet
 
-No packaged surface yet (the libadwaita window runs from source — never a browser page), no Telegram
-bot, no wiring to lotsman's own MCP servers, no policy for more than one person in a session, and no
-adapter beyond opencode and Claude Code. Details and the reasoning: [AGENTS.md](AGENTS.md).
+No web surface, no Telegram bot, and no policy for more than one person in a session. Details and the reasoning: [AGENTS.md](AGENTS.md).
 
 ## Releasing
 

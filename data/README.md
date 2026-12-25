@@ -40,9 +40,12 @@ given explicitly — the defaults put the files somewhere this repo does not kee
 
 **`package.json#gjsify.flatpak` is the source of truth for the first two.** Editing a
 generated file is a change that the next `flatpak init --force` silently reverts, so
-change the config and re-run. The one thing a re-run does lose is the screenshot TODO
-inside the metainfo — which is why the same TODO lives in the config as an absent
-`screenshots` key, not as prose.
+change the config and re-run. A re-run loses three hand-written things, so
+look at the diff: the two `eu.jumplink.Kurier` elements below, and `X-Vibeos-Keyboard=fit` with its
+comment in the desktop file.
+
+The summary, description, screenshots and release notes are also the website; their German text is in
+[`site/metainfo/de.po`](../site/metainfo/de.po). How to renew both: [docs/website.md](../docs/website.md).
 
 ### The two elements the generator cannot write
 
