@@ -1,6 +1,6 @@
 {
   "name": "@lotsman/core",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "license": "LGPL-3.0-or-later",
   "type": "module",
   "description": "Lotsman without a surface: which agent to start and how, the session a turn runs in, the view models a chat renders from, and the provider login. No gi://, no yargs, no widget — a host injects its paths, its agent choice and its gate, so the same logic drives the CLI, the window and an embedded widget.",
@@ -40,8 +40,8 @@
     "@gjsify/devtools-protocol": "0.64.75",
     "@gjsify/npm-registry": "0.64.75",
     "@gjsify/peer": "0.64.75",
-    "@lotsman/acp": "^0.8.0",
-    "@lotsman/session": "^0.8.0",
+    "@lotsman/acp": "^0.8.1",
+    "@lotsman/session": "^0.8.1",
     "@modelcontextprotocol/sdk": "^1.32.2"
   }
 }

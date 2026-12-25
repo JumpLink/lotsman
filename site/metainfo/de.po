@@ -44,6 +44,12 @@ msgstr "Ein neuer Chat: Ordner und Agent wählen, dann schreiben"
 msgid "The same conversation in a window as narrow as a phone"
 msgstr "Dieselbe Unterhaltung in einem Fenster, so schmal wie ein Telefon"
 
+msgid "The OpenCode that comes with Lotsman starts again."
+msgstr "Das OpenCode, das Lotsman mitbringt, startet wieder."
+
+msgid "Since version 0.6 it ended at once, so nobody without an agent of their own could use Lotsman. If it failed for you, install this version and try again: nothing has to be deleted."
+msgstr "Seit Version 0.6 beendete es sich sofort. Wer keinen eigenen Agenten hatte, konnte Lotsman deshalb nicht benutzen. Falls es bei dir nicht ging: Installiere diese Version und versuche es noch einmal, löschen musst du nichts."
+
 msgid "You can paste pictures into a message, start a session over, and pair with another Lotsman."
 msgstr "Du kannst Bilder in eine Nachricht einfügen, eine Sitzung neu beginnen und ein anderes Lotsman koppeln."
 
