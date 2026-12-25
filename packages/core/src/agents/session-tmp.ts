@@ -31,6 +31,8 @@ export interface SessionTmp {
    * will run in. `null` when there is none, and then the agent starts without. Never throws.
    */
   folderFor(session: string | null, scope: string | null): SessionTmpFolder | null;
+  /** Somebody opened `session`: whoever ended it, it goes on. Never throws. */
+  opened?(session: string): void;
 }
 
 let tmp: SessionTmp | null = null;
@@ -38,6 +40,11 @@ let tmp: SessionTmp | null = null;
 /** Set once by the app at start; a host that sets nothing leaves its agents in the system's folder. */
 export function setSessionTmp(next: SessionTmp | null): void {
   tmp = next;
+}
+
+/** For whoever opens a session. A start or a message says it by itself, through the folder it needs. */
+export function sessionOpened(session: string): void {
+  tmp?.opened?.(session);
 }
 
 type Env = Readonly<Record<string, string | undefined>>;

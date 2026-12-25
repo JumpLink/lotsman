@@ -427,6 +427,8 @@ export interface MainWindowOptions {
   readonly hostCancel?: (id: string) => void;
   /** End a session on that host, its agent and background work included. Settles when it is over. */
   readonly hostEnd?: (id: string) => Promise<void>;
+  /** A session was ended for good by the one that started it, whoever hosts it. Not for a stop or a retired chat. */
+  readonly sessionEnded?: (id: string) => void;
   /** Which session on `listen`'s host filed a control request, by its proof (#353); see `SessionHost.vouch`. */
   readonly hostVouch?: SessionHost['vouch'];
   /** The files paired devices sent (ADR 0036 §3), for *Received Files*. Absent: no device node, no entry. */
@@ -1923,6 +1925,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         },
         ...(this.#options.hostVouch ? { vouch: this.#options.hostVouch } : {}),
       },
+      this.#options.sessionEnded,
     );
   }
 

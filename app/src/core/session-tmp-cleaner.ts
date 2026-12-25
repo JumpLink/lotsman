@@ -117,7 +117,7 @@ export class SessionTmpCleaner {
     const { folders } = this.#options;
     const names = folders.names();
     const root = names.length > 0 ? folders.root : '';
-    const endedAt = this.#ends();
+    const endedAt = this.#ends(root);
     const due: string[] = [];
     for (const [at, name] of names.entries()) {
       if (at % AT_ONCE === 0) await breath();
@@ -137,29 +137,41 @@ export class SessionTmpCleaner {
   }
 
   /** Whether a look is worth it: cheap, from the notes alone. */
-  #isDue(root: string, name: string, endOf: (note: FolderNote) => number | null): boolean {
+  #isDue(root: string, name: string, endOf: (note: FolderNote, name: string) => number | null): boolean {
     const note = this.#options.folders.note(name);
     if (note === null) return false;
     const last = this.#kept[name];
     if (last && this.#now() < last.again && note.openedAt <= last.at) return false;
     if (existsSync(join(root, LEAVING + name)) || !existsSync(join(root, name))) return true;
-    const endedAt = endOf(note);
+    const endedAt = endOf(note, name);
     return endedAt === null || this.#now() - Math.max(endedAt, note.openedAt) < QUIET_MS
       ? isEmpty(join(root, name))
       : true;
   }
 
-  /** When everybody a folder belongs to had ended, as the sessions are right now; `null` while one goes on. */
-  #ends(): (note: FolderNote) => number | null {
+  /**
+   * When everybody a folder belongs to had ended, as the sessions are right now; `null` while one goes on. One
+   * that goes on and works in the folder counts too: a session can end after it gave a child a worktree in there.
+   */
+  #ends(root: string): (note: FolderNote, name: string) => number | null {
     const now = new Date(this.#now());
     const questions = questionBook(this.#options.stateDir, () => now).read();
+    const heads = this.#options.heads();
+    const archivedAt = archivedTimes(heads);
+    const guests = heads.filter(({ id, cwd }) => cwd?.startsWith(`${root}/`) && archivedAt(id) === null);
     const about = {
-      archivedAt: archivedTimes(this.#options.heads()),
+      archivedAt,
       asks: (id: string) =>
         questions.some((q) => q.sessionId === id && q.origin === undefined && isOpen(q, now)),
     };
-    return (note) => {
-      const at = folderEndedAt(note, about);
+    return (note, name) => {
+      const isUsed = guests.some(
+        ({ id, cwd }) =>
+          isInside(cwd, join(root, name)) &&
+          !note.sessions.includes(id) &&
+          !this.#options.folders.hasEnded(id),
+      );
+      const at = isUsed ? null : folderEndedAt(note, about);
       return at === null ? null : Math.max(at, note.leftAt ?? 0);
     };
   }
@@ -174,11 +186,10 @@ export class SessionTmpCleaner {
     if (!existsSync(path)) {
       // Made right after its note is written.
       if (this.#now() - note.openedAt < QUIET_MS) return ['recent'];
-      folders.drop(name);
-      return null;
+      return this.#drop(root, name, note) ? null : ['goes-on'];
     }
 
-    if (isEmpty(path)) return this.#emptyOne(path, name, note, use);
+    if (isEmpty(path)) return this.#emptyOne(root, name, note, use);
     const look = await this.#look(path);
     const because = this.#because(note, look, use, name);
     if (because.length > 0 || look === null) return because;
@@ -224,8 +235,9 @@ export class SessionTmpCleaner {
   }
 
   /** `rmdir` takes nothing but an empty folder, so there is nothing to look at and nothing to say. */
-  #emptyOne(path: string, name: string, note: FolderNote, use: InUse | null): readonly FolderKept[] | null {
+  #emptyOne(root: string, name: string, note: FolderNote, use: InUse | null): readonly FolderKept[] | null {
     const { folders } = this.#options;
+    const path = join(root, name);
     const nothing = {
       changedAt: null,
       bytes: 0,
@@ -246,8 +258,22 @@ export class SessionTmpCleaner {
       mkdirSync(path, { recursive: true, mode: 0o700 });
       return ['recent'];
     }
-    folders.drop(name);
+    this.#drop(root, name, note);
     return null;
+  }
+
+  /**
+   * The note goes after its folder. Not yet while it is what says that a session has ended which worked in the
+   * folder of another one: that folder would wait for it for ever.
+   */
+  #drop(root: string, name: string, note: FolderNote | null): boolean {
+    const isAsked = this.#options.heads().some(({ id, cwd }) => {
+      if (note?.ended?.[id] === undefined || !cwd?.startsWith(`${root}/`)) return false;
+      const other = cwd.slice(root.length + 1).split('/')[0]!;
+      return other !== name && existsSync(join(root, other));
+    });
+    if (!isAsked) this.#options.folders.drop(name);
+    return !isAsked;
   }
 
   /** A removal that was cut off, by a crash or a shutdown. Still a day of quiet, in case the last look was not made. */
@@ -272,7 +298,7 @@ export class SessionTmpCleaner {
     if (existsSync(leaving)) return ['unknown'];
     // Its session came back meanwhile: the note is about the new folder now, even before that is made.
     const isSame = JSON.stringify(folders.note(name)) === JSON.stringify(note);
-    if (isSame && !existsSync(join(root, name))) folders.drop(name);
+    if (isSame && !existsSync(join(root, name))) this.#drop(root, name, note);
     log(`temporary files: removed ${name} of an ended session, ${Math.round(bytes / 1_000_000)} MB`);
     return null;
   }
@@ -283,7 +309,7 @@ export class SessionTmpCleaner {
     use: InUse | null,
     name: string,
   ): readonly FolderKept[] {
-    const endedAt = this.#ends()(note);
+    const endedAt = this.#ends(this.#options.folders.root)(note, name);
     const used =
       use === null ? null : use.folders.has(name) || note.scopes.some((one) => use.scopes.has(one));
     const lastAt = Math.max(note.openedAt, endedAt ?? 0);

@@ -99,7 +99,12 @@ export default async () => {
           );
         }
 
-        const folders = new SessionFolders({ root: join(dir, 'r'), stateDir: dir, log: () => undefined });
+        const folders = new SessionFolders({
+          root: join(dir, 'r'),
+          longest: 4096,
+          stateDir: dir,
+          log: () => undefined,
+        });
         const tmp = folders.folderFor(null, null)!;
         tmp.keepFor(GONE);
         tmp.keepFor(KEPT);

@@ -25,6 +25,7 @@ import { join } from 'node:path';
 
 import { DENY_EVERYTHING } from '@lotsman/acp/gate';
 import {
+  callHost,
   FOLDER_PATH_MOST,
   folderEndedAt,
   folderKeptBecause,
@@ -33,17 +34,24 @@ import {
   inUseFrom,
   isGoodRoot,
   openAgent,
+  OPENCODE_COMMAND,
   repositoryFrom,
+  SessionService,
   setSessionTmp,
   shellRunArgv,
   withSessionTmp,
   type FolderKept,
 } from '@lotsman/core';
-import type { SessionHead } from '@lotsman/session';
+import { newSession, type SessionHead } from '@lotsman/session';
 
+import { proofOf } from '../../../src/core/control-inbox.ts';
+import { deskHost, type DeskWindow } from '../../../src/core/desk-host.ts';
+import { endOnHost } from '../../../src/core/end-agent.ts';
 import { sessionTmpRoot } from '../../../src/core/paths.ts';
+import { DEFAULT_MAX_CHILDREN, SessionDesk } from '../../../src/core/session-desk.ts';
 import { SessionTmpCleaner } from '../../../src/core/session-tmp-cleaner.ts';
 import { SessionFolders } from '../../../src/core/session-tmp.ts';
+import { sourceOf } from '../../support/session-source.ts';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -64,7 +72,6 @@ interface Place {
   readonly pass: () => Promise<{ removed: readonly string[]; kept: Record<string, readonly FolderKept[]> }>;
 }
 
-/** Short on purpose: a session's folder has a path that a socket fits below. */
 async function withPlace(run: (place: Place) => void | Promise<void>): Promise<void> {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lt-')));
   let ahead = 0;
@@ -73,6 +80,7 @@ async function withPlace(run: (place: Place) => void | Promise<void>): Promise<v
   const heads: SessionHead[] = [];
   const folders = new SessionFolders({
     root: join(dir, 'r'),
+    longest: 4096,
     stateDir: join(dir, 'state'),
     log: (line) => void log.push(line),
     now,
@@ -111,6 +119,76 @@ async function withPlace(run: (place: Place) => void | Promise<void>): Promise<v
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+const TOKEN = 'synthetic-token';
+
+/**
+ * The desk of a window, for a session that holds the sessions of `place`. They run in the window's own service or in
+ * that of `listen`, which the window reaches over the link and which has its own view of the notes.
+ */
+function holder(place: Place, hostedBy: 'window' | 'listen' | 'broken') {
+  const service = new SessionService();
+  const link = async (op: 'stop', args: { readonly id: string }): Promise<unknown> => {
+    if (hostedBy === 'broken') throw new Error('the link closed');
+    const answer = await callHost(service, { kind: 'person' }, op, args);
+    if (!answer.ok) throw new Error(answer.error);
+    return answer.value;
+  };
+  const window: DeskWindow = {
+    ...sourceOf(() => []),
+    record: () => undefined,
+    chat: () => null,
+    cancelChat: () => null,
+    agents: () => [],
+    defaultCwd: () => '/synthetic',
+    mcpServers: () => [],
+    start: async () => null,
+    send: () => 'sent',
+    end: async (id) => (hostedBy === 'window' ? void (await service.end(id, 0)) : endOnHost(link, id)),
+    mainModel: () => null,
+    modelOf: () => null,
+    offered: () => null,
+    rename: () => undefined,
+    reset: () => undefined,
+  };
+  const ofTheWindow = new SessionFolders({
+    root: place.root,
+    longest: 4096,
+    stateDir: join(place.dir, 'state'),
+    log: (line) => void place.log.push(line),
+    now: place.now,
+  });
+  const at = '2026-12-01T10:00:00.000Z';
+  const held = ['ses_ended', 'ses_stopped', 'ses_again'];
+  const desk = new SessionDesk({
+    host: deskHost(window, { status: (id) => service.status(id), cancel: () => false }, (id) =>
+      ofTheWindow.end(id),
+    ),
+    startRecords: held.map((id) => ({
+      ...newSession({ id, agent: 'alpha', cwd: '/synthetic', at }),
+      parent: 'ses_holder',
+    })),
+    token: TOKEN,
+    mainId: () => 'ses_holder',
+    limits: { roots: [], maxChildren: DEFAULT_MAX_CHILDREN, askBeforeStart: false },
+  });
+  let n = 0;
+  const stop = (session: string, end: boolean) => {
+    const id = `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
+    const args = { id: session, ...(end ? { end } : {}) };
+    return desk.handle({ id, kind: 'session_stop', at: 0, args, proof: proofOf(TOKEN, id) });
+  };
+  return { service, desk, stop };
+}
+
+/** Shows a stored session, as a click on its row does; no agent starts. */
+const open = (service: SessionService, id: string): void =>
+  service
+    .host({
+      command: OPENCODE_COMMAND,
+      events: { onSnapshot: () => undefined, onEntries: () => undefined },
+    })
+    .view.bind({ id, cwd: '/synthetic' });
 
 const nameOf = (path: string): string => path.split('/').at(-1)!;
 const iso = (ms: number): string => new Date(ms).toISOString();
@@ -321,6 +399,114 @@ export default async () => {
         place.later(9 * DAY);
         expect((await place.pass()).removed).toStrictEqual([]);
         expect([unknown, shared].every((path) => existsSync(path))).toBe(true);
+      });
+    });
+
+    await it('that of a session its holder ended, whichever way it ended first', () => {
+      const about = (at: number | null) => ({ archivedAt: () => at, asks: () => false });
+      const owners = { sessions: ['ses_1'], tasks: [], ended: { ses_1: 5 } };
+      expect(folderEndedAt(owners, about(null))).toBe(5);
+      expect(folderEndedAt(owners, about(9))).toBe(5);
+      expect(folderEndedAt(owners, about(3))).toBe(3);
+      expect(folderEndedAt({ ...owners, sessions: ['ses_1', 'ses_2'] }, about(null))).toBeNull();
+      expect(folderEndedAt({ ...owners, ended: { ses_1: Number.NaN } }, about(null))).toBeNull();
+    });
+
+    for (const hostedBy of ['window', 'listen'] as const) {
+      await it(`a sub-session ended with the tool: a day later, with the sessions in ${hostedBy}`, async () => {
+        await withPlace(async (place) => {
+          const { service, desk, stop } = holder(place, hostedBy);
+          for (const id of ['ses_ended', 'ses_stopped', 'ses_again']) {
+            place.session(id);
+            open(service, id);
+          }
+          const [ended, stopped, again] = ['ses_ended', 'ses_stopped', 'ses_again'].map(place.folder);
+          expect(desk.holds('ses_ended')).toBe(true);
+          expect((await stop('ses_ended', true)).data?.['status']).toBe('ended');
+          expect((await stop('ses_again', true)).data?.['status']).toBe('ended');
+          expect((await stop('ses_stopped', false)).data?.['status']).toBe('idle');
+          expect(service.find('ses_ended')).toBe(undefined);
+          place.later(DAY - HOUR);
+          expect((await place.pass()).removed).toStrictEqual([]);
+          // The person opens one in the process that hosts it, without writing anything.
+          setSessionTmp(place.folders);
+          try {
+            open(service, 'ses_again');
+          } finally {
+            setSessionTmp(null);
+          }
+          place.later(2 * HOUR);
+          expect((await place.pass()).removed).toStrictEqual([nameOf(ended!)]);
+          place.later(9 * DAY);
+          expect((await place.pass()).removed).toStrictEqual([]);
+          expect([stopped, again].every((path) => existsSync(path!))).toBe(true);
+          await service.close(0);
+        });
+      });
+    }
+
+    await it('an end that failed is none', async () => {
+      await withPlace(async (place) => {
+        const { stop } = holder(place, 'broken');
+        const path = place.folder('ses_ended');
+        place.session('ses_ended');
+        expect(
+          await stop('ses_ended', true).then(
+            ({ ok }) => ok,
+            () => false,
+          ),
+        ).toBe(false);
+        expect(place.folders.note(nameOf(path))!.ended).toBe(undefined);
+      });
+    });
+
+    await it('a start and a message take the end back as well, and one of two sessions only its own', async () => {
+      await withPlace(({ folders }) => {
+        const made = folders.folderFor(null, null)!;
+        const name = nameOf(made.path);
+        for (const id of ['ses_1', 'ses_2']) made.keepFor(id);
+        const ended = () => Object.keys(folders.note(name)!.ended ?? {});
+        folders.end('ses_1');
+        folders.end('ses_2');
+        expect(ended()).toStrictEqual(['ses_1', 'ses_2']);
+        folders.folderFor('ses_1', null);
+        expect(ended()).toStrictEqual(['ses_2']);
+        // An agent process that runs already takes the session in.
+        made.keepFor('ses_2');
+        expect(ended()).toStrictEqual([]);
+        folders.end('ses_1');
+        folders.end('ses_2');
+        folders.forget(new Set(['ses_2']));
+        expect(ended()).toStrictEqual(['ses_1']);
+      });
+    });
+
+    await it('an ended parent’s goes, its child’s stays, and so does what a child works in', async () => {
+      await withPlace(async (place) => {
+        const [parent, child] = [place.folder('ses_parent'), place.folder('ses_child')];
+        const lent = place.folder('ses_lender');
+        place.session('ses_parent');
+        place.session('ses_child', { parent: 'ses_parent' });
+        place.session('ses_lender');
+        place.session('ses_guest', { parent: 'ses_lender', cwd: join(lent, 'tree') });
+        const guest = place.folder('ses_guest');
+        place.folders.end('ses_parent');
+        place.folders.end('ses_lender');
+        place.later(2 * DAY);
+        expect((await place.pass()).removed).toStrictEqual([nameOf(parent)]);
+        expect([child, lent, guest].every((path) => existsSync(path))).toBe(true);
+        place.folders.end('ses_guest');
+        place.later(DAY - HOUR);
+        place.folders.end('ses_lender');
+        place.later(2 * HOUR);
+        // The guest's own folder goes first; its note stays, and says that nobody works in the other one any more.
+        expect((await place.pass()).removed).toStrictEqual([nameOf(guest)]);
+        place.later(DAY);
+        expect((await place.pass()).removed).toContain(nameOf(lent));
+        expect(existsSync(lent)).toBe(false);
+        place.later(2 * DAY);
+        await place.pass();
+        expect(place.folders.names()).toStrictEqual([nameOf(child)]);
       });
     });
 
@@ -562,6 +748,7 @@ export default async () => {
         expect((await cleaner.pass()).removed).toStrictEqual([]);
         expect(readdirSync(path)).toStrictEqual(['new']);
         const other = readdirSync(place.root).find((name) => name !== nameOf(path))!;
+        expect(place.folders.note(other)!.ended).toBe(undefined);
         expect(place.folders.names().sort()).toStrictEqual([nameOf(path), other].sort());
         expect(readdirSync(join(place.root, other))).toStrictEqual(['file']);
         place.later(2 * DAY);
@@ -569,6 +756,7 @@ export default async () => {
         // A start finds the new one, also in a process that has not seen either.
         const fresh = new SessionFolders({
           root: place.root,
+          longest: 4096,
           stateDir: join(place.dir, 'state'),
           log: () => undefined,
           now: place.now,

@@ -49,6 +49,22 @@ const SCOPES_KEPT = 20;
 const texts = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : [];
 
+/** The ends in a note; what is no time says nothing, and then the session goes on. */
+function endsIn(value: unknown): { ended?: Record<string, number> } {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  const ends = Object.entries(value).filter((one): one is [string, number] => typeof one[1] === 'number');
+  return ends.length > 0 ? { ended: Object.fromEntries(ends) } : {};
+}
+
+/** The ends of the others; `null` when there are none. */
+function without(
+  ended: Readonly<Record<string, number>> | undefined,
+  session: string | null,
+): Record<string, number> | null {
+  const others = Object.entries(ended ?? {}).filter(([id]) => id !== session);
+  return others.length > 0 ? Object.fromEntries(others) : null;
+}
+
 export class SessionFolders implements SessionTmp {
   readonly #root: () => string;
   readonly #notes: string;
@@ -63,12 +79,15 @@ export class SessionFolders implements SessionTmp {
     readonly stateDir: string;
     readonly log: (line: string) => void;
     readonly now?: () => number;
+    /** The longest path of a folder; another one only for tests, whose own folder may be deep already. */
+    readonly longest?: number;
   }) {
     this.#root = () => {
       ensureDir(options.root);
       // The cache may be a link to another disk; `/proc` names the place it leads to.
       const root = realpathSync(options.root);
-      if (!isGoodRoot(root)) throw new Error('its path is too long or has unusual characters');
+      if (!isGoodRoot(root, options.longest))
+        throw new Error('its path is too long or has unusual characters');
       return root;
     };
     this.#notes = join(options.stateDir, 'session-tmp');
@@ -86,12 +105,16 @@ export class SessionFolders implements SessionTmp {
       const root = this.#root();
       const held = session === null ? null : this.#folderOf(session);
       const name = held ?? this.#freeName(root);
-      const note = (held === null ? null : this.note(held)) ?? { sessions: [], tasks: [], scopes: [] };
+      const note: FolderNote | (FolderOwners & Pick<FolderNote, 'scopes'>) = (held === null
+        ? null
+        : this.note(held)) ?? { sessions: [], tasks: [], scopes: [] };
+      const ended = without(note.ended, session);
       // Noted first: a folder nobody knows of would stay for ever, and the cleaner looks at the time.
       this.#write(name, {
         sessions: [...note.sessions],
         tasks: [...note.tasks],
         scopes: [...note.scopes, ...(scope === null ? [] : [scope])].slice(-SCOPES_KEPT),
+        ...(ended ? { ended } : {}),
         openedAt: this.#now(),
       });
       const path = join(root, name);
@@ -132,16 +155,56 @@ export class SessionFolders implements SessionTmp {
         scopes: texts(value['scopes']),
         openedAt: value['openedAt'],
         ...(typeof value['leftAt'] === 'number' ? { leftAt: value['leftAt'] } : {}),
+        ...endsIn(value['ended']),
       };
     } catch {
       return null;
     }
   }
 
+  /**
+   * The session that started `session` ended it for good. Not for a stop, and not for an agent that rests: those
+   * go on with the next message. Whoever opens, starts or writes to it takes this back.
+   */
+  end(session: string): void {
+    const at = this.#now();
+    this.#each(session, (note) => ({ ...note, ended: { ...note.ended, [session]: at } }));
+  }
+
+  opened(session: string): void {
+    this.#each(session, (note) => {
+      if (note.ended?.[session] === undefined) return null;
+      const { ended, ...rest } = note;
+      const others = without(ended, session);
+      return { ...rest, ...(others ? { ended: others } : {}) };
+    });
+  }
+
+  /** Whether `session` was ended that way, by the note of any folder it has. */
+  hasEnded(session: string): boolean {
+    return this.names().some((name) => this.note(name)?.ended?.[session] !== undefined);
+  }
+
+  /** Change the note of every folder that is a chat's own; `null` leaves one as it is. */
+  #each(session: string, change: (note: FolderNote) => FolderNote | null): void {
+    for (const name of this.names()) {
+      const note = this.note(name);
+      if (note === null || !note.sessions.includes(session)) continue;
+      const next = change(note);
+      if (next === null) continue;
+      try {
+        this.#write(name, next);
+      } catch (error) {
+        this.#log(`a session's temporary folder was not written down: ${reasonOf(error)}`);
+      }
+    }
+  }
+
   /** The folder at `from` gets a name and a note of its own, because its old name belongs to a new folder. */
-  adopt(from: string, note: FolderNote): void {
+  adopt(from: string, { ended: _ended, ...note }: FolderNote): void {
     const root = this.#root();
     const name = this.#freeName(root);
+    // Its session came back, so nobody's end counts any more.
     this.#write(name, note);
     renameSync(from, join(root, name));
   }
@@ -161,7 +224,15 @@ export class SessionFolders implements SessionTmp {
       const [sessions, tasks] = [others(note.sessions), others(note.tasks)];
       if (sessions.length + tasks.length === note.sessions.length + note.tasks.length) continue;
       try {
-        this.#write(name, { ...note, sessions, tasks, leftAt: this.#now() });
+        const { ended, ...rest } = note;
+        const ends = Object.entries(ended ?? {}).filter(([id]) => !ids.has(id));
+        this.#write(name, {
+          ...rest,
+          sessions,
+          tasks,
+          leftAt: this.#now(),
+          ...(ends.length > 0 ? { ended: Object.fromEntries(ends) } : {}),
+        });
       } catch {
         left.push(this.#file(name));
       }
@@ -174,8 +245,14 @@ export class SessionFolders implements SessionTmp {
       const note = this.note(name);
       const field = kind === 'chat' ? 'sessions' : 'tasks';
       this.#known.set(id, name);
-      if (note === null || note[field].includes(id)) return;
-      this.#write(name, { ...note, [field]: [...note[field], id] });
+      if (note === null || (note[field].includes(id) && note.ended?.[id] === undefined)) return;
+      const { ended, ...rest } = note;
+      const others = without(ended, id);
+      this.#write(name, {
+        ...rest,
+        [field]: [...new Set([...note[field], id])],
+        ...(others ? { ended: others } : {}),
+      });
     } catch (error) {
       this.#log(`a session's temporary folder was not written down: ${reasonOf(error)}`);
     }

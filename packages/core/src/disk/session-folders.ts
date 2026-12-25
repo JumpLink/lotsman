@@ -21,8 +21,8 @@ export const isFolderName = (name: string): boolean => new RegExp(`^${NAME}$`).t
 export const FOLDER_PATH_MOST = 76;
 
 /** Whether folders below `root` can be used: short enough, and with a name that no shell or `/proc` changes. */
-export const isGoodRoot = (root: string): boolean =>
-  /^\/[^\s\\'"`$*?[\]{}()|]+$/.test(root) && Buffer.byteLength(`${root}/xxxxxx`, 'utf8') <= FOLDER_PATH_MOST;
+export const isGoodRoot = (root: string, most: number = FOLDER_PATH_MOST): boolean =>
+  /^\/[^\s\\'"`$*?[\]{}()|]+$/.test(root) && Buffer.byteLength(`${root}/xxxxxx`, 'utf8') <= most;
 
 /** Why a session's folder stays. */
 export type FolderKept =
@@ -265,13 +265,15 @@ export function isSafeCheckout(
 export interface FolderOwners {
   readonly sessions: readonly string[];
   readonly tasks: readonly string[];
+  /** Sessions that the one which started them ended for good, and when, in milliseconds. */
+  readonly ended?: Readonly<Record<string, number>>;
 }
 
 /**
  * When the last one the folder belongs to ended, in milliseconds; `null` while one goes on. A chat ends when it is
- * put into the archive (`archivedAt`) or deleted; a delete takes its name out of `owners`. One that is neither
- * listed nor archived goes on: the list may not have been read. 0 for nobody: the agent never got as far as a
- * session, or nobody wrote down when.
+ * put into the archive (`archivedAt`), when its holder ended it (`owners.ended`), whichever came first, or when it
+ * is deleted; a delete takes its name out of `owners`. One of which none of that is known goes on: the list may
+ * not have been read. 0 for nobody: the agent never got as far as a session, or nobody wrote down when.
  */
 export function folderEndedAt(
   owners: FolderOwners,
@@ -283,9 +285,11 @@ export function folderEndedAt(
   if (owners.tasks.some((id) => about.asks(id))) return null;
   let last = 0;
   for (const id of owners.sessions) {
-    const at = about.archivedAt(id);
-    if (at === null || !Number.isFinite(at)) return null;
-    last = Math.max(last, at);
+    const ends = [about.archivedAt(id), owners.ended?.[id]].filter(
+      (at): at is number => typeof at === 'number' && Number.isFinite(at),
+    );
+    if (ends.length === 0) return null;
+    last = Math.max(last, Math.min(...ends));
   }
   return last;
 }

@@ -680,7 +680,8 @@ const resting = remoteHost
   ? null
   : restUnwatchedAgents(sessionService, (line) => console.log(`lotsman: ${line}`));
 // Whoever hosts the sessions removes what ended ones left (ADR 0057): with the lock, so it is one process.
-const ownFolders = hostLock ? sessionFolders(listenPaths().stateDir, () => undefined) : null;
+const tmpFolders = sessionFolders(listenPaths().stateDir, (line) => console.log(`lotsman: ${line}`));
+const ownFolders = hostLock ? tmpFolders : null;
 const tmpCleaner = ownFolders
   ? cleanSessionTmp({
       folders: ownFolders,
@@ -958,6 +959,7 @@ const status = await runAdwaitaApp({
     const win = new MainWindow(app, {
       hooks,
       sessionService,
+      ...(tmpFolders ? { sessionEnded: (id: string) => tmpFolders.end(id) } : {}),
       deviceLooks,
       // The sessions the host runs: `listen`'s over the link, else this process's own service.
       ...(remoteHost

@@ -94,6 +94,7 @@ import {
 
 import { agentKey } from './agents/accounts.ts';
 import { sameCommand, type RecordedResolution } from './agents/resolve.ts';
+import { sessionOpened } from './agents/session-tmp.ts';
 import type { AgentCommand, AgentOutOfMemoryError } from './agents/stdio.ts';
 import {
   adoptTasks,
@@ -1571,6 +1572,7 @@ export class AgentSession {
     this.confirmations.expireAll('session-ended');
     this.#session = session;
     this.#pending = null;
+    if (session !== null) sessionOpened(session.id);
     // Opening a chat is a try again, as New chat is: each prompt resolves its session's agent anew.
     this.#forgiveStartFailure();
     // What this controller saved is newer than a record read before it.
