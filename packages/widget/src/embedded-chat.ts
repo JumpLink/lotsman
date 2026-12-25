@@ -14,7 +14,6 @@
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import GObject from '@girs/gobject-2.0';
-import Gtk from '@girs/gtk-4.0';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -47,6 +46,7 @@ import { AdapterDialog } from './adapter-dialog.ts';
 import { LotsmanChat, type LotsmanChatOptions } from './chat.ts';
 import { installWidgetCss } from './css.ts';
 import { FirstRunPage } from './first-run-page.ts';
+import { waitingPage } from './waiting-page.ts';
 
 /** The most the chat waits for what the agent offers. It opens all the same then. */
 const OFFER_WAIT_MS = 20_000;
@@ -215,10 +215,9 @@ export class EmbeddedChat extends Adw.Bin {
     this.look().catch((error: unknown) => this.#log(error instanceof Error ? error.message : String(error)));
   }
 
-  #wait(title: string): void {
+  #wait(sentence: string): void {
     this.#page = null;
-    const spinner = new Adw.Spinner({ widthRequest: 32, heightRequest: 32, halign: Gtk.Align.CENTER });
-    this.child = new Adw.StatusPage({ title, vexpand: true, cssClasses: ['compact'], child: spinner });
+    this.child = waitingPage(sentence);
   }
 
   #draw(look: AgentLook, state: FirstRunState): void {

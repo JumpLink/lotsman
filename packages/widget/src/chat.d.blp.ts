@@ -25,6 +25,7 @@ export declare const InternalChildren: [
   'stack',
   'closedHost',
   'newChatCardHost',
+  'checkingHost',
   'noAgentHost',
   'transcriptHost',
   'freeModelNotice',
@@ -71,6 +72,7 @@ export interface Children {
   _stack: Gtk.Stack;
   _closedHost: Adw.Bin;
   _newChatCardHost: Adw.Bin;
+  _checkingHost: Adw.Bin;
   _noAgentHost: Adw.Bin;
   _transcriptHost: Adw.Bin;
   _freeModelNotice: Gtk.Box;

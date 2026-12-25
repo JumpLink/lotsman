@@ -252,6 +252,7 @@ import { AdapterDialog } from './adapter-dialog.ts';
 import { LoginDialog } from './login-dialog.ts';
 import type { ScrollAreaFactory } from './scroll-area.ts';
 import { VoiceDialogs } from './voice-dialogs.ts';
+import { waitingPage } from './waiting-page.ts';
 import { createOnboardingPage, type OnboardingPage } from './onboarding-page.ts';
 import { AskCards } from './ask-card.ts';
 import { PermissionCards } from './permission-card.ts';
@@ -613,6 +614,9 @@ export interface LotsmanChatOptions {
    * title — and optionally a subtitle and an icon — for a call the host recognises, `null` for one it
    * does not. The status capsule stays the agent's either way.
    *
+   * Under `limits` the question about a call has the same words on top, with the tool's real name and the input
+   * below them. Without `limits` it keeps the agent's name for the call, which could be anything.
+   *
    * **Fail-closed toward lotsman's own line, never toward hiding**: a presenter that throws or returns
    * something without a usable title is treated as having returned `null`, with one `lotsman:` warning
    * on stderr, the way `gate` and `modelPolicy` treat a broken host hook as no answer. Absent: every
@@ -760,6 +764,7 @@ export class LotsmanChat extends Adw.Bin {
   /** The host's "nothing is open" page, or an empty bin when the host has no such state. */
   declare readonly _closedHost: Adw.Bin;
   /** The host's "no agent found" page. Filled by the host, shown by `showNoAgent()`. */
+  declare readonly _checkingHost: Adw.Bin;
   declare readonly _noAgentHost: Adw.Bin;
   declare readonly _transcriptHost: Adw.Bin;
   declare readonly _composerHost: Adw.Bin;
@@ -1195,7 +1200,11 @@ export class LotsmanChat extends Adw.Bin {
     // the *first* answer of a new chat with a bare timestamp and no speaker. `open()` still overrides
     // this with the record's own agent: a stored session may have run on the other copy.
     this.#transcript.setAgentName(options.agent.id);
-    this.#permissions = new PermissionCards(this.#transcript, (ids) => this.#transcript.setWaiting(ids));
+    this.#permissions = new PermissionCards(
+      this.#transcript,
+      (ids) => this.#transcript.setWaiting(ids),
+      options.toolPresenter,
+    );
     this.#asks = new AskCards(this.#transcript);
     // **Before the controller, and that order is deliberate.** `onConfig` is a closure over this
     // field, so a controller that emitted a config view from its own constructor would reach a
@@ -1657,6 +1666,7 @@ export class LotsmanChat extends Adw.Bin {
     if (options.noAgentPage) this._noAgentHost.child = options.noAgentPage;
     if (this.#providerOnboarding && !this.#unavailable) {
       this.#probing = true;
+      this._checkingHost.child = waitingPage(_('Starting the assistant…'));
       this.#probe = probeConnections(options.agent, { signal: this.#probeAbort.signal }).then((facts) => {
         this.#probing = false;
         if (this.#probeAbort.signal.aborted) return;
@@ -4168,6 +4178,7 @@ GObject.registerClass(
     InternalChildren: [
       'stack',
       'closedHost',
+      'checkingHost',
       'noAgentHost',
       'transcriptHost',
       'usageHost',

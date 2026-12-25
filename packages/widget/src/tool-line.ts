@@ -9,7 +9,7 @@
  * record. No `gi://` import, so Node can test both, and the host presenter's fallback with them.
  */
 
-import { _, type ToolCallView } from '@lotsman/core';
+import { _, type PermissionView, type ToolCallView } from '@lotsman/core';
 
 export type ToolStatus = 'running' | 'done' | 'failed';
 
@@ -114,7 +114,23 @@ export function toolRow(
 ): ToolRow {
   const line = call === null ? parseToolLine(summary) : lineOfCall(call, summary);
   const standard: ToolRow = { ...line, subtitle: null, icon: iconOf(line.title, call?.kind) };
-  if (call === null || presenter === undefined) return standard;
+  const own = call === null ? null : presented(call, presenter, warn);
+  if (own === null) return standard;
+  return {
+    title: own.title,
+    status: line.status,
+    subtitle: own.subtitle ?? null,
+    icon: own.icon ?? standard.icon,
+  };
+}
+
+/** What the host's presenter says about a call, or `null`: it has none, it passes, or its answer is unusable. */
+export function presented(
+  call: ToolCallView,
+  presenter: ToolPresenter | undefined,
+  warn: (message: string) => void = () => {},
+): ToolPresentation | null {
+  if (presenter === undefined) return null;
   // Every field is read exactly once, inside the try, into plain locals; validation and drawing use
   // only those. A getter or Proxy can throw, or answer differently on a second read (valid at the
   // check, empty at the draw), and either would bring back the vanished or blank row this guards.
@@ -122,14 +138,14 @@ export function toolRow(
   let subtitle: unknown;
   let icon: unknown;
   try {
-    const presented: unknown = presenter(call);
-    if (presented === null) return standard;
-    if (typeof presented === 'object') {
-      ({ title, subtitle, icon } = presented as Record<string, unknown>);
+    const answer: unknown = presenter(call);
+    if (answer === null) return null;
+    if (typeof answer === 'object') {
+      ({ title, subtitle, icon } = answer as Record<string, unknown>);
     }
   } catch (error) {
     warn(`the tool presenter threw, so the call is drawn as Lotsman would: ${String(error)}`);
-    return standard;
+    return null;
   }
   if (
     typeof title !== 'string' ||
@@ -138,14 +154,31 @@ export function toolRow(
     (icon !== undefined && typeof icon !== 'string')
   ) {
     warn('the tool presenter returned no usable title, so the call is drawn as Lotsman would');
-    return standard;
+    return null;
   }
-  return {
-    title,
-    status: line.status,
-    subtitle: subtitle && subtitle !== '' ? subtitle : null,
-    icon: icon && icon !== '' ? icon : standard.icon,
+  return { title, ...(subtitle ? { subtitle } : {}), ...(icon ? { icon } : {}) };
+}
+
+/**
+ * The app's own words for a question about its own tool, or `null`. **Only for a call Lotsman held itself**
+ * (`PermissionView.hostTool`): any other name is one the agent chose, and could borrow the app's words.
+ */
+export function wordsOfApp(
+  view: PermissionView,
+  presenter: ToolPresenter | undefined,
+  warn?: (message: string) => void,
+): ToolPresentation | null {
+  const { hostTool } = view;
+  if (hostTool === undefined) return null;
+  const { server, tool, input } = hostTool;
+  const call = {
+    toolCallId: view.toolCallId ?? null,
+    kind: view.kind,
+    title: view.tool,
+    rawInput: input,
+    mcp: [{ server, tool, input, source: 'reported' as const }],
   };
+  return presented(call, presenter, warn);
 }
 
 /**

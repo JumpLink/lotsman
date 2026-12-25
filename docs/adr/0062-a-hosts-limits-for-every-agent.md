@@ -62,6 +62,13 @@ heard of one.
     `server/discover` at each connection, which a person cannot judge. So a server has to answer `initialize`; one that
     speaks only a newer way does not work here.
 
+    **The question has the app's words on top.** Lotsman holds the call itself, so it knows the tool by the server's name
+    for it (`PermissionView.hostTool`), and the app's `toolPresenter` may name it for the person. The real name and the
+    input stay under it. A name an agent gives a call never gets the app's words in a question: without limits an agent
+    could call its shell `add_note`.
+
+    **The app's servers have no switch** in a new chat or its menus, and none can be off: an agent has nothing else.
+
 ## Decision: one helper for hosts
 
 11. **`AgentSetup` (core) knows about agents, `EmbeddedChat` (widget) draws it.** Agents, default, picker, accounts, last

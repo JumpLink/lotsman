@@ -17,7 +17,7 @@ import Pango from '@girs/pango-1.0';
 import { _, changesText, fmt, type PermissionQuestion } from '@lotsman/core';
 
 import { CSS } from './css.ts';
-import { shortenHome, toolIcon } from './tool-line.ts';
+import { shortenHome, toolIcon, wordsOfApp, type ToolPresentation, type ToolPresenter } from './tool-line.ts';
 
 function text(label: string, cssClasses: readonly string[]): Gtk.Label {
   return new Gtk.Label({
@@ -59,11 +59,25 @@ function scrolled(body: string): Gtk.Widget {
   });
 }
 
+/** Text that must be read whole before an answer, so it wraps instead of losing its middle. */
+function whole(label: string, cssClasses: readonly string[]): Gtk.Label {
+  return new Gtk.Label({
+    label,
+    useMarkup: false,
+    xalign: 0,
+    hexpand: true,
+    wrap: true,
+    wrapMode: Pango.WrapMode.WORD_CHAR,
+    cssClasses: [...cssClasses],
+  });
+}
+
 /** What the card offers: allow once, allow always (this chat), decline. Missing kinds are simply absent. */
 export function buildPermissionCard(
   question: PermissionQuestion,
   onAnswer: (optionId: string | null) => void,
   showInput = false,
+  words: ToolPresentation | null = null,
 ): Gtk.Widget {
   const { view } = question;
   const card = new Gtk.Box({
@@ -72,9 +86,14 @@ export function buildPermissionCard(
     cssClasses: ['card', CSS.toolCard, CSS.confirmCard],
   });
   const head = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 10 });
-  head.append(new Gtk.Image({ iconName: toolIcon(view.kind), pixelSize: 16 }));
-  head.append(text(view.tool, [CSS.toolTitle]));
+  head.append(new Gtk.Image({ iconName: words?.icon ?? toolIcon(view.kind), pixelSize: 16 }));
+  head.append(words ? whole(words.title, [CSS.toolTitle]) : text(view.tool, [CSS.toolTitle]));
   card.append(head);
+  // The app's words say what it is for; what is really called stays under them, with its input.
+  if (words) {
+    if (words.subtitle !== undefined) card.append(whole(words.subtitle, ['caption']));
+    card.append(whole(view.tool, [CSS.dim, CSS.mono, 'caption']));
+  }
   // A subagent's question is asked here, in its parent's chat (ADR 0016): say whose it is.
   if (view.subagent !== undefined) {
     card.append(text(fmt(_('Subagent: {name}'), { name: view.subagent }), [CSS.dim, 'caption']));
@@ -146,9 +165,15 @@ export class PermissionCards {
   readonly #calls = new Map<string, string>();
   readonly #cards = new Map<string, Gtk.Widget>();
   readonly #onWaiting: (toolCallIds: ReadonlySet<string>) => void;
+  readonly #presenter: ToolPresenter | undefined;
 
-  constructor(host: CardHost, onWaiting: (toolCallIds: ReadonlySet<string>) => void = () => {}) {
+  constructor(
+    host: CardHost,
+    onWaiting: (toolCallIds: ReadonlySet<string>) => void = () => {},
+    presenter?: ToolPresenter,
+  ) {
     this.#host = host;
+    this.#presenter = presenter;
     this.#onWaiting = onWaiting;
   }
 
@@ -175,7 +200,8 @@ export class PermissionCards {
       const { view } = question;
       const lined = view.toolCallId !== undefined && this.#host.hasToolLine?.(view.toolCallId) === true;
       const showInput = view.subagent !== undefined || view.foreign === true || !lined;
-      const card = buildPermissionCard(question, finish, showInput);
+      const words = wordsOfApp(view, this.#presenter, (line) => console.warn(`lotsman: ${line}`));
+      const card = buildPermissionCard(question, finish, showInput || words !== null, words);
       this.#cards.set(question.id, card);
       remove = this.#host.addCard(card);
       this.#open.set(question.id, (id = null) => finish(id));

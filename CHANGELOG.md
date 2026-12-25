@@ -30,6 +30,10 @@ and also records changes that are not a release of their own.
 - **An example app that embeds the chat**, `examples/embed`. CI installs it from the packed packages, builds it and drives
   it, so a file missing from a package or a broken option is found before a release. The [host guide](docs/embedding.md)
   is shorter, starts with it, and says how to move from 0.7 or 0.8.
+- **The question about an app's tool has the app's words on top** (`toolPresenter`), under `limits`. What is really called
+  and its input stay below them.
+- Under `limits` a new chat has no switch for the app's own MCP servers: without them the agent has nothing.
+- While an embedded chat looks for an agent or asks it for its providers, it says so, with a spinner after half a second.
 - **The notice that a provider is needed has its button for the agent of the chat**: somebody who picks opencode beside
   Claude Code gets the login of opencode.
 - An app that embeds the widget type-checks without a declaration of its own for Priel.

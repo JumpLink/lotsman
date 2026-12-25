@@ -76,11 +76,26 @@ async function drive(): Promise<void> {
   await until('the notes are there', () => says(window, FIRST));
   check('and the chat beside them', chat.chat?.get_mapped() === true);
 
+  check(
+    'nothing there switches the tools of the app off',
+    shown(window, (one): one is Adw.SwitchRow => one instanceof Adw.SwitchRow).length === 0 &&
+      !says(window, 'gjs'),
+  );
+
   chat.chat?.send('Read my notes and write one about pears.');
   await until('the reading tool answers without a question', () => says(window, `read_notes: ${FIRST}`));
   await until('the writing one is asked about', () => button(window, 'Allow') !== undefined);
   check('the gate of the app heard of both', asked.join() === 'notes.read_notes,notes.add_note');
-  check('its row has the words of the app', says(window, 'Write a note'));
+  // The row and the question.
+  check(
+    'both have the words of the app',
+    labels(window).filter((label) => label === 'Write a note').length === 2,
+  );
+  check('the question says what is really called', labels(window).includes('notes.add_note'));
+  check(
+    'and with what',
+    labels(window).some((label) => label.includes(`"text": "${NEW}"`)),
+  );
   await pause(500);
   check('and it does not run before the yes', !readNotes(file).includes(NEW));
 
