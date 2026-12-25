@@ -323,7 +323,7 @@ async function updateOne(state: ProgramState, yes: boolean, terminal: UpdateTerm
 
 const command = (paths: LotsmanPaths): CommandModule => ({
   command: 'agents',
-  describe: _('list the agent launchers lotsman knows how to start'),
+  describe: _('list the agent launchers Lotsman knows how to start'),
   builder: (yargs) =>
     yargs
       .option('use', {

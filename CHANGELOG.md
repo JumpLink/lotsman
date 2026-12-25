@@ -108,6 +108,9 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
+- **Lotsman is written with a capital L** in the app, and the texts of the website, the package and *About* are short:
+  an AI assistant that works with different providers, without how it works inside.
+
 - **A host's `gate` is asked about every approval** ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)), also
   one that Auto or an earlier "always" gives. Before, those went past it.
 

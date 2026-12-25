@@ -9,5 +9,5 @@ msgstr ""
 msgid "Lotsman"
 msgstr "Lotsman"
 
-msgid "On Linux, Lotsman is used every day. The versions for Windows and macOS are early and little tested, and they are not signed: the system stops you or warns you the first time. If Smart App Control is on in Windows 11, it may block Lotsman, and there is no exception for a single app."
-msgstr "Unter Linux wird Lotsman jeden Tag benutzt. Die Versionen für Windows und macOS sind früh und wenig getestet, und sie sind nicht signiert: Das System hält dich beim ersten Mal auf oder warnt dich. Ist unter Windows 11 Smart App Control eingeschaltet, kann es Lotsman blockieren, und eine Ausnahme für eine einzelne App gibt es dort nicht."
+msgid "The versions for Windows and macOS are early and not signed, so the system warns you the first time. Smart App Control in Windows 11 may block them."
+msgstr "Die Versionen für Windows und macOS sind noch früh und nicht signiert, deshalb warnt das System beim ersten Öffnen. Smart App Control in Windows 11 kann sie blockieren."

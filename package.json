@@ -47,7 +47,7 @@
         {
           "id": "app",
           "name": "Lotsman",
-          "summary": "On Linux, Lotsman is used every day. The versions for Windows and macOS are early and little tested, and they are not signed: the system stops you or warns you the first time. If Smart App Control is on in Windows 11, it may block Lotsman, and there is no exception for a single app."
+          "summary": "The versions for Windows and macOS are early and not signed, so the system warns you the first time. Smart App Control in Windows 11 may block them."
         }
       ],
       "legalNotice": {
@@ -125,57 +125,37 @@
         "name": "Pascal Garber",
         "email": "pascal@jumplink.eu"
       },
-      "summary": "Work with coding agents and decide what they may do",
+      "summary": "AI assistant with the provider of your choice",
       "summaryTranslatorHint": "One line, no full stop: what the app does for the person using it",
       "description": [
         {
-          "p": "A coding agent is a program that works on the files in a folder for you. It reads them, changes them and runs commands, and a language model decides the next step. Lotsman is the window in which you talk to such agents: you write what you want, watch what the agent does, and answer when it asks for permission.",
-          "translatorHint": "Opening paragraph, for a person who does not know what a coding agent is"
-        },
-        {
-          "p": "Lotsman has no agent and no model of its own. It works with OpenCode, Claude Code and Pi, which run as programs on your computer and are connected through an open standard, the Agent Client Protocol (ACP). The Flatpak installs OpenCode along with Lotsman, a further download of about 110 MB; any other agent you install yourself. Most models need an account with their provider, and what you write goes to that provider.",
-          "translatorHint": "Second paragraph: which agents there are, and that the agent, the model and the account are not Lotsman's"
+          "p": "Lotsman is an AI assistant for your computer that works with different providers. It answers questions, works on your files and takes care of tasks for you.",
+          "translatorHint": "Opening paragraph: what Lotsman is"
         },
         {
           "ul": [
             {
-              "item": "All sessions in one list, stored on your computer: open an earlier one and go on with it",
-              "translatorHint": "Feature list: the session list"
+              "item": "Use Claude Code, OpenCode or Pi, with your own account or a free model",
+              "translatorHint": "Feature list: agents and accounts"
             },
             {
-              "item": "The answer appears while the agent works, and you can stop the agent without losing the conversation",
-              "translatorHint": "Feature list: streaming an answer and stopping it"
-            },
-            {
-              "item": "When the agent asks for permission, you allow it once, allow it always in this chat, or decline",
-              "translatorHint": "Feature list: the permission question"
-            },
-            {
-              "item": "Up to four pictures in a message, if the agent accepts pictures",
-              "translatorHint": "Feature list: images in a message"
-            },
-            {
-              "item": "On Linux, speak instead of typing, and have answers read aloud",
+              "item": "On Linux, speak instead of typing and have answers read aloud",
               "translatorHint": "Feature list: dictation and reading aloud, on Linux only"
             },
             {
-              "item": "Pair two computers that run Lotsman, and see and answer the sessions of one on the other",
+              "item": "Pair your computers and answer from either one",
               "translatorHint": "Feature list: paired devices"
             },
             {
-              "item": "A window that also fits a phone screen, and a command line for the same sessions",
-              "translatorHint": "Feature list: narrow layout and command line"
+              "item": "Your conversations are stored on your own computer",
+              "translatorHint": "Feature list: where conversations are kept"
             }
           ],
           "translatorHint": "Bullet list of what the app does"
         },
         {
-          "p": "An agent has to work on your files, so the Flatpak is an installer and not a sandbox: Lotsman and the agent can reach what you can reach.",
-          "translatorHint": "The Flatpak does not shield the person's files from the agent"
-        },
-        {
-          "p": "On Linux, Lotsman is used every day. The versions for Windows and macOS are early and little tested, and they are not signed. When you open Lotsman for the first time, macOS says that Apple cannot check the app for malicious software, and Windows may warn about an unknown publisher. Both systems have a way to open this one app anyway: macOS in System Settings under Privacy & Security, Windows under More info in the warning. If Smart App Control is on in Windows 11, it may block Lotsman, and there is no exception for a single app.",
-          "translatorHint": "How far each platform is; keep it as plain as it is"
+          "p": "What you write goes to the provider you choose. The versions for Windows and macOS are still early and little tested.",
+          "translatorHint": "Where the text goes, and how far each platform is"
         }
       ],
       "license": {
@@ -189,13 +169,13 @@
         "GTK"
       ],
       "keywords": [
-        "ACP",
-        "agent",
-        "coding assistant",
         "AI",
-        "session",
-        "Adwaita",
-        "GNOME"
+        "assistant",
+        "chat",
+        "agent",
+        "ACP",
+        "Claude",
+        "OpenCode"
       ],
       "contentRating": {
         "type": "oars-1.1",

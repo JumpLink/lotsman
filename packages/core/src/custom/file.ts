@@ -189,7 +189,7 @@ export const LOCK_STALE_MS = 10_000;
 /** Another writer holds the lock right now. Nothing was written; trying again is safe. */
 export class ProvidersFileBusyError extends Error {
   constructor(file: string) {
-    super(`${file} is being written by another lotsman right now — try again`);
+    super(`${file} is being written by another Lotsman right now — try again`);
     this.name = 'ProvidersFileBusyError';
   }
 }

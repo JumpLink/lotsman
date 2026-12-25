@@ -25,7 +25,7 @@ import { APP_ID_NOW, buildProfile, builtVersion } from '../../core/build-profile
 export const APP_ID = APP_ID_NOW;
 
 /** What the window and the about dialog call the app. */
-export const APP_NAME = buildProfile === 'development' ? 'lotsman (Dev)' : 'lotsman';
+export const APP_NAME = buildProfile === 'development' ? 'Lotsman (Dev)' : 'lotsman';
 
 /** Read from the package so the about dialog cannot drift from the installed version. */
 export const APP_VERSION = builtVersion ?? '0.3.0';

@@ -146,7 +146,7 @@ export function settingsChoicesView(
     rows.push({
       key: selectedKey,
       title: source === 'bundled' ? bundledTitle(id, null) : hostTitle(id, null),
-      subtitle: _('Not known to this version of lotsman'),
+      subtitle: _('Not known to this version of Lotsman'),
       available: false,
       pending: false,
     });
@@ -183,14 +183,14 @@ export function settingsChoicesView(
   if (facts.problem) lines.push(facts.problem);
   const decision = saveDecision(facts.problemKind ?? null);
   if (decision === 'refuse') {
-    lines.push(_('lotsman will not overwrite that file, so choosing an agent is turned off here.'));
+    lines.push(_('Lotsman will not overwrite that file, so choosing an agent is turned off here.'));
   } else if (decision === 'backup-then-write' && facts.backupPath) {
     lines.push(fmt(_('Your next choice first moves that file to {path}.'), { path: facts.backupPath }));
   }
   const chosen = ordered.find((row) => row.selected);
   if (settings.agent && chosen && !chosen.available && !chosen.pending) {
     lines.push(
-      fmt(_('Your saved choice, {choice}, is not available here, so lotsman starts {instead} instead.'), {
+      fmt(_('Your saved choice, {choice}, is not available here, so Lotsman starts {instead} instead.'), {
         choice: chosen.title,
         instead: nowTitle ?? _('no agent (none is available)'),
       }),

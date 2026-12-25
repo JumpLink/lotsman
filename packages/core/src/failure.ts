@@ -611,7 +611,7 @@ export function failureNotice(kind: FailureKind, agent?: { readonly id: string }
       return {
         heading: _('This agent cannot reopen this session'),
         body: _(
-          'It advertises neither session/load nor session/resume, so there is no way for lotsman to ' +
+          'It advertises neither session/load nor session/resume, so there is no way for Lotsman to ' +
             'attach it to a conversation that already exists. Start a new chat to continue; the ' +
             'conversation is not shown as an empty transcript.',
         ),

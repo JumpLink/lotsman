@@ -330,7 +330,7 @@ export default async () => {
       expect(h.files.get(OUR_FILE)?.includes('local-ollama')).toBe(false);
       expect(h.view().message).toBe('Removed local-ollama and its stored key.');
       await h.controller.removeCustom('handmade');
-      expect(h.view().message?.includes('not in lotsman')).toBe(true);
+      expect(h.view().message?.includes('not in Lotsman')).toBe(true);
     });
 
     await it('logs out of a provider and reports a failed restart without undoing it', async () => {

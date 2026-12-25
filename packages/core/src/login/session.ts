@@ -22,7 +22,7 @@ import { connectionFacts, type ConnectionFacts } from '../onboarding.ts';
 export function loginUnavailableReason(agent: AgentCommand): string | null {
   const hint = signInHintFor(agent.id);
   if (hint !== null) return hint;
-  if (agent.id !== 'opencode') return `${agent.title} has no login lotsman can run — use its own login`;
+  if (agent.id !== 'opencode') return `${agent.title} has no login Lotsman can run — use its own login`;
   const reason = whyNoLoginServer(agent, currentSandboxFacts());
   if (reason) return reason;
   if (!which(agent.program)) return `${agent.program} is not on PATH — install it, then try again`;

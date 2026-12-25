@@ -128,7 +128,7 @@ export function toolRow(
       ({ title, subtitle, icon } = presented as Record<string, unknown>);
     }
   } catch (error) {
-    warn(`the tool presenter threw, so the call is drawn as lotsman would: ${String(error)}`);
+    warn(`the tool presenter threw, so the call is drawn as Lotsman would: ${String(error)}`);
     return standard;
   }
   if (
@@ -137,7 +137,7 @@ export function toolRow(
     (subtitle !== undefined && typeof subtitle !== 'string') ||
     (icon !== undefined && typeof icon !== 'string')
   ) {
-    warn('the tool presenter returned no usable title, so the call is drawn as lotsman would');
+    warn('the tool presenter returned no usable title, so the call is drawn as Lotsman would');
     return standard;
   }
   return {

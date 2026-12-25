@@ -233,7 +233,7 @@ export class LoginDialog {
           plainLabel(
             fmt(
               _(
-                'opencode answered {status}: it wants a password lotsman does not have. Close this and try again; if it stays, update lotsman and opencode.',
+                'opencode answered {status}: it wants a password Lotsman does not have. Close this and try again; if it stays, update Lotsman and opencode.',
               ),
               { status: String(state.status) },
             ),
@@ -281,7 +281,7 @@ export class LoginDialog {
   #renderProviders(content: Gtk.Box, controller: LoginController, providers: readonly LoginProvider[]): void {
     content.append(
       plainLabel(
-        _('Use your own subscription, account or API key. lotsman stores nothing: the agent keeps it.'),
+        _('Use your own subscription, account or API key. Lotsman stores nothing: the agent keeps it.'),
       ),
     );
     if (providers.length === 0) {
@@ -339,7 +339,7 @@ export class LoginDialog {
     content.append(plainLabel(`${provider.name}: API key`, ['title-3']));
     content.append(
       plainLabel(
-        'Paste the key from the provider’s console. It goes to the agent, which stores it; lotsman keeps nothing.',
+        'Paste the key from the provider’s console. It goes to the agent, which stores it; Lotsman keeps nothing.',
       ),
     );
     const entry = new Adw.PasswordEntryRow({ title: 'API key' });

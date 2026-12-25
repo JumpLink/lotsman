@@ -213,7 +213,7 @@ export const MODEL_DENIED_REASON = N_(
 
 /** The sentence for a model lotsman cannot name. It says what happened and does not blame the agent. */
 export const MODEL_UNKNOWN_REASON = N_(
-  'lotsman cannot tell which model this agent would use, so nothing was sent.',
+  'Lotsman cannot tell which model this agent would use, so nothing was sent.',
 );
 
 /**

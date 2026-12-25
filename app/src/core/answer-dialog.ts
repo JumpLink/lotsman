@@ -97,7 +97,7 @@ export function dialogResult(status: number | null, stdout: string): DialogResul
   } catch {
     // Falls through: a frame that is not JSON is a broken window, not an answer.
   }
-  return { kind: 'failed', reason: 'the answer window wrote something lotsman cannot read' };
+  return { kind: 'failed', reason: 'the answer window wrote something Lotsman cannot read' };
 }
 
 /** Open the window for one question and wait until it is closed. Never rejects. */
