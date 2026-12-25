@@ -8,6 +8,9 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **`lotsman agents --check [id]`** starts an agent as a chat does, opens a session and ends it, without a message. CI
+  does it with the pinned opencode, so a copy that does not start (0.6.0 to 0.8.0) cannot be released again.
+
 - **`EmbeddedChat`: an embedded chat that knows about agents as Lotsman does**
   ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)). An app names a folder and its MCP servers. It gets the
   person's agents with picker, accounts and last choice, the offer of a missing adapter, and the shipped opencode where
@@ -405,6 +408,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **A test that hangs in a session no longer ends Lotsman.** `gjsify run`, which starts Lotsman, ends its program when the
+  deadline in `GJSIFY_UNIT_HEARTBEAT` has passed. Agents inherited that variable, so a hanging test wrote the deadline.
 - **The Flatpak installs and starts.** The file on the release page could not be installed (a Flatpak in one file cannot
   fetch opencode), and the app in it lacked two native libraries. opencode is part of the file now, about 95 MB, and every
   release installs and starts it before it is published.

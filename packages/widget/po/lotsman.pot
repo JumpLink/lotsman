@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 17:22+0100\n"
+"POT-Creation-Date: 2026-12-25 22:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -740,7 +740,7 @@ msgstr ""
 msgid "The agent exited. Your next message restarts it."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:247 packages/widget/src/chat.ts:2237
+#: packages/core/src/composer-state.ts:247 packages/widget/src/chat.ts:2238
 msgid "Stopped."
 msgstr ""
 
@@ -2135,31 +2135,31 @@ msgstr ""
 msgid "Connect a provider…"
 msgstr ""
 
-#: packages/core/src/onboarding.ts:97
+#: packages/core/src/onboarding.ts:98
 msgid ""
 "The assistant needs a provider of AI models. You need an account there, and "
 "it may cost money."
 msgstr ""
 
-#: packages/core/src/onboarding.ts:98
+#: packages/core/src/onboarding.ts:100
 msgid "Not Now"
 msgstr ""
 
-#: packages/core/src/onboarding.ts:99
+#: packages/core/src/onboarding.ts:101
 msgid "Without a provider the assistant cannot answer."
 msgstr ""
 
-#: packages/core/src/onboarding.ts:103
+#: packages/core/src/onboarding.ts:105
 msgid ""
 "No provider is connected to this agent yet. Connect one to use your own "
 "models."
 msgstr ""
 
-#: packages/core/src/onboarding.ts:104
+#: packages/core/src/onboarding.ts:106
 msgid "Use free hosted models"
 msgstr ""
 
-#: packages/core/src/onboarding.ts:106
+#: packages/core/src/onboarding.ts:108
 msgid ""
 "Free hosted models need no account. They are time-limited, and what you send "
 "goes to the provider that hosts them."
@@ -3024,7 +3024,7 @@ msgstr ""
 
 #: packages/widget/src/adapter-dialog.ts:130
 #: packages/widget/src/adapter-dialog.ts:216
-#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2708
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2709
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -3151,80 +3151,80 @@ msgstr ""
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2076
+#: packages/widget/src/chat.ts:2077
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2114
+#: packages/widget/src/chat.ts:2115
 msgid "Choose the Repository…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2114
+#: packages/widget/src/chat.ts:2115
 msgid "Choose Another Folder…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2183
+#: packages/widget/src/chat.ts:2184
 msgid "The chat can go on. Write a message."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2232
+#: packages/widget/src/chat.ts:2233
 msgid "Waiting. Go on when you are ready."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2323
+#: packages/widget/src/chat.ts:2324
 msgid "Could not save your choice: {reason}"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2408
+#: packages/widget/src/chat.ts:2409
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2474
+#: packages/widget/src/chat.ts:2475
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:2534
+#: packages/widget/src/chat.ts:2535
 msgid "Resetting the chat…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2536
+#: packages/widget/src/chat.ts:2537
 msgid "Taking the chat to the other account…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2538
+#: packages/widget/src/chat.ts:2539
 msgid "Making the working folder…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2540
+#: packages/widget/src/chat.ts:2541
 msgid "Setting up the working folder…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2667
+#: packages/widget/src/chat.ts:2668
 msgid "How much it has left is not known."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2707
+#: packages/widget/src/chat.ts:2708
 msgid "The account was not changed"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2898 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:2904 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:3276
+#: packages/widget/src/chat.ts:3282
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3561
+#: packages/widget/src/chat.ts:3567
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3671
+#: packages/widget/src/chat.ts:3677
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 

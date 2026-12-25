@@ -148,6 +148,25 @@ export default async () => {
       await said(`vfs=${process.env.GIO_USE_VFS ?? 'local'}.`);
       await ended;
     });
+
+    // `gjsify run` ended Lotsman because a test below an agent wrote into the file meant for Lotsman's own runner.
+    await it('does not hand down the file by which gjsify ends a program that hangs', async () => {
+      if (process.platform === 'win32') return;
+      const before = process.env.GJSIFY_UNIT_HEARTBEAT;
+      process.env.GJSIFY_UNIT_HEARTBEAT = '/nonexistent/unit.heartbeat';
+      try {
+        const { ended, said } = channel(
+          '/bin/sh',
+          ['-c', 'echo "beat=${GJSIFY_UNIT_HEARTBEAT-none}."'],
+          null,
+        );
+        await said('beat=none.');
+        await ended;
+      } finally {
+        if (before === undefined) delete process.env.GJSIFY_UNIT_HEARTBEAT;
+        else process.env.GJSIFY_UNIT_HEARTBEAT = before;
+      }
+    });
   });
 
   await describe('agent scope — real', async () => {

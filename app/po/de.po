@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 17:05+0100\n"
+"POT-Creation-Date: 2026-12-25 17:09+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1022,91 +1022,99 @@ msgstr "Der Ordner {cwd} ist nicht auf diesem Gerät."
 msgid "The folder {cwd} was not allowed."
 msgstr "Der Ordner {cwd} wurde nicht erlaubt."
 
-#: app/src/frontends/cli/agents.ts:169
+#: app/src/frontends/cli/agents.ts:176
 msgid "no agent called {id} in the catalog"
 msgstr "Im Katalog gibt es keinen Agenten „{id}“"
 
-#: app/src/frontends/cli/agents.ts:173
+#: app/src/frontends/cli/agents.ts:180
 msgid "{title} {version} is already installed"
 msgstr "{title} {version} ist bereits installiert"
 
-#: app/src/frontends/cli/agents.ts:178
+#: app/src/frontends/cli/agents.ts:185
 msgid "{title} has no download for this platform"
 msgstr "Für {title} gibt es auf dieser Plattform keinen Download"
 
-#: app/src/frontends/cli/agents.ts:182
+#: app/src/frontends/cli/agents.ts:189
 msgid "Download {title} {version} ({megabytes} MB) from {url}?"
 msgstr "{title} {version} ({megabytes} MB) von {url} herunterladen?"
 
-#: app/src/frontends/cli/agents.ts:189
+#: app/src/frontends/cli/agents.ts:196
 msgid "nothing was downloaded; pass --yes to confirm without asking"
 msgstr "Es wurde nichts heruntergeladen; mit --yes ohne Rückfrage bestätigen"
 
-#: app/src/frontends/cli/agents.ts:194
+#: app/src/frontends/cli/agents.ts:201
 msgid "installed {program}"
 msgstr "{program} installiert"
 
-#: app/src/frontends/cli/agents.ts:229
+#: app/src/frontends/cli/agents.ts:249
+msgid "{agent} did not start: {reason}"
+msgstr "{agent} ist nicht gestartet: {reason}"
+
+#: app/src/frontends/cli/agents.ts:256
+msgid "{agent} starts and opens a session"
+msgstr "{agent} startet und öffnet eine Sitzung"
+
+#: app/src/frontends/cli/agents.ts:281
 msgid "no agent called {id}; try one of: {ids}"
 msgstr "kein Agent heißt {id}; möglich sind: {ids}"
 
-#: app/src/frontends/cli/agents.ts:238
+#: app/src/frontends/cli/agents.ts:290
 msgid "{id} is not installed"
 msgstr "{id} ist nicht installiert"
 
-#: app/src/frontends/cli/agents.ts:253
+#: app/src/frontends/cli/agents.ts:305
 msgid "{name} {version} is up to date"
 msgstr "{name} {version} ist aktuell"
 
-#: app/src/frontends/cli/agents.ts:257
+#: app/src/frontends/cli/agents.ts:309
 msgid "Update {name} from {from} to {to} with \"{command}\"?"
 msgstr "{name} von {from} auf {to} aktualisieren, mit „{command}“?"
 
-#: app/src/frontends/cli/agents.ts:264
+#: app/src/frontends/cli/agents.ts:316
 msgid "{name} was not updated; pass --yes to confirm without asking"
 msgstr "{name} wurde nicht aktualisiert; mit --yes ohne Nachfrage bestätigen"
 
-#: app/src/frontends/cli/agents.ts:272
+#: app/src/frontends/cli/agents.ts:324
 msgid "updated {name} from {from} to {to}"
 msgstr "{name} von {from} auf {to} aktualisiert"
 
-#: app/src/frontends/cli/agents.ts:276
+#: app/src/frontends/cli/agents.ts:328
 msgid "the updater finished, but {path} is still {version}"
 msgstr "das Update lief durch, aber {path} ist noch {version}"
 
-#: app/src/frontends/cli/agents.ts:284
+#: app/src/frontends/cli/agents.ts:336
 msgid "{program} was not found; run this yourself: {command}"
 msgstr "{program} wurde nicht gefunden; führe selbst aus: {command}"
 
-#: app/src/frontends/cli/agents.ts:293
+#: app/src/frontends/cli/agents.ts:345
 msgid "the update did not finish; run this yourself: {command}"
 msgstr "das Update wurde nicht fertig; führe selbst aus: {command}"
 
-#: app/src/frontends/cli/agents.ts:298
+#: app/src/frontends/cli/agents.ts:350
 msgid "{name} does not work after the update: {reason}"
 msgstr "{name} funktioniert nach dem Update nicht: {reason}"
 
-#: app/src/frontends/cli/agents.ts:305
+#: app/src/frontends/cli/agents.ts:357
 msgid "Go back to {version} with \"{command}\"?"
 msgstr "Mit „{command}“ zu {version} zurückkehren?"
 
-#: app/src/frontends/cli/agents.ts:310
+#: app/src/frontends/cli/agents.ts:362
 msgid "to go back yourself: {command}"
 msgstr "so kehrst du selbst zurück: {command}"
 
-#: app/src/frontends/cli/agents.ts:317
+#: app/src/frontends/cli/agents.ts:369
 msgid "{name} is back at {version}"
 msgstr "{name} ist wieder bei {version}"
 
-#: app/src/frontends/cli/agents.ts:319
+#: app/src/frontends/cli/agents.ts:371
 msgid "going back did not work; run this yourself: {command}"
 msgstr "das Zurückkehren hat nicht geklappt; führe selbst aus: {command}"
 
-#: app/src/frontends/cli/agents.ts:326
+#: app/src/frontends/cli/agents.ts:378
 msgid "list the agent launchers Lotsman knows how to start"
 msgstr "die Agenten-Starter auflisten, die Lotsman starten kann"
 
-#: app/src/frontends/cli/agents.ts:331
+#: app/src/frontends/cli/agents.ts:383
 msgid ""
 "remember which agent to start: <id>, <id>:host, <id>:bundled, or none to "
 "clear"
@@ -1114,14 +1122,22 @@ msgstr ""
 "merken, welcher Agent gestartet wird: <id>, <id>:host, <id>:bundled oder "
 "none zum Zurücksetzen"
 
-#: app/src/frontends/cli/agents.ts:335
+#: app/src/frontends/cli/agents.ts:387
 msgid ""
 "download the pinned copy of a catalog agent for this user (default: opencode)"
 msgstr ""
 "die festgelegte Version eines Katalog-Agenten für diese Person herunterladen "
 "(Standard: opencode)"
 
-#: app/src/frontends/cli/agents.ts:339
+#: app/src/frontends/cli/agents.ts:391
+msgid ""
+"start an agent and end it again, without a message: <id>, <id>:host or "
+"<id>:bundled"
+msgstr ""
+"einen Agenten starten und wieder beenden, ohne Nachricht: <id>, <id>:host "
+"oder <id>:bundled"
+
+#: app/src/frontends/cli/agents.ts:395
 msgid ""
 "update an agent and its adapter: <id>, or only <id>:adapter (opencode, "
 "claude, pi)"
@@ -1129,26 +1145,26 @@ msgstr ""
 "einen Agenten und seinen Adapter aktualisieren: <id>, oder nur <id>:adapter "
 "(opencode, claude, pi)"
 
-#: app/src/frontends/cli/agents.ts:344
+#: app/src/frontends/cli/agents.ts:400
 msgid ""
 "what to do about newer versions: off, tell, or auto (install them by itself)"
 msgstr ""
 "was bei neueren Versionen geschieht: off (nichts), tell (Bescheid sagen) "
 "oder auto (von selbst installieren)"
 
-#: app/src/frontends/cli/agents.ts:348
+#: app/src/frontends/cli/agents.ts:404
 msgid "do not ask before downloading or updating"
 msgstr "vor dem Herunterladen oder Aktualisieren nicht nachfragen"
 
-#: app/src/frontends/cli/agents.ts:375 app/src/frontends/cli/agents.ts:388
+#: app/src/frontends/cli/agents.ts:431 app/src/frontends/cli/agents.ts:457
 msgid "the earlier settings file was moved to {backup}"
 msgstr "die frühere Einstellungsdatei wurde nach {backup} verschoben"
 
-#: app/src/frontends/cli/agents.ts:423
+#: app/src/frontends/cli/agents.ts:492
 msgid "updates of agents: {mode}"
 msgstr "Aktualisierung der Agenten: {mode}"
 
-#: app/src/frontends/cli/agents.ts:427
+#: app/src/frontends/cli/agents.ts:496
 msgid "* the default for --agent"
 msgstr "* der Standard für --agent"
 

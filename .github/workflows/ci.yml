@@ -23,6 +23,7 @@ permissions:
 # `opencode` is deliberately NOT installed here. The real-agent integration test needs a model
 # account, and a test that costs a model call is not a test. It runs locally:
 #   gjsify workspace lotsman-cli test:real-agent
+# The opencode Lotsman SHIPS is started, up to an open session and without a message: see the last steps.
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -121,3 +122,14 @@ jobs:
         run: |
           gjsify run app/dist/lotsman.gjs.mjs agents
           gjsify run app/dist/lotsman.gjs.mjs sessions
+
+      # 0.6.0 to 0.8.0 shipped an opencode that did not start (#532), and nothing here had ever tried. Only
+      # `installAgent` fills this folder, after size and sha256 matched the catalog; the key is the catalog.
+      - name: Cache the shipped opencode
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/shipped-agent/.local/share/lotsman/agent-binaries
+          key: shipped-agent-${{ runner.arch }}-${{ hashFiles('packages/core/data/bundled-agents.json') }}
+
+      - name: The shipped opencode starts (no login, no message)
+        run: scripts/check-shipped-agent /tmp/shipped-agent

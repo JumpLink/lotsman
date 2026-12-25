@@ -6,7 +6,11 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
+<<<<<<< HEAD
 "POT-Creation-Date: 2026-12-25 17:22+0100\n"
+=======
+"POT-Creation-Date: 2026-12-25 17:18+0100\n"
+>>>>>>> origin/main
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
