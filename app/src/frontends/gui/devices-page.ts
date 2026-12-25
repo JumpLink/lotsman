@@ -8,7 +8,9 @@
  * Built for 360 px: one expander row per device (its four rights, rename, revoke inside), the code as a
  * square picture over a wrapping text, no row wider than the screen.
  *
- * A right is a switch the person turns on **here, for that device**; pairing grants none (ADR 0030). A
+ * "Over the internet" (ADR 0059) is the relay: set up with one line, then a switch per device, off at first.
+ *
+ * A right is a switch **here, for that device**; pairing turns them all on (ADR 0030, amendment). A
  * revoked device keeps its row so it stays recognised and refused; its switches are off and disabled.
  *
  * Under the paste field, "Scan a code" reads the other device's code with the camera or from a picture
@@ -28,6 +30,7 @@ import {
   deviceLookLabel,
   deviceStatus,
   encodeQr,
+  internetStatus,
   qrPixels,
   rightLabel,
   type DeviceLook,
@@ -35,6 +38,7 @@ import {
   type DeviceView,
   type KeeperState,
   type PairingOffer,
+  type RelayView,
 } from '@lotsman/core';
 
 import { deviceRowIcon } from './device-icon.ts';
@@ -52,10 +56,16 @@ export interface DevicesPageActions {
 
 /** How often the list is read again while the page is open. */
 const POLL_SECONDS = 3;
+/** For a sentence that says what to do. */
+const LONG_TOAST_SECONDS = 12;
 
 const REVOKE = 'revoke';
+const REMOVE = 'remove';
 const PAIR = 'pair';
 const CANCEL = 'cancel';
+
+/** How to run a relay, for somebody who has never seen one. */
+const RELAY_GUIDE = 'https://gjsify.org/guides/relay/';
 
 /** The picture of a pairing code: 8 px per module, so it scales down cleanly to any width. */
 function qrTexture(text: string): Gdk.Texture {
@@ -67,14 +77,17 @@ export class DevicesPage {
   readonly page: Adw.PreferencesPage;
   readonly #actions: DevicesPageActions;
   readonly #devices: Adw.PreferencesGroup;
+  readonly #internet: Adw.PreferencesGroup;
   readonly #pair: Adw.PreferencesGroup;
   readonly #show: Adw.ActionRow;
   readonly #paste: Adw.EntryRow;
   readonly #scanner: QrScanner;
   #rows: Gtk.Widget[] = [];
+  #relayRows: Gtk.Widget[] = [];
   #signature = '';
   #open = new Set<string>();
   #timer: number | null = null;
+  #relayShown = false;
   #offer: PairingOffer | null = null;
   #offerBox: Gtk.Box | null = null;
   #offerTimer: number | null = null;
@@ -90,10 +103,11 @@ export class DevicesPage {
       title: _('Paired devices'),
       description: this.#nodeLine(),
     });
+    this.#internet = new Adw.PreferencesGroup({ title: _('Over the internet') });
     this.#pair = new Adw.PreferencesGroup({
       title: _('Pair a device'),
       description: _(
-        'Show this device’s code and enter it on the other device, or paste the other device’s code here. A new device may do nothing until you turn a right on.',
+        'Show this device’s code and enter it on the other device, or paste the other device’s code here. A new device gets every right; you can turn each off above.',
       ),
     });
     const showButton = new Gtk.Button({ label: _('Show code'), valign: Gtk.Align.CENTER });
@@ -112,6 +126,7 @@ export class DevicesPage {
     this.#scanner = actions.scanner ?? systemQrScanner();
     this.#pair.add(this.#scanRow());
     this.page.add(this.#devices);
+    this.page.add(this.#internet);
     this.page.add(this.#pair);
     this.#refresh(true);
     this.#timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, POLL_SECONDS, () => {
@@ -235,9 +250,10 @@ export class DevicesPage {
     }
   }
 
-  #toast(text: string): void {
+  #toast(text: string, seconds?: number): void {
     const root = this.page.get_ancestor(Adw.PreferencesDialog.$gtype);
-    if (root instanceof Adw.PreferencesDialog) root.add_toast(new Adw.Toast({ title: text }));
+    if (root instanceof Adw.PreferencesDialog)
+      root.add_toast(new Adw.Toast({ title: text, ...(seconds ? { timeout: seconds } : {}) }));
   }
 
   /** After the signal that asked for it has returned: a row is not removed from inside its own handler. */
@@ -252,11 +268,13 @@ export class DevicesPage {
   #refresh(force: boolean): void {
     const { devices, problem } = this.#actions.manager.list();
     this.#devices.set_description(problem ?? this.#nodeLine());
-    const signature = JSON.stringify(devices);
+    const { relay, problem: relayProblem } = this.#actions.manager.relay();
+    const signature = JSON.stringify([devices, relay, relayProblem]);
     if (!force && signature === this.#signature) return;
     this.#signature = signature;
     for (const row of this.#rows) this.#devices.remove(row);
     this.#rows = [];
+    this.#drawRelay(relay, relayProblem);
     if (devices.length === 0) {
       const empty = new Adw.ActionRow({
         title: _('No paired devices'),
@@ -267,13 +285,135 @@ export class DevicesPage {
       return;
     }
     for (const device of devices) {
-      const row = this.#row(device);
+      const row = this.#row(device, relay !== null);
       this.#devices.add(row);
       this.#rows.push(row);
     }
+    if (devices.some((device) => !device.revoked)) {
+      const lost = this.#lostRow();
+      this.#devices.add(lost);
+      this.#rows.push(lost);
+    }
   }
 
-  #row(device: DeviceView): Adw.ExpanderRow {
+  /** Not inside a device's own row: whoever looks for this is in a hurry. */
+  #lostRow(): Adw.ActionRow {
+    const row = new Adw.ActionRow({
+      title: _('Lost a device?'),
+      subtitle: _('Lock it out, so that nobody reaches this device with it'),
+      activatable: true,
+    });
+    row.add_prefix(new Gtk.Image({ iconName: 'dialog-warning-symbolic' }));
+    row.add_suffix(new Gtk.Image({ iconName: 'go-next-symbolic' }));
+    row.connect('activated', () => this.#chooseLost());
+    return row;
+  }
+
+  #chooseLost(): void {
+    const devices = this.#actions.manager.list().devices.filter((device) => !device.revoked);
+    if (devices.length === 1) return this.#confirmRevoke(devices[0]!);
+    const list = new Gtk.ListBox({ selectionMode: Gtk.SelectionMode.NONE, cssClasses: ['boxed-list'] });
+    const dialog = new Adw.AlertDialog({ heading: _('Which device is lost?'), extraChild: list });
+    for (const device of devices) {
+      const row = new Adw.ActionRow({
+        title: GLib.markup_escape_text(device.name, -1),
+        subtitle: GLib.markup_escape_text(deviceStatus(device), -1),
+        activatable: true,
+      });
+      row.add_prefix(deviceRowIcon(this.#actions.look?.(device.id)));
+      row.connect('activated', () => {
+        dialog.close();
+        this.#confirmRevoke(device);
+      });
+      list.append(row);
+    }
+    dialog.add_response(CANCEL, _('Cancel'));
+    dialog.present(this.page);
+  }
+
+  /** The relay as it is set up, or the field to set one up. A line somebody is typing stays. */
+  #drawRelay(relay: RelayView | null, problem: string | undefined): void {
+    this.#internet.set_description(
+      problem ??
+        (relay
+          ? null
+          : _(
+              'Your devices find each other at home. To reach them on the way too, you need a relay: a small program on a server of your own. It passes everything on and can read none of it.',
+            )),
+    );
+    const isSame = this.#relayRows.length > 0 && this.#relayShown === (relay !== null);
+    if (isSame && relay === null) return;
+    this.#relayShown = relay !== null;
+    for (const row of this.#relayRows) this.#internet.remove(row);
+    this.#relayRows = relay ? [this.#relayRow(relay)] : [this.#relayField(), this.#relayGuide()];
+    for (const row of this.#relayRows) this.#internet.add(row);
+  }
+
+  #relayRow(relay: RelayView): Adw.ActionRow {
+    const row = new Adw.ActionRow({
+      title: GLib.markup_escape_text(relay.host, -1),
+      subtitle: GLib.markup_escape_text(relay.status, -1),
+    });
+    const remove = new Gtk.Button({ label: _('Remove…'), valign: Gtk.Align.CENTER });
+    remove.connect('clicked', () => this.#confirmRemoveRelay(relay));
+    row.add_suffix(remove);
+    return row;
+  }
+
+  #relayField(): Adw.EntryRow {
+    const field = new Adw.EntryRow({ title: _('Line from your relay'), showApplyButton: true });
+    field.connect('apply', () => {
+      if (field.text.trim() === '') return;
+      field.sensitive = false;
+      void this.#actions.manager.setUpRelay(field.text).then((result) => {
+        field.sensitive = true;
+        this.#toast(
+          result.ok ? _('Relay set up. Now turn it on for each device.') : result.message,
+          result.ok ? undefined : LONG_TOAST_SECONDS,
+        );
+        this.#refresh(true);
+      });
+    });
+    return field;
+  }
+
+  #relayGuide(): Adw.ActionRow {
+    const row = new Adw.ActionRow({
+      title: _('How to set up a relay'),
+      subtitle: _('“gjsify-relay add phone” then prints the line'),
+      activatable: true,
+    });
+    row.add_suffix(new Gtk.Image({ iconName: 'adw-external-link-symbolic' }));
+    row.connect('activated', () => {
+      new Gtk.UriLauncher({ uri: RELAY_GUIDE }).launch(this.page.get_root() as Gtk.Window | null, null, null);
+    });
+    return row;
+  }
+
+  #confirmRemoveRelay(relay: RelayView): void {
+    const dialog = new Adw.AlertDialog({
+      heading: _('Remove the relay?'),
+      body: fmt(
+        _(
+          'This device is then reached on the same network only. To use {host} again you need a new line from it.',
+        ),
+        { host: relay.host },
+      ),
+    });
+    dialog.add_response(CANCEL, _('Cancel'));
+    dialog.add_response(REMOVE, _('Remove'));
+    dialog.set_response_appearance(REMOVE, Adw.ResponseAppearance.DESTRUCTIVE);
+    dialog.set_default_response(CANCEL);
+    dialog.set_close_response(CANCEL);
+    dialog.connect('response', (_dialog: Adw.AlertDialog, response: string) => {
+      if (response !== REMOVE) return;
+      this.#actions.manager.removeRelay();
+      this.#refresh(true);
+    });
+    dialog.present(this.page);
+  }
+
+  #row(device: DeviceView, hasRelay: boolean): Adw.ExpanderRow {
     const look = this.#actions.look?.(device.id);
     const status = deviceStatus(device);
     const row = new Adw.ExpanderRow({
@@ -289,6 +429,7 @@ export class DevicesPage {
     const icon = deviceRowIcon(look);
     if (!device.connected) icon.add_css_class('dim-label');
     row.add_prefix(icon);
+    if (!device.revoked) row.add_row(this.#internetSwitch(device, hasRelay));
     for (const right of DEVICE_RIGHTS) {
       const sw = new Adw.SwitchRow({
         title: rightLabel(right),
@@ -311,11 +452,11 @@ export class DevicesPage {
     });
     row.add_row(name);
     if (!device.revoked) {
-      const revoke = new Gtk.Button({ label: _('Revoke…'), valign: Gtk.Align.CENTER });
+      const revoke = new Gtk.Button({ label: _('Lock out…'), valign: Gtk.Align.CENTER });
       revoke.add_css_class('destructive-action');
       revoke.connect('clicked', () => this.#confirmRevoke(device));
       const action = new Adw.ActionRow({
-        title: _('Revoke this device'),
+        title: _('Lock out this device'),
         subtitle: _('It is refused from now on. Pair it again to bring it back.'),
       });
       action.add_suffix(revoke);
@@ -324,13 +465,33 @@ export class DevicesPage {
     return row;
   }
 
+  #internetSwitch(device: DeviceView, hasRelay: boolean): Adw.SwitchRow {
+    const row = new Adw.SwitchRow({
+      title: _('Reach over the internet'),
+      subtitle: GLib.markup_escape_text(internetStatus(device, hasRelay), -1),
+      active: device.internet,
+      // Without a relay it can still be turned off.
+      sensitive: hasRelay || device.internet,
+    });
+    row.connect('notify::active', () => {
+      if (row.active === device.internet) return;
+      const result = this.#actions.manager.setInternet(device.id, row.active);
+      if (!result.ok) this.#toast(result.message);
+      this.#refreshSoon();
+    });
+    return row;
+  }
+
   #confirmRevoke(device: DeviceView): void {
     const dialog = new Adw.AlertDialog({
-      heading: fmt(_('Revoke {name}?'), { name: device.name }),
-      body: _('It can no longer see or answer questions. You can pair it again later.'),
+      heading: fmt(_('Lock out {name}?'), { name: device.name }),
+      body: [
+        _('It can no longer reach this device, at home or over the internet. You can pair it again later.'),
+        ...this.#actions.manager.lostSteps(device.id),
+      ].join('\n\n'),
     });
     dialog.add_response(CANCEL, _('Cancel'));
-    dialog.add_response(REVOKE, _('Revoke'));
+    dialog.add_response(REVOKE, _('Lock Out'));
     dialog.set_response_appearance(REVOKE, Adw.ResponseAppearance.DESTRUCTIVE);
     dialog.set_default_response(CANCEL);
     dialog.set_close_response(CANCEL);

@@ -92,6 +92,13 @@ devices), both `0600` in a `0700` directory.
 - `devices allow|deny <device> <right..>`: rights are `view`, `reply`, `grant`, `start` (or `all`,
   comma lists allowed). **A new pairing has every right** (ADR 0030, amendment of 2026-12-14); a revoked
   device cannot be allowed. A right says which kind of answer a device may carry, never a stored permission.
+- `devices relay` shows the relay and how it stands with each device ([ADR 0059](adr/0059-devices-over-the-internet.md)).
+  `devices relay use <line>` sets it up with the line `gjsify-relay add <name>` prints there (once, 15 minutes); `--ca`
+  names a certificate authority of your own. `devices relay on|off <device>` lets one device be met over the internet:
+  **off for every new device**, no right, and needed on both sides. `devices relay remove` forgets the relay.
+  `devices/relay.json` (address and this device's key for it) and `devices/relay-rooms.json` (the secrets shared with
+  other devices) are `0600`. All of it applies within seconds, without a restart.
+- `devices revoke` also names what is left to do for a lost device: the other devices and the relay.
 - A command that changes the list refuses to run when `devices.json` cannot be read, instead of writing
   an empty list over it.
 - Nothing here connects devices after pairing yet: the peer node in `lotsman listen` is plan step 2.2.

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 23:29+0100\n"
+"POT-Creation-Date: 2026-12-26 00:10+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1020,62 +1020,71 @@ msgstr "{system}-Server"
 msgid "{system} computer"
 msgstr "{system}-Computer"
 
-#: packages/core/src/device-manager.ts:122
-msgid "Revoked"
-msgstr "Widerrufen"
+#: packages/core/src/device-manager.ts:162
+msgid "Locked out"
+msgstr "Ausgesperrt"
 
-#: packages/core/src/device-manager.ts:123
+#: packages/core/src/device-manager.ts:163
+msgid "Connected now, over the internet"
+msgstr "Jetzt verbunden, über das Internet"
+
+#: packages/core/src/device-manager.ts:163
 msgid "Connected now"
 msgstr "Jetzt verbunden"
 
-#: packages/core/src/device-manager.ts:124
+#: packages/core/src/device-manager.ts:164
 msgid "Not seen yet"
 msgstr "Noch nicht gesehen"
 
-#: packages/core/src/device-manager.ts:125
+#: packages/core/src/device-manager.ts:165
 msgid "Last seen {when}"
 msgstr "Zuletzt gesehen {when}"
 
-#: packages/core/src/device-manager.ts:200
+#: packages/core/src/device-manager.ts:240
 msgid "\"{address}\" is not an address like server.example:47700"
 msgstr "„{address}“ ist keine Adresse wie server.example:47700"
 
-#: packages/core/src/device-manager.ts:227
-msgid "unknown right: {names} — use {rights}"
-msgstr "Unbekanntes Recht: {names} — erlaubt sind {rights}"
-
-#: packages/core/src/device-manager.ts:235
+#: packages/core/src/device-manager.ts:266
+#: packages/core/src/device-manager.ts:319
 msgid "{id} is revoked; pair it again first"
 msgstr "{id} ist widerrufen; koppele es zuerst neu"
 
-#: packages/core/src/device-manager.ts:255
-#: packages/core/src/device-manager.ts:299
-#: packages/core/src/device-manager.ts:416
+#: packages/core/src/device-manager.ts:283
+msgid "This device cannot use a relay."
+msgstr "Dieses Gerät kann kein Relay verwenden."
+
+#: packages/core/src/device-manager.ts:311
+msgid "unknown right: {names} — use {rights}"
+msgstr "Unbekanntes Recht: {names} — erlaubt sind {rights}"
+
+#: packages/core/src/device-manager.ts:339
+#: packages/core/src/device-manager.ts:383
+#: packages/core/src/device-manager.ts:500
 msgid "{problem} — not changing it; fix or move the device list first"
 msgstr ""
 "{problem} — wird nicht geändert; behebe oder verschiebe zuerst die "
 "Geräteliste"
 
-#: packages/core/src/device-manager.ts:264
+#: packages/core/src/device-manager.ts:348
 msgid "\"{query}\" matches more than one device: {ids}"
 msgstr "„{query}“ passt auf mehrere Geräte: {ids}"
 
-#: packages/core/src/device-manager.ts:268
+#: packages/core/src/device-manager.ts:352
 msgid "no device \"{query}\" — `lotsman devices list` shows the paired ones"
 msgstr "Kein Gerät „{query}“ — `lotsman devices list` zeigt die gekoppelten"
 
-#: packages/core/src/device-manager.ts:291
+#: packages/core/src/device-manager.ts:375
 msgid "\"{address}\" is not a host name or an IPv4 address (without a port)"
 msgstr "„{address}“ ist kein Rechnername und keine IPv4-Adresse (ohne Port)"
 
-#: packages/core/src/device-manager.ts:319
-#: packages/core/src/device-manager.ts:377
-#: packages/core/src/device-manager.ts:450
+#: packages/core/src/device-manager.ts:403
+#: packages/core/src/device-manager.ts:461
+#: packages/core/src/device-manager.ts:534
 msgid "pairing failed: {reason}"
 msgstr "Kopplung fehlgeschlagen: {reason}"
 
-#: packages/core/src/device-manager.ts:386
-#: packages/core/src/device-manager.ts:444
+#: packages/core/src/device-manager.ts:470
+#: packages/core/src/device-manager.ts:528
 msgid ""
 "paired with {name} ({id}) with rights {rights}; `lotsman devices deny {id} "
 "<right>` takes one away"
@@ -1083,13 +1092,103 @@ msgstr ""
 "Gekoppelt mit {name} ({id}) mit den Rechten {rights}; `lotsman devices deny "
 "{id} <right>` nimmt eines weg"
 
-#: packages/core/src/device-manager.ts:394
+#: packages/core/src/device-manager.ts:478
 msgid "pairing {state}; nothing was added"
 msgstr "Kopplung {state}; es wurde nichts hinzugefügt"
 
-#: packages/core/src/device-manager.ts:425
+#: packages/core/src/device-manager.ts:509
 msgid "that is not a pairing code: {reason}"
 msgstr "Das ist kein Kopplungscode: {reason}"
+
+#: packages/core/src/devices-internet.ts:119
+msgid "Needs a relay. You can set one up below."
+msgstr "Braucht ein Relay. Du kannst es weiter unten einrichten."
+
+#: packages/core/src/devices-internet.ts:120
+msgid "Off. The two find each other on the same network only."
+msgstr "Aus. Die beiden finden sich nur im selben Netzwerk."
+
+#: packages/core/src/devices-internet.ts:121
+msgid "Connected over the internet now."
+msgstr "Jetzt über das Internet verbunden."
+
+#: packages/core/src/devices-internet.ts:124
+msgid "On."
+msgstr "Ein."
+
+#: packages/core/src/devices-internet.ts:128
+msgid ""
+"Almost there: bring {name} onto the same network as this device once. Then "
+"it works from anywhere."
+msgstr "Fast fertig: Bring {name} einmal ins selbe Netzwerk wie dieses Gerät. Danach geht es von überall."
+
+#: packages/core/src/devices-internet.ts:133
+msgid ""
+"Ready. {name} needs the relay too, and this switch turned on for this device."
+msgstr "Bereit. Auch auf {name} muss das Relay eingerichtet und dieser Schalter für dieses Gerät eingeschaltet sein."
+
+#: packages/core/src/devices-internet.ts:144
+msgid "Set up. Now turn on “Reach over the internet” for a device above."
+msgstr "Eingerichtet. Schalte jetzt oben bei einem Gerät „Über das Internet erreichen“ ein."
+
+#: packages/core/src/devices-internet.ts:147
+msgid "Working."
+msgstr "Funktioniert."
+
+#: packages/core/src/devices-internet.ts:151
+msgid "Set up. It is used once your devices have met on the same network."
+msgstr "Eingerichtet. Es wird verwendet, sobald deine Geräte einmal im selben Netzwerk waren."
+
+#: packages/core/src/devices-internet.ts:152
+msgid "Set up."
+msgstr "Eingerichtet."
+
+#: packages/core/src/devices-internet.ts:159
+msgid ""
+"The relay does not know this device any more. Remove the relay here and set "
+"it up again."
+msgstr "Das Relay kennt dieses Gerät nicht mehr. Entferne das Relay hier und richte es neu ein."
+
+#: packages/core/src/devices-internet.ts:161
+msgid "The relay is full at the moment. Lotsman tries again by itself."
+msgstr "Das Relay ist gerade voll. Lotsman versucht es von selbst wieder."
+
+#: packages/core/src/devices-internet.ts:163
+msgid "The relay and Lotsman do not understand each other. Update both."
+msgstr "Das Relay und Lotsman verstehen sich nicht. Aktualisiere beide."
+
+#: packages/core/src/devices-internet.ts:165
+msgid ""
+"The address of the relay is wrong. Remove the relay here and set it up again."
+msgstr "Die Adresse des Relays stimmt nicht. Entferne das Relay hier und richte es neu ein."
+
+#: packages/core/src/devices-internet.ts:167
+msgid ""
+"The relay does not answer. Is this device online, and does the relay run?"
+msgstr "Das Relay antwortet nicht. Ist dieses Gerät online, und läuft das Relay?"
+
+#: packages/core/src/devices-internet.ts:179
+msgid ""
+"That is not the line from the relay. It looks like wss://relay.example.org#… "
+"and has no spaces."
+msgstr "Das ist nicht die Zeile vom Relay. Sie sieht aus wie wss://relay.example.org#… und hat keine Leerzeichen."
+
+#: packages/core/src/devices-internet.ts:182
+msgid ""
+"The relay did not accept the line. It works once and for 15 minutes: make a "
+"new one there."
+msgstr "Das Relay hat die Zeile nicht angenommen. Sie gilt einmal und 15 Minuten lang: Erzeuge dort eine neue."
+
+#: packages/core/src/devices-internet.ts:193
+msgid ""
+"Lock it out on your other devices too: {names}. Each one decides for itself."
+msgstr "Sperre es auch auf deinen anderen Geräten aus: {names}. Jedes entscheidet für sich."
+
+#: packages/core/src/devices-internet.ts:203
+msgid ""
+"Remove it from your relay ({host}): “gjsify-relay list” shows it, “gjsify-"
+"relay revoke” removes it."
+msgstr "Entferne es auch aus deinem Relay ({host}): „gjsify-relay list“ zeigt es, „gjsify-relay revoke“ entfernt es."
 
 #: packages/core/src/devices.ts:34
 msgid "View questions"
@@ -2484,40 +2583,40 @@ msgstr ""
 msgid " or the code"
 msgstr " oder den Code"
 
-#: packages/core/src/questions/device-node.ts:553
+#: packages/core/src/questions/device-node.ts:656
 msgid "{device} may not answer this {kind} question"
 msgstr "{device} darf diese Frage (Art: {kind}) nicht beantworten"
 
-#: packages/core/src/questions/device-node.ts:576
+#: packages/core/src/questions/device-node.ts:679
 msgid "the answer was taken; the session is continuing"
 msgstr "Die Antwort wurde angenommen; die Sitzung läuft weiter"
 
-#: packages/core/src/questions/device-node.ts:603
+#: packages/core/src/questions/device-node.ts:706
 msgid "{device} does not show its sessions to you"
 msgstr "{device} zeigt dir seine Sitzungen nicht"
 
-#: packages/core/src/questions/device-node.ts:808
+#: packages/core/src/questions/device-node.ts:870
 msgid "{device} is not connected; the question stays open"
 msgstr "{device} ist nicht verbunden; die Frage bleibt offen"
 
-#: packages/core/src/questions/device-node.ts:829
+#: packages/core/src/questions/device-node.ts:891
 msgid "{id} was answered on {device}"
 msgstr "{id} wurde auf {device} beantwortet"
 
-#: packages/core/src/questions/device-node.ts:1013
+#: packages/core/src/questions/device-node.ts:1075
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr "beantwortet auf {device}"
 
-#: packages/core/src/questions/device-node.ts:1015
+#: packages/core/src/questions/device-node.ts:1077
 msgid "expired on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgelaufen"
 
-#: packages/core/src/questions/device-node.ts:1016
+#: packages/core/src/questions/device-node.ts:1078
 msgid "cancelled on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgebrochen"
 
-#: packages/core/src/questions/device-node.ts:1036
+#: packages/core/src/questions/device-node.ts:1098
 msgid "the device that asked it is revoked"
 msgstr "das Gerät, das sie gestellt hat, wurde widerrufen"
 
@@ -4547,6 +4646,9 @@ msgstr "Verbrauch: {description}"
 #: packages/widget/src/usage-indicator.ts:238
 msgid "Usage"
 msgstr "Verbrauch"
+
+#~ msgid "Revoked"
+#~ msgstr "Widerrufen"
 
 #~ msgid "The folder is there again. Write a message to go on."
 #~ msgstr ""

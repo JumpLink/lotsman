@@ -1602,6 +1602,20 @@ export {
   type DeviceRight,
 } from './devices.ts';
 export {
+  AllowedRooms,
+  InternetStates,
+  internetStatus,
+  isInternetState,
+  lostDeviceSteps,
+  mayMeetOverInternet,
+  relayProblem,
+  relayStatus,
+  setInternet,
+  setUpProblem,
+  type InternetState,
+  type InternetView,
+} from './devices-internet.ts';
+export {
   DeviceManager,
   PAIRING_WINDOW_MS,
   candidateAddresses,
@@ -1612,6 +1626,7 @@ export {
   type Done,
   type Failure,
   type PairingOffer,
+  type RelayView,
 } from './device-manager.ts';
 export {
   DEVICE_FORMS,

@@ -8,6 +8,12 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Reach your devices over the internet** ([ADR 0059](docs/adr/0059-devices-over-the-internet.md)), through a small relay
+  you run yourself. *Preferences → Devices → Over the internet* takes the line the relay prints, and each device has a
+  switch, off at first. On the command line it is `lotsman devices relay`. The relay passes everything on and can read none
+  of it. A device says "Connected now, over the internet" while it is used.
+- ***Lost a device?* under the paired devices** locks one out and says what is left to do: the other devices and the relay.
+
 - **Lotsman notices when the processor is overloaded for minutes**
   ([ADR 0063](docs/adr/0063-when-the-processor-is-overloaded.md)): one notice says which session, container or program
   uses the most, with the scopes and Podman containers a session started counted as its own. *Processor Use* in the main

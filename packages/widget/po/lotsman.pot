@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 23:57+0100\n"
+"POT-Creation-Date: 2026-12-26 00:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -944,71 +944,170 @@ msgstr ""
 msgid "{system} computer"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:122
-msgid "Revoked"
+#: packages/core/src/device-manager.ts:162
+msgid "Locked out"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:123
+#: packages/core/src/device-manager.ts:163
+msgid "Connected now, over the internet"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:163
 msgid "Connected now"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:124
+#: packages/core/src/device-manager.ts:164
 msgid "Not seen yet"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:125
+#: packages/core/src/device-manager.ts:165
 msgid "Last seen {when}"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:200
+#: packages/core/src/device-manager.ts:240
 msgid "\"{address}\" is not an address like server.example:47700"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:227
-msgid "unknown right: {names} — use {rights}"
-msgstr ""
-
-#: packages/core/src/device-manager.ts:235
+#: packages/core/src/device-manager.ts:266
+#: packages/core/src/device-manager.ts:319
 msgid "{id} is revoked; pair it again first"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:255
-#: packages/core/src/device-manager.ts:299
-#: packages/core/src/device-manager.ts:416
+#: packages/core/src/device-manager.ts:283
+msgid "This device cannot use a relay."
+msgstr ""
+
+#: packages/core/src/device-manager.ts:311
+msgid "unknown right: {names} — use {rights}"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:339
+#: packages/core/src/device-manager.ts:383
+#: packages/core/src/device-manager.ts:500
 msgid "{problem} — not changing it; fix or move the device list first"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:264
+#: packages/core/src/device-manager.ts:348
 msgid "\"{query}\" matches more than one device: {ids}"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:268
+#: packages/core/src/device-manager.ts:352
 msgid "no device \"{query}\" — `lotsman devices list` shows the paired ones"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:291
+#: packages/core/src/device-manager.ts:375
 msgid "\"{address}\" is not a host name or an IPv4 address (without a port)"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:319
-#: packages/core/src/device-manager.ts:377
-#: packages/core/src/device-manager.ts:450
+#: packages/core/src/device-manager.ts:403
+#: packages/core/src/device-manager.ts:461
+#: packages/core/src/device-manager.ts:534
 msgid "pairing failed: {reason}"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:386
-#: packages/core/src/device-manager.ts:444
+#: packages/core/src/device-manager.ts:470
+#: packages/core/src/device-manager.ts:528
 msgid ""
 "paired with {name} ({id}) with rights {rights}; `lotsman devices deny {id} "
 "<right>` takes one away"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:394
+#: packages/core/src/device-manager.ts:478
 msgid "pairing {state}; nothing was added"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:425
+#: packages/core/src/device-manager.ts:509
 msgid "that is not a pairing code: {reason}"
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:119
+msgid "Needs a relay. You can set one up below."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:120
+msgid "Off. The two find each other on the same network only."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:121
+msgid "Connected over the internet now."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:124
+msgid "On."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:128
+msgid ""
+"Almost there: bring {name} onto the same network as this device once. Then "
+"it works from anywhere."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:133
+msgid ""
+"Ready. {name} needs the relay too, and this switch turned on for this device."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:144
+msgid "Set up. Now turn on “Reach over the internet” for a device above."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:147
+msgid "Working."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:151
+msgid "Set up. It is used once your devices have met on the same network."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:152
+msgid "Set up."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:159
+msgid ""
+"The relay does not know this device any more. Remove the relay here and set "
+"it up again."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:161
+msgid "The relay is full at the moment. Lotsman tries again by itself."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:163
+msgid "The relay and Lotsman do not understand each other. Update both."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:165
+msgid ""
+"The address of the relay is wrong. Remove the relay here and set it up again."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:167
+msgid ""
+"The relay does not answer. Is this device online, and does the relay run?"
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:179
+msgid ""
+"That is not the line from the relay. It looks like wss://relay.example.org#… "
+"and has no spaces."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:182
+msgid ""
+"The relay did not accept the line. It works once and for 15 minutes: make a "
+"new one there."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:193
+msgid ""
+"Lock it out on your other devices too: {names}. Each one decides for itself."
+msgstr ""
+
+#: packages/core/src/devices-internet.ts:203
+msgid ""
+"Remove it from your relay ({host}): “gjsify-relay list” shows it, “gjsify-"
+"relay revoke” removes it."
 msgstr ""
 
 #: packages/core/src/devices.ts:34
@@ -2245,40 +2344,40 @@ msgstr ""
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:553
+#: packages/core/src/questions/device-node.ts:656
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:576
+#: packages/core/src/questions/device-node.ts:679
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:603
+#: packages/core/src/questions/device-node.ts:706
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:808
+#: packages/core/src/questions/device-node.ts:870
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:829
+#: packages/core/src/questions/device-node.ts:891
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1013
+#: packages/core/src/questions/device-node.ts:1075
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1015
+#: packages/core/src/questions/device-node.ts:1077
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1016
+#: packages/core/src/questions/device-node.ts:1078
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1036
+#: packages/core/src/questions/device-node.ts:1098
 msgid "the device that asked it is revoked"
 msgstr ""
 

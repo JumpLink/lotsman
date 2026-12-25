@@ -70,6 +70,7 @@ packages/core/src/day.ts
 packages/core/src/delivery.ts
 packages/core/src/device-look.ts
 packages/core/src/device-manager.ts
+packages/core/src/devices-internet.ts
 packages/core/src/devices.ts
 packages/core/src/devtools-deny.ts
 packages/core/src/dictation-context.ts
@@ -99,6 +100,7 @@ packages/core/src/host/agent-copies.ts
 packages/core/src/host/chat-backend.ts
 packages/core/src/host/child-chat.ts
 packages/core/src/host/device-desk.ts
+packages/core/src/host/device-tunnels.ts
 packages/core/src/hosted-speech.ts
 packages/core/src/host/folders.ts
 packages/core/src/host/host-calls.ts
