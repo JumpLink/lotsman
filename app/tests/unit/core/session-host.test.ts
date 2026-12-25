@@ -160,6 +160,7 @@ export default async () => {
       expect(parseMemoryState(await caller!.call('memory')).stage).toBe(STAGE.tight);
       expect(await caller!.call('memory.report')).toStrictEqual({ now: null, incidents: [] });
       expect(await caller!.call('memory.rest', { id: 'ses_fixture_none' })).toBe(false);
+      expect(await caller!.call('agent.sessions')).toStrictEqual([]);
       caller!.link.close();
       await started.host.close(0);
       expect(existsSync(hostFiles(stateDir).address)).toBe(false);

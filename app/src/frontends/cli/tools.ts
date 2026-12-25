@@ -21,6 +21,8 @@ import { diskReportData, diskReportText } from '../../core/disk-notice.ts';
 import { diskPlaces, readFileSystems } from '../../core/disk-watch.ts';
 import { memoryReport } from '../../core/memory-watch.ts';
 import { reportText } from '../../core/memory-notice.ts';
+import { processorForAgents } from '../../core/processor-notice.ts';
+import { processorNow, type ProcessorNow } from '../../core/processor-watch.ts';
 import { reportForAgents, type MemoryReport } from '../../core/memory-cause.ts';
 import { mcpInbox, type McpInbox } from '../../core/mcp-inbox.ts';
 import { storedQuota, type QuotaAnswer } from '../../core/quota.ts';
@@ -104,6 +106,16 @@ export function lotsmanInstructions(
   return rules.length > 0 ? rules.join('\n\n') : null;
 }
 
+/** One more line where the device says how its processor is (ADR 0063); nothing where it does not. */
+function withProcessor(
+  answer: { readonly text: string; readonly data: Record<string, unknown> },
+  now: ProcessorNow | null,
+): { readonly text: string; readonly data: Record<string, unknown> } {
+  const line = processorForAgents(now);
+  if (line === null) return answer;
+  return { text: `${answer.text}\n\n${line}`, data: { ...answer.data, processor: now } };
+}
+
 export function lotsmanTools(
   listen: ListenPaths,
   inbox: RunInbox = runInbox(listen.stateDir),
@@ -115,6 +127,7 @@ export function lotsmanTools(
   quota: () => Promise<QuotaAnswer> = async () => storedQuota(listen.stateDir),
   memory: () => Promise<MemoryReport> = () => memoryReport(listen.stateDir),
   disk: () => Promise<readonly FileSystem[]> = () => readFileSystems(diskPlaces(process.cwd())),
+  processor: () => Promise<ProcessorNow | null> = () => processorNow(),
 ): readonly ToolDefinition[] {
   return [
     {
@@ -123,11 +136,12 @@ export function lotsmanTools(
         "What is going on in the person's Lotsman right now: which tasks are running, how the latest run " +
         'of each task ended and when, and which questions are waiting for the person to answer. Use it ' +
         'for requests like "what\'s on today?", "anything going on?", "what did my tasks do?", "is ' +
-        'something waiting for me?" or "any news?". Read-only: it changes nothing.',
+        'something waiting for me?" or "any news?". It also says whether the processor is overloaded: ask before ' +
+        'a large build or test run. Read-only: it changes nothing.',
       inputSchema: NO_ARGUMENTS,
-      run: () => {
+      run: async () => {
         const { report, text } = statusView(listen);
-        return { text, data: { ...report } };
+        return withProcessor({ text, data: { ...report } }, await processor());
       },
     },
     {
@@ -253,11 +267,12 @@ export function lotsmanTools(
         'and the last times memory ran low, with the sizes of the sessions and programs then. Use it for ' +
         'requests like "why is my computer slow?", "what uses all the memory?" or "why did my session ' +
         'stop?". Programs are names only, never command lines or paths. "started by agents" with "left over" ' +
-        'points at processes that outlived their session. Read-only: it ends nothing; may take a few seconds.',
+        'points at processes that outlived their session. It also says whether the processor is overloaded. ' +
+        'Read-only: it ends nothing; may take a few seconds.',
       inputSchema: NO_ARGUMENTS,
       run: async () => {
-        const report = reportForAgents(await memory());
-        return { text: reportText(report), data: { ...report } };
+        const [report, now] = await Promise.all([memory().then(reportForAgents), processor()]);
+        return withProcessor({ text: reportText(report), data: { ...report } }, now);
       },
     },
     {
@@ -513,7 +528,8 @@ export function sessionTools(
         'a notice. Model and effort may be an id or a name lotsman_sessions_list shows; an unknown one is ' +
         'refused with the valid ids. Refused past the limit of children running at once, past the depth ' +
         'limit of the session tree, or when memory is low. Answers "started" with the id and the applied ' +
-        'settings, or "pending"; you then get a notice when its turn ends.',
+        'settings, or "pending"; you then get a notice when its turn ends. While the processor is overloaded the ' +
+        'answer is "waiting": it starts later by itself, and you get a notice then.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -691,7 +707,8 @@ export function sessionTools(
       description:
         'Cancel the running turn of a session below you, or with end=true end the session and shut its ' +
         "agent down. You cannot stop the person's own sessions; you may cancel a turn your own message " +
-        'started in a session outside your subtree, never end it.',
+        'started in a session outside your subtree, never end it. A start that still waits for the processor is ' +
+        'taken back with the id you were given for it.',
       inputSchema: {
         type: 'object',
         properties: { id, end: { type: 'boolean', description: 'End the session, not only its turn.' } },
