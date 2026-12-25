@@ -30,6 +30,7 @@
 import { ECHO_NET_SENTENCES } from './echo-net.ts';
 import { sentenceChunker, type SentenceChunker, type SentenceChunkerOptions } from './sentence-chunker.ts';
 import type { VoicePolicy } from './voice-policy.ts';
+import type { WaitingPhrases } from './waiting-phrases.ts';
 
 /** The part of `SpeechSynthesisUtterance` this needs: the text that will be spoken. */
 export interface SpeechUtteranceLike {
@@ -132,6 +133,10 @@ export class ReadAloud {
   #waiting: string[] | null = null;
   /** Bumped by everything that makes a late filler word superfluous: an answer, another filler. */
   #filler = 0;
+  /** Which turn's waiting phrases are under way: the next turn ends them. */
+  #turn = 0;
+  /** *Text only*: nothing is said, in a conversation neither. */
+  #muted = false;
   /** The last `line`, while it may still be sounding. */
   #line: OwnLine | null = null;
   /** The last `line`, until something is said after it; unlike `#line` a `stop()` does not end that. */
@@ -181,9 +186,26 @@ export class ReadAloud {
     if (!on) this.stop();
   }
 
-  /** Whether answers are spoken: the toggle, or a hands-free conversation. */
+  /** Whether answers are spoken: the toggle, or a hands-free conversation; never with *Text only*. */
   get #active(): boolean {
-    return this.#enabled || this.#conversation;
+    return !this.#muted && (this.#enabled || this.#conversation);
+  }
+
+  /** *Text only* (ADR 0061, point 2.4): silent now and until it is switched off, a conversation goes on. */
+  setMuted(on: boolean): void {
+    if (on === this.#muted) return;
+    if (on) this.stop();
+    this.#muted = on;
+    if (!on) this.#prepare();
+  }
+
+  get muted(): boolean {
+    return this.#muted;
+  }
+
+  /** The person asked to wait: what would be said is kept. */
+  get waiting(): boolean {
+    return this.#waiting !== null;
   }
 
   /**
@@ -204,7 +226,7 @@ export class ReadAloud {
   }
 
   #prepare(): void {
-    if (this.#conversation) this.#engine.prepare?.();
+    if (this.#conversation && !this.#muted) this.#engine.prepare?.();
   }
 
   /**
@@ -242,13 +264,37 @@ export class ReadAloud {
   }
 
   /**
-   * The same, but only if no answer began until `late` resolves, and `wanted` still
-   * holds: a word that fills a silence, not one that delays a quick answer by its own length (ADR 0061).
+   * The waiting phrases of one turn (`waiting-phrases.ts`), each only into a silence: a word that fills it, not
+   * one that delays a quick answer by its own length (ADR 0061). `now` says whether this is a moment to
+   * speak (`say`), one to keep silent in (`skip`), or the end of the turn (`over`). Another call ends this one.
    */
-  async acknowledgeLate(text: string, late: Promise<void>, wanted: () => boolean): Promise<void> {
-    const filler = ++this.#filler;
-    await late;
-    if (filler === this.#filler && wanted()) this.acknowledge(text);
+  async fillSilence(
+    { first, long }: WaitingPhrases,
+    wait: (ms: number) => Promise<void>,
+    now: () => 'say' | 'skip' | 'over',
+  ): Promise<void> {
+    const turn = ++this.#turn;
+    // Counts what was said, so one that did not move means that nothing was.
+    let said = ++this.#filler;
+    let silentMs = 0;
+    for (const phrase of first) {
+      await wait(phrase.afterMs - silentMs);
+      if (turn !== this.#turn || now() === 'over') return;
+      silentMs = phrase.afterMs;
+      if (said !== this.#filler) break;
+      if (now() === 'say') this.acknowledge(phrase.text);
+      said = this.#filler;
+    }
+    if (said !== this.#filler) silentMs = 0;
+    for (;;) {
+      said = this.#filler;
+      await wait(long.afterMs - silentMs);
+      if (turn !== this.#turn || now() === 'over') return;
+      silentMs = 0;
+      if (said !== this.#filler || now() !== 'say') continue;
+      this.acknowledge(long.text);
+      return;
+    }
   }
 
   /**
@@ -264,6 +310,20 @@ export class ReadAloud {
     this.#say([text], line);
     // An engine that failed on it has switched the voice off.
     return this.#active ? line : null;
+  }
+
+  /**
+   * One sentence although nothing is read aloud now: something Lotsman promised to tell after a conversation
+   * (ADR 0061, point 2.2). Whether that may be is the host's to decide. `false`: nothing was said.
+   */
+  async once(text: string, wait: (ms: number) => Promise<void>): Promise<boolean> {
+    if (this.#muted || this.#active || this.audible) return false;
+    const line: OwnLine = { cut: false, failed: false, followed: false };
+    this.#line = line;
+    this.#say([text], line);
+    await this.whenQuiet(wait);
+    if (!this.#active) this.#engine.release?.();
+    return !line.cut;
   }
 
   /**

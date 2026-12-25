@@ -15,6 +15,10 @@
  * is the last thing Lotsman said**: a "ja" after a sentence of an answer may be meant for that one, so it is
  * a message, and the question is said again.
  *
+ * **A question of another session** (one that the conversation started) says which one, in a sentence of its own
+ * before the question: its title comes from a model, so nothing of it may be part of what "ja" answers
+ * (`spoken-name.ts`). It names the folder too, because that is not the one of this conversation.
+ *
  * **The card on the screen is the question; this only speaks for it.** A tap, another device or a
  * stopped turn answers it as ever (`drop`), nothing here times out, and nothing said is ever a yes by
  * default.
@@ -26,6 +30,7 @@ import { echoTokens } from './echo-net.ts';
 import { _, _n, fmt } from './i18n.ts';
 import type { PermissionQuestion, PermissionView } from './permission.ts';
 import type { SpokenLine } from './read-aloud.ts';
+import type { SpokenSession } from './spoken-name.ts';
 import { isCorrection } from './voice-commands.ts';
 
 /**
@@ -79,62 +84,121 @@ const RISKY: ReadonlySet<string> = new Set(
 const COMMAND_KEYS: ReadonlySet<string> = new Set(['command', 'description', 'timeout']);
 const PATH_KEYS = ['file_path', 'filePath', 'path', 'notebook_path'] as const;
 
-/**
- * The sentence for a permission request. `cwd` is the chat's folder; without one nothing counts as
- * inside it. Unknown kinds, unknown fields and anything that cannot be said in full need a tap.
- */
-export function speakQuestion(view: PermissionView, cwd: string | null): SpokenQuestion {
-  const byTap = (what: string): SpokenQuestion => ({ text: `${what} ${tapSentence()}`, byVoice: false });
-  const subagent = view.subagent !== undefined;
+/** What a question asks for, with everything of it a voice can say in full, or `null`: it needs a tap. */
+type Sayable =
+  | { readonly kind: 'read' | 'edit'; readonly files: string }
+  | { readonly kind: 'execute'; readonly command: string }
+  | { readonly kind: 'fetch'; readonly host: string };
+
+function sayable(view: PermissionView, cwd: string | null): Sayable | null {
   const input = inputOf(view.rawInput);
   const oneTime = view.options.filter((option) => option.kind === 'allow_once').length === 1;
   // Whose request it is cannot be said in a word, or the card itself cannot show what would happen.
-  const clear =
-    oneTime &&
-    !view.tool.startsWith('mcp__') &&
-    view.foreign !== true &&
-    view.answering === undefined &&
-    view.changeNotShown !== true;
-
+  if (
+    !oneTime ||
+    view.tool.startsWith('mcp__') ||
+    view.foreign === true ||
+    view.answering !== undefined ||
+    view.changeNotShown === true
+  )
+    return null;
   switch (view.kind) {
     case 'read':
     case 'edit': {
-      const names = clear ? namesInside(view, input, cwd) : null;
-      if (names === null) {
-        return byTap(
-          view.kind === 'read'
-            ? _('The agent wants to read a file.')
-            : _('The agent wants to change a file.'),
-        );
-      }
-      const files = names.join(', ');
-      if (view.kind === 'read') {
-        return ask(subagent ? _('May a subagent read {files}?') : _('May the agent read {files}?'), {
-          files,
-        });
-      }
-      return ask(subagent ? _('May a subagent change {files}?') : _('May the agent change {files}?'), {
-        files,
-      });
+      const names = namesInside(view, input, cwd);
+      return names && { kind: view.kind, files: names.join(', ') };
     }
     case 'execute': {
-      const command = clear ? commandToSay(input) : null;
-      if (command === null) return byTap(_('The agent wants to run a command.'));
+      const command = commandToSay(input);
+      return command === null ? null : { kind: 'execute', command };
+    }
+    case 'fetch': {
+      const host = hostToSay(input);
+      return host === null ? null : { kind: 'fetch', host };
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * The sentence for a permission request. `cwd` is the folder of the session that asks; without one nothing
+ * counts as inside it. Unknown kinds, unknown fields and anything that cannot be said in full need a tap.
+ * `from`: another session asks; `null`: one that cannot be named, so only a tap answers it.
+ */
+export function speakQuestion(
+  view: PermissionView,
+  cwd: string | null,
+  from?: SpokenSession | null,
+): SpokenQuestion {
+  const what = sayable(view, cwd);
+  return from === undefined ? speakOwn(view, what) : speakOther(what, from);
+}
+
+function speakOther(what: Sayable | null, from: SpokenSession | null): SpokenQuestion {
+  if (what === null || from === null) {
+    return {
+      text: `${from ? fmt(_('The session {title} is waiting for you.'), { title: from.title }) : _('Another session is waiting for you.')} ${tapSentence()}`,
+      byVoice: false,
+    };
+  }
+  const { folder } = from;
+  const question = (() => {
+    switch (what.kind) {
+      case 'read':
+        return fmt(_('May this be read there, in the folder {folder}: {files}?'), { folder, ...what });
+      case 'edit':
+        return fmt(_('May this be changed there, in the folder {folder}: {files}?'), { folder, ...what });
+      case 'execute':
+        return fmt(_('May this command run there, in the folder {folder}: {command}?'), { folder, ...what });
+      case 'fetch':
+        return fmt(_('May a page of {host} be opened there?'), { host: what.host });
+    }
+  })();
+  return {
+    text: `${fmt(_('The session {title} has a question.'), { title: from.title })} ${question}`,
+    byVoice: true,
+  };
+}
+
+function speakOwn(view: PermissionView, what: Sayable | null): SpokenQuestion {
+  const byTap = (sentence: string): SpokenQuestion => ({
+    text: `${sentence} ${tapSentence()}`,
+    byVoice: false,
+  });
+  const subagent = view.subagent !== undefined;
+  switch (what?.kind) {
+    case 'read':
+      return ask(subagent ? _('May a subagent read {files}?') : _('May the agent read {files}?'), {
+        files: what.files,
+      });
+    case 'edit':
+      return ask(subagent ? _('May a subagent change {files}?') : _('May the agent change {files}?'), {
+        files: what.files,
+      });
+    case 'execute':
       return ask(
         subagent
           ? _('May a subagent run this command: {command}?')
           : _('May the agent run this command: {command}?'),
-        { command },
+        { command: what.command },
       );
-    }
-    case 'fetch': {
-      const host = clear ? hostToSay(input) : null;
-      if (host === null) return byTap(_('The agent wants something from the internet.'));
+    case 'fetch':
       return ask(
         subagent ? _('May a subagent open a page of {host}?') : _('May the agent open a page of {host}?'),
-        { host },
+        { host: what.host },
       );
-    }
+    default:
+  }
+  switch (view.kind) {
+    case 'read':
+      return byTap(_('The agent wants to read a file.'));
+    case 'edit':
+      return byTap(_('The agent wants to change a file.'));
+    case 'execute':
+      return byTap(_('The agent wants to run a command.'));
+    case 'fetch':
+      return byTap(_('The agent wants something from the internet.'));
     case 'delete':
       return byTap(_('The agent wants to delete something.'));
     default:
@@ -162,8 +226,11 @@ function inputOf(raw: string | null): Record<string, unknown> | null {
   }
 }
 
-/** Letters, digits and what a voice reads or may leave out without changing what is meant. */
-const SPEAKABLE_NAME = /^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u;
+/**
+ * Latin letters, digits and what a voice reads or may leave out without changing what is meant. A letter of
+ * another script may look like a Latin one and is not said, or said as something else.
+ */
+const SPEAKABLE_NAME = /^[\p{Script=Latin}0-9][\p{Script=Latin}0-9 ._-]*$/u;
 
 /** The files of a request in words, or `null` when one is outside `cwd`, hidden or not to be read out. */
 function namesInside(
@@ -206,7 +273,8 @@ function commandToSay(input: Record<string, unknown> | null): string | null {
   if (typeof command !== 'string' || !input) return null;
   if (Object.keys(input).some((key) => !COMMAND_KEYS.has(key))) return null;
   const said = command.trim();
-  if (said.length > NAME_MAX || !/^[\p{L}\p{N}][\p{L}\p{N} ._:/=@-]*$/u.test(said)) return null;
+  if (said.length > NAME_MAX || !/^[\p{Script=Latin}0-9][\p{Script=Latin}0-9 ._:/=@-]*$/u.test(said))
+    return null;
   // A single letter is a switch nobody would understand from hearing it (`-f`, `-D`).
   if (/(^|\s)-\p{L}/u.test(said)) return null;
   if (said.split(/\s+/).some(swallowed)) return null;
@@ -294,6 +362,16 @@ export class SpokenQuestions {
     );
   }
 
+  /**
+   * A permission question of another session, named by `from` (`null`: it cannot be). `id` is one of this
+   * chat's making. One that needs a tap takes no "nein" either: the sentence does not say what it is about.
+   */
+  askFor(id: string, question: PermissionQuestion, cwd: string | null, from: SpokenSession | null): void {
+    const said = speakQuestion(question.view, cwd, from);
+    const told = speakOther(null, from);
+    this.#add(id, (mode) => (mode === 'answer' ? said : told), said.byVoice ? question : undefined);
+  }
+
   /** Something else waits that no voice may answer: `what` is the whole sentence. */
   tell(id: string, what: string): void {
     this.#add(id, () => ({ text: what, byVoice: false }));
@@ -304,6 +382,13 @@ export class SpokenQuestions {
     this.#waiting = this.#waiting.filter((one) => one.id !== id);
     if (this.#current?.id === id) this.#current = null;
     this.next();
+  }
+
+  /** A question waits for a word of the person, or to be said: nothing else may be said now. */
+  get open(): boolean {
+    const mode = this.#opts.mode();
+    if (mode === null) return false;
+    return this.#waiting.some((one) => one.tries === 0 || (!one.left && one.said(mode).byVoice));
   }
 
   /** The conversation ended: the next one says again what still waits. */

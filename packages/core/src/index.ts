@@ -1998,6 +1998,9 @@ export {
   type SpokenQuestionMode,
   type SpokenQuestionsOptions,
 } from './spoken-question.ts';
+export { nameSession, sayableTitle, type SessionToName, type SpokenSession } from './spoken-name.ts';
+export { SpokenNotices, type SpokenNoticesOptions } from './spoken-notices.ts';
+export { waitingPhrases, type WaitingPhrase, type WaitingPhrases } from './waiting-phrases.ts';
 export { GATE_LEAD_MS, GATE_QUIET_MS, GATE_TAIL_MS, ResidueGate } from './residue-gate.ts';
 export {
   commandOverVoice,

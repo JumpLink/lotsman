@@ -319,6 +319,8 @@ export interface HandsFreeOptions {
    * forget (it must not delay `onSend`); speaking it is the host's affair. Absent: nothing is said.
    */
   readonly acknowledge?: (text: string) => void;
+  /** A sound was no sentence: `hearing` ended, and no state says so. */
+  readonly onHush?: () => void;
   /** The agent is working or messages are queued: silence does not count then. */
   readonly busy?: () => boolean;
   /** How long an open microphone may deliver nothing, in ms; 0 = no limit. Default `DEAF_MS`. */
@@ -409,6 +411,8 @@ export class HandsFree {
   #voiceWas = false;
   /** Bumped by `takePending()`: the loop starts its next utterance from nothing. */
   #flushes = 0;
+  /** A sound that may be the start of a sentence (`hearing`). */
+  #sound = false;
   /** An utterance is on its way out (the second hearing runs): `takePending()` has nothing to take. */
   #sending = false;
 
@@ -470,6 +474,14 @@ export class HandsFree {
   /** Recognised speech that is not sent yet: a partial text, or a fragment that waits. */
   get pending(): boolean {
     return this.#state.kind === 'listening' && this.#state.partial !== '';
+  }
+
+  /**
+   * Somebody speaks, as far as can be told: `pending`, or a sound that began less than `RESUMED_TEXT_SECONDS`
+   * ago and whose text is still on its way. A sound that brings none in that time is a noise.
+   */
+  get hearing(): boolean {
+    return this.pending || (this.#sound && this.#state.kind === 'listening');
   }
 
   /**
@@ -823,6 +835,7 @@ export class HandsFree {
     // Of this utterance: when its first loud chunk was recorded, how long it lasted from there to the
     // last one, and the quiet since. A sound that brought no text is forgotten: it was no word.
     let soundAt: number | null = null;
+    this.#sound = false;
     let soundMs = 0;
     let hushMs = 0;
     // A sound that has lasted since Lotsman's voice, without a gap, began under it, or nobody knows.
@@ -841,6 +854,14 @@ export class HandsFree {
       }
       hushMs += ms;
       if (hushMs > SPEECH_TEXT_MS && (overVoice || partial === '')) soundAt = null;
+    };
+    // Audio time since that sound began.
+    let soundingMs = 0;
+    const noteSound = (ms: number): void => {
+      const before = this.#sound;
+      soundingMs = soundAt === null ? 0 : soundingMs + ms;
+      this.#sound = soundAt !== null && soundingMs < RESUMED_TEXT_SECONDS * 1000;
+      if (before && !this.#sound && partial === '' && this.#held === '') this.#opts.onHush?.();
     };
     // When the first text of this utterance came, and what `onHeard` is told of the whole message.
     let textAt: number | null = null;
@@ -1086,6 +1107,7 @@ export class HandsFree {
         this.#opts.onLevel?.(level);
         keep(chunk);
         listenTo(level, at, seconds * 1000);
+        noteSound(seconds * 1000);
         const frame = recognizer.accept(chunk);
         const current = this.#own(frame.text.trim());
         if (current !== partial) stableSeconds = 0;

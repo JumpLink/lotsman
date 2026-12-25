@@ -2235,6 +2235,50 @@ export default async function run(): Promise<void> {
     });
   });
 
+  await describe('hands-free: whether somebody speaks', async () => {
+    const sound = (chunks: number, text = ''): Step[] =>
+      Array.from({ length: chunks }, () => ({ text, level: 0.1 }));
+
+    await it('from the first sound, also before its text, and says when it was none', async () => {
+      const seen: string[] = [];
+      const { engine, log } = fakeEngine([
+        [...sound(2), ...Array.from({ length: 40 }, () => ({ text: '' })), ...sound(2), ...sound(2, 'Ich')],
+      ]);
+      const hf = handsFree({
+        engine,
+        voice: null,
+        silenceSeconds: 600,
+        onSend: () => {},
+        onLevel: () => seen.push(hf.hearing ? '+' : '-'),
+        onHush: () => seen.push('hush'),
+      });
+      void hf.start();
+      for (let i = 0; i < 4000 && log.reads < 46; i++) await Promise.resolve();
+      const text = seen.slice(0, 48).join('');
+      hf.stop('cancelled');
+      // Asked before each chunk is looked at. A pause between two words is not the end of a sound.
+      expect(/^-\++hush-+\++$/.test(text)).toBe(true);
+      expect(hf.hearing).toBe(false);
+    });
+
+    await it('a noise that goes on is nobody', async () => {
+      let hushes = 0;
+      const { engine, log } = fakeEngine([sound(60)]);
+      const hf = handsFree({
+        engine,
+        voice: null,
+        silenceSeconds: 600,
+        onSend: () => {},
+        onHush: () => hushes++,
+      });
+      void hf.start();
+      for (let i = 0; i < 4000 && log.reads < 50; i++) await Promise.resolve();
+      expect(hushes).toBe(1);
+      expect(hf.hearing).toBe(false);
+      hf.stop('cancelled');
+    });
+  });
+
   await describe('hands-free: send while listening', async () => {
     await it('takes nothing while an utterance is already on its way out', async () => {
       // "ja" is a closed answer: sent at its endpoint, after the second hearing. Its text is still
