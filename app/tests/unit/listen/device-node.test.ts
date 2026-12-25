@@ -4,17 +4,26 @@
  * a resend on reconnect. Real TLS channels, synthetic devices, no beacon (manual address only).
  */
 
+import { createSocket } from 'node:dgram';
 import { createServer, type AddressInfo } from 'node:net';
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { DeviceList, PairingSession, PeerEndpoint, generateIdentity } from '@gjsify/peer';
+import {
+  BeaconService,
+  DeviceList,
+  PairingSession,
+  PeerEndpoint,
+  PeerLink,
+  generateIdentity,
+} from '@gjsify/peer';
 import type { DeviceIdentity } from '@gjsify/peer';
 import {
   DEVICES_APP_ID,
   DeviceNode,
   answerQuestion,
   allowRights,
+  type DeviceNodeOptions,
   type Question,
   type QuestionBook,
   type RunDeps,
@@ -52,6 +61,14 @@ async function until(check: () => boolean, what: string, ms = 8000): Promise<voi
     if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
+}
+
+async function freeUdpPort(): Promise<number> {
+  const socket = createSocket('udp4');
+  await new Promise<void>((resolve) => socket.bind(0, '127.0.0.1', resolve));
+  const { port } = socket.address();
+  await new Promise<void>((resolve) => socket.close(() => resolve()));
+  return port;
 }
 
 /** Pair two fresh devices the way `lotsman devices pair` does: A shows a code, B scans it. */
@@ -130,6 +147,78 @@ export default async () => {
       await phone.stop();
       await desktop.stop();
       silent.close();
+    });
+  });
+
+  await describe('device node: a sign of a direct path', async () => {
+    await it('reaches the link also while the device is connected', async () => {
+      const { a, b } = await pair();
+      const calls: string[] = [];
+      const { discovered } = PeerLink.prototype;
+      PeerLink.prototype.discovered = function (this: PeerLink) {
+        calls.push(this.deviceId);
+        discovered.call(this);
+      };
+      const make = (self: typeof a, name: string, beacon: DeviceNodeOptions['beacon']) =>
+        new DeviceNode({
+          identity: self.identity,
+          devices: self.list,
+          name,
+          questions: memoryBook(),
+          answer: () => Promise.reject(new Error('nobody asks here')),
+          port: 0,
+          host: '127.0.0.1',
+          beacon,
+          ...FAST,
+        });
+      const udp = await freeUdpPort();
+      const desktop = make(a, 'Test Desktop', false);
+      const phone = make(b, 'Test Phone', {
+        beaconPort: udp,
+        targets: [],
+        bindAddress: '127.0.0.1',
+        ipv4Only: true,
+      });
+      const server = b.list.list()[0]!;
+      try {
+        b.list.addAddress(server.id, `127.0.0.1:${await desktop.start()}`);
+        await phone.start();
+        await until(() => phone.connected(server.id), 'the channel');
+        calls.length = 0;
+
+        // A typed address that is new.
+        const file = DeviceList.fromJSON(b.list.toJSON());
+        file.addAddress(server.id, '127.0.0.1:9');
+        phone.refreshDevices(file);
+        expect(calls).toStrictEqual([server.id]);
+        calls.length = 0;
+
+        // A beacon.
+        const beacon = new BeaconService({
+          identity: a.identity,
+          app: DEVICES_APP_ID,
+          devices: a.list,
+          port: () => desktop.port,
+          beaconPort: await freeUdpPort(),
+          sendPort: udp,
+          targets: ['127.0.0.1'],
+          bindAddress: '127.0.0.1',
+          ipv4Only: true,
+        });
+        await beacon.start();
+        try {
+          beacon.announce();
+          await until(() => calls.length > 0, 'the beacon');
+          expect(calls[0]).toBe(server.id);
+          expect(phone.connected(server.id)).toBe(true);
+        } finally {
+          beacon.stop();
+        }
+      } finally {
+        PeerLink.prototype.discovered = discovered;
+        await phone.stop();
+        await desktop.stop();
+      }
     });
   });
 

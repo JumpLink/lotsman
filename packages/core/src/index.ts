@@ -751,6 +751,7 @@ export {
   relayTunnel,
   type TunnelFrame,
 } from './host/tunnel.ts';
+export { DeviceTunnels, type DeviceTunnelsOptions, type TunnelChannel } from './host/device-tunnels.ts';
 export {
   DEVICE_OPS,
   callDevices,

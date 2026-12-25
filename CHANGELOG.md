@@ -433,6 +433,10 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **An open chat with a session on another device goes on when the connection changes**
+  ([ADR 0059](docs/adr/0059-devices-over-the-internet.md) §13), for example when a phone changes the network. It ended with
+  "The session host went away." before. Frames that got lost are sent again. If none of that works within 30 s, the chat
+  ends as before. It needs this version on both devices.
 - **The main session is told when a session is done, also when its hidden chat was put away in the same instant.** Before,
   that notice was lost now and then.
 - **When Lotsman dies unexpectedly, its sessions go on by themselves, also shortly after a restart**

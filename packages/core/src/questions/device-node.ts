@@ -50,7 +50,8 @@ import {
 import { _, fmt } from '../i18n.ts';
 import { mayCall, type Principal } from '../host/host-calls.ts';
 import type { FrameLink } from '../host/local-link.ts';
-import { TUNNEL_TOPIC, TunnelLink, parseTunnelFrame } from '../host/tunnel.ts';
+import { DeviceTunnels } from '../host/device-tunnels.ts';
+import { TUNNEL_TOPIC } from '../host/tunnel.ts';
 import type { QuestionBook } from '../task/deps.ts';
 import { DEVICES_APP_ID, knownRights, mayAnswer, mergeDeviceList } from '../devices.ts';
 import type { AnswerResult } from './answer.ts';
@@ -218,6 +219,8 @@ export interface DeviceNodeOptions {
   readonly deadAfterMs?: number;
   /** How long a device stays online after its last channel closed (a path swap). Default 5 s. */
   readonly onlineGraceMs?: number;
+  /** How long an open tunnel waits for a new channel (ADR 0059 §13). Default 30 s. */
+  readonly tunnelGraceMs?: number;
   /** How often the question store is compared with what each device was told. Default 2 s. */
   readonly syncMs?: number;
   /** How long a remote answer waits for `answerQuestion` before it reports "continuing". Default 5 s. */
@@ -302,9 +305,7 @@ export class DeviceNode {
   readonly #lists = new KnownLists();
   /** Who answered a question of ours remotely, so the resolution can name the device. */
   readonly #answeredBy = new Map<string, string>();
-  /** Open tunnels by `origin|viewer:device:t`: the end this node holds. */
-  readonly #tunnels = new Map<string, TunnelLink>();
-  #nextTunnel = 1;
+  readonly #tunnels: DeviceTunnels;
   readonly #takes: TakeOverServer;
   readonly #sender: OfferSender;
   readonly #presence: PresenceGrace;
@@ -328,6 +329,14 @@ export class DeviceNode {
       handler: (method, params, context) => this.#handle(method, params, context.device),
       ...(options.heartbeatMs !== undefined ? { heartbeatMs: options.heartbeatMs } : {}),
       ...(options.deadAfterMs !== undefined ? { deadAfterMs: options.deadAfterMs } : {}),
+    });
+    this.#tunnels = new DeviceTunnels({
+      channelFor: (id) => this.#endpoint.channelFor(id),
+      serve: (id) => {
+        const serve = this.#options.tunnels;
+        return serve && !this.#isRevoked(id) ? (link) => serve(id, link) : null;
+      },
+      ...(options.tunnelGraceMs !== undefined ? { graceMs: options.tunnelGraceMs } : {}),
     });
     this.#takes = new TakeOverServer({
       devices: options.devices,
@@ -409,7 +418,8 @@ export class DeviceNode {
       beacon.on('discovered', (device: Device, address: string) => {
         sought.heard(device.id);
         this.#candidates.seen(device.id, address);
-        if (!this.connected(device.id)) this.#links.get(device.id)?.reconnectNow('discovered');
+        // Also with a channel: over the relay, this is the sign that a direct path may be possible again.
+        this.#links.get(device.id)?.discovered();
       });
       try {
         await beacon.start();
@@ -432,8 +442,7 @@ export class DeviceNode {
 
   async stop(): Promise<void> {
     this.#stopped = true;
-    for (const tunnel of [...this.#tunnels.values()]) tunnel.ended();
-    this.#tunnels.clear();
+    this.#tunnels.stop();
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = undefined;
     // Nothing sweeps from here on: whoever waits for an outcome hears it now.
@@ -459,7 +468,12 @@ export class DeviceNode {
     // with a new address gets a new link, or the address would have to wait for that.
     for (const { id, addresses } of this.#options.devices.list()) {
       const before = known.get(id);
-      if (!before || this.connected(id) || addresses.every((address) => before.includes(address))) continue;
+      if (!before || addresses.every((address) => before.includes(address))) continue;
+      if (this.connected(id)) {
+        // It may be the direct way out of a connection over the relay.
+        this.#links.get(id)?.discovered();
+        continue;
+      }
       this.#links.get(id)?.stop();
       this.#links.delete(id);
     }
@@ -733,54 +747,13 @@ export class DeviceNode {
    * drives that device's sessions as far as the device lets this one. Throws when it is not connected.
    */
   openTunnel(deviceId: string): FrameLink {
-    const channel = this.#endpoint.channelFor(deviceId);
-    if (!channel?.isOpen) throw new Error('not connected');
-    const t = `${this.#nextTunnel++}`;
-    return this.#tunnel(channel, 'viewer', t);
+    if (!this.connected(deviceId)) throw new Error('not connected');
+    return this.#tunnels.open(deviceId);
   }
 
-  #tunnel(channel: Channel, side: 'origin' | 'viewer', t: string): TunnelLink {
-    const key = `${side}:${channel.device.id}:${t}`;
-    const to = side === 'viewer' ? 'origin' : 'viewer';
-    const link = new TunnelLink(
-      (f) => {
-        if (channel.isOpen) channel.publish(TUNNEL_TOPIC, { t, to, f });
-      },
-      () => {
-        if (channel.isOpen) channel.publish(TUNNEL_TOPIC, { t, to, end: true });
-      },
-    );
-    this.#tunnels.set(key, link);
-    link.onClose(() => {
-      if (this.#tunnels.get(key) === link) this.#tunnels.delete(key);
-    });
-    return link;
-  }
-
-  #onTunnel(channel: Channel, data: unknown): void {
-    const frame = parseTunnelFrame(data);
-    if (!frame) return;
-    // A frame `to: origin` is for the end this node serves, `to: viewer` for one it opened.
-    const side = frame.to;
-    const key = `${side}:${channel.device.id}:${frame.t}`;
-    let link = this.#tunnels.get(key);
-    if (frame.end) {
-      link?.ended();
-      this.#tunnels.delete(key);
-      return;
-    }
-    if (!link) {
-      if (side !== 'origin') return;
-      const device = this.#options.devices.get(channel.device.id);
-      const serve = this.#options.tunnels;
-      if (!device || device.revokedAt !== undefined || !serve) {
-        channel.publish(TUNNEL_TOPIC, { t: frame.t, to: 'viewer', end: true });
-        return;
-      }
-      link = this.#tunnel(channel, 'origin', frame.t);
-      serve(channel.device.id, link);
-    }
-    link.deliver(frame.f!);
+  #isRevoked(deviceId: string): boolean {
+    const device = this.#options.devices.get(deviceId);
+    return !device || device.revokedAt !== undefined;
   }
 
   /** The window shows "answered on <device>" (ADR 0032): note the device on the answered question. */
@@ -869,21 +842,19 @@ export class DeviceNode {
           `${this.#options.questions.read().filter((q) => q.origin === undefined && isOpen(q, this.#now())).length} open here`,
       );
     channel.on('event', (topic: string, data: unknown) =>
-      topic === TUNNEL_TOPIC ? this.#onTunnel(channel, data) : this.#onEvent(channel.device, topic, data),
+      topic === TUNNEL_TOPIC
+        ? this.#tunnels.receive(deviceId, data)
+        : this.#onEvent(channel.device, topic, data),
     );
     channel.once('close', () => {
-      // A tunnel lives as long as its channel: the viewer's chat says the host went away.
-      for (const [key, tunnel] of [...this.#tunnels])
-        if (key.split(':')[1] === deviceId) {
-          this.#tunnels.delete(key);
-          tunnel.ended();
-        }
+      this.#tunnels.detached(deviceId, this.#isRevoked(deviceId));
       // Only forget if this channel is still the one in the table (a duplicate may have replaced it).
       if (this.#endpoint.channelFor(deviceId) === undefined) {
         this.#told.delete(deviceId);
         this.#presence.closed(deviceId);
       }
     });
+    this.#tunnels.attached(deviceId);
     // A new channel gets every question still open, via the same diff.
     this.sync();
   }

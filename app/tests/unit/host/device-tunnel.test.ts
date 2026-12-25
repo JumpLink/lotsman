@@ -41,6 +41,7 @@ import {
   type AgentSessionOptions,
   type ChatBackend,
   type DeviceDesk,
+  type Frame,
   type FrameLink,
   type PermissionQuestion,
   type Question,
@@ -210,6 +211,8 @@ async function twoNodes(
   if (!(await until(() => viewerNode.connected(desktop.id)))) throw new Error('no channel');
   return {
     origin,
+    originDevices: a.list,
+    port,
     viewerNode,
     phoneId: phone.id,
     desktopId: desktop.id,
@@ -221,6 +224,23 @@ async function twoNodes(
       await origin.stop();
     },
   };
+}
+
+/** The peer endpoints the nodes of `make` listen with, in the order they start. */
+async function withEndpoints<T>(make: () => Promise<T>): Promise<{ nodes: T; endpoints: PeerEndpoint[] }> {
+  const endpoints: PeerEndpoint[] = [];
+  const { listen } = PeerEndpoint.prototype;
+  PeerEndpoint.prototype.listen = function (this: PeerEndpoint, ...args) {
+    if (!endpoints.includes(this)) endpoints.push(this);
+    return listen.apply(this, args);
+  };
+  try {
+    const nodes = await make();
+    // The first one showed the pairing code.
+    return { nodes, endpoints: endpoints.slice(1) };
+  } finally {
+    PeerEndpoint.prototype.listen = listen;
+  }
 }
 
 function remote(
@@ -610,6 +630,60 @@ export default async () => {
         await server.close();
         await nodes.stop();
         await service.close(0);
+      }
+    });
+
+    await it('goes on in order when the channel is replaced, and when it breaks (ADR 0059 §13)', async () => {
+      const got: Frame[] = [];
+      const back: Frame[] = [];
+      let served = 0;
+      const { nodes, endpoints } = await withEndpoints(() =>
+        twoNodes((_origin, _device, link) => {
+          served += 1;
+          link.onFrame((frame) => {
+            got.push(frame);
+            link.send({ ...frame, back: true });
+          });
+        }),
+      );
+      const [origin, phone] = endpoints as [PeerEndpoint, PeerEndpoint];
+      try {
+        const link = nodes.viewerNode.openTunnel(nodes.desktopId);
+        let closed = false;
+        link.onClose(() => (closed = true));
+        link.onFrame((frame) => back.push(frame));
+        link.send({ i: 0 });
+        expect(await until(() => back.length === 1)).toBe(true);
+        const count = 400;
+        for (let i = 1; i < count; i++) {
+          link.send({ i });
+          // The same device dials again, as after a change of the network: the new channel replaces the old.
+          if (i % 100 === 50) void phone.connectDirect(nodes.desktopId, [`127.0.0.1:${nodes.port}`]);
+          // The channel breaks with frames on the way; the link dials again by itself.
+          if (i === 200) origin.channelFor(nodes.phoneId)?.close('broken');
+          if (i % 10 === 0) await new Promise((r) => setTimeout(r, 5));
+        }
+        await until(() => back.length >= count);
+        const all = Array.from({ length: count }, (_value, i) => i);
+        expect(got.map((frame) => frame['i'])).toStrictEqual(all);
+        expect(back.map((frame) => frame['i'])).toStrictEqual(all);
+        expect(closed).toBe(false);
+        expect(served).toBe(1);
+      } finally {
+        await nodes.stop();
+      }
+    });
+
+    await it('ends when the device is revoked, without waiting for it to come back', async () => {
+      const ends: FrameLink[] = [];
+      const nodes = await twoNodes((_origin, _device, link) => void ends.push(link));
+      try {
+        nodes.viewerNode.openTunnel(nodes.desktopId).send({ i: 0 });
+        expect(await until(() => ends.length === 1)).toBe(true);
+        nodes.originDevices.revoke(nodes.phoneId);
+        expect(await until(() => ends[0]!.closed, 2000)).toBe(true);
+      } finally {
+        await nodes.stop();
       }
     });
 
