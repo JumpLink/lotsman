@@ -146,6 +146,12 @@ it or change its rule, and there is no setting for it.
 - **The folder is below the home.** A program that looks upwards from its temporary folder for a `package.json` or a
   `.git` finds what lies in the home, which it did not from `/tmp`.
 - A test repository without a remote keeps a folder for good: nothing says that its commits do not matter.
+- **Programs that wait for the disk get slower.** `/tmp` is often memory, where an `fsync` costs nothing. On ext4 over
+  LUKS, replacing a file with an `fsync` took 8 to 14 ms instead of 0.02 to 0.04, and a commit in SQLite 22 ms instead of
+  0.06; a new file without one costs the same in both. It shows where a program does this very often: Lotsman's own
+  tests on GJS went from 35 s past their limit of 120 s, because the test runner replaced a small file twice per test.
+- Whoever needs the memory for that sets `TMPDIR` themselves, in Lotsman's environment or in the agent's settings, to
+  `/tmp` for example. It wins, and Lotsman then removes nothing there. For one command, `TMPDIR=/tmp` before it is enough.
 - What the agent still writes to `/tmp` by name is nobody's. opencode puts the sockets of its terminals there whatever
   `TMPDIR` says.
 - Measured with the real agents, without a login (`scripts/probes/acp-tmpdir.mjs`; claude-agent-acp, opencode and pi-acp):
