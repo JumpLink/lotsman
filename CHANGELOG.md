@@ -361,6 +361,9 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **`lotsman_session_ask` waits for its answer.** The tool gave up after 10 s while the window waits up to 30 s for the
+  turn, so a question that had arrived was reported as "No Lotsman window answered" and asked again. A call nobody
+  answered now takes its request back and says that nothing was done, or that it was taken up and may still happen.
 - **The window no longer grows for as long as it is open, and stands still less.** Every chat you had opened stayed in
   memory until Lotsman was closed, and so did every settings menu; the list kept the whole transcript of every session;
   and a row of the list cost so much to build that a few searches among 300 sessions took a gigabyte. A chat that is

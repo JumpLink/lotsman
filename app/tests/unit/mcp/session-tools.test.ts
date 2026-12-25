@@ -29,6 +29,7 @@ import {
 import { labelOf, newSession, type SessionRecord } from '@lotsman/session';
 
 import {
+  ASK_WAIT_MS,
   CONTROL_KINDS,
   controlInbox,
   proofOf,
@@ -59,6 +60,7 @@ import { parseSettings } from '../../../src/core/settings.ts';
 import type { ListenPaths } from '../../../src/core/paths.ts';
 import {
   lotsmanTools,
+  sessionTools,
   TOOL_SESSION_ACCOUNT,
   TOOL_SESSION_ASK,
   TOOL_SESSION_READ,
@@ -2054,6 +2056,42 @@ export default async () => {
         await expect(tool(TOOL_SESSION_SEND).run({ id, message: 'more' })).rejects.toThrow();
         expect((await tool(TOOL_SESSION_READ).run({ id })).text).toContain(': ended.');
         expect(r.desk.takeNotices()).toBe(null);
+      });
+    });
+
+    await it('a question is waited for longer than the window waits for its turn', async () => {
+      await temp(async (dir) => {
+        const inbox: ControlInbox = controlInbox(dir);
+        let waited = 0;
+        let id: string | null = null;
+        // The window answers only when its own wait for the turn is over.
+        const sleep = async (ms: number) => {
+          waited += ms;
+          id ??= inbox.take()[0]?.id ?? null;
+          if (id !== null && waited >= ASK_WAIT_MS + 1000)
+            inbox.respond(id, { ok: true, text: 'Still open' });
+        };
+        const tools = sessionTools(inbox, TOKEN, { sleep });
+        const ask = tools.find(({ name }) => name === TOOL_SESSION_ASK)!;
+        expect((await ask.run({ id: 'ses_1', question: 'Where are you?' })).text).toBe('Still open');
+      });
+    });
+
+    await it('a message nobody answered for says whether it may still arrive', async () => {
+      await temp(async (dir) => {
+        const inbox: ControlInbox = controlInbox(dir);
+        const failed = async (sleep: () => Promise<void>): Promise<string> => {
+          const send = sessionTools(inbox, TOKEN, { sleep }).find(({ name }) => name === TOOL_SESSION_SEND)!;
+          try {
+            await send.run({ id: 'ses_1', message: 'more' });
+          } catch (error) {
+            return (error as Error).message;
+          }
+          return '';
+        };
+        expect(await failed(async () => {})).toContain('Nothing was done');
+        expect(inbox.take()).toStrictEqual([]);
+        expect(await failed(async () => void inbox.take())).toContain('may still happen');
       });
     });
 
