@@ -110,6 +110,16 @@ export function notHostOnlyText(): string {
   );
 }
 
+/** Said once in a chat when the agent did not get the tools of the host's servers. */
+export function missingToolsText(servers: readonly string[]): string {
+  return fmt(
+    _(
+      'The tools of this app are not there ({servers}), so the agent answers without them. A new chat may help.',
+    ),
+    { servers: servers.join(', ') },
+  );
+}
+
 /** A stdio server, the only kind Lotsman can stand in front of. */
 export type StdioMcpServer = McpServerStdio;
 

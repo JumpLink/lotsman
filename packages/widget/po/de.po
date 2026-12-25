@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 15:05+0100\n"
+"POT-Creation-Date: 2026-12-25 15:36+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -285,7 +285,7 @@ msgstr ""
 "Der Chat ließ sich mit {account} nicht öffnen und bleibt deshalb, wo er war: "
 "{reason}"
 
-#: packages/core/src/agent-session.ts:4190
+#: packages/core/src/agent-session.ts:4195
 #: packages/core/src/host/child-chat.ts:217
 msgid "The message did not go through: {reason}"
 msgstr "Die Nachricht ist nicht angekommen: {reason}"
@@ -2019,6 +2019,14 @@ msgstr ""
 "Dieser Chat wurde begonnen, bevor diese App Agenten auf ihre eigenen "
 "Werkzeuge beschränkt hat. Er kann noch enthalten, was der Agent damals "
 "gelesen hat. Beginne einen neuen Chat, um weiterzumachen."
+
+#: packages/core/src/limits/host-limits.ts:116
+msgid ""
+"The tools of this app are not there ({servers}), so the agent answers "
+"without them. A new chat may help."
+msgstr ""
+"Die Werkzeuge dieser App sind nicht da ({servers}). Der Agent antwortet "
+"deshalb ohne sie. Ein neuer Chat kann helfen."
 
 #: packages/core/src/mcp-toggles.ts:112
 msgid "Own servers of {agent}"

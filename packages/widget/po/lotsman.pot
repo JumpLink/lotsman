@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 15:05+0100\n"
+"POT-Creation-Date: 2026-12-25 15:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -259,7 +259,7 @@ msgid ""
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:4190
+#: packages/core/src/agent-session.ts:4195
 #: packages/core/src/host/child-chat.ts:217
 msgid "The message did not go through: {reason}"
 msgstr ""
@@ -1836,6 +1836,12 @@ msgstr ""
 msgid ""
 "This chat was begun before this app kept agents to its own tools, and it may "
 "still hold what the agent read then. Start a new chat to go on."
+msgstr ""
+
+#: packages/core/src/limits/host-limits.ts:116
+msgid ""
+"The tools of this app are not there ({servers}), so the agent answers "
+"without them. A new chat may help."
 msgstr ""
 
 #: packages/core/src/mcp-toggles.ts:112

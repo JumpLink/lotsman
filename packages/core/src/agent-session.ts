@@ -297,7 +297,7 @@ import { takesMcpFromEnv, withMcpEnv } from './agents/pi.ts';
 import { AGENT_MODE_CATEGORY } from './composer-menu.ts';
 import { sessionMeta, type SessionMeta } from './session-meta.ts';
 import { serversAtStart } from './limits/agent-limits.ts';
-import { LimitsError, notHostOnlyText, type HostLimits } from './limits/host-limits.ts';
+import { LimitsError, missingToolsText, notHostOnlyText, type HostLimits } from './limits/host-limits.ts';
 import { relayRequest, relayToolRef, RELAY_ONCE, runsUnasked } from './limits/relay-question.ts';
 import type { RelayCall } from './limits/relay.ts';
 import { canSupervise, modeToSet, onceOnly } from './supervised.ts';
@@ -3645,7 +3645,12 @@ export class AgentSession {
   /** Send the prompt and settle the turn. Shared by an opened session and a new conversation. */
   async #deliver(handle: AgentClientHandle, body: string, session: BoundSession): Promise<void> {
     if (handle.toolsListed) {
-      await handle.toolsListed();
+      const lacking = await handle.toolsListed();
+      if (lacking.length > 0) {
+        const text = missingToolsText(lacking);
+        this.#record(session.id, [{ kind: 'system', text, at: this.#now(), sessionId: session.id }]);
+        this.#events.onNotice?.(text);
+      }
       if (this.#cancelRequested) {
         this.#endBeforeSending();
         return;

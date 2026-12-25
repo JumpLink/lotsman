@@ -56,8 +56,11 @@ export interface AgentHandle {
    * them when it started gets none. Absent without limits.
    */
   readonly wire?: (servers: readonly McpServer[]) => McpServer[];
-  /** Resolves when the agent knows the host's tools: a message before that would find none. */
-  readonly toolsListed?: () => Promise<void>;
+  /**
+   * Resolves when the agent knows the host's tools, since a message before that would find none. With the names of
+   * servers whose tools it does not get, each once.
+   */
+  readonly toolsListed?: () => Promise<readonly string[]>;
   /**
    * End the agent. Resolves once the process has ended (bounded by `CLOSE_WAIT_MS`), so a caller that is
    * about to start a replacement can wait for the old one instead of racing its shutdown.

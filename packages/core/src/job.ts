@@ -305,7 +305,8 @@ export async function runJob<T>(options: JobOptions<T>): Promise<JobResult<T>> {
     if (block !== null) throw new JobError(block.cause === 'denied' ? 'denied' : 'unknown-model');
     const model = currentModel(configOptions);
     if (model === null) throw new JobError('unknown-model');
-    await opened.toolsListed?.();
+    // Without its tools a job would answer from nothing.
+    if (((await opened.toolsListed?.()) ?? []).length > 0) throw new JobError('agent');
     if (stopped !== null) throw new JobError(stopped);
 
     let message = '';

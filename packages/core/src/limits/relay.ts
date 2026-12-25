@@ -42,6 +42,8 @@ export const RELAY_REFUSED =
 const MAX_LINE = 64 * 1024 * 1024;
 /** The most a first message waits for the agent to know the host's tools. */
 const LISTED_MS = 15_000;
+/** The same for a server whose tools the agent has through an earlier connection. */
+const LISTED_AGAIN_MS = 2_000;
 /** What an agent needs to put a list it was sent to use. Measured: opencode 2.1.4 has none 200 ms after it. */
 const TAKEN_IN_MS = 500;
 /** A connection has to say who it is at once. */
@@ -178,6 +180,9 @@ export class RelayLink {
   }
 }
 
+/** Of one token: `missing` is not told yet, `over` needs no more words. */
+type ListState = 'waiting' | 'listed' | 'missing' | 'over';
+
 export interface HostToolRelayOptions {
   /** Where the small program is written. */
   readonly dir: string;
@@ -191,8 +196,8 @@ export class HostToolRelay {
   readonly #options: HostToolRelayOptions;
   readonly #tokens = new Map<string, StdioMcpServer>();
   readonly #open = new Set<() => void>();
-  /** The servers whose tools the agent does not know yet, by token. */
-  readonly #unlisted = new Set<string>();
+  /** What became of each token. */
+  readonly #state = new Map<string, ListState>();
   readonly #taking = new Map<string, ReturnType<typeof setTimeout>>();
   readonly #waiters = new Set<() => void>();
   readonly #listener: Server;
@@ -223,7 +228,7 @@ export class HostToolRelay {
     return servers.map((server) => {
       const token = randomBytes(32).toString('hex');
       this.#tokens.set(token, server);
-      this.#unlisted.add(token);
+      this.#state.set(token, 'waiting');
       const { command, args } = stubCommand(this.#options.dir);
       const env = [{ name: 'LOTSMAN_RELAY', value: `${this.#port}:${token}` }];
       return { name: server.name, command, args, env } satisfies StdioMcpServer;
@@ -231,37 +236,85 @@ export class HostToolRelay {
   }
 
   /**
-   * Resolves when the agent knows the tools of every wired server that did not end, or when it took too long.
-   * Measured: opencode 2.1.4 connects its servers beside the first message, which then has no tool at all.
+   * Resolves when the agent knows the tools of every wired server, or it is clear that it will not, with the names
+   * of the servers it does not know. **Each is waited for once and named once**, so a server that does not start
+   * holds up one message and not every one.
+   *
+   * Measured: opencode 2.1.4 connects its servers beside the first message, which then has no tool at all. And an
+   * adapter may keep the servers it has when a session call names them again: nobody comes for those, and their
+   * tools are there.
    */
-  listed(timeoutMs = LISTED_MS): Promise<void> {
-    if (this.#unlisted.size === 0) return Promise.resolve();
-    return new Promise((resolve) => {
-      const done = () => {
-        clearTimeout(timer);
-        this.#waiters.delete(done);
-        resolve();
-      };
-      const timer = setTimeout(done, timeoutMs);
-      this.#waiters.add(done);
-    });
+  async listed({ waitMs = LISTED_MS, againMs = LISTED_AGAIN_MS } = {}): Promise<readonly string[]> {
+    const waiting = this.#in('waiting');
+    if (waiting.length > 0) {
+      const known = this.#namesOf('listed');
+      const again = waiting.every((token) => known.has(this.#nameOf(token)));
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          this.#waiters.delete(done);
+          resolve();
+        };
+        const timer = setTimeout(
+          () => {
+            for (const token of waiting)
+              if (this.#state.get(token) === 'waiting') this.#state.set(token, 'missing');
+            done();
+            this.#wake();
+          },
+          again ? againMs : waitMs,
+        );
+        this.#waiters.add(done);
+      });
+    }
+    const known = this.#namesOf('listed');
+    const lacking = [...this.#namesOf('missing')].filter((name) => !known.has(name));
+    for (const token of this.#in('missing')) this.#state.set(token, 'over');
+    return lacking;
   }
 
+  #in(state: ListState): string[] {
+    return [...this.#state].filter(([, own]) => own === state).map(([token]) => token);
+  }
+
+  #nameOf(token: string): string {
+    return this.#tokens.get(token)?.name ?? '';
+  }
+
+  #namesOf(state: ListState): Set<string> {
+    return new Set(this.#in(state).map((token) => this.#nameOf(token)));
+  }
+
+  #wake(): void {
+    if (this.#in('waiting').length === 0) for (const done of [...this.#waiters]) done();
+  }
+
+  /** The agent was sent the list; it counts once the agent had time to take it in. */
   #known(token: string): void {
-    if (!this.#tokens.has(token) || !this.#unlisted.has(token) || this.#taking.has(token)) return;
+    if (this.#state.get(token) === 'listed' || this.#taking.has(token)) return;
     this.#taking.set(
       token,
       setTimeout(() => {
         this.#taking.delete(token);
-        this.#unlisted.delete(token);
-        if (this.#unlisted.size === 0) for (const done of [...this.#waiters]) done();
+        this.#state.set(token, 'listed');
+        this.#wake();
       }, TAKEN_IN_MS),
     );
   }
 
+  /** Its connection ended: before the list the tools never came, after it there is nothing to say. */
+  #gone(token: string): void {
+    clearTimeout(this.#taking.get(token));
+    this.#taking.delete(token);
+    const state = this.#state.get(token);
+    if (state === undefined) return;
+    this.#state.set(token, state === 'waiting' ? 'missing' : 'over');
+    this.#wake();
+  }
+
   close(): void {
     this.#tokens.clear();
-    this.#unlisted.clear();
+    this.#state.clear();
     for (const timer of this.#taking.values()) clearTimeout(timer);
     this.#taking.clear();
     for (const done of [...this.#waiters]) done();
@@ -306,9 +359,8 @@ export class HostToolRelay {
           const found = this.#serverOf(line.trim());
           if (found === null) return end();
           clearTimeout(hello);
-          const known = () => this.#known(found[0]);
-          ended = known;
-          [link, channel] = this.#serve(found[1], socket, end, known);
+          ended = () => this.#gone(found[0]);
+          [link, channel] = this.#serve(found[1], socket, end, () => this.#known(found[0]));
         } else if (!link.fromAgent(line)) return end();
       }
     });

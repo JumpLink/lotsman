@@ -96,4 +96,5 @@ Run it again before a floor in `LIMITS_MEASURED` or the shipped opencode is rais
 - A host with private data sets `limits` and marks its writing tools in `hostConfirmed`. Its server should still check
   what it is asked to do.
 - The first message of a new agent process waits until the agent knows the host's tools: about half a second longer.
+  A server that does not come is waited for once, 15 s at most, and the chat says once that its tools are not there.
 - An update of an agent may need a look at the switches. The versions are in one place, and the probe says what broke.

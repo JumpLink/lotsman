@@ -46,7 +46,7 @@ import {
   type RelayGate,
   type ResolveContext,
 } from '@lotsman/core';
-import type { SessionRecord } from '@lotsman/session';
+import type { SessionRecord, TranscriptEntry } from '@lotsman/session';
 
 import { FixtureAgent, type FixtureAgentOptions } from '../../support/fixture-agent.ts';
 
@@ -84,11 +84,16 @@ function link(allow: RelayGate) {
 }
 
 /** A chat under limits over the fixture agent. `calls` puts a call of the relay to it. */
-function chat(options: Partial<AgentSessionOptions> = {}, fixture: FixtureAgentOptions = {}) {
+function chat(
+  options: Partial<AgentSessionOptions> = {},
+  fixture: FixtureAgentOptions = {},
+  toolsListed?: () => Promise<readonly string[]>,
+) {
   const agent = new FixtureAgent(fixture);
   const asked: PermissionQuestion[] = [];
   const created: SessionRecord[] = [];
   const notices: string[] = [];
+  const entries: TranscriptEntry[] = [];
   const opened: OpenAgentOptions[] = [];
   const session = new AgentSession({
     command: OPENCODE_COMMAND,
@@ -97,7 +102,7 @@ function chat(options: Partial<AgentSessionOptions> = {}, fixture: FixtureAgentO
     create: (record) => created.push(record),
     events: {
       onSnapshot: () => undefined,
-      onEntries: () => undefined,
+      onEntries: (batch) => entries.push(...batch),
       onNotice: (line) => notices.push(line),
       onPermission: async (question) => {
         asked.push(question);
@@ -111,18 +116,25 @@ function chat(options: Partial<AgentSessionOptions> = {}, fixture: FixtureAgentO
       await client.initialize();
       const wire = (servers: readonly McpServer[]) =>
         servers.map((server) => ({ ...server, command: 'relay', args: [], env: [] }) as McpServer);
-      return { client, logLines: [], agentInfo: 'Fixture', wire, close: () => client.close() };
+      return {
+        client,
+        logLines: [],
+        agentInfo: 'Fixture',
+        wire,
+        ...(toolsListed ? { toolsListed } : {}),
+        close: () => client.close(),
+      };
     },
     ...Object.fromEntries(Object.entries(options).filter(([key]) => key !== 'events')),
   });
   const allow = async (call: RelayCall, signal = never) => opened.at(-1)!.limited!.allow(call, signal);
   const sent = (method: string) =>
     agent.sent.filter((one) => one.method === method).map(({ params }) => params as Record<string, unknown>);
-  return { agent, session, asked, created, notices, opened, allow, sent };
+  return { agent, session, asked, created, notices, entries, opened, allow, sent };
 }
 
-async function talking(options: Partial<AgentSessionOptions> = {}, fixture: FixtureAgentOptions = {}) {
-  const h = chat(options, fixture);
+async function talking(...how: Parameters<typeof chat>) {
+  const h = chat(...how);
   h.session.startConversation('/tmp');
   await h.session.prompt('hello');
   return h;
@@ -276,6 +288,83 @@ export default async () => {
           relay.close();
         }
       });
+    });
+  });
+
+  await describe('host limits — a message waits for the tools, and not for ever', async () => {
+    const LONG = 60;
+    const took = async <T>(work: Promise<T>): Promise<[T, number]> => {
+      const start = Date.now();
+      return [await work, Date.now() - start];
+    };
+
+    await it('waits once for a server that never comes, and names it once', async () => {
+      await inFolder(async (dir) => {
+        const relay = await HostToolRelay.start({ dir, allow: () => true });
+        try {
+          expect(await relay.listed()).toStrictEqual([]);
+          relay.wire([SERVER]);
+          const [first, waited] = await took(relay.listed({ waitMs: LONG }));
+          expect(first).toStrictEqual(['my-app']);
+          expect(waited >= LONG - 5).toBe(true);
+          // The time it would take now is far beyond what a test may last.
+          expect(await relay.listed()).toStrictEqual([]);
+        } finally {
+          relay.close();
+        }
+      });
+    });
+
+    await it('waits a moment only, and says nothing, when an agent keeps the connection it has', async () => {
+      await inFolder(async (dir) => {
+        const file = join(dir, 'server.cjs');
+        writeFileSync(file, SERVER_SOURCE);
+        const relay = await HostToolRelay.start({ dir, allow: () => true });
+        const server = { ...SERVER, command: 'node', args: [file, join(dir, 'log')] };
+        const [wired] = relay.wire([server]);
+        const env = Object.fromEntries(wired!.env.map(({ name, value }) => [name, value]));
+        const channel = new StdioChannel({
+          command: { id: 'stub', title: 'stub', program: wired!.command, args: [...wired!.args], env },
+        });
+        try {
+          channel.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }));
+          expect(await relay.listed()).toStrictEqual([]);
+          relay.wire([server]);
+          expect(await relay.listed({ againMs: LONG })).toStrictEqual([]);
+          expect(await relay.listed()).toStrictEqual([]);
+        } finally {
+          channel.terminate();
+          relay.close();
+        }
+      });
+    });
+
+    await it('does not wait for a server that ends before it said anything', async () => {
+      await inFolder(async (dir) => {
+        const relay = await HostToolRelay.start({ dir, allow: () => true });
+        const [wired] = relay.wire([{ ...SERVER, command: 'false', args: [] }]);
+        const env = Object.fromEntries(wired!.env.map(({ name, value }) => [name, value]));
+        const channel = new StdioChannel({
+          command: { id: 'stub', title: 'stub', program: wired!.command, args: [...wired!.args], env },
+        });
+        try {
+          expect(await relay.listed()).toStrictEqual(['my-app']);
+        } finally {
+          channel.terminate();
+          relay.close();
+        }
+      });
+    });
+
+    await it('tells the person once, and sends the message', async () => {
+      const lacking = [['my-app'], []];
+      const h = await talking({}, {}, async () => lacking.shift() ?? []);
+      await h.session.prompt('again');
+      expect(h.notices.filter((line) => line.includes('my-app')).length).toBe(1);
+      expect(h.entries.filter(({ kind, text }) => kind === 'system' && text.includes('my-app')).length).toBe(
+        1,
+      );
+      expect(h.sent('session/prompt').length).toBe(2);
     });
   });
 
