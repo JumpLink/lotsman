@@ -35,11 +35,13 @@ Agent-facing guidance is in [../AGENTS.md](../AGENTS.md). The files here expand 
 - [Develop on the phone](develop-on-phone.md) — build and run the Dev build on a Debian arm64 phone, unpack the `.deb` without dpkg.
 - [Claude Code adapter](claude-code.md) — the second launcher, terms, what differs from opencode.
 - [Pi adapter](pi.md) — the third launcher: install, sign-in, what pi-acp supports over ACP.
+- [Where a voice conversation stands](voice/assistant-baseline.md) — what is built, unproven and missing, with measured times.
 - [Power-key hold](voice/power-key-hold.md) — the `hold` / `hold-cancel` actions for push to talk from a hardware key.
 
 ## Design and packaging
 
 - [GUI design](design/README.md) — principles and screenshots.
+- [The main session's page](design/assistant.md) — a staged layout in two directions (ADR 0061).
 - [Embedding guide](embedding.md) — for hosts using `@lotsman/widget`.
 - [Packaging and Flatpak details](../data/README.md) — desktop entry, metainfo, finish-args,
   bundled agent.

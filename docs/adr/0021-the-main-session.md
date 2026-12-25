@@ -397,5 +397,6 @@ their own.
 
 ## Follow-ups
 
-1. The detailed layout of the main page (point 9).
+1. The detailed layout of the main page (point 9): proposed in [ADR 0061](0061-the-main-session-as-voice-assistant.md),
+   which also narrows points 4 and 10.
 2. Measuring how many children the 6T holds with two real agents; `maxChildren` changes only then.
