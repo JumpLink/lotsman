@@ -96,6 +96,7 @@ import type { TokenScope } from './main-session.ts';
 import type { SessionRoom } from './memory-watch.ts';
 import { olderSubagents } from './session-groups.ts';
 import type { MainSessionSettings } from './settings.ts';
+import type { HeldStart, WaitingStart } from './waiting-starts.ts';
 
 /** What `lotsman_session_read` and `lotsman_sessions_list` say a session is doing. */
 type SessionStatus = 'idle' | 'running' | 'waiting' | 'failed' | 'ended';
@@ -218,6 +219,13 @@ export interface SessionHost {
   /** Whether the device has the memory for one more session (ADR 0050). */
   room(): SessionRoom;
   /**
+   * A place in the line for a start that asks nobody, while the processor is overloaded (ADR 0063); `null` when it
+   * may start at once. Absent: nothing waits.
+   */
+  holdStart?(about: Omit<WaitingStart, 'id' | 'since'>): HeldStart | null;
+  /** Take such a start back. */
+  dropStart?(id: string): void;
+  /**
    * The mode the agent's own mode option would start a child in (its cached current value), or `null`
    * when the window cannot tell. Only read to decide whether a start asks.
    */
@@ -324,6 +332,15 @@ interface Caller {
   readonly askOnly?: boolean;
   /** The model its host reported when it vouched; read when no chat of this window holds the session. */
   readonly model?: string | null;
+}
+
+/** A start on its way. `key` and `parent` follow the asking session when that is started over. */
+interface StartUnderWay {
+  key: string;
+  parent: string | null;
+  readonly spec: NewSessionSpec;
+  /** Its place in the line, while it waits for the processor (ADR 0063). */
+  waits: string | null;
 }
 
 /** Longer parent chains than this are a bug, not a tree; the walk stops rather than loop. */
@@ -554,6 +571,21 @@ export function notContinuedLine(title: string, id: string, facts: NotContinued 
 export function declinedLine(spec: NewSessionSpec): string {
   const what = spec.title ?? `on ${spec.agent.id}`;
   return `Proposed session ${what}: not started; the person set it aside.`;
+}
+
+/** The notice for a start that waited for the processor (ADR 0063): only now is there an id. */
+export function startedLateLine(spec: NewSessionSpec, id: string, root: boolean): string {
+  const what = spec.title ?? `on ${spec.agent.id}`;
+  return (
+    `Session ${what}: started now, as ${id}.` +
+    (root ? '' : ' It is held by you, and you get a notice when its first turn ends.')
+  );
+}
+
+/** What is left of a start that still waited when Lotsman ended. Nothing starts it later. */
+export function lostStartLine(spec: NewSessionSpec): string {
+  const what = spec.title ?? `on ${spec.agent.id}`;
+  return `Proposed session ${what}: not started; it waited for the processor when Lotsman ended. Start it again if you still need it.`;
 }
 
 /** The notice for an unasked start that failed after its caller was told it was starting. */
@@ -859,6 +891,8 @@ export class SessionDesk {
    * until they send.
    */
   readonly #pendingStarts = new Map<string, number>();
+  /** Starts without an id yet, with who asked: that one may be started over meanwhile and get another id. */
+  readonly #starting = new Set<StartUnderWay>();
   /** Keys held messages apart; never shown. */
   #heldMessages = 0;
   /** Keys asked starts' "set aside" notices apart; never shown. */
@@ -955,6 +989,7 @@ export class SessionDesk {
       this.#seenRunning.delete(id);
       this.#startChecks.delete(id);
       this.#notices.delete(id);
+      this.#dropStartsOf(id);
     }
     for (const [child, holder] of this.#held) if (ids.has(child) || ids.has(holder)) this.#held.delete(child);
     for (const [key, lines] of this.#notices) {
@@ -964,6 +999,12 @@ export class SessionDesk {
       }
       if (lines.size === 0) this.#notices.delete(key);
     }
+  }
+
+  /** The session that asked is gone: nobody waits for what it wanted to start (ADR 0063). */
+  #dropStartsOf(key: string): void {
+    for (const start of this.#starting)
+      if (start.key === key && start.waits !== null) this.#host.dropStart?.(start.waits);
   }
 
   /** The holder key of a session id: the main session's id is `MAIN`. */
@@ -1122,10 +1163,16 @@ export class SessionDesk {
       awaited: [...this.#seen]
         .filter(([id, status]) => this.#held.has(id) && (status === 'running' || status === 'waiting'))
         .map(([id]) => id),
-      notices: Object.fromEntries(
-        [...this.#notices].map(([key, lines]) => [key === MAIN ? '' : key, [...lines.values()]]),
-      ),
+      notices: this.#noticesToKeep(),
     };
+  }
+
+  /** The notices nobody took, and one for each start that still waits: that is in memory only (ADR 0063). */
+  #noticesToKeep(): DeskState['notices'] {
+    const kept = new Map([...this.#notices].map(([key, lines]) => [key, [...lines.values()]]));
+    for (const { key, spec, waits } of this.#starting)
+      if (waits !== null) kept.set(key, [...(kept.get(key) ?? []), lostStartLine(spec)]);
+    return Object.fromEntries([...kept].map(([key, lines]) => [key === MAIN ? '' : key, lines]));
   }
 
   /** Put back the notices an earlier window did not deliver. */
@@ -1236,6 +1283,10 @@ export class SessionDesk {
     if (waiting) {
       this.#notices.delete(from);
       this.#notices.set(to, new Map([...(this.#notices.get(to) ?? []), ...waiting]));
+    }
+    for (const start of this.#starting) {
+      if (start.key === from) start.key = to;
+      if (start.parent === from) start.parent = to;
     }
     const starts = this.#pendingStarts.get(from);
     if (starts !== undefined) {
@@ -1589,23 +1640,45 @@ export class SessionDesk {
         }));
     const { hint, data: quotaData } = this.#usedUpHint(spec, spec.model);
     if (!ask) this.#countStart(caller.key, 1);
+    // Only a start nobody pressed a button for waits; a card waits for the person anyway.
+    const held = ask
+      ? null
+      : (this.#host.holdStart?.({ title: spec.title ?? null, agent: spec.agent.id, parent: caller.id }) ??
+        null);
+    const from: StartUnderWay = { key: caller.key, parent: caller.id, spec, waits: held?.id ?? null };
+    this.#starting.add(from);
     let settled = false;
     // Whether the caller already has "Pending … you get a notice" as its answer: from then on, a
     // start that comes to nothing has to be said in a notice, or the caller waits for ever.
-    let promised = ask;
+    let promised = ask || held !== null;
+    // Taken back while it waited, by the one that asked or because that one is gone: nobody to tell.
+    let dropped = false;
     // Why a start failed, when the window said: a failure kind only, never the agent's own words,
     // which are another session's text and reach a caller only through session_read's rules.
     let failure: FailureKind | null = null;
     const done = () => {
       settled = true;
-      if (!ask) this.#countStart(caller.key, -1);
+      this.#starting.delete(from);
+      if (!ask) this.#countStart(from.key, -1);
     };
-    const started = this.#host.start(spec, prompt, ask, caller.id, root, servers.asksFor).then(
+    const start = (): Promise<StartOutcome> =>
+      this.#host.start(spec, prompt, ask, from.parent, root, servers.asksFor);
+    const begun =
+      held === null
+        ? start()
+        : held.go.then((go) => {
+            from.waits = null;
+            dropped = !go;
+            return go ? start() : null;
+          });
+    const started = begun.then(
       (id) => {
         done();
         // A card set aside (dismissed, replaced, retired, the window closed) is said, never silent;
         // so is an unasked start that failed after its "pending" answer went out.
-        if (id === null && promised) this.#tell(caller.key, ask ? declinedLine(spec) : failedLine(spec));
+        if (id === null && promised && !dropped)
+          this.#tell(from.key, ask ? declinedLine(spec) : failedLine(spec));
+        if (id !== null && held !== null) this.#tell(from.key, startedLateLine(spec, id, root));
         if (id !== null && spec.title !== undefined) {
           try {
             this.#host.rename(id, spec.title);
@@ -1616,11 +1689,11 @@ export class SessionDesk {
         if (id !== null && root) {
           // Not held: its starter talks to it like any session and cannot end it. It still counts
           // against the starter's running sessions, so roots cannot be started without end.
-          this.#roots.set(id, { starter: caller.key, depth: this.#depth(caller.key) + 1 });
+          this.#roots.set(id, { starter: from.key, depth: this.#depth(from.key) + 1 });
         } else if (id !== null) {
           // A started child's first turn runs from the moment it has an id. Seen as running, then
           // observed: a turn that already ended before the id came back still raises "finished".
-          this.#held.set(id, caller.key);
+          this.#held.set(id, from.key);
           this.#seen.set(id, 'running');
           this.observe(id);
         }
@@ -1629,7 +1702,7 @@ export class SessionDesk {
       (error: unknown) => {
         done();
         failure = startFailureKind(error);
-        if (promised) this.#tell(caller.key, failedLine(spec, failure));
+        if (promised) this.#tell(from.key, failedLine(spec, failure));
         return null;
       },
     );
@@ -1667,6 +1740,24 @@ export class SessionDesk {
       },
     };
     if (ask) return pending;
+    if (held !== null)
+      return {
+        ok: true,
+        text:
+          'Waiting: the processor of this device has been overloaded for minutes, so the session has not started ' +
+          'yet. It starts by itself when that is over, one session after the other; after 30 minutes one starts ' +
+          'all the same, and the person can start it at any time. You get a notice with its id when it has ' +
+          'started. Do not call this again for it. Until then start no large build or test run yourself. ' +
+          `lotsman_session_stop with the id "${held.id}" takes it back. Settings: ${describeSpec(spec)}.${beyond}${hint}`,
+        data: {
+          status: 'waiting',
+          reason: 'processor',
+          id: held.id,
+          ...specData(spec),
+          ...(root ? { root: true } : {}),
+          ...quotaData,
+        },
+      };
     const id = await Promise.race([started, this.#sleep(START_ANSWER_MS).then(() => undefined)]);
     if (id === undefined && !settled) {
       promised = true;
@@ -2369,8 +2460,12 @@ export class SessionDesk {
             )
             .concat(left > 0 ? [`(${left} more ended subagents)`] : [], archivedLeft(archived))
             .join('\n');
+    const waits = [...this.#starting].filter(({ key, waits }) => key === caller.key && waits !== null);
     const text = [
       rows,
+      ...waits.map(({ waits: id, spec }) =>
+        `${id}  not started yet, waits for the processor  ${spec.agent.id}  ${spec.title ?? ''}`.trimEnd(),
+      ),
       '',
       ...(canStart
         ? [
@@ -2389,6 +2484,15 @@ export class SessionDesk {
       text,
       data: {
         sessions,
+        ...(waits.length > 0
+          ? {
+              waiting: waits.map(({ waits: id, spec }) => ({
+                id,
+                agent: spec.agent.id,
+                ...(spec.title === undefined ? {} : { title: spec.title }),
+              })),
+            }
+          : {}),
         ...(left > 0 ? { moreSubagents: left } : {}),
         ...(archived > 0 ? { moreArchived: archived } : {}),
         agents,
@@ -2507,6 +2611,11 @@ export class SessionDesk {
     const id = this.#idOf(args, ['id', 'end']);
     const end = args['end'];
     if (end !== undefined && typeof end !== 'boolean') return refused('"end" must be true or false');
+    const waiting = [...this.#starting].find((start) => start.waits === id && start.key === caller.key);
+    if (waiting) {
+      this.#host.dropStart?.(id);
+      return { ok: true, text: `Taken back: ${id} will not start.`, data: { id, status: 'taken-back' } };
+    }
     const subagent = this.#subagentRefusal(id);
     if (subagent) return subagent;
     this.#holdOrRefuse(caller, id, end === true ? 'own' : 'caused');
@@ -2522,6 +2631,7 @@ export class SessionDesk {
       }
       try {
         await this.#host.end(id);
+        this.#dropStartsOf(id);
       } catch (error) {
         // It still runs, so it must stay possible to end it.
         this.#ended.delete(id);

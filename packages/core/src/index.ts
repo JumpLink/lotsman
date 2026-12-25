@@ -441,6 +441,24 @@ export { parseMemoryCause } from './memory/cause.ts';
 export { lookAtMemory, type MemoryLookOptions, type SessionOfGroup } from './memory/look.ts';
 export { endLeftOvers, leftOversFrom, readLeftOvers, type LeftOver } from './memory/leftovers.ts';
 export {
+  busyShare,
+  overloadedNow,
+  ProcessorLoad,
+  processorPressureFrom,
+  processorTimeFrom,
+  waitsForMinutes,
+  type ProcessorPressure,
+  type ProcessorTime,
+} from './processor/load.ts';
+export { busyUnits, processorUsers, type ProcessorUser, type UnitUse } from './processor/use.ts';
+export { lookAtProcessor } from './processor/look.ts';
+export {
+  PROCESSOR_FINE,
+  ProcessorWatch,
+  type ProcessorState,
+  type ProcessorWatchPorts,
+} from './processor/watch.ts';
+export {
   DISK_STAGE,
   diskMarks,
   diskStageOf,

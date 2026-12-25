@@ -60,6 +60,8 @@ app/src/core/own-sessions.ts
 app/src/core/paths.ts
 app/src/core/power.ts
 app/src/core/private-file.ts
+app/src/core/processor-notice.ts
+app/src/core/processor-watch.ts
 app/src/core/question-actions.ts
 app/src/core/question-state.ts
 app/src/core/quota-probe.ts
@@ -99,6 +101,7 @@ app/src/core/update-lock.ts
 app/src/core/update-records.ts
 app/src/core/update-service.ts
 app/src/core/voice-notices.ts
+app/src/core/waiting-starts.ts
 app/src/core/window-node.ts
 app/src/core/worktree-desk.ts
 app/src/frontends/cli/agents.ts
@@ -159,6 +162,7 @@ app/src/frontends/gui/old-files-page.ts
 app/src/frontends/gui/preferences.ts
 app/src/frontends/gui/priel-prefix.ts
 app/src/frontends/gui/priel.ts
+app/src/frontends/gui/processor-page.ts
 app/src/frontends/gui/program-updates.ts
 app/src/frontends/gui/qr-scanner.ts
 app/src/frontends/gui/received-files.ts

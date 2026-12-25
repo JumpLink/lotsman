@@ -156,6 +156,10 @@ packages/core/src/paths.ts
 packages/core/src/permission-mode.ts
 packages/core/src/permission.ts
 packages/core/src/policy.ts
+packages/core/src/processor/load.ts
+packages/core/src/processor/look.ts
+packages/core/src/processor/use.ts
+packages/core/src/processor/watch.ts
 packages/core/src/profile/apply.ts
 packages/core/src/profile/delivery.ts
 packages/core/src/profile/legacy.ts

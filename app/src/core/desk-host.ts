@@ -54,6 +54,8 @@ export interface DeskWindow {
   changeAccount?: SessionHost['changeAccount'];
   ownFolder?: SessionHost['ownFolder'];
   start: SessionHost['start'];
+  holdStart?: SessionHost['holdStart'];
+  dropStart?: SessionHost['dropStart'];
   send: SessionHost['send'];
   ask?: SessionHost['ask'];
   devices?(): readonly DeskDevice[];
@@ -131,6 +133,8 @@ export function deskHost(
     ...(window.ownFolder ? { ownFolder: window.ownFolder } : {}),
     start: (spec, prompt, ask, parent, root, asksFor) =>
       window.start(spec, prompt, ask, parent, root, asksFor),
+    ...(window.holdStart ? { holdStart: window.holdStart } : {}),
+    ...(window.dropStart ? { dropStart: window.dropStart } : {}),
     send: (id, text, interrupt) => window.send(id, text, interrupt),
     ...(window.ask ? { ask: window.ask } : {}),
     ...(window.devices ? { devices: () => window.devices?.() ?? [] } : {}),

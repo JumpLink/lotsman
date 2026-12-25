@@ -8,6 +8,12 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Lotsman notices when the processor is overloaded for minutes**
+  ([ADR 0063](docs/adr/0063-when-the-processor-is-overloaded.md)): one notice says which session, container or program
+  uses the most, with the scopes and Podman containers a session started counted as its own. *Processor Use* in the main
+  menu shows the rest. Sub-sessions that agents start wait until it is over, one after the other, and the person can
+  start them at once. No session is ended for it. `lotsman_status` and `lotsman_memory` tell agents to hold back large
+  builds. `LOTSMAN_PROCESSOR_WATCH=0` turns it off.
 - **`lotsman agents --check [id]`** starts an agent as a chat does, opens a session and ends it, without a message. CI
   does it with the pinned opencode, so a copy that does not start (0.6.0 to 0.8.0) cannot be released again.
 
