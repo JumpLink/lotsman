@@ -22,6 +22,10 @@
  * chat, which the service goes: with a branch that moved on, with the repository moved away, and with the setup command.
  * At the end the window is killed while it saves and while it deletes, and a new service goes on from there.
  *
+ * `PROBE_ARCHIVE=1`: with an hour of two seconds. The window archives a chat, the service saves and removes its folder, and
+ * a message brings it back the same, byte for byte. Also: the question about ignored files under the banner, a message while
+ * the repository is away, a delete with and without the folder, and a sub-session that was ended.
+ *
  * `PROBE_SHOT=<prefix>` saves pictures (in German). `PROBE_LISTEN=<bundle>` is the service, for one from before the
  * switch together with `PROBE_OLDER=1`. Exits 1 on a failed check.
  */
@@ -113,7 +117,10 @@ const env = {
 };
 const below = process.env.PROBE_CHILD === '1';
 const saves = process.env.PROBE_SAVE === '1';
-const ready = process.env.PROBE_SETUP === '1' || saves;
+const archives = process.env.PROBE_ARCHIVE === '1';
+if (archives)
+  Object.assign(env, { LOTSMAN_FOLDER_HOUR_MS: '2000', LOTSMAN_DATA_DIR: at('data/lotsman-devel') });
+const ready = process.env.PROBE_SETUP === '1' || saves || archives;
 const settings = (askBeforeStart) =>
   write(
     'config/lotsman-devel/settings.json',
@@ -124,7 +131,7 @@ const settings = (askBeforeStart) =>
       mainSession: { default: { roots: [repository], askBeforeStart } },
     }),
   );
-if (below || saves) settings(false);
+if (below || saves || archives) settings(false);
 const git = (...args) =>
   execFileSync(
     'git',
@@ -271,9 +278,9 @@ try {
           agents.set(pid, startedBy(pid, service.child.pid));
     return ended() || window.said().includes('MAKING') || window.said().includes('SAVING');
   };
-  await until('the window is through', look, 90_000);
+  await until('the window is through', look, archives ? 170_000 : 90_000);
   check(
-    agents.size > (ready && !saves ? 2 : 0) && [...agents.values()].every(Boolean),
+    agents.size > (ready && !saves && !archives ? 2 : 0) && [...agents.values()].every(Boolean),
     'every agent and setup belongs to the service',
   );
   if (!older.PROBE_OLDER && !below && !ready) {

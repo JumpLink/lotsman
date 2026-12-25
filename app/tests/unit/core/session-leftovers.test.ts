@@ -17,16 +17,20 @@ import { InterruptedJournal, readInterruption } from '../../../src/core/interrup
 import { forgetSessions } from '../../../src/core/session-leftovers.ts';
 import { SessionFolders } from '../../../src/core/session-tmp.ts';
 import { UnsentDrafts } from '../../../src/core/unsent-store.ts';
-import sessionTmp from './session-tmp.test.ts';
 
 const GONE = 'ses_fixture_gone';
 const KEPT = 'ses_fixture_kept';
 
 async function withState(run: (dir: string) => void | Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'lotsman-leftovers-'));
+  // Whoever starts the tests may have turned it off, and then nothing would be cleaned.
+  const before = process.env['LOTSMAN_SESSION_TMP'];
+  process.env['LOTSMAN_SESSION_TMP'] = join(dir, 'r');
   try {
     await run(dir);
   } finally {
+    if (before === undefined) delete process.env['LOTSMAN_SESSION_TMP'];
+    else process.env['LOTSMAN_SESSION_TMP'] = before;
     rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -41,8 +45,6 @@ function textsOf(dir: string): string[] {
 }
 
 export default async () => {
-  await sessionTmp();
-
   await describe('forgetSessions', async () => {
     await it('leaves no trace of the session in any file, and everything of the others', async () => {
       await withState((dir) => {

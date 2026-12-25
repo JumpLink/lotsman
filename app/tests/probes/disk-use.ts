@@ -123,6 +123,7 @@ async function probe(window: Adw.ApplicationWindow): Promise<void> {
     },
     sessions: () => sessions,
     users: () => [],
+    keep: () => undefined,
     titleOf: (id) => (id === 'ses_done' ? 'Search in long lists' : 'The new settings page'),
     open: (id) => opened.push(id),
   });

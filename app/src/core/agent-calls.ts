@@ -43,11 +43,13 @@ export { originLine } from '@lotsman/core';
 export function remoteAgentReach(
   open: () => boolean,
   head: (id: string) => { readonly parent?: string; readonly parentDevice?: string } | undefined,
+  /** Its working folder was put away: only whoever started it brings that back (ADR 0060, point 22). */
+  isAway: (id: string) => boolean = () => false,
 ): (target: string, from: { readonly device: string; readonly session: string }) => boolean {
   return (target, from) => {
     const record = head(target);
     if (!record) return false;
-    if (open()) return true;
+    if (open() && !isAway(target)) return true;
     return record.parent === from.session && record.parentDevice === from.device;
   };
 }

@@ -210,8 +210,9 @@ export function missingFolderText(
 export class MissingFolderError extends Error {
   readonly cwd: string;
 
-  constructor(cwd: string, what: 'session' | 'new' = 'session') {
-    super(missingFolderText(cwd, what));
+  /** `reason`: why its saved state could not be brought back. */
+  constructor(cwd: string, what: 'session' | 'new' = 'session', reason?: string) {
+    super(reason ?? missingFolderText(cwd, what));
     this.name = 'MissingFolderError';
     this.cwd = cwd;
   }

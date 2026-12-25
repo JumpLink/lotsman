@@ -8,11 +8,21 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import { releaseSoon } from '@lotsman/widget';
-import { diskText, displayCwd, folderStaysText, type IgnoredFiles } from '@lotsman/core';
+import {
+  archivedFolderText,
+  diskText,
+  displayCwd,
+  folderStaysText,
+  ignoredText,
+  keepFolderLabel,
+  removeAnywayLabel,
+  savedSummary,
+  type IgnoredFiles,
+} from '@lotsman/core';
 
 import type { AskUsers, FolderUser, KeptFolder, RemovedFolder } from '../../core/folder-keeper.ts';
 import type { TitleOf } from '../../core/memory-notice.ts';
-import { _, _n, fmt } from '../../i18n.ts';
+import { _, fmt } from '../../i18n.ts';
 
 export interface ChatFoldersHost {
   chatFolders(
@@ -21,7 +31,13 @@ export interface ChatFoldersHost {
     onProgress: (done: number, total: number) => void,
   ): Promise<readonly KeptFolder[]>;
   /** Save it and remove it. `agreed`: `IgnoredFiles.key` of what the person was shown and does not need. */
-  removeChatFolder(id: string, agreed: string | null, users: AskUsers): Promise<RemovedFolder>;
+  removeChatFolder(
+    id: string,
+    agreed: string | null,
+    users: AskUsers,
+    /** Its chat was deleted, and the person read that nothing of it is kept. */
+    forGood: boolean,
+  ): Promise<RemovedFolder>;
 }
 
 export interface ChatFoldersOptions {
@@ -29,6 +45,7 @@ export interface ChatFoldersOptions {
   readonly users: AskUsers;
   readonly titleOf: TitleOf;
   readonly open: (id: string) => void;
+  readonly keep: (id: string, key: string) => void;
   readonly toast: (title: string) => void;
   /** Something was removed, or is not as it was shown. */
   readonly changed: () => void;
@@ -39,7 +56,6 @@ export interface ChatFoldersOptions {
 }
 
 /** Of a long list of files the first ones say what it is; the question names more than the page. */
-const FILES_SHOWN = 5;
 const FILES_ASKED = 12;
 
 const branchOf = ({ branch }: KeptFolder): string =>
@@ -48,19 +64,20 @@ const branchOf = ({ branch }: KeptFolder): string =>
 const plainRow = (title: string, subtitle = ''): Adw.ActionRow =>
   new Adw.ActionRow({ title, subtitle, useMarkup: false });
 
-const filesText = ({ names, count }: IgnoredFiles, most: number): string => {
-  const shown = names.slice(0, most);
-  const more = count - shown.length;
-  return [
-    ...shown,
-    ...(more > 0 ? [fmt(_n('and {count} more', 'and {count} more', more), { count: String(more) })] : []),
-  ].join('\n');
-};
-
 /** Whether the person says yes to this one folder, and to losing exactly these files. */
-function confirmRemoval(parent: Gtk.Widget, title: string, ignored: IgnoredFiles | null): Promise<boolean> {
+function confirmRemoval(
+  parent: Gtk.Widget,
+  title: string,
+  one: KeptFolder,
+  ignored: IgnoredFiles | null,
+): Promise<boolean> {
+  const isLast = one.deleted && ignored === null;
   const dialog = new Adw.AlertDialog({
-    heading: ignored ? _('These files are not saved') : _('Save and remove this folder?'),
+    heading: ignored
+      ? _('These files are not saved')
+      : isLast
+        ? _('Delete this folder for good?')
+        : _('Save and remove this folder?'),
     body: ignored
       ? [
           fmt(
@@ -70,23 +87,32 @@ function confirmRemoval(parent: Gtk.Widget, title: string, ignored: IgnoredFiles
             { chat: title },
           ),
           '',
-          filesText(ignored, FILES_ASKED),
+          ignoredText(ignored, FILES_ASKED),
           '',
-          _('Everything else is saved and comes back with the folder.'),
+          one.deleted
+            ? _('Its chat was deleted, so the rest of the folder is gone for good too.')
+            : _('Everything else is saved and comes back with the folder.'),
         ].join('\n')
-      : [
-          fmt(
-            _(
-              'Lotsman saves the commits and all changes of “{chat}”, checks what it saved, and then deletes the folder. A button in the chat brings it back.',
+      : isLast
+        ? [
+            _('Its chat was deleted, so nothing brings it back.'),
+            one.saved
+              ? fmt(_('It holds {what}.'), { what: savedSummary(one.saved) })
+              : _('Changes and commits that exist only there are gone.'),
+          ].join(' ')
+        : [
+            fmt(
+              _(
+                'Lotsman saves the commits and all changes of “{chat}”, checks what it saved, and then deletes the folder. The next message in the chat brings it back, and so does a button there.',
+              ),
+              { chat: title },
             ),
-            { chat: title },
-          ),
-          '',
-          _('What was installed or built there is deleted and has to be made again.'),
-        ].join('\n'),
+            '',
+            _('What was installed or built there is deleted and has to be made again.'),
+          ].join('\n'),
   });
-  dialog.add_response('keep', ignored ? _('Keep Folder') : _('Cancel'));
-  dialog.add_response('remove', ignored ? _('Remove Anyway') : _('Remove'));
+  dialog.add_response('keep', ignored ? keepFolderLabel() : _('Cancel'));
+  dialog.add_response('remove', ignored ? removeAnywayLabel() : isLast ? _('Delete') : _('Remove'));
   dialog.set_response_appearance('remove', Adw.ResponseAppearance.DESTRUCTIVE);
   dialog.set_default_response('keep');
   dialog.set_close_response('keep');
@@ -103,11 +129,20 @@ function confirmRemoval(parent: Gtk.Widget, title: string, ignored: IgnoredFiles
 async function removeNow(one: KeptFolder, title: string, parent: Gtk.Widget, options: ChatFoldersOptions) {
   let { ignored } = one;
   while (true) {
-    if (!(await confirmRemoval(parent, title, ignored))) return;
+    if (!(await confirmRemoval(parent, title, one, ignored))) {
+      const [session] = one.sessions;
+      if (ignored && session !== undefined) options.keep(session, ignored.key);
+      return;
+    }
     options.stopReading();
-    const result = await options.host.removeChatFolder(one.id, ignored?.key ?? null, options.users);
+    const result = await options.host.removeChatFolder(
+      one.id,
+      ignored?.key ?? null,
+      options.users,
+      one.deleted,
+    );
     if (result.removed) {
-      options.toast(_('The folder was saved and removed'));
+      options.toast(one.deleted ? _('The folder was deleted') : archivedFolderText({ what: 'saved' }));
       return;
     }
     const [because] = result.stays;
@@ -137,9 +172,12 @@ export function chatFolderRow(one: KeptFolder, options: ChatFoldersOptions): Adw
       one.saved
         ? one.replaced
           ? _('Saved, but another folder is at its place')
-          : _('Saved and removed')
+          : archivedFolderText({ what: 'saved' })
         : (reasons[0] ?? branchOf(one)),
-      ...(reasons.length === 0 && one.ignored ? [_('Holds files that git ignores')] : []),
+      ...(reasons.length === 0 && one.ignored
+        ? [one.kept ? _('Kept for files that git ignores') : _('Holds files that git ignores')]
+        : []),
+      ...(one.deleted ? [_('Its chat was deleted')] : []),
     ].join(' · '),
     titleLines: 2,
     useMarkup: false,
@@ -159,7 +197,7 @@ export function chatFolderRow(one: KeptFolder, options: ChatFoldersOptions): Adw
     return [
       ...reasons.slice(1).map((reason) => plainRow(reason)),
       plainRow(_('Branch'), branchOf(one)),
-      ...(one.ignored ? [plainRow(_('Ignored by git, not saved'), filesText(one.ignored, FILES_SHOWN))] : []),
+      ...(one.ignored ? [plainRow(_('Ignored by git, not saved'), ignoredText(one.ignored))] : []),
       folder,
       ...(one.saved && one.replaced
         ? [
@@ -189,9 +227,9 @@ export function chatFolderRow(one: KeptFolder, options: ChatFoldersOptions): Adw
     if (filled) return;
     filled = true;
     for (const child of details()) row.add_row(child);
-    if (one.saved || one.stays.length > 0) return;
+    if (one.deleted ? one.stays.length > 0 : one.saved || one.stays.length > 0) return;
     const remove = new Gtk.Button({
-      label: _('Remove Now…'),
+      label: one.deleted ? _('Delete…') : _('Remove Now…'),
       halign: Gtk.Align.CENTER,
       marginTop: 12,
       marginBottom: 12,

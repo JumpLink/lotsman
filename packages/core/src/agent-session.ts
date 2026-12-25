@@ -3015,6 +3015,27 @@ export class AgentSession {
     if (lacking) throw new MissingFolderError(session.cwd);
   }
 
+  /**
+   * A message brings the folder back that was saved and removed (ADR 0060, point 18), before any process is started
+   * for it. Where that does not work the message stays as one that was not delivered, and the card says what to do.
+   */
+  async #folderForTurn(session: BoundSession, host: SavedFolderHost): Promise<void> {
+    if (this.#session?.id === session.id) this.#noteFolder(session, true);
+    const saved = host.look(session.cwd);
+    if (!saved) return;
+    try {
+      await this.#bringBack(session, host, saved, null);
+    } catch (error) {
+      // Whoever was at it has put it back, or brought it back.
+      if (!this.#lacksFolder(session)) {
+        this.#haveFolder();
+        return;
+      }
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new MissingFolderError(session.cwd, 'session', reason);
+    }
+  }
+
   #noteFolder(session: BoundSession | null, isMissing: boolean): void {
     const saved = isMissing && session ? (this.#savedFolder?.look(session.cwd) ?? null) : null;
     const stuck = this.#folderMissing ? this.#saved?.stuck : undefined;
@@ -3117,7 +3138,8 @@ export class AgentSession {
     repository: string | null,
   ): Promise<void> {
     const { stuck: _stuck, ...about } = saved;
-    this.#saved = { ...about, coming: true };
+    const isOpen = (): boolean => this.#session?.id === session.id;
+    if (isOpen()) this.#saved = { ...about, coming: true };
     const coming = host.restore(session.cwd, repository);
     // A message that is written meanwhile waits for it.
     this.#movingSession = coming.then(
@@ -3125,7 +3147,6 @@ export class AgentSession {
       () => undefined,
     );
     this.#emit();
-    const isOpen = (): boolean => this.#session?.id === session.id;
     try {
       const folder = await coming;
       if (folder.setup) this.#returned.set(session.id, folder);
@@ -3293,6 +3314,12 @@ export class AgentSession {
       if (this.#attaching !== null) await this.#attaching.catch(() => undefined);
       // No resolver means one command for the whole window, and no extra await: the turn's timing is
       // measured in microtask ticks by the tests that pin it.
+      if (this.#savedFolder && this.#lacksFolder(session) && this.#savedFolder.look(session.cwd))
+        await this.#folderForTurn(session, this.#savedFolder);
+      if (this.#cancelRequested) {
+        this.#endBeforeSending();
+        return;
+      }
       this.#checkFolder(session);
       if (this.#returned.has(session.id)) {
         await this.#setUpAgain(session);

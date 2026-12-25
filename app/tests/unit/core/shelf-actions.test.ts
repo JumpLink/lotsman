@@ -1,12 +1,12 @@
 /** What the window does and says when a session is archived or deleted (ADR 0055). Synthetic only. */
 import { describe, expect, it } from '@gjsify/unit';
 
-import type { ShelfOp } from '@lotsman/core';
+import type { FolderAtStake, ShelfOp } from '@lotsman/core';
 import { newSession, type SessionRecord } from '@lotsman/session';
 
 import { mergeRows, RemoteRows, remoteKey, type RemoteRowSession } from '../../../src/core/remote-rows.ts';
 import { ShelfActions } from '../../../src/core/shelf-actions.ts';
-import { agentCopyText, archivedText, deleteQuestion } from '../../../src/core/shelf-words.ts';
+import { agentCopyText, archivedText, deleteQuestion, folderText } from '../../../src/core/shelf-words.ts';
 
 const AT = '2026-09-30T12:00:00.000Z';
 const local = (id: string, extra: Partial<SessionRecord> = {}): SessionRecord => ({
@@ -42,7 +42,9 @@ function world(
     works: (key) => works.includes(key),
     call: async (device, op, args) => {
       const ids = args['ids'] as string[];
-      log.push(`${op} ${device ?? 'here'} ${ids.join()}${args['stop'] ? ' stop' : ''}`);
+      log.push(
+        `${op} ${device ?? 'here'} ${ids.join()}${args['stop'] ? ' stop' : ''}${op === 'delete' && args['folders'] !== true ? ' untold' : ''}`,
+      );
       return (
         answer(op, device) ??
         (op === 'delete.ask' ? ids.map((id) => ({ id, agent: 'alpha', agentDeletes: true })) : { done: ids })
@@ -119,7 +121,9 @@ export default async () => {
       const [dialog] = w.dialogs;
       expect(dialog!.text).toContain('“a” is deleted for good');
       expect(dialog!.text).toContain('[Also delete the session it started]');
-      expect(await dialog!.copies(false)).toBe('The agent (alpha) deletes its own copy too.');
+      expect(await dialog!.copies(false)).toBe(
+        'Files its agent wrote in the folder stay.\n\nThe agent (alpha) deletes its own copy too.',
+      );
       dialog!.yes(false);
       await settle();
       expect(w.log).toStrictEqual([
@@ -194,11 +198,34 @@ export default async () => {
       });
       w.it.delete('a');
       expect(await w.dialogs[0]!.copies(false)).toBe(
-        'The agent (alpha) could not be asked, so its own copy may stay.',
+        'Files its agent wrote in the folder stay.\n\nThe agent (alpha) could not be asked, so its own copy may stay.',
       );
       w.dialogs[0]!.yes(false);
       await settle();
       expect(w.log.at(-1)).toBe('tell The agent (alpha) still has its own copy: gone');
+    });
+
+    await it('says what becomes of the files in the folder, and never both', async () => {
+      const one = (folder?: FolderAtStake) => ({
+        id: 'a',
+        agent: 'a',
+        agentDeletes: true,
+        ...(folder && { folder }),
+      });
+      const stays = 'Files its agent wrote in the folder stay.';
+      expect(folderText([one()])).toBe(stays);
+      const saved = folderText([one({ what: 'saved', commits: 1, files: 2 })]);
+      expect(saved).toContain('Its saved working folder goes too, with 1 commit and 2 changed files');
+      expect(saved).not.toContain('stay');
+      expect(folderText([one({ what: 'stays', commits: 0, files: 0 })])).toContain(
+        'Its working folder stays',
+      );
+      const both = [
+        one({ what: 'there', commits: 1, files: 0 }),
+        one({ what: 'saved', commits: 1, files: 3 }),
+      ];
+      expect(folderText(both)).toContain('2 working folders go too. 2 commits and 3 changed files');
+      expect(folderText([...both, one()])).toContain('Files in other folders stay.');
     });
 
     await it('says it when the agent keeps its copy, or cannot be asked', async () => {

@@ -6,7 +6,8 @@
  * next one begins, so whoever comes after a crash (`settle`) knows which of the two counts: up to the last look the
  * folder, and it gets its name back; from then on the bundle, and the rest of the folder goes.
  *
- * Nothing here runs by itself. A removal is a person's yes to this one folder.
+ * Nothing here runs by itself. A removal is a person's yes to this one folder, or its chat was put away an hour ago
+ * (`archived-folders.ts`). Both take the same steps.
  */
 
 import {
@@ -25,7 +26,10 @@ import {
   DELETE_SCRIPT,
   folderStateFrom,
   FORGET_SCRIPT,
+  hasNoChat,
+  folderLookFrom,
   isInside,
+  LOOK_SCRIPT,
   MOST_SAVED_BYTES,
   NotRestoredError,
   OLD_USE_SCRIPT,
@@ -36,6 +40,8 @@ import {
   restoredFrom,
   SAVE_SCRIPT,
   WHOSE_SCRIPT,
+  type DeletedChat,
+  type FolderAtStake,
   type FolderState,
   type FolderStays,
   type IgnoredFiles,
@@ -47,12 +53,15 @@ import {
 } from '@lotsman/core';
 
 import { runQuietly } from './disk-script.ts';
-import type { OwnFolders } from './own-folders.ts';
+import { without, type OwnFolders } from './own-folders.ts';
 import { UpdateLock, type ProcessView } from './update-lock.ts';
 
 const LOOK_MS = 60_000;
 const USE_MS = 30_000;
 const AT_ONCE = 3;
+/** A message waits so long for a removal that has just begun. Deleting a large folder takes some seconds. */
+const PATIENCE_MS = 120_000;
+const BUSY_MS = 250;
 /** Of the files a filter did not bring back, so many are named. */
 const MISSING_SHOWN = 20;
 
@@ -78,6 +87,8 @@ export interface FolderKeeperOptions {
   /** For tests. `at` is the shell function the scripts call with the name of a part; `after` follows each step. */
   readonly stops?: { readonly at?: string; readonly after?: (step: KeeperStep) => void | Promise<void> };
   readonly process?: ProcessView;
+  /** At the lowest priority: for what nobody waits for. */
+  readonly gentle?: boolean;
   /** What programs have to do with some folders. Of the whole computer, so a test that is not about it says it itself. */
   readonly use?: (places: readonly string[]) => Promise<OldUse | null>;
 }
@@ -100,14 +111,21 @@ export interface KeptFolder {
   readonly stays: readonly FolderStays[];
   readonly ignored: IgnoredFiles | null;
   readonly toSave: number | null;
+  /** Its last chat was deleted, so what is removed now is not kept for anybody. */
+  readonly deleted: boolean;
+  /** The person said *Keep Folder* to its ignored files. */
+  readonly kept?: boolean;
 }
 
 export interface FolderUser {
   readonly id: string;
   readonly cwd: string;
-  /** It works, waits for the person, or has an agent that runs. */
+  /** It works, waits for the person, or has an agent that runs. For a removal by itself: it is not over. */
   readonly works: boolean;
 }
+
+/** Where a session works; every one there is, for who else has a folder. */
+export type SessionPlace = Pick<FolderUser, 'id' | 'cwd'>;
 
 export type AskUsers = () => readonly FolderUser[] | Promise<readonly FolderUser[]>;
 
@@ -116,6 +134,12 @@ export interface RemoveRequest {
   readonly agreed: string | null;
   /** Asked again at each look: a session can begin at any moment. Rejects when nobody knows, and the folder stays. */
   readonly users: AskUsers;
+  /** Nothing in it may have changed for so long. */
+  readonly quietMs?: number;
+  /** The most that may be nowhere else, when somebody was told so much and it is not kept. */
+  readonly most?: { readonly commits: number; readonly files: number };
+  /** The person was told that nothing of it is kept, because its chat is deleted. */
+  readonly forGood?: boolean;
 }
 
 export type RemovedFolder =
@@ -170,7 +194,7 @@ export class FolderKeeper {
     await this.settle();
     const all = this.#folders.ids().flatMap((id) => {
       const note = this.#folders.note(id);
-      return note && note.state !== 'making' && note.sessions.length > 0 ? [{ id, note }] : [];
+      return note && note.state !== 'making' && !hasNoChat(note) ? [{ id, note }] : [];
     });
     const there = all.filter(({ note }) => note.state === 'made');
     const use = there.length === 0 ? null : await this.#use(there.map(({ id }) => this.#place(id)));
@@ -200,6 +224,7 @@ export class FolderKeeper {
       path: note.path,
       repository: note.repository,
       sessions: [...new Set([...note.sessions, ...guests])],
+      deleted: note.deleted !== undefined,
     };
     // `deleting`: some of the old folder would not go. What counts is the bundle, and it can come back.
     if (note.state === 'saved' || note.state === 'deleting')
@@ -246,9 +271,14 @@ export class FolderKeeper {
     }
   }
 
-  async #remove(id: string, { agreed, users }: RemoveRequest): Promise<RemovedFolder> {
+  async #remove(id: string, request: RemoveRequest): Promise<RemovedFolder> {
+    const { agreed, users, quietMs, most } = request;
     await this.#settle(id);
     const note = this.#folders.note(id);
+    if (note?.state === 'saved' && note.deleted && request.forGood) {
+      this.#folders.drop(id);
+      return { removed: true, saved: note.saved! };
+    }
     if (note?.state !== 'made') return stay([note === null || note.state === 'saved' ? 'gone' : 'busy']);
     const place = this.#place(id);
     const [first, use] = [await this.#look(note), await this.#use([place])];
@@ -256,6 +286,10 @@ export class FolderKeeper {
       state?.ignored === null || (agreed !== null && state?.ignored?.key === agreed);
     const because = this.#stays(note, first, await users(), use, place);
     if (because.length > 0 || !isAgreed(first)) return stay(because, first);
+    if (quietMs !== undefined) {
+      const why = await this.#isQuiet(note.path, quietMs);
+      if (why !== null) return stay([why], first);
+    }
 
     // It came back while some of the folder before it would not go. **From here on what is at `away` is this folder.**
     const away = this.#away(id, note);
@@ -267,6 +301,7 @@ export class FolderKeeper {
     if (state.stays.length > 0 || state.saved === null || !isAgreed(state)) return stay(state.stays, state);
     await this.#after('saved');
     const { commits, files, branch } = state;
+    if (most && (commits > most.commits || files > most.files)) return stay(['changed'], state);
     const saved: SavedState = { commit: state.saved, branch, at: this.#now(), commits, files };
     renameSync(join(work, 'part'), this.#folders.bundle(id));
     if (!(await this.#sync())) {
@@ -274,7 +309,14 @@ export class FolderKeeper {
       return stay(['failed']);
     }
     await this.#after('bundle-in-place');
-    const removing: OwnFolderNote = { ...note, state: 'removing', saved };
+    const gone: DeletedChat | undefined =
+      note.deleted && request.forGood ? { ...note.deleted, agreed: true } : note.deleted;
+    const removing: OwnFolderNote = {
+      ...note,
+      state: 'removing',
+      saved,
+      ...(gone === undefined ? {} : { deleted: gone }),
+    };
     this.#put(id, removing);
     await this.#after('removal-noted');
 
@@ -335,16 +377,109 @@ export class FolderKeeper {
     return (await this.#sync()) ? null : stay(['failed']);
   }
 
+  /** `null`: nothing in it has changed for `ms`. */
+  async #isQuiet(path: string, ms: number): Promise<FolderStays | null> {
+    const look = folderLookFrom((await this.#run(LOOK_SCRIPT, lines(path), LOOK_MS)).stdout);
+    if (look === null) return 'unknown';
+    return look.changedAt !== null && this.#now() - look.changedAt < ms ? 'recent' : null;
+  }
+
+  /** What a delete of `going` takes of the worktree `session` has; `null`: it has none, or others have it too. */
+  async atStake(
+    session: string,
+    going: ReadonlySet<string>,
+    heads: readonly SessionPlace[],
+  ): Promise<FolderAtStake | null> {
+    const id = this.#folders.ids().find((one) => this.#folders.note(one)?.sessions.includes(session));
+    const note = id === undefined ? null : this.#folders.note(id);
+    if (id === undefined || note === null || this.#others(note, going, heads).length > 0) return null;
+    if (note.state === 'saved')
+      return { what: 'saved', commits: note.saved!.commits, files: note.saved!.files };
+    const stays: FolderAtStake = { what: 'stays', commits: 0, files: 0 };
+    if (note.state !== 'made') return stays;
+    const release = this.#take(id);
+    if (release === null) return stays;
+    const work = mkdtempSync(join(this.#folders.notesDir, `.work-${id}-`));
+    try {
+      const state = await this.#look(note, undefined, { mode: 'count', work });
+      if (state === null || state.saved === null || state.stays.length > 0 || state.ignored !== null)
+        return stays;
+      return { what: 'there', commits: state.commits, files: state.files };
+    } finally {
+      await this.#clear(id);
+      release();
+    }
+  }
+
+  #others(note: OwnFolderNote, going: ReadonlySet<string>, heads: readonly SessionPlace[]): string[] {
+    const guests = heads.filter(({ cwd }) => isInside(cwd, note.path)).map(({ id }) => id);
+    return [...new Set([...note.sessions, ...guests])].filter((id) => !going.has(id));
+  }
+
+  /**
+   * These sessions are deleted. A worktree somebody else has or works in is theirs from now on. Of one nobody has the
+   * saved state goes at once, when the person was told so (`told`); a folder that is there goes by the rules for all.
+   */
+  leave(
+    gone: ReadonlySet<string>,
+    heads: readonly SessionPlace[],
+    told: (session: string) => FolderAtStake | null,
+  ): void {
+    for (const id of this.#folders.ids()) {
+      const before = this.#folders.note(id);
+      const mine = before?.sessions.filter((one) => gone.has(one)) ?? [];
+      if (before === null || mine.length === 0) continue;
+      const others = this.#others(before, gone, heads);
+      const note = without({ ...before, sessions: others }, gone);
+      if (others.length > 0) {
+        this.#folders.write(id, note);
+        continue;
+      }
+      const stake = mine.map(told).find((one) => one !== null) ?? null;
+      // It may have been saved, or brought back, since the question. What counts is that it is no more than was said.
+      const { state, saved } = before;
+      const isTold =
+        stake !== null &&
+        stake.what !== 'stays' &&
+        (saved?.commits ?? 0) <= stake.commits &&
+        (saved?.files ?? 0) <= stake.files;
+      const release = state === 'saved' && isTold ? this.#take(id) : null;
+      if (release !== null) {
+        this.#folders.drop(id);
+        release();
+        continue;
+      }
+      this.#folders.write(id, {
+        ...note,
+        deleted: {
+          at: this.#now(),
+          agreed: stake !== null && stake.what !== 'stays',
+          commits: stake?.commits ?? 0,
+          files: stake?.files ?? 0,
+        },
+      });
+    }
+  }
+
   /**
    * Bring back what is saved of the folder `cwd` is in, to the same path. `repository` is where the person says that
    * the repository is now. Throws a `NotRestoredError`, and then the bundle is there as before.
    */
   async restore(
     cwd: string,
-    options: { readonly repository?: string | null; readonly signal?: AbortSignal } = {},
+    options: {
+      readonly repository?: string | null;
+      readonly signal?: AbortSignal;
+      /** So long is waited for whoever is at it right now, such as a removal that has just begun. */
+      readonly patienceMs?: number;
+    } = {},
   ): Promise<RestoredFolder> {
     const id = this.#folders.idOf(cwd);
-    const release = id === null ? null : this.#take(id);
+    let release = id === null ? null : this.#take(id);
+    for (let left = options.patienceMs ?? 0; id !== null && release === null && left > 0; left -= BUSY_MS) {
+      await new Promise((done) => setTimeout(done, BUSY_MS));
+      release = this.#take(id);
+    }
     if (id === null || release === null) throw new NotRestoredError({ why: id === null ? 'bundle' : 'busy' });
     try {
       return await this.#restore(id, options);
@@ -446,7 +581,10 @@ export class FolderKeeper {
 
   /** `restore` for a chat: with the copies, the setup command, and what its agent has to hear. */
   async restoreFor(cwd: string, repository: string | null): Promise<ReturnedFolder> {
-    const { note, branch, before, missing } = await this.restore(cwd, { repository });
+    const { note, branch, before, missing } = await this.restore(cwd, {
+      repository,
+      patienceMs: PATIENCE_MS,
+    });
     const id = this.#folders.idOf(cwd)!;
     // A subfolder that was empty is not in what git saves.
     mkdirSync(cwd, { recursive: true });
@@ -567,6 +705,8 @@ export class FolderKeeper {
     if (!isGone) this.#options.log(`not all of ${this.#away(id, note)} could be deleted`);
     const isOver = isGone && isForgotten;
     this.#put(id, { ...note, state: isOver ? 'saved' : 'deleting' });
+    // Nobody can bring it back, and the person was told so.
+    if (isOver && this.#folders.note(id)?.deleted?.agreed) this.#folders.drop(id);
   }
 
   async #delete(path: string): Promise<boolean> {
@@ -610,7 +750,11 @@ export class FolderKeeper {
   async #look(
     note: OwnFolderNote,
     signal?: AbortSignal,
-    how: { readonly mode: 'look' | 'save' | 'again'; readonly work?: string; readonly w?: string } = {
+    how: {
+      readonly mode: 'look' | 'save' | 'count' | 'again';
+      readonly work?: string;
+      readonly w?: string;
+    } = {
       mode: 'look',
     },
   ): Promise<FolderState | null> {
@@ -637,17 +781,30 @@ export class FolderKeeper {
 
   #run(script: string, input: string, limitMs: number | null, signal?: AbortSignal) {
     const at = this.#options.stops?.at ?? 'at() { :; }';
-    return runQuietly(['sh', '-c', `${at}\n${script}`], { input, limitMs, ...(signal ? { signal } : {}) });
+    const nice = this.#options.gentle ? ['nice', '-n', '19'] : [];
+    return runQuietly([...nice, 'sh', '-c', `${at}\n${script}`], {
+      input,
+      limitMs,
+      ...(signal ? { signal } : {}),
+    });
   }
 
   async #after(step: KeeperStep): Promise<void> {
     await this.#options.stops?.after?.(step);
   }
 
-  /** With whoever has joined it since it was read. */
+  /** Whose it is, and which of them are over, is for others to write, and may have changed since it was read. */
   #put(id: string, note: OwnFolderNote): void {
-    const joined = this.#folders.note(id)?.sessions ?? [];
-    this.#folders.write(id, { ...note, sessions: [...new Set([...note.sessions, ...joined])] });
+    const now = this.#folders.note(id) ?? note;
+    const { ended: _ended, replaced: _replaced, deleted, ...rest } = note;
+    const gone = deleted?.agreed ? deleted : now.deleted;
+    this.#folders.write(id, {
+      ...rest,
+      sessions: now.sessions,
+      ...(now.ended === undefined ? {} : { ended: now.ended }),
+      ...(now.replaced === undefined ? {} : { replaced: now.replaced }),
+      ...(gone === undefined ? {} : { deleted: gone }),
+    });
   }
 
   /** That the files have the names they have is on the disk too. */

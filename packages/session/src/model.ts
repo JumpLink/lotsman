@@ -748,6 +748,21 @@ export function archivedIds(records: readonly ArchiveNode[]): Set<SessionId> {
   return new Set([...known].flatMap(([id, away]) => (away ? [id] : [])));
 }
 
+/** The mark an archived session is away by: its own, or that of the nearest one it hangs under. */
+export function archivedSince(records: readonly ArchiveNode[]): (id: SessionId) => string | null {
+  const byId = new Map(records.map((record) => [record.id, record]));
+  return (id) => {
+    const seen = new Set<SessionId>();
+    for (let at = byId.get(id); at !== undefined && !seen.has(at.id);) {
+      seen.add(at.id);
+      if (at.archivedAt !== undefined) return at.archivedAt;
+      const up = localParentOf(at);
+      at = up === null ? undefined : byId.get(up);
+    }
+    return null;
+  };
+}
+
 /** `id` and everything it started on this device, `id` first; a loop of parents ends. */
 export function treeOf(records: readonly ArchiveNode[], id: SessionId): SessionId[] {
   const byParent = new Map<SessionId, SessionId[]>();

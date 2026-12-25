@@ -166,6 +166,8 @@ import {
   type TranscriptHistory,
   folderGone,
   folderTitle,
+  parseArchivedFolder,
+  type ArchivedFolderView,
   type ShelfOp,
 } from '@lotsman/core';
 import {
@@ -224,6 +226,7 @@ import {
 import { withoutMessages } from '../../core/continuation-text.ts';
 import { DiedAtWork } from '../../core/died-at-work.ts';
 import { AGENT_GONE_GRACE_MS, agentDied, type DeskState, type LiveWork } from '../../core/interrupted.ts';
+import { ArchivedFolderLine } from './archived-folder-line.ts';
 import { ContinueStrip } from './continue-strip.ts';
 import {
   restartLotsman,
@@ -677,6 +680,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   declare readonly _searchButton: Gtk.ToggleButton;
   declare readonly _searchEntry: Gtk.SearchEntry;
   declare readonly _archivedBanner: Adw.Banner;
+  declare readonly _archivedFolderHost: Adw.Bin;
   /** Holds the session list. `Adw.Bin` in the template, so nothing wraps the list but a bin. */
   declare readonly _sidebarHost: Adw.Bin;
   /** Retitled when a session opens — which is also what turns the content header's title on. */
@@ -836,6 +840,11 @@ export class MainWindow extends Adw.ApplicationWindow {
   #shelfToast: Adw.Toast | null = null;
   /** The host's `shelf.changes` as last seen; `null`: it has none to tell. */
   #shelfChanges: unknown = undefined;
+  /** The working folder of the archived session on screen; null without a shelf. */
+  #archivedFolder: ArchivedFolderLine | null = null;
+  /** The row it was asked for last. */
+  #archivedFolderOf: string | null = null;
+  #archivedFolderAsked = 0;
   /** `win.take-over` and `win.take-over-quick`, switched with the remote session on screen. */
   readonly #takeOverActions: Gio.SimpleAction[] = [];
   #copyIdAction: Gio.SimpleAction | null = null;
@@ -2300,6 +2309,10 @@ export class MainWindow extends Adw.ApplicationWindow {
         host: disk,
         sessions: () => this.#sessionFolders(),
         users: () => this.#folderUsers(),
+        keep: (id, key) =>
+          void this.#options.shelf
+            ?.call('archive.folder.answer', { ids: [id], key, remove: false })
+            .catch(() => undefined),
         titleOf: this.#titleOf,
         open: (id) => {
           const record = this.#sessions.select(id);
@@ -2781,6 +2794,10 @@ export class MainWindow extends Adw.ApplicationWindow {
       tellLeftovers: (text) => void (this.#closing || showDeleteLeftovers(this, text)),
     });
     this.#shelf = actions;
+    this.#archivedFolder = new ArchivedFolderLine(
+      (key, remove) => void this.#askArchivedFolder('archive.folder.answer', { key, remove }),
+    );
+    this._archivedFolderHost.child = this.#archivedFolder.widget;
     const onScreen = (name: string, run: (key: string) => void): Gio.SimpleAction => {
       const action = new Gio.SimpleAction({ name, enabled: false });
       action.connect('activate', () => {
@@ -2861,6 +2878,39 @@ export class MainWindow extends Adw.ApplicationWindow {
     menu.delete.enabled = may;
     this._archivedBanner.revealed = archived;
     this._archivedBanner.buttonLabel = may ? _('Unarchive') : '';
+    const about = may && archived ? key : null;
+    if (about === this.#archivedFolderOf) return;
+    this.#archivedFolderOf = about;
+    this.#archivedFolderAsked++;
+    this.#archivedFolder?.show(null);
+    void this.#askArchivedFolder('archive.folder', {});
+  }
+
+  /** What the host that runs it says of the archived session on screen, or answers to the person's answer. */
+  async #askArchivedFolder(op: ShelfOp, args: Readonly<Record<string, unknown>>): Promise<void> {
+    const key = this.#archivedFolderOf;
+    const { shelf } = this.#options;
+    if (key === null || !shelf) return;
+    const turn = ++this.#archivedFolderAsked;
+    const origin = this.#sessions.remote.of(key);
+    let view: ArchivedFolderView | null = null;
+    try {
+      view = parseArchivedFolder(
+        await (origin
+          ? this.#remoteSessions?.call(origin.device, op, { ...args, ids: [origin.sessionId] })
+          : shelf.call(op, { ...args, ids: [key] })),
+      );
+    } catch (error) {
+      // A host from before this, or one that went away: there is nothing to say.
+      if (op === 'archive.folder.answer' && !this.#closing) {
+        const title = error instanceof Error ? error.message : String(error);
+        this._toasts.add_toast(new Adw.Toast({ title, useMarkup: false }));
+        void this.#askArchivedFolder('archive.folder', {});
+        return;
+      }
+    }
+    // Only the newest: another chat may be on screen by now, or somebody answered.
+    if (!this.#closing && turn === this.#archivedFolderAsked) this.#archivedFolder?.show(view);
   }
 
   /** `keys` left the list: a page that shows one of them, or what it started, closes. */
@@ -2892,6 +2942,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (this.#closing || changes === this.#shelfChanges) return;
       this.#shelfChanges = changes;
       this.#syncStore();
+      void this.#askArchivedFolder('archive.folder', {});
     } catch (error) {
       // A `listen` from before there was an archive: it changes nothing, and is not asked again.
       if (String(error).includes('unknown call')) this.#shelfChanges = null;
@@ -4958,6 +5009,7 @@ GObject.registerClass(
       'searchButton',
       'searchEntry',
       'archivedBanner',
+      'archivedFolderHost',
       'sidebarHost',
       'contentPage',
       'contentHeader',

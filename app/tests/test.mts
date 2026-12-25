@@ -1,6 +1,6 @@
 // Test entry: aggregates every *.test.ts suite (each a default-exported async fn) and runs them
 // under @gjsify/unit, on GJS and Node both (`gjsify test`). Keep this list in sync when adding a
-// test file.
+// test file. What works on real repositories and folders is in `test-folders.mts`: most of the time went there.
 import './support/run-folder.ts';
 
 import { run } from '@gjsify/unit';
@@ -77,13 +77,6 @@ import leftOvers from './unit/core/leftovers.test.ts';
 import memoryAgent from './unit/core/memory-agent.test.ts';
 import supervised from './unit/core/supervised.test.ts';
 import memoryWatch from './unit/core/memory-watch.test.ts';
-import diskSpace from './unit/core/disk-space.test.ts';
-import oldFiles from './unit/core/old-files.test.ts';
-import ownFolders from './unit/core/own-folders.test.ts';
-import folderKeeper from './unit/core/folder-keeper.test.ts';
-import folderKeeperCut from './unit/core/folder-keeper-cut.test.ts';
-import folderReady from './unit/core/folder-ready.test.ts';
-import worktrees from './unit/core/worktrees.test.ts';
 import shellPath from './unit/core/shell-path.test.ts';
 import catalog from './unit/core/catalog.test.ts';
 import flatpakModule from './unit/core/flatpak-module.test.ts';
@@ -320,13 +313,6 @@ run({
   memoryAgent,
   supervised,
   memoryWatch,
-  diskSpace,
-  oldFiles,
-  ownFolders,
-  folderKeeper,
-  folderKeeperCut,
-  folderReady,
-  worktrees,
   shellPath,
   catalog,
   flatpakModule,

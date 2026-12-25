@@ -107,6 +107,11 @@ export interface Settings {
    * reads it only from this file.
    */
   readonly folderSetup?: Readonly<Record<string, string>>;
+  /**
+   * The worktree of an archived chat stays (ADR 0060, point 11). Absent: an hour after the archive its state is saved
+   * and it is removed.
+   */
+  readonly keepArchivedFolders?: boolean;
   /** How a new chat answers permission questions: the last choice, never a per-session grant. Absent: `manual`. */
   readonly permissionMode?: PermissionMode;
   /**
@@ -253,6 +258,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'folderSetup' &&
       key !== 'permissionMode' &&
       key !== 'autoAfterRestart' &&
+      key !== 'keepArchivedFolders' &&
       key !== 'readAloud' &&
       key !== 'dictationAutoSend' &&
       // Written through 2026-12-09 (the voice button's remembered mode). Still accepted, so an
@@ -306,6 +312,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const dictationAutoSend = value['dictationAutoSend'];
   if (dictationAutoSend !== undefined && typeof dictationAutoSend !== 'boolean')
     return { problem: '"dictationAutoSend" must be true or false', kind };
+  const keepArchivedFolders = value['keepArchivedFolders'];
+  if (keepArchivedFolders !== undefined && typeof keepArchivedFolders !== 'boolean')
+    return { problem: '"keepArchivedFolders" must be true or false', kind };
   const autoAfterRestart = value['autoAfterRestart'];
   if (autoAfterRestart !== undefined && typeof autoAfterRestart !== 'boolean')
     return { problem: '"autoAfterRestart" must be true or false', kind };
@@ -369,6 +378,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(folderSetup && Object.keys(folderSetup).length > 0 ? { folderSetup } : {}),
       ...(permissionMode ? { permissionMode } : {}),
       ...(autoAfterRestart !== undefined ? { autoAfterRestart } : {}),
+      ...(keepArchivedFolders !== undefined ? { keepArchivedFolders } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
       ...(dictationAutoSend !== undefined ? { dictationAutoSend } : {}),
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
@@ -756,6 +766,15 @@ export function autoAfterRestart(settings: Settings): boolean {
 export function withAutoAfterRestart(settings: Settings, on: boolean): Settings {
   const { autoAfterRestart: _old, ...rest } = settings;
   return on ? { ...rest, autoAfterRestart: true } : rest;
+}
+
+/** Whether the worktrees of archived chats stay. */
+export const keepsArchivedFolders = (settings: Settings): boolean => settings.keepArchivedFolders === true;
+
+/** `settings` with that choice; removing them is the absence of the key. */
+export function withArchivedFoldersKept(settings: Settings, on: boolean): Settings {
+  const { keepArchivedFolders: _old, ...rest } = settings;
+  return on ? { ...rest, keepArchivedFolders: true } : rest;
 }
 
 export function withDesktopMode(settings: Settings, mode: DesktopMode): Settings {

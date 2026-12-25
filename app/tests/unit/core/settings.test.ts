@@ -35,6 +35,8 @@ import {
   type SettingsProblemKind,
   withAgent,
   withAutoAfterRestart,
+  keepsArchivedFolders,
+  withArchivedFoldersKept,
   withDesktopMode,
   withLastCwd,
   withNewChatMemory,
@@ -335,6 +337,18 @@ export default async () => {
 
     await it('refuses anything but true or false', async () => {
       expect('problem' in parseSettings('{"version":1,"autoAfterRestart":"yes"}')).toBe(true);
+    });
+  });
+
+  await describe('keepArchivedFolders', async () => {
+    await it('is off unless the person chose it, and off leaves no key', async () => {
+      const parsed = parseSettings('{"version":1,"keepArchivedFolders":true}');
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(keepsArchivedFolders(parsed.settings)).toBe(true);
+      expect('keepArchivedFolders' in withArchivedFoldersKept(parsed.settings, false)).toBe(false);
+      expect(keepsArchivedFolders({ version: 1, agent: null })).toBe(false);
+      expect(keepsArchivedFolders(withArchivedFoldersKept({ version: 1, agent: null }, true))).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"keepArchivedFolders":"yes"}')).toBe(true);
     });
   });
 

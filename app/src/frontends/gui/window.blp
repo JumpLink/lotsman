@@ -190,6 +190,9 @@ template $LotsmanMainWindow: Adw.ApplicationWindow {
             revealed: false;
             use-markup: false;
           }
+          // What becomes of its own working folder (ADR 0060).
+          [top]
+          Adw.Bin archivedFolderHost {}
           content: Adw.Bin chatHost {};
         };
       };

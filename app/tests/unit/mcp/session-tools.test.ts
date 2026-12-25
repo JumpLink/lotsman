@@ -1128,6 +1128,21 @@ export default async () => {
       });
     });
 
+    await it('a session put away with its folder is not woken by an agent that did not start it', async () => {
+      await withFolder(async (root) => {
+        const folders = new OwnFolders({ root: join(root, 'data', 'worktrees'), log: () => undefined });
+        folders.isAway = (id) => id === 'ses_away';
+        const r = rig({
+          records: [ownSession('ses_away', 'x'), ownSession('ses_here', 'x')],
+          mainId: () => 'ses_main',
+          ownFolders: folders,
+        });
+        const send = (id: string) => r.call('session_send', { id, message: 'hi' });
+        expect((await send('ses_away')).text).toContain('was put away with its working folder');
+        expect((await send('ses_here')).text).not.toContain('was put away');
+      });
+    });
+
     await it('asks the person when the repository is outside, wherever the folder is', async () => {
       await inRepository({ askBeforeStart: true }, async ({ r, root, main, folders }) => {
         const asked = async (cwd: string) => {

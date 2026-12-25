@@ -154,7 +154,33 @@ export interface OwnFolderNote {
   readonly checkout?: string;
   /** What is in its bundle, also after it came back. */
   readonly saved?: SavedState;
+  /** Of its sessions, those that whoever started them ended for good, and when. A message takes it back. */
+  readonly ended?: Readonly<Record<string, number>>;
+  /** Of its sessions, those that were started over (ADR 0029): another one has their place. */
+  readonly replaced?: readonly string[];
+  /**
+   * The last session that had it was deleted. `agreed`: the person was told that this goes with it, and `commits` and
+   * `files` how much of it was nowhere else. Without that it stays until they remove it.
+   */
+  readonly deleted?: DeletedChat;
 }
+
+export interface DeletedChat {
+  readonly at: number;
+  readonly agreed: boolean;
+  readonly commits: number;
+  readonly files: number;
+}
+
+const isDeletedChat = (value: unknown): boolean => {
+  const { at, agreed, commits, files } = (value ?? {}) as Record<string, unknown>;
+  return typeof agreed === 'boolean' && [at, commits, files].every((one) => typeof one === 'number');
+};
+const isTimes = (value: unknown): boolean =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.values(value).every((one) => typeof one === 'number');
 
 const isCopiedFile = (value: unknown): boolean => {
   const { path, hash } = (value ?? {}) as Record<string, unknown>;
@@ -167,6 +193,7 @@ export function ownFolderNoteFrom(value: unknown): OwnFolderNote | null {
   const one = value as Record<string, unknown>;
   const { state, repository, common, path, branch, start, mark, madeAt, sessions, copied, checkout, saved } =
     one;
+  const { ended, replaced, deleted } = one;
   if (!PHASES.has(state) || (NEEDS_SAVED.has(state) && saved === undefined)) return null;
   const texts = [repository, common, path, branch, start, mark];
   if (!texts.every((text) => typeof text === 'string' && text !== '' && !text.includes('\n'))) return null;
@@ -176,15 +203,23 @@ export function ownFolderNoteFrom(value: unknown): OwnFolderNote | null {
   if (copied !== undefined && !(Array.isArray(copied) && copied.every(isCopiedFile))) return null;
   if (checkout !== undefined && !(typeof checkout === 'string' && /^\/[^\n]*$/.test(checkout))) return null;
   if (saved !== undefined && !isSavedState(saved)) return null;
+  if (ended !== undefined && !isTimes(ended)) return null;
+  if (replaced !== undefined && !(Array.isArray(replaced) && replaced.every((id) => typeof id === 'string')))
+    return null;
+  if (deleted !== undefined && !isDeletedChat(deleted)) return null;
   return one as unknown as OwnFolderNote;
 }
 
 /** Making one takes less; what is older and has no session is left from a start that failed or was cut off. */
 export const UNUSED_MS = 10 * 60 * 1000;
 
+/** No chat has it, and none ever had. One whose chat was deleted can hold work. */
+export const hasNoChat = (note: OwnFolderNote): boolean =>
+  note.sessions.length === 0 && note.deleted === undefined;
+
 /** Whether `note` is of a worktree no chat ever got. */
 export const neverUsed = (note: OwnFolderNote, now: number): boolean =>
-  note.sessions.length === 0 && now - note.madeAt > UNUSED_MS;
+  hasNoChat(note) && now - note.madeAt > UNUSED_MS;
 
 /** Why one could not be made. */
 export type OwnFolderProblem =
@@ -253,6 +288,10 @@ export function ownFolderLine({ from, fetchedAt }: OwnFolderOffer, now: Date): s
     { ...branch, age: confirmationAge(new Date(fetchedAt).toISOString(), now) },
   );
 }
+
+/** Behind it, where that is so. */
+export const ownFolderGoesLine = (): string =>
+  _('An hour after you archive the chat, Lotsman saves the folder and removes it.');
 
 /**
  * For a start an agent asks for: where the repository is when the folder does not show it. A `.git` can lead

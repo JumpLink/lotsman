@@ -80,6 +80,7 @@ else echo other; fi`;
  *
  * - \`look\`: only why it stays, and the ignored files nobody could make again.
  * - \`save\`: the bundle too, as \`part\`, read back by a repository that knows only what the person's has.
+ * - \`count\`: how many commits and files are nowhere else, without a bundle.
  * - \`again\`: the state once more. **The same state always makes the same commit**, so its name says whether anything
  *   changed, whatever the clock does.
  */
@@ -160,7 +161,7 @@ printf 'head %s\\nbranch %s\\n' "$head" "$branch"
 if [ "$mode" = look ] || [ -n "$no" ]; then echo end; exit 0; fi
 
 fmt=$(q rev-parse --show-object-format) || stop unknown
-if [ "$mode" = save ]; then
+if [ "$mode" != again ]; then
   R=$s/repo; scratch "$R" "$common/objects" || stop failed borrow
 else
   R=$s/again; scratch "$R" "$common/objects" "$s/repo/objects" || stop failed borrow-again
@@ -240,7 +241,7 @@ if [ -z "$base" ]; then
     ! q show-ref -q --verify "refs/heads/$name" || { base="^$(q rev-parse -q --verify "refs/heads/$name^{commit}")"; break; }
   done
 fi
-if [ "$mode" = save ]; then
+if [ "$mode" != again ]; then
   bytes=$(cat "$R/raw" "$R/untracked" | xargs -0 -r stat --printf '%s\\n' -- 2>/dev/null | awk '{ s += $1 } END { printf "%.0f", s }')
   packed=$(q rev-list --disk-usage --objects "$head" $base)
   bytes=$((bytes + \${packed:-0}))
@@ -286,6 +287,8 @@ if [ "$mode" = save ]; then
   r now rev-list --objects "$saved" $base | cut -d' ' -f1 | sort -u >"$s/needs"
   [ -s "$s/needs" ] && [ -z "$(comm -13 "$s/has" "$s/needs")" ] || stop failed check-objects
   sync -- "$s/part" || stop failed check-disk
+fi
+if [ "$mode" != again ]; then
   printf 'commits %s\\n' "$(r now rev-list --count "$head" $base)"
   printf 'files %s\\n' "$({ cat "$R/differs" "$R/untracked"; r now diff-index --cached -z --name-only --no-renames "$head"; } | sort -zu | tr -cd '\\0' | wc -c)"
 fi
@@ -448,6 +451,7 @@ export type FolderStays =
   | 'other-disk'
   | 'other-user'
   | 'unreadable'
+  | 'recent'
   | 'changed'
   | 'foreign'
   | 'aside'
@@ -470,6 +474,7 @@ const ORDER: readonly FolderStays[] = [
   'other-disk',
   'other-user',
   'unreadable',
+  'recent',
   'changed',
   'foreign',
   'aside',
@@ -611,6 +616,8 @@ export function folderStaysText(why: FolderStays, bytes: number | null = null): 
       return _('It holds folders of another user');
     case 'unreadable':
       return _('Something in it cannot be read');
+    case 'recent':
+      return _('Something in it changed within the last hour');
     case 'changed':
       return _('Something in it changed meanwhile');
     case 'foreign':

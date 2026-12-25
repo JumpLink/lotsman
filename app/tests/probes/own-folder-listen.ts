@@ -69,7 +69,10 @@ const heads = () => createSessionStore(sessionsFile()).heads();
 async function drive(): Promise<void> {
   const app = () => Gio.Application.get_default() as Adw.Application | null;
   await until('a window', () => app()?.get_active_window()?.get_mapped() === true, 30_000);
-  const window = app()!.get_active_window()! as unknown as Adw.ApplicationWindow & { _chatHost: Adw.Bin };
+  const window = app()!.get_active_window()! as unknown as Adw.ApplicationWindow & {
+    _chatHost: Adw.Bin;
+    _archivedBanner: Adw.Banner;
+  };
   const chat = (): LotsmanChat => all(window._chatHost, LotsmanChat)[0]!;
   const toggle = () =>
     all(window._chatHost, Adw.SwitchRow).find((row) => row.subtitle?.includes('Git')) ?? null;
@@ -141,7 +144,7 @@ async function drive(): Promise<void> {
     await shoot(window, '6-elsewhere');
     return;
   }
-  if (env('PROBE_SAVE') === '1') {
+  if (env('PROBE_SAVE') === '1' || env('PROBE_ARCHIVE') === '1') {
     const git = (cwd: string, ...args: string[]): string => {
       const [, out, , code] = GLib.spawn_sync(
         cwd,
@@ -168,6 +171,12 @@ async function drive(): Promise<void> {
       await sleep(400);
     };
     const row = (title: string) => all(window, Adw.ExpanderRow).find((one) => one.title === title) ?? null;
+    /** Scrolls until it is near the top. */
+    const reveal = (one: Gtk.Widget): void => {
+      const page = all(window, Gtk.ScrolledWindow).find((scroller) => one.is_ancestor(scroller))!;
+      const [, bounds] = one.compute_bounds(page.get_child()!);
+      page.vadjustment.value += Math.max(0, bounds.origin.y - 60);
+    };
     /** *Disk Use* on the row of the chat `title`, opened. */
     const openDisk = async (title: string): Promise<Adw.ExpanderRow> => {
       window.visibleDialog?.force_close();
@@ -178,9 +187,7 @@ async function drive(): Promise<void> {
       row(title)!.expanded = true;
       await sleep(500);
       const one = row(title)!;
-      const page = all(window, Gtk.ScrolledWindow).find((scroller) => one.is_ancestor(scroller))!;
-      const [, bounds] = one.compute_bounds(page.get_child()!);
-      page.vadjustment.value += Math.max(0, bounds.origin.y - 60);
+      reveal(one);
       return one;
     };
     const remove = () => button(/^Jetzt entfernen/);
@@ -209,6 +216,7 @@ async function drive(): Promise<void> {
       );
       return heads().find(({ id }) => !known.has(id))!.id;
     };
+    const agents = () => readFileSync(env('PROBE_AGENTS'), 'utf8').trim().split('\n');
     const cwdOf = (id: string) => heads().find((one) => one.id === id)!.cwd;
     const titleOf = (id: string) => heads().find((one) => one.id === id)!.label;
     const noteOf = (cwd: string) => notes().find(({ path }) => path === cwd)!;
@@ -218,6 +226,198 @@ async function drive(): Promise<void> {
       button(label)!.emit('clicked');
     };
 
+    if (env('PROBE_ARCHIVE') === '1') {
+      const line = (text: string) => shows(window, text);
+      const isSaved = (cwd: string) => noteOf(cwd)?.state === 'saved' && !existsSync(cwd);
+      const openChat = async (id: string): Promise<void> => {
+        const title = titleOf(id);
+        const open = all(await openDisk(title), Adw.ActionRow).filter((one) => one.title === title);
+        open.at(-1)!.emit('activated');
+        await until(
+          'the archived chat',
+          () => window._archivedBanner.revealed && chat().openSessionId === id,
+        );
+      };
+      const archive = async (id: string): Promise<void> => {
+        // The window hears within two seconds that a message brought it back.
+        await until('it is in the list', () => !window._archivedBanner.revealed);
+        const isAway = () => heads().find((one) => one.id === id)?.archivedAt !== undefined;
+        // Refused while it works, and what the window knows of that can be two seconds old as well.
+        for (let time = 0; time < 10 && !isAway(); time++) {
+          window.activate_action('archive', null);
+          await sleep(700);
+        }
+        await until('it is archived', isAway);
+      };
+      const bytes = (cwd: string) => {
+        const [, out] = GLib.spawn_command_line_sync(
+          `sh -c "cd '${cwd}' && find . -path ./.git -prune -o ! -type d -printf '%p %m %l\\n' -exec sha256sum {} + 2>&1 | sort; git ls-files -s; git status --porcelain=v1; git rev-parse HEAD; git branch --show-current"`,
+        );
+        return new TextDecoder().decode(out!);
+      };
+
+      await newChat();
+      await until('the switch', () => toggle() !== null);
+      toggle()!.active = true;
+      await until('the name', () => name() !== null);
+      check('the switch says that it goes with the archive', toggle()!.subtitle!.includes('archiviert'));
+      reveal(toggle()!);
+      await sleep(300);
+      await shoot(window, '20-switch');
+
+      // Its parent ends it over the real `lotsman mcp`; its day is 48 seconds, and the rest happens meanwhile.
+      const settings = {
+        agent: 'opencode',
+        mode: 'manual',
+        cwd: repository,
+        worktree: { branch: 'feat/below' },
+      };
+      const known = new Set(heads().map(({ id }) => id));
+      writeFileSync(
+        env('PROBE_TOOL'),
+        `lotsman_session_start ${JSON.stringify({ settings, prompt: 'Kind' })}`,
+      );
+      await newChat();
+      send('Eltern');
+      await until('the session below', () => heads().some(({ parent }) => parent !== undefined), 30_000);
+      const below = heads().find(({ parent }) => parent !== undefined)!;
+      const parent = heads().find((one) => !known.has(one.id) && one.id !== below.id)!;
+      await until(
+        'both are quiet',
+        () => !chat().turnRunning && existsSync(join(below.cwd, 'built')),
+        30_000,
+      );
+      await sleep(1000);
+      GLib.unlink(join(below.cwd, 'built'));
+      GLib.spawn_command_line_sync(`sh -c "kill ${agents()[0]} 2>/dev/null || :"`);
+      await sleep(1500);
+      writeFileSync(env('PROBE_TOOL'), `lotsman_session_stop ${JSON.stringify({ id: below.id, end: true })}`);
+      send('beende es');
+      const endOf = () => (noteOf(below.cwd) as { ended?: Record<string, number> }).ended?.[below.id];
+      await until('the end is written down', () => endOf() !== undefined, 30_000);
+      const endedAt = Date.now();
+      check('it belongs to its parent', below.parent, parent.id);
+
+      const id = await chatIn('eins', 'feat/a');
+      const cwd = cwdOf(id);
+      GLib.unlink(join(cwd, 'built'));
+      writeFileSync(join(cwd, 'own'), 'committed\n');
+      git(cwd, 'add', 'own');
+      git(cwd, 'commit', '-qm', 'own work');
+      writeFileSync(join(cwd, 'one'), 'staged\n');
+      git(cwd, 'add', 'one');
+      writeFileSync(join(cwd, 'one'), 'changed\r\n');
+      writeFileSync(join(cwd, 'untracked'), new Uint8Array([0, 255, 13, 10, 200]));
+      GLib.spawn_command_line_sync(`sh -c "cd '${cwd}' && ln -s nowhere link && chmod +x own && rm a.big"`);
+      const before = bytes(cwd);
+      await archive(id);
+      await until('it is saved and gone', () => isSaved(cwd), 40_000);
+      check('git knows nothing of it any more', git(repository, 'worktree', 'list').includes(cwd), false);
+      await openChat(id);
+      await until('the line under the banner', () => line('Ordner gespeichert und entfernt'));
+      check('opening it changes nothing', [existsSync(cwd), chat().turnRunning], [false, false]);
+      await shoot(window, '21-archived');
+      send('weiter');
+      await until(
+        'it is back',
+        () => existsSync(join(cwd, 'untracked')) && noteOf(cwd).state === 'made',
+        30_000,
+      );
+      await until('the answer', () => !chat().turnRunning && existsSync(join(cwd, 'built')), 30_000);
+      GLib.unlink(join(cwd, 'built'));
+      check('the same, byte for byte', bytes(cwd), before);
+      check('and out of the archive', heads().find((one) => one.id === id)!.archivedAt ?? null, null);
+      check('the agent heard of it', said(id).includes('echo done'));
+      await until('the line is gone', () => !line('Ordner gespeichert und entfernt'));
+      await shoot(window, '22-back');
+
+      // The question under the banner.
+      writeFileSync(join(cwd, '.env'), 'SECRET=changed\n');
+      await archive(id);
+      await sleep(5000);
+      await openChat(id);
+      await until('the question', () => line('Der Ordner bleibt, weil er Dateien'), 30_000);
+      check('it names the file', line('.env'));
+      check('and nothing went', existsSync(join(cwd, '.env')));
+      await shoot(window, '23-asks');
+      await press(/^Ordner behalten$/);
+      await until('kept', () => line('weil du ihn'));
+      await shoot(window, '24-kept');
+      await sleep(5000);
+      check('and not asked again', [line('weil du ihn'), existsSync(cwd)], [true, true]);
+      writeFileSync(join(cwd, 'built'), 'by hand\n');
+      await until('another file is another question', () => line('built'), 20_000);
+      await press(/^Trotzdem entfernen$/);
+      await until('then it goes', () => isSaved(cwd), 30_000);
+      await until('and says so', () => line('Ordner gespeichert und entfernt'));
+
+      // A message while it cannot come back.
+      GLib.rename(repository, `${repository}-moved`);
+      send('kommt nicht an');
+      await until(
+        'the card says why',
+        () => button(/Repository wählen/) !== null && !chat().turnRunning,
+        30_000,
+      );
+      check('the message is still there', shows(window._chatHost, 'kommt nicht an'));
+      await shoot(window, '25-stuck');
+      GLib.rename(`${repository}-moved`, repository);
+      await press(/Erneut versuchen/);
+      await until(
+        'and goes out once it is back',
+        () => existsSync(join(cwd, 'built')) && !chat().turnRunning,
+        30_000,
+      );
+      check('the message was sent once', said(id).split('"kommt nicht an"').length, 2);
+
+      // Deleting it with its saved state.
+      GLib.unlink(join(cwd, 'built'));
+      await archive(id);
+      await until('it is gone again', () => isSaved(cwd), 40_000);
+      await openChat(id);
+      window.activate_action('delete', null);
+      const gone = await dialog();
+      await until(
+        'what goes with it',
+        () => shows(gone, 'gespeicherter Arbeitsordner wird mitgelöscht'),
+        30_000,
+      );
+      await shoot(window, '26-delete');
+      await answer('delete');
+      await until('nothing of it is left', () => noteOf(cwd) === undefined, 20_000);
+      check(
+        'nor its bundle',
+        readdirSync(notesDir).filter((file) => file.endsWith('.bundle')),
+        [],
+      );
+
+      // And one whose folder is there.
+      const other = await chatIn('zwei', 'feat/b');
+      const there = cwdOf(other);
+      GLib.unlink(join(there, 'built'));
+      writeFileSync(join(there, 'only-here'), 'x\n');
+      window.activate_action('delete', null);
+      const both = await dialog();
+      await until('what is only there', () => shows(both, 'Nur dort gibt es: 1 geänderte Datei'), 30_000);
+      await shoot(window, '27-delete-changes');
+      await answer('delete');
+      await until('it goes by the rules', () => !existsSync(there) && noteOf(there) === undefined, 40_000);
+
+      await until('the session that was ended loses its folder', () => isSaved(below.cwd), 90_000);
+      console.log(`     ${Math.round((Date.now() - endedAt) / 1000)} s after its end`);
+      check('not before its day was over', Date.now() - endedAt > 47_000);
+      window.visibleDialog?.force_close();
+      await sleep(500);
+      window.application!.activate_action('preferences', null);
+      const row = () =>
+        all(window, Adw.SwitchRow).find((one) => one.title === 'Arbeitsordner archivierter Chats entfernen');
+      await until('the setting', () => row() !== undefined);
+      check('it is on unless the person turns it off', row()!.active);
+      reveal(row()!);
+      await sleep(500);
+      await shoot(window, '28-preferences');
+      return;
+    }
     const id = await chatIn('eins', 'feat/a');
     const cwd = cwdOf(id);
     writeFileSync(join(cwd, 'own'), 'committed\n');
@@ -240,7 +440,6 @@ async function drive(): Promise<void> {
     await shoot(window, '12-stays');
     window.visibleDialog?.force_close();
     window.activate_action('new-chat', null);
-    const agents = () => readFileSync(env('PROBE_AGENTS'), 'utf8').trim().split('\n');
     const endAgents = async (): Promise<void> => {
       // What Lotsman does by itself after a while without work.
       for (const pid of agents()) GLib.spawn_command_line_sync(`sh -c "kill ${pid} 2>/dev/null || :"`);

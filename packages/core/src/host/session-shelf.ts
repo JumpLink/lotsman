@@ -18,6 +18,7 @@ import {
   type SessionStore,
 } from '@lotsman/session';
 
+import { parseAtStake, type ArchivedFolderView, type FolderAtStake } from '../disk/over-folder.ts';
 import { mayCall, type Principal } from './host-calls.ts';
 import { works, type SessionService } from './session-service.ts';
 
@@ -35,6 +36,8 @@ export interface DeleteAnswer {
   readonly agent: string;
   /** Whether that agent deletes its copy too; `null`: it could not be asked. */
   readonly agentDeletes: boolean | null;
+  /** What goes with it of the worktree Lotsman made for it (ADR 0060). Absent: nothing does. */
+  readonly folder?: FolderAtStake;
 }
 
 export interface DeleteOutcome {
@@ -56,6 +59,20 @@ export interface AgentCopies {
   remove(records: readonly SessionHead[]): Promise<ReadonlyMap<string, string>>;
 }
 
+/** The worktrees Lotsman made for chats, as far as the archive and a delete are about them (ADR 0060). */
+export interface ShelfFolders {
+  /** Another number whenever `about` may have another answer. */
+  readonly changes: number;
+  /** What the person reads about the worktree of an archived session; `null`: nothing. */
+  about(id: string): ArchivedFolderView | null;
+  /** The answer to `asks`, for exactly the files of `key`. */
+  answer(id: string, key: string, remove: boolean): Promise<ArchivedFolderView | null>;
+  /** What a delete of `going` takes of the worktree of `id`. */
+  atStake(id: string, going: ReadonlySet<string>): Promise<FolderAtStake | null>;
+  /** They are deleted. `told`: what the person was told of the worktree of each. */
+  forget(gone: ReadonlySet<string>, told: (id: string) => FolderAtStake | null): void;
+}
+
 export interface ShelfPorts {
   readonly service: Pick<SessionService, 'find' | 'end' | 'restIdle'>;
   readonly store: Pick<SessionStore, 'heads' | 'broughtBack' | 'update' | 'remove' | 'removeFromCopies'>;
@@ -68,6 +85,7 @@ export interface ShelfPorts {
   readonly agents: AgentCopies;
   /** Everything else this profile keeps by these ids. Returns the files that could not be changed. */
   readonly forget: (ids: readonly string[]) => readonly string[];
+  readonly folders?: ShelfFolders;
   readonly now?: () => string;
   readonly log?: (line: string) => void;
 }
@@ -75,6 +93,8 @@ export interface ShelfPorts {
 export class SessionShelf {
   readonly #ports: ShelfPorts;
   readonly #going = new Set<string>();
+  /** What the last question about each session said of its worktree. */
+  readonly #told = new Map<string, FolderAtStake>();
   #changes = 0;
 
   /**
@@ -82,7 +102,19 @@ export class SessionShelf {
    * at the store again.
    */
   get changes(): number {
-    return this.#changes + this.#ports.store.broughtBack();
+    return this.#changes + this.#ports.store.broughtBack() + (this.#ports.folders?.changes ?? 0);
+  }
+
+  folder(id: string): ArchivedFolderView | null {
+    return this.#isMine(id) ? (this.#ports.folders?.about(id) ?? null) : null;
+  }
+
+  async answerFolder(id: string, key: string, remove: boolean): Promise<ArchivedFolderView | null> {
+    return this.#isMine(id) ? ((await this.#ports.folders?.answer(id, key, remove)) ?? null) : null;
+  }
+
+  #isMine(id: string): boolean {
+    return !this.#going.has(id) && this.#heads().some((head) => head.id === id);
   }
 
   constructor(ports: ShelfPorts) {
@@ -145,19 +177,26 @@ export class SessionShelf {
     const wanted = new Set(ids);
     const heads = this.#heads().filter((head) => wanted.has(head.id));
     return Promise.all(
-      heads.map(async (head) => ({
-        id: head.id,
-        agent: head.agent,
-        agentDeletes: await this.#ports.agents.deletes(head),
-      })),
+      heads.map(async (head) => {
+        const [agentDeletes, folder] = await Promise.all([
+          this.#ports.agents.deletes(head),
+          this.#ports.folders?.atStake(head.id, wanted).catch(() => null) ?? null,
+        ]);
+        if (folder === null) this.#told.delete(head.id);
+        else this.#told.set(head.id, folder);
+        return { id: head.id, agent: head.agent, agentDeletes, ...(folder === null ? {} : { folder }) };
+      }),
     );
   }
 
   /**
    * For good. In this order, so that a crash leaves the session listed or gone and never a copy nobody knows
    * of: its agent ends, the agent's copy goes, the record goes, then everything else that has its id.
+   *
+   * `toldOfFolders`: the person has read what goes with their worktrees. A window from before there was that question
+   * does not say so, and then nothing of them goes.
    */
-  async delete(ids: readonly string[], stop: boolean): Promise<DeleteOutcome> {
+  async delete(ids: readonly string[], stop: boolean, toldOfFolders = false): Promise<DeleteOutcome> {
     const { service, store, agents } = this.#ports;
     const before = this.#heads();
     const busy: string[] = [];
@@ -180,6 +219,14 @@ export class SessionShelf {
       await Promise.all([...going].map((id) => service.end(id)));
       this.#flush();
       const left = [...store.removeFromCopies(gone), ...this.#ports.forget(gone)];
+      try {
+        const told = (id: string): FolderAtStake | null =>
+          toldOfFolders ? (this.#told.get(id) ?? null) : null;
+        this.#ports.folders?.forget(new Set(gone), told);
+      } catch (error) {
+        left.push(error instanceof Error ? error.message : String(error));
+      }
+      for (const id of gone) this.#told.delete(id);
       if (left.length > 0) this.#ports.log?.(`could not clean ${left.join(', ')}`);
       return {
         done: [...going].filter((id) => gone.includes(id)),
@@ -236,7 +283,15 @@ export class SessionShelf {
   }
 }
 
-export const SHELF_OPS = ['archive', 'unarchive', 'delete.ask', 'delete', 'shelf.changes'] as const;
+export const SHELF_OPS = [
+  'archive',
+  'unarchive',
+  'delete.ask',
+  'delete',
+  'shelf.changes',
+  'archive.folder',
+  'archive.folder.answer',
+] as const;
 export type ShelfOp = (typeof SHELF_OPS)[number];
 
 export function isShelfOp(value: unknown): value is ShelfOp {
@@ -257,8 +312,10 @@ export async function callShelf(
   principal: Principal,
   op: ShelfOp,
   args: Readonly<Record<string, unknown>>,
-): Promise<ArchiveOutcome | DeleteOutcome | DeleteAnswer[] | number> {
-  const allowed = mayCall(principal, op === 'delete' || op === 'delete.ask' ? 'delete' : 'archive');
+): Promise<ArchiveOutcome | DeleteOutcome | DeleteAnswer[] | ArchivedFolderView | number | null> {
+  // The answer can lose files, as a delete does.
+  const deletes = op === 'delete' || op === 'delete.ask' || op === 'archive.folder.answer';
+  const allowed = mayCall(principal, deletes ? 'delete' : 'archive');
   if (!allowed.ok) throw new Error(allowed.why);
   if (op === 'shelf.changes') return shelf.changes;
   const ids = texts(args['ids']);
@@ -271,7 +328,13 @@ export async function callShelf(
     case 'delete.ask':
       return shelf.ask(ids);
     case 'delete':
-      return shelf.delete(ids, args['stop'] === true);
+      return shelf.delete(ids, args['stop'] === true, args['folders'] === true);
+    case 'archive.folder':
+      return shelf.folder(ids[0]!);
+    case 'archive.folder.answer':
+      if (typeof args['key'] !== 'string' || typeof args['remove'] !== 'boolean')
+        throw new Error('no answer about the folder');
+      return shelf.answerFolder(ids[0]!, args['key'], args['remove']);
   }
 }
 
@@ -287,10 +350,17 @@ export function parseArchived(value: unknown): ArchiveOutcome {
 /** `delete.ask`'s answer; an entry that does not have the shape is dropped. */
 export function parseDeleteAnswers(value: unknown): DeleteAnswer[] {
   return (Array.isArray(value) ? value : []).flatMap((one: unknown) => {
-    const { id, agent, agentDeletes } = fields(one);
-    return typeof id === 'string' && typeof agent === 'string'
-      ? [{ id, agent, agentDeletes: typeof agentDeletes === 'boolean' ? agentDeletes : null }]
-      : [];
+    const { id, agent, agentDeletes, folder } = fields(one);
+    if (typeof id !== 'string' || typeof agent !== 'string') return [];
+    const stake = parseAtStake(folder);
+    return [
+      {
+        id,
+        agent,
+        agentDeletes: typeof agentDeletes === 'boolean' ? agentDeletes : null,
+        ...(stake === null ? {} : { folder: stake }),
+      },
+    ];
   });
 }
 
