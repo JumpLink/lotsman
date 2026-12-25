@@ -310,7 +310,7 @@ export interface LotsmanHooks extends FrameworkHooks {
 
   /**
    * `LOTSMAN_APP_DISK` — show the banner of a device that is short of disk space (ADR 0057) without being it:
-   * `low` or `full`, with invented numbers and worktrees on the page behind it. Nothing is removed there.
+   * `low` or `full`, with invented numbers, worktrees and temporary files on the page behind it. Nothing is removed there.
    */
   disk?: string;
 

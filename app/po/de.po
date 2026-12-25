@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-24 14:51+0100\n"
+"POT-Creation-Date: 2026-12-25 08:50+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -252,9 +252,10 @@ msgstr "Alle stoppen"
 #: app/src/frontends/gui/devices-page.ts:208
 #: app/src/frontends/gui/devices-page.ts:332
 #: app/src/frontends/gui/devices-page.ts:382
-#: app/src/frontends/gui/disk-page.ts:83 app/src/frontends/gui/mcp-page.ts:408
+#: app/src/frontends/gui/disk-page.ts:86 app/src/frontends/gui/mcp-page.ts:408
 #: app/src/frontends/gui/mcp-page.ts:435
 #: app/src/frontends/gui/memory-page.ts:91
+#: app/src/frontends/gui/old-files-page.ts:242
 #: app/src/frontends/gui/received-files.ts:153
 #: app/src/frontends/gui/rename-dialog.ts:39
 #: app/src/frontends/gui/take-over-dialogs.ts:132
@@ -649,8 +650,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr "Sa"
 
-#: app/src/core/session-host.ts:264 app/src/frontends/gui/window.ts:3666
-#: app/src/frontends/gui/window.ts:4546
+#: app/src/core/session-host.ts:264 app/src/frontends/gui/window.ts:3669
+#: app/src/frontends/gui/window.ts:4549
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
 
@@ -1213,7 +1214,7 @@ msgstr ""
 "versuche es erneut"
 
 #: app/src/frontends/cli/auth.ts:93 app/src/frontends/cli/cancel.ts:75
-#: app/src/frontends/cli/listen-deps.ts:155 app/src/frontends/cli/resume.ts:140
+#: app/src/frontends/cli/listen-deps.ts:156 app/src/frontends/cli/resume.ts:141
 #: app/src/frontends/cli/start.ts:103
 msgid "  [agent] {line}"
 msgstr "  [agent] {line}"
@@ -1290,14 +1291,14 @@ msgstr "  {line}"
 msgid "--account goes with --agent: name the agent it belongs to"
 msgstr "--account gehört zu --agent: nenne den Agent, zu dem es gehört"
 
-#: app/src/frontends/cli/choose.ts:60 app/src/frontends/cli/listen-deps.ts:148
-#: app/src/frontends/cli/listen.ts:159 app/src/frontends/cli/listen.ts:286
+#: app/src/frontends/cli/choose.ts:60 app/src/frontends/cli/listen-deps.ts:149
+#: app/src/frontends/cli/listen.ts:161 app/src/frontends/cli/listen.ts:289
 #: app/src/frontends/cli/questions.ts:33
 msgid "  {problem}"
 msgstr "  {problem}"
 
-#: app/src/frontends/cli/choose.ts:65 app/src/frontends/cli/listen.ts:192
-#: app/src/frontends/cli/listen.ts:238 app/src/frontends/cli/provider.ts:210
+#: app/src/frontends/cli/choose.ts:65 app/src/frontends/cli/listen.ts:194
+#: app/src/frontends/cli/listen.ts:240 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr "  {note}"
 
@@ -1431,59 +1432,59 @@ msgstr ""
 msgid "  {warning}"
 msgstr "  {warning}"
 
-#: app/src/frontends/cli/listen.ts:112
+#: app/src/frontends/cli/listen.ts:114
 msgid "  #{questionId}: {message}"
 msgstr "  #{questionId}: {message}"
 
-#: app/src/frontends/cli/listen.ts:142
+#: app/src/frontends/cli/listen.ts:144
 msgid "  #{questionId}: {reason}"
 msgstr "  #{questionId}: {reason}"
 
-#: app/src/frontends/cli/listen.ts:196 app/src/frontends/cli/listen.ts:305
+#: app/src/frontends/cli/listen.ts:198 app/src/frontends/cli/listen.ts:308
 msgid "  {name}: {message}"
 msgstr "  {name}: {message}"
 
-#: app/src/frontends/cli/listen.ts:220
+#: app/src/frontends/cli/listen.ts:222
 msgid "ask the person when an agent has a question and carry the answer back"
 msgstr ""
 "die Person fragen, wenn ein Agent eine Frage hat, und die Antwort weitergeben"
 
-#: app/src/frontends/cli/listen.ts:223
+#: app/src/frontends/cli/listen.ts:225
 msgid "do not echo the agents' log lines"
 msgstr "die Logzeilen der Agenten nicht ausgeben"
 
-#: app/src/frontends/cli/listen.ts:226
+#: app/src/frontends/cli/listen.ts:228
 msgid ""
 "port for other paired devices to reach this one (default: any free port)"
 msgstr ""
 "Port, über den andere gekoppelte Geräte dieses erreichen (Standard: ein "
 "freier Port)"
 
-#: app/src/frontends/cli/listen.ts:283 app/src/frontends/cli/listen.ts:352
+#: app/src/frontends/cli/listen.ts:286 app/src/frontends/cli/listen.ts:355
 msgid "listen is still starting"
 msgstr "listen startet noch"
 
-#: app/src/frontends/cli/listen.ts:287
+#: app/src/frontends/cli/listen.ts:290
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:299 app/src/frontends/gui/main.ts:560
+#: app/src/frontends/cli/listen.ts:302 app/src/frontends/gui/main.ts:569
 msgid "This device is still starting. Try again in a moment."
 msgstr "Dieses Gerät startet noch. Versuche es gleich noch einmal."
 
-#: app/src/frontends/cli/listen.ts:326
+#: app/src/frontends/cli/listen.ts:329
 msgid "  {dropped} permission question(s) from an earlier listen cancelled"
 msgstr ""
 "  {dropped} Berechtigungsfrage(n) aus einem früheren listen abgebrochen"
 
-#: app/src/frontends/cli/listen.ts:328
+#: app/src/frontends/cli/listen.ts:331
 msgid ""
 "lotsman listen — listening for answers, questions via {channel}, state in "
 "{dir}"
 msgstr ""
 "lotsman listen — hört auf Antworten, Fragen über {channel}, Zustand in {dir}"
 
-#: app/src/frontends/cli/listen.ts:365
+#: app/src/frontends/cli/listen.ts:368
 msgid ""
 "  devices: {kind} (pid {pid}) already runs the device node of this profile; "
 "not starting a second"
@@ -1491,34 +1492,34 @@ msgstr ""
 "  Geräte: {kind} (pid {pid}) betreibt bereits den Geräteknoten dieses "
 "Profils; ein zweiter wird nicht gestartet"
 
-#: app/src/frontends/cli/listen.ts:375
+#: app/src/frontends/cli/listen.ts:378
 msgid "  devices: listening on port {port} for paired devices"
 msgstr "  Geräte: lauscht auf Port {port} für gekoppelte Geräte"
 
-#: app/src/frontends/cli/listen.ts:384
+#: app/src/frontends/cli/listen.ts:387
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr "  Geräte: nicht gestartet ({reason}); Fragen bleiben auf diesem Gerät"
 
-#: app/src/frontends/cli/listen.ts:395 app/src/frontends/cli/listen.ts:404
-#: app/src/frontends/cli/listen.ts:406
+#: app/src/frontends/cli/listen.ts:398 app/src/frontends/cli/listen.ts:407
+#: app/src/frontends/cli/listen.ts:409
 msgid "  memory: {line}"
 msgstr "  Arbeitsspeicher: {line}"
 
-#: app/src/frontends/cli/listen.ts:403
+#: app/src/frontends/cli/listen.ts:406
 msgid "Memory is fine again."
 msgstr "Es ist wieder genug Arbeitsspeicher frei."
 
-#: app/src/frontends/cli/listen.ts:468 app/src/frontends/cli/listen.ts:501
-#: app/src/frontends/cli/listen.ts:522 app/src/frontends/cli/listen.ts:530
-#: app/src/frontends/cli/listen.ts:577
+#: app/src/frontends/cli/listen.ts:471 app/src/frontends/cli/listen.ts:504
+#: app/src/frontends/cli/listen.ts:511 app/src/frontends/cli/listen.ts:533
+#: app/src/frontends/cli/listen.ts:541 app/src/frontends/cli/listen.ts:588
 msgid "  sessions: {line}"
 msgstr "  Sitzungen: {line}"
 
-#: app/src/frontends/cli/listen.ts:524
+#: app/src/frontends/cli/listen.ts:535
 msgid "  sessions: a window opened now runs its chats here"
 msgstr "  Sitzungen: ein jetzt geöffnetes Fenster führt seine Chats hier aus"
 
-#: app/src/frontends/cli/listen.ts:538
+#: app/src/frontends/cli/listen.ts:549
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
@@ -1526,27 +1527,27 @@ msgstr ""
 "  Sitzungen: {kind} (PID {pid}) führt die Sitzungen dieses Profils aus; hier "
 "nicht"
 
-#: app/src/frontends/cli/listen.ts:545
+#: app/src/frontends/cli/listen.ts:556
 msgid "  sessions: not hosted ({reason})"
 msgstr "  Sitzungen: nicht hier ausgeführt ({reason})"
 
-#: app/src/frontends/cli/listen.ts:565
+#: app/src/frontends/cli/listen.ts:576
 msgid "Agent update"
 msgstr "Agent-Aktualisierung"
 
-#: app/src/frontends/cli/listen.ts:568
+#: app/src/frontends/cli/listen.ts:579
 msgid "  agent updates: {line}"
 msgstr "  Agent-Aktualisierung: {line}"
 
-#: app/src/frontends/cli/listen.ts:589
+#: app/src/frontends/cli/listen.ts:600
 msgid "  stopping: {why}"
 msgstr "  wird beendet: {why}"
 
-#: app/src/frontends/cli/listen.ts:598
+#: app/src/frontends/cli/listen.ts:609
 msgid "  window answer: {message}"
 msgstr "  Antwort aus dem Fenster: {message}"
 
-#: app/src/frontends/cli/listen.ts:601
+#: app/src/frontends/cli/listen.ts:612
 msgid "  window answer: {reason}"
 msgstr "  Antwort aus dem Fenster: {reason}"
 
@@ -1837,7 +1838,7 @@ msgstr ""
 "Lotsman hat diese Sitzung vielleicht von selbst gestartet, deshalb geht sie "
 "nur im Fenster weiter."
 
-#: app/src/frontends/cli/resume.ts:195 app/src/frontends/cli/start.ts:162
+#: app/src/frontends/cli/resume.ts:197 app/src/frontends/cli/start.ts:163
 msgid "— {stopReason} —"
 msgstr "— {stopReason} —"
 
@@ -2134,7 +2135,7 @@ msgstr "Anmelden …"
 
 #: app/src/frontends/gui/accounts-page.ts:263
 #: app/src/frontends/gui/accounts-page.ts:342
-#: app/src/frontends/gui/disk-page.ts:181
+#: app/src/frontends/gui/disk-page.ts:186
 #: app/src/frontends/gui/preferences.ts:934
 msgid "Folder"
 msgstr "Ordner"
@@ -2152,7 +2153,8 @@ msgid "Remove {account}?"
 msgstr "{account} entfernen?"
 
 #: app/src/frontends/gui/accounts-page.ts:302
-#: app/src/frontends/gui/disk-page.ts:84 app/src/frontends/gui/mcp-page.ts:409
+#: app/src/frontends/gui/disk-page.ts:87 app/src/frontends/gui/mcp-page.ts:409
+#: app/src/frontends/gui/old-files-page.ts:243
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -2238,7 +2240,7 @@ msgid "Continue All"
 msgstr "Alle fortsetzen"
 
 #: app/src/frontends/gui/continue-strip.ts:106
-#: app/src/frontends/gui/window.ts:3641
+#: app/src/frontends/gui/window.ts:3644
 msgid "OK"
 msgstr "OK"
 
@@ -2260,7 +2262,7 @@ msgstr "Ausblenden"
 
 #: app/src/frontends/gui/continue-strip.ts:125
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:798
+#: app/src/frontends/gui/window.ts:800
 msgid "Open"
 msgstr "Öffnen"
 
@@ -2536,13 +2538,13 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/disk-page.ts:73
+#: app/src/frontends/gui/disk-page.ts:76
 msgid "Remove {count} worktree?"
 msgid_plural "Remove {count} worktrees?"
 msgstr[0] "{count} Worktree entfernen?"
 msgstr[1] "{count} Worktrees entfernen?"
 
-#: app/src/frontends/gui/disk-page.ts:77
+#: app/src/frontends/gui/disk-page.ts:80
 msgid ""
 "The folders are deleted, with everything a build made in them. The branches "
 "stay."
@@ -2550,140 +2552,152 @@ msgstr ""
 "Die Ordner werden gelöscht, mit allem, was ein Build darin erzeugt hat. Die "
 "Branches bleiben."
 
-#: app/src/frontends/gui/disk-page.ts:78
+#: app/src/frontends/gui/disk-page.ts:81
 msgid "Sessions that worked there lose their folder. What was said stays."
 msgstr ""
 "Sitzungen, die dort gearbeitet haben, verlieren ihren Ordner. Der Verlauf "
 "bleibt."
 
-#: app/src/frontends/gui/disk-page.ts:97
+#: app/src/frontends/gui/disk-page.ts:100
 msgid "No worktree was removed"
 msgstr "Kein Worktree wurde entfernt"
 
-#: app/src/frontends/gui/disk-page.ts:98
+#: app/src/frontends/gui/disk-page.ts:101
 msgid "{count} worktree removed"
 msgid_plural "{count} worktrees removed"
 msgstr[0] "{count} Worktree entfernt"
 msgstr[1] "{count} Worktrees entfernt"
 
-#: app/src/frontends/gui/disk-page.ts:101
+#: app/src/frontends/gui/disk-page.ts:104
+#: app/src/frontends/gui/old-files-page.ts:601
 msgid "{done}, {count} kept"
 msgstr "{done}, {count} behalten"
 
-#: app/src/frontends/gui/disk-page.ts:106 app/src/frontends/gui/window.blp:377
+#: app/src/frontends/gui/disk-page.ts:109
+#: app/src/frontends/gui/disk-page.ts:118 app/src/frontends/gui/window.blp:377
 msgid "Disk Use"
 msgstr "Speicherplatz"
 
-#: app/src/frontends/gui/disk-page.ts:110
-#: app/src/frontends/gui/disk-page.ts:111
+#: app/src/frontends/gui/disk-page.ts:113
+#: app/src/frontends/gui/disk-page.ts:114
 msgid "Look Again"
 msgstr "Erneut nachsehen"
 
-#: app/src/frontends/gui/disk-page.ts:145
+#: app/src/frontends/gui/disk-page.ts:150
 msgid "Size unknown"
 msgstr "Größe unbekannt"
 
-#: app/src/frontends/gui/disk-page.ts:155
+#: app/src/frontends/gui/disk-page.ts:160
 msgid "Remove Worktrees…"
 msgstr "Worktrees entfernen …"
 
-#: app/src/frontends/gui/disk-page.ts:156
+#: app/src/frontends/gui/disk-page.ts:161
 msgid "Remove {count} Worktree…"
 msgid_plural "Remove {count} Worktrees…"
 msgstr[0] "{count} Worktree entfernen …"
 msgstr[1] "{count} Worktrees entfernen …"
 
-#: app/src/frontends/gui/disk-page.ts:163
+#: app/src/frontends/gui/disk-page.ts:168
 #: app/src/frontends/gui/memory-page.ts:277
 msgid "of {total}"
 msgstr "von {total}"
 
-#: app/src/frontends/gui/disk-page.ts:167
+#: app/src/frontends/gui/disk-page.ts:172
 msgid "Low"
 msgstr "Knapp"
 
-#: app/src/frontends/gui/disk-page.ts:172
+#: app/src/frontends/gui/disk-page.ts:177
 msgid "{free} free"
 msgstr "{free} frei"
 
-#: app/src/frontends/gui/disk-page.ts:188
+#: app/src/frontends/gui/disk-page.ts:193
 msgid "Not kept by git"
 msgstr "Nicht in Git"
 
-#: app/src/frontends/gui/disk-page.ts:197
+#: app/src/frontends/gui/disk-page.ts:202
 msgid "Session"
 msgstr "Sitzung"
 
-#: app/src/frontends/gui/disk-page.ts:225
+#: app/src/frontends/gui/disk-page.ts:230
+#: app/src/frontends/gui/old-files-page.ts:441
 msgid "Remove {name}"
 msgstr "{name} entfernen"
 
-#: app/src/frontends/gui/disk-page.ts:282
-#: app/src/frontends/gui/disk-page.ts:331
-#: app/src/frontends/gui/disk-page.ts:353
+#: app/src/frontends/gui/disk-page.ts:300
+#: app/src/frontends/gui/disk-page.ts:352
+#: app/src/frontends/gui/disk-page.ts:374
 msgid "Worktrees"
 msgstr "Worktrees"
 
-#: app/src/frontends/gui/disk-page.ts:283 app/src/frontends/gui/mcp-page.ts:313
+#: app/src/frontends/gui/disk-page.ts:301 app/src/frontends/gui/mcp-page.ts:313
 msgid "None found"
 msgstr "Keine gefunden"
 
-#: app/src/frontends/gui/disk-page.ts:283
+#: app/src/frontends/gui/disk-page.ts:301
 msgid "Agents left no git worktrees of the folders your sessions use."
 msgstr ""
 "Agenten haben keine Git-Worktrees zu den Ordnern der Sitzungen hinterlassen."
 
-#: app/src/frontends/gui/disk-page.ts:301
+#: app/src/frontends/gui/disk-page.ts:319
 msgid "No Longer Needed"
 msgstr "Nicht mehr gebraucht"
 
-#: app/src/frontends/gui/disk-page.ts:303
+#: app/src/frontends/gui/disk-page.ts:321
 msgid "Merged, nothing in them to save, and no session uses them."
 msgstr "Zusammengeführt, nichts darin zu sichern, und keine Sitzung nutzt sie."
 
-#: app/src/frontends/gui/disk-page.ts:310
+#: app/src/frontends/gui/disk-page.ts:328
+#: app/src/frontends/gui/old-files-page.ts:538
 msgid "Kept"
 msgstr "Bleiben"
 
-#: app/src/frontends/gui/disk-page.ts:313
+#: app/src/frontends/gui/disk-page.ts:331
 msgid "Lotsman does not remove these. There are more than are shown here."
 msgstr "Diese entfernt Lotsman nicht. Es gibt mehr, als hier stehen."
 
-#: app/src/frontends/gui/disk-page.ts:314
+#: app/src/frontends/gui/disk-page.ts:332
+#: app/src/frontends/gui/old-files-page.ts:538
 msgid "Lotsman does not remove these."
 msgstr "Diese entfernt Lotsman nicht."
 
-#: app/src/frontends/gui/disk-page.ts:328
+#: app/src/frontends/gui/disk-page.ts:346
 msgid "Free Space"
 msgstr "Freier Platz"
 
-#: app/src/frontends/gui/disk-page.ts:329
+#: app/src/frontends/gui/disk-page.ts:348
+msgid "Temporary Files"
+msgstr "Temporäre Dateien"
+
+#: app/src/frontends/gui/disk-page.ts:350
 msgid "Looking for worktrees…"
 msgstr "Worktrees werden gesucht …"
 
-#: app/src/frontends/gui/disk-page.ts:333
+#: app/src/frontends/gui/disk-page.ts:354
+#: app/src/frontends/gui/old-files-page.ts:304
 msgid "{at} of {all}"
 msgstr "{at} von {all}"
 
-#: app/src/frontends/gui/disk-page.ts:354
+#: app/src/frontends/gui/disk-page.ts:375
+#: app/src/frontends/gui/old-files-page.ts:315
 msgid "Could not look"
 msgstr "Nachsehen nicht möglich"
 
-#: app/src/frontends/gui/disk-page.ts:371
+#: app/src/frontends/gui/disk-page.ts:392
+#: app/src/frontends/gui/old-files-page.ts:571
 msgid "Removing {at} of {all}…"
 msgstr "{at} von {all} wird entfernt …"
 
-#: app/src/frontends/gui/main.ts:433
+#: app/src/frontends/gui/main.ts:441
 msgid "Can be switched only with Lotsman’s Pi extension"
 msgstr "Nur mit Lotsmans Pi-Erweiterung schaltbar"
 
-#: app/src/frontends/gui/main.ts:559
+#: app/src/frontends/gui/main.ts:568
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 "Die Sitzungen dieses Geräts laufen in lotsman listen; übernimm sie dort."
 
-#: app/src/frontends/gui/main.ts:937
+#: app/src/frontends/gui/main.ts:996
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2772,7 +2786,7 @@ msgstr "Standardmäßig nur Lotsman"
 msgid "Only Lotsman on"
 msgstr "Nur Lotsman an"
 
-#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:2675
+#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:2678
 msgid "Undo"
 msgstr "Rückgängig"
 
@@ -2819,6 +2833,7 @@ msgid "Use System Version…"
 msgstr "Systemversion verwenden …"
 
 #: app/src/frontends/gui/mcp-page.ts:297
+#: app/src/frontends/gui/old-files-page.ts:553
 msgid "Remove…"
 msgstr "Entfernen …"
 
@@ -3283,6 +3298,227 @@ msgstr ""
 msgid "There is not enough free space for the speech model."
 msgstr "Für das Sprachmodell ist nicht genug Speicherplatz frei."
 
+#: app/src/frontends/gui/old-files-page.ts:57
+msgid "under 1 MB"
+msgstr "unter 1 MB"
+
+#: app/src/frontends/gui/old-files-page.ts:70
+msgid "and {count} more"
+msgid_plural "and {count} more"
+msgstr[0] "und {count} weitere"
+msgstr[1] "und {count} weitere"
+
+#: app/src/frontends/gui/old-files-page.ts:73
+msgid "{count} file or folder"
+msgid_plural "{count} files and folders"
+msgstr[0] "{count} Datei oder Ordner"
+msgstr[1] "{count} Dateien und Ordner"
+
+#: app/src/frontends/gui/old-files-page.ts:78
+msgid "unchanged for {count} day"
+msgid_plural "unchanged for {count} days"
+msgstr[0] "seit {count} Tag unverändert"
+msgstr[1] "seit {count} Tagen unverändert"
+
+#: app/src/frontends/gui/old-files-page.ts:84
+msgid "Folder with {count} file"
+msgid_plural "Folder with {count} files"
+msgstr[0] "Ordner mit {count} Datei"
+msgstr[1] "Ordner mit {count} Dateien"
+
+#: app/src/frontends/gui/old-files-page.ts:89
+msgid "{count} folder"
+msgid_plural "{count} folders"
+msgstr[0] "{count} Ordner"
+msgstr[1] "{count} Ordner"
+
+#: app/src/frontends/gui/old-files-page.ts:91
+msgid "{count} file"
+msgid_plural "{count} files"
+msgstr[0] "{count} Datei"
+msgstr[1] "{count} Dateien"
+
+#: app/src/frontends/gui/old-files-page.ts:108
+msgid "Of other users"
+msgstr "Von anderen Benutzern"
+
+#: app/src/frontends/gui/old-files-page.ts:110
+msgid "Programs look for them by name"
+msgstr "Programme suchen sie unter diesem Namen"
+
+#: app/src/frontends/gui/old-files-page.ts:112
+msgid "A program uses them"
+msgstr "Ein Programm nutzt sie"
+
+#: app/src/frontends/gui/old-files-page.ts:114
+msgid "A session works there"
+msgstr "Eine Sitzung arbeitet darin"
+
+#: app/src/frontends/gui/old-files-page.ts:116
+msgid "Sockets and locks of programs"
+msgstr "Sockets und Sperren von Programmen"
+
+#: app/src/frontends/gui/old-files-page.ts:118
+msgid "With a git folder"
+msgstr "Mit einem Git-Ordner"
+
+#: app/src/frontends/gui/old-files-page.ts:120
+msgid "With another file system in them"
+msgstr "Mit einem anderen Dateisystem darin"
+
+#: app/src/frontends/gui/old-files-page.ts:122
+msgid "Changed within a day"
+msgstr "Innerhalb eines Tages geändert"
+
+#: app/src/frontends/gui/old-files-page.ts:124
+msgid "Could not be checked"
+msgstr "Nicht prüfbar"
+
+#: app/src/frontends/gui/old-files-page.ts:149
+msgid "{count} smaller one"
+msgid_plural "{count} smaller ones"
+msgstr[0] "{count} kleinere"
+msgstr[1] "{count} kleinere"
+
+#: app/src/frontends/gui/old-files-page.ts:161
+msgid "Place"
+msgstr "Ort"
+
+#: app/src/frontends/gui/old-files-page.ts:168
+msgid "Perhaps written by hand"
+msgstr "Vielleicht von Hand geschrieben"
+
+#: app/src/frontends/gui/old-files-page.ts:206
+msgid "Remove {count} File or Folder?"
+msgid_plural "Remove {count} Files and Folders?"
+msgstr[0] "{count} Datei oder Ordner entfernen?"
+msgstr[1] "{count} Dateien und Ordner entfernen?"
+
+#: app/src/frontends/gui/old-files-page.ts:211
+msgid "This frees {size}."
+msgstr "Das macht {size} frei."
+
+#: app/src/frontends/gui/old-files-page.ts:213
+msgid "This frees {size} of memory."
+msgstr "Das macht {size} Arbeitsspeicher frei."
+
+#: app/src/frontends/gui/old-files-page.ts:214
+msgid "This frees {size}, {memory} of it memory."
+msgstr "Das macht {size} frei, davon {memory} Arbeitsspeicher."
+
+#: app/src/frontends/gui/old-files-page.ts:215
+msgid "They cannot be brought back."
+msgstr "Sie lassen sich nicht zurückholen."
+
+#: app/src/frontends/gui/old-files-page.ts:220
+msgid "Left by programs:"
+msgstr "Von Programmen hinterlassen:"
+
+#: app/src/frontends/gui/old-files-page.ts:228
+msgid "Perhaps written by hand:"
+msgstr "Vielleicht von Hand geschrieben:"
+
+#: app/src/frontends/gui/old-files-page.ts:236
+msgid "Temporary files of these sessions:"
+msgstr "Temporäre Dateien dieser Sitzungen:"
+
+#: app/src/frontends/gui/old-files-page.ts:257
+#: app/src/frontends/gui/old-files-page.ts:287
+msgid "Old Temporary Files"
+msgstr "Alte temporäre Dateien"
+
+#: app/src/frontends/gui/old-files-page.ts:321
+msgid "Looking…"
+msgstr "Sieht nach …"
+
+#: app/src/frontends/gui/old-files-page.ts:343
+msgid "Cannot be told while {program} runs"
+msgstr "Nicht prüfbar, solange {program} läuft"
+
+#: app/src/frontends/gui/old-files-page.ts:345
+msgid "None that could be removed"
+msgstr "Keine, die sich entfernen lassen"
+
+#: app/src/frontends/gui/old-files-page.ts:351
+msgid "{count} perhaps written by hand"
+msgid_plural "{count} perhaps written by hand"
+msgstr[0] "{count} vielleicht von Hand geschrieben"
+msgstr[1] "{count} vielleicht von Hand geschrieben"
+
+#: app/src/frontends/gui/old-files-page.ts:360
+msgid "{count} folder of a resting session"
+msgid_plural "{count} folders of resting sessions"
+msgstr[0] "{count} Ordner einer ruhenden Sitzung"
+msgstr[1] "{count} Ordner ruhender Sitzungen"
+
+#: app/src/frontends/gui/old-files-page.ts:373
+msgid "No Longer Used"
+msgstr "Nicht mehr genutzt"
+
+#: app/src/frontends/gui/old-files-page.ts:374
+msgid ""
+"Programs left them. Nothing in them has changed for a day, and no program "
+"uses them."
+msgstr "Von Programmen hinterlassen. Darin hat sich seit einem Tag nichts geändert, und kein Programm nutzt sie."
+
+#: app/src/frontends/gui/old-files-page.ts:379
+msgid "Perhaps Written by Hand"
+msgstr "Vielleicht von Hand geschrieben"
+
+#: app/src/frontends/gui/old-files-page.ts:380
+msgid ""
+"With scripts, notes, patches or drawings. Look at them before you tick one."
+msgstr "Mit Skripten, Notizen, Patches oder Zeichnungen. Sieh sie dir an, bevor du etwas auswählst."
+
+#: app/src/frontends/gui/old-files-page.ts:407
+msgid ""
+"Nothing can be removed while {programs} runs: it does not show which files "
+"it uses. End it and look again."
+msgstr "Solange {programs} läuft, lässt sich nichts entfernen: Es zeigt nicht, welche Dateien es nutzt. Beende es und sieh noch einmal nach."
+
+#: app/src/frontends/gui/old-files-page.ts:413
+msgid "There is nothing here that is surely no longer used."
+msgstr "Hier ist nichts, was sicher nicht mehr genutzt wird."
+
+#: app/src/frontends/gui/old-files-page.ts:417
+msgid "What lies in {folder} takes up memory on this device, not disk space."
+msgstr "Was in {folder} liegt, belegt auf diesem Gerät Arbeitsspeicher, keinen Speicherplatz."
+
+#: app/src/frontends/gui/old-files-page.ts:422
+msgid ""
+"There is more than was looked at. Look again after you have removed some."
+msgstr "Es gibt mehr, als geprüft wurde. Sieh noch einmal nach, wenn du etwas entfernt hast."
+
+#: app/src/frontends/gui/old-files-page.ts:433
+msgid "Not Removed"
+msgstr "Nicht entfernt"
+
+#: app/src/frontends/gui/old-files-page.ts:433
+msgid "These changed after you were asked, or could not be removed."
+msgstr "Sie haben sich nach der Frage geändert oder ließen sich nicht entfernen."
+
+#: app/src/frontends/gui/old-files-page.ts:508
+msgid "Of Resting Sessions"
+msgstr "Von ruhenden Sitzungen"
+
+#: app/src/frontends/gui/old-files-page.ts:509
+msgid ""
+"What the agents of these sessions put aside. A session stays, and goes on "
+"without these files."
+msgstr "Was die Agenten dieser Sitzungen abgelegt haben. Die Sitzung bleibt und geht ohne diese Dateien weiter."
+
+#: app/src/frontends/gui/old-files-page.ts:554
+msgid "Remove {count} ({size})…"
+msgstr "{count} entfernen ({size}) …"
+
+#: app/src/frontends/gui/old-files-page.ts:595
+msgid "{size} freed"
+msgstr "{size} frei gemacht"
+
+#: app/src/frontends/gui/old-files-page.ts:598
+msgid "Nothing was removed"
+msgstr "Nichts wurde entfernt"
+
 #: app/src/frontends/gui/preferences.ts:150
 msgid ""
 "Which voice reads the answers aloud. A server receives the text of every "
@@ -3603,8 +3839,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:909
 #: app/src/frontends/gui/session-list.ts:230
-#: app/src/frontends/gui/window.blp:345 app/src/frontends/gui/window.ts:2348
-#: app/src/frontends/gui/window.ts:3107
+#: app/src/frontends/gui/window.blp:345 app/src/frontends/gui/window.ts:2351
+#: app/src/frontends/gui/window.ts:3110
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -3838,7 +4074,7 @@ msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
 #: app/src/frontends/gui/remote-sessions.ts:511
-#: app/src/frontends/gui/window.ts:1604
+#: app/src/frontends/gui/window.ts:1606
 msgid "Start"
 msgstr "Starten"
 
@@ -3955,7 +4191,7 @@ msgstr "Archivieren"
 
 #: app/src/frontends/gui/session-list.ts:164
 #: app/src/frontends/gui/window.blp:189 app/src/frontends/gui/window.blp:446
-#: app/src/frontends/gui/window.ts:2769
+#: app/src/frontends/gui/window.ts:2772
 msgid "Unarchive"
 msgstr "Zurückholen"
 
@@ -4390,64 +4626,64 @@ msgstr "Aufräumen …"
 msgid "Only this device"
 msgstr "Nur dieses Gerät"
 
-#: app/src/frontends/gui/window.ts:797
+#: app/src/frontends/gui/window.ts:799
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:1036 app/src/frontends/gui/window.ts:1042
-#: app/src/frontends/gui/window.ts:1045
+#: app/src/frontends/gui/window.ts:1038 app/src/frontends/gui/window.ts:1044
+#: app/src/frontends/gui/window.ts:1047
 msgid "Details"
 msgstr "Details"
 
-#: app/src/frontends/gui/window.ts:1036
+#: app/src/frontends/gui/window.ts:1038
 msgid "Got it"
 msgstr "Verstanden"
 
-#: app/src/frontends/gui/window.ts:1226
+#: app/src/frontends/gui/window.ts:1228
 msgid "Install the {agent} adapter…"
 msgstr "Adapter für {agent} installieren…"
 
-#: app/src/frontends/gui/window.ts:2543
+#: app/src/frontends/gui/window.ts:2546
 msgid "Session ID copied"
 msgstr "Sitzungs-ID kopiert"
 
-#: app/src/frontends/gui/window.ts:2565
+#: app/src/frontends/gui/window.ts:2568
 msgid "Back to {parent}"
 msgstr "Zurück zu {parent}"
 
-#: app/src/frontends/gui/window.ts:2595
+#: app/src/frontends/gui/window.ts:2598
 msgid "The chat it belongs to is just being closed. Try again in a moment."
 msgstr ""
 "Der Chat, zu dem er gehört, wird gerade geschlossen. Versuche es gleich noch "
 "einmal."
 
-#: app/src/frontends/gui/window.ts:2608
+#: app/src/frontends/gui/window.ts:2611
 msgid "Tell the subagent “{name}”:"
 msgstr "Sag dem Subagenten „{name}“:"
 
-#: app/src/frontends/gui/window.ts:3411
+#: app/src/frontends/gui/window.ts:3414
 msgid "{n} chat stayed where it was"
 msgid_plural "{n} chats stayed where they were"
 msgstr[0] "{n} Chat blieb, wo er war"
 msgstr[1] "{n} Chats blieben, wo sie waren"
 
-#: app/src/frontends/gui/window.ts:3425
+#: app/src/frontends/gui/window.ts:3428
 msgid "Subagent of {parent}"
 msgstr "Subagent von {parent}"
 
-#: app/src/frontends/gui/window.ts:3508
+#: app/src/frontends/gui/window.ts:3511
 msgid "The session moved"
 msgstr "Die Sitzung ist umgezogen"
 
-#: app/src/frontends/gui/window.ts:3515 app/src/frontends/gui/window.ts:3603
+#: app/src/frontends/gui/window.ts:3518 app/src/frontends/gui/window.ts:3606
 msgid "This session cannot move now"
 msgstr "Diese Sitzung kann jetzt nicht umziehen"
 
-#: app/src/frontends/gui/window.ts:3518 app/src/frontends/gui/window.ts:3617
+#: app/src/frontends/gui/window.ts:3521 app/src/frontends/gui/window.ts:3620
 msgid "Did the session move?"
 msgstr "Ist die Sitzung umgezogen?"
 
-#: app/src/frontends/gui/window.ts:3521
+#: app/src/frontends/gui/window.ts:3524
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
@@ -4455,17 +4691,17 @@ msgstr ""
 "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht "
 "dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
 
-#: app/src/frontends/gui/window.ts:3530 app/src/frontends/gui/window.ts:3587
+#: app/src/frontends/gui/window.ts:3533 app/src/frontends/gui/window.ts:3590
 msgid "The session did not move"
 msgstr "Die Sitzung ist nicht umgezogen"
 
-#: app/src/frontends/gui/window.ts:3618
+#: app/src/frontends/gui/window.ts:3621
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 "Dieses Fenster hat den Umzug aus den Augen verloren. Sieh auf {device} nach. "
 "{reason}"
 
-#: app/src/index.ts:75
+#: app/src/index.ts:77
 msgid ""
 "use the directories of this build profile (development: the window of "
 "build:app:dev)"

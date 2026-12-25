@@ -765,6 +765,41 @@ export default async () => {
       });
     });
 
+    await it('a resting session’s is offered to a person alone, and goes only while it rests', async () => {
+      await withPlace(async (place) => {
+        for (const id of ['ses_rests', 'ses_works', 'ses_work', 'ses_ended']) place.session(id);
+        const paths = ['ses_rests', 'ses_works', 'ses_work', 'ses_ended'].map(place.folder);
+        const [rests, works, work] = paths.map(nameOf);
+        git(place, paths[2]!, 'echo b > b');
+        place.folders.folderFor(null, null)!.keepFor('ses_empty');
+        place.folders.end('ses_ended');
+        const running = new Set(['ses_works']);
+        const cleaner = new SessionTmpCleaner({
+          folders: place.folders,
+          stateDir: join(place.dir, 'state'),
+          heads: () => place.heads,
+          log: () => undefined,
+          now: place.now,
+          rests: (id) => place.heads.some((head) => head.id === id) && !running.has(id),
+        });
+        expect(await cleaner.resting()).toStrictEqual([]);
+        place.later(2 * DAY);
+        const offered = await cleaner.resting();
+        expect(offered.map(({ name, sessions }) => [name, sessions])).toStrictEqual([[rests, ['ses_rests']]]);
+        // It is written to while the question is open; its agent has started by the time of the yes.
+        running.add('ses_rests');
+        expect(await cleaner.removeResting(rests!)).toBe(false);
+        running.delete('ses_rests');
+        expect(await cleaner.removeResting(rests!)).toBe(true);
+        expect([await cleaner.removeResting(works!), await cleaner.removeResting(work!)]).toStrictEqual([
+          false,
+          false,
+        ]);
+        expect(paths.map((path) => existsSync(path))).toStrictEqual([false, true, true, true]);
+        expect(readdirSync(place.folders.folderFor('ses_rests', null)!.path)).toStrictEqual([]);
+      });
+    });
+
     await it('everything, when the sessions cannot be read', async () => {
       await withPlace(async (place) => {
         const path = place.folder('ses_1');

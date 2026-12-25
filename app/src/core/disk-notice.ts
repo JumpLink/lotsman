@@ -6,10 +6,12 @@ import {
   diskText,
   type FileSystem,
   type LowDisk,
+  type OldFile,
   type Worktree,
   type WorktreeState,
 } from '@lotsman/core';
 
+import type { OldFilesLook } from './old-files.ts';
 import type { SessionFolder } from './worktree-desk.ts';
 
 const NAMES = { home: 'home', system: 'system', temporary: 'temporary files', folder: 'your working folder' };
@@ -62,6 +64,57 @@ export const stagedFileSystems = (low: LowDisk): readonly FileSystem[] => [
   { mount: '/home', roles: ['home'], total: 1800 * GB, free: 212 * GB },
   low,
 ];
+
+/** Invented temporary files, some of every kind. */
+export function stagedOldFiles(): OldFilesLook {
+  const DAY = 24 * 60 * 60 * 1000;
+  const MB = 1000 ** 2;
+  const one = (name: string, bytes: number, days: number, more: Partial<OldFile> = {}): OldFile => ({
+    root: '/tmp',
+    name,
+    kind: 'folder',
+    bytes,
+    files: 12,
+    changedAt: Date.now() - days * DAY,
+    byHand: 0,
+    handNames: [],
+    because: [],
+    ...more,
+  });
+  const many = (count: number, make: (at: number) => OldFile): OldFile[] =>
+    Array.from({ length: count }, (_none, at) => make(at));
+  return {
+    roots: [
+      { path: '/tmp', inMemory: true },
+      { path: '/var/tmp', inMemory: false },
+    ],
+    files: [
+      ...many(4310, (at) => one(`example-test-${100000 + at}`, 0.6 * MB, 2 + (at % 9))),
+      ...many(24, (at) => one(`browser-profile-${2000 + at}`, 38 * MB, 6)),
+      one('build-of-a-library-with-a-rather-long-name', 412 * MB, 4, { files: 8214 }),
+      one('update.img', 730 * MB, 31, { root: '/var/tmp', kind: 'file', files: 1 }),
+      ...many(212, (at) => one(`picture-${3000 + at}.png`, 0.3 * MB, 3, { kind: 'file', files: 1 })),
+      one('sketches', 3 * MB, 5, {
+        byHand: 4,
+        handNames: ['logo.svg', 'plan.md', 'colours.txt', 'icon.svg'],
+      }),
+      one('fix-for-the-list.patch', 0.02 * MB, 9, {
+        kind: 'file',
+        files: 1,
+        byHand: 1,
+        handNames: ['fix-for-the-list.patch'],
+      }),
+      ...many(96, (at) => one(`fixture-${5000 + at}`, 0.1 * MB, 3, { byHand: 1, handNames: ['notes.md'] })),
+      one('claude-1000', 96 * MB, 3, { because: ['living'] }),
+      ...many(31, (at) => one(`session-${7000 + at}`, 44 * MB, 1, { because: ['program'] })),
+      ...many(120, (at) => one(`fresh-${8000 + at}`, 2 * MB, 0, { because: ['recent'] })),
+      ...many(5, (at) => one(`checkout-${at}`, 61 * MB, 12, { because: ['git'] })),
+      ...many(9, (at) => one(`systemd-private-${at}`, 0, 1, { because: ['other-user'] })),
+    ],
+    blind: [],
+    more: false,
+  };
+}
 
 /** Invented worktrees, one of each kind, with the window's own sessions in the first two. */
 export function stagedWorktrees(sessions: readonly SessionFolder[]): readonly Worktree[] {

@@ -1,6 +1,7 @@
 /**
  * "Disk Use" (ADR 0057): how much space is free, and the git worktrees that agents left. One that is provably no
- * longer needed can be removed here, after a question that names each. The others say why they stay.
+ * longer needed can be removed here, after a question that names each. The others say why they stay. What programs
+ * left in the folders for temporary files has a page of its own behind one line (`old-files-page.ts`).
  */
 
 import Adw from '@girs/adw-1';
@@ -25,6 +26,7 @@ import {
 import type { TitleOf } from '../../core/memory-notice.ts';
 import type { RemoveResult, SessionFolder, WorktreeLook } from '../../core/worktree-desk.ts';
 import { _, _n, fmt } from '../../i18n.ts';
+import { OldFilesEntry, type OldFilesHost } from './old-files-page.ts';
 
 /** What the app does for the page and the banner. The sessions are the window's to name. */
 export interface DiskHost {
@@ -44,6 +46,7 @@ export interface DiskHost {
     signal: AbortSignal,
   ): Promise<void>;
   remove(shown: Worktree, sessions: () => readonly SessionFolder[]): Promise<RemoveResult>;
+  readonly oldFiles: OldFilesHost;
 }
 
 export interface DiskUseOptions {
@@ -111,7 +114,9 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
   again.update_property([Gtk.AccessibleProperty.LABEL], [_('Look Again')]);
   header.pack_start(again);
   view.add_top_bar(header);
-  toasts.set_child(view);
+  const pages = new Adw.NavigationView();
+  pages.add(new Adw.NavigationPage({ title: _('Disk Use'), child: view }));
+  toasts.set_child(pages);
   dialog.set_child(toasts);
 
   /** Ends the look that runs: a new one begins, something is removed, or the page closes. */
@@ -270,6 +275,19 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
     return group;
   };
 
+  const oldFiles = new OldFilesEntry({
+    host: host.oldFiles,
+    sessions: options.sessions,
+    titleOf: options.titleOf,
+    show: (sub) => pages.push(sub),
+    toast: (title) => {
+      if (!closed) toasts.add_toast(new Adw.Toast({ title }));
+    },
+    changed: () => {
+      if (!closed) void load();
+    },
+  });
+
   const largestFirst = (a: Worktree, b: Worktree): number =>
     (sizes.get(b.path) ?? 0) - (sizes.get(a.path) ?? 0) ||
     a.repository.localeCompare(b.repository) ||
@@ -326,6 +344,9 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
       if (signal.aborted) return;
       clear();
       if (systems.length > 0) add(_('Free Space'), systems.map(spaceRow));
+      oldFiles.row.unparent();
+      add(_('Temporary Files'), [oldFiles.row]);
+      void oldFiles.load(signal);
       const looking = plainRow(_('Looking for worktrees…'));
       looking.add_prefix(spinner());
       const waiting = add(_('Worktrees'), [looking]);
@@ -380,6 +401,7 @@ export function showDiskUse(parent: Gtk.Widget, options: DiskUseOptions): Adw.Di
 
   again.connect('clicked', () => {
     refused.clear();
+    oldFiles.forgetStayed();
     void load();
   });
   remove.connect('clicked', () => void removeChosen());

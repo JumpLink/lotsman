@@ -494,6 +494,26 @@ export {
   type InUse,
   type Repository,
 } from './disk/session-folders.ts';
+export {
+  isPlainName,
+  OLD_LIST_SCRIPT,
+  OLD_LOOK_SCRIPT,
+  OLD_REMOVE_SCRIPT,
+  OLD_USE_SCRIPT,
+  oldFamilies,
+  oldKeptBecause,
+  oldLeftFrom,
+  oldLooksFrom,
+  oldNamesFrom,
+  oldUseFrom,
+  type OldFamily,
+  type OldFile,
+  type OldKept,
+  type OldLook,
+  type OldNames,
+  type OldRoot,
+  type OldUse,
+} from './disk/old-files.ts';
 export { diskNotice, fileSystemName, keptTexts, refusedText } from './disk/words.ts';
 export { canSupervise } from './supervised.ts';
 export { sessionMeta, type SessionMeta } from './session-meta.ts';
