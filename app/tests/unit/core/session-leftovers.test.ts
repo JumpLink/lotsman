@@ -23,9 +23,14 @@ const KEPT = 'ses_fixture_kept';
 
 async function withState(run: (dir: string) => void | Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'lotsman-leftovers-'));
+  // Whoever starts the tests may have turned it off, and then nothing would be cleaned.
+  const before = process.env['LOTSMAN_SESSION_TMP'];
+  process.env['LOTSMAN_SESSION_TMP'] = join(dir, 'r');
   try {
     await run(dir);
   } finally {
+    if (before === undefined) delete process.env['LOTSMAN_SESSION_TMP'];
+    else process.env['LOTSMAN_SESSION_TMP'] = before;
     rmSync(dir, { recursive: true, force: true });
   }
 }
