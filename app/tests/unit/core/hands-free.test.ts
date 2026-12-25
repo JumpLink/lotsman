@@ -15,6 +15,10 @@ import {
   TAP_MAX_MS,
   BARGE_IN_SPEECH_MS,
   bargeInDetector,
+  COMMAND_QUIET_MS,
+  WAIT_SECONDS,
+  type HandsFree,
+  type HandsFreeOptions,
   type ConversationEngine,
   type HandsFreeState,
   type EchoCancel,
@@ -115,13 +119,20 @@ function fakeEngine(
       // prewarm), so `listening - 1` is still the previous session at that moment. No source open
       // right now means this call is for the session about to start, i.e. `listening` itself; once a
       // session's source is open, a later call (a reopen) is for that same session, `listening - 1`.
-      const script = scripts[log.openNow > 0 ? listening - 1 : listening] ?? [];
+      let session = log.openNow > 0 ? listening - 1 : listening;
       let index = 0;
       let last = '';
       return {
-        accept: () => {
+        accept: (samples) => {
+          // Silence the loop adds to hurry the model is no chunk of the script.
+          if (samples.length !== 1600) return { text: last, endpoint: false };
           log.accepts++;
-          const step = script[index++] ?? { text: '' };
+          // One recogniser serves the whole conversation: a new microphone session is a new script.
+          if (listening - 1 > session) {
+            session = listening - 1;
+            index = 0;
+          }
+          const step = scripts[session]?.[index++] ?? { text: '' };
           last = step.endpoint ? '' : step.text;
           return {
             text: step.text,
@@ -680,8 +691,8 @@ export default async function run(): Promise<void> {
       hf.stop('tap');
     });
 
-    await it('a reopen after speech opens a fresh recogniser, not the exhausted prewarm', async () => {
-      const { engine, log } = fakeEngine([[{ text: 'a' }], [{ text: 'b' }]]);
+    await it('keeps one recogniser over all answers, and frees it when the conversation ends', async () => {
+      const { engine, log } = fakeEngine([[{ text: 'a' }], [{ text: 'b' }], [{ text: 'c' }]]);
       const hf = handsFree({
         engine,
         voice: null,
@@ -691,14 +702,87 @@ export default async function run(): Promise<void> {
       });
       void hf.start();
       await tick(40);
+      for (let answer = 0; answer < 2; answer++) {
+        hf.speechStarted();
+        // The microphone is shut for the voice; the model stays loaded (2 s to load, 6 on a phone).
+        expect(hf.microphoneOpen).toBe(false);
+        expect(log.recognizerClosed).toBe(0);
+        await tick(40);
+        expect(hf.state.kind).toBe('listening');
+      }
+      expect(log.opens).toBe(3);
       expect(log.endOfTurn.length).toBe(1);
+      hf.stop('tap');
+      expect(log.recognizerClosed).toBe(1);
+    });
+
+    for (const [how, end] of [
+      ['a tap', (hf: HandsFree) => hf.stop('tap')],
+      ['an agent that exits', (hf: HandsFree) => hf.agentGone()],
+    ] as const) {
+      await it(`frees the recogniser that waits for the voice to end: ${how}`, async () => {
+        const { engine, log } = fakeEngine([[{ text: 'a' }]]);
+        const hf = handsFree({
+          engine,
+          voice: null,
+          onSend: () => {},
+          whenQuiet: () => new Promise<void>(() => {}),
+          silenceSeconds: 600,
+        });
+        void hf.start();
+        await tick(40);
+        hf.speechStarted();
+        expect(log.recognizerClosed).toBe(0);
+        end(hf);
+        expect(log.recognizerClosed).toBe(1);
+        expect(log.openNow).toBe(0);
+      });
+    }
+
+    await it('opens a new recogniser when the patience changed during the answer', async () => {
+      const { engine, log } = fakeEngine([[{ text: 'a' }], [{ text: 'b' }]]);
+      let patience: 'short' | 'long' = 'short';
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: () => {},
+        whenQuiet: () => Promise.resolve(),
+        silenceSeconds: 600,
+        patience: () => patience,
+      });
+      void hf.start();
+      await tick(40);
+      patience = 'long';
       hf.speechStarted();
       await tick(40);
-      // The reopen after speech is a fresh generation: `start()`'s one-time prewarm from above was
-      // already consumed, so `#listen` opens a second recogniser rather than reusing a stale promise.
-      expect(log.endOfTurn.length).toBe(2);
-      expect(hf.state.kind).toBe('listening');
+      expect(log.endOfTurn.join()).toBe('1200,1800');
+      expect(log.recognizerClosed).toBe(1);
       hf.stop('tap');
+      expect(log.recognizerClosed).toBe(2);
+    });
+
+    await it('keeps no recogniser that cannot be emptied', async () => {
+      const { engine, log } = fakeEngine([[{ text: 'a' }], [{ text: 'b' }]]);
+      const open = engine.openRecognizer;
+      (engine as { openRecognizer: typeof open }).openRecognizer = async (options) => {
+        const { reset: _reset, ...without } = await open(options);
+        return without;
+      };
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: () => {},
+        whenQuiet: () => Promise.resolve(),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(40);
+      hf.speechStarted();
+      expect(log.recognizerClosed).toBe(1);
+      await tick(40);
+      expect(log.endOfTurn.length).toBe(2);
+      hf.stop('tap');
+      expect(log.recognizerClosed).toBe(2);
     });
 
     await it('closes the microphone only while speaking and reopens it when quiet', async () => {
@@ -1641,7 +1725,7 @@ export default async function run(): Promise<void> {
       expect(produced).toBe(12);
       loaded({
         accept: (chunk) => (heard.push(chunk[0] ?? 0), { text: 'zu warten', endpoint: false }),
-        finish: () => ({ text: 'zu warten' }),
+        finish: () => ({ text: heard.length > 0 ? 'zu warten' : '' }),
         reset() {},
         close() {},
       });
@@ -1863,6 +1947,212 @@ export default async function run(): Promise<void> {
         JSON.stringify({ interrupts: 0, sent: 'ich' }),
       );
       expect((await run('moment mal')).interrupts).toBe(1);
+    });
+  });
+
+  await describe('hands-free: "Stopp" and "Warte"', async () => {
+    /** Said once and over: three loud chunks, then quiet; the model writes it down and ends nothing. */
+    const word = (text: string, quiet = 6): Step[] => [
+      ...Array.from({ length: 3 }, () => ({ text: '', level: 0.1 })),
+      ...Array.from({ length: quiet }, () => ({ text })),
+    ];
+    const conversation = (script: Step[], options: Partial<HandsFreeOptions> = {}, echo = false) => {
+      const { engine, log } = fakeEngine([script], undefined, echo ? { opens: true } : undefined);
+      const events: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        silenceSeconds: 600,
+        // Audio time, so that "just after the voice" is a number of chunks.
+        now: () => log.reads * 100,
+        onSend: (text) => events.push(`sent ${text}`),
+        onCommand: (command) => events.push(command) > 0,
+        onWaitOver: () => events.push('wait over'),
+        ...options,
+      });
+      return { hf, log, events };
+    };
+
+    await it('acts on the word before the pause of a sentence, and sends nothing', async () => {
+      const { hf, log, events } = conversation([{ text: '' }, ...word('Stopp')]);
+      void hf.start();
+      await tick(400);
+      expect(events.join()).toBe('stop');
+      // Four chunks up to the end of the word, then the short quiet; the recogniser saw no endpoint.
+      expect(log.reads * 100).toBe(400 + COMMAND_QUIET_MS);
+      expect(hf.state.kind === 'listening' && hf.state.partial === '').toBe(true);
+      hf.stop('cancelled');
+    });
+
+    await it('without onCommand the word is a message, as before', async () => {
+      const { hf, events } = conversation([...ended('Stopp'), ...gap(), ...gap()], { onCommand: undefined });
+      void hf.start();
+      await tick(600);
+      expect(events.join()).toBe('sent Stopp');
+      hf.stop('cancelled');
+    });
+
+    await it('is a message when nothing runs that could stop', async () => {
+      const { hf, events } = conversation(word('Stopp'), {
+        onCommand: () => false,
+      });
+      void hf.start();
+      await tick(400);
+      expect(events.join()).toBe('sent Stopp');
+      hf.stop('cancelled');
+    });
+
+    await it('does not cut a sentence that begins with the word', async () => {
+      // Twelve loud chunks: more was said than the model has written down so far.
+      const { hf, events } = conversation([
+        ...Array.from({ length: 12 }, () => ({ text: '', level: 0.1 })),
+        ...Array.from({ length: 9 }, () => ({ text: 'Stopp' })),
+        ...ended('Stopp den Testlauf.'),
+        ...gap(),
+      ]);
+      void hf.start();
+      await tick(800);
+      expect(events.join()).toBe('sent Stopp den Testlauf.');
+      hf.stop('cancelled');
+    });
+
+    await it('a word too quiet to be measured waits for the recogniser, and still counts', async () => {
+      const { hf, events } = conversation([...ended('Warte mal'), ...silent(5)]);
+      void hf.start();
+      await tick(400);
+      expect(events.join()).toBe('wait');
+      hf.stop('cancelled');
+    });
+
+    await it('"Warte" keeps the conversation open past the silence limit, up to its own', async () => {
+      const { hf, log, events } = conversation(word('Warte'), { silenceSeconds: 5 });
+      void hf.start();
+      for (let i = 0; i < 400 && hf.active; i++) await tick(40);
+      expect(events.join()).toBe('wait,wait over');
+      expect(hf.state.kind === 'ended' && hf.state.reason).toBe('silence');
+      // The wait, and after it the ordinary limit.
+      const seconds = (log.accepts - 9) / 10;
+      expect(seconds > WAIT_SECONDS && seconds < WAIT_SECONDS + 10).toBe(true);
+    });
+
+    await it('"Warte" is over with the next message, before it is sent', async () => {
+      const { hf, events } = conversation([...word('Warte'), ...ended('Ja'), ...gap()]);
+      void hf.start();
+      await tick(800);
+      expect(events.join()).toBe('wait,wait over,sent Ja');
+      hf.stop('cancelled');
+    });
+
+    await it('"Warte" in the middle of a sentence keeps what was said, "Stopp" drops it', async () => {
+      for (const [said, wanted] of [
+        ['Warte', 'wait,wait over,sent Starte die Tests und dann den Bau.'],
+        ['Stopp', 'sent dann den Bau.'],
+      ] as const) {
+        const { hf, events } = conversation([
+          ...ended('Starte die Tests und'),
+          ...word(said),
+          // Longer than the longest grace: only the word can have kept it.
+          ...silent(80),
+          ...ended('dann den Bau.'),
+          ...gap(),
+        ]);
+        void hf.start();
+        await tick(1500);
+        expect(events.join()).toBe(wanted);
+        hf.stop('cancelled');
+      }
+    });
+
+    await it('over the voice a short word silences it, and ends nothing else', async () => {
+      let voice = true;
+      const { hf, events } = conversation(
+        [...silent(3), ...word('Stopp'), ...silent(20)],
+        {
+          speaking: () => voice,
+          interruptVoice: () => {
+            voice = false;
+            events.push('silenced');
+          },
+          spoken: () => ['Drei Sitzungen laufen.'],
+        },
+        true,
+      );
+      void hf.start();
+      await tick(800);
+      // Not `stop`: the turn that runs is ended by a second one.
+      expect(events.join()).toBe('silenced');
+      expect(hf.state.kind).toBe('listening');
+      hf.stop('cancelled');
+    });
+
+    await it('a sentence said over the voice comes without the words of the voice before it', async () => {
+      let voice = true;
+      const { hf, events } = conversation(
+        [
+          ...Array.from({ length: 5 }, () => ({ text: 'Drei Sitzungen', level: 0.001 })),
+          ...Array.from({ length: 6 }, () => ({ text: 'Drei Sitzungen', level: 0.1 })),
+          ...ended('Drei Sitzungen laufen. Nein, die andere.'),
+          ...gap(),
+        ],
+        {
+          speaking: () => voice,
+          interruptVoice: () => (voice = false),
+          spoken: () => ['Drei Sitzungen laufen.'],
+        },
+        true,
+      );
+      void hf.start();
+      await tick(900);
+      expect(events.join()).toBe('sent Nein, die andere.');
+      hf.stop('cancelled');
+    });
+
+    await it('its own voice saying the word does nothing, neither over the voice nor just after it', async () => {
+      const echoes: string[] = [];
+      const own = { spoken: () => ['Sag einfach Stopp.'], onEcho: (text: string) => echoes.push(text) };
+      // Over the voice: as loud as a person, and ending in the word.
+      let interrupts = 0;
+      const over = conversation(
+        [...word('Sag einfach Stopp', 6), ...silent(30)],
+        {
+          ...own,
+          speaking: () => over.log.reads <= 9,
+          interruptVoice: () => void interrupts++,
+        },
+        true,
+      );
+      void over.hf.start();
+      await tick(800);
+      expect(interrupts).toBe(0);
+      expect(over.events.join()).toBe('');
+      over.hf.stop('cancelled');
+      // The room's tail of it, heard after the voice.
+      const after = conversation(
+        [...silent(3), ...silent(4), ...word('Stopp')],
+        { ...own, speaking: () => after.log.reads >= 1 && after.log.reads <= 3, interruptVoice: () => {} },
+        true,
+      );
+      void after.hf.start();
+      await tick(800);
+      expect(after.events.join()).toBe('');
+      expect(echoes.join()).toBe('Stopp');
+      after.hf.stop('cancelled');
+    });
+
+    await it('the same word from a person a moment later counts', async () => {
+      const { hf, log, events } = conversation(
+        [...silent(16), ...word('Stopp')],
+        {
+          spoken: () => ['Sag einfach Stopp.'],
+          speaking: () => log.reads >= 1 && log.reads <= 3,
+          interruptVoice: () => {},
+        },
+        true,
+      );
+      void hf.start();
+      await tick(800);
+      expect(events.join()).toBe('stop');
+      hf.stop('cancelled');
     });
   });
 

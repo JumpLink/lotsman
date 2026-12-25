@@ -1909,6 +1909,8 @@ export {
 export { dictationView, missSentence, recordingClock, type DictationView } from './dictation-view.ts';
 export { HoldGesture, holdGesture, type HoldTarget } from './hold-gesture.ts';
 export {
+  COMMAND_ECHO_MS,
+  COMMAND_QUIET_MS,
   DEFAULT_END_OF_TURN_MS,
   RESUMED_TEXT_SECONDS,
   DEFAULT_SILENCE_SECONDS,
@@ -1920,6 +1922,7 @@ export {
   TAP_MAX_MS,
   UTTERANCE_LEAD_SECONDS,
   UTTERANCE_MAX_SECONDS,
+  WAIT_SECONDS,
   handsFree,
   handsFreeOffered,
   isTap,
@@ -1960,12 +1963,30 @@ export {
   BARGE_IN_GAP_MS,
   BARGE_IN_LEVEL,
   BARGE_IN_SPEECH_MS,
+  COMMAND_SPEECH_MS,
+  SPEECH_TEXT_MS,
   BargeInDetector,
   bargeInDetector,
   type BargeInChunk,
   type BargeInOptions,
 } from './barge-in.ts';
-export { ECHO_NET_MS, ECHO_NET_SENTENCES, echoTokens, isEcho, isEchoWhileSpeaking } from './echo-net.ts';
+export {
+  ECHO_NET_MS,
+  ECHO_NET_SENTENCES,
+  echoTokens,
+  isEcho,
+  isEchoWhileSpeaking,
+  withoutEchoPrefix,
+} from './echo-net.ts';
+export { GATE_LEAD_MS, GATE_QUIET_MS, GATE_TAIL_MS, ResidueGate } from './residue-gate.ts';
+export {
+  commandOverVoice,
+  commandSoundMs,
+  commandWasSpoken,
+  isCorrection,
+  voiceCommand,
+  type VoiceCommand,
+} from './voice-commands.ts';
 export {
   conversationView,
   micView,
