@@ -82,6 +82,8 @@ export interface SpokenLine {
   readonly cut: boolean;
   /** The engine could not say it, and nobody silenced it: worth saying again. */
   readonly failed: boolean;
+  /** Something else was said after it, so what the person says now may be meant for that. */
+  readonly followed: boolean;
 }
 
 export interface SpeechBinding {
@@ -113,6 +115,8 @@ export function readAloudOffered(
   return engine != null && voice !== 'off';
 }
 
+type OwnLine = { -readonly [Key in keyof SpokenLine]: SpokenLine[Key] };
+
 export class ReadAloud {
   readonly #opts: ReadAloudOptions;
   readonly #engine: SpeechEngine;
@@ -129,7 +133,9 @@ export class ReadAloud {
   /** Bumped by everything that makes a late filler word superfluous: an answer, another filler. */
   #filler = 0;
   /** The last `line`, while it may still be sounding. */
-  #line: { cut: boolean; failed: boolean } | null = null;
+  #line: OwnLine | null = null;
+  /** The last `line`, until something is said after it; unlike `#line` a `stop()` does not end that. */
+  #latest: OwnLine | null = null;
   /** The last sentences handed to the engine, oldest first: what an echo would repeat. */
   #recent: string[] = [];
 
@@ -253,13 +259,9 @@ export class ReadAloud {
   line(text: string): SpokenLine | null {
     if (!this.#active || this.#waiting) return null;
     if (!this.#interrupted) this.#say(this.#chunker.flush());
-    const line = { cut: false, failed: false };
+    const line: OwnLine = { cut: false, failed: false, followed: false };
     this.#line = line;
-    this.#say([text], () => {
-      if (line.cut) return;
-      line.cut = true;
-      line.failed = true;
-    });
+    this.#say([text], line);
     // An engine that failed on it has switched the voice off.
     return this.#active ? line : null;
   }
@@ -327,7 +329,7 @@ export class ReadAloud {
   }
 
   /** A failing engine switches the feature off rather than throwing into the caller's event handler. */
-  #say(sentences: readonly string[], onError?: () => void): void {
+  #say(sentences: readonly string[], line: OwnLine | null = null): void {
     if (this.#waiting) {
       this.#waiting.push(...sentences);
       return;
@@ -337,9 +339,17 @@ export class ReadAloud {
       try {
         const first = !this.#spoken;
         const utterance = this.#engine.utterance(sentence);
-        if (onError) utterance.onerror = onError;
+        if (line) {
+          utterance.onerror = () => {
+            if (line.cut) return;
+            line.cut = true;
+            line.failed = true;
+          };
+        }
         this.#engine.synthesis.speak(utterance);
         this.#spoken = true;
+        if (this.#latest) this.#latest.followed = true;
+        this.#latest = line;
         this.#recent.push(sentence);
         if (this.#recent.length > ECHO_NET_SENTENCES) this.#recent.shift();
         if (first && this.#conversation) this.#opts.onSpeechStart?.();

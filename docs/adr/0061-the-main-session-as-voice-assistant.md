@@ -78,15 +78,17 @@ Points marked **(P)** are the person's choice; the text gives the recommendation
    answers the question stays on screen and Lotsman says so.
    Built so: the first question ("Darf der Agent greeting.ts in src ändern?") contains neither word. Only the second one
    adds "Sag bitte ja oder nein", and then an answer counts from 0.7 s after it. A question that was cut off, or that the
-   voice could not say, counts as not asked.
+   voice could not say, counts as not asked. **Once anything else was read aloud after it**, "ja" is a message and the
+   question is said again, at most three times. Once Lotsman has left it to the screen, no word answers it any more.
 4. **"Ja" grants this one request, once. Never by voice:** "always", Auto or a bypass mode, a new root folder, switching
    on an MCP server, sign-ins and accounts, pairing and device rights, deleting anything. Lotsman says "Das geht nur mit
    einem Tipp" and shows it. This narrows ADR 0021, point 4: a start in Auto or in a bypass mode needs a tap.
    Built as a list of what **may** go by voice, everything else needs a tap: reading or changing named files inside the
-   chat's folder, none of them hidden; a command of at most 60 characters without shell signs, single-letter switches or
-   words like `rm`, `clean`, `force`, `sudo`; opening a plain https address. **What the voice cannot say in full, it
-   cannot allow.** That list of words is a help, not a proof: `npm test` runs whatever the project says. "Nein" declines
-   everywhere except where the host or the agent asks its own question.
+   chat's folder, none of them hidden; a command of at most 60 characters without shell signs, single-letter switches,
+   words a voice swallows (`.`, `--`, `.env`, `../`) or words like `rm`, `clean`, `checkout`, `push`, `sudo`; opening a
+   plain https address. **What the voice cannot say in full, it cannot allow.** That list of words is a help, not a
+   proof: `npm test` runs whatever the project says. "Nein" declines everywhere except where the host or the agent asks
+   its own question.
 5. **On a locked phone** a conversation reads and tells only (ADR 0021, point 10). **One change (P):** a conversation
    begun on the unlocked phone keeps its rights until it ends, or a phone in the pocket could start nothing.
 

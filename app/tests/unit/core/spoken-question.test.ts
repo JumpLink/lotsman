@@ -7,6 +7,8 @@ import {
   ANSWER_ECHO_MS,
   closedAnswer,
   permissionView,
+  QUESTION_REPEATS,
+  readAloud,
   speakQuestion,
   SpokenQuestions,
   type PermissionQuestion,
@@ -50,7 +52,7 @@ const edit = view('edit', { file_path: `${CWD}/src/greeting.ts` }, `${CWD}/src/g
 function chat(mode: () => SpokenQuestionMode | null = () => 'answer') {
   const state = { quiet: true, held: false };
   const said: string[] = [];
-  const lines: Array<{ cut: boolean; failed: boolean }> = [];
+  const lines: Array<{ cut: boolean; failed: boolean; followed: boolean }> = [];
   const settled: string[] = [];
   const unclear: string[] = [];
   const shown: string[] = [];
@@ -60,7 +62,7 @@ function chat(mode: () => SpokenQuestionMode | null = () => 'answer') {
     say: (text) => {
       if (state.held) return null;
       said.push(text);
-      lines.push({ cut: false, failed: false });
+      lines.push({ cut: false, failed: false, followed: false });
       return lines[lines.length - 1]!;
     },
     settle: (id, option) => {
@@ -121,6 +123,37 @@ export default async function run_(): Promise<void> {
         `echo ${'a'.repeat(60)}`,
       ])
         expect(byVoice(run(command))).toBe(false);
+      // Signs a voice swallows: "git checkout" says nothing of the dot that throws the work away.
+      for (const command of [
+        'git add .',
+        'git diff -- src',
+        'git log ..',
+        'ls ..',
+        'cat .env',
+        'cat ../notes.txt',
+        'cat src/.env',
+        'cat a/../b',
+        'node --env-file=.env',
+        './build',
+      ])
+        expect(byVoice(run(command))).toBe(false);
+      // Work thrown away, or gone out to others.
+      for (const command of [
+        'git checkout -- .',
+        'git checkout .',
+        'git restore .',
+        'git restore src',
+        'git checkout main',
+        'git revert HEAD',
+        'npm publish',
+        'npm run deploy',
+        'git push',
+        'gh pr merge 12',
+        'npm run release',
+      ])
+        expect(byVoice(run(command))).toBe(false);
+      for (const command of ['git status', 'cat src/greeting.ts', 'npm run test:unit', 'node --test'])
+        expect(byVoice(run(command))).toBe(true);
       // A field nobody told the person about.
       expect(byVoice(run('npm test', { dangerouslyDisableSandbox: true }))).toBe(false);
       expect(byVoice(view('execute', { command: ['npm', 'test'] }))).toBe(false);
@@ -213,6 +246,10 @@ export default async function run_(): Promise<void> {
       expect(said[2]).toBe('The question stays on the screen.');
       expect(shown.join()).toBe('q1');
       expect(questions.hear('Dann mach die Tests.', 900)).toBe(false);
+      // Lotsman said so, thus a "ja" later in the talk is to something else.
+      for (const word of ['Ja.', 'Nein.']) expect(questions.hear(word, 60_000)).toBe(false);
+      questions.next();
+      expect(said.length).toBe(3);
       expect(settled.length).toBe(0);
     });
 
@@ -258,6 +295,87 @@ export default async function run_(): Promise<void> {
       }
       expect(said.length).toBe(5);
       expect(questions.hear('Ja.', 900)).toBe(false);
+    });
+
+    await it('no answer once something else was said after it; it is said again', async () => {
+      // With the real voice queue, by each way something can come after a question.
+      const ways: Record<string, (aloud: ReturnType<typeof readAloud>) => void> = {
+        'a sentence of a reply': (aloud) => aloud.feed('Soll ich auch die Tests anpassen? Dann '),
+        'the end of a reply': (aloud) => {
+          aloud.feed('Soll ich auch die Tests anpassen?');
+          aloud.end();
+        },
+        'what "Warte" kept': (aloud) => {
+          aloud.hold();
+          aloud.feed('Soll ich auch die Tests anpassen? Dann ');
+          aloud.release();
+        },
+        'a filler': (aloud) => aloud.acknowledge('Mmh…'),
+        // The voice was over; what is silenced now is not the question.
+        'a reply after a tap': (aloud) => {
+          aloud.stop();
+          aloud.feed('Soll ich auch die Tests anpassen? Dann ');
+        },
+      };
+      for (const [way, between] of Object.entries(ways)) {
+        const said: string[] = [];
+        let speaking = false;
+        const aloud = readAloud({
+          engine: {
+            utterance: (text) => ({ text }),
+            synthesis: {
+              speak: ({ text }) => {
+                said.push(text);
+                speaking = true;
+              },
+              cancel: () => void (speaking = false),
+              get speaking() {
+                return speaking;
+              },
+            },
+          },
+        });
+        aloud.setConversation(true);
+        const settled: Array<string | null> = [];
+        const questions = new SpokenQuestions({
+          mode: () => 'answer',
+          quiet: () => !aloud.audible,
+          say: (text) => aloud.line(text),
+          settle: (_id, option) => settled.push(option),
+        });
+        questions.ask({ id: 'q1', view: edit }, CWD);
+        speaking = false;
+        between(aloud);
+        speaking = false;
+        expect(`${way}: ${questions.hear('Ja.', 900)}`).toBe(`${way}: false`);
+        expect(questions.hear('Nein.', 900)).toBe(false);
+        expect(settled.length).toBe(0);
+        questions.next();
+        expect(said[said.length - 1]).toBe(said[0]);
+        speaking = false;
+        expect(questions.hear('Ja.', 900)).toBe(true);
+        expect(settled.join()).toBe('once');
+      }
+    });
+
+    await it('a reply that goes on and on leaves it to the screen', async () => {
+      const { ask, questions, said, lines, shown } = chat();
+      ask('q1');
+      for (let i = 0; i < QUESTION_REPEATS + 3; i++) {
+        lines[lines.length - 1]!.followed = true;
+        questions.next();
+      }
+      expect(said.length).toBe(1 + QUESTION_REPEATS + 1);
+      expect(said[said.length - 1]).toBe('The question stays on the screen.');
+      expect(shown.join()).toBe('q1');
+    });
+
+    await it('"nein" after something else declines nothing that needs a tap either', async () => {
+      const { ask, questions, lines, settled } = chat();
+      ask('q1', view('delete', {}, `${CWD}/a.ts`));
+      lines[0]!.followed = true;
+      for (const word of ['Ja.', 'Nein.']) expect(questions.hear(word, 900)).toBe(false);
+      expect(settled.length).toBe(0);
     });
 
     await it('one after the other', async () => {

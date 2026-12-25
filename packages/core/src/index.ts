@@ -1990,6 +1990,7 @@ export {
 export {
   ANSWER_ECHO_MS,
   closedAnswer,
+  QUESTION_REPEATS,
   QUESTION_TRIES,
   speakQuestion,
   SpokenQuestions,

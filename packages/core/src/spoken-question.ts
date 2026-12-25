@@ -11,7 +11,9 @@
  *
  * **An answer counts only if it began after the question was said to its end.** The first question
  * contains neither "ja" nor "nein"; the second one does, so there the answer must also come
- * `ANSWER_ECHO_MS` later: Lotsman's own voice, heard back, must not answer.
+ * `ANSWER_ECHO_MS` later: Lotsman's own voice, heard back, must not answer. **And only while the question
+ * is the last thing Lotsman said**: a "ja" after a sentence of an answer may be meant for that one, so it is
+ * a message, and the question is said again.
  *
  * **The card on the screen is the question; this only speaks for it.** A tap, another device or a
  * stopped turn answers it as ever (`drop`), nothing here times out, and nothing said is ever a yes by
@@ -36,6 +38,8 @@ export type SpokenQuestionMode = 'answer' | 'tell';
 export const ANSWER_ECHO_MS = 700;
 /** How often a question is said before it is left to the screen. */
 export const QUESTION_TRIES = 2;
+/** How often it is said again because something else was read aloud after it. */
+export const QUESTION_REPEATS = 3;
 /** Longer than this is not read out, so it is not allowed by voice either. */
 const NAME_MAX = 60;
 const NAMES_MAX = 3;
@@ -60,11 +64,15 @@ export interface SpokenQuestion {
   readonly byVoice: boolean;
 }
 
-/** Words of a command that delete, force or raise rights: never by voice. */
+/**
+ * Words of a command that delete, throw work away, force, raise rights or reach other people: never by
+ * voice. A help, not a proof: `npm test` runs what the project says.
+ */
 const RISKY: ReadonlySet<string> = new Set(
   (
     'rm rmdir unlink shred dd mkfs truncate delete del remove uninstall purge prune clean drop destroy reset ' +
-    'wipe erase force hard sudo doas su pkexec run0 chmod chown kill killall pkill login logout auth eval exec'
+    'wipe erase force hard sudo doas su pkexec run0 chmod chown kill killall pkill login logout auth eval exec ' +
+    'restore checkout revert publish deploy push merge release'
   ).split(' '),
 );
 /** The keys of a command's input that change nothing about what is run. */
@@ -201,7 +209,14 @@ function commandToSay(input: Record<string, unknown> | null): string | null {
   if (said.length > NAME_MAX || !/^[\p{L}\p{N}][\p{L}\p{N} ._:/=@-]*$/u.test(said)) return null;
   // A single letter is a switch nobody would understand from hearing it (`-f`, `-D`).
   if (/(^|\s)-\p{L}/u.test(said)) return null;
+  if (said.split(/\s+/).some(swallowed)) return null;
   return echoTokens(said).some((word) => RISKY.has(word)) ? null : said;
+}
+
+/** A word a voice leaves out or changes: only signs (`.`, `--`), or a dot that nobody hears (`.env`, `../a`). */
+function swallowed(word: string): boolean {
+  if (!/[\p{L}\p{N}]/u.test(word) || word.includes('..')) return true;
+  return word.split(/[/=:@]/).some((part) => part.startsWith('.'));
 }
 
 /** The host of a plain address; one that carries data along (a query, a login) is not said in full. */
@@ -248,7 +263,9 @@ interface Waiting {
   tries: number;
   /** How often the voice failed on it. */
   failures: number;
-  /** Only the screen is left: too many unclear answers. */
+  /** How often something else was said after it. */
+  overtaken: number;
+  /** Only the screen is left, and Lotsman has said so: from then on every word is a message. */
   left: boolean;
   /** Said together with others: "nein" would not say to which. */
   grouped: boolean;
@@ -296,6 +313,7 @@ export class SpokenQuestions {
       one.line = null;
       one.tries = 0;
       one.failures = 0;
+      one.overtaken = 0;
       one.left = false;
       one.grouped = false;
     }
@@ -306,7 +324,10 @@ export class SpokenQuestions {
     const mode = this.#opts.mode();
     if (mode === null || !this.#opts.quiet()) return;
     if (this.#current?.line?.failed) this.#unsaid(this.#current);
-    if (this.#current !== null && !this.#over(this.#current)) return;
+    if (this.#current !== null && !this.#over(this.#current)) {
+      if (this.#current.line?.followed) this.#sayAgain(this.#current, mode);
+      return;
+    }
     const unsaid = this.#waiting.filter((one) => one.tries === 0);
     const [first] = unsaid;
     if (first === undefined) return;
@@ -341,9 +362,10 @@ export class SpokenQuestions {
     const mode = this.#opts.mode();
     const current = this.#current;
     if (mode === null || current === null || current.line === null) return false;
+    if (current.left || current.line.followed) return false;
     const answer = closedAnswer(text);
     const said = current.said(mode);
-    if (answer === null && (current.left || !said.byVoice || isCorrection(text))) return false;
+    if (answer === null && (!said.byVoice || isCorrection(text))) return false;
     const heardOut =
       !current.line.cut && sinceVoiceMs !== null && sinceVoiceMs >= (current.words ? ANSWER_ECHO_MS : 0);
     const answerable = mode === 'answer' && current.question !== undefined && !current.grouped;
@@ -356,12 +378,9 @@ export class SpokenQuestions {
       if (heardOut) this.#repeat(current, tapSentence());
       return true;
     }
-    if (current.left) return false;
     this.#opts.onUnclear?.(text);
     if (current.tries >= QUESTION_TRIES) {
-      current.left = true;
-      this.#repeat(current, _('The question stays on the screen.'));
-      this.#opts.show?.(current.id);
+      this.#leave(current);
       return true;
     }
     this.#say(current, { text: `${said.text} ${_('Please say yes or no.')}`, byVoice: true });
@@ -377,6 +396,7 @@ export class SpokenQuestions {
       words: false,
       tries: 0,
       failures: 0,
+      overtaken: 0,
       left: false,
       grouped: false,
       ...(question ? { question } : {}),
@@ -393,6 +413,18 @@ export class SpokenQuestions {
       other.grouped = false;
       other.tries = ++other.failures < QUESTION_TRIES ? 0 : QUESTION_TRIES;
     }
+  }
+
+  /** Something was read aloud after it: once more, but not after every sentence of a long answer. */
+  #sayAgain(one: Waiting, mode: SpokenQuestionMode): void {
+    if (one.overtaken >= QUESTION_REPEATS) this.#leave(one);
+    else if (this.#repeat(one, one.said(mode).text)) one.overtaken++;
+  }
+
+  #leave(one: Waiting): void {
+    one.left = true;
+    this.#repeat(one, _('The question stays on the screen.'));
+    this.#opts.show?.(one.id);
   }
 
   /** Nothing said now would be an answer to it, so the next question may be said. */
