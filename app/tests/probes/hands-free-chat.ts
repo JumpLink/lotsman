@@ -33,6 +33,8 @@
  * is skipped and says so; with one outside the system paths, prefix `GI_TYPELIB_PATH=<prefix>/girepository-1.0
  * LD_LIBRARY_PATH=<prefix>` as `priel-keyboard-inset.ts` does.
  */
+import '../support/run-folder.ts';
+
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';

@@ -8,6 +8,8 @@
  * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{looking,list,details,ask,after,kept}.png`; `PROBE_WIDTH` and the
  * way to run it as in `mcp-page.ts`.
  */
+import '../support/run-folder.ts';
+
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';

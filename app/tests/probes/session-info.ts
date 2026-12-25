@@ -14,6 +14,8 @@
  * "token" one of them is configured with is made up, and the probe checks that it is never shown.
  * Exits 1 when a case fails.
  */
+import '../support/run-folder.ts';
+
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

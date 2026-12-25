@@ -14,6 +14,8 @@
  *
  * `PROBE_PNG` is a path prefix: `<prefix>-<width>-{running,asked,ended}.png`. Exits 1 on any failure.
  */
+import '../support/run-folder.ts';
+
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Graphene from '@girs/graphene-1.0';

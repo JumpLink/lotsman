@@ -6,6 +6,8 @@
  *   gjsify run dist/memory-cause.gjs.mjs
  */
 
+import '../support/run-folder.ts';
+
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
