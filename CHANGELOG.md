@@ -378,6 +378,9 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **The shipped opencode starts again.** Since 0.6 (opencode 2.1.4) Lotsman gave its own copy a blank `OPENCODE_DB`.
+  opencode then took its data folder for the database file, closed that folder (`0600`) and ended at once, and so did
+  every later start. The variable has a name now, and a folder that was closed is opened again.
 - **`lotsman_session_ask` waits for its answer.** The tool gave up after 10 s while the window waits up to 30 s for the
   turn, so a question that had arrived was reported as "No Lotsman window answered" and asked again. A call nobody
   answered now takes its request back and says that nothing was done, or that it was taken up and may still happen.

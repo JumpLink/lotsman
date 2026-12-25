@@ -28,7 +28,7 @@
         "OPENCODE_CONFIG": "",
         "OPENCODE_CONFIG_DIR": "",
         "OPENCODE_CONFIG_CONTENT": "",
-        "OPENCODE_DB": ""
+        "OPENCODE_DB": "opencode.db"
       },
       "refreshed": "2026-10-26",
       "installPath": "/app/extra/agents/opencode",
