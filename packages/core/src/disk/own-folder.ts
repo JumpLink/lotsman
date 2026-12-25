@@ -274,7 +274,10 @@ export function ownFolderMade(output: string, branch: string): OwnFolderProblem 
 }
 
 /** The line under the switch. */
-export function ownFolderLine({ from, fetchedAt }: OwnFolderOffer, now: Date): string {
+export function ownFolderLine(
+  { from, fetchedAt }: Pick<OwnFolderOffer, 'from' | 'fetchedAt'>,
+  now: Date,
+): string {
   const branch = { branch: from };
   if (fetchedAt === null)
     return fmt(

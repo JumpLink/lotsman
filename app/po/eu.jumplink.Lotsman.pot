@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 15:52+0100\n"
+"POT-Creation-Date: 2026-12-25 16:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -580,8 +580,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:313 app/src/frontends/gui/window.ts:3812
-#: app/src/frontends/gui/window.ts:4696
+#: app/src/core/session-host.ts:336 app/src/frontends/gui/window.ts:3822
+#: app/src/frontends/gui/window.ts:4706
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -1371,44 +1371,44 @@ msgstr ""
 msgid "Memory is fine again."
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:477 app/src/frontends/cli/listen.ts:511
-#: app/src/frontends/cli/listen.ts:518 app/src/frontends/cli/listen.ts:520
-#: app/src/frontends/cli/listen.ts:546 app/src/frontends/cli/listen.ts:554
-#: app/src/frontends/cli/listen.ts:601
+#: app/src/frontends/cli/listen.ts:477 app/src/frontends/cli/listen.ts:512
+#: app/src/frontends/cli/listen.ts:519 app/src/frontends/cli/listen.ts:521
+#: app/src/frontends/cli/listen.ts:548 app/src/frontends/cli/listen.ts:556
+#: app/src/frontends/cli/listen.ts:603
 msgid "  sessions: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:548
+#: app/src/frontends/cli/listen.ts:550
 msgid "  sessions: a window opened now runs its chats here"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:562
+#: app/src/frontends/cli/listen.ts:564
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:569
+#: app/src/frontends/cli/listen.ts:571
 msgid "  sessions: not hosted ({reason})"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:589
+#: app/src/frontends/cli/listen.ts:591
 msgid "Agent update"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:592
+#: app/src/frontends/cli/listen.ts:594
 msgid "  agent updates: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:613
+#: app/src/frontends/cli/listen.ts:615
 msgid "  stopping: {why}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:622
+#: app/src/frontends/cli/listen.ts:624
 msgid "  window answer: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:625
+#: app/src/frontends/cli/listen.ts:627
 msgid "  window answer: {reason}"
 msgstr ""
 
@@ -1952,7 +1952,7 @@ msgstr ""
 
 #: app/src/frontends/gui/accounts-page.ts:263
 #: app/src/frontends/gui/accounts-page.ts:342
-#: app/src/frontends/gui/chat-folders.ts:195
+#: app/src/frontends/gui/chat-folders.ts:194
 #: app/src/frontends/gui/disk-page.ts:200
 #: app/src/frontends/gui/preferences.ts:1015
 msgid "Folder"
@@ -2112,44 +2112,40 @@ msgstr ""
 msgid "The folder was deleted"
 msgstr ""
 
-#: app/src/frontends/gui/chat-folders.ts:151
-msgid "The folder stays: {reason}"
-msgstr ""
-
-#: app/src/frontends/gui/chat-folders.ts:174
+#: app/src/frontends/gui/chat-folders.ts:171
 msgid "Saved, but another folder is at its place"
 msgstr ""
 
-#: app/src/frontends/gui/chat-folders.ts:178
+#: app/src/frontends/gui/chat-folders.ts:177
 msgid "Kept for files that git ignores"
 msgstr ""
 
-#: app/src/frontends/gui/chat-folders.ts:178
+#: app/src/frontends/gui/chat-folders.ts:177
 msgid "Holds files that git ignores"
 msgstr ""
 
-#: app/src/frontends/gui/chat-folders.ts:180
+#: app/src/frontends/gui/chat-folders.ts:179
 msgid "Its chat was deleted"
 msgstr ""
 
-#: app/src/frontends/gui/chat-folders.ts:188
+#: app/src/frontends/gui/chat-folders.ts:187
 #: app/src/frontends/gui/disk-page.ts:164
 msgid "Size unknown"
 msgstr ""
 
-#: app/src/frontends/gui/chat-folders.ts:199
+#: app/src/frontends/gui/chat-folders.ts:198
 msgid "Branch"
 msgstr ""
 
-#: app/src/frontends/gui/chat-folders.ts:200
+#: app/src/frontends/gui/chat-folders.ts:199
 msgid "Ignored by git, not saved"
 msgstr ""
 
-#: app/src/frontends/gui/chat-folders.ts:205
+#: app/src/frontends/gui/chat-folders.ts:204
 msgid "What was saved is still there"
 msgstr ""
 
-#: app/src/frontends/gui/chat-folders.ts:207
+#: app/src/frontends/gui/chat-folders.ts:206
 msgid ""
 "The chat goes on in the folder that is there now. To bring back what was "
 "saved, move or rename that folder. The chat then offers it again."
@@ -2159,22 +2155,26 @@ msgstr ""
 msgid "Open the chat to bring the folder back"
 msgstr ""
 
-#: app/src/frontends/gui/chat-folders.ts:215
+#: app/src/frontends/gui/chat-folders.ts:217
+msgid "Open the chat to make the folder again"
+msgstr ""
+
+#: app/src/frontends/gui/chat-folders.ts:218
 #: app/src/frontends/gui/disk-page.ts:216
 msgid "Session"
 msgstr ""
 
-#: app/src/frontends/gui/chat-folders.ts:232
+#: app/src/frontends/gui/chat-folders.ts:235
 #: app/src/frontends/gui/session-list.ts:167
 #: app/src/frontends/gui/window.blp:462
 msgid "Delete…"
 msgstr ""
 
-#: app/src/frontends/gui/chat-folders.ts:232
+#: app/src/frontends/gui/chat-folders.ts:235
 msgid "Remove Now…"
 msgstr ""
 
-#: app/src/frontends/gui/chat-folders.ts:240
+#: app/src/frontends/gui/chat-folders.ts:243
 msgid "Removing…"
 msgstr ""
 
@@ -2183,7 +2183,7 @@ msgid "Continue All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:106
-#: app/src/frontends/gui/window.ts:3787
+#: app/src/frontends/gui/window.ts:3797
 msgid "OK"
 msgstr ""
 
@@ -2205,7 +2205,7 @@ msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:125
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:816
+#: app/src/frontends/gui/window.ts:818
 msgid "Open"
 msgstr ""
 
@@ -2611,7 +2611,7 @@ msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:1049
+#: app/src/frontends/gui/main.ts:1050
 msgid ""
 "Lotsman is an AI assistant for your computer that works with different "
 "providers. It answers questions, works on your files and takes care of tasks "
@@ -2685,7 +2685,7 @@ msgstr ""
 msgid "Only Lotsman on"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:2782
+#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:2784
 msgid "Undo"
 msgstr ""
 
@@ -3499,7 +3499,7 @@ msgstr ""
 #: app/src/frontends/gui/preferences.ts:280
 #: app/src/frontends/gui/preferences.ts:287
 #: app/src/frontends/gui/preferences.ts:926
-#: app/src/frontends/gui/remote-sessions.ts:495
+#: app/src/frontends/gui/remote-sessions.ts:534
 msgid "Agent"
 msgstr ""
 
@@ -3683,8 +3683,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:990
 #: app/src/frontends/gui/session-list.ts:237
-#: app/src/frontends/gui/window.blp:348 app/src/frontends/gui/window.ts:2424
-#: app/src/frontends/gui/window.ts:3252
+#: app/src/frontends/gui/window.blp:348 app/src/frontends/gui/window.ts:2426
+#: app/src/frontends/gui/window.ts:3262
 msgid "Main session"
 msgstr ""
 
@@ -3855,6 +3855,10 @@ msgstr ""
 msgid "Deleting"
 msgstr ""
 
+#: app/src/frontends/gui/remote-folder-switch.ts:115
+msgid "Its setup command runs before your first message."
+msgstr ""
+
 #: app/src/frontends/gui/remote-questions.ts:79
 #: app/src/frontends/gui/remote-questions.ts:110
 msgid "Open questions"
@@ -3872,63 +3876,67 @@ msgstr ""
 msgid "Question from {device}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:160
+#: app/src/frontends/gui/remote-sessions.ts:171
 msgid ""
 "Sessions of other devices are not shown while `lotsman listen` runs the "
 "device node."
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:450
-#: app/src/frontends/gui/remote-sessions.ts:523
+#: app/src/frontends/gui/remote-sessions.ts:188
+msgid "Change Folder or Branch"
+msgstr ""
+
+#: app/src/frontends/gui/remote-sessions.ts:489
+#: app/src/frontends/gui/remote-sessions.ts:580
 msgid "New session"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:451
-#: app/src/frontends/gui/remote-sessions.ts:614
+#: app/src/frontends/gui/remote-sessions.ts:490
+#: app/src/frontends/gui/remote-sessions.ts:678
 msgid "Session on {device}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:474
+#: app/src/frontends/gui/remote-sessions.ts:513
 msgid "This window reaches no device node."
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:483
+#: app/src/frontends/gui/remote-sessions.ts:522
 msgid "That device offers no agent to start."
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:488
+#: app/src/frontends/gui/remote-sessions.ts:527
 msgid "Run where? {device} · {os} {arch}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:498
-#: app/src/frontends/gui/remote-sessions.ts:501
+#: app/src/frontends/gui/remote-sessions.ts:541
+#: app/src/frontends/gui/remote-sessions.ts:544
 msgid "Folder on {device}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:511
-#: app/src/frontends/gui/window.ts:1634
+#: app/src/frontends/gui/remote-sessions.ts:557
+#: app/src/frontends/gui/window.ts:1636
 msgid "Start"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:553
-#: app/src/frontends/gui/remote-sessions.ts:557
+#: app/src/frontends/gui/remote-sessions.ts:617
+#: app/src/frontends/gui/remote-sessions.ts:621
 msgid "Browse folders"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:570
+#: app/src/frontends/gui/remote-sessions.ts:634
 msgid "The device sent no folder list."
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:575
+#: app/src/frontends/gui/remote-sessions.ts:639
 msgid "No subfolders"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:593
-#: app/src/frontends/gui/remote-sessions.ts:596
+#: app/src/frontends/gui/remote-sessions.ts:657
+#: app/src/frontends/gui/remote-sessions.ts:660
 msgid "Device"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:615
+#: app/src/frontends/gui/remote-sessions.ts:679
 msgid "On {device} · read only"
 msgstr ""
 
@@ -4023,7 +4031,7 @@ msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:165
 #: app/src/frontends/gui/window.blp:189 app/src/frontends/gui/window.blp:456
-#: app/src/frontends/gui/window.ts:2880
+#: app/src/frontends/gui/window.ts:2882
 msgid "Unarchive"
 msgstr ""
 
@@ -4434,80 +4442,80 @@ msgstr ""
 msgid "Open Folder"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:815
+#: app/src/frontends/gui/window.ts:817
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1063 app/src/frontends/gui/window.ts:1069
-#: app/src/frontends/gui/window.ts:1072
+#: app/src/frontends/gui/window.ts:1065 app/src/frontends/gui/window.ts:1071
+#: app/src/frontends/gui/window.ts:1074
 msgid "Details"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1063
+#: app/src/frontends/gui/window.ts:1065
 msgid "Got it"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1254
+#: app/src/frontends/gui/window.ts:1256
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2621
+#: app/src/frontends/gui/window.ts:2623
 msgid "The folder could not be opened: {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2625
+#: app/src/frontends/gui/window.ts:2627
 msgid "it is not there"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2649
+#: app/src/frontends/gui/window.ts:2651
 msgid "Session ID copied"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2672
+#: app/src/frontends/gui/window.ts:2674
 msgid "Back to {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2702
+#: app/src/frontends/gui/window.ts:2704
 msgid "The chat it belongs to is just being closed. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2715
+#: app/src/frontends/gui/window.ts:2717
 msgid "Tell the subagent “{name}”:"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3557
+#: app/src/frontends/gui/window.ts:3567
 msgid "{n} chat stayed where it was"
 msgid_plural "{n} chats stayed where they were"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/window.ts:3571
+#: app/src/frontends/gui/window.ts:3581
 msgid "Subagent of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3654
+#: app/src/frontends/gui/window.ts:3664
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3661 app/src/frontends/gui/window.ts:3749
+#: app/src/frontends/gui/window.ts:3671 app/src/frontends/gui/window.ts:3759
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3664 app/src/frontends/gui/window.ts:3763
+#: app/src/frontends/gui/window.ts:3674 app/src/frontends/gui/window.ts:3773
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3667
+#: app/src/frontends/gui/window.ts:3677
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3676 app/src/frontends/gui/window.ts:3733
+#: app/src/frontends/gui/window.ts:3686 app/src/frontends/gui/window.ts:3743
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3764
+#: app/src/frontends/gui/window.ts:3774
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 

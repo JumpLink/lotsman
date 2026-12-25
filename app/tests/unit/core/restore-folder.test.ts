@@ -7,6 +7,8 @@ import {
   boundSession,
   conversationRecord,
   loadsElsewhere,
+  missingFolderBody,
+  NotRemadeError,
   NotRestoredError,
   undelivered,
   waitingToGoOn,
@@ -23,15 +25,28 @@ type Saved = { at: number; commits: number; files: number; branch: string | null
 const SAVED: Saved = { at: START, commits: 2, files: 1, branch: 'feat/a' };
 
 function chat(
-  options: FixtureAgentOptions & { agentId?: string; saved?: Saved; hold?: boolean; setup?: string } = {},
+  options: FixtureAgentOptions & {
+    agentId?: string;
+    saved?: Saved;
+    hold?: boolean;
+    setup?: string;
+    lost?: boolean;
+    /** Its agent is a process that goes on after a turn. */
+    runs?: boolean;
+  } = {},
 ) {
   const agent = new FixtureAgent({ sessionId: ID, ...options });
   const there = new Set<string>(['/fixture/other']);
   const made: string[] = [];
   const turns: TranscriptEntry[] = [];
-  const fail: { make?: Error; back?: Error } = {};
+  const fail: { make?: Error; back?: Error; again?: Error } = {};
   /** The chat's own worktree, saved; `asked` are the repositories the way back was given. */
-  const saved = { view: (options.saved ?? null) as Saved | null, asked: [] as (string | null)[], runs: 0 };
+  const saved = {
+    view: (options.saved ?? null) as Saved | null,
+    asked: [] as (string | null)[],
+    runs: 0,
+    again: 0,
+  };
   let release: () => void = () => {};
   const held = options.hold ? new Promise<void>((done) => (release = done)) : Promise.resolve();
   let tick = 0;
@@ -63,6 +78,14 @@ function chat(
       },
       savedFolder: {
         look: () => saved.view,
+        isLost: (cwd) => options.lost === true && !there.has(cwd),
+        remake: async (cwd) => {
+          saved.again += 1;
+          await held;
+          if (fail.again) throw fail.again;
+          there.add(cwd);
+          return { news: { how: 'again', branch: 'feat/a', checkout: '/fixture/main' } };
+        },
         restore: async (cwd, repository) => {
           saved.asked.push(repository);
           await held;
@@ -88,6 +111,7 @@ function chat(
         opened += 1;
         const client = new AcpClient({ transport: agent.transport, gate: o.gate });
         await client.initialize();
+        if (options.runs) o.onSpawn?.(() => client.close());
         return { client, logLines: [], agentInfo: 'FixtureAgent 0.1.0', close: () => client.close() };
       },
     });
@@ -246,6 +270,93 @@ export default async () => {
       expect(session.snapshot.missingFolder).toBe(null);
       await session.prompt('go on');
       expect(h.heard()).toStrictEqual(['go on']);
+    });
+  });
+
+  await describe('restore-folder — its own worktree, removed by somebody', async () => {
+    await it('a message does not bring it back, and the card says that nothing was saved', async () => {
+      const h = chat({ lost: true });
+      const session = h.open();
+      expect(session.snapshot.missingFolder).toStrictEqual({ cwd: GONE, elsewhere: true, lost: {} });
+      const body = missingFolderBody(session.snapshot.missingFolder!);
+      expect(body).toContain('Nothing was saved');
+      await session.prompt('go on');
+      expect([h.opened(), h.saved.again, h.made, undelivered(h.turns).length]).toStrictEqual([0, 0, [], 1]);
+    });
+
+    await it('is made again when the person says so, and the agent hears what is gone', async () => {
+      const h = chat({ lost: true, hold: true });
+      const session = h.open();
+      const making = session.restoreFolder(null, 'again');
+      expect(session.snapshot.missingFolder?.lost).toStrictEqual({ coming: true });
+      h.release();
+      await making;
+      expect([h.saved.again, h.made, session.snapshot.missingFolder]).toStrictEqual([1, [], null]);
+      expect(h.turns[0]!.text).toContain('feat/a');
+      expect(h.record().folderNews?.how).toBe('again');
+      await h.open().prompt('go on');
+      for (const part of ['removed by somebody', 'saved nothing', 'the branch feat/a', 'git status'])
+        expect(h.heard()[0]).toContain(part);
+    });
+
+    await it('says why it could not be, and the other ways are still there', async () => {
+      const h = chat({ lost: true });
+      h.fail.again = new NotRemadeError({ why: 'branch' });
+      const session = h.open();
+      expect(await refusal(session.restoreFolder(null, 'again'))).toContain('branch is not there');
+      expect(session.snapshot.missingFolder?.lost).toStrictEqual({ stuck: true });
+      session.lookAtOwnFolder();
+      expect(session.snapshot.missingFolder?.lost).toStrictEqual({ stuck: true });
+      await session.restoreFolder(null, 'without');
+      expect([h.made, session.snapshot.missingFolder]).toStrictEqual([[GONE], null]);
+    });
+
+    await it('an open chat notices it, and one whose folder is no worktree is never made again', async () => {
+      const h = chat({ lost: true });
+      h.there.add(GONE);
+      const session = h.open();
+      session.lookAtOwnFolder();
+      expect(session.snapshot.missingFolder).toBe(null);
+      h.there.delete(GONE);
+      session.lookAtOwnFolder();
+      expect(session.snapshot.missingFolder?.lost).toStrictEqual({});
+      const plain = chat();
+      await refusal(plain.open().restoreFolder(null, 'again'));
+      expect([plain.saved.again, plain.made]).toStrictEqual([0, []]);
+    });
+  });
+
+  await describe('restore-folder — its own worktree, removed while its agent rests', async () => {
+    await it('is noticed, no message goes to that agent, and it ends before the folder is made', async () => {
+      const h = chat({ lost: true, runs: true });
+      h.there.add(GONE);
+      const session = h.open();
+      await session.prompt('one');
+      session.lookAtOwnFolder();
+      expect(session.snapshot.missingFolder).toBe(null);
+      h.there.delete(GONE);
+      session.lookAtOwnFolder();
+      expect(session.snapshot.missingFolder?.lost).toStrictEqual({});
+      expect(session.snapshot.attachment.status).toBe('attached');
+      await session.prompt('two');
+      expect(h.heard()).toStrictEqual(['one']);
+      await session.restoreFolder(null, 'again');
+      expect([session.snapshot.attachment.status, session.snapshot.missingFolder]).toStrictEqual([
+        'none',
+        null,
+      ]);
+    });
+
+    await it('with a folder that no worktree was, a running agent goes on as before', async () => {
+      const h = chat({ runs: true });
+      h.there.add(GONE);
+      const session = h.open();
+      await session.prompt('one');
+      h.there.delete(GONE);
+      session.lookAtOwnFolder();
+      expect(session.snapshot.missingFolder).toBe(null);
+      await session.prompt('two');
+      expect(h.heard()).toStrictEqual(['one', 'two']);
     });
   });
 

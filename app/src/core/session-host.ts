@@ -35,6 +35,7 @@ import {
   storedSubagent,
   subagentReadOnly,
   listFolders,
+  lookAtOwnFolders,
   LinkCaller,
   LimitMemory,
   NodeLock,
@@ -92,7 +93,13 @@ import { configCacheFile, listenPaths, ownFoldersRoot } from './paths.ts';
 import { quotaStore } from './quota.ts';
 import { agentCallsOpen, remoteAgentReach } from './agent-calls.ts';
 import { devicePaths, readDevices } from './devices-state.ts';
-import { contextLimitSetting, folderSetupOf, keepsArchivedFolders, readSettings } from './settings.ts';
+import {
+  contextLimitSetting,
+  folderSetupOf,
+  keepsArchivedFolders,
+  readSettings,
+  wantsOwnFolder,
+} from './settings.ts';
 import { serversWithoutWindow, withOwnToken } from './listen-mcp.ts';
 import { vouchFor } from './main-session.ts';
 
@@ -166,6 +173,8 @@ export function hostSessionOptions(
   info: () => HostInfo;
   /** A folder's subfolders for that form's picker (#323). */
   folders: NonNullable<HostServerOptions['folders']>;
+  /** What a worktree for a new chat in a folder would be (ADR 0060), for that form's switch. */
+  worktreeOffer: NonNullable<HostServerOptions['worktreeOffer']>;
   /** A device's new session by agent key (`agentChoiceKey`, from `info`) and folder, resolved here. */
   startFor: NonNullable<HostServerOptions['startFor']>;
   /** A started session's parent, display only (ADR 0034 amendment §11). */
@@ -283,6 +292,20 @@ export function hostSessionOptions(
       })),
     }),
     folders: (path) => listFolders(path),
+    worktreeOffer: async (cwd, branch) => {
+      const found = await worktrees.check(cwd, { branch });
+      if ('why' in found) return found;
+      const { from, fetchedAt, common } = found;
+      const { settings } = readSettings(paths.settingsFile);
+      return {
+        common,
+        from,
+        fetchedAt,
+        setsUp: folderSetupOf(settings, common) !== null,
+        goes: process.platform === 'linux' && !keepsArchivedFolders(settings),
+        on: wantsOwnFolder(settings, common),
+      };
+    },
     startFor: ({ agent, cwd }) => {
       const [id, source, account] = agent.split(':');
       if (!id || (source !== 'host' && source !== 'bundled')) throw new Error(`unknown agent ${agent}`);
@@ -371,6 +394,8 @@ export function hostSessionOptions(
       savedFolder: {
         look: (cwd) => keeper.saved(cwd),
         restore: (cwd, repository) => keeper.restoreFor(cwd, repository),
+        isLost: (cwd) => keeper.isLost(cwd),
+        remake: (cwd) => keeper.remakeFor(cwd),
       },
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
       resolveAgent: async (id, source, account) => {
@@ -409,6 +434,7 @@ export async function startSessionHost(options: {
   /** A device's "Run where?" (plan 4.5). */
   readonly info?: HostServerOptions['info'];
   readonly folders?: HostServerOptions['folders'];
+  readonly worktreeOffer?: HostServerOptions['worktreeOffer'];
   readonly startFor?: HostServerOptions['startFor'];
   readonly setParent?: HostServerOptions['setParent'];
   readonly agentReach?: HostServerOptions['agentReach'];
@@ -433,6 +459,7 @@ export async function startSessionHost(options: {
         ...(options.deviceRights ? { deviceRights: options.deviceRights } : {}),
         ...(options.info ? { info: options.info } : {}),
         ...(options.folders ? { folders: options.folders } : {}),
+        ...(options.worktreeOffer ? { worktreeOffer: options.worktreeOffer } : {}),
         ...(options.startFor ? { startFor: options.startFor } : {}),
         ...(options.setParent ? { setParent: options.setParent } : {}),
         ...(options.agentReach ? { agentReach: options.agentReach } : {}),
@@ -449,7 +476,11 @@ export async function startSessionHost(options: {
     lock.release();
     throw error;
   }
-  const timer = setInterval(() => lock.touch(), HOST_HEARTBEAT_MS);
+  const timer = setInterval(() => {
+    lock.touch();
+    // A window here asks often enough by itself; a paired device does not.
+    lookAtOwnFolders(options.service);
+  }, HOST_HEARTBEAT_MS);
   let closed = false;
   return {
     host: {

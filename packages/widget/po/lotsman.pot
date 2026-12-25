@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 15:52+0100\n"
+"POT-Creation-Date: 2026-12-25 16:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -170,96 +170,97 @@ msgid ""
 "ANTHROPIC_API_KEY. Lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:632
+#: packages/core/src/agent-session.ts:635
 msgid ""
 "Lotsman may start this session by itself, so it asks you every time. That "
 "cannot be changed here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:635
+#: packages/core/src/agent-session.ts:638
 msgid ""
 "This session must ask before the agent does anything, and the agent could "
 "not be set to ask. Nothing was sent."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2198 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:2208 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2200
+#: packages/core/src/agent-session.ts:2210
 msgid "The chat is on its way to another account."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2217
+#: packages/core/src/agent-session.ts:2227
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2222
+#: packages/core/src/agent-session.ts:2232
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2237
+#: packages/core/src/agent-session.ts:2247
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2304
+#: packages/core/src/agent-session.ts:2314
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2305
+#: packages/core/src/agent-session.ts:2315
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2310
+#: packages/core/src/agent-session.ts:2320
 msgid "Still running: {names}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3111
+#: packages/core/src/agent-session.ts:3134
 msgid "Its folder cannot be changed now."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3121
+#: packages/core/src/agent-session.ts:3159
+#: packages/core/src/agent-session.ts:3227
 msgid "The folder cannot be created here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3126
+#: packages/core/src/agent-session.ts:3164
 msgid "The folder could not be created: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3132
+#: packages/core/src/agent-session.ts:3170
 msgid "This agent cannot go on with a chat in another folder."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3150
+#: packages/core/src/agent-session.ts:3188
 msgid "The chat could not be opened in {folder}: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3225
+#: packages/core/src/agent-session.ts:3284
 msgid "This chat cannot go on with another account."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3235
+#: packages/core/src/agent-session.ts:3294
 msgid ""
 "The agent is still working or waits for your answer. Change the account when "
 "it has finished."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3269
-#: packages/core/src/agent-session.ts:3273
+#: packages/core/src/agent-session.ts:3328
+#: packages/core/src/agent-session.ts:3332
 msgid "Another chat was opened meanwhile."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3282
+#: packages/core/src/agent-session.ts:3341
 msgid ""
 "The chat could not be opened with {account}, so it stays where it was: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:4195
+#: packages/core/src/agent-session.ts:4255
 #: packages/core/src/host/child-chat.ts:217
 msgid "The message did not go through: {reason}"
 msgstr ""
@@ -1151,62 +1152,101 @@ msgid_plural "It took {n} seconds."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/disk/over-folder.ts:134
+#: packages/core/src/disk/lost-folder.ts:97
+msgid "Its repository is not where it was, so the folder cannot be made again."
+msgstr ""
+
+#: packages/core/src/disk/lost-folder.ts:99
+msgid "Its branch is not there any more, so the folder cannot be made again."
+msgstr ""
+
+#: packages/core/src/disk/lost-folder.ts:101
+msgid ""
+"Its branch is checked out in another folder, so the folder cannot be made "
+"again."
+msgstr ""
+
+#: packages/core/src/disk/lost-folder.ts:103
+msgid "Somebody moved this folder with git. It is left where it is now."
+msgstr ""
+
+#: packages/core/src/disk/lost-folder.ts:105
+msgid "Something else is at its place now."
+msgstr ""
+
+#: packages/core/src/disk/lost-folder.ts:107
+#: packages/core/src/disk/saved-folder.ts:673
+msgid "Lotsman is at work on this folder already. Try again in a moment."
+msgstr ""
+
+#: packages/core/src/disk/lost-folder.ts:110
+msgid "The folder could not be made again."
+msgstr ""
+
+#: packages/core/src/disk/lost-folder.ts:111
+msgid "The folder could not be made again: {reason}."
+msgstr ""
+
+#: packages/core/src/disk/over-folder.ts:140
 msgid "and {count} more"
 msgid_plural "and {count} more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/disk/over-folder.ts:141
+#: packages/core/src/disk/over-folder.ts:147
 msgid "Its folder is saved and removed about an hour after archiving"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:143
+#: packages/core/src/disk/over-folder.ts:149
 msgid "Folder saved and removed"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:145
+#: packages/core/src/disk/over-folder.ts:152
+msgid "The folder was removed, and not by Lotsman. Nothing of it was saved."
+msgstr ""
+
+#: packages/core/src/disk/over-folder.ts:153
 msgid "The folder stays: {reason}"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:147
+#: packages/core/src/disk/over-folder.ts:155
 msgid ""
 "The folder stays, because it holds files that git ignores. They cannot be "
 "saved:"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:149
+#: packages/core/src/disk/over-folder.ts:157
 msgid "The folder stays, because you kept it for the files that git ignores"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:153
+#: packages/core/src/disk/over-folder.ts:161
 msgid "Remove Anyway"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:154
+#: packages/core/src/disk/over-folder.ts:162
 msgid "Keep Folder"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:183
+#: packages/core/src/disk/over-folder.ts:191
 msgid ""
 "Its working folder stays, because something in it cannot be saved. You find "
 "it in “Disk Use”."
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:187
+#: packages/core/src/disk/over-folder.ts:195
 msgid "Its saved working folder goes too."
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:188
+#: packages/core/src/disk/over-folder.ts:196
 msgid "Its saved working folder goes too, with {what} that exist only there."
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:192
+#: packages/core/src/disk/over-folder.ts:200
 msgid ""
 "Its working folder goes too. Everything in it is also in the repository."
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:193
+#: packages/core/src/disk/over-folder.ts:201
 msgid "Its working folder goes too, with {what} that exist only there."
 msgstr ""
 
@@ -1247,167 +1287,171 @@ msgstr ""
 msgid "The working folder for this chat could not be made: {reason}"
 msgstr ""
 
-#: packages/core/src/disk/own-folder.ts:281
+#: packages/core/src/disk/own-folder.ts:284
 msgid ""
 "A git worktree on a new branch from {branch}. Changes that are not committed "
 "do not come along."
 msgstr ""
 
-#: packages/core/src/disk/own-folder.ts:286
+#: packages/core/src/disk/own-folder.ts:289
 msgid ""
 "A git worktree on a new branch from {branch}, last fetched {age}. Changes "
 "that are not committed do not come along."
 msgstr ""
 
-#: packages/core/src/disk/own-folder.ts:294
+#: packages/core/src/disk/own-folder.ts:297
 msgid ""
 "An hour after you archive the chat, Lotsman saves the folder and removes it."
 msgstr ""
 
-#: packages/core/src/disk/own-folder.ts:301
+#: packages/core/src/disk/own-folder.ts:304
 msgid "The repository of this folder is {path}."
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:593
+#: packages/core/src/disk/saved-folder.ts:609
 msgid "A session works in it"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:595
+#: packages/core/src/disk/saved-folder.ts:611
 #: packages/core/src/disk/words.ts:55
 msgid "A program works in it"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:597
+#: packages/core/src/disk/saved-folder.ts:613
 msgid "A program that cannot be looked into may work in it"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:599
+#: packages/core/src/disk/saved-folder.ts:615
 #: packages/core/src/disk/words.ts:61
 msgid "A merge or rebase is not finished"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:601
+#: packages/core/src/disk/saved-folder.ts:617
 msgid "Its branch has no commit yet"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:603
+#: packages/core/src/disk/saved-folder.ts:619
 msgid "It has submodules, which cannot be saved"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:605
+#: packages/core/src/disk/saved-folder.ts:621
 msgid "Another repository or worktree is inside"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:607
+#: packages/core/src/disk/saved-folder.ts:623
 msgid "{size} would have to be saved, and {most} is the most"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:612
+#: packages/core/src/disk/saved-folder.ts:628
 msgid "There is not enough disk space to save it"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:614
+#: packages/core/src/disk/saved-folder.ts:630
 msgid "Another disk or folder is mounted in it"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:616
+#: packages/core/src/disk/saved-folder.ts:632
 msgid "It holds folders of another user"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:618
+#: packages/core/src/disk/saved-folder.ts:634
 msgid "Something in it cannot be read"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:620
+#: packages/core/src/disk/saved-folder.ts:636
 msgid "Something in it changed within the last hour"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:622
+#: packages/core/src/disk/saved-folder.ts:638
 msgid "Something in it changed meanwhile"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:624
+#: packages/core/src/disk/saved-folder.ts:640
+msgid "It was removed, and not by Lotsman"
+msgstr ""
+
+#: packages/core/src/disk/saved-folder.ts:642
+msgid "Its repository is not where it was"
+msgstr ""
+
+#: packages/core/src/disk/saved-folder.ts:644
 msgid "It is not the worktree Lotsman made any more"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:626
+#: packages/core/src/disk/saved-folder.ts:646
 msgid "Something else is at its place, so it waits beside it"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:628
+#: packages/core/src/disk/saved-folder.ts:648
 msgid "What is left of an earlier removal cannot be deleted"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:630
+#: packages/core/src/disk/saved-folder.ts:650
 msgid "Lotsman is at work on it already"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:632
+#: packages/core/src/disk/saved-folder.ts:652
 msgid "It is not there any more"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:634
+#: packages/core/src/disk/saved-folder.ts:654
 msgid "It could not be saved"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:636
+#: packages/core/src/disk/saved-folder.ts:656
 #: packages/core/src/disk/words.ts:93
 msgid "Not everything could be checked"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:643
+#: packages/core/src/disk/saved-folder.ts:663
 msgid ""
 "Its repository is not where it was. Everything that was saved is still there."
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:646
+#: packages/core/src/disk/saved-folder.ts:666
 msgid ""
 "The repository does not have the commit that the saved state builds on. "
 "Everything that was saved is still there."
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:649
+#: packages/core/src/disk/saved-folder.ts:669
 msgid "The file with the saved state is not there or is damaged."
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:651
+#: packages/core/src/disk/saved-folder.ts:671
 msgid ""
 "Something else is at its place now. Everything that was saved is still there."
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:653
-msgid "Lotsman is at work on this folder already. Try again in a moment."
-msgstr ""
-
-#: packages/core/src/disk/saved-folder.ts:656
+#: packages/core/src/disk/saved-folder.ts:676
 msgid ""
 "The folder could not be brought back. Everything that was saved is still "
 "there."
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:658
+#: packages/core/src/disk/saved-folder.ts:678
 msgid ""
 "The folder could not be brought back: {reason}. Everything that was saved is "
 "still there."
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:679
+#: packages/core/src/disk/saved-folder.ts:699
 msgid "{count} commit"
 msgid_plural "{count} commits"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/disk/saved-folder.ts:680
+#: packages/core/src/disk/saved-folder.ts:700
 msgid "{count} changed file"
 msgid_plural "{count} changed files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/disk/saved-folder.ts:681
+#: packages/core/src/disk/saved-folder.ts:701
 msgid "{commits} and {files}"
 msgstr ""
 
-#: packages/core/src/disk/saved-folder.ts:683
+#: packages/core/src/disk/saved-folder.ts:703
 msgid "no changes"
 msgstr ""
 
@@ -2342,69 +2386,99 @@ msgstr ""
 msgid "Reset"
 msgstr ""
 
-#: packages/core/src/restore-folder.ts:84
+#: packages/core/src/restore-folder.ts:100
 msgid "Create the Folder and Go On"
 msgstr ""
 
-#: packages/core/src/restore-folder.ts:88
+#: packages/core/src/restore-folder.ts:105
 msgid "The folder of this chat was saved and removed"
 msgstr ""
 
-#: packages/core/src/restore-folder.ts:88
-msgid "The folder of this chat is gone"
-msgstr ""
-
-#: packages/core/src/restore-folder.ts:93
-msgid "Bringing the Folder Back…"
-msgstr ""
-
-#: packages/core/src/restore-folder.ts:95
-msgid "Try Again"
-msgstr ""
-
-#: packages/core/src/restore-folder.ts:96
-msgid "Bring Back the Folder"
+#: packages/core/src/restore-folder.ts:107
+msgid "The folder of this chat was removed"
 msgstr ""
 
 #: packages/core/src/restore-folder.ts:108
+msgid "The folder of this chat is gone"
+msgstr ""
+
+#: packages/core/src/restore-folder.ts:114
+msgid "Making the Folder Again…"
+msgstr ""
+
+#: packages/core/src/restore-folder.ts:115
+msgid "Make the Folder Again"
+msgstr ""
+
+#: packages/core/src/restore-folder.ts:117
+msgid "Bringing the Folder Back…"
+msgstr ""
+
+#: packages/core/src/restore-folder.ts:119
+msgid "Try Again"
+msgstr ""
+
+#: packages/core/src/restore-folder.ts:120
+msgid "Bring Back the Folder"
+msgstr ""
+
+#: packages/core/src/restore-folder.ts:132
 msgid ""
 "Saved on {date}: {what}. Your next message brings it back to the same place. "
 "Files that git ignores do not come back, so what was installed or built "
 "there has to be made again."
 msgstr ""
 
-#: packages/core/src/restore-folder.ts:114
+#: packages/core/src/restore-folder.ts:138
 msgid ""
 "Saved on {date}: {what}. Your next message brings it back to the same place, "
 "on its branch {branch}. Files that git ignores do not come back, so what was "
 "installed or built there has to be made again."
 msgstr ""
 
-#: packages/core/src/restore-folder.ts:121
+#: packages/core/src/restore-folder.ts:146
+msgid ""
+"{folder} is no longer there, and it was not Lotsman that removed it. Nothing "
+"was saved, so changes that were in no commit may be gone. Lotsman can make "
+"the folder again on its branch, with what was committed. The agent is told."
+msgstr ""
+
+#: packages/core/src/restore-folder.ts:152
 msgid ""
 "{folder} is no longer there. Lotsman can create it again, but it will be "
 "empty: the files that were in it do not come back. The agent is told."
 msgstr ""
 
-#: packages/core/src/restore-folder.ts:140
+#: packages/core/src/restore-folder.ts:171
 msgid ""
 "The folder {folder} is back as it was saved. Its branch {before} has moved "
 "on or is in use elsewhere, so it is on {branch} now."
 msgstr ""
 
-#: packages/core/src/restore-folder.ts:144
+#: packages/core/src/restore-folder.ts:175
 msgid "The folder {folder} is back as it was saved."
 msgstr ""
 
-#: packages/core/src/restore-folder.ts:147
+#: packages/core/src/restore-folder.ts:178
+#: packages/core/src/restore-folder.ts:192
 msgid "Git could not bring back: {files}"
 msgstr ""
 
-#: packages/core/src/restore-folder.ts:151
+#: packages/core/src/restore-folder.ts:185
+msgid "The folder {folder} was made again, with what was committed."
+msgstr ""
+
+#: packages/core/src/restore-folder.ts:186
+msgid ""
+"The folder {folder} was made again on its branch {branch}, with what was "
+"committed."
+msgstr ""
+
+#: packages/core/src/restore-folder.ts:196
 msgid "The folder {folder} was created again. It is empty."
 msgstr ""
 
-#: packages/core/src/restore-folder.ts:152
+#: packages/core/src/restore-folder.ts:197
 msgid "This chat goes on in {folder}. Its earlier folder {from} is gone."
 msgstr ""
 
@@ -2823,7 +2897,7 @@ msgstr ""
 
 #: packages/widget/src/adapter-dialog.ts:128
 #: packages/widget/src/adapter-dialog.ts:214
-#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2622
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2631
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -2950,72 +3024,72 @@ msgstr ""
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2046
+#: packages/widget/src/chat.ts:2052
 msgid "Choose the Repository…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2046
+#: packages/widget/src/chat.ts:2052
 msgid "Choose Another Folder…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2115
+#: packages/widget/src/chat.ts:2121
 msgid "The chat can go on. Write a message."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2242
+#: packages/widget/src/chat.ts:2248
 msgid "Could not save your choice: {reason}"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2327
+#: packages/widget/src/chat.ts:2333
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2393
+#: packages/widget/src/chat.ts:2399
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:2453
+#: packages/widget/src/chat.ts:2459
 msgid "Resetting the chat…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2455
+#: packages/widget/src/chat.ts:2461
 msgid "Taking the chat to the other account…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2457
+#: packages/widget/src/chat.ts:2463
 msgid "Making the working folder…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2459
+#: packages/widget/src/chat.ts:2465
 msgid "Setting up the working folder…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2582
+#: packages/widget/src/chat.ts:2591
 msgid "How much it has left is not known."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2621
+#: packages/widget/src/chat.ts:2630
 msgid "The account was not changed"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2801 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:2810 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:3176
+#: packages/widget/src/chat.ts:3185
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3461
+#: packages/widget/src/chat.ts:3470
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3572
+#: packages/widget/src/chat.ts:3581
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -3391,82 +3465,82 @@ msgstr ""
 msgid "Zoom In"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:90
+#: packages/widget/src/new-chat-card.ts:80
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:92
+#: packages/widget/src/new-chat-card.ts:82
 msgid "It asks for MCP servers it does not have itself: {names}."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:108
-msgid "Own Working Folder"
-msgstr ""
-
-#: packages/widget/src/new-chat-card.ts:112
-msgid "Branch Name (Optional)"
-msgstr ""
-
-#: packages/widget/src/new-chat-card.ts:113
-msgid "Setup Command (Optional)"
-msgstr ""
-
-#: packages/widget/src/new-chat-card.ts:128
+#: packages/widget/src/new-chat-card.ts:111
 msgid "Use as Default for New Chats"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:139
+#: packages/widget/src/new-chat-card.ts:122
 msgid "Settings for this chat"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:143
+#: packages/widget/src/new-chat-card.ts:126
 #: packages/widget/src/session-info-view.ts:60
 msgid "MCP servers"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:144
+#: packages/widget/src/new-chat-card.ts:127
 msgid ""
 "The ones switched on start with this chat. You can change that later too."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:162
+#: packages/widget/src/new-chat-card.ts:141
 msgid "Not set up yet"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:163
+#: packages/widget/src/new-chat-card.ts:142
 msgid "Installed on this device, but Lotsman cannot start them yet."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:167
+#: packages/widget/src/new-chat-card.ts:146
 msgid "Updates"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:168
+#: packages/widget/src/new-chat-card.ts:147
 msgid "New models of an agent often need a newer version."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:222
+#: packages/widget/src/new-chat-card.ts:201
 msgid "Device"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:223
-#: packages/widget/src/new-chat-card.ts:229
-#: packages/widget/src/new-chat-card.ts:243
+#: packages/widget/src/new-chat-card.ts:202
+#: packages/widget/src/new-chat-card.ts:208
+#: packages/widget/src/new-chat-card.ts:222
 msgid "Where the agent runs"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:319
+#: packages/widget/src/new-chat-card.ts:281
 msgid ""
 "Set them before the first message. Model and effort can still change later."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:400
-#: packages/widget/src/new-chat-card.ts:411
+#: packages/widget/src/new-chat-card.ts:362
+#: packages/widget/src/new-chat-card.ts:373
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:437
+#: packages/widget/src/new-chat-card.ts:399
 msgid "Choose the working folder for this chat"
+msgstr ""
+
+#: packages/widget/src/own-folder-group.ts:31
+msgid "Own Working Folder"
+msgstr ""
+
+#: packages/widget/src/own-folder-group.ts:35
+msgid "Branch Name (Optional)"
+msgstr ""
+
+#: packages/widget/src/own-folder-group.ts:36
+msgid "Setup Command (Optional)"
 msgstr ""
 
 #: packages/widget/src/permission-card.ts:80

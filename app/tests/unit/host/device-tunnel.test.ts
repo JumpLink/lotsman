@@ -269,7 +269,7 @@ export default async () => {
           'does not open',
         );
         expect(await failure(raw.command('restartAgent', []))).toContain('may not do that');
-        // Nor does it have a worktree made here (ADR 0060).
+        // A worktree is asked for with `start`, not for a chat that is there (ADR 0060).
         expect(await failure(raw.command('chooseNewChatOwnFolder', [{ branch: null }]))).toContain(
           'may not do that',
         );

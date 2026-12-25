@@ -14,6 +14,7 @@ import type { FolderNews } from '@lotsman/session';
 
 import { STAND_IN_AGENT_ID } from './agents/dev-agent.ts';
 import { displayCwd } from './cwd.ts';
+import type { LostFolderView } from './disk/lost-folder.ts';
 import { savedSummary, type SavedState } from './disk/saved-folder.ts';
 import { _, fmt } from './i18n.ts';
 
@@ -24,6 +25,8 @@ export interface MissingFolder {
   readonly elsewhere: boolean;
   /** It was Lotsman's own worktree for this chat, and its state is saved (ADR 0060). */
   readonly saved?: SavedFolderView;
+  /** It was that too, and somebody else removed it: nothing is saved. */
+  readonly lost?: LostFolderView;
 }
 
 export interface SavedFolderView extends Pick<SavedState, 'at' | 'commits' | 'files'> {
@@ -68,6 +71,19 @@ export function folderNote(cwd: string, news: FolderNews): string {
       ...(setup === undefined ? [] : [setup]),
     ].join(' ');
   }
+  if (news.how === 'again') {
+    const { branch, checkout, missing = [], setup } = news;
+    return [
+      `[Note from Lotsman, not written by the person] Your working folder, ${cwd}, was removed by somebody, and Lotsman had saved nothing of it. The person had it made again as a git worktree ${branch === null ? 'on the same commit' : `on the branch ${branch}`}.`,
+      'Changes and new files that were in no commit are gone, and so is everything git ignores. File times are new.',
+      ...(missing.length === 0
+        ? []
+        : [`Git could not bring these files back, because a filter failed: ${missing.join(', ')}.`]),
+      'Look at `git status` and `git log` before you write anything. Do not write lost work again from memory without saying so.',
+      `The checkout the person works in is ${checkout}.`,
+      ...(setup === undefined ? [] : [setup]),
+    ].join(' ');
+  }
   const what =
     news.how === 'made'
       ? `The working folder of this session, ${cwd}, was gone. The person had it made again, and it is empty.`
@@ -84,11 +100,19 @@ export function folderNote(cwd: string, news: FolderNews): string {
 export const createFolderLabel = (): string => _('Create the Folder and Go On');
 
 /** The heading of the card and its first button, by what there is to do. */
-export const missingFolderTitle = ({ saved }: MissingFolder): string =>
-  saved ? _('The folder of this chat was saved and removed') : _('The folder of this chat is gone');
-export const folderBackLabel = ({ saved }: MissingFolder): string =>
+export const missingFolderTitle = ({ saved, lost }: MissingFolder): string =>
+  saved
+    ? _('The folder of this chat was saved and removed')
+    : lost
+      ? _('The folder of this chat was removed')
+      : _('The folder of this chat is gone');
+export const folderBackLabel = ({ saved, lost }: MissingFolder): string =>
   !saved
-    ? createFolderLabel()
+    ? !lost
+      ? createFolderLabel()
+      : lost.coming
+        ? _('Making the Folder Again…')
+        : _('Make the Folder Again')
     : saved.coming
       ? _('Bringing the Folder Back…')
       : saved.stuck
@@ -116,6 +140,13 @@ export function missingFolderBody(missing: MissingFolder, home: string | null = 
           { ...about, branch },
         );
   }
+  if (missing.lost)
+    return fmt(
+      _(
+        '{folder} is no longer there, and it was not Lotsman that removed it. Nothing was saved, so changes that were in no commit may be gone. Lotsman can make the folder again on its branch, with what was committed. The agent is told.',
+      ),
+      { folder },
+    );
   return fmt(
     _(
       '{folder} is no longer there. Lotsman can create it again, but it will be empty: the files that were in it do not come back. The agent is told.',
@@ -142,6 +173,20 @@ export function folderLine(
             { folder, before, branch },
           )
         : fmt(_('The folder {folder} is back as it was saved.'), { folder }),
+      ...(missing.length === 0
+        ? []
+        : [fmt(_('Git could not bring back: {files}'), { files: missing.join(', ') })]),
+    ].join(' ');
+  }
+  if (news.how === 'again') {
+    const { branch, missing = [] } = news;
+    return [
+      branch === null
+        ? fmt(_('The folder {folder} was made again, with what was committed.'), { folder })
+        : fmt(_('The folder {folder} was made again on its branch {branch}, with what was committed.'), {
+            folder,
+            branch,
+          }),
       ...(missing.length === 0
         ? []
         : [fmt(_('Git could not bring back: {files}'), { files: missing.join(', ') })]),

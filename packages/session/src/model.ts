@@ -293,6 +293,14 @@ export type FolderNews =
       /** Files git could not bring back; of many, the first ones. */
       readonly missing?: readonly string[];
       readonly setup?: string;
+    }
+  /** Somebody removed that worktree, and the person had it made `again` on its branch. Nothing of it was saved. */
+  | {
+      readonly how: 'again';
+      readonly branch: string | null;
+      readonly checkout: string;
+      readonly missing?: readonly string[];
+      readonly setup?: string;
     };
 
 export interface SessionRecord {
@@ -604,7 +612,7 @@ export function withAccount(record: SessionRecord, account: string | null): Sess
 export function cleanFolderNews(value: unknown): FolderNews | null {
   const { how, from, branch, before, checkout, missing, setup } = (value ?? {}) as Record<string, unknown>;
   if (how === 'made') return { how };
-  if (how === 'back')
+  if (how === 'back' || how === 'again')
     return (branch === null || typeof branch === 'string') &&
       typeof checkout === 'string' &&
       checkout.startsWith('/')
@@ -612,7 +620,7 @@ export function cleanFolderNews(value: unknown): FolderNews | null {
           how,
           branch,
           checkout,
-          ...(typeof before === 'string' ? { before } : {}),
+          ...(how === 'back' && typeof before === 'string' ? { before } : {}),
           ...(Array.isArray(missing) && missing.every((one) => typeof one === 'string') ? { missing } : {}),
           ...(typeof setup === 'string' ? { setup } : {}),
         }

@@ -41,6 +41,7 @@ import {
   parseLiveEntries,
   type DeviceLook,
   type HostInfo,
+  type PromptImage,
   transcriptEntryOf,
   type ChatBackendFactory,
   type Question,
@@ -59,6 +60,7 @@ import type { RemotePeer } from '../../core/remote-peers.ts';
 import type { RestartHost } from '../../core/restart-agent.ts';
 import { CSS } from './css.ts';
 import type { DeviceChoice } from '../../core/device-choice.ts';
+import { RemoteFolderSwitch } from './remote-folder-switch.ts';
 
 export interface RemoteSessionsHost {
   /** Paired devices the node knows: the window's own, or `listen`'s over the link. */
@@ -153,6 +155,15 @@ export interface NewSessionCarry {
   /** The local session it is a sub-session of; the origin stores it as `parent` on this device. */
   readonly parent?: string;
   readonly draft?: string;
+  /** What the form said, for the way back to it when its worktree could not be made. */
+  readonly form?: RemoteStart;
+}
+
+interface RemoteStart {
+  readonly agent: string;
+  readonly cwd: string;
+  /** Its own worktree there, on this branch; `null`: that device names it. */
+  readonly worktree?: { readonly branch: string | null };
 }
 
 export class RemoteSessionsPane {
@@ -172,6 +183,14 @@ export class RemoteSessionsPane {
   readonly #sessions: RemoteSessions;
   readonly #title = new Gtk.Label({ xalign: 0, ellipsize: Pango.EllipsizeMode.END, cssClasses: ['heading'] });
   readonly #subtitle = new Gtk.Label({ xalign: 0, wrap: true, cssClasses: [CSS.dim, 'caption'] });
+  /** Back to "Run where?" from a chat that could not begin, with what was written. */
+  readonly #back = new Gtk.Button({
+    label: _('Change Folder or Branch'),
+    halign: Gtk.Align.START,
+    marginTop: 6,
+    visible: false,
+  });
+  #again: NewSessionCarry = {};
   #open: OpenPage | null = null;
   /** "Run where?" on screen, before its chat. */
   #form: Gtk.Widget | null = null;
@@ -198,6 +217,14 @@ export class RemoteSessionsPane {
     });
     head.append(this.#title);
     head.append(this.#subtitle);
+    head.append(this.#back);
+    this.#back.connect('clicked', () => {
+      const open = this.#open;
+      if (!open) return;
+      const { draft: _sent, ...rest } = this.#again;
+      const draft = open.chat.unsent;
+      void this.newSession(open.device, { ...rest, ...(draft.trim() === '' ? {} : { draft }) });
+    });
     this.page.append(head);
   }
 
@@ -401,12 +428,22 @@ export class RemoteSessionsPane {
     device: string,
     sessionId: string,
     caller: LinkCaller | null,
-    target:
-      | { readonly resume: string }
-      | { readonly start: { agent: string; cwd: string; parent?: StartParent } },
+    target: { readonly resume: string } | { readonly start: RemoteStart & { parent?: StartParent } },
+    /** Its worktree was not made, or the start was refused: nothing began, and the message is in the entry. */
+    notStarted?: () => void,
   ): void {
     let remote: RemoteBackend | null = null;
-    const chat = this.#options.chat((options) => {
+    const chat = this.#options.chat((given) => {
+      const options = {
+        ...given,
+        events: {
+          ...given.events,
+          onNotStarted: (text: string, images: readonly PromptImage[]) => {
+            given.events.onNotStarted?.(text, images);
+            notStarted?.();
+          },
+        },
+      };
       const upload = this.#options.host.upload;
       // An image is for the session as the host knows it; a new one has its id once it started.
       const session = (): string =>
@@ -434,6 +471,7 @@ export class RemoteSessionsPane {
     const ready = (remote as RemoteBackend | null)?.ready;
     void ready?.then((sub) => {
       page.live = sub !== null;
+      if (sub === null) notStarted?.();
       if (this.#open === page) this.#drawSubtitle();
     });
   }
@@ -447,6 +485,7 @@ export class RemoteSessionsPane {
     if (this.#form) this.page.remove(this.#form);
     this.#form = null;
     const name = this.#sessions.devices().find((entry) => entry.id === device)?.name ?? device;
+    this.#back.visible = false;
     this.#title.label = _('New session');
     this.#subtitle.label = fmt(_('Session on {device}'), { device: name });
     const form = new Gtk.Box({
@@ -493,8 +532,12 @@ export class RemoteSessionsPane {
     );
     const agent = Gtk.DropDown.new_from_strings(agents.map((entry) => entry.label));
     agent.update_property([Gtk.AccessibleProperty.LABEL], [_('Agent')]);
+    agent.selected = Math.max(
+      0,
+      agents.findIndex(({ id }) => id === carry.form?.agent),
+    );
     form.append(agent);
-    const folder = new Gtk.Entry({ text: info.home, hexpand: true });
+    const folder = new Gtk.Entry({ text: carry.form?.cwd ?? info.home, hexpand: true });
     folder.update_property([Gtk.AccessibleProperty.LABEL], [fmt(_('Folder on {device}'), { device: name })]);
     form.append(
       new Gtk.Label({
@@ -507,27 +550,48 @@ export class RemoteSessionsPane {
     folderLine.append(folder);
     folderLine.append(this.#folderPicker(caller, folder));
     form.append(folderLine);
+    const own = new RemoteFolderSwitch(caller, () => folder.text.trim(), carry.form?.worktree);
+    folder.connect('changed', () => own.look());
+    form.append(own.widget);
     const start = new Gtk.Button({
       label: _('Start'),
       cssClasses: ['suggested-action', 'pill'],
       halign: Gtk.Align.END,
     });
     form.append(start);
-    const go = (): void => {
+    const go = async (): Promise<void> => {
       const chosen = agents[agent.selected];
-      if (!chosen) return;
+      if (!chosen || !start.sensitive) return;
       problem.visible = false;
+      const cwd = folder.text.trim();
+      // Asked again for the name that is written there: a taken one is said here, where it can be changed.
+      start.sensitive = false;
+      let worktree: RemoteStart['worktree'] | null;
+      try {
+        worktree = await own.wish();
+      } catch (error) {
+        return fail(error);
+      } finally {
+        start.sensitive = true;
+      }
       if (this.#form !== form) return;
       this.page.remove(form);
       this.#form = null;
       this.#title.label = _('New session');
       const parent = carry.parent ? { parent: { id: carry.parent, onCaller: true as const } } : {};
-      this.#mount(device, '', caller, { start: { agent: chosen.id, cwd: folder.text.trim(), ...parent } });
+      const wanted: RemoteStart = { agent: chosen.id, cwd, ...(worktree ? { worktree } : {}) };
+      const isAgain = worktree
+        ? () => {
+            this.#again = { ...carry, form: wanted };
+            this.#back.visible = true;
+          }
+        : undefined;
+      this.#mount(device, '', caller, { start: { ...wanted, ...parent } }, isAgain);
       if (carry.draft) this.#open?.chat.restoreDraft(carry.draft);
       this.#drawSubtitle();
     };
-    start.connect('clicked', go);
-    folder.connect('activate', go);
+    start.connect('clicked', () => void go());
+    folder.connect('activate', () => void go());
   }
 
   /**
@@ -765,6 +829,7 @@ export class RemoteSessionsPane {
     const open = this.#open;
     if (!open) return;
     this.#open = null;
+    this.#back.visible = false;
     this.#sessions.unfollow(open.device, open.sessionId);
     this.page.remove(open.chat);
     // The chat leaves as a viewer; the session goes on at its origin.

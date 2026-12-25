@@ -159,6 +159,7 @@ app/src/frontends/gui/priel.ts
 app/src/frontends/gui/program-updates.ts
 app/src/frontends/gui/qr-scanner.ts
 app/src/frontends/gui/received-files.ts
+app/src/frontends/gui/remote-folder-switch.ts
 app/src/frontends/gui/remote-questions.ts
 app/src/frontends/gui/remote-sessions.ts
 app/src/frontends/gui/rename-dialog.ts

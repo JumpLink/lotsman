@@ -21,7 +21,7 @@ export const SAVED_REF = 'refs/lotsman/saved';
 const rebuilt = [...REBUILT];
 
 /** `scratch <dir> <objects>…`: an empty repository without any setting of the person's, that borrows objects. */
-const SCRATCH = `
+export const SCRATCH = `
 LC_ALL=C; GIT_NO_REPLACE_OBJECTS=1; export LC_ALL GIT_NO_REPLACE_OBJECTS
 unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_NAMESPACE \\
   GIT_ATTR_SOURCE GIT_EXTERNAL_DIFF GIT_TEMPLATE_DIR GIT_REPLACE_REF_BASE
@@ -59,6 +59,31 @@ owned() {
 }`;
 
 /**
+ * Files as git has them, those named in `$s/same`, with the person's filters; then what of `same`, `raw` and `new` is
+ * not there, and git's own note of where the worktree is. `f`: git in the worktree `$new`, whose git folder is `$dir`.
+ */
+export const CHECK_OUT_AND_NAME = `
+# The unchanged ones last: their line ends and filters go by the .gitattributes that is there now, as they did before.
+if ! f checkout-index -q -u -z --stdin <"$s/same" >/dev/null 2>&1; then
+  # A filter that fails ends it all. So the files with a filter one by one, and the others without them.
+  there <"$s/same" | sort -zu | comm -z -23 "$s/same" - >"$s/rest"
+  f check-attr -z --stdin filter <"$s/rest" 2>/dev/null | lf |
+    awk 'NR % 3 == 1 { name = $0 } NR % 3 == 0 && $0 != "unspecified" && $0 != "unset" { print name }' | nul >"$s/filtered"
+  sort -zu "$s/filtered" | comm -z -13 - "$s/rest" | f checkout-index -q -z --stdin >/dev/null 2>&1
+  export dir new
+  xargs -0 -r -n 1 -P 4 sh -c 'exec git -c core.hooksPath=/dev/null -c core.fsmonitor=false --git-dir="$dir" --work-tree="$new" \\
+    checkout-index -q -- "$1" </dev/null >/dev/null 2>&1 || :' sh <"$s/filtered"
+fi
+at checked-out
+# What has to be there and is not: a filter of the person's that failed.
+cat "$s/same" "$s/raw" "$s/new" >"$s/all" || stop failed
+sort -zu "$s/all" >"$s/want"
+there <"$s/want" | sort -zu | comm -z -23 "$s/want" - | tr '\\0\\n' '\\n ' | head -200 | sed 's/^/missing /'
+place=\${path%/*/*}; place=\${path#"$place"}
+case $(cat "$dir/gitdir") in /*) printf '%s\\n' "$path/.git" >"$dir/gitdir" ;;
+  *) sed "s|/[^/]*/[^/]*/[.]git$|$place/.git|" "$dir/gitdir" >"$s/gitdir" && cat "$s/gitdir" >"$dir/gitdir" ;; esac`;
+
+/**
  * Says `own` when the folder `w` is the worktree, `other` when it is none or another one, and `unknown` when that
  * cannot be told: it cannot be read, or its repository is not there to be asked.
  */
@@ -93,8 +118,9 @@ ${OWNED}
 no=
 why() { no=1; printf 'why %s\\n' "$1"; }
 stop() { why "$1"; [ -z "$2" ] || printf 'at %s\\n' "$2"; echo end; exit 0; }
-[ -d "$w" ] && [ ! -L "$w" ] || stop gone
-owned || stop foreign
+[ -e "$w" ] || [ -L "$w" ] || stop lost
+[ -d "$common/objects" ] || stop repository
+[ -d "$w" ] && [ ! -L "$w" ] && owned || stop foreign
 cd "$w" || stop gone
 qi() {
   git -c core.fsmonitor=false -c core.untrackedCache=false -c core.hooksPath=/dev/null -c core.quotePath=false \\
@@ -383,25 +409,7 @@ cp -- "$R/w" "$R/v" && r v update-index -z --add --stdin <"$s/raw" 2>/dev/null &
 r u ls-files -z >"$s/new" 2>/dev/null && r x update-index -z --add --stdin <"$s/new" 2>/dev/null || stop failed
 [ ! -s "$s/new" ] || [ "$(r x write-tree 2>/dev/null)" = "$other" ] || stop failed
 at written
-# The unchanged ones last: their line ends and filters go by the .gitattributes that is there now, as they did before.
-if ! f checkout-index -q -u -z --stdin <"$s/same" >/dev/null 2>&1; then
-  # A filter that fails ends it all. So the files with a filter one by one, and the others without them.
-  there <"$s/same" | sort -zu | comm -z -23 "$s/same" - >"$s/rest"
-  f check-attr -z --stdin filter <"$s/rest" 2>/dev/null | lf |
-    awk 'NR % 3 == 1 { name = $0 } NR % 3 == 0 && $0 != "unspecified" && $0 != "unset" { print name }' | nul >"$s/filtered"
-  sort -zu "$s/filtered" | comm -z -13 - "$s/rest" | f checkout-index -q -z --stdin >/dev/null 2>&1
-  export dir new
-  xargs -0 -r -n 1 -P 4 sh -c 'exec git -c core.hooksPath=/dev/null -c core.fsmonitor=false --git-dir="$dir" --work-tree="$new" \\
-    checkout-index -q -- "$1" </dev/null >/dev/null 2>&1 || :' sh <"$s/filtered"
-fi
-at checked-out
-# What has to be there and is not: a filter of the person's that failed.
-cat "$s/same" "$s/raw" "$s/new" >"$s/all" || stop failed
-sort -zu "$s/all" >"$s/want"
-there <"$s/want" | sort -zu | comm -z -23 "$s/want" - | tr '\\0\\n' '\\n ' | head -200 | sed 's/^/missing /'
-place=\${path%/*/*}; place=\${path#"$place"}
-case $(cat "$dir/gitdir") in /*) printf '%s\\n' "$path/.git" >"$dir/gitdir" ;;
-  *) sed "s|/[^/]*/[^/]*/[.]git$|$place/.git|" "$dir/gitdir" >"$s/gitdir" && cat "$s/gitdir" >"$dir/gitdir" ;; esac
+${CHECK_OUT_AND_NAME}
 printf 'on %s\\nend\\n' "$name"`;
 
 /**
@@ -453,6 +461,8 @@ export type FolderStays =
   | 'unreadable'
   | 'recent'
   | 'changed'
+  | 'lost'
+  | 'repository'
   | 'foreign'
   | 'aside'
   | 'rest'
@@ -476,6 +486,8 @@ const ORDER: readonly FolderStays[] = [
   'unreadable',
   'recent',
   'changed',
+  'lost',
+  'repository',
   'foreign',
   'aside',
   'rest',
@@ -484,6 +496,10 @@ const ORDER: readonly FolderStays[] = [
   'failed',
   'unknown',
 ];
+
+/** One this version does not know, off a link, is `unknown`. */
+export const folderStaysFrom = (value: unknown): FolderStays =>
+  ORDER.find((why) => why === value) ?? 'unknown';
 
 /** The ignored files in it that nobody can make again. */
 export interface IgnoredFiles {
@@ -510,12 +526,12 @@ export interface FolderState {
   readonly failedAt: string | null;
 }
 
-const wordsOf = (output: string): ((word: string) => string[]) => {
+export const wordsOf = (output: string): ((word: string) => string[]) => {
   const lines = output.split('\n');
   return (word) =>
     lines.filter((line) => line.startsWith(`${word} `)).map((line) => line.slice(word.length + 1));
 };
-const isDone = (output: string): boolean => output.trimEnd().split('\n').at(-1) === 'end';
+export const isDone = (output: string): boolean => output.trimEnd().split('\n').at(-1) === 'end';
 
 /** `null`: it was cut off, so nothing it said counts. */
 export function folderStateFrom(output: string): FolderState | null {
@@ -620,6 +636,10 @@ export function folderStaysText(why: FolderStays, bytes: number | null = null): 
       return _('Something in it changed within the last hour');
     case 'changed':
       return _('Something in it changed meanwhile');
+    case 'lost':
+      return _('It was removed, and not by Lotsman');
+    case 'repository':
+      return _('Its repository is not where it was');
     case 'foreign':
       return _('It is not the worktree Lotsman made any more');
     case 'aside':

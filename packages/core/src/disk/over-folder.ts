@@ -11,7 +11,13 @@ import { archivedIds, archivedSince, isAgentChild, isMoved, type SessionHead } f
 
 import { _, _n, fmt } from '../i18n.ts';
 import type { OwnFolderNote } from './own-folder.ts';
-import { folderStaysText, savedSummary, type FolderStays, type IgnoredFiles } from './saved-folder.ts';
+import {
+  folderStaysFrom,
+  folderStaysText,
+  savedSummary,
+  type FolderStays,
+  type IgnoredFiles,
+} from './saved-folder.ts';
 import { isInside } from './worktrees.ts';
 
 export interface OverTimes {
@@ -142,6 +148,8 @@ export function archivedFolderText(view: ArchivedFolderView): string {
     case 'saved':
       return _('Folder saved and removed');
     case 'stays':
+      if (view.why === 'lost')
+        return _('The folder was removed, and not by Lotsman. Nothing of it was saved.');
       return fmt(_('The folder stays: {reason}'), { reason: folderStaysText(view.why, view.toSave) });
     case 'asks':
       return _('The folder stays, because it holds files that git ignores. They cannot be saved:');
@@ -161,7 +169,7 @@ export function parseArchivedFolder(value: unknown): ArchivedFolderView | null {
   const { what, why, toSave, ignored } = fields(value);
   if (what === 'waits' || what === 'saved' || what === 'kept') return { what };
   if (what === 'stays' && typeof why === 'string')
-    return { what, why: why as FolderStays, toSave: typeof toSave === 'number' ? toSave : null };
+    return { what, why: folderStaysFrom(why), toSave: typeof toSave === 'number' ? toSave : null };
   const { names, count, key } = fields(ignored);
   if (what !== 'asks' || typeof key !== 'string' || typeof count !== 'number' || !Array.isArray(names))
     return null;

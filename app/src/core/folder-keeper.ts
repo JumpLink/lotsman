@@ -16,8 +16,10 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmdirSync,
+  rmSync,
   statSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -31,11 +33,14 @@ import {
   isInside,
   LOOK_SCRIPT,
   MOST_SAVED_BYTES,
+  NotRemadeError,
   NotRestoredError,
   OLD_USE_SCRIPT,
   oldUseFrom,
   OWN_FOLDER_LOCK,
   ownBranchName,
+  remadeFrom,
+  REMAKE_SCRIPT,
   RESTORE_SCRIPT,
   restoredFrom,
   SAVE_SCRIPT,
@@ -77,7 +82,8 @@ export type KeeperStep =
   | 'forgotten'
   | 'restore-noted'
   | 'restored'
-  | 'back-in-place';
+  | 'back-in-place'
+  | 'remade';
 
 export interface FolderKeeperOptions {
   readonly folders: OwnFolders;
@@ -322,7 +328,7 @@ export class FolderKeeper {
 
     try {
       mkdirSync(dirname(away), { recursive: true, mode: 0o700 });
-      renameSync(note.path, away);
+      moveFolder(note.path, away);
     } catch (error) {
       this.#options.log(`a chat's working folder could not be moved: ${reasonOf(error)}`);
       await this.#putBack(id, removing);
@@ -396,6 +402,7 @@ export class FolderKeeper {
     if (note.state === 'saved')
       return { what: 'saved', commits: note.saved!.commits, files: note.saved!.files };
     const stays: FolderAtStake = { what: 'stays', commits: 0, files: 0 };
+    if (isLost(note)) return null;
     if (note.state !== 'made') return stays;
     const release = this.#take(id);
     if (release === null) return stays;
@@ -433,6 +440,10 @@ export class FolderKeeper {
       const note = without({ ...before, sessions: others }, gone);
       if (others.length > 0) {
         this.#folders.write(id, note);
+        continue;
+      }
+      if (isLost(before)) {
+        this.#letGo(id, note);
         continue;
       }
       const stake = mine.map(told).find((one) => one !== null) ?? null;
@@ -475,11 +486,7 @@ export class FolderKeeper {
     } = {},
   ): Promise<RestoredFolder> {
     const id = this.#folders.idOf(cwd);
-    let release = id === null ? null : this.#take(id);
-    for (let left = options.patienceMs ?? 0; id !== null && release === null && left > 0; left -= BUSY_MS) {
-      await new Promise((done) => setTimeout(done, BUSY_MS));
-      release = this.#take(id);
-    }
+    const release = id === null ? null : await this.#patiently(id, options.patienceMs ?? 0);
     if (id === null || release === null) throw new NotRestoredError({ why: id === null ? 'bundle' : 'busy' });
     try {
       return await this.#restore(id, options);
@@ -487,6 +494,15 @@ export class FolderKeeper {
       await this.#clear(id);
       release();
     }
+  }
+
+  async #patiently(id: string, forMs: number): Promise<(() => void) | null> {
+    let release = this.#take(id);
+    for (let left = forMs; release === null && left > 0; left -= BUSY_MS) {
+      await new Promise((done) => setTimeout(done, BUSY_MS));
+      release = this.#take(id);
+    }
+    return release;
   }
 
   async #restore(
@@ -550,7 +566,7 @@ export class FolderKeeper {
     }
     try {
       mkdirSync(dirname(note.path), { recursive: true, mode: 0o700 });
-      renameSync(fresh, note.path);
+      moveFolder(fresh, note.path);
     } catch (error) {
       await this.#takeBack(id, note, before);
       throw new NotRestoredError({ why: 'failed', said: reasonOf(error) });
@@ -585,20 +601,90 @@ export class FolderKeeper {
       repository,
       patienceMs: PATIENCE_MS,
     });
-    const id = this.#folders.idOf(cwd)!;
+    return this.#ready(cwd, {
+      how: 'back',
+      branch,
+      ...(before === null ? {} : { before }),
+      ...aboutOf(note, missing),
+    });
+  }
+
+  async #ready(cwd: string, news: ReturnedFolder['news']): Promise<ReturnedFolder> {
     // A subfolder that was empty is not in what git saves.
     mkdirSync(cwd, { recursive: true });
-    const ready = await this.#folders.readyAgain(id, new AbortController().signal);
     return {
-      news: {
-        how: 'back',
-        branch,
-        ...(before === null ? {} : { before }),
-        checkout: note.checkout ?? note.common.replace(/\/\.git$/, ''),
-        ...(missing.length === 0 ? {} : { missing: missing.slice(0, MISSING_SHOWN) }),
-      },
-      ...ready,
+      news,
+      ...(await this.#folders.readyAgain(this.#folders.idOf(cwd)!, new AbortController().signal)),
     };
+  }
+
+  /** The worktree `cwd` is in is gone, and it was not Lotsman that removed it. */
+  isLost(cwd: string): boolean {
+    const id = this.#folders.idOf(cwd);
+    const note = id === null ? null : this.#folders.note(id);
+    return note !== null && isLost(note);
+  }
+
+  /** Make one that is lost again, for its chat. Throws a `NotRemadeError`, and then nothing has changed. */
+  async remakeFor(cwd: string): Promise<ReturnedFolder> {
+    const id = this.#folders.idOf(cwd);
+    const release = id === null ? null : await this.#patiently(id, PATIENCE_MS);
+    if (id === null || release === null) throw new NotRemadeError({ why: id === null ? 'place' : 'busy' });
+    let news: ReturnedFolder['news'];
+    try {
+      news = await this.#remake(id);
+    } finally {
+      await this.#clear(id);
+      release();
+    }
+    return this.#ready(cwd, news);
+  }
+
+  async #remake(id: string): Promise<ReturnedFolder['news']> {
+    await this.#settle(id);
+    const note = this.#folders.note(id);
+    if (note === null || !isLost(note)) throw new NotRemadeError({ why: 'place' });
+    const fresh = this.#fresh(id, note);
+    mkdirSync(dirname(fresh), { recursive: true, mode: 0o700 });
+    const work = mkdtempSync(join(this.#folders.notesDir, `.work-${id}-`));
+    const { stdout } = await this.#run(
+      REMAKE_SCRIPT,
+      lines(note.common, note.path, fresh, note.mark, OWN_FOLDER_LOCK, note.branch, work),
+      null,
+    );
+    const answer = remadeFrom(stdout);
+    await this.#after('remade');
+    if (answer.why !== undefined) {
+      await this.#delete(fresh);
+      throw new NotRemadeError(answer);
+    }
+    try {
+      mkdirSync(dirname(note.path), { recursive: true, mode: 0o700 });
+      moveFolder(fresh, note.path);
+    } catch (error) {
+      await this.#delete(fresh);
+      throw new NotRemadeError({ why: 'failed', said: reasonOf(error) });
+    }
+    rmdirQuietly(dirname(fresh));
+    const { copied: _copied, ...rest } = note;
+    this.#put(id, { ...rest, branch: answer.branch ?? note.branch });
+    return { how: 'again', branch: answer.branch, ...aboutOf(note, answer.missing) };
+  }
+
+  /**
+   * Nobody wants to have this one again. What git knows of it is unlocked, so that it goes with git's own clean-up,
+   * and is not deleted: what was staged there may be all that is left.
+   */
+  #letGo(id: string, note: OwnFolderNote): void {
+    const all = join(note.common, 'worktrees');
+    try {
+      for (const name of readdirSync(all))
+        if (readQuietly(join(all, name, 'lotsman')) === note.mark)
+          rmSync(join(all, name, 'locked'), { force: true });
+    } catch {
+      // No repository, or no worktree in it.
+    }
+    this.#folders.drop(id);
   }
 
   /** Whether something is still cut off, or another process is at it. */
@@ -607,9 +693,15 @@ export class FolderKeeper {
   }
 
   #isCutOff(id: string): boolean {
-    const state = this.#folders.note(id)?.state;
+    const note = this.#folders.note(id);
+    const state = note?.state;
     return (
-      state === 'removing' || state === 'deleting' || state === 'restoring' || this.#rests(id).length > 0
+      state === 'removing' ||
+      state === 'deleting' ||
+      state === 'restoring' ||
+      this.#rests(id).length > 0 ||
+      (state === 'made' &&
+        (isThere(this.#place(id, 'new')) || (note!.deleted !== undefined && isLost(note!))))
     );
   }
 
@@ -634,6 +726,12 @@ export class FolderKeeper {
     const note = this.#folders.note(id);
     if (note === null) return;
     if (note.state === 'made') {
+      if (note.deleted && isLost(note)) {
+        this.#letGo(id, note);
+        return;
+      }
+      // Half of one that was being made again. Nobody has worked in it.
+      if (isThere(this.#place(id, 'new'))) await this.#delete(this.#fresh(id, note));
       // Cut off before anything was noted, so it has not left its place.
       if (this.#rests(id).length > 0 && (await this.#whose(note, note.path)) === 'own') this.#keep(id, note);
     } else if (note.state === 'removing') {
@@ -668,7 +766,7 @@ export class FolderKeeper {
     if ((await this.#whose(note, away)) === 'own') {
       try {
         // Over an empty folder that somebody made there meanwhile, and over nothing else.
-        renameSync(away, note.path);
+        moveFolder(away, note.path);
       } catch (error) {
         this.#options.log(`a chat's working folder is still at ${away}: ${reasonOf(error)}`);
         return;
@@ -734,6 +832,7 @@ export class FolderKeeper {
     place: string,
   ): readonly FolderStays[] {
     const found = new Set<FolderStays>(state?.stays ?? ['unknown']);
+    if (found.has('lost')) return ['lost'];
     if (users.some(({ id, cwd, works }) => works && (note.sessions.includes(id) || isInside(cwd, note.path))))
       found.add('session');
     if (use === null) found.add('unknown');
@@ -889,6 +988,28 @@ function isThere(path: string): boolean {
   } catch {
     return true;
   }
+}
+
+const isLost = (note: OwnFolderNote): boolean => note.state === 'made' && !isThere(note.path);
+
+const aboutOf = (note: OwnFolderNote, missing: readonly string[]) => ({
+  checkout: note.checkout ?? note.common.replace(/\/\.git$/, ''),
+  ...(missing.length === 0 ? {} : { missing: missing.slice(0, MISSING_SHOWN) }),
+});
+
+function readQuietly(path: string): string | null {
+  try {
+    return readFileSync(path, 'utf8').trim();
+  } catch {
+    return null;
+  }
+}
+
+/** Over nothing, or an empty folder. GJS would delete a file that is in the way, where the system says no. */
+function moveFolder(from: string, to: string): void {
+  if (lstatSync(to, { throwIfNoEntry: false })?.isDirectory() === false)
+    throw new Error(`${to} is not a folder`);
+  renameSync(from, to);
 }
 
 function rmdirQuietly(path: string): void {

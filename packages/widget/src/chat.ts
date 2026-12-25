@@ -1549,7 +1549,7 @@ export class LotsmanChat extends Adw.Bin {
           ),
         );
     });
-    this._folderCreate.connect('clicked', () => void this.restoreFolder());
+    this._folderCreate.connect('clicked', () => this.#createFolder());
     this._folderChoose.connect('clicked', () => this.#chooseOtherFolder());
     this._folderWithout.connect('clicked', () => void this.restoreFolder(null, 'without'));
     this._limitDismiss.connect('clicked', () => {
@@ -2031,6 +2031,11 @@ export class LotsmanChat extends Adw.Bin {
     return this.#unavailable || this.#isSubagent ? null : (this.#agent.snapshot.missingFolder ?? null);
   }
 
+  /** What the first button of the card does. */
+  #createFolder(): void {
+    void (this.#missingFolder?.lost ? this.restoreFolder(null, 'again') : this.restoreFolder());
+  }
+
   #renderMissingFolder(): void {
     const missing = this.#missingFolder;
     this._folderNotice.visible = missing !== null;
@@ -2038,8 +2043,9 @@ export class LotsmanChat extends Adw.Bin {
     this._folderBody.label = missingFolderBody(missing);
     this._folderProblem.label = this.#folderProblem ?? '';
     this._folderProblem.visible = this.#folderProblem !== null;
-    const { saved, elsewhere } = missing;
-    const stuck = saved?.coming ? undefined : saved?.stuck;
+    const { saved, lost, elsewhere } = missing;
+    const isComing = (saved ?? lost)?.coming === true;
+    const stuck = isComing ? undefined : (saved ?? lost)?.stuck;
     this._folderHeading.label = missingFolderTitle(missing);
     this._folderCreate.label = folderBackLabel(missing);
     this._folderChoose.visible = saved ? stuck === 'repository' : elsewhere;
@@ -2047,7 +2053,7 @@ export class LotsmanChat extends Adw.Bin {
     this._folderWithout.visible = stuck !== undefined;
     // By the state on screen: a turn that failed is still counted as running while its last snapshot is drawn.
     const isBusy = turnRunning(this.#agent.snapshot.state);
-    const free = !this.#restoringFolder && !isBusy && !saved?.coming;
+    const free = !this.#restoringFolder && !isBusy && !isComing;
     for (const button of [this._folderCreate, this._folderChoose, this._folderWithout])
       button.sensitive = free;
   }
@@ -2065,7 +2071,7 @@ export class LotsmanChat extends Adw.Bin {
    * "Create the Folder and Go On", or the same in the folder `to`. **Only for a tap of the person's**, here or on
    * a card of the host's. What they wrote and never got an answer to goes out right after it.
    */
-  async restoreFolder(to: string | null = null, how?: 'repository' | 'without'): Promise<void> {
+  async restoreFolder(to: string | null = null, how?: 'repository' | 'without' | 'again'): Promise<void> {
     if (this.#missingFolder === null || this.#restoringFolder || this.turnRunning) return;
     const session = this.openSessionId;
     this.#restoringFolder = true;
@@ -2101,7 +2107,7 @@ export class LotsmanChat extends Adw.Bin {
     // Deferred: a prompt would move the state inside the snapshot callback this may be called from.
     GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
       if (this.openSessionId !== session || this.#unavailable || this.turnRunning) return GLib.SOURCE_REMOVE;
-      if (this.#missingFolder) void this.restoreFolder();
+      if (this.#missingFolder) this.#createFolder();
       else this.#goOnInFolder(session);
       return GLib.SOURCE_REMOVE;
     });
@@ -2455,11 +2461,14 @@ export class LotsmanChat extends Adw.Bin {
         ? _('Taking the chat to the other account…')
         : snapshot.makingFolder
           ? _('Making the working folder…')
-          : snapshot.settingUp
+          : snapshot.settingUp || snapshot.waitsForSetup
             ? _('Setting up the working folder…')
             : composerView(input).turnNote;
-    this._setupNotice.visible = snapshot.settingUp !== undefined;
+    // On another device the command is that one's own business, and so is not to wait for it.
+    this._setupNotice.visible = snapshot.settingUp !== undefined || snapshot.waitsForSetup === true;
     this._setupCommand.label = snapshot.settingUp?.command ?? '';
+    this._setupCommand.visible = snapshot.settingUp !== undefined;
+    this._setupStart.visible = snapshot.settingUp !== undefined;
     this.#renderTurnNote();
     this.#transcript.setStreaming(turnRunning(snapshot.state));
     if (snapshot.attachment.status === 'gone') {

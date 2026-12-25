@@ -372,6 +372,8 @@ const SESSION_INFO_DEADLINE_MS = 45_000;
  */
 /** How often a window closed into the background looks whether its sessions are done. */
 const BACKGROUND_CHECK_MS = 2000;
+/** How often a paired device is asked again about the folder of its archived chat, while that is on screen. */
+const REMOTE_FOLDER_S = 10;
 /** How long `LOTSMAN_APP_CLOSE` waits before it presses close. */
 const CLOSE_HOOK_DELAY_MS = 1500;
 
@@ -2910,7 +2912,15 @@ export class MainWindow extends Adw.ApplicationWindow {
       }
     }
     // Only the newest: another chat may be on screen by now, or somebody answered.
-    if (!this.#closing && turn === this.#archivedFolderAsked) this.#archivedFolder?.show(view);
+    if (this.#closing || turn !== this.#archivedFolderAsked) return;
+    this.#archivedFolder?.show(view);
+    // This device's host says when something changed there (`#lookAtShelf`); another one is asked again.
+    if (origin && view)
+      GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, REMOTE_FOLDER_S, () => {
+        if (!this.#closing && turn === this.#archivedFolderAsked)
+          void this.#askArchivedFolder('archive.folder', {});
+        return GLib.SOURCE_REMOVE;
+      });
   }
 
   /** `keys` left the list: a page that shows one of them, or what it started, closes. */

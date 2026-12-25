@@ -579,6 +579,13 @@ export {
   type SavedState,
 } from './disk/saved-folder.ts';
 export {
+  NotRemadeError,
+  REMAKE_SCRIPT,
+  remadeFrom,
+  type LostFolderView,
+  type NotRemade,
+} from './disk/lost-folder.ts';
+export {
   archivedFolderText,
   atStakeText,
   folderOver,
@@ -692,6 +699,7 @@ export { agentCopies, type AgentCopiesPorts } from './host/agent-copies.ts';
 export {
   HOST_OPS,
   callHost,
+  lookAtOwnFolders,
   liveActivity,
   parseLiveEntries,
   isHostOp,
@@ -729,6 +737,7 @@ export {
   type HostServerOptions,
   type StartRequest,
 } from './host/host-server.ts';
+export { parseFolderAnswer, type HostFolderOffer, type RemoteFolderOffer } from './host/worktree-offer.ts';
 export {
   TUNNEL_TOPIC,
   TunnelLink,

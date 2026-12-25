@@ -123,6 +123,12 @@ export type CallResult =
 const fail = (error: string): CallResult => ({ ok: false, error });
 const done = (value: unknown): CallResult => ({ ok: true, value });
 
+/** Each open chat looks whether its own worktree is still there: Lotsman or somebody else may have removed it. */
+export function lookAtOwnFolders(service: SessionService): void {
+  for (const { controller } of service.all)
+    (controller as { readonly lookAtOwnFolder?: () => void }).lookAtOwnFolder?.();
+}
+
 /**
  * Serve one call. `args` is what came off the wire and is checked here, not trusted. A `session`
  * principal's reach (its subtree) is the desk's: a session call reaches this table through the desk only.
@@ -137,11 +143,11 @@ export async function callHost(
     const allowed = mayCall(principal, op);
     if (!allowed.ok) return fail(allowed.why);
     const live: LiveEntry[] = [];
+    lookAtOwnFolders(service);
     for (const hosted of service.all) {
       const id = hosted.controller.snapshot.sessionId;
       if (!id) continue;
       const tasks = hosted.runningTasks;
-      (hosted.controller as { readonly lookAtOwnFolder?: () => void }).lookAtOwnFolder?.();
       live.push({
         id,
         status: statusOf(hosted),

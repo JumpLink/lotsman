@@ -111,3 +111,4 @@ export {
 export { CSS } from './css.ts';
 export { releaseSoon, releaseWidgets } from './release.ts';
 export type { McpDefaultsKeeper, NewChatDeviceLabel } from './new-chat-card.ts';
+export { OwnFolderGroup } from './own-folder-group.ts';
