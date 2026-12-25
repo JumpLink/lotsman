@@ -186,6 +186,7 @@ import {
   unsentImagesLine,
   type McpServer,
   type AdapterOffer,
+  type NotOffered,
   type ProgramState,
   agentsNow,
   type NewChatAgent,
@@ -350,6 +351,10 @@ export interface LotsmanChatOptions {
    * The new chat card lists them with Install…; the adapter is installed only after the person said yes.
    */
   readonly adapterOffers?: readonly AdapterOffer[];
+  /** Agents that are here and cannot be held to the host's limits, with the reason: the card says so (ADR 0062). */
+  readonly notOffered?: readonly NotOffered[];
+  /** The host looks again after `onAdapterInstalled` (`setAgents`), so nobody is told to restart anything. */
+  readonly adapterReadyAtOnce?: boolean;
   /**
    * What "Restart now" does after an adapter install: asked when the outcome opens, it returns the
    * restart or `null` when this host cannot restart itself (then the dialog only has Close).
@@ -496,8 +501,11 @@ export interface LotsmanChatOptions {
    * Offer to connect a provider when the agent has none. Off by default: it starts a private login
    * server once to read the connection state, which a host opts into. See `onboarding.ts` in core —
    * the page is an offer, never a wall, and an unreadable state shows the ordinary chat.
+   *
+   * `'in-warning'`: no page. The chat works at once with a free model, and the warning about it carries the
+   * offer (ADR 0062). Starts nothing.
    */
-  readonly providerOnboarding?: boolean;
+  readonly providerOnboarding?: boolean | 'in-warning';
   /** The host's idle page, into the `closed` slot. Absent: that state renders nothing. */
   readonly closedPage?: Gtk.Widget;
   /** The host's nothing-found page, into the `no-agent` slot. Absent: that state renders nothing. */
@@ -736,6 +744,7 @@ export class LotsmanChat extends Adw.Bin {
   /** The free-model warning above the composer. Shown by `#renderFreeModelNotice` only. */
   declare readonly _freeModelNotice: Gtk.Box;
   declare readonly _freeModelLabel: Gtk.Label;
+  declare readonly _freeModelConnect: Gtk.Button;
   declare readonly _freeModelDismiss: Gtk.Button;
   /** The rate-limit / model-refusal banner. Shown by `#renderLimitNotice` only. */
   declare readonly _limitNotice: Gtk.Box;
@@ -744,6 +753,7 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _limitAccountNote: Gtk.Label;
   declare readonly _limitAccount: Gtk.Button;
   declare readonly _limitAccountLabel: Gtk.Label;
+  declare readonly _limitConnect: Gtk.Button;
   declare readonly _limitChooseModel: Gtk.Button;
   /** The chat's folder is gone. Shown by `#renderMissingFolder` only. */
   declare readonly _folderNotice: Gtk.Box;
@@ -908,13 +918,18 @@ export class LotsmanChat extends Adw.Bin {
   readonly #failures: FailureDialog;
   readonly #signIn = new SignInDialog();
   readonly #adapterDialog = new AdapterDialog();
-  readonly #adapterOffers: readonly AdapterOffer[];
+  #adapterOffers: readonly AdapterOffer[];
+  #notOffered: readonly NotOffered[];
   readonly #login: LoginDialog;
   /** The Session info page from the most recent `sessionInfoPage()` call — what
    * `openSessionInfoServer` (`LOTSMAN_APP_SESSION_INFO_SERVER`) acts on, since `extraPages` builds a
    * fresh one every time the preferences dialog opens. */
   #sessionInfo: SessionInfoPage | null = null;
   #providerOnboarding: boolean;
+  /** The agent is held to the host's tools (`limits`), so a folder means nothing to it. */
+  readonly #hostOnly: boolean;
+  /** The free-model warning offers to connect a provider. */
+  readonly #connectInWarning: boolean;
   #connection: ConnectionFacts = { kind: 'unknown' };
   #onboardingDismissed = false;
   /** True from construction until the probe answers, so the page waits instead of flashing "New chat". */
@@ -1093,6 +1108,7 @@ export class LotsmanChat extends Adw.Bin {
         const restart = options.restartApp?.() ?? null;
         this.#adapterDialog.ask(this, offer, {
           ...(restart ? { restart } : {}),
+          ...(options.adapterReadyAtOnce ? { readyAtOnce: true } : {}),
           installed: () => options.onAdapterInstalled?.(offer.id),
         });
       },
@@ -1100,6 +1116,7 @@ export class LotsmanChat extends Adw.Bin {
     });
     this._newChatCardHost.child = this.#card.widget;
     this.#adapterOffers = options.adapterOffers ?? [];
+    this.#notOffered = options.notOffered ?? [];
     this.#agentsNow = () => (options.resolveAgent ? agentsNow(options.newChatAgents) : []);
     this.#newChatAgents = this.#agentsNow();
     this.#gate = options.gate;
@@ -1117,6 +1134,8 @@ export class LotsmanChat extends Adw.Bin {
     this.#loginAgent = options.agent;
     this.#resolveAgent = options.resolveAgent;
     this.#providerOnboarding = options.providerOnboarding === true;
+    this.#hostOnly = options.limits !== undefined;
+    this.#connectInWarning = options.providerOnboarding === 'in-warning';
     this.#modelPolicy = options.modelPolicy;
     this.#confirmTool = options.confirmTool;
     this.#allowCustomProviders = options.allowCustomProviders === true;
@@ -1530,6 +1549,8 @@ export class LotsmanChat extends Adw.Bin {
       this.#renderFreeModelNotice();
     });
     this.#renderFreeModelNotice();
+    for (const button of [this._freeModelConnect, this._limitConnect])
+      button.connect('clicked', () => this.openLogin());
     this._limitChooseModel.connect('clicked', () => void this.#chooseModel());
     this._limitAccount.connect('clicked', () => {
       const offer = accountToGoOnWith(this.#accounts());
@@ -1679,6 +1700,7 @@ export class LotsmanChat extends Adw.Bin {
       this.#newChatAgentIndex,
     );
     this.#card.setAdapters(this.#adapterOffers);
+    this.#card.setNotOffered(this.#notOffered);
     this.#renderCard();
     this.refreshNewChatDevices();
     this.#permissions.close();
@@ -1914,6 +1936,18 @@ export class LotsmanChat extends Adw.Bin {
     this.#config.setView(this.#agent.configRow);
   }
 
+  /**
+   * The host looked at this computer again: what the card says besides the agents it offers. Those come from
+   * `newChatAgents`, asked anew here as long as nothing was written yet.
+   */
+  setAgents(offers: Pick<LotsmanChatOptions, 'adapterOffers' | 'notOffered'>): void {
+    this.#adapterOffers = offers.adapterOffers ?? [];
+    this.#notOffered = offers.notOffered ?? [];
+    this.#card.setAdapters(this.#adapterOffers);
+    this.#card.setNotOffered(this.#notOffered);
+    this.refreshNewChatAgents();
+  }
+
   /** Redraw the card's *Device* row from `newChatDevices`, *this device* selected. */
   refreshNewChatDevices(): void {
     this.#card.setDevices(this.#devices.newChatDevices?.() ?? [], 0);
@@ -1936,7 +1970,7 @@ export class LotsmanChat extends Adw.Bin {
       newChatCard({
         settings: this.#config.settings(),
         agentLabel: chosen?.label ?? agentLabel(this.#loginAgent.id),
-        folder: displayCwd(this.#waitingCwd, this.#newChat.home),
+        folder: this.#hostOnly ? null : displayCwd(this.#waitingCwd, this.#newChat.home),
         shortLived: shortLivedFolder(this.#waitingCwd),
       }),
     );
@@ -2578,6 +2612,7 @@ export class LotsmanChat extends Adw.Bin {
     const notice = this.#limitNow;
     const due = !this.#unavailable && limitNoticeDue(notice, this.#limitDismissed, Date.now());
     this._limitNotice.visible = due;
+    this.#renderFreeModelNotice();
     if (!due || notice === null) return;
     this._limitHeading.label = notice.heading;
     this._limitBody.label = notice.body;
@@ -2591,6 +2626,7 @@ export class LotsmanChat extends Adw.Bin {
           ? `${accountConsequence()} ${_('How much it has left is not known.')}`
           : accountConsequence();
     }
+    this._limitConnect.visible = notice.free === true && this.hasLogin;
     // Without a running agent there is no model list yet: the button loads the session first.
     this._limitChooseModel.visible = this.#config.hasModelControl() || !this.#agent.agentRunning;
     if (notice.until !== null) {
@@ -2734,7 +2770,11 @@ export class LotsmanChat extends Adw.Bin {
 
   #renderFreeModelNotice(): void {
     this._freeModelNotice.visible =
-      !this.#unavailable && freeModelWarningDue(this.#agent.snapshot.freeModel, this.#freeModelDismissed);
+      !this.#unavailable &&
+      // One at a time: at the limit of the free models the other notice says what to do.
+      !(this._limitNotice.visible && this.#limitNow?.free === true) &&
+      freeModelWarningDue(this.#agent.snapshot.freeModel, this.#freeModelDismissed);
+    this._freeModelConnect.visible = this.#connectInWarning && this._freeModelNotice.visible && this.hasLogin;
   }
 
   /**
@@ -3983,6 +4023,7 @@ GObject.registerClass(
       'newChatCardHost',
       'freeModelNotice',
       'freeModelLabel',
+      'freeModelConnect',
       'freeModelDismiss',
       'limitNotice',
       'limitHeading',
@@ -3990,6 +4031,7 @@ GObject.registerClass(
       'limitAccountNote',
       'limitAccount',
       'limitAccountLabel',
+      'limitConnect',
       'limitChooseModel',
       'limitDismiss',
       'folderNotice',
