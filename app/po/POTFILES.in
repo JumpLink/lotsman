@@ -12,7 +12,6 @@ app/src/core/answer-view.ts
 app/src/core/archived-folders.ts
 app/src/core/auto-updates.ts
 app/src/core/build-profile.ts
-app/src/core/config-cache.ts
 app/src/core/config-files.ts
 app/src/core/continuation-queue.ts
 app/src/core/continuation-text.ts

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 16:02+0100\n"
+"POT-Creation-Date: 2026-12-25 16:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1334,7 +1334,7 @@ msgstr ""
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:308 app/src/frontends/gui/main.ts:590
+#: app/src/frontends/cli/listen.ts:308 app/src/frontends/gui/main.ts:589
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
@@ -2602,16 +2602,16 @@ msgstr ""
 msgid "Removing {at} of {all}…"
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:462
+#: app/src/frontends/gui/main.ts:461
 msgid "Can be switched only with Lotsman’s Pi extension"
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:589
+#: app/src/frontends/gui/main.ts:588
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:1050
+#: app/src/frontends/gui/main.ts:1041
 msgid ""
 "Lotsman is an AI assistant for your computer that works with different "
 "providers. It answers questions, works on your files and takes care of tasks "
