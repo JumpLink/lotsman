@@ -59,7 +59,10 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   again are never removed by themselves: they are named first, and a yes is to exactly these. An agent
   can neither remove nor bring back. Only one that no session ever got is taken back by itself: after a
   start that failed, or ten minutes after a crash by the process that hosts the sessions, never when a file of somebody's is in it. By force only one that git was
-  still making, and only at `worktrees/<id>/<name>` of this very directory. Backup tier: `state`.
+  still making, and only at `worktrees/<id>/<name>` of this very directory. Backup tier: `state`. One that somebody else
+  removed is never called saved, nothing is removed because of it, and it is made again only by a button. **A paired
+  device only asks**: a start with a worktree and what it would be need `view` and `start`, and nothing it can send names a
+  path to remove.
 - **The setup command of such a worktree is the person's own** (same ADR, point 17): `folderSetup` in `settings.json`, typed
   in New Chat or Preferences. Nothing is read from the repository, no tool and no message over a link has a field for it, and a
   paired device neither sees it nor can skip it. Its output is `worktrees.d/<id>.log` (`0600`), and goes with the note.

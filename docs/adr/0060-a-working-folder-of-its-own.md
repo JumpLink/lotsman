@@ -235,15 +235,45 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
 23. **Agents are told to prefer this** to `git worktree add` when a sub-session changes files. It is advice: a repository's own
     rules win, and worktrees agents make by themselves stay possible and stay under ADR 0057.
 24. **On another device**, the device that runs the session makes, saves and restores. A paired device that may archive or
-    delete there (the right `start`) sees the same words and may answer the question, as it may delete. Starting one on
-    another device comes with a later slice.
+    delete there (the right `start`) sees the same words and may answer the question, as it may delete.
+    - New Chat there has the same switch, with what that device answers: the default branch, its last fetch, whether a setup
+      command runs, and whether the folder goes with the archive. What cannot be made is said in the same words, and folder,
+      branch and message are kept.
+    - **A device only asks.** What it sends names a session, or for a start the folder and a branch. No operation takes a
+      path to remove or to save. The rights each needs:
+
+      | Asked over the link | Right |
+      |---|---|
+      | what the switch would do for a folder (`worktree.look`) | `view` and `start` |
+      | a start with a worktree | `view` and `start`; the person's one-time yes to a start without the right does not cover it |
+      | bring back, make again, go on without the files | `start`, as for a message |
+      | what became of an archived chat's folder, the answer about ignored files, a delete and its question | `start`, as for the archive |
+
+    - **An older Lotsman there** does not answer the question, so there is no switch. A start says back that it knows about the
+      worktree; if it does not, the chat is given up before a message is sent, and never runs in the folder itself.
+    - The other device does not hear where the repository's git folder is, nor which setup command runs, and cannot skip it.
+      What each device writes to its log names no folder, repository or branch of the other.
+    - Open: an agent cannot ask for a worktree on another device (`worktree` with `device` is refused), and the choice made
+      from another device is not remembered.
+25. **A folder that somebody removed**, by hand or with git, is not one that was put away. The chat and *Disk Use* say that it
+    was removed, not by Lotsman, and that nothing was saved. Nothing else is removed because of it, and a message does not bring
+    it back by itself: changes may be lost, and the person should read that first.
+    - It is noticed within seconds, also while the chat's agent rests in the folder. An agent at work is left alone until its turn
+      is over. No message goes to an agent whose folder is gone, and that agent ends before the folder is made again.
+    - ***Make the Folder Again*** makes the same path on its branch, with what was committed. Where git still has its record of
+      the worktree, what was staged comes back too. It is made beside the path and moved there when it is whole.
+    - It never makes or moves a branch. When the branch is gone or checked out elsewhere, the repository is not where it was, or
+      something else is at the path, the chat says so and nothing is made. Going on without the files stays possible.
+    - A folder moved with `git worktree move` is left where it is, and the chat says that.
+    - **One that is only half gone is left as it is**, and says that it cannot be told apart from somebody else's.
+    - Open: naming the place of a repository that was moved, as point 20 has it for a saved folder. Moving it back works.
 
 ### With the rest of Lotsman
 
 - **Temporary folder** (ADR 0057 point 18): separate, by its own rule, a day after the end.
 - **Disk space**: when it is very low, an agent's start with a worktree is refused with that reason, and the person is warned.
 - **After a restart** the folder is there and the session goes on in it. If somebody removed it meanwhile, the first button
-  of ADR 0045 makes the worktree again from its branch instead of an empty folder.
+  of ADR 0045 makes the worktree again from its branch instead of an empty folder (point 25).
 - **Another account, a rewind**: nothing changes. **Starting over**: the fresh session takes the folder over.
 - **Moving to another device**: the folder does not travel, git does that (ADR 0040). Here it is put away as in point 11.
 - **Another Lotsman** on the device has its own notes. A folder without a note here is never touched.
@@ -272,6 +302,8 @@ Each is useful by itself; nothing is removed by itself before slice 5.
 5. **With the archive**, a message that brings the folder back by itself, the end of a sub-session, a move and a delete; the
    question about ignored files; a setting to turn it off.
 6. **On paired devices**, and a folder that somebody removed.
+
+All six are built.
 
 ## Consequences
 
