@@ -374,7 +374,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
    */
   const shownTo = (snapshot: AgentSnapshot): AgentSnapshot => {
     if (!isDevice()) return snapshot;
-    const { makesOwnFolder: _made, ...rest } = snapshot;
+    const { makesOwnFolder: _made, setsUpFolder: _sets, settingUp: _setup, ...rest } = snapshot;
     return rest.missingFolder
       ? { ...rest, missingFolder: { ...rest.missingFolder, elsewhere: false } }
       : rest;

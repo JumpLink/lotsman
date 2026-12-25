@@ -49,6 +49,8 @@ const SAID = [
   'main /work/example',
   `start ${COMMIT}`,
   'from refs/remotes/origin/main',
+  'remote origin',
+  'branch main',
   'fetched 1767000000',
   'fetched 1767003600',
   'end',
@@ -116,16 +118,20 @@ export default async () => {
         subfolder: 'packages/one',
         start: COMMIT,
         from: 'main',
+        remote: { name: 'origin', branch: 'main' },
         fetchedAt: 1767003600_000,
       };
       expect(ownFolderOfferFrom(SAID.join('\n'))).toStrictEqual(offer);
       for (const word of ['common', 'top', 'main', 'start', 'from', 'end'])
         expect(ownFolderOfferFrom(SAID.filter((line) => !line.startsWith(word)).join('\n'))).toBe(null);
       // A local branch was never fetched, whatever its log says.
-      const local = SAID.map((line) => (line.startsWith('from') ? 'from refs/heads/feat/a' : line));
+      const local = SAID.filter((line) => !/^(remote|branch) /.test(line)).map((line) =>
+        line.startsWith('from') ? 'from refs/heads/feat/a' : line,
+      );
       expect(ownFolderOfferFrom(local.join('\n'))).toStrictEqual({
         ...offer,
         from: 'feat/a',
+        remote: null,
         fetchedAt: null,
       });
     });

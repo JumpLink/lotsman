@@ -189,6 +189,7 @@ import { needsNode } from './agents/host-agents.ts';
 import { questionLine } from './questions/question-line.ts';
 import { accountEntry, onAccountRef, type AccountMove } from './change-account.ts';
 import { folderLine, folderNote, loadsElsewhere, type MissingFolder } from './restore-folder.ts';
+import { setupLine, setupNote, type FolderLine, type SetupEnd } from './disk/folder-ready.ts';
 import type { OwnFolderWish } from './disk/own-folder.ts';
 import {
   failureKind,
@@ -481,6 +482,10 @@ export interface AgentSnapshot {
   readonly makesOwnFolder?: true;
   /** That worktree is being made; the first message waits for it. Absent when not. */
   readonly makingFolder?: true;
+  /** This host runs the person's setup command in it. Absent from an older one. */
+  readonly setsUpFolder?: true;
+  /** That command runs and the first message waits for it, until `startNow`. Absent when not. */
+  readonly settingUp?: { readonly command: string };
   /**
    * A message can go into the turn that runs now (ADR 0037). Optional for an older host's snapshot,
    * where "Send now" stays a cancel.
@@ -634,11 +639,28 @@ interface PendingConversation {
   readonly own?: OwnFolderWish;
 }
 
+interface RunningSetup {
+  readonly folder: MadeFolder;
+  readonly stop: AbortController;
+  readonly now: () => void;
+  readonly ended: Promise<SetupEnd>;
+  end: SetupEnd | null;
+  waiting: boolean;
+}
+
 /** A worktree made for a chat that has no session yet. */
 export interface MadeFolder {
   /** Where the agent works; inside the worktree when a subfolder was chosen. */
   readonly cwd: string;
   readonly news: FolderNews;
+  /** For the chat: what came along, and what did not work. */
+  readonly lines?: readonly FolderLine[];
+  /** The person's setup command. `run` settles when nothing of it runs any more, and never rejects. */
+  readonly setup?: {
+    readonly command: string;
+    readonly log: string;
+    readonly run: (stop: AbortSignal) => Promise<SetupEnd>;
+  };
   /** It is that session's from here on. */
   readonly keepFor: (sessionId: SessionId) => void;
   /** No chat came about: it goes again, unless something is in it. Never rejects. */
@@ -891,6 +913,10 @@ export class AgentSession {
   #made: { readonly cwd: string; readonly wish: OwnFolderWish; readonly folder: MadeFolder } | null = null;
   /** The one the first turn that runs now starts in. */
   #startingIn: MadeFolder | null = null;
+  /** Setup commands somebody did not wait for, by the session that got the folder. */
+  readonly #stopSetup = new Map<SessionId, AbortController>();
+  /** The setup command in `folder`, running or over. One per new chat; `now` ends the waiting, `stop` the command. */
+  #setup: RunningSetup | null = null;
   readonly #saveFolder: NonNullable<AgentSessionOptions['saveFolder']>;
   readonly #toAccount: AgentSessionOptions['toAccount'];
   readonly #saveAccount: NonNullable<AgentSessionOptions['saveAccount']>;
@@ -1296,6 +1322,8 @@ export class AgentSession {
       ...(this.#changingAccount ? { changingAccount: true as const } : {}),
       ...(this.#makeOwnFolder ? { makesOwnFolder: true as const } : {}),
       ...(this.#makingFolder ? { makingFolder: true as const } : {}),
+      ...(this.#makeOwnFolder ? { setsUpFolder: true as const } : {}),
+      ...(this.#setup?.waiting ? { settingUp: { command: this.#setup.folder.setup!.command } } : {}),
     };
   }
 
@@ -1884,6 +1912,81 @@ export class AgentSession {
       this.#makingFolder = null;
       this.#emit();
     }
+  }
+
+  /**
+   * The person's setup command in a new worktree, before the agent starts there. Over when it is, or when somebody
+   * does not want to wait; then it goes on beside the chat. One that a try before this has brought to its end is not
+   * run again.
+   */
+  async #setUp(folder: MadeFolder): Promise<void> {
+    const { setup } = folder;
+    if (!setup) return;
+    const before = this.#setup;
+    if (before?.folder === folder) {
+      if (before.stop.signal.aborted) await before.ended;
+      else return;
+    }
+    const stop = new AbortController();
+    let now = (): void => undefined;
+    const skipped = new Promise<void>((resolve) => (now = resolve));
+    const running: RunningSetup = {
+      folder,
+      stop,
+      now,
+      ended: setup.run(stop.signal),
+      end: null,
+      waiting: true,
+    };
+    this.#setup = running;
+    const over = running.ended.then((end) => void (running.end = end));
+    this.#emit();
+    await Promise.race([over, skipped]);
+    running.waiting = false;
+    this.#emit();
+  }
+
+  /** Do not wait for the setup command: it goes on, the first message goes out, and the agent is told. */
+  startNow(): void {
+    this.#setup?.now();
+  }
+
+  #newsOf(folder: MadeFolder): FolderNews {
+    const { news, setup } = folder;
+    const running = this.#setup?.folder === folder ? this.#setup : null;
+    return setup && running && news.how === 'own'
+      ? { ...news, setup: setupNote(setup.command, running.end, setup.log) }
+      : news;
+  }
+
+  /** What the chat says of its new folder, and what its agent is told of the setup, now or once it is over. */
+  #tellOfFolder(session: BoundSession, folder: MadeFolder): void {
+    const { setup } = folder;
+    const running = this.#setup?.folder === folder ? this.#setup : null;
+    if (running) this.#setup = null;
+    const say = (lines: readonly FolderLine[]): void => {
+      if (lines.length > 0)
+        this.#record(
+          session.id,
+          lines.map((line) => this.#folderEntry(session.id, line)),
+        );
+    };
+    say([...(folder.lines ?? []), ...(setup && running?.end ? [setupLine(setup.command, running.end)] : [])]);
+    if (!setup || !running || running.end !== null) return;
+    this.#stopSetup.set(session.id, running.stop);
+    void running.ended.then((end) => {
+      this.#stopSetup.delete(session.id);
+      say([setupLine(setup.command, end)]);
+      if (folder.news.how !== 'own') return;
+      const news = { ...folder.news, setup: setupNote(setup.command, end, setup.log) };
+      this.#folderNews.set(session.id, news);
+      this.#saveFolder(session.id, session.cwd, news);
+    });
+  }
+
+  #folderEntry(sessionId: SessionId, { title, detail, severity }: FolderLine): TranscriptEntry {
+    const notice = { title, ...(detail ? { detail } : {}), ...(severity ? { severity } : {}) };
+    return { kind: 'system', text: title, at: this.#now(), sessionId, notice };
   }
 
   /** The worktree no chat came about for. One that a start is using right now is that start's to give back. */
@@ -2627,6 +2730,8 @@ export class AgentSession {
     if (!this.#turn) return;
     this.#cancelRequested = true;
     this.#makingFolder?.abort();
+    this.#setup?.stop.abort();
+    if (this.#turnSession) this.#stopSetup.get(this.#turnSession)?.abort();
     // **Stop with a dialog open closes the dialog, and the answer is `cancelled`.** The person pressed
     // the button that says the turn is over; a question left up after that would be asking them to
     // decide about work they just stopped, and the agent is not going to act on the answer anyway.
@@ -2673,6 +2778,8 @@ export class AgentSession {
       await Promise.race([this.#turn, this.#after(graceMs)]);
       this.#closing = false;
     }
+    this.#setup?.stop.abort();
+    for (const setup of this.#stopSetup.values()) setup.abort();
     void this.#dropMade();
     const close = this.#handle?.close ?? this.#spawnedClose;
     this.#handle = null;
@@ -2705,6 +2812,13 @@ export class AgentSession {
       if (this.#cancelRequested) {
         this.#endBeforeSending();
         return;
+      }
+      if (own) {
+        await this.#setUp(own);
+        if (this.#cancelRequested) {
+          this.#endBeforeSending();
+          return;
+        }
       }
       const cwd = own?.cwd ?? pending.cwd;
       const command = chosen
@@ -2760,16 +2874,18 @@ export class AgentSession {
         // Also when there are none: a record without the field means every server (ADR 0052).
         mcp: recorded,
       });
-      const record = own ? withFolder(made, cwd, own.news) : made;
+      const news = own && this.#newsOf(own);
+      const record = own ? withFolder(made, cwd, news) : made;
       try {
         this.#create(record);
       } catch (error) {
         throw new Error(unsavedMessage(describe(error)), { cause: error });
       }
       handle.keepTmpFor?.(record.id);
+      const folder = own;
       if (own) {
         own.keepFor(record.id);
-        this.#folderNews.set(record.id, own.news);
+        this.#folderNews.set(record.id, news);
         if (this.#made?.folder === own) this.#made = null;
         this.#startingIn = own = null;
       }
@@ -2814,6 +2930,7 @@ export class AgentSession {
           ...(this.#turnImages.length > 0 ? { images: previewsOf(this.#turnImages) } : {}),
         },
       ]);
+      if (folder) this.#tellOfFolder(session, folder);
       this.#wanted.set(session.id, wanted);
       const due = this.#dueOf(session.id);
       if (current) {
@@ -3376,10 +3493,13 @@ export class AgentSession {
     // What goes over the wire: the person's words behind the turn's context and the message's note.
     const sent = this.#withTurnContext(body, session);
     // Told once the agent answers it: one that dies or refuses before has not heard it, and hears it next time.
-    let telling = sent !== body && Boolean(this.#folderNews.get(session.id));
+    const news = this.#folderNews.get(session.id);
+    let telling = sent !== body && Boolean(news);
     const told = (): void => {
       if (!telling) return;
       telling = false;
+      // Something newer came up meanwhile: the setup is over, and the agent has not heard that.
+      if (this.#folderNews.get(session.id) !== news) return;
       this.#folderNews.set(session.id, null);
       this.#saveFolder(session.id, session.cwd, null);
     };

@@ -20,6 +20,12 @@ and also records changes that are not a release of their own.
   the switch, the branch and where it starts, and names the repository if it is not in the chosen folder. Agents are told
   to prefer this to `git worktree add`; a repository's own rules come first.
 
+- **A working folder of its own is ready to work** ([ADR 0060](docs/adr/0060-a-working-folder-of-its-own.md)). Lotsman
+  fetches the default branch first, for ten seconds at most and without asking for a password. Ignored files named in
+  `.worktreeinclude` are copied, and never overwrite anything. A setup command per repository, such as `gjsify install`,
+  is typed in New Chat and can be changed in Preferences; the first message waits for it, *Start Now* does not, and Stop
+  ends it with everything it started. Only you can set it: no repository, agent or paired device can.
+
 - **Archive sessions, and delete them for good** ([ADR 0055](docs/adr/0055-archiving-and-deleting-sessions.md)).
   Swipe a row, or use its menu: the session leaves the list with everything it started, and *Undo* brings it back.
   Archived sessions have a page of their own; a message in one, or *Unarchive*, puts it back into the list. *Tidy

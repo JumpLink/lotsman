@@ -205,6 +205,8 @@ export default async () => {
       for (const from of ['HEAD@{1}', ':/first', 'a..b', '-x', 'a^', 7])
         expect(wish({ from })).toContain('worktree.from');
       expect(wish({ common: '/elsewhere/.git' })).toContain('unknown field "worktree.common"');
+      for (const field of ['setup', 'command', 'include'])
+        expect(wish({ [field]: 'x' })).toContain(`unknown field "worktree.${field}"`);
       expect(wish('yes')).toContain('must be true');
     });
 

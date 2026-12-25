@@ -2,7 +2,7 @@
  * *Own Working Folder* where `lotsman listen` holds the sessions and the window only views them (ADR 0060). The
  * app's own `main.ts` runs here; `scripts/probes/own-folder-listen.mjs` starts it beside a real `listen` in a
  * throwaway home, says how to build it, and looks at what the service did. With `PROBE_CHILD=1` agents ask for one
- * for a session below them. Exits 1 on a failure.
+ * for a session below them; with `PROBE_SETUP=1` the person's setup command runs in it. Exits 1 on a failure.
  */
 import Adw from '@girs/adw-1';
 import Gio from '@girs/gio-2.0';
@@ -59,7 +59,9 @@ async function shoot(window: Gtk.Window, name: string, wait = 700): Promise<void
 const notesDir = `${ownFoldersRoot()}.d`;
 const notes = (): { path: string; branch: string; state: string; sessions: string[] }[] =>
   existsSync(notesDir)
-    ? readdirSync(notesDir).map((file) => JSON.parse(readFileSync(join(notesDir, file), 'utf8')))
+    ? readdirSync(notesDir)
+        .filter((file) => file.endsWith('.json'))
+        .map((file) => JSON.parse(readFileSync(join(notesDir, file), 'utf8')))
     : [];
 const heads = () => createSessionStore(sessionsFile()).heads();
 
@@ -71,6 +73,7 @@ async function drive(): Promise<void> {
   const toggle = () =>
     all(window._chatHost, Adw.SwitchRow).find((row) => row.subtitle?.includes('Git')) ?? null;
   const name = () => all(window._chatHost, Adw.EntryRow)[0] ?? null;
+  const setup = () => all(window._chatHost, Adw.EntryRow)[1] ?? null;
   const newChat = async (): Promise<void> => {
     window.activate_action('new-chat', null);
     await until('the new chat', () => all(window._chatHost, Adw.PreferencesGroup).length > 0);
@@ -103,6 +106,7 @@ async function drive(): Promise<void> {
     const { note, head } = childOn('feat/child')!;
     check('the session below runs in its worktree', head.cwd, note.path);
     check('with the files', existsSync(join(note.path, 'one')));
+    check('and the setup command ran before', readFileSync(join(note.path, 'built'), 'utf8'), 'done\n');
     check('the answer names path and branch', first().includes(`${note.path}, on branch feat/child`));
 
     const second = await parent('zwei', { branch: 'taken' });
@@ -134,6 +138,70 @@ async function drive(): Promise<void> {
     check('a repository elsewhere is named on it', toggle()!.subtitle!.includes('other.git'));
     check('and nothing is made of it', notes().length, 2);
     await shoot(window, '6-elsewhere');
+    return;
+  }
+  if (env('PROBE_SETUP') === '1') {
+    const pids = () => readFileSync(env('PROBE_SETUPS'), 'utf8').trim().split('\n');
+    const count = () => (existsSync(env('PROBE_SETUPS')) ? pids().length : 0);
+    const slow = `echo $$ >> '${env('PROBE_SETUPS')}'; echo building; sleep 4; echo done | tee built`;
+    const waits = () => shows(window._chatHost, 'echo building');
+    const stored = () =>
+      (existsSync(settingsFile()) ? JSON.parse(readFileSync(settingsFile(), 'utf8')) : {}) as {
+        folderSetup?: object;
+      };
+    await newChat();
+    await until('the switch', () => toggle() !== null);
+    toggle()!.active = true;
+    await until('the setup command', () => setup() !== null);
+    check('there is none at first', setup()!.text, '');
+    setup()!.text = slow;
+    check('typing alone stores nothing', stored().folderSetup ?? null, null);
+    await shoot(window, '7-card');
+    send('eins');
+    await until('it runs', () => waits() && count() === 1);
+    check('the settings have it, by repository', stored().folderSetup, { [join(repository, '.git')]: slow });
+    check('no agent runs yet', [chat().snapshot.agentProcess, heads().length], [null, 0]);
+    await shoot(window, '8-waiting', 300);
+    chat().stop();
+    await until('Stop gives the message back', () => !chat().turnRunning && chat().unsent === 'eins');
+    check('and nothing of the setup runs', existsSync(`/proc/${pids()[0]}`), false);
+
+    chat().clearDraft();
+    send('zwei');
+    await until('it runs again', () => waits() && count() === 2);
+    const start = all(window._chatHost, Gtk.Button).find((button) => button.label === env('PROBE_START'))!;
+    start.emit('clicked');
+    await until('its session', () => heads().length === 1 && !chat().turnRunning);
+    const { cwd, id } = heads()[0]!;
+    check('Start Now does not wait', [existsSync(join(cwd, 'built')), waits()], [false, false]);
+    check('it is there with the newest', existsSync(join(cwd, 'newest')));
+    check('and the ignored file', readFileSync(join(cwd, '.env'), 'utf8'), 'SECRET=synthetic\n');
+    const said = () => JSON.stringify(createSessionStore(sessionsFile()).get(id));
+    await until('the setup is over', () => existsSync(join(cwd, 'built')) && said().includes('$ echo $$'));
+    check('no content of it is said', said().includes('SECRET'), false);
+    await shoot(window, '9-ready');
+
+    await newChat();
+    await until('the setup command', () => setup() !== null);
+    check('the next one has it filled in', setup()!.text, slow);
+    setup()!.text = `echo $$ >> '${env('PROBE_SETUPS')}'; echo 'no such package' >&2; exit 3`;
+    send('drei');
+    await until('its session', () => heads().length === 2 && !chat().turnRunning, 30_000);
+    check('a failed one does not keep the message', shows(window._chatHost, '3'));
+    await shoot(window, '10-failed');
+
+    const page = await (async () => {
+      app()!.activate_action('preferences', null);
+      const row = () =>
+        all(window, Adw.EntryRow).find((one) => one.title.endsWith('work/example') && one.get_mapped());
+      await until('the command in Preferences', () => row() !== undefined);
+      return row()!;
+    })();
+    page.grab_focus();
+    await shoot(window, '11-preferences', 900);
+    page.text = 'true';
+    page.emit('apply');
+    check('Preferences change it', stored().folderSetup, { [join(repository, '.git')]: 'true' });
     return;
   }
   await newChat();
@@ -169,7 +237,7 @@ async function drive(): Promise<void> {
   await shoot(window, '3-making', 300);
   const stopping = Date.now();
   chat().stop();
-  await until('Stop gives the message back', () => chat().unsent === 'drei');
+  await until('Stop gives the message back', () => !chat().turnRunning && chat().unsent === 'drei');
   console.log(`     stopped after ${Date.now() - stopping} ms`);
   await until('and nothing is left', () => notes().length === 0);
   check('no session came about', heads().length, 0);

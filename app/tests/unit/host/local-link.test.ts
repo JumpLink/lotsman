@@ -8,6 +8,7 @@ import {
   AgentSession,
   LinkCaller,
   OPENCODE_COMMAND,
+  CHAT_BACKEND_METHODS,
   OwnFolderError,
   RemoteBackend,
   SessionService,
@@ -203,6 +204,10 @@ export default async () => {
       await raw.command('startConversation', ['/fixture']);
       const wish = { branch: 'x', from: 'main', common: '/fixture/.git' };
       expect(await raw.command('chooseNewChatOwnFolder', [{ ...wish, more: 1 }])).toStrictEqual(wish);
+      // The setup command is the settings file's: none that comes over the link gets to where one is run.
+      const setup = { setup: 'touch /fixture/x', command: 'touch /fixture/x' };
+      expect(await raw.command('chooseNewChatOwnFolder', [{ ...wish, ...setup }])).toStrictEqual(wish);
+      for (const method of CHAT_BACKEND_METHODS) expect(/setup/i.test(method)).toBe(false);
       expect(await raw.command('chooseNewChatOwnFolder', [null])).toBe(null);
       caller.link.close();
       await service.close(0);

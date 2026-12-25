@@ -87,7 +87,7 @@ import { configCacheFile, listenPaths, ownFoldersRoot } from './paths.ts';
 import { quotaStore } from './quota.ts';
 import { agentCallsOpen, remoteAgentReach } from './agent-calls.ts';
 import { devicePaths, readDevices } from './devices-state.ts';
-import { contextLimitSetting, readSettings } from './settings.ts';
+import { contextLimitSetting, folderSetupOf, readSettings } from './settings.ts';
 import { serversWithoutWindow, withOwnToken } from './listen-mcp.ts';
 import { vouchFor } from './main-session.ts';
 
@@ -170,6 +170,8 @@ export function hostSessionOptions(
   const worktrees = new OwnFolders({
     root: ownFoldersRoot(),
     log: (line) => console.log(`lotsman: ${line}`),
+    // Read here and per start: the command never comes over the link (ADR 0060, point 17).
+    setup: (common) => folderSetupOf(readSettings(paths.settingsFile).settings, common),
   });
   const writer = shared?.writer ?? createTurnWriter(store);
   const own = ownSessions(store);

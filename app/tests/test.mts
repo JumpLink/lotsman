@@ -80,6 +80,7 @@ import memoryWatch from './unit/core/memory-watch.test.ts';
 import diskSpace from './unit/core/disk-space.test.ts';
 import oldFiles from './unit/core/old-files.test.ts';
 import ownFolders from './unit/core/own-folders.test.ts';
+import folderReady from './unit/core/folder-ready.test.ts';
 import worktrees from './unit/core/worktrees.test.ts';
 import shellPath from './unit/core/shell-path.test.ts';
 import catalog from './unit/core/catalog.test.ts';
@@ -320,6 +321,7 @@ run({
   diskSpace,
   oldFiles,
   ownFolders,
+  folderReady,
   worktrees,
   shellPath,
   catalog,

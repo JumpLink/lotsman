@@ -30,6 +30,7 @@ app/src/core/disk-watch.ts
 app/src/core/end-agent.ts
 app/src/core/ended-agents.ts
 app/src/core/file-inbox.ts
+app/src/core/folder-setup.ts
 app/src/core/global-mcp.ts
 app/src/core/host-turns.ts
 app/src/core/interrupted.ts

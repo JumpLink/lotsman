@@ -25,9 +25,13 @@ export interface AgentGroup extends WatchedGroup {
   readonly id: string;
   /** Its scope's directory in the cgroup tree, or `null` when it runs without one. */
   readonly cgroup: () => string | null;
+  /** End all of it, politely first. Nothing it started is left when this settles. Never rejects. */
+  readonly end: (graceMs?: number) => Promise<void>;
   /** Its processes are on the host, on the other side of a Flatpak. */
   readonly onHost: boolean;
 }
+
+const END_GRACE_MS = 2000;
 
 const live = new Set<AgentGroup>();
 const listeners = new Set<() => void>();
@@ -59,6 +63,18 @@ export function trackAgent(channel: StdioChannel): AgentGroup {
       if (!killCgroup(group.cgroup())) await runProcScript(KILL_SCRIPT, [group.id], group.onHost);
       // What neither reached (a script that failed, a Flatpak's carrier) ends the usual way.
       channel.terminate();
+    },
+    end: async (graceMs = END_GRACE_MS) => {
+      // Asked for now: with its first process gone, nobody says any more which one it was.
+      const directory = group.cgroup();
+      if (!channel.isClosed) {
+        const over = new Promise<void>((resolve) => channel.onEnd(() => resolve()));
+        channel.terminate();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([over, new Promise<void>((resolve) => (timer = setTimeout(resolve, graceMs)))]);
+        clearTimeout(timer);
+      }
+      if (!killCgroup(directory)) await runProcScript(KILL_SCRIPT, [group.id], group.onHost);
     },
   };
   live.add(group);

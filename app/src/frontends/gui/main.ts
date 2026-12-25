@@ -173,8 +173,10 @@ import {
   withContextLimitSetting,
   withDesktopMode,
   defaultFolder,
+  folderSetupOf,
   wantsOwnFolder,
   withLastCwd,
+  withFolderSetup,
   withOwnFolder,
   withNewChatMemory,
   autoAfterRestart,
@@ -768,6 +770,7 @@ const restingFolders = (sessions: () => readonly SessionFolder[]): SessionTmpCle
 const chatFolders = new OwnFolders({
   root: ownFoldersRoot(),
   log: (line) => console.log(`lotsman: ${line}`),
+  setup: (common) => folderSetupOf(readSettings(paths.settingsFile).settings, common),
 });
 const folderTidier = hostLock
   ? tidyOwnFolders(
@@ -1152,6 +1155,12 @@ const status = await runAdwaitaApp({
             (await nearlyFull(ownFoldersRoot())) ? { why: 'space' } : chatFolders.check(cwd, wish),
           bySession: () => chatFolders.bySession(),
         },
+        setup: ({ common }) => folderSetupOf(readSettings(paths.settingsFile).settings, common) ?? '',
+        saveSetup: ({ common }, command) =>
+          void saveSettings(
+            paths.settingsFile,
+            withFolderSetup(readSettings(paths.settingsFile).settings, common, command),
+          ),
         remembered: ({ common }) => wantsOwnFolder(readSettings(paths.settingsFile).settings, common),
         remember: ({ common }, on) => {
           const { settings } = readSettings(paths.settingsFile);
@@ -1414,6 +1423,12 @@ const status = await runAdwaitaApp({
           saveSettings(
             paths.settingsFile,
             withAutoAfterRestart(readSettings(paths.settingsFile).settings, on),
+          ),
+        loadFolderSetup: () => readSettings(paths.settingsFile).settings.folderSetup ?? {},
+        saveFolderSetup: (common, command) =>
+          saveSettings(
+            paths.settingsFile,
+            withFolderSetup(readSettings(paths.settingsFile).settings, common, command),
           ),
         loadMainSession: () =>
           readSettings(paths.settingsFile).settings.mainSession?.[DEFAULT_MAIN_SESSION_KEY] ?? {},

@@ -22,6 +22,7 @@ import {
   IMAGES_REFUSED_PREFIX,
   LimitMemory,
   OwnFolderError,
+  type SetupEnd,
   type QuotaNews,
   CommandMemory,
   OPENCODE_COMMAND,
@@ -546,6 +547,127 @@ export default async () => {
       await h.session.prompt('hello');
       await h.session.shutdown();
       expect(log.at(-1)).toBe('/own/3 gone');
+    });
+
+    /** One with a setup command; `end` ends the newest run of it. */
+    const settingUp = () => {
+      const runs: AbortSignal[] = [];
+      const ends: ((end: SetupEnd) => void)[] = [];
+      const log: string[] = [];
+      const makeOwnFolder: AgentSessionOptions['makeOwnFolder'] = async (cwd) => ({
+        cwd: '/own/1',
+        news: { how: 'own', branch: 'b', checkout: cwd },
+        lines: [{ title: '1 file copied', detail: '.env' }],
+        setup: {
+          command: 'make ready',
+          log: '/own.d/1.log',
+          run: (stop) =>
+            new Promise((resolve) => {
+              runs.push(stop);
+              ends.push(resolve);
+              stop.addEventListener('abort', () => resolve(ended('stopped', null)));
+            }),
+        },
+        keepFor: () => void log.push('kept'),
+        discard: async () => void log.push('gone'),
+      });
+      return { runs, log, makeOwnFolder, end: (end: SetupEnd) => ends.at(-1)!(end) };
+    };
+    const ended = (how: SetupEnd['how'], code: number | null): SetupEnd => ({
+      how,
+      code,
+      ms: 2000,
+      tail: 'done',
+    });
+    const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
+    const titles = (h: ReturnType<typeof harness>) =>
+      h.persisted.flatMap(({ entries }) => entries.flatMap(({ notice }) => (notice ? [notice.title] : [])));
+
+    await it('the first message waits for the setup, and the agent hears how it ended', async () => {
+      const { makeOwnFolder, runs, end } = settingUp();
+      const h = harness({ bind: false, makeOwnFolder });
+      h.session.startConversation('/fixture');
+      h.session.chooseNewChatOwnFolder({ branch: null });
+      const turn = h.session.prompt('hello');
+      await settle();
+      expect(h.session.snapshot.settingUp).toStrictEqual({ command: 'make ready' });
+      expect([h.opened.length, h.created.length, runs.length]).toStrictEqual([0, 0, 1]);
+      end(ended('ended', 3));
+      await turn;
+      expect(h.session.snapshot.settingUp).toBe(undefined);
+      expect(JSON.stringify(h.agent.prompts[0])).toContain('failed here with exit code 3');
+      expect(JSON.stringify(h.agent.prompts[0])).toContain('/own.d/1.log');
+      expect(titles(h)).toStrictEqual(['1 file copied', 'Setup failed with exit code 3']);
+    });
+
+    await it('Start Now does not wait, and the agent is told again once the setup is over', async () => {
+      const { makeOwnFolder, runs, end } = settingUp();
+      const h = harness({ bind: false, makeOwnFolder });
+      h.session.startConversation('/fixture');
+      h.session.chooseNewChatOwnFolder({ branch: null });
+      const turn = h.session.prompt('hello');
+      await settle();
+      h.session.startNow();
+      await turn;
+      expect(JSON.stringify(h.agent.prompts[0])).toContain('is still running in this folder');
+      expect([runs.length, runs[0]!.aborted]).toStrictEqual([1, false]);
+      expect(titles(h)).toStrictEqual(['1 file copied']);
+      end(ended('ended', 0));
+      await settle();
+      expect(titles(h)).toStrictEqual(['1 file copied', 'Setup finished']);
+      await h.session.prompt('again');
+      expect(JSON.stringify(h.agent.prompts[1])).toContain('ended with exit code 0');
+      await h.session.prompt('third');
+      expect(JSON.stringify(h.agent.prompts[2]).includes('setup command')).toBe(false);
+    });
+
+    await it('Stop ends the setup, the message goes back, and the next try runs it again', async () => {
+      const { makeOwnFolder, runs, end, log } = settingUp();
+      const back: string[] = [];
+      const h = harness({ bind: false, makeOwnFolder, onNotStarted: (text) => back.push(text) });
+      h.session.startConversation('/fixture');
+      h.session.chooseNewChatOwnFolder({ branch: null });
+      const turn = h.session.prompt('hello');
+      await settle();
+      h.session.stop();
+      await turn;
+      expect(runs[0]!.aborted).toBe(true);
+      expect(back).toStrictEqual(['hello']);
+      expect([h.opened.length, h.created.length]).toStrictEqual([0, 0]);
+      const next = h.session.prompt('hello');
+      await settle();
+      expect(runs.length).toBe(2);
+      end(ended('ended', 0));
+      await next;
+      expect(log).toStrictEqual(['kept']);
+    });
+
+    await it('a setup that is over does not run again when only the agent did not start', async () => {
+      const { makeOwnFolder, runs, end, log } = settingUp();
+      const h = harness({ bind: false, makeOwnFolder, failWith: new Error('it does not start') });
+      h.session.startConversation('/fixture');
+      h.session.chooseNewChatOwnFolder({ branch: null });
+      const turn = h.session.prompt('hello');
+      await settle();
+      end(ended('ended', 0));
+      await turn;
+      await h.session.prompt('hello');
+      expect(runs.length).toBe(1);
+      await h.session.shutdown();
+      expect(log).toStrictEqual(['gone']);
+    });
+
+    await it('closing ends a setup nobody waited for', async () => {
+      const { makeOwnFolder, runs } = settingUp();
+      const h = harness({ bind: false, makeOwnFolder });
+      h.session.startConversation('/fixture');
+      h.session.chooseNewChatOwnFolder({ branch: null });
+      const turn = h.session.prompt('hello');
+      await settle();
+      h.session.startNow();
+      await turn;
+      await h.session.shutdown();
+      expect(runs[0]!.aborted).toBe(true);
     });
 
     await it('Stop ends the making, and the message goes back', async () => {

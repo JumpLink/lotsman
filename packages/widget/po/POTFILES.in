@@ -71,6 +71,7 @@ packages/core/src/devices.ts
 packages/core/src/devtools-deny.ts
 packages/core/src/dictation-context.ts
 packages/core/src/dictation-view.ts
+packages/core/src/disk/folder-ready.ts
 packages/core/src/disk/old-files.ts
 packages/core/src/disk/own-folder.ts
 packages/core/src/disk/session-folders.ts

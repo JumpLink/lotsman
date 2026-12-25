@@ -73,6 +73,7 @@ export const CHAT_BACKEND_METHODS = [
   'stageConfigOption',
   'stagePermissionRequest',
   'startConversation',
+  'startNow',
   'steer',
   'stop',
   'stopTask',

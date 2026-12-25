@@ -5,7 +5,7 @@
  * new chat starts where this one came from. Last the card of a start an agent asks for, with branch and start.
  * Exits 1 on a failure.
  *
- * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{off,on,making,refused,started,asked}.png`; `PROBE_WIDTH` as in
+ * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{off,on,setup,making,refused,started,asked}.png`; `PROBE_WIDTH` as in
  * `mcp-page.ts`, `PROBE_DARK=1` for the dark style, and run the same way.
  */
 import '../support/run-folder.ts';
@@ -86,7 +86,12 @@ void (async () => {
   const repository = join(root, 'example');
   const plain = join(root, 'plain');
   mkdirSync(plain);
-  const folders = new OwnFolders({ root: join(root, 'data', 'worktrees'), log: print });
+  let setup = '';
+  const folders = new OwnFolders({
+    root: join(root, 'data', 'worktrees'),
+    log: print,
+    setup: () => setup || null,
+  });
   const created: SessionRecord[] = [];
   const remembered: boolean[] = [];
   let start = plain;
@@ -101,6 +106,8 @@ void (async () => {
       make: (cwd, wish, signal) => folders.make(cwd, wish, signal),
       remembered: () => remembered.at(-1) === true,
       remember: (_offer: OwnFolderOffer, on) => void remembered.push(on),
+      setup: () => setup,
+      saveSetup: (_offer, command) => void (setup = command),
     },
   });
   const window = new Adw.Window({ defaultWidth: width, defaultHeight: 900 });
@@ -133,7 +140,14 @@ void (async () => {
   await until(() => shown() !== null);
   shown()!.active = true;
   check('on asks for a name', await until(() => name() !== null), true);
+  const command = () =>
+    all(chat, (w): w is Adw.EntryRow => w instanceof Adw.EntryRow && w.get_mapped()).at(1) ?? null;
+  check('and for a setup command', command()?.text, '');
   await shoot(window, 'on');
+  command()!.text = 'cat one > built';
+  await pause(50);
+  await shoot(window, 'setup');
+  check('typing it keeps nothing', setup, '');
   name()!.text = 'a b';
   check('a name git does not take is marked', name()!.has_css_class('error'), true);
   name()!.text = 'taken';
@@ -172,6 +186,8 @@ void (async () => {
     ),
     false,
   );
+  check('what was typed is kept', setup, 'cat one > built');
+  check('and ran before the chat began', existsSync(join(own ?? '', 'built')), true);
   await shoot(window, 'started');
 
   chat.newChat();

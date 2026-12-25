@@ -54,6 +54,8 @@ export interface NewChatCardOptions {
   readonly onFolder: () => void;
   /** The switch or the branch's name under it, each time either changes (ADR 0060). */
   readonly onOwnFolder?: (on: boolean, branch: string) => void;
+  /** The person typed the setup command for that repository. */
+  readonly onFolderSetup?: (command: string) => void;
   /** A server's switch was flipped on the card. */
   readonly onMcpToggle?: (name: string, on: boolean) => void;
   readonly mcpDefaults?: McpDefaultsKeeper;
@@ -77,6 +79,8 @@ export interface OwnFolderView {
   /** The name of its branch as it is written there. */
   readonly branch: string;
   readonly detail: string;
+  /** The command that runs in it before the first message; `null` where none can. */
+  readonly setup: string | null;
   /** Git takes no branch of the name that is written there. */
   readonly wrongName: boolean;
 }
@@ -106,6 +110,7 @@ export class NewChatCardView {
     subtitleLines: 6,
   });
   readonly #ownBranch = new Adw.EntryRow({ title: _('Branch Name (Optional)'), useMarkup: false });
+  readonly #ownSetup = new Adw.EntryRow({ title: _('Setup Command (Optional)'), useMarkup: false });
   readonly #tools: Adw.PreferencesGroup;
   /** The *Device* row's group: shown only when another device can be chosen. */
   readonly #where: Adw.PreferencesGroup;
@@ -146,8 +151,12 @@ export class NewChatCardView {
     });
     this.#own.add(this.#ownSwitch);
     this.#own.add(this.#ownBranch);
+    this.#own.add(this.#ownSetup);
     this.#ownSwitch.connect('notify::active', () => this.#ownChanged());
     this.#ownBranch.connect('changed', () => this.#ownChanged());
+    this.#ownSetup.connect('changed', () => {
+      if (!this.#syncing) this.#options.onFolderSetup?.(this.#ownSetup.text);
+    });
     this.#where = new Adw.PreferencesGroup({ visible: false });
     this.#setup = new Adw.PreferencesGroup({
       title: _('Not set up yet'),
@@ -294,6 +303,9 @@ export class NewChatCardView {
     this.#ownSwitch.active = own?.on === true;
     this.#ownSwitch.subtitle = own?.detail ?? '';
     this.#ownBranch.visible = own?.on === true;
+    const setup = own?.setup ?? '';
+    if (this.#ownSetup.text !== setup) this.#ownSetup.text = setup;
+    this.#ownSetup.visible = own?.on === true && own.setup !== null;
     if (own?.wrongName) this.#ownBranch.add_css_class('error');
     else this.#ownBranch.remove_css_class('error');
     this.#syncing = false;

@@ -31,6 +31,7 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import {
+  displayCwd,
   CLAUDE_COMMAND,
   DEFAULT_PATIENCE,
   PATIENCES,
@@ -120,6 +121,10 @@ export interface PreferencesActions {
   readonly loadAutoAfterRestart?: () => boolean;
   /** Persist it; throws like `save`. */
   readonly saveAutoAfterRestart?: (on: boolean) => { readonly backup: string | null };
+  /** The person's setup commands for new worktrees, by the repository's git folder (ADR 0060). */
+  readonly loadFolderSetup?: () => Readonly<Record<string, string>>;
+  /** Persist one, `''` to take it away; throws like `save`. */
+  readonly saveFolderSetup?: (common: string, command: string) => { readonly backup: string | null };
   /** The main session's folder, roots and child limit (ADR 0021). Absent: no Main session group. */
   readonly loadMainSession?: () => MainSessionSettings;
   /** Persist it; throws like `save`. An empty entry removes it. */
@@ -305,6 +310,8 @@ export class PreferencesDialog {
     if (patience) page.add(patience);
     const sessions = this.#sessionsGroup();
     if (sessions) page.add(sessions);
+    const folderSetup = this.#folderSetupGroup();
+    if (folderSetup) page.add(folderSetup);
     const naming = this.#namingGroup();
     if (naming) page.add(naming);
     this.#naming = naming;
@@ -619,6 +626,52 @@ export class PreferencesDialog {
     group.add(ask);
     const auto = this.#autoRow(save);
     if (auto) group.add(auto);
+    return group;
+  }
+
+  /** The setup commands typed in New Chat, to change or take away. Nothing is shown while there is none. */
+  #folderSetupGroup(): Adw.PreferencesGroup | null {
+    const { loadFolderSetup, saveFolderSetup } = this.#actions;
+    if (!loadFolderSetup || !saveFolderSetup) return null;
+    let all: readonly (readonly [string, string])[] = [];
+    try {
+      all = Object.entries(loadFolderSetup());
+    } catch {
+      // Unreadable settings are said at the top of the page.
+    }
+    if (all.length === 0) return null;
+    const group = new Adw.PreferencesGroup({
+      title: _('Setup of Working Folders'),
+      description: _(
+        'Runs in a new working folder of its own before the first message. An empty command takes it away.',
+      ),
+    });
+    for (const [common, command] of all) {
+      const row = new Adw.EntryRow({
+        title: displayCwd(common.replace(/\/\.git$/, ''), GLib.get_home_dir()),
+        useMarkup: false,
+        text: command,
+        showApplyButton: true,
+        editable: !this.#readOnly,
+      });
+      row.connect('apply', () => {
+        if (this.#readOnly) return;
+        try {
+          const { backup } = saveFolderSetup(common, row.text);
+          if (backup !== null) this.#backup = backup;
+          this.#error = null;
+        } catch (error) {
+          this.#error = fmt(_('Could not save your choice: {reason}'), {
+            reason: error instanceof Error ? error.message : String(error),
+          });
+        }
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+          if (this.#dialog) this.#render();
+          return GLib.SOURCE_REMOVE;
+        });
+      });
+      group.add(row);
+    }
     return group;
   }
 

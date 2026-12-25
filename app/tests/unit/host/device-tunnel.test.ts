@@ -273,6 +273,7 @@ export default async () => {
         expect(await failure(raw.command('chooseNewChatOwnFolder', [{ branch: null }]))).toContain(
           'may not do that',
         );
+        expect(await failure(raw.command('startNow', []))).toContain('may not do that');
         // The host could make one, and does not say so to a device.
         expect(service.find(STORED)!.controller.snapshot.makesOwnFolder).toBe(true);
         expect('makesOwnFolder' in (raw.read('snapshot') as object)).toBe(false);

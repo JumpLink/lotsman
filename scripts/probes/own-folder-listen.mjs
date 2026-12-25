@@ -15,6 +15,9 @@
  * `PROBE_CHILD=1` is the other half: an agent asks for a worktree for a session below it, over the real `lotsman
  * mcp`, once run at once, once refused, and on cards that wait for the person's yes.
  *
+ * `PROBE_SETUP=1`: ready to work. The service fetches, copies what `.worktreeinclude` names and runs the setup command
+ * the person typed in the window: waited for, stopped, not waited for (*Start Now*), and failed.
+ *
  * `PROBE_SHOT=<prefix>` saves pictures (in German). `PROBE_LISTEN=<bundle>` is the service, for one from before the
  * switch together with `PROBE_OLDER=1`. Exits 1 on a failed check.
  */
@@ -105,12 +108,14 @@ const env = {
   LOTSMAN_STANDIN_UNIQUE_ID: '1',
 };
 const below = process.env.PROBE_CHILD === '1';
+const ready = process.env.PROBE_SETUP === '1';
 const settings = (askBeforeStart) =>
   write(
     'config/lotsman-devel/settings.json',
     JSON.stringify({
       version: 1,
       sessionTools: 'all',
+      folderSetup: { [join(repository, '.git')]: 'echo done > built' },
       mainSession: { default: { roots: [repository], askBeforeStart } },
     }),
   );
@@ -130,7 +135,23 @@ write('work/example/a.big', 'x\n');
 git('add', '-A');
 git('commit', '-qm', 'first');
 git('branch', 'taken');
-git('config', 'filter.slow.smudge', below ? 'cat' : 'sleep 3; cat');
+git('config', 'filter.slow.smudge', below || ready ? 'cat' : 'sleep 3; cat');
+if (ready) {
+  write('work/example/.gitignore', '.env\nbuilt\n');
+  write('work/example/.worktreeinclude', '.env\n');
+  write('work/example/.env', 'SECRET=synthetic\n');
+  git('add', '-A');
+  git('commit', '-qm', 'rules');
+  execFileSync('git', ['clone', '-q', '--bare', repository, at('work/origin.git')], { env });
+  git('remote', 'add', 'origin', at('work/origin.git'));
+  git('fetch', '-q', 'origin');
+  // Pushed by somebody else since.
+  write('work/example/newest', 'new\n');
+  git('add', '-A');
+  git('commit', '-qm', 'newest');
+  git('push', '-q', at('work/origin.git'), 'main');
+  git('reset', '-q', '--hard', 'HEAD~1');
+}
 if (below) {
   // A folder of the repository whose `.git` leads out of it.
   execFileSync('git', ['clone', '-q', '--bare', repository, at('work/other.git')], { env });
@@ -207,10 +228,12 @@ const startedBy = (pid, ancestor) => {
 const notesDir = at('data/lotsman-devel/worktrees.d');
 const notes = () =>
   existsSync(notesDir)
-    ? readdirSync(notesDir).map((file) => ({
-        file,
-        note: JSON.parse(readFileSync(join(notesDir, file), 'utf8')),
-      }))
+    ? readdirSync(notesDir)
+        .filter((file) => file.endsWith('.json'))
+        .map((file) => ({
+          file,
+          note: JSON.parse(readFileSync(join(notesDir, file), 'utf8')),
+        }))
     : [];
 
 try {
@@ -225,21 +248,28 @@ try {
     LOTSMAN_APP_CWD: repository,
     PROBE_SHOT: process.env.PROBE_SHOT ?? '',
     PROBE_MAKING: 'Arbeitsordner wird angelegt',
+    PROBE_START: 'Jetzt starten',
     PROBE_OPENED: at('opened'),
     PROBE_TOOL: at('tool'),
+    PROBE_SETUPS: at('setups'),
     ...older,
   });
   const ended = () => window.child.ended !== undefined;
   const agents = new Map();
   const look = () => {
-    if (existsSync(at('agents')))
-      for (const pid of readFileSync(at('agents'), 'utf8').trim().split('\n').map(Number))
-        if (!agents.has(pid)) agents.set(pid, startedBy(pid, service.child.pid));
+    for (const file of [at('agents'), at('setups')].filter(existsSync))
+      for (const pid of readFileSync(file, 'utf8').trim().split('\n').map(Number))
+        // One that is over already, like a setup command that fails at once, tells nothing.
+        if (!agents.has(pid) && existsSync(`/proc/${pid}`))
+          agents.set(pid, startedBy(pid, service.child.pid));
     return ended() || window.said().includes('MAKING');
   };
   await until('the window is through', look, 90_000);
-  check(agents.size > 0 && [...agents.values()].every(Boolean), 'every agent belongs to the service');
-  if (!older.PROBE_OLDER && !below) {
+  check(
+    agents.size > (ready ? 2 : 0) && [...agents.values()].every(Boolean),
+    'every agent and setup belongs to the service',
+  );
+  if (!older.PROBE_OLDER && !below && !ready) {
     // Before the window goes: what it asked for is the service's work.
     kill(service.child, 'SIGKILL');
     check(
@@ -256,7 +286,7 @@ try {
       .join('\n'),
   );
   check(window.child.ended === 0, 'the window’s part');
-  if (!older.PROBE_OLDER && !below) {
+  if (!older.PROBE_OLDER && !below && !ready) {
     const left = notes().find(({ note }) => note.sessions.length === 0);
     const second = await listen('after the crash');
     await sleep(1500);

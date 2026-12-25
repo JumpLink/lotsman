@@ -392,6 +392,7 @@ export {
   measureAgents,
   onAgentEnd,
   onAgentStart,
+  trackAgent,
   type AgentGroup,
 } from './agents/agent-group.ts';
 export {
@@ -469,6 +470,7 @@ export {
   type Worktree,
   type WorktreeSession,
   type WorktreeState,
+  REBUILT as REBUILT_FOLDERS,
 } from './disk/worktrees.ts';
 export {
   folderTitle,
@@ -492,6 +494,22 @@ export {
   type OwnFolderProblem,
   type OwnFolderWish,
 } from './disk/own-folder.ts';
+export {
+  chooseCopies,
+  copiesLine,
+  isSetupCommand,
+  MOST_COPY_LIST,
+  notFetchedLine,
+  plainOutput,
+  SETUP_LIMIT_MS,
+  setupLine,
+  setupNote,
+  setupWorked,
+  type CopiedFile,
+  type CopyChoice,
+  type FolderLine,
+  type SetupEnd,
+} from './disk/folder-ready.ts';
 export {
   COMMITS_SCRIPT,
   FOLDER_PATH_MOST,

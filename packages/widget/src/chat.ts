@@ -285,6 +285,9 @@ interface OwnFolderChoice {
   readonly on: boolean;
   /** As it is written on the card. */
   readonly branch: string;
+  /** The setup command as the settings have it, or as the person has typed it here since. */
+  readonly setup: string;
+  readonly setupTyped?: true;
   /** What an agent asked for with its start: where it begins, and in which repository. */
   readonly asked?: OwnFolderWish;
 }
@@ -298,6 +301,10 @@ export interface OwnFolderHost {
   readonly remembered: (offer: OwnFolderOffer) => boolean;
   /** The person started a new chat there, with one of its own or without. */
   readonly remember: (offer: OwnFolderOffer, on: boolean) => void;
+  /** The person's setup command for this repository, `''` for none. */
+  readonly setup: (offer: OwnFolderOffer) => string;
+  /** The person typed another one. Throws when it cannot be kept. */
+  readonly saveSetup: (offer: OwnFolderOffer, command: string) => void;
 }
 
 export interface LotsmanChatOptions {
@@ -730,6 +737,9 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _folderCreate: Gtk.Button;
   declare readonly _folderChoose: Gtk.Button;
   /** The newer-adapter notice (issue #433). Shown by `#renderAdapterNotice` only. */
+  declare readonly _setupNotice: Gtk.Box;
+  declare readonly _setupCommand: Gtk.Label;
+  declare readonly _setupStart: Gtk.Button;
   declare readonly _adapterNotice: Gtk.Box;
   declare readonly _adapterHeading: Gtk.Label;
   declare readonly _adapterBody: Gtk.Label;
@@ -1051,6 +1061,9 @@ export class LotsmanChat extends Adw.Bin {
       onFolder: () => this.#chooseFolder(),
       onOwnFolder: (on, branch) => {
         if (this.#ownFolder) this.#wantOwnFolder({ ...this.#ownFolder, on, branch });
+      },
+      onFolderSetup: (setup) => {
+        if (this.#ownFolder) this.#ownFolder = { ...this.#ownFolder, setup, setupTyped: true };
       },
       onMcpToggle: (name, on) => this.#agent.setMcpServer(name, on),
       ...(options.mcpDefaultsKeeper ? { mcpDefaults: options.mcpDefaultsKeeper } : {}),
@@ -1502,6 +1515,7 @@ export class LotsmanChat extends Adw.Bin {
     });
     this._steerStop.connect('clicked', () => this.#stopAndSend());
     this._writeToParent.connect('clicked', () => this.#onWriteToParent?.(this.openSessionId!));
+    this._setupStart.connect('clicked', () => this.#agent.startNow());
     this._adapterRestart.connect('clicked', () => {
       // Between turns only: `restartAgent` leaves a running turn alone and answers false.
       this.#agent
@@ -1924,8 +1938,8 @@ export class LotsmanChat extends Adw.Bin {
         if (this.#agent.turnRunning) return;
         this.#wantOwnFolder(
           asked
-            ? { offer, on: true, branch: asked.branch ?? '', asked }
-            : { offer, on: !this.#filledIn && host.remembered(offer), branch: '' },
+            ? { offer, on: true, branch: asked.branch ?? '', setup: host.setup(offer), asked }
+            : { offer, on: !this.#filledIn && host.remembered(offer), branch: '', setup: host.setup(offer) },
         );
       },
       () => undefined,
@@ -1947,6 +1961,7 @@ export class LotsmanChat extends Adw.Bin {
       own && {
         on: own.on,
         branch: own.branch,
+        setup: this.#agent.snapshot.setsUpFolder ? own.setup : null,
         detail: [own.asked && ownFolderElsewhere(own.offer), ownFolderLine(own.offer, new Date())]
           .filter(Boolean)
           .join(' '),
@@ -2153,6 +2168,11 @@ export class LotsmanChat extends Adw.Bin {
       return;
     }
     if (!queued) this.#readAloud?.stop();
+    if (!this.#keepSetup()) {
+      this.#composer.insertAtCursor(text);
+      this.#composer.restoreImages(images);
+      return;
+    }
     this.#lastSent = { text, images };
     this.#steered = [];
     const earlier =
@@ -2168,6 +2188,27 @@ export class LotsmanChat extends Adw.Bin {
         this.#composer.insertAtCursor(text);
         this.#composer.restoreImages(images);
       });
+  }
+
+  /**
+   * The setup command the person typed on the card, stored before the first message goes out: the session host runs
+   * only what the settings file says, so it takes none from here. `false`: it could not be stored, and was said.
+   */
+  #keepSetup(): boolean {
+    const own = this.#ownFolder;
+    if (!own?.on || !own.setupTyped || this.#waitingCwd === null) return true;
+    try {
+      this.#ownFolderHost?.saveSetup(own.offer, own.setup);
+      this.#ownFolder = { ...own, setupTyped: undefined } as OwnFolderChoice;
+      return true;
+    } catch (error) {
+      this.#briefHint(
+        fmt(_('Could not save your choice: {reason}'), {
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      return false;
+    }
   }
 
   /** `messages` as `prompt` takes them, without those whose pictures are not here or do not fit any more. */
@@ -2378,7 +2419,11 @@ export class LotsmanChat extends Adw.Bin {
         ? _('Taking the chat to the other account…')
         : snapshot.makingFolder
           ? _('Making the working folder…')
-          : composerView(input).turnNote;
+          : snapshot.settingUp
+            ? _('Setting up the working folder…')
+            : composerView(input).turnNote;
+    this._setupNotice.visible = snapshot.settingUp !== undefined;
+    this._setupCommand.label = snapshot.settingUp?.command ?? '';
     this.#renderTurnNote();
     this.#transcript.setStreaming(turnRunning(snapshot.state));
     if (snapshot.attachment.status === 'gone') {
@@ -3902,6 +3947,9 @@ GObject.registerClass(
       'steerLabel',
       'steerStop',
       'writeToParent',
+      'setupNotice',
+      'setupCommand',
+      'setupStart',
       'adapterNotice',
       'adapterHeading',
       'adapterBody',
