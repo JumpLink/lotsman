@@ -14,6 +14,7 @@ import { sh } from './worktrees.test.ts';
 import {
   SLOW,
   LOOKING,
+  SHUT,
   bench,
   never,
   nobody,
@@ -108,9 +109,9 @@ export default async () => {
         async () => {
           if (process.getuid?.() === 0) return;
           await bench('', async (b) => {
-            await b.run('cp "$(command -v sleep)" "$ROOT/shut-program"; chmod 111 "$ROOT/shut-program"');
+            await b.run(`cp "$(command -v sleep)" "$ROOT/${SHUT}"; chmod 111 "$ROOT/${SHUT}"`);
             // It is not even in there. That it could be is enough.
-            const program = spawn(join(b.root, 'shut-program'), ['30'], { stdio: 'ignore' });
+            const program = spawn(join(b.root, SHUT), ['30'], { stdio: 'ignore' });
             try {
               expect(staysOf(await b.keeper(LOOKING).remove(b.id, nobody))).toContain('closed-program');
             } finally {

@@ -8,6 +8,7 @@ import { NotRestoredError, type FolderStays } from '@lotsman/core';
 
 import {
   FolderKeeper,
+  programsIn,
   type FolderKeeperOptions,
   type FolderUser,
   type RemovedFolder,
@@ -79,8 +80,19 @@ const NO_PROGRAM = { has: () => false, blind: [] };
 export const keeperOf = (folders: OwnFolders, options: Partial<FolderKeeperOptions> = {}): FolderKeeper =>
   new FolderKeeper({ folders, log: () => undefined, use: async () => NO_PROGRAM, ...options });
 
-/** The look for programs as it is: at every one on the computer. */
-export const LOOKING = { use: undefined };
+/** The name of this run's program that nobody can look into; the system keeps 15 characters of one. */
+export const SHUT = `shut-${process.pid}`;
+
+/**
+ * The look at every program on the computer, as it is. Only one that cannot be looked into and is not this run's is
+ * left out: the other runtime's run has one too, at the same time.
+ */
+export const LOOKING: Partial<FolderKeeperOptions> = {
+  use: async (places) => {
+    const use = await programsIn(places);
+    return use && { ...use, blind: use.blind.filter((name) => name === SHUT) };
+  },
+};
 
 export async function bench(
   setup: string,

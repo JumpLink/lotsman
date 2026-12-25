@@ -604,12 +604,7 @@ export class FolderKeeper {
 
   /** What programs have to do with the folders in `places`. */
   async #use(places: readonly string[]): Promise<OldUse | null> {
-    if (this.#options.use) return this.#options.use(places);
-    const { stdout } = await runQuietly(['sh', '-c', OLD_USE_SCRIPT], {
-      input: lines(...places),
-      limitMs: USE_MS,
-    });
-    return oldUseFrom(stdout);
+    return (this.#options.use ?? programsIn)(places);
   }
 
   async #look(
@@ -692,6 +687,15 @@ export class FolderKeeper {
   #fresh(id: string, note: OwnFolderNote): string {
     return join(this.#place(id, 'new'), basename(note.path));
   }
+}
+
+/** What every program on the computer has to do with `places`; `null` when that cannot be told. */
+export async function programsIn(places: readonly string[]): Promise<OldUse | null> {
+  const { stdout } = await runQuietly(['sh', '-c', OLD_USE_SCRIPT], {
+    input: lines(...places),
+    limitMs: USE_MS,
+  });
+  return oldUseFrom(stdout);
 }
 
 const shortName = (branch: string | null): string | null => branch?.replace(/^refs\/heads\//, '') ?? null;
