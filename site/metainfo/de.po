@@ -1,0 +1,198 @@
+# German text of the AppStream metainfo, for the website only (gjsify.site.translations).
+# How to renew it: docs/website.md
+msgid ""
+msgstr ""
+"Project-Id-Version: eu.jumplink.Lotsman\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Lotsman"
+msgstr "Lotsman"
+
+msgid "Work with coding agents and decide what they may do"
+msgstr "Mit Coding-Agenten arbeiten und entscheiden, was sie dürfen"
+
+msgid "A coding agent is a program that works on the files in a folder for you. It reads them, changes them and runs commands, and a language model decides the next step. Lotsman is the window in which you talk to such agents: you write what you want, watch what the agent does, and answer when it asks for permission."
+msgstr "Ein Coding-Agent ist ein Programm, das für dich an den Dateien in einem Ordner arbeitet. Er liest sie, ändert sie und führt Befehle aus, und ein Sprachmodell entscheidet über den nächsten Schritt. Lotsman ist das Fenster, in dem du mit solchen Agenten sprichst: Du schreibst, was du möchtest, siehst, was der Agent tut, und antwortest, wenn er um Erlaubnis fragt."
+
+msgid "Lotsman has no agent and no model of its own. It works with OpenCode, Claude Code and Pi, which run as programs on your computer and are connected through an open standard, the Agent Client Protocol (ACP). The Flatpak installs OpenCode along with Lotsman, a further download of about 110 MB; any other agent you install yourself. Most models need an account with their provider, and what you write goes to that provider."
+msgstr "Lotsman hat keinen eigenen Agenten und kein eigenes Modell. Es arbeitet mit OpenCode, Claude Code und Pi. Sie laufen als Programme auf deinem Rechner und sind über einen offenen Standard angebunden, das Agent Client Protocol (ACP). Das Flatpak installiert OpenCode zusammen mit Lotsman, das sind etwa 110 MB zusätzlich; jeden anderen Agenten installierst du selbst. Die meisten Modelle brauchen ein Konto beim Anbieter, und was du schreibst, geht an diesen Anbieter."
+
+msgid "All sessions in one list, stored on your computer: open an earlier one and go on with it"
+msgstr "Alle Sitzungen in einer Liste, gespeichert auf deinem Rechner: Öffne eine frühere und mach dort weiter"
+
+msgid "The answer appears while the agent works, and you can stop the agent without losing the conversation"
+msgstr "Die Antwort erscheint, während der Agent arbeitet, und du kannst ihn anhalten, ohne die Unterhaltung zu verlieren"
+
+msgid "When the agent asks for permission, you allow it once, allow it always in this chat, or decline"
+msgstr "Wenn der Agent um Erlaubnis fragt, erlaubst du es einmal, erlaubst es in diesem Chat immer oder lehnst ab"
+
+msgid "Up to four pictures in a message, if the agent accepts pictures"
+msgstr "Bis zu vier Bilder in einer Nachricht, wenn der Agent Bilder annimmt"
+
+msgid "On Linux, speak instead of typing, and have answers read aloud"
+msgstr "Unter Linux: sprechen statt tippen und Antworten vorlesen lassen"
+
+msgid "Pair two computers that run Lotsman, and see and answer the sessions of one on the other"
+msgstr "Zwei Rechner mit Lotsman koppeln und die Sitzungen des einen auf dem anderen sehen und beantworten"
+
+msgid "A window that also fits a phone screen, and a command line for the same sessions"
+msgstr "Ein Fenster, das auch auf einen Telefonbildschirm passt, und eine Kommandozeile für dieselben Sitzungen"
+
+msgid "An agent has to work on your files, so the Flatpak is an installer and not a sandbox: Lotsman and the agent can reach what you can reach."
+msgstr "Ein Agent muss an deinen Dateien arbeiten. Deshalb ist das Flatpak ein Installationsweg und keine Sandbox: Lotsman und der Agent erreichen, was du erreichst."
+
+msgid "On Linux, Lotsman is used every day. The versions for Windows and macOS are early and little tested, and they are not signed. When you open Lotsman for the first time, macOS says that Apple cannot check the app for malicious software, and Windows may warn about an unknown publisher. Both systems have a way to open this one app anyway: macOS in System Settings under Privacy & Security, Windows under More info in the warning. If Smart App Control is on in Windows 11, it may block Lotsman, and there is no exception for a single app."
+msgstr "Unter Linux wird Lotsman jeden Tag benutzt. Die Versionen für Windows und macOS sind früh und wenig getestet, und sie sind nicht signiert. Wenn du Lotsman zum ersten Mal öffnest, meldet macOS, dass Apple die App nicht auf schädliche Software überprüfen kann, und Windows warnt vielleicht vor einem unbekannten Herausgeber. Beide Systeme haben einen Weg, diese eine App trotzdem zu öffnen: macOS in den Systemeinstellungen unter Datenschutz & Sicherheit, Windows in der Warnung unter Weitere Informationen. Ist unter Windows 11 Smart App Control eingeschaltet, kann es Lotsman blockieren, und eine Ausnahme für eine einzelne App gibt es dort nicht."
+
+msgid "A conversation with an agent, and your other sessions beside it"
+msgstr "Eine Unterhaltung mit einem Agenten, daneben deine anderen Sitzungen"
+
+msgid "The agent asks for permission to run a command"
+msgstr "Der Agent bittet um Erlaubnis, einen Befehl auszuführen"
+
+msgid "A new chat: choose the folder and the agent, then write"
+msgstr "Ein neuer Chat: Ordner und Agent wählen, dann schreiben"
+
+msgid "The same conversation in a window as narrow as a phone"
+msgstr "Dieselbe Unterhaltung in einem Fenster, so schmal wie ein Telefon"
+
+msgid "You can paste pictures into a message, start a session over, and pair with another Lotsman."
+msgstr "Du kannst Bilder in eine Nachricht einfügen, eine Sitzung neu beginnen und ein anderes Lotsman koppeln."
+
+msgid "Paste or attach up to four images in a message; an agent that does not accept images is not sent any."
+msgstr "Füge bis zu vier Bilder in eine Nachricht ein oder hänge sie an. Ein Agent, der keine Bilder annimmt, bekommt keine geschickt."
+
+msgid "Start Over begins a fresh conversation with the same agent, folder and settings; the old one stays in the list."
+msgstr "„Neu beginnen“ startet eine frische Unterhaltung mit demselben Agenten, Ordner und denselben Einstellungen. Die alte bleibt in der Liste."
+
+msgid "Rename a session from its row menu or with F2."
+msgstr "Benenne eine Sitzung über das Menü ihrer Zeile oder mit F2 um."
+
+msgid "lotsman devices pairs another Lotsman instance. A paired device gets every right: see your sessions, answer, allow what an agent asks for, start sessions and send you files. lotsman devices deny takes one away."
+msgstr "lotsman devices koppelt ein anderes Lotsman. Ein gekoppeltes Gerät bekommt alle Rechte: deine Sitzungen sehen, antworten, Anfragen eines Agenten erlauben, Sitzungen starten und dir Dateien senden. lotsman devices deny nimmt eines weg."
+
+msgid "Preferences has a context limit for Claude Code and a Session info page that lists the MCP servers and their tools."
+msgstr "In den Einstellungen gibt es ein Kontextlimit für Claude Code und eine Seite mit Sitzungsinfos, die die MCP-Server und ihre Werkzeuge auflistet."
+
+msgid "The deb and rpm packages now include Priel and need GTK 4.22 and libadwaita 1.9, so they no longer install on Debian 13 or Ubuntu 24.04."
+msgstr "Die deb- und rpm-Pakete enthalten jetzt Priel und brauchen GTK 4.22 und libadwaita 1.9. Auf Debian 13 und Ubuntu 24.04 lassen sie sich deshalb nicht mehr installieren."
+
+msgid "You can dictate your prompt: hold a key, speak, and the text appears in the composer."
+msgstr "Du kannst deine Nachricht diktieren: Taste halten, sprechen, und der Text erscheint im Eingabefeld."
+
+msgid "Hold F9 or the microphone button to dictate; Esc cancels. The text goes into the composer and is never sent for you."
+msgstr "Halte F9 oder die Mikrofontaste zum Diktieren, Esc bricht ab. Der Text kommt ins Eingabefeld und wird nie für dich abgeschickt."
+
+msgid "Speech is recognised on your computer. GStreamer is now required to run the app."
+msgstr "Die Sprache wird auf deinem Rechner erkannt. Die App braucht jetzt GStreamer."
+
+msgid "Lotsman can read the agent's answers aloud, and runs tasks when you ask for them."
+msgstr "Lotsman kann die Antworten des Agenten vorlesen und führt Aufgaben aus, wenn du es verlangst."
+
+msgid "A Conversation toggle in the chat speaks each finished sentence of an answer; Esc stops it."
+msgstr "Ein Schalter „Gespräch“ im Chat liest jeden fertigen Satz einer Antwort vor, Esc hält das Vorlesen an."
+
+msgid "New commands run, tasks and status, and the matching /run, /tasks and /status in the messenger."
+msgstr "Neue Befehle run, tasks und status, dazu /run, /tasks und /status im Messenger."
+
+msgid "serve is now listen, and users moved to users.json; scheduled tasks are gone."
+msgstr "serve heißt jetzt listen, und die Benutzer stehen jetzt in users.json. Geplante Aufgaben gibt es nicht mehr."
+
+msgid "Lotsman can download its OpenCode for you when none is installed."
+msgstr "Lotsman kann OpenCode für dich herunterladen, wenn keines installiert ist."
+
+msgid "lotsman agents --install downloads the pinned OpenCode for your user after asking, and checks it before it is used."
+msgstr "lotsman agents --install fragt, lädt dann das festgelegte OpenCode für dein Benutzerkonto herunter und prüft es, bevor es benutzt wird."
+
+msgid "Apps that embed lotsman can offer the same download without bundling the agent."
+msgstr "Apps, die lotsman einbetten, können denselben Download anbieten, ohne den Agenten mitzuliefern."
+
+msgid "Lotsman speaks German, starts the bundled OpenCode by default and warns when a free model is in use."
+msgstr "Lotsman spricht Deutsch, startet von sich aus das mitgelieferte OpenCode und warnt, wenn ein kostenloses Modell benutzt wird."
+
+msgid "The app, the widget, the command line and the notifications are translated into German."
+msgstr "Die App, das Widget, die Kommandozeile und die Benachrichtigungen sind ins Deutsche übersetzt."
+
+msgid "The bundled OpenCode, with its own login and settings, is the default agent. Your own OpenCode is an opt-in."
+msgstr "Das mitgelieferte OpenCode mit eigener Anmeldung und eigenen Einstellungen ist der Standard-Agent. Dein eigenes OpenCode kannst du stattdessen auswählen."
+
+msgid "A card above the message field warns while a free model is in use, because its provider may store and train on what you send."
+msgstr "Eine Karte über dem Eingabefeld warnt, solange ein kostenloses Modell benutzt wird, weil sein Anbieter speichern und zum Training verwenden kann, was du sendest."
+
+msgid "A running task can ask for you when only you can go on, for example for a login or a code."
+msgstr "Eine laufende Aufgabe kann dich rufen, wenn nur du weiterkommst, zum Beispiel für eine Anmeldung oder einen Code."
+
+msgid "A scheduled task that never ran now starts at its first matching time."
+msgstr "Eine geplante Aufgabe, die noch nie lief, startet jetzt zum ersten passenden Zeitpunkt."
+
+msgid "Kurier is now lotsman, and its building blocks are on npm for other apps to embed."
+msgstr "Kurier heißt jetzt lotsman, und seine Bausteine gibt es auf npm, damit andere Apps sie einbetten können."
+
+msgid "The libraries @lotsman/acp, @lotsman/session, @lotsman/core and @lotsman/widget are published on npm, so other apps can embed lotsman."
+msgstr "Die Bibliotheken @lotsman/acp, @lotsman/session, @lotsman/core und @lotsman/widget sind auf npm veröffentlicht, andere Apps können lotsman also einbetten."
+
+msgid "Local models and any OpenAI-compatible endpoint can be added as a provider for the bundled OpenCode."
+msgstr "Lokale Modelle und jeder OpenAI-kompatible Endpunkt lassen sich als Anbieter für das mitgelieferte OpenCode hinzufügen."
+
+msgid "Provider settings in Preferences: connect or log out of providers and manage your own."
+msgstr "Anbieter in den Einstellungen: Anbieter verbinden oder abmelden und eigene verwalten."
+
+msgid "Questions from scheduled tasks can be answered from a notification or an answer window."
+msgstr "Fragen aus geplanten Aufgaben lassen sich aus einer Benachrichtigung oder in einem Antwortfenster beantworten."
+
+msgid "Tool calls are stored in the conversation with their details, and a host can show its own tools with its own title and icon."
+msgstr "Werkzeugaufrufe werden mit ihren Einzelheiten in der Unterhaltung gespeichert, und eine einbettende App kann ihre eigenen Werkzeuge mit eigenem Titel und Symbol zeigen."
+
+msgid "A host app can limit which models a chat may use."
+msgstr "Eine einbettende App kann begrenzen, welche Modelle ein Chat benutzen darf."
+
+msgid "The login now offers xAI (Grok)."
+msgstr "Die Anmeldung bietet jetzt xAI (Grok) an."
+
+msgid "A host app can run a single prompt as a headless job, with no chat window, and get a typed result back."
+msgstr "Eine einbettende App kann eine einzelne Anfrage ohne Chatfenster ausführen und bekommt ein typisiertes Ergebnis zurück."
+
+msgid "Kurier is now called lotsman. An installed Kurier is upgraded, and your sessions and settings are moved over once."
+msgstr "Kurier heißt jetzt lotsman. Ein installiertes Kurier wird aktualisiert, und deine Sitzungen und Einstellungen ziehen einmalig um."
+
+msgid "The first release with installable packages. Kurier can now log you in to your model providers itself, and the Flatpak brings its own copy of OpenCode."
+msgstr "Die erste Version mit installierbaren Paketen. Kurier kann dich jetzt selbst bei deinen Modellanbietern anmelden, und das Flatpak bringt sein eigenes OpenCode mit."
+
+msgid "Log in to a model provider from Kurier, with a browser sign-in or an API key, for every provider the agent offers. No terminal needed."
+msgstr "Melde dich aus Kurier heraus bei einem Modellanbieter an, im Browser oder mit einem API-Schlüssel, bei jedem Anbieter, den der Agent anbietet. Ein Terminal ist nicht nötig."
+
+msgid "The Flatpak includes OpenCode, which runs with its own settings and login, separate from any OpenCode already on your computer, and has network access to reach its provider."
+msgstr "Das Flatpak enthält OpenCode. Es läuft mit eigenen Einstellungen und eigener Anmeldung, getrennt von einem OpenCode, das schon auf deinem Rechner ist, und hat Netzwerkzugriff, um seinen Anbieter zu erreichen."
+
+msgid "A clearer message when your account has no credit left, instead of a message that looks like a failed login."
+msgstr "Eine klarere Meldung, wenn dein Konto kein Guthaben mehr hat, statt einer Meldung, die nach einer fehlgeschlagenen Anmeldung aussieht."
+
+msgid "Fixes for Windows and macOS: agents installed as command shims are found, and the agent's working directory is handled correctly."
+msgstr "Korrekturen für Windows und macOS: Agenten, die als Befehls-Shim installiert sind, werden gefunden, und das Arbeitsverzeichnis des Agenten wird richtig behandelt."
+
+msgid "Packages for Debian and Ubuntu (.deb), Fedora (.rpm), AppImage, macOS, Windows and Flatpak. They are not signed yet."
+msgstr "Pakete für Debian und Ubuntu (.deb), Fedora (.rpm), AppImage, macOS, Windows und Flatpak. Sie sind noch nicht signiert."
+
+msgid "The first release of Kurier, a desktop client for the Agent Client Protocol — the open standard a coding agent speaks over. Kurier starts an agent such as OpenCode as a program on your own computer, keeps the conversation, and shows you what the agent says while it works. The agent and the model behind it are not part of Kurier: you install and log in to those yourself."
+msgstr "Die erste Version von Kurier, einem Desktop-Programm für das Agent Client Protocol, den offenen Standard, über den ein Coding-Agent spricht. Kurier startet einen Agenten wie OpenCode als Programm auf deinem eigenen Rechner, bewahrt die Unterhaltung auf und zeigt dir, was der Agent bei der Arbeit sagt. Der Agent und das Modell dahinter gehören nicht zu Kurier: Du installierst sie selbst und meldest dich dort selbst an."
+
+msgid "This first version does the following:"
+msgstr "Diese erste Version kann Folgendes:"
+
+msgid "A list of your sessions on the left, so you can pick up an earlier conversation instead of starting over."
+msgstr "Links eine Liste deiner Sitzungen, damit du eine frühere Unterhaltung fortsetzen kannst, statt neu anzufangen."
+
+msgid "One real turn with the agent: the answer arrives piece by piece while the agent works, and Stop ends the turn without closing the session."
+msgstr "Ein echter Durchgang mit dem Agenten: Die Antwort kommt Stück für Stück an, während er arbeitet, und „Stopp“ beendet den Durchgang, ohne die Sitzung zu schließen."
+
+msgid "When the agent asks permission to do something, a dialog asks you, and you can allow it once or refuse it. There is deliberately no \"always allow\" button: a permission nobody sees again is a permission nobody revoked."
+msgstr "Wenn der Agent um Erlaubnis bittet, fragt dich ein Dialog, und du kannst es einmal erlauben oder ablehnen. Eine Taste „Immer erlauben“ fehlt mit Absicht: Eine Erlaubnis, die niemand mehr sieht, hat auch niemand zurückgenommen."
+
+msgid "A layout that fits a phone as well as a desktop, down to a window width of 360 pixels."
+msgstr "Eine Oberfläche, die auf ein Telefon ebenso passt wie auf einen Desktop, bis hinab zu einer Fensterbreite von 360 Pixeln."
+
+msgid "Not in this release: several agents side by side, a web version, and a Telegram bot. The command line client is here already. And the Flatpak is an installer rather than a sandbox — an agent has to run on your computer, so Kurier asks for access to your files and to the session bus."
+msgstr "Nicht in dieser Version: mehrere Agenten nebeneinander, eine Web-Version und ein Telegram-Bot. Die Kommandozeile gibt es schon. Und das Flatpak ist ein Installationsweg und keine Sandbox: Ein Agent muss auf deinem Rechner laufen, deshalb bittet Kurier um Zugriff auf deine Dateien und den Session-Bus."

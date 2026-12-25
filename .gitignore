@@ -7,6 +7,9 @@ dist/
 # `gjsify ship` output — multi-hundred-MB local verification artifacts, rebuilt on demand.
 app/ship/
 
+# The website, built by `npm run site:build`
+/_site/
+
 # gjsify
 .gjsify/
 

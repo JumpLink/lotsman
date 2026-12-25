@@ -6,30 +6,90 @@
   <project_license>AGPL-3.0-or-later</project_license>
   <name>Lotsman</name>
   <!-- TRANSLATORS: One line, no full stop: what the app does for the person using it -->
-  <summary>Start coding agents as subprocesses and drive their sessions</summary>
+  <summary>Work with coding agents and decide what they may do</summary>
   <description>
-    <!-- TRANSLATORS: Opening paragraph: what the app is and which standard it speaks -->
-    <p>Lotsman is a client for the Agent Client Protocol (ACP), the open standard a coding agent speaks over a JSON-RPC connection on stdio. It starts the agent as a subprocess, keeps its session, and shows you what the agent says while it works.</p>
-    <!-- TRANSLATORS: Second paragraph: the app's own scope versus the agent's -->
-    <p>The agent decides which model does the work; lotsman owns the environment around it — which directory the session runs in, what the agent is allowed to do, and which MCP servers it may reach. A session record says what is reachable, never what is allowed, so every request is checked again, every time.</p>
+    <!-- TRANSLATORS: Opening paragraph, for a person who does not know what a coding agent is -->
+    <p>A coding agent is a program that works on the files in a folder for you. It reads them, changes them and runs commands, and a language model decides the next step. Lotsman is the window in which you talk to such agents: you write what you want, watch what the agent does, and answer when it asks for permission.</p>
+    <!-- TRANSLATORS: Second paragraph: which agents there are, and that the agent, the model and the account are not Lotsman's -->
+    <p>Lotsman has no agent and no model of its own. It works with OpenCode, Claude Code and Pi, which run as programs on your computer and are connected through an open standard, the Agent Client Protocol (ACP). The Flatpak installs OpenCode along with Lotsman, a further download of about 110 MB; any other agent you install yourself. Most models need an account with their provider, and what you write goes to that provider.</p>
     <!-- TRANSLATORS: Bullet list of what the app does -->
     <ul>
-      <!-- TRANSLATORS: Feature list: the session commands -->
-      <li>Start, list, resume and cancel agent sessions, from the command line or from a window</li>
-      <!-- TRANSLATORS: Feature list: streaming a turn and stopping it -->
-      <li>Watch one prompt turn stream in, and stop it without killing the session</li>
-      <!-- TRANSLATORS: Feature list: the permission gate -->
-      <li>Answer the agent's permission requests yourself — lotsman denies by default rather than approving for you</li>
-      <!-- TRANSLATORS: Feature list: the protocol means no per-agent driver -->
-      <li>One agent needs no driver: opencode today, anything that speaks ACP tomorrow</li>
+      <!-- TRANSLATORS: Feature list: the session list -->
+      <li>All sessions in one list, stored on your computer: open an earlier one and go on with it</li>
+      <!-- TRANSLATORS: Feature list: streaming an answer and stopping it -->
+      <li>The answer appears while the agent works, and you can stop the agent without losing the conversation</li>
+      <!-- TRANSLATORS: Feature list: the permission question -->
+      <li>When the agent asks for permission, you allow it once, allow it always in this chat, or decline</li>
+      <!-- TRANSLATORS: Feature list: images in a message -->
+      <li>Up to four pictures in a message, if the agent accepts pictures</li>
+      <!-- TRANSLATORS: Feature list: dictation and reading aloud, on Linux only -->
+      <li>On Linux, speak instead of typing, and have answers read aloud</li>
+      <!-- TRANSLATORS: Feature list: paired devices -->
+      <li>Pair two computers that run Lotsman, and see and answer the sessions of one on the other</li>
+      <!-- TRANSLATORS: Feature list: narrow layout and command line -->
+      <li>A window that also fits a phone screen, and a command line for the same sessions</li>
     </ul>
+    <!-- TRANSLATORS: The Flatpak does not shield the person's files from the agent -->
+    <p>An agent has to work on your files, so the Flatpak is an installer and not a sandbox: Lotsman and the agent can reach what you can reach.</p>
+    <!-- TRANSLATORS: How far each platform is; keep it as plain as it is -->
+    <p>On Linux, Lotsman is used every day. The versions for Windows and macOS are early and little tested, and they are not signed. When you open Lotsman for the first time, macOS says that Apple cannot check the app for malicious software, and Windows may warn about an unknown publisher. Both systems have a way to open this one app anyway: macOS in System Settings under Privacy &amp; Security, Windows under More info in the warning. If Smart App Control is on in Windows 11, it may block Lotsman, and there is no exception for a single app.</p>
   </description>
   <developer id="eu.jumplink">
     <name translate="no">Pascal Garber</name>
     <email>pascal@jumplink.eu</email>
   </developer>
   <launchable type="desktop-id">eu.jumplink.Lotsman.desktop</launchable>
-  <url type="homepage">https://github.com/JumpLink/lotsman</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/conversation.en.light.png</image>
+      <image xml:lang="de">https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/conversation.de.light.png</image>
+      <!-- TRANSLATORS: Screenshot caption: the window with the session list and one conversation -->
+      <caption>A conversation with an agent, and your other sessions beside it</caption>
+    </screenshot>
+    <screenshot environment="gnome:dark">
+      <image>https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/conversation.en.dark.png</image>
+      <image xml:lang="de">https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/conversation.de.dark.png</image>
+      <!-- TRANSLATORS: Screenshot caption: the window with the session list and one conversation -->
+      <caption>A conversation with an agent, and your other sessions beside it</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/permission.en.light.png</image>
+      <image xml:lang="de">https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/permission.de.light.png</image>
+      <!-- TRANSLATORS: Screenshot caption: the permission question -->
+      <caption>The agent asks for permission to run a command</caption>
+    </screenshot>
+    <screenshot environment="gnome:dark">
+      <image>https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/permission.en.dark.png</image>
+      <image xml:lang="de">https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/permission.de.dark.png</image>
+      <!-- TRANSLATORS: Screenshot caption: the permission question -->
+      <caption>The agent asks for permission to run a command</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/new-chat.en.light.png</image>
+      <image xml:lang="de">https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/new-chat.de.light.png</image>
+      <!-- TRANSLATORS: Screenshot caption: the start of a new chat -->
+      <caption>A new chat: choose the folder and the agent, then write</caption>
+    </screenshot>
+    <screenshot environment="gnome:dark">
+      <image>https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/new-chat.en.dark.png</image>
+      <image xml:lang="de">https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/new-chat.de.dark.png</image>
+      <!-- TRANSLATORS: Screenshot caption: the start of a new chat -->
+      <caption>A new chat: choose the folder and the agent, then write</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/phone.en.light.png</image>
+      <image xml:lang="de">https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/phone.de.light.png</image>
+      <!-- TRANSLATORS: Screenshot caption: the window at phone width -->
+      <caption>The same conversation in a window as narrow as a phone</caption>
+    </screenshot>
+    <screenshot environment="gnome:dark">
+      <image>https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/phone.en.dark.png</image>
+      <image xml:lang="de">https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/phone.de.dark.png</image>
+      <!-- TRANSLATORS: Screenshot caption: the window at phone width -->
+      <caption>The same conversation in a window as narrow as a phone</caption>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://jumplink.eu/lotsman/</url>
   <url type="bugtracker">https://github.com/JumpLink/lotsman/issues</url>
   <url type="vcs-browser">https://github.com/JumpLink/lotsman</url>
   <content_rating type="oars-1.1">
@@ -48,8 +108,8 @@
           <li>Start Over begins a fresh conversation with the same agent, folder and settings; the old one stays in the list.</li>
           <!-- TRANSLATORS: Release notes for version 0.8.0 - rename a session. Keep F2 as it is. -->
           <li>Rename a session from its row menu or with F2.</li>
-          <!-- TRANSLATORS: Release notes for version 0.8.0 - device pairing. Keep the command name as it is. -->
-          <li>lotsman devices pairs another Lotsman instance and sets what it may do. Pairing grants nothing by itself.</li>
+          <!-- TRANSLATORS: Release notes for version 0.8.0 - device pairing. Keep the command names as they are. -->
+          <li>lotsman devices pairs another Lotsman instance. A paired device gets every right: see your sessions, answer, allow what an agent asks for, start sessions and send you files. lotsman devices deny takes one away.</li>
           <!-- TRANSLATORS: Release notes for version 0.8.0 - context limit and session info settings. Keep Claude Code and MCP as they are. -->
           <li>Preferences has a context limit for Claude Code and a Session info page that lists the MCP servers and their tools.</li>
           <!-- TRANSLATORS: Release notes for version 0.8.0 - packaging requirement change. Keep Priel, GTK and libadwaita as they are. -->

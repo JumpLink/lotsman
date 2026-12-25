@@ -1,0 +1,13 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: gjsify-site\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Lotsman"
+msgstr "Lotsman"
+
+msgid "On Linux, Lotsman is used every day. The versions for Windows and macOS are early and little tested, and they are not signed: the system stops you or warns you the first time. If Smart App Control is on in Windows 11, it may block Lotsman, and there is no exception for a single app."
+msgstr "Unter Linux wird Lotsman jeden Tag benutzt. Die Versionen für Windows und macOS sind früh und wenig getestet, und sie sind nicht signiert: Das System hält dich beim ersten Mal auf oder warnt dich. Ist unter Windows 11 Smart App Control eingeschaltet, kann es Lotsman blockieren, und eine Ausnahme für eine einzelne App gibt es dort nicht."

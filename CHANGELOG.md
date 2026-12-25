@@ -15,6 +15,10 @@ and also records changes that are not a release of their own.
   Claude Code, opencode and Pi can be held; an agent that cannot be is not offered, with the reason. **Without `limits`
   these rules see only what an agent asks about, and opencode asks about nothing**: measured with the shipped copy.
 
+- **A website**, <https://jumplink.eu/lotsman/>, in English and German: what Lotsman is, pictures with invented content,
+  the downloads of the newest release with a note on Windows and macOS, privacy and legal notice. Built from the metainfo;
+  how to renew it: [docs/website.md](docs/website.md).
+
 - **A new chat can have a working folder of its own** ([ADR 0060](docs/adr/0060-a-working-folder-of-its-own.md)). In a git
   repository New Chat offers *Own Working Folder*: with the first message Lotsman makes a git worktree on a new branch, from
   the default branch as it was last fetched, so chats do not get in each other's way. The name of the branch is optional.
@@ -459,8 +463,8 @@ and also records changes that are not a release of their own.
   GTK 4.22 and libadwaita 1.9, so they no longer install on Debian trixie or Ubuntu 24.04. The
   Windows and Intel macOS builds ship without Priel and run as before.
 - **Devices** ([ADR 0030](docs/adr/0030-devices.md)): `lotsman devices pair|list|rename|revoke|allow|deny`
-  pairs another Lotsman instance and sets its rights (`view`, `reply`, `grant`, `start`). Pairing
-  grants none. Identity and device list live in the state directory, `0600`.
+  pairs another Lotsman instance and sets its rights (`view`, `reply`, `grant`, `start`, `files`). Pairing
+  grants all of them; `deny` takes one away (this entry said "none" until 2026-12-25). Identity and device list live in the state directory, `0600`.
 - **Images in a message** ([ADR 0028](docs/adr/0028-images-in-a-prompt.md)): a picture on the
   clipboard can be pasted into the message on both bars. By touch: hold a finger on the entry and
   choose "Paste image", or "Insert image from clipboard" in the options sheet. On a desktop: Ctrl+V,
