@@ -1,0 +1,131 @@
+name: Deploy site
+
+# https://jumplink.eu/lotsman/, built by `gjsify site build` from the metainfo and the `gjsify.site` block in
+# package.json, and published to the gh-pages branch. How to renew it: docs/website.md.
+#
+# gh-pages also serves oauth/client.json, and logins of MCP servers depend on that address (ADR 0027). The
+# deploy removes what the build does not contain, so scripts/check-site.mjs stops it when the file is
+# missing or differs from data/oauth-client.json.
+on:
+  pull_request:
+    paths: &paths
+      - "package.json"
+      - "app/package.json"
+      - "gjsify-lock.json"
+      - "data/**"
+      - "site/**"
+      - "docs/screenshots/**"
+      - "docs/legal-notice*.md"
+      - "docs/privacy*.md"
+      - "scripts/check-site.mjs"
+      - ".github/workflows/deploy-site.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  # The download links are those of the newest release, read when the page is built.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-site-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      released: ${{ steps.site.outputs.released }}
+    container:
+      # Fedora's registry: Docker Hub refused GitHub runners' pulls (2026-12-16).
+      image: quay.io/fedora/fedora:44
+    steps:
+      # The pixbuf loaders read and scale the pictures, librsvg draws the icon and the link preview.
+      - name: Install system prerequisites
+        run: >
+          dnf install -y --setopt=install_weak_deps=False
+          git tar xz findutils gjs json-glib libsoup3 gdk-pixbuf2 librsvg2 avif-pixbuf-loader webp-pixbuf-loader
+          abattis-cantarell-fonts
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node 24: gjsify's native install-backend prebuilds target node 24.
+      - name: Set up Node 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Cache gjsify tarball store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/gjsify/tarballs
+          key: gjsify-tarballs-${{ hashFiles('gjsify-lock.json') }}
+          restore-keys: gjsify-tarballs-
+
+      - name: Bootstrap the gjsify CLI
+        run: |
+          VERSION=$(node -p "require('./app/package.json').devDependencies['@gjsify/cli']")
+          npm install -g "@gjsify/cli@$VERSION"
+
+      - name: Install dependencies (gjsify install --immutable)
+        run: gjsify install --immutable
+
+      # The token only reads the public release; without it the lookup shares the runner's anonymous limit.
+      # After a tag's Release run the tag is named, because `releases/latest` can lag behind it.
+      - name: Build and check the site
+        id: site
+        run: npm run site:build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GJSIFY_SITE_RELEASE_TAG: ${{ startsWith(github.event.workflow_run.head_branch, 'v') && github.event.workflow_run.head_branch || '' }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: _site
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  # Not from a pull request, and not while main describes a version that is not released yet: the Release
+  # run starts this workflow again when its packages are there.
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: _site
+
+      - name: The OAuth document is in the build, unchanged
+        run: node scripts/check-site.mjs --oauth-only
+
+      - name: Deploy to gh-pages
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
+        with:
+          folder: _site
+          branch: gh-pages
+          clean: true
+
+      # Pages needs a moment; the address must answer with the same file afterwards.
+      - name: The OAuth document is online
+        run: |
+          for attempt in $(seq 1 20); do
+            if curl -fsSL "https://jumplink.github.io/lotsman/oauth/client.json?run=$GITHUB_RUN_ID-$attempt" | cmp - data/oauth-client.json; then exit 0; fi
+            sleep 15
+          done
+          echo "::error::oauth/client.json is not served as it is in data/oauth-client.json"
+          exit 1

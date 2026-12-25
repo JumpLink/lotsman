@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Lotsman
-Comment=Start coding agents as subprocesses and drive their sessions
+Comment=Work with coding agents and decide what they may do
 Exec=lotsman-app
 Icon=eu.jumplink.Lotsman
 Terminal=false

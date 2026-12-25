@@ -1,6 +1,6 @@
 {
   "name": "lotsman",
-  "version": "0.4.0",
+  "version": "0.8.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -25,9 +25,79 @@
     "ship:dev": "gjsify workspace lotsman-cli ship:dev",
     "test": "gjsify workspace lotsman-cli test",
     "packaging:validate": "desktop-file-validate data/eu.jumplink.Lotsman.desktop && appstreamcli validate --no-net --explain data/eu.jumplink.Lotsman.metainfo.xml && node scripts/check-metainfo.mjs",
-    "packaging:install": "sh scripts/install-packaging.sh"
+    "packaging:install": "sh scripts/install-packaging.sh",
+    "site:build": "gjsify site build --out _site && mkdir -p _site/oauth && cp data/oauth-client.json _site/oauth/client.json && touch _site/.nojekyll && node scripts/check-site.mjs"
   },
   "gjsify": {
+    "site": {
+      "metainfo": "data/eu.jumplink.Lotsman.metainfo.xml",
+      "base": "/lotsman/",
+      "url": "https://jumplink.eu/lotsman/",
+      "languages": [
+        "en",
+        "de"
+      ],
+      "defaultLanguage": "en",
+      "repository": "JumpLink/lotsman",
+      "translations": "site/metainfo",
+      "pageTranslations": "site/po",
+      "icon": "data/icons/hicolor/scalable/apps/eu.jumplink.Lotsman.svg",
+      "releaseAssets": true,
+      "components": [
+        {
+          "id": "app",
+          "name": "Lotsman",
+          "summary": "On Linux, Lotsman is used every day. The versions for Windows and macOS are early and little tested, and they are not signed: the system stops you or warns you the first time. If Smart App Control is on in Windows 11, it may block Lotsman, and there is no exception for a single app."
+        }
+      ],
+      "legalNotice": {
+        "statements": {
+          "en": "docs/legal-notice.md",
+          "de": "docs/legal-notice.de.md"
+        }
+      },
+      "privacy": {
+        "statements": {
+          "en": "docs/privacy.md",
+          "de": "docs/privacy.de.md"
+        },
+        "hostingPolicyUrl": "https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement"
+      },
+      "developerUrl": "https://jumplink.eu/",
+      "relatedApps": [
+        {
+          "url": "https://jumplink.eu/curlew/"
+        },
+        {
+          "url": "https://jumplink.eu/beifahrer/"
+        },
+        {
+          "url": "https://jumplink.eu/steuererklaerung/"
+        },
+        {
+          "url": "https://jumplink.eu/Learn6502/"
+        }
+      ],
+      "support": [
+        {
+          "kind": "GitHub Sponsors",
+          "url": "https://github.com/sponsors/JumpLink"
+        },
+        {
+          "kind": "Liberapay",
+          "url": "https://liberapay.com/JumpLink"
+        },
+        {
+          "kind": "PayPal",
+          "url": "https://paypal.me/JumpLink"
+        },
+        {
+          "kind": "sepa",
+          "name": "JumpLink - Pascal Garber",
+          "iban": "DE94100101232090324020"
+        }
+      ]
+    },
     "flatpak": {
       "appId": "eu.jumplink.Lotsman",
       "icon": "data/icons/hicolor/scalable/apps/eu.jumplink.Lotsman.svg",
@@ -55,43 +125,63 @@
         "name": "Pascal Garber",
         "email": "pascal@jumplink.eu"
       },
-      "summary": "Start coding agents as subprocesses and drive their sessions",
+      "summary": "Work with coding agents and decide what they may do",
       "summaryTranslatorHint": "One line, no full stop: what the app does for the person using it",
       "description": [
         {
-          "p": "Lotsman is a client for the Agent Client Protocol (ACP), the open standard a coding agent speaks over a JSON-RPC connection on stdio. It starts the agent as a subprocess, keeps its session, and shows you what the agent says while it works.",
-          "translatorHint": "Opening paragraph: what the app is and which standard it speaks"
+          "p": "A coding agent is a program that works on the files in a folder for you. It reads them, changes them and runs commands, and a language model decides the next step. Lotsman is the window in which you talk to such agents: you write what you want, watch what the agent does, and answer when it asks for permission.",
+          "translatorHint": "Opening paragraph, for a person who does not know what a coding agent is"
         },
         {
-          "p": "The agent decides which model does the work; lotsman owns the environment around it — which directory the session runs in, what the agent is allowed to do, and which MCP servers it may reach. A session record says what is reachable, never what is allowed, so every request is checked again, every time.",
-          "translatorHint": "Second paragraph: the app's own scope versus the agent's"
+          "p": "Lotsman has no agent and no model of its own. It works with OpenCode, Claude Code and Pi, which run as programs on your computer and are connected through an open standard, the Agent Client Protocol (ACP). The Flatpak installs OpenCode along with Lotsman, a further download of about 110 MB; any other agent you install yourself. Most models need an account with their provider, and what you write goes to that provider.",
+          "translatorHint": "Second paragraph: which agents there are, and that the agent, the model and the account are not Lotsman's"
         },
         {
           "ul": [
             {
-              "item": "Start, list, resume and cancel agent sessions, from the command line or from a window",
-              "translatorHint": "Feature list: the session commands"
+              "item": "All sessions in one list, stored on your computer: open an earlier one and go on with it",
+              "translatorHint": "Feature list: the session list"
             },
             {
-              "item": "Watch one prompt turn stream in, and stop it without killing the session",
-              "translatorHint": "Feature list: streaming a turn and stopping it"
+              "item": "The answer appears while the agent works, and you can stop the agent without losing the conversation",
+              "translatorHint": "Feature list: streaming an answer and stopping it"
             },
             {
-              "item": "Answer the agent's permission requests yourself — lotsman denies by default rather than approving for you",
-              "translatorHint": "Feature list: the permission gate"
+              "item": "When the agent asks for permission, you allow it once, allow it always in this chat, or decline",
+              "translatorHint": "Feature list: the permission question"
             },
             {
-              "item": "One agent needs no driver: opencode today, anything that speaks ACP tomorrow",
-              "translatorHint": "Feature list: the protocol means no per-agent driver"
+              "item": "Up to four pictures in a message, if the agent accepts pictures",
+              "translatorHint": "Feature list: images in a message"
+            },
+            {
+              "item": "On Linux, speak instead of typing, and have answers read aloud",
+              "translatorHint": "Feature list: dictation and reading aloud, on Linux only"
+            },
+            {
+              "item": "Pair two computers that run Lotsman, and see and answer the sessions of one on the other",
+              "translatorHint": "Feature list: paired devices"
+            },
+            {
+              "item": "A window that also fits a phone screen, and a command line for the same sessions",
+              "translatorHint": "Feature list: narrow layout and command line"
             }
           ],
           "translatorHint": "Bullet list of what the app does"
+        },
+        {
+          "p": "An agent has to work on your files, so the Flatpak is an installer and not a sandbox: Lotsman and the agent can reach what you can reach.",
+          "translatorHint": "The Flatpak does not shield the person's files from the agent"
+        },
+        {
+          "p": "On Linux, Lotsman is used every day. The versions for Windows and macOS are early and little tested, and they are not signed. When you open Lotsman for the first time, macOS says that Apple cannot check the app for malicious software, and Windows may warn about an unknown publisher. Both systems have a way to open this one app anyway: macOS in System Settings under Privacy & Security, Windows under More info in the warning. If Smart App Control is on in Windows 11, it may block Lotsman, and there is no exception for a single app.",
+          "translatorHint": "How far each platform is; keep it as plain as it is"
         }
       ],
       "license": {
         "project": "AGPL-3.0-or-later"
       },
-      "homepageUrl": "https://github.com/JumpLink/lotsman",
+      "homepageUrl": "https://jumplink.eu/lotsman/",
       "bugtrackerUrl": "https://github.com/JumpLink/lotsman/issues",
       "vcsBrowserUrl": "https://github.com/JumpLink/lotsman",
       "categories": [
@@ -115,9 +205,80 @@
         }
       },
       "branding": {
-        "accentLight": "#62a0ea",
-        "accentDark": "#1a5fb4"
+        "accentLight": "#93dbe6",
+        "accentDark": "#155a66"
       },
+      "screenshots": [
+        {
+          "url": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/conversation.en.light.png",
+          "localizedUrls": {
+            "de": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/conversation.de.light.png"
+          },
+          "caption": "A conversation with an agent, and your other sessions beside it",
+          "captionTranslatorHint": "Screenshot caption: the window with the session list and one conversation",
+          "type": "default"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/conversation.en.dark.png",
+          "localizedUrls": {
+            "de": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/conversation.de.dark.png"
+          },
+          "caption": "A conversation with an agent, and your other sessions beside it",
+          "captionTranslatorHint": "Screenshot caption: the window with the session list and one conversation",
+          "environment": "gnome:dark"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/permission.en.light.png",
+          "localizedUrls": {
+            "de": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/permission.de.light.png"
+          },
+          "caption": "The agent asks for permission to run a command",
+          "captionTranslatorHint": "Screenshot caption: the permission question"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/permission.en.dark.png",
+          "localizedUrls": {
+            "de": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/permission.de.dark.png"
+          },
+          "caption": "The agent asks for permission to run a command",
+          "captionTranslatorHint": "Screenshot caption: the permission question",
+          "environment": "gnome:dark"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/new-chat.en.light.png",
+          "localizedUrls": {
+            "de": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/new-chat.de.light.png"
+          },
+          "caption": "A new chat: choose the folder and the agent, then write",
+          "captionTranslatorHint": "Screenshot caption: the start of a new chat"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/new-chat.en.dark.png",
+          "localizedUrls": {
+            "de": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/new-chat.de.dark.png"
+          },
+          "caption": "A new chat: choose the folder and the agent, then write",
+          "captionTranslatorHint": "Screenshot caption: the start of a new chat",
+          "environment": "gnome:dark"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/phone.en.light.png",
+          "localizedUrls": {
+            "de": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/phone.de.light.png"
+          },
+          "caption": "The same conversation in a window as narrow as a phone",
+          "captionTranslatorHint": "Screenshot caption: the window at phone width"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/phone.en.dark.png",
+          "localizedUrls": {
+            "de": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/phone.de.dark.png"
+          },
+          "caption": "The same conversation in a window as narrow as a phone",
+          "captionTranslatorHint": "Screenshot caption: the window at phone width",
+          "environment": "gnome:dark"
+        }
+      ],
       "kudos": [
         "ModernToolkit",
         "HiDpiIcon"
@@ -152,8 +313,8 @@
                   "translatorHint": "Release notes for version 0.8.0 - rename a session. Keep F2 as it is."
                 },
                 {
-                  "item": "lotsman devices pairs another Lotsman instance and sets what it may do. Pairing grants nothing by itself.",
-                  "translatorHint": "Release notes for version 0.8.0 - device pairing. Keep the command name as it is."
+                  "item": "lotsman devices pairs another Lotsman instance. A paired device gets every right: see your sessions, answer, allow what an agent asks for, start sessions and send you files. lotsman devices deny takes one away.",
+                  "translatorHint": "Release notes for version 0.8.0 - device pairing. Keep the command names as they are."
                 },
                 {
                   "item": "Preferences has a context limit for Claude Code and a Session info page that lists the MCP servers and their tools.",
