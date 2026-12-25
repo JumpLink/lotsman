@@ -398,6 +398,113 @@ export default async () => {
         });
       });
 
+      /** A removal cut off when the folder has just left its place, and what `meanwhile` does before the next look. */
+      const movedAway = async (
+        meanwhile: string,
+        then: (b: Bench, before: string, old: string) => Promise<void>,
+      ): Promise<void> =>
+        bench('', async (b) => {
+          await b.run(MESS_SMALL);
+          const before = await b.state();
+          await until(b, { step: 'renamed' }, (keeper) => keeper.remove(b.id, nobody));
+          const old = join(b.folders.root, `${b.id}.old`, basename(b.cwd));
+          await b.run(`OLD="${old}"; ${meanwhile}`);
+          await b.keeper().settle();
+          await then(b, before, old);
+        });
+
+      for (const [name, make, isEmpty] of [
+        ['an empty folder', 'mkdir -p "$W"', true],
+        ['a folder with something in it', 'mkdir -p "$W"; echo mine > "$W/mine"', false],
+        ['another repository', 'git init -q "$W"; echo mine > "$W/mine"', false],
+      ] as const)
+        beside.add(`the folder is lost, and ${name} is at its place: the only copy stays`, async () => {
+          await movedAway(`rm -rf "$ROOT/data/worktrees/"*.old; ${make}`, async (b, before) => {
+            expect([existsSync(b.folders.bundle(b.id)), b.phase()]).toStrictEqual([true, 'saved']);
+            if (!isEmpty) {
+              expect(await problemOf(b.keeper().restore(b.cwd))).toBe('place');
+              expect(readFileSync(join(b.cwd, 'mine'), 'utf8')).toBe('mine\n');
+              await b.run('mv "$W" "$ROOT/aside"');
+            }
+            await b.keeper().restore(b.cwd);
+            expect(await b.state()).toBe(before);
+          });
+        });
+
+      beside.add(
+        'something is at its place while the folder waits beside it: both stay, and so does the copy',
+        async () => {
+          await movedAway('mkdir -p "$W"; echo mine > "$W/mine"', async (b, before, old) => {
+            expect([existsSync(b.folders.bundle(b.id)), b.phase()]).toStrictEqual([true, 'removing']);
+            expect(readFileSync(join(b.cwd, 'mine'), 'utf8')).toBe('mine\n');
+            const [one] = await b.keeper().list([]);
+            expect([one!.stays, one!.path]).toStrictEqual([['aside'], old]);
+            await b.run('mv "$W" "$ROOT/aside"');
+            await b.keeper().settle();
+            expect([b.phase(), await b.state()]).toStrictEqual(['made', before]);
+          });
+        },
+      );
+
+      beside.add('the repository is away, so nothing can be told: all stays as it is', async () => {
+        await movedAway('mv "$ROOT/main" "$ROOT/gone"', async (b, before, old) => {
+          expect([existsSync(b.folders.bundle(b.id)), b.phase(), existsSync(join(old, 'one'))]).toStrictEqual(
+            [true, 'removing', true],
+          );
+          await b.run('mv "$ROOT/gone" "$ROOT/main"');
+          await b.keeper().settle();
+          expect([b.phase(), await b.state()]).toStrictEqual(['made', before]);
+        });
+      });
+
+      /** Brought back while the folder from before could not be deleted. */
+      const withRest = async (
+        then: (b: Bench, before: string, stubborn: FolderKeeper, old: string) => Promise<void>,
+      ): Promise<void> =>
+        bench('', async (b) => {
+          await b.run(MESS_SMALL);
+          const stubborn = b.keeper({ stops: { at: 'at() { [ "$1" != deleting ] || exit 1; }' } });
+          expect(staysOf(await stubborn.remove(b.id, nobody))).toBe('removed');
+          expect(b.phase()).toBe('deleting');
+          await stubborn.restore(b.cwd);
+          await b.run('echo later > later');
+          const old = join(b.folders.root, `${b.id}.old`, basename(b.cwd));
+          expect([b.phase(), existsSync(join(old, 'one'))]).toStrictEqual(['made', true]);
+          await then(b, await b.state(), stubborn, old);
+        });
+
+      beside.add(
+        'a rest that will not go: the living folder stays, and goes once the rest does',
+        async () => {
+          await withRest(async (b, before, stubborn) => {
+            for (let time = 0; time < 2; time++) {
+              expect(staysOf(await stubborn.remove(b.id, nobody))).toStrictEqual(['rest']);
+              expect([b.phase(), await b.state()]).toStrictEqual(['made', before]);
+            }
+            expect(staysOf(await b.keeper().remove(b.id, nobody))).toBe('removed');
+            expect(readdirSync(b.folders.root)).toStrictEqual([b.id]);
+            await b.keeper().restore(b.cwd);
+            expect(await b.state()).toBe(before);
+          });
+        },
+      );
+
+      for (const [name, make] of [
+        ['missing', ':'],
+        ['empty', 'mkdir "$W"'],
+      ] as const)
+        beside.add(`a rest never takes the name of a living folder that is ${name}`, async () => {
+          await withRest(async (b, _before, stubborn, old) => {
+            // Something of a save that was cut off is there too, so the next look has work.
+            await b.run(`cd "$ROOT"; rm -rf "$W"; ${make}; mkdir "${b.folders.notesDir}/.work-${b.id}-x"`);
+            for (const keeper of [stubborn, b.keeper()]) {
+              await keeper.settle();
+              expect(existsSync(join(b.cwd, 'one'))).toBe(false);
+            }
+            expect([existsSync(b.folders.bundle(b.id)), existsSync(old)]).toStrictEqual([true, true]);
+          });
+        });
+
       beside.add('what another process is at right now is left alone', async () => {
         await bench('', async (b) => {
           let others: unknown[] = [];

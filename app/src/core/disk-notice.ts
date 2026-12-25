@@ -168,6 +168,7 @@ export function stagedChatFolders(users: readonly FolderUser[]): readonly KeptFo
     branch: `refs/heads/feat/${name}`,
     sessions: users.slice(at, at + 1).map(({ id }) => id),
     saved: null,
+    replaced: false,
     bytes: null,
     stays: [],
     ignored: null,

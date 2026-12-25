@@ -348,6 +348,28 @@ for n in one two lost; do head -c 100000 /dev/urandom > $n.big; done; cd ..; com
         });
       });
 
+      beside.add(
+        'the chat went on in an empty folder: the list says so, and moving it away is the way back',
+        async () => {
+          await bench('', async (b) => {
+            await b.run('echo mine > new');
+            const before = await b.state();
+            expect(staysOf(await b.keeper().remove(b.id, nobody))).toBe('removed');
+            const replaced = async () =>
+              (await b.keeper().list([])).map((one) => [one.saved !== null, one.replaced]);
+            expect(await replaced()).toStrictEqual([[true, false]]);
+            await b.run('mkdir "$W"; echo later > "$W/later"');
+            expect(await replaced()).toStrictEqual([[true, true]]);
+            expect(existsSync(b.folders.bundle(b.id))).toBe(true);
+            await b.run('mv "$W" "$ROOT/moved"');
+            expect(b.keeper().saved(b.cwd)?.files).toBe(1);
+            await b.keeper().restore(b.cwd);
+            expect(await b.state()).toBe(before);
+            expect(await b.run('cat "$ROOT/moved/later"')).toBe('later\n');
+          });
+        },
+      );
+
       beside.add('something is at its place, or the bundle is damaged', async () => {
         await gone(async (b) => {
           mkdirSync(b.cwd, { recursive: true });

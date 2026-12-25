@@ -184,6 +184,16 @@ async function drive(): Promise<void> {
       return one;
     };
     const remove = () => button(/^Jetzt entfernen/);
+    /** What keeps it can be another program on this computer that is there for a moment, so it looks more than once. */
+    const openRemovable = async (title: string): Promise<void> => {
+      for (let time = 0; time < 10; time++) {
+        const { subtitle } = await openDisk(title);
+        if (remove() !== null) return;
+        console.log(`     not yet: ${subtitle}`);
+        await sleep(2000);
+      }
+      throw new Error('never: Remove Now');
+    };
     const chatIn = async (text: string, branch: string): Promise<string> => {
       const known = new Set(heads().map(({ id }) => id));
       await newChat();
@@ -241,8 +251,7 @@ async function drive(): Promise<void> {
 
     // The one it got from `.worktreeinclude` is as it came; one that was changed is asked about.
     writeFileSync(join(cwd, '.env'), 'SECRET=changed\n');
-    await openDisk(titleOf(id));
-    await until('Remove Now', () => remove() !== null);
+    await openRemovable(titleOf(id));
     await shoot(window, '13-remove-now');
     remove()!.emit('clicked');
     check('the question names the ignored file', (await dialog()).body.includes('\n.env\n'));
@@ -252,8 +261,7 @@ async function drive(): Promise<void> {
     writeFileSync(join(cwd, '.env'), 'SECRET=synthetic\n');
     // What the setup command made here has no name every build uses, so it is asked about like any other.
     GLib.unlink(join(cwd, 'built'));
-    await openDisk(titleOf(id));
-    await until('Remove Now', () => remove() !== null, 30_000);
+    await openRemovable(titleOf(id));
     remove()!.emit('clicked');
     check('unchanged, it is no question', (await dialog()).body.includes('.env'), false);
     await shoot(window, '15-question');
@@ -278,6 +286,20 @@ async function drive(): Promise<void> {
     await until('it says why not', () => button(/Repository wählen/) !== null, 30_000);
     check('and offers to go on without', button(/Ohne die Dateien/) !== null);
     await shoot(window, '18-stuck');
+    // Gone on without, in an empty folder, what was saved is still there, and comes when that folder has moved.
+    await press(/Ohne die Dateien/);
+    await until(
+      'an empty folder',
+      () => existsSync(cwd) && !shows(window._chatHost, 'gespeichert und entfernt'),
+    );
+    const replaced = await openDisk(titleOf(id));
+    check('the list says what is at its place', replaced.subtitle.includes('ein anderer Ordner'));
+    check('and what was saved is still there', noteOf(cwd).state, 'saved');
+    await shoot(window, '18b-without');
+    window.visibleDialog?.force_close();
+    GLib.rename(cwd, `${repository}-aside`);
+    await press(/zurückholen/);
+    await until('it says why not again', () => button(/Repository wählen/) !== null, 30_000);
     GLib.rename(`${repository}-moved`, repository);
     await press(/Erneut versuchen/);
     await until(
@@ -301,8 +323,7 @@ async function drive(): Promise<void> {
     for (let at = 0; at < 3000; at += 1) writeFileSync(join(there, `f${at}`), `${at}\n`.repeat(400));
     window.activate_action('new-chat', null);
     await endAgents();
-    await openDisk(titleOf(large));
-    await until('Remove Now', () => remove() !== null, 30_000);
+    await openRemovable(titleOf(large));
     remove()!.emit('clicked');
     await dialog();
     console.log(`SAVING ${there.split('/').at(-2)}`);
@@ -457,7 +478,10 @@ drive()
     for (const { id } of heads())
       console.log(`     ${JSON.stringify(createSessionStore(sessionsFile()).get(id)).slice(-900)}`);
     const window = (Gio.Application.get_default() as Adw.Application | null)?.get_active_window();
-    if (window) await shoot(window, 'failed');
+    if (window) {
+      for (const one of all(window, Adw.ExpanderRow)) console.log(`     row: ${one.title} · ${one.subtitle}`);
+      await shoot(window, 'failed');
+    }
   })
   .finally(() => {
     // Not from here: GJS does not leave out of a promise job while the app's loop runs.

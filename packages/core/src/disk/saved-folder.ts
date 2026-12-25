@@ -45,6 +45,33 @@ lf() { tr '\\0\\n' '\\n\\001'; } # a name per line, and back
 nul() { tr '\\n\\001' '\\0\\n'; }
 there() { xargs -0 -r sh -c 'for p do { [ -e "./$p" ] || [ -L "./$p" ]; } && printf "%s\\\\0" "$p"; done; :' sh; }`;
 
+/** `owned`: whether the worktree at $w is the one with $mark that git knows as $path, checked both ways; sets $dir. */
+const OWNED = `
+owned() {
+  dir=$(sed -n '1s/^gitdir: //p' "$w/.git" 2>/dev/null)
+  case $dir in '') return 1 ;; /*) ;; *) dir=$w/$dir ;; esac
+  dir=$(cd "$dir" 2>/dev/null && pwd -P) || return 1
+  [ "$(cd "$common/worktrees" 2>/dev/null && pwd -P)" = "\${dir%/*}" ] || return 1
+  [ "$(cat "$dir/lotsman" 2>/dev/null)" = "$mark" ] || return 1
+  back=$(cat "$dir/gitdir" 2>/dev/null)
+  case $back in /*) ;; *) back=$(realpath -m -- "$dir/$back") ;; esac
+  [ "$back" = "$path/.git" ]
+}`;
+
+/**
+ * Says `own` when the folder `w` is the worktree, `other` when it is none or another one, and `unknown` when that
+ * cannot be told: it cannot be read, or its repository is not there to be asked.
+ */
+export const WHOSE_SCRIPT = `
+IFS= read -r common; IFS= read -r path; IFS= read -r w; IFS= read -r mark
+${OWNED}
+if [ ! -d "$w" ] || [ -L "$w" ]; then echo other
+elif [ ! -r "$w" ] || [ ! -x "$w" ]; then echo unknown
+elif [ ! -e "$w/.git" ]; then echo other
+elif [ ! -d "$common/objects" ]; then echo unknown
+elif owned; then echo own
+else echo other; fi`;
+
 /**
  * One look at a worktree. The input: the repository's git folder, the path git knows, where the folder is right now,
  * the mark, the checkout the copies came from, the mode, an empty folder for the work, the limit in bytes, and then a
@@ -61,18 +88,12 @@ IFS= read -r common; IFS= read -r path; IFS= read -r w; IFS= read -r mark; IFS= 
 IFS= read -r s; IFS= read -r most
 copies=$(cat)
 ${SCRATCH}
+${OWNED}
 no=
 why() { no=1; printf 'why %s\\n' "$1"; }
 stop() { why "$1"; [ -z "$2" ] || printf 'at %s\\n' "$2"; echo end; exit 0; }
 [ -d "$w" ] && [ ! -L "$w" ] || stop gone
-dir=$(sed -n '1s/^gitdir: //p' "$w/.git" 2>/dev/null)
-case $dir in '') stop foreign ;; /*) ;; *) dir=$w/$dir ;; esac
-dir=$(cd "$dir" 2>/dev/null && pwd -P) || stop foreign
-[ "$(cd "$common/worktrees" 2>/dev/null && pwd -P)" = "\${dir%/*}" ] || stop foreign
-[ "$(cat "$dir/lotsman" 2>/dev/null)" = "$mark" ] || stop foreign
-back=$(cat "$dir/gitdir" 2>/dev/null)
-case $back in /*) ;; *) back=$(realpath -m -- "$dir/$back") ;; esac
-[ "$back" = "$path/.git" ] || stop foreign
+owned || stop foreign
 cd "$w" || stop gone
 qi() {
   git -c core.fsmonitor=false -c core.untrackedCache=false -c core.hooksPath=/dev/null -c core.quotePath=false \\
@@ -429,6 +450,8 @@ export type FolderStays =
   | 'unreadable'
   | 'changed'
   | 'foreign'
+  | 'aside'
+  | 'rest'
   | 'busy'
   | 'gone'
   | 'failed'
@@ -449,6 +472,8 @@ const ORDER: readonly FolderStays[] = [
   'unreadable',
   'changed',
   'foreign',
+  'aside',
+  'rest',
   'busy',
   'gone',
   'failed',
@@ -590,6 +615,10 @@ export function folderStaysText(why: FolderStays, bytes: number | null = null): 
       return _('Something in it changed meanwhile');
     case 'foreign':
       return _('It is not the worktree Lotsman made any more');
+    case 'aside':
+      return _('Something else is at its place, so it waits beside it');
+    case 'rest':
+      return _('What is left of an earlier removal cannot be deleted');
     case 'busy':
       return _('Lotsman is at work on it already');
     case 'gone':

@@ -9,7 +9,16 @@
  * Nothing here runs by itself. A removal is a person's yes to this one folder.
  */
 
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmdirSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmdirSync,
+  statSync,
+} from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 import {
@@ -26,6 +35,7 @@ import {
   RESTORE_SCRIPT,
   restoredFrom,
   SAVE_SCRIPT,
+  WHOSE_SCRIPT,
   type FolderState,
   type FolderStays,
   type IgnoredFiles,
@@ -75,6 +85,7 @@ export interface FolderKeeperOptions {
 /** One of Lotsman's own worktrees, for a person to look at. */
 export interface KeptFolder {
   readonly id: string;
+  /** Where it is; for one that is saved, where it was and comes back to. */
   readonly path: string;
   readonly repository: string;
   readonly branch: string | null;
@@ -82,6 +93,8 @@ export interface KeptFolder {
   readonly sessions: readonly string[];
   /** Its folder is gone, and this is what is saved. */
   readonly saved: SavedState | null;
+  /** Something is at its place, such as the empty folder the chat went on in. Until that is moved it cannot come back. */
+  readonly replaced: boolean;
   /** The size of the bundle, when that is all there is. */
   readonly bytes: number | null;
   readonly stays: readonly FolderStays[];
@@ -188,9 +201,11 @@ export class FolderKeeper {
       repository: note.repository,
       sessions: [...new Set([...note.sessions, ...guests])],
     };
-    if (note.state === 'saved')
+    // `deleting`: some of the old folder would not go. What counts is the bundle, and it can come back.
+    if (note.state === 'saved' || note.state === 'deleting')
       return {
         ...about,
+        replaced: isThere(note.path),
         branch: note.saved!.branch,
         saved: note.saved!,
         bytes: sizeOf(this.#folders.bundle(id)),
@@ -199,13 +214,18 @@ export class FolderKeeper {
         toSave: null,
       };
     const state = note.state === 'made' ? await this.#look(note, signal) : null;
+    // A removal that was cut off, and its folder could not get its name back (`#putBack`).
+    const away = this.#away(id, note);
+    const isAside = note.state === 'removing' && isThere(away) && isThere(note.path);
+    const waits: FolderStays = isAside ? 'aside' : existsSync(note.common) ? 'busy' : 'unknown';
     return {
       ...about,
+      ...(isAside ? { path: away } : {}),
+      replaced: isAside,
       branch: state?.branch ?? `refs/heads/${note.branch}`,
       saved: null,
       bytes: null,
-      stays:
-        note.state === 'made' ? this.#stays(note, state, users, use, this.#place(id)) : (['busy'] as const),
+      stays: note.state === 'made' ? this.#stays(note, state, users, use, this.#place(id)) : [waits],
       ignored: state?.ignored ?? null,
       toSave: state?.bytes ?? null,
     };
@@ -237,6 +257,10 @@ export class FolderKeeper {
     const because = this.#stays(note, first, await users(), use, place);
     if (because.length > 0 || !isAgreed(first)) return stay(because, first);
 
+    // It came back while some of the folder before it would not go. **From here on what is at `away` is this folder.**
+    const away = this.#away(id, note);
+    if (isThere(away) && !(await this.#delete(away))) return stay(['rest']);
+
     const work = mkdtempSync(join(this.#folders.notesDir, `.work-${id}-`));
     const state = await this.#look(note, undefined, { mode: 'save', work });
     if (state === null) return stay(['failed']);
@@ -254,13 +278,12 @@ export class FolderKeeper {
     this.#put(id, removing);
     await this.#after('removal-noted');
 
-    const away = this.#away(id, note);
     try {
       mkdirSync(dirname(away), { recursive: true, mode: 0o700 });
       renameSync(note.path, away);
     } catch (error) {
       this.#options.log(`a chat's working folder could not be moved: ${reasonOf(error)}`);
-      this.#putBack(id, removing);
+      await this.#putBack(id, removing);
       return stay(['failed']);
     }
     let kept: RemovedFolder | null;
@@ -271,7 +294,7 @@ export class FolderKeeper {
       kept = stay(['failed']);
     }
     if (kept !== null) {
-      this.#putBack(id, removing);
+      await this.#putBack(id, removing);
       return kept;
     }
     await this.#after('deletion-noted');
@@ -338,8 +361,13 @@ export class FolderKeeper {
     await this.#settle(id);
     const before = this.#folders.note(id);
     // `deleting`: a rest of the old folder would not go. It is not in the way of a new one.
-    if (!before?.saved || (before.state !== 'saved' && before.state !== 'deleting'))
-      throw new NotRestoredError({ why: before?.state === 'made' ? 'place' : 'bundle' });
+    if (!before?.saved || (before.state !== 'saved' && before.state !== 'deleting')) {
+      if (before?.state === 'removing' && !existsSync(before.common))
+        throw new NotRestoredError({ why: 'repository' });
+      throw new NotRestoredError({
+        why: before?.state === 'made' || before?.state === 'removing' ? 'place' : 'bundle',
+      });
+    }
     let { common, checkout } = before;
     if (repository) {
       const offer = await this.#folders.look(repository);
@@ -468,21 +496,17 @@ export class FolderKeeper {
     const note = this.#folders.note(id);
     if (note === null) return;
     if (note.state === 'made') {
-      // Cut off before anything was noted.
-      if (this.#rests(id).length > 0) this.#putBack(id, note);
+      // Cut off before anything was noted, so it has not left its place.
+      if (this.#rests(id).length > 0 && (await this.#whose(note, note.path)) === 'own') this.#keep(id, note);
     } else if (note.state === 'removing') {
-      // Neither there nor beside its place: somebody else took it. The bundle was checked before this was noted.
-      if (!existsSync(note.path) && !existsSync(this.#away(id, note))) await this.#finish(id, note);
-      else this.#putBack(id, note);
+      await this.#putBack(id, note);
     } else if (note.state === 'deleting') {
       await this.#finish(id, note);
     } else if (note.state === 'restoring') {
-      const isBack =
-        !existsSync(this.#fresh(id, note)) &&
-        (await this.#folders.proven(undefined, [{ ...note, state: 'made' }])).has(note.path);
+      const whose = isThere(this.#fresh(id, note)) ? 'other' : await this.#whose(note, note.path);
       const { copied: _copied, ...rest } = note;
-      if (isBack) this.#put(id, { ...rest, state: 'made' });
-      else await this.#takeBack(id, note, { ...note, state: 'saved' });
+      if (whose === 'own') this.#put(id, { ...rest, state: 'made' });
+      else if (whose === 'other') await this.#takeBack(id, note, { ...note, state: 'saved' });
     }
   }
 
@@ -493,20 +517,45 @@ export class FolderKeeper {
     this.#put(id, { ...before, mark: note.mark, state: 'saved' });
   }
 
-  /** The folder counts, and is whole. Its bundle goes: it may hold what nobody wants to have twice. */
-  #putBack(id: string, note: OwnFolderNote): void {
+  /**
+   * A removal that does not go on: the folder gets its name back. **The bundle goes only when the folder is proven to
+   * be there**, at its place or beside it, or it could be the only copy. What cannot be told stays as it is.
+   */
+  async #putBack(id: string, note: OwnFolderNote): Promise<void> {
     const away = this.#away(id, note);
-    try {
-      // Over an empty folder that somebody made there meanwhile, and over nothing else.
-      if (existsSync(away)) renameSync(away, note.path);
-    } catch (error) {
-      this.#options.log(`a chat's working folder is still at ${away}: ${reasonOf(error)}`);
+    if ((await this.#whose(note, note.path)) === 'own') {
+      this.#keep(id, note);
       return;
     }
-    rmdirQuietly(dirname(away));
+    if ((await this.#whose(note, away)) === 'own') {
+      try {
+        // Over an empty folder that somebody made there meanwhile, and over nothing else.
+        renameSync(away, note.path);
+      } catch (error) {
+        this.#options.log(`a chat's working folder is still at ${away}: ${reasonOf(error)}`);
+        return;
+      }
+      rmdirQuietly(dirname(away));
+      this.#keep(id, note);
+      return;
+    }
+    // Somebody else took it. The bundle was checked before this was noted, and `#finish` finds nothing to delete.
+    if (!isThere(away) && (await this.#whose(note, note.path)) === 'other') await this.#finish(id, note);
+    else this.#options.log(`a chat's working folder at ${away} or ${note.path} could not be told`);
+  }
+
+  /** The folder counts, and is whole. Its bundle goes: it may hold what nobody wants to have twice. */
+  #keep(id: string, note: OwnFolderNote): void {
     const { saved: _saved, ...rest } = note;
     this.#put(id, { ...rest, state: 'made' });
     this.#folders.dropBundle(id);
+  }
+
+  /** Whether the folder at `at` is the worktree of `note`, by its mark and both ways. */
+  async #whose(note: OwnFolderNote, at: string): Promise<'own' | 'other' | 'unknown'> {
+    const { stdout } = await this.#run(WHOSE_SCRIPT, lines(note.common, note.path, at, note.mark), LOOK_MS);
+    const said = stdout.trim();
+    return said === 'own' || said === 'other' ? said : 'unknown';
   }
 
   /** From here on the bundle counts. */
@@ -670,6 +719,15 @@ export function settleFolders(
   if (keeper.isUnsettled) timer = setTimeout(() => void settle(), againMs);
   void settle();
   return { close: () => void (timer && clearTimeout(timer)) };
+}
+
+/** Also a link that leads nowhere, and what cannot be looked at. */
+function isThere(path: string): boolean {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+  } catch {
+    return true;
+  }
 }
 
 function rmdirQuietly(path: string): void {

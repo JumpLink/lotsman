@@ -333,6 +333,15 @@ export default async () => {
       ]);
       await session.restoreFolder(null, 'without');
       expect([h.made, h.record().folderNews]).toStrictEqual([[GONE], { how: 'made' }]);
+      // What was saved is still there: with that folder moved away, the chat offers it again.
+      session.lookAtOwnFolder();
+      expect(session.snapshot.missingFolder).toBe(null);
+      h.there.delete(GONE);
+      session.lookAtOwnFolder();
+      expect(session.snapshot.missingFolder?.saved).toStrictEqual(SAVED);
+      delete h.fail.back;
+      await session.restoreFolder();
+      expect(session.snapshot.missingFolder).toBe(null);
     });
   });
 

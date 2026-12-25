@@ -134,7 +134,11 @@ export function chatFolderRow(one: KeptFolder, options: ChatFoldersOptions): Adw
     title: name,
     subtitle: [
       one.repository,
-      one.saved ? _('Saved and removed') : (reasons[0] ?? branchOf(one)),
+      one.saved
+        ? one.replaced
+          ? _('Saved, but another folder is at its place')
+          : _('Saved and removed')
+        : (reasons[0] ?? branchOf(one)),
       ...(reasons.length === 0 && one.ignored ? [_('Holds files that git ignores')] : []),
     ].join(' · '),
     titleLines: 2,
@@ -157,10 +161,20 @@ export function chatFolderRow(one: KeptFolder, options: ChatFoldersOptions): Adw
       plainRow(_('Branch'), branchOf(one)),
       ...(one.ignored ? [plainRow(_('Ignored by git, not saved'), filesText(one.ignored, FILES_SHOWN))] : []),
       folder,
+      ...(one.saved && one.replaced
+        ? [
+            plainRow(
+              _('What was saved is still there'),
+              _(
+                'The chat goes on in the folder that is there now. To bring back what was saved, move or rename that folder. The chat then offers it again.',
+              ),
+            ),
+          ]
+        : []),
       ...titles.map(({ id, title }) => {
         const session = plainRow(
           title,
-          one.saved ? _('Open the chat to bring the folder back') : _('Session'),
+          one.saved && !one.replaced ? _('Open the chat to bring the folder back') : _('Session'),
         );
         session.titleLines = 2;
         session.activatable = true;

@@ -258,6 +258,7 @@ packages/widget/src/permission-card.ts
 packages/widget/src/permission-dialog.ts
 packages/widget/src/provider-settings.ts
 packages/widget/src/reader.ts
+packages/widget/src/release.ts
 packages/widget/src/row-menu.ts
 packages/widget/src/scroll-area.ts
 packages/widget/src/select-text.ts

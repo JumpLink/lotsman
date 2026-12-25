@@ -124,6 +124,11 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
       Up to that last look the folder counts and gets its name back after a crash; from then on the bundle does, and the
       rest of the folder goes. The process that hosts the sessions looks at its start, and once more eleven minutes later:
       after a restart of the computer it cannot tell at once that the one before is gone.
+    - **The bundle goes only when the folder is proven to be there**, by its mark and both ways (point 9). If something else is
+      at its place, the folder waits beside it and *Disk Use* says so. What cannot be told, for example because the
+      repository is away, stays as it is.
+    - What would not be deleted of an earlier folder never gets the name back. As long as it is there, the folder that came
+      back is not removed.
     - One lock per worktree (`<the six>.lock`), because *Disk Use* runs in the window and the way back in the host.
     - A program of the person's that cannot be looked into keeps every folder, except the known ones of ADR 0057.
     - **By hand, without Lotsman** (measured), in the repository:
@@ -186,6 +191,9 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
 20. **When it cannot come back**, because the repository is gone or lacks the commit the bundle builds on, or something else is
     at the path, the chat says which. The bundle stays. The person can name the place where the repository is now, for
     example a fresh clone, or go on without the files as in ADR 0045. A paired device can only go on without them.
+    - **After going on without the files** what was saved is still there, and *Disk Use* says so. When the person has moved
+      the folder that is at the path now, the chat offers the way back again. Open: a button that does this, or that
+      brings the saved state back beside it.
     - The copies of point 16 are made again. The setup command runs with the first message after it.
 
 ### Agents and devices

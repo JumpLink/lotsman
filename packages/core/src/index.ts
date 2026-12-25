@@ -565,6 +565,7 @@ export {
   RESTORE_SCRIPT,
   restoredFrom,
   SAVE_SCRIPT,
+  WHOSE_SCRIPT,
   SAVED_REF,
   savedSummary,
   type FolderState,
