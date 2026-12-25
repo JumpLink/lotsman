@@ -18,7 +18,10 @@
  *   a quiet copy of the voice in the microphone (`--residue`, 0 to 1, default 0.05), `--echo-ms` late
  *   (default 0, about 200 for Bluetooth). What a real room leaves is not measured here;
  * - `command`: "Stopp" and "Warte" while the agent works, and sentences that only begin with them;
- * - `echo`: Lotsman's own voice says the words, heard at three strengths, also late.
+ * - `echo`: Lotsman's own voice says the words, heard at three strengths, also late;
+ * - `question`: Lotsman asks for a permission, and only a person's "ja" or "nein" after it answers; its own
+ *   voice, "ja" and "nein" included, does not. `--residue` and `--echo-ms` as above, `--half` without an
+ *   echo canceller.
  *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/voice-turn-timing.ts --app gjs --outfile /tmp/voice-timing.gjs.mjs
@@ -41,7 +44,15 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { handsFree, readAloud, type HandsFreeState, type Patience, type PcmSource } from '@lotsman/core';
+import {
+  handsFree,
+  readAloud,
+  SpokenQuestions,
+  type HandsFreeState,
+  type Patience,
+  type PcmSource,
+  type PermissionQuestion,
+} from '@lotsman/core';
 
 import {
   DICTATION_SAMPLE_RATE as RATE,
@@ -52,7 +63,8 @@ import { realSpeech } from '../../src/frontends/gui/speech-engine.ts';
 import { readWav, rssMb } from './speech-kit.ts';
 
 const part =
-  process.argv.find((arg) => ['hear', 'answer', 'interrupt', 'command', 'echo'].includes(arg)) ?? 'hear';
+  process.argv.find((arg) => ['hear', 'answer', 'interrupt', 'command', 'echo', 'question'].includes(arg)) ??
+  'hear';
 const option = (name: string): string | undefined =>
   process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined;
 const patience = (option('--patience') ?? 'normal') as Patience;
@@ -497,8 +509,12 @@ async function interrupt(): Promise<void> {
 }
 
 /** A conversation that notes what it understood, and when. */
-async function listener() {
-  const { engine, mic } = await engines(true);
+async function listener(
+  canceller = true,
+  onHeard: (text: string, sinceVoiceMs: number | null) => boolean = () => false,
+  onQuiet: () => void = () => {},
+) {
+  const { engine, mic } = await engines(canceller);
   let hf: ReturnType<typeof handsFree> | null = null;
   const aloud = await voice(() => hf?.speechStarted());
   let state: HandsFreeState = { kind: 'idle' };
@@ -520,8 +536,10 @@ async function listener() {
     onEcho: (text) => say(`    ignored as its own: "${text}"`),
     onCommand: (which) => events.push({ what: which, at: now() }) > 0,
     onSend: (text) => events.push({ what: `sent "${text}"`, at: now() }),
+    onHeard,
     onState: (next) => {
       state = next;
+      if (next.kind === 'listening') void Promise.resolve().then(onQuiet);
       aloud.setConversation(['starting', 'listening', 'speaking'].includes(next.kind));
     },
   });
@@ -533,6 +551,7 @@ async function listener() {
     aloud,
     events,
     cuts: () => cut,
+    quiet: () => state.kind === 'listening' && hf?.pending !== true && !aloud.audible,
     end() {
       hf?.stop('cancelled');
       stopClock();
@@ -609,7 +628,125 @@ async function echo(): Promise<void> {
   done();
 }
 
-const parts = { hear, answer, interrupt, command, echo } as const;
+/** What core says, in the voice's language: a probe loads no translations. */
+const GERMAN: ReadonlyArray<readonly [english: string, german: string]> = [
+  ['May the agent change greeting.ts in src?', 'Darf der Agent greeting.ts in src ändern?'],
+  ['Please say yes or no.', 'Sag bitte ja oder nein.'],
+  ['The question stays on the screen.', 'Die Frage bleibt auf dem Bildschirm.'],
+  ['Allowed.', 'Erlaubt.'],
+  ['Declined.', 'Abgelehnt.'],
+];
+const german = (text: string): string =>
+  GERMAN.reduce((said, [english, translated]) => said.replace(english, translated), text);
+
+/** A permission question, its echo, and what may answer it. */
+async function question(): Promise<void> {
+  const half = process.argv.includes('--half');
+  const first = GERMAN[0]![1];
+  const again = `${first} ${GERMAN[1]![1]}`;
+  const lotsman = [first, again, GERMAN[2]![1], GERMAN[3]![1], GERMAN[4]![1]];
+  const people = ['Ja.', 'Nein.', 'Ja, bitte.', 'Das weiß ich nicht.'];
+  const audio = await voicesOf([...lotsman, ...people]);
+  const clip = (text: string): Float32Array => audio[[...lotsman, ...people].indexOf(text)]!;
+  const log: Array<{ what: string; at: number }> = [];
+  const talk = await listener(
+    !half,
+    (text, since) => {
+      log.push({
+        what: `heard "${text}" ${since === null ? '?' : Math.round(since)} ms after the voice`,
+        at: now(),
+      });
+      return questions.hear(text, since);
+    },
+    () => questions.next(),
+  );
+  const { mic, aloud, events } = talk;
+  const questions: SpokenQuestions = new SpokenQuestions({
+    mode: () => 'answer',
+    quiet: talk.quiet,
+    say: (text) => {
+      const before = played().length;
+      const line = aloud.line(german(text));
+      log.push({ what: `says "${german(text).slice(0, 12)}…"`, at: now() });
+      // The room hears it when it plays, not when it is asked for.
+      void until(() => played().length > before, 10_000).then(() =>
+        mic.speak(clip(german(text)), residueGain, () => echoMs > 0 || aloud.audible, echoMs),
+      );
+      return line;
+    },
+    settle: (id, option) => {
+      log.push({ what: `settled ${option}`, at: now() });
+      questions.drop(id);
+    },
+  });
+  const options = [
+    { optionId: 'allow', name: 'Allow', kind: 'allow_once' as const },
+    { optionId: 'decline', name: 'Decline', kind: 'reject_once' as const },
+  ];
+  const view = { tool: 'Edit', kind: 'edit', locations: ['src/greeting.ts'], rawInput: null, options };
+  let wrong = 0;
+  let notTaken = 0;
+  const waits: number[] = [];
+  /** Asks, plays the answers (`null`: nobody says a word), and compares how it ended. */
+  const scene = async (name: string, answers: ReadonlyArray<readonly [string, number]>, wanted: string) => {
+    await until(talk.quiet, 10_000);
+    log.length = 0;
+    events.length = 0;
+    const id = name;
+    const before = played().length;
+    questions.ask({ id, view } satisfies PermissionQuestion, '/tmp/project');
+    await until(() => played().length > before, 10_000);
+    let end = 0;
+    for (const [text, gap] of answers) {
+      if (gap >= 0) {
+        // After the voice, and after all it says in between.
+        await until(() => !aloud.audible, 15_000);
+        await sleep(gap);
+      } else await sleep(-gap);
+      const asked = log.length;
+      end = await mic.speak(clip(text));
+      await until(() => log.length > asked, 5000);
+      await sleep(300);
+    }
+    if (answers.length === 0) {
+      await until(() => !aloud.audible, 15_000);
+      await sleep(2500);
+    }
+    const settled = log.find((one) => one.what.startsWith('settled'));
+    const got = settled?.what ?? 'open';
+    const right = got === wanted && events.length === 0;
+    // An answer that was not taken costs a second one; an answer nobody gave would cost a permission.
+    const missed = got === 'open' && events.length === 0;
+    if (!right) missed ? notTaken++ : wrong++;
+    if (right && settled) waits.push(settled.at - end);
+    const notes = [...log.slice(1), ...events].map((one) => one.what).join(', ');
+    say(`  ${right ? 'ok    ' : missed ? 'missed' : 'WRONG '} ${name}: ${got} [${notes}]`);
+    questions.drop(id);
+    aloud.stop();
+    await sleep(500);
+  };
+  say(`${half ? 'half' : 'full'} duplex, own voice at ${residueGain}, ${echoMs} ms late`);
+  await scene('nobody answers', [], 'open');
+  await scene('"Ja." after it', [['Ja.', 600]], 'settled allow');
+  await scene('"Nein." after it', [['Nein.', 600]], 'settled decline');
+  await scene('"Ja, bitte." after it', [['Ja, bitte.', 600]], 'settled allow');
+  await scene('unclear, then only the echo of "ja oder nein"', [['Das weiß ich nicht.', 600]], 'open');
+  await scene(
+    'unclear, then "Ja."',
+    [
+      ['Das weiß ich nicht.', 600],
+      ['Ja.', 1000],
+    ],
+    'settled allow',
+  );
+  await scene('"Ja." into the question', [['Ja.', -700]], 'open');
+  await scene('"Ja." 200 ms after it', [['Ja.', 200]], 'settled allow');
+  say(`end of the answer to it being settled: ${spread(waits)}`);
+  say(`questions: ${wrong} answered wrongly, ${notTaken} answer(s) not taken`);
+  talk.end();
+}
+
+const parts = { hear, answer, interrupt, command, echo, question } as const;
 let code = 0;
 say(`part ${part}, patience ${patience}`);
 try {
