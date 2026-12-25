@@ -201,6 +201,7 @@ import { setupLine, setupNote, type FolderLine, type SetupEnd } from './disk/fol
 import type { OwnFolderWish } from './disk/own-folder.ts';
 import {
   failureKind,
+  isProviderError,
   MissingFolderError,
   outOfMemoryOf,
   OwnFolderError,
@@ -215,7 +216,7 @@ import {
   turnFailureEntry,
   type LastMessage,
 } from './turn-failure.ts';
-import { isLimitNoticeKind, limitNotice, type LimitNotice } from './limit-notice.ts';
+import { freeModelNotice, isLimitNoticeKind, limitNotice, type LimitNotice } from './limit-notice.ts';
 import {
   HOST_CONFIRM_NO_ONCE_NOTE,
   SessionGrants,
@@ -294,6 +295,7 @@ import {
   type McpHold,
 } from './agents/own-mcp.ts';
 import { agentLabel } from './agents/new-chat.ts';
+import { OPENCODE_COMMAND } from './agents/opencode.ts';
 import { takesMcpFromEnv, withMcpEnv } from './agents/pi.ts';
 import { AGENT_MODE_CATEGORY } from './composer-menu.ts';
 import { sessionMeta, type SessionMeta } from './session-meta.ts';
@@ -1366,7 +1368,7 @@ export class AgentSession {
       sessionId: this.#session?.id ?? null,
       startsConversation: this.#pending !== null,
       modelBlock: this.#modelBlock(),
-      freeModel: freeModelInUse(this.#configOptions),
+      freeModel: this.#freeModelShown(),
       compaction: this.#compaction,
       limitNotice: (this.#session && this.#limitNotices.get(this.#session.id)) ?? null,
       agentProcess: this.#agentProcess,
@@ -1653,6 +1655,22 @@ export class AgentSession {
     if (this.#configOptions === null || due === undefined) return { options: this.#configOptions };
     const sending = Object.fromEntries([...due.fields.keys()].map((field) => [field, wanted[field]]));
     return { options: withChoices(this.#configOptions, specChoices(this.#configOptions, sending)) };
+  }
+
+  /**
+   * The free model the next message goes to, also before an agent runs: the warning has to stand there before the
+   * first message. The shipped opencode without a login takes a free model by itself, so until it has said what
+   * it offers it counts as one.
+   */
+  #freeModelShown(): string | null {
+    const { options } = this.#shownRow();
+    if (options !== null) return freeModelInUse(options);
+    const chat = this.#session ?? this.#pending;
+    if (chat === null || this.#session?.agentChild) return null;
+    const { id, bundled } = chat.agent
+      ? { id: chat.agent.id, bundled: chat.agent.source === 'bundled' }
+      : this.#command;
+    return bundled && id === OPENCODE_COMMAND.id ? id : null;
   }
 
   /** The cached options of the agent `pending` starts on, without choices: the ids the row picks were made against. */
@@ -5955,17 +5973,31 @@ export class AgentSession {
       if (usage) this.#limitMemory.refused(this.#handleAgent(), this.#modelId(), retryAfter);
       const at = this.#now();
       const sentence = rateLimitSentence(retryAfter, Date.parse(at));
-      const notice = limitNotice(kind, sentence, at, retryAfter, usage);
+      const until = retryAfter === null ? null : new Date(Date.parse(at) + retryAfter * 1000).toISOString();
+      const notice = limit?.free
+        ? freeModelNotice(kind, at, until)
+        : limitNotice(kind, sentence, at, retryAfter, usage);
       if (this.#turnSession) this.#limitNotices.set(this.#turnSession, notice);
       if (this.#promptSent) {
         // The banner's own time: a banner rebuilt from the record is then the same one (`noticeOnRecord`).
-        const failure = { kind: usage ? 'usage-limit' : kind, ...(reason ? { reason } : {}) };
+        const name = limit?.free ? 'free-limit' : usage ? 'usage-limit' : kind;
+        const failure = { kind: name, ...(reason ? { reason } : {}) };
         this.#recordFailure({ ...failure, ...(notice.until ? { until: notice.until } : {}) }, at);
       }
       this.#reportModelRefusal(kind, sentence);
       return;
     }
     const at = this.#now();
+    if (
+      this.#promptSent &&
+      (kind === 'model' || (kind === 'start' && isProviderError(error))) &&
+      freeModelInUse(this.#configOptions) !== null
+    ) {
+      if (this.#turnSession) this.#limitNotices.set(this.#turnSession, freeModelNotice('model', at));
+      this.#recordFailure({ kind: 'free-model', ...(reason ? { reason } : {}) }, at);
+      this.#reportModelRefusal('model', message);
+      return;
+    }
     if (isLimitNoticeKind(kind) && this.#turnSession) {
       this.#limitNotices.set(this.#turnSession, limitNotice(kind, message, at, null));
     }

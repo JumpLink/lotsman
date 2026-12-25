@@ -14,7 +14,7 @@ import { memoryText } from './agents/session-limits.ts';
 import { dayAndMonth } from './day.ts';
 import { causeChain, failureNotice, rateLimitSentence } from './failure.ts';
 import { _, fmt } from './i18n.ts';
-import { limitNotice, type LimitNotice } from './limit-notice.ts';
+import { freeModelNotice, limitNotice, type LimitNotice } from './limit-notice.ts';
 import { AGENT_REFUSED_PREFIX } from './turn.ts';
 
 /** The record line of a turn that ended with nothing in it. */
@@ -84,6 +84,10 @@ function failureTitle(kind: string): string {
   switch (kind) {
     case 'usage-limit':
       return _('Usage limit reached');
+    case 'free-limit':
+      return freeModelNotice('rate-limit', '').heading;
+    case 'free-model':
+      return freeModelNotice('model', '').heading;
     case 'rate-limit':
     case 'model':
     case 'quota':
@@ -242,6 +246,8 @@ export function noticeOnRecord(turns: readonly TranscriptEntry[], nowMs: number)
   // The session went to another account since: whatever that one refused is over.
   if (turns.slice(at).some((line) => line.notice?.account !== undefined)) return null;
   if (failure.kind === 'refusal') return limitNotice('refusal', '', entry.at, null);
+  if (failure.kind === 'free-limit') return freeModelNotice('rate-limit', entry.at, failure.until ?? null);
+  if (failure.kind === 'free-model') return freeModelNotice('model', entry.at);
   const usage = failure.kind === 'usage-limit';
   const kind = usage || failure.kind === 'rate-limit' ? 'rate-limit' : 'model';
   if (kind === 'model' && failure.kind !== 'model') return null;

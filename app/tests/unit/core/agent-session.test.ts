@@ -3242,6 +3242,36 @@ export default async () => {
       await h.session.setConfigOption('model', 'github-copilot/gpt-5.5-codex');
       expect(h.session.snapshot.freeModel).toBe(null);
     });
+
+    // Measured with opencode 2.1.4: what a free model that is gone answers. A paid one with the same error stays
+    // "an error" ("puts a model the account may not use on record").
+    await it('says what to do when a free model does not answer', async () => {
+      const model = { value: 'opencode/gone-free', name: 'Gone' };
+      const h = harness({
+        configOptions: [
+          {
+            id: 'model',
+            name: 'Model',
+            category: 'model',
+            type: 'select',
+            currentValue: model.value,
+            options: [model],
+          },
+        ],
+        promptError: {
+          code: -32_603,
+          message: 'Internal error: Upstream request failed: Model is unavailable.',
+          data: { service: 'session', errorName: 'provider.invalid-request' },
+        },
+      });
+      await h.session.prompt('hello');
+      const { limitNotice } = h.session.snapshot;
+      expect(limitNotice?.free).toBe(true);
+      expect(limitNotice?.kind).toBe('model');
+      const failure = h.entries.at(-1)?.failure;
+      expect(failure?.kind).toBe('free-model');
+      expect(failure?.reason).toContain('Model is unavailable');
+    });
   });
 
   await describe('agent-session — closing the window', async () => {
