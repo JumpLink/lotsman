@@ -210,6 +210,8 @@ import {
   type PermissionQuestion,
   type ConversationEngine,
   type HandsFree,
+  SpokenQuestions,
+  type SpokenQuestionMode,
   type PushToTalk,
   type ReadAloud,
   type Recorder,
@@ -704,6 +706,13 @@ export interface LotsmanChatOptions {
     readonly endOfTurnMs?: number;
     /** The pause tolerance, asked whenever the microphone opens. Absent: normal. */
     readonly patience?: () => Patience;
+    /**
+     * Questions that wait for the person are said aloud by Lotsman (ADR 0061, point 3.3). `answer`: "ja"
+     * and "nein" count for what the voice can say in full, once and never for more. `tell`: they are only
+     * said. Asked each time, so a host may answer `tell` while the screen is locked. Absent: nothing is
+     * said and nothing said is an answer. A tool of `hostTools.hostConfirmed` is never answered by voice.
+     */
+    readonly questions?: () => SpokenQuestionMode;
   };
   /**
    * A new conversation has its session and its record — the host's chance to list it.
@@ -726,6 +735,11 @@ export interface LotsmanChatOptions {
 /** The main loop's timer as a promise: the host's clock for `ReadAloud.whenQuiet`. */
 /** How long an answer may take before "Mmh…" fills the silence. */
 const FILLER_AFTER_MS = 1000;
+
+/** For what only the screen can answer: an agent's own question, a confirmation of Lotsman's. */
+function waitsSentence(): string {
+  return `${_('A question waits on the screen.')} ${_('That only works with a tap.')}`;
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -828,6 +842,10 @@ export class LotsmanChat extends Adw.Bin {
   #briefHintTimer = 0;
   /** The hands-free mode, or `null` when the host offered no conversation engine. */
   readonly #handsFree: HandsFree | null;
+  /** The questions of this chat as the voice says them; `null` where the host does not want that. */
+  readonly #questions: SpokenQuestions | null;
+  /** Names for what waits and has no id of its own. */
+  #told = 0;
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
   readonly #queue: SendQueue = sendQueue({
     send: (text, queued, images, dictated, again, person) =>
@@ -1438,7 +1456,11 @@ export class LotsmanChat extends Adw.Bin {
             if (running && isCorrection(text)) this.sendNow();
           },
           onCommand: (command) => this.#obeyVoice(command),
-          onWaitOver: () => this.#readAloud?.release(),
+          onHeard: (text, sinceVoiceMs) => this.#questions?.hear(text, sinceVoiceMs) === true,
+          onWaitOver: () => {
+            this.#readAloud?.release();
+            this.#speakQuestions();
+          },
           onState: (state) => {
             // Answers are spoken for exactly as long as the conversation is on; leaving it (tap, Esc,
             // silence) silences what is still being spoken. The toggle is not involved.
@@ -1448,10 +1470,35 @@ export class LotsmanChat extends Adw.Bin {
                 state.kind === 'listening' ||
                 state.kind === 'speaking',
             );
+            if (this.#handsFree?.active === false) this.#questions?.rest();
+            else this.#speakQuestions();
             this.#renderDictation();
           },
         })
       : null;
+    const aloud = this.#readAloud;
+    const conversation = this.#handsFree;
+    const questions = options.conversation?.questions;
+    this.#questions =
+      aloud && conversation && questions
+        ? new SpokenQuestions({
+            mode: questions,
+            quiet: () => conversation.state.kind === 'listening' && !conversation.pending && !aloud.audible,
+            say: (text) => aloud.line(text),
+            settle: (id, optionId) => this.#permissions.settle(id, optionId),
+            show: (id) => {
+              const card = this.#permissions.card(id);
+              if (card) this.#transcript.revealCard(card);
+            },
+            onUnclear: (text) => this.#briefHint(fmt(_('Neither yes nor no: “{text}”'), { text })),
+          })
+        : null;
+    if (this.#questions) {
+      this.#agent.confirmations.subscribe(({ id, status }) => {
+        if (status === 'pending') this.#questions?.tell(`confirmation ${id}`, waitsSentence());
+        else this.#questions?.drop(`confirmation ${id}`);
+      });
+    }
     this.#composer = new Composer({
       // **From the controller's own `snapshot`, not from a hand-written initial value.** A literal
       // `idle / none / null` here would be a second source of truth for the composer's inputs that
@@ -2240,6 +2287,22 @@ export class LotsmanChat extends Adw.Bin {
     return true;
   }
 
+  /** Not inside the voice loop's own step: saying a question may close the microphone it is reading. */
+  #speakQuestions(): void {
+    if (this.#questions) void Promise.resolve().then(() => this.#questions?.next());
+  }
+
+  /** A question no voice answers waits until `done`. */
+  async #tellWhile<T>(sentence: string, done: Promise<T>): Promise<T> {
+    const id = `told ${++this.#told}`;
+    this.#questions?.tell(id, sentence);
+    try {
+      return await done;
+    } finally {
+      this.#questions?.drop(id);
+    }
+  }
+
   /** Send while listening: what was heard so far goes out now, and the conversation goes on. */
   #sendHeard(): void {
     if (this.#unavailable) return;
@@ -3018,7 +3081,7 @@ export class LotsmanChat extends Adw.Bin {
     );
     if (published) this.#targets.set(published.id, () => shown.card);
     try {
-      const end = await shown.done;
+      const end = await this.#tellWhile(waitsSentence(), shown.done);
       if ('answer' in end) {
         if (end.where === null) published?.settle(end.answer);
         return { kind: 'answered', answer: end.answer, where: end.where };
@@ -3045,7 +3108,7 @@ export class LotsmanChat extends Adw.Bin {
   ): { settle(end: { answer: AskAnswer; where: string | null } | { why: string }): void } {
     const shown = this.#asks.show(ask);
     this.#targets.set(questionId, () => shown.card);
-    void shown.done.then((end) => {
+    void this.#tellWhile(waitsSentence(), shown.done).then((end) => {
       this.#targets.delete(questionId);
       if ('answer' in end && end.where === null) onAnswer(end.answer);
     });
@@ -3083,7 +3146,7 @@ export class LotsmanChat extends Adw.Bin {
     } catch {
       published = null;
     }
-    if (published === null) return this.#permissions.show(question);
+    if (published === null) return this.#showPermission(question);
     // A remote answer settles the card with the agent's own option: the token is minted here.
     const stop = published.watch((answer) =>
       this.#permissions.settle(question.id, remoteChoice(question.view, answer)),
@@ -3091,13 +3154,24 @@ export class LotsmanChat extends Adw.Bin {
     this.#targets.set(published.id, () => this.#permissions.card(question.id));
     let chosen: string | null = null;
     try {
-      chosen = await this.#permissions.show(question);
+      chosen = await this.#showPermission(question);
     } finally {
       stop();
       this.#targets.delete(published.id);
     }
     published.settle(localAnswer(question.view, chosen));
     return chosen;
+  }
+
+  /** The card, and the voice for it where there is one. The card alone holds the question. */
+  async #showPermission(question: PermissionQuestion): Promise<string | null> {
+    const shown = this.#permissions.show(question);
+    this.#questions?.ask(question, this.#openRecord?.cwd ?? null);
+    try {
+      return await shown;
+    } finally {
+      this.#questions?.drop(question.id);
+    }
   }
 
   /**
@@ -3110,7 +3184,8 @@ export class LotsmanChat extends Adw.Bin {
   async #confirm(question: PermissionQuestion): Promise<boolean> {
     const confirm = this.#confirmTool;
     if (confirm === undefined) return false;
-    return (await confirm(question)) === true;
+    const sentence = _('You confirm that in the window.');
+    return (await this.#tellWhile(sentence, Promise.resolve(confirm(question)))) === true;
   }
 
   // ─── provider onboarding ─────────────────────────────────────────────────────────────────────

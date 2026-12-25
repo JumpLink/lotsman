@@ -261,13 +261,23 @@ speech: { synthesis: speechSynthesis, utterance: (text) => new SpeechSynthesisUt
   switch-on asks, and shows the progress. **No engine**: pass the reason as `speechUnavailable`; the toggle shows it.
 - **A voice that loads slowly**: `speech` may have `prepare()`, called when a conversation starts and after each
   `cancel()`, and `release()` at its end. Neither may make a sound or throw. A `speak` that throws turns the feature off.
+- **A sentence that could not be said**: if your engine calls the utterance's `onerror`, as the web's does, a spoken
+  question counts as not asked and is said again. An engine that never calls it is taken at its word.
 
 **`voice: 'local-only'` is your promise, not a check.** Whether an engine runs on the machine or
 sends the text to a cloud service cannot be read off a `speechSynthesis`-shaped object, so lotsman
 enforces `off` and trusts you for the rest. If the conversation can contain client data, pick a local
 engine.
 
-The microphone (`dictation`, `conversation`) works the same way: the host brings the engine. A large talk view for a side
+The microphone (`dictation`, `conversation`) works the same way: the host brings the engine.
+
+**Questions aloud** are off until you pass `conversation.questions`, a function asked each time. `'tell'`: Lotsman says
+that a question waits, the answer needs a tap. `'answer'`: "ja" and "nein" count too, for one call, and only for what the
+voice can say in full, such as a named file inside the chat's folder. Your MCP tools are never among them, and a tool in
+`hostTools.hostConfirmed` is answered by `confirmTool` alone: Lotsman says "You confirm that in the window". For tax data
+`'tell'` is the safer choice, since nothing tells one voice from another.
+
+A large talk view for a side
 panel, and a package with ready engines, are planned: [ADR 0061](adr/0061-the-main-session-as-voice-assistant.md),
 point 8.
 

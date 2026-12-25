@@ -34,6 +34,11 @@ import type { VoicePolicy } from './voice-policy.ts';
 /** The part of `SpeechSynthesisUtterance` this needs: the text that will be spoken. */
 export interface SpeechUtteranceLike {
   readonly text: string;
+  /**
+   * Set by `ReadAloud.line` and called by an engine that could not say it (the spec's `error` event). An
+   * engine that never calls it is taken at its word.
+   */
+  onerror?: ((event: never) => unknown) | null;
 }
 
 /** The part of `speechSynthesis` this needs. `speak` queues, `cancel` empties the queue. */
@@ -71,6 +76,16 @@ export interface SpeechEngine {
   readonly release?: () => void;
 }
 
+/** One sentence of Lotsman's own on its way out (`ReadAloud.line`). */
+export interface SpokenLine {
+  /** It was silenced before its end, or never said: nobody heard all of it. */
+  readonly cut: boolean;
+  /** The engine could not say it, and nobody silenced it: worth saying again. */
+  readonly failed: boolean;
+  /** Something else was said after it, so what the person says now may be meant for that. */
+  readonly followed: boolean;
+}
+
 export interface SpeechBinding {
   readonly voice: VoicePolicy | null;
   readonly onNotice: (message: string) => void;
@@ -100,6 +115,8 @@ export function readAloudOffered(
   return engine != null && voice !== 'off';
 }
 
+type OwnLine = { -readonly [Key in keyof SpokenLine]: SpokenLine[Key] };
+
 export class ReadAloud {
   readonly #opts: ReadAloudOptions;
   readonly #engine: SpeechEngine;
@@ -115,6 +132,10 @@ export class ReadAloud {
   #waiting: string[] | null = null;
   /** Bumped by everything that makes a late filler word superfluous: an answer, another filler. */
   #filler = 0;
+  /** The last `line`, while it may still be sounding. */
+  #line: OwnLine | null = null;
+  /** The last `line`, until something is said after it; unlike `#line` a `stop()` does not end that. */
+  #latest: OwnLine | null = null;
   /** The last sentences handed to the engine, oldest first: what an echo would repeat. */
   #recent: string[] = [];
 
@@ -231,6 +252,21 @@ export class ReadAloud {
   }
 
   /**
+   * A sentence of Lotsman's own, a question for example: said also when the person has silenced the reply,
+   * after what the agent had begun to say. `null` when nothing is said now: no conversation and the
+   * toggle off, or the person asked to wait.
+   */
+  line(text: string): SpokenLine | null {
+    if (!this.#active || this.#waiting) return null;
+    if (!this.#interrupted) this.#say(this.#chunker.flush());
+    const line: OwnLine = { cut: false, failed: false, followed: false };
+    this.#line = line;
+    this.#say([text], line);
+    // An engine that failed on it has switched the voice off.
+    return this.#active ? line : null;
+  }
+
+  /**
    * "Warte": say nothing until `release()`. The answer that comes meanwhile is kept and read then. A
    * `stop()` still drops it, so an answer the person has moved on from is not read late.
    */
@@ -279,6 +315,8 @@ export class ReadAloud {
     this.#chunker = sentenceChunker(this.#opts);
     this.#interrupted = false;
     if (this.#waiting) this.#waiting = [];
+    if (this.#line && this.audible) this.#line.cut = true;
+    this.#line = null;
     if (!this.#spoken) return;
     this.#spoken = false;
     try {
@@ -291,7 +329,7 @@ export class ReadAloud {
   }
 
   /** A failing engine switches the feature off rather than throwing into the caller's event handler. */
-  #say(sentences: readonly string[]): void {
+  #say(sentences: readonly string[], line: OwnLine | null = null): void {
     if (this.#waiting) {
       this.#waiting.push(...sentences);
       return;
@@ -300,8 +338,18 @@ export class ReadAloud {
     for (const sentence of sentences) {
       try {
         const first = !this.#spoken;
-        this.#engine.synthesis.speak(this.#engine.utterance(sentence));
+        const utterance = this.#engine.utterance(sentence);
+        if (line) {
+          utterance.onerror = () => {
+            if (line.cut) return;
+            line.cut = true;
+            line.failed = true;
+          };
+        }
+        this.#engine.synthesis.speak(utterance);
         this.#spoken = true;
+        if (this.#latest) this.#latest.followed = true;
+        this.#latest = line;
         this.#recent.push(sentence);
         if (this.#recent.length > ECHO_NET_SENTENCES) this.#recent.shift();
         if (first && this.#conversation) this.#opts.onSpeechStart?.();

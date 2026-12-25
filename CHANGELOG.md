@@ -11,6 +11,11 @@ and also records changes that are not a release of their own.
 - **`lotsman agents --check [id]`** starts an agent as a chat does, opens a session and ends it, without a message. CI
   does it with the pinned opencode, so a copy that does not start (0.6.0 to 0.8.0) cannot be released again.
 
+- **In a conversation, Lotsman says aloud what an agent asks**
+  ([ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md), slice 2): "Darf der Agent greeting.ts in src ändern?"
+  "Ja" allows that one call, "Nein" declines it. Only a short answer after the question counts, never Lotsman's own
+  voice. What the voice cannot say in full, deleting, and everything that lasts needs a tap, and it says so. While the
+  screen is locked it only tells. An app that embeds the chat switches it on with `conversation.questions`.
 - **`EmbeddedChat`: an embedded chat that knows about agents as Lotsman does**
   ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)). An app names a folder and its MCP servers. It gets the
   person's agents with picker, accounts and last choice, the offer of a missing adapter, and the shipped opencode where
@@ -414,6 +419,9 @@ and also records changes that are not a release of their own.
   one is refused before anything is sent.
 
 ### Fixed
+
+- **Old temporary files and saved worktrees can be cleaned up while Goldwarden runs.** The password store lets nobody see
+  what it has open, so everything counted as in use.
 
 - **A test that hangs in a session no longer ends Lotsman.** `gjsify run`, which starts Lotsman, ends its program when the
   deadline in `GJSIFY_UNIT_HEARTBEAT` has passed. Agents inherited that variable, so a hanging test wrote the deadline.

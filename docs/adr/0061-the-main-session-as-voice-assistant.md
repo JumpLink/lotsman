@@ -74,11 +74,21 @@ Points marked **(P)** are the person's choice; the text gives the recommendation
 2. **A correction goes ahead.** An utterance that starts with "nein", "halt" or "ich meinte" during a turn is sent now
    (ADR 0010, "Send now"); others wait in the queue.
 3. **A question is spoken by Lotsman from a fixed template** (ADR 0021, point 4). Only "ja" or "nein" as the whole
-   utterance counts, and only if it **began after the question was spoken**: the template itself contains both words,
-   and the echo must not answer. After two unclear answers the question stays on screen and Lotsman says so.
+   utterance counts, and only if it **began after the question was spoken**: the echo must not answer. After two unclear
+   answers the question stays on screen and Lotsman says so.
+   Built so: the first question ("Darf der Agent greeting.ts in src ändern?") contains neither word. Only the second one
+   adds "Sag bitte ja oder nein", and then an answer counts from 0.7 s after it. A question that was cut off, or that the
+   voice could not say, counts as not asked. **Once anything else was read aloud after it**, "ja" is a message and the
+   question is said again, at most three times. Once Lotsman has left it to the screen, no word answers it any more.
 4. **"Ja" grants this one request, once. Never by voice:** "always", Auto or a bypass mode, a new root folder, switching
    on an MCP server, sign-ins and accounts, pairing and device rights, deleting anything. Lotsman says "Das geht nur mit
    einem Tipp" and shows it. This narrows ADR 0021, point 4: a start in Auto or in a bypass mode needs a tap.
+   Built as a list of what **may** go by voice, everything else needs a tap: reading or changing named files inside the
+   chat's folder, none of them hidden; a command of at most 60 characters without shell signs, single-letter switches,
+   words a voice swallows (`.`, `--`, `.env`, `../`) or words like `rm`, `clean`, `checkout`, `push`, `sudo`; opening a
+   plain https address. **What the voice cannot say in full, it cannot allow.** That list of words is a help, not a
+   proof: `npm test` runs whatever the project says. "Nein" declines everywhere except where the host or the agent asks
+   its own question.
 5. **On a locked phone** a conversation reads and tells only (ADR 0021, point 10). **One change (P):** a conversation
    begun on the unlocked phone keeps its rights until it ends, or a phone in the pocket could start nothing.
 
@@ -177,7 +187,8 @@ perhaps no voice at all.
    voice is.
 6. **What the host confirms itself, no voice answers.** For a tool in `hostTools.hostConfirmed` the host's
    `confirmTool` is asked, as today. Lotsman says one fixed sentence ("Das bestätigst du im Fenster") and takes no
-   "ja". Spoken answers to Lotsman's own questions are a switch of the host's, off by default. `gate` comes first in
+   "ja". Spoken answers to Lotsman's own questions are a switch of the host's, off by default
+   (`conversation.questions`, built). `gate` comes first in
    every case.
 
 ## Order of work
@@ -190,8 +201,11 @@ Each slice is useful alone.
    0.2 to 0.3 s; first sentence after 1.9 s with the patience *Short*, **2.9 s with *Normal***, whose own waiting time
    is 2.5 s. **(P)** The default stays *Normal*, chosen after people were cut off; recommended is to offer *Short* when
    the assistant is set up. Its price: a pause of 2.5 s inside a sentence makes two messages of it.
-2. **Spoken questions, closed answers,** and the list of what never goes by voice.
-3. **Notices and waiting phrases** as fixed sentences, promised notices, night and *Text only*.
+2. **Spoken questions, closed answers,** and the list of what never goes by voice. **Built 2026-12-25** for the chat
+   that is being talked to ([numbers](../voice/assistant-baseline.md#after-slice-2)); while the screen is locked it only
+   tells. Questions of its child sessions and the card of a proposed start stand in other chats: they come with slice 3.
+3. **Notices, questions of child sessions, and waiting phrases** as fixed sentences, promised notices, night and
+   *Text only*.
 4. **The page**, its talk view in the widget from the start; the talk key and `app.listen` go to the main session.
 5. **The fast model**: proposal at setup, a check of answer length, measured with a real agent.
 6. **New day, notebook, reminders.** Three small changes.
@@ -202,7 +216,7 @@ Each slice is useful alone.
 
 ## Consequences
 
-- The assistant is usable without looking after slice 2, not only after the new page.
+- The assistant is usable without looking after slice 3, not only after the new page; one chat alone after slice 2.
 - Command words and answers are German first; other languages need lists of their own.
 - Fixed sentences sound less natural than a model's. They are quick, free and cannot be talked into anything.
 - A small model misunderstands more. It cannot grant anything, so a mistake costs a wrong session, not a permission.
