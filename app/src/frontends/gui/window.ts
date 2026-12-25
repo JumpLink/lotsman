@@ -169,6 +169,8 @@ import {
   parseArchivedFolder,
   type ArchivedFolderView,
   type ShelfOp,
+  encodeTarget,
+  nameSession,
 } from '@lotsman/core';
 import {
   modelInUse,
@@ -194,6 +196,7 @@ import {
   type VoiceSetup,
   type McpDefaultsKeeper,
   type OwnFolderHost,
+  type QuestionElsewhere,
 } from '@lotsman/widget';
 import {
   APP_NAME,
@@ -225,6 +228,15 @@ import {
   type ContinuePorts,
 } from '../../core/continue-sessions.ts';
 import { withoutMessages } from '../../core/continuation-text.ts';
+import {
+  DEFAULT_QUIET_HOURS,
+  maySpeakUp,
+  noticeText,
+  VOICE_NOTICES_CONTEXT,
+  VoiceNotices,
+  type QuietHours,
+  type VoiceNotice,
+} from '../../core/voice-notices.ts';
 import { DiedAtWork } from '../../core/died-at-work.ts';
 import type { HandedOver, HostWatcher } from '../../core/host-relink.ts';
 import {
@@ -301,6 +313,7 @@ import {
 import type { DeviceLooks } from '../../core/device-looks.ts';
 import type { FolderUser } from '../../core/folder-keeper.ts';
 import { deviceChoices, type DeviceChoice } from '../../core/device-choice.ts';
+import { doNotDisturb } from './do-not-disturb.ts';
 import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
 import { showDiskUse, type DiskHost } from './disk-page.ts';
@@ -649,6 +662,12 @@ export interface MainWindowOptions {
   /** The remembered toggle, and where a change is remembered. */
   readonly readAloud?: boolean;
   readonly onReadAloud?: (on: boolean) => void;
+  /** *Text only*: the answers of a conversation are written, not spoken (ADR 0061, point 2.4). */
+  readonly textOnly?: boolean;
+  readonly onTextOnly?: (on: boolean) => void;
+  /** Say after a conversation, once, what a session it left working came to. Absent: a notification only. */
+  readonly speakPromised?: () => boolean;
+  readonly quietHours?: () => QuietHours;
   /** "Send dictation automatically", remembered like the toggle above. */
   readonly dictationAutoSend?: boolean;
   readonly onDictationAutoSend?: (on: boolean) => void;
@@ -762,6 +781,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #lastMode = new Map<string, PermissionMode>();
   #newSessionMemory: NewSessionMemory;
   #readAloud: boolean | undefined;
+  #textOnly: boolean | undefined;
+  readonly #voiceNotices = new VoiceNotices();
   #dictationAutoSend: boolean | undefined;
   /**
    * The rate limits each agent last reported, one for all chats in the pool: each chat runs its own
@@ -1006,6 +1027,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         })
       : null;
     this.#readAloud = options.readAloud;
+    this.#textOnly = options.textOnly;
     this.#dictationAutoSend = options.dictationAutoSend;
     if (options.mainSession) {
       this.#mainToken = mintMainToken();
@@ -1021,6 +1043,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       mainId: () => this.#mainPin,
       mint: mintMainToken,
       onNotice: () => this.#onActivity(),
+      onEvent: (holder, id, title, event) => this.#voiceNotices.note(holder, { id, title, kind: event.type }),
     });
     if (options.runRequests) this.#serveRunRequests(options.runRequests);
     if (options.mcpRequests) this.#serveRunRequests(options.mcpRequests);
@@ -1470,6 +1493,18 @@ export class MainWindow extends Adw.ApplicationWindow {
               ...(options.conversationPatience ? { patience: options.conversationPatience } : {}),
               // A locked screen tells and grants nothing: whoever holds the phone is not known.
               questions: () => (this.#screenLock.locked ? 'tell' : 'answer'),
+              notices: () => {
+                // The agent's own notice waited for this one.
+                if (this.#voiceNotices.pending) this.#onActivity();
+                return this.#voiceNotices.take(
+                  (id) => this.#waitsNow(id) && !(chat && this.#asksAloud(chat, id)),
+                );
+              },
+              ...(this.#textOnly !== undefined ? { textOnly: this.#textOnly } : {}),
+              onTextOnly: (on: boolean) => {
+                this.#textOnly = on;
+                options.onTextOnly?.(on);
+              },
             },
           }
         : {}),
@@ -1536,6 +1571,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     // A chat built before the toggle moved in another one still has the old setting.
     if (this.#readAloud !== undefined && chat.readAloudOffered && chat.readAloudOn !== this.#readAloud)
       chat.setReadAloud(this.#readAloud);
+    if (this.#textOnly !== undefined) chat.setTextOnly(this.#textOnly);
     this.#onActivity();
   }
 
@@ -1568,6 +1604,11 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#admitSubagents(started.filter((id) => !this.#seenSubagents.has(id)));
       for (const id of started) this.#seenSubagents.add(id);
       this.#showActivity();
+      // Before the desk looks: what it finds is for the conversation that is on now.
+      const talking = this.#talkingChat();
+      this.#voiceNotices.talking(talking ? talking.openSessionId : undefined, (id) =>
+        this.#desk.workingFor(id),
+      );
       for (const chat of this.#pool.all) {
         this.#watchAgent(chat);
         if (chat.openSessionId && !this.#diedAtWork.has(chat)) this.#desk.observe(chat.openSessionId);
@@ -1577,6 +1618,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       const shown = this.#pool.visible;
       if (shown?.turnRunning && shown.openSessionId && this.#sessions.main.isArchived(shown.openSessionId))
         this.#syncStore();
+      this.#tellAloud(talking);
       this.#deliverNotices();
       this.#nameFinished();
       // An agent's start that failed is answered now ("did not start", which is then true), so the
@@ -1814,7 +1856,12 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#sweepSource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
       this.#sweepSource = null;
       // A fresh chat that holds a place (ADR 0029) stays until its first prompt: it owns no process.
-      for (const chat of this.#pool.retirable()) if (!this.#holdsPlace(chat)) this.#retire(chat);
+      for (const chat of this.#pool.retirable()) {
+        if (this.#holdsPlace(chat)) continue;
+        // It may have finished since the last look, and nobody looks at it again: who started it is told now.
+        if (chat.openSessionId && !this.#diedAtWork.has(chat)) this.#desk.observe(chat.openSessionId);
+        this.#retire(chat);
+      }
       return GLib.SOURCE_REMOVE;
     });
   }
@@ -2500,6 +2547,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (id === null && !chat) continue;
       if (noticeDelivery(chat ? liveOf(chat) : null) === 'wait') continue;
       if (id !== null && !chat && this.#hostActivity.has(id)) continue;
+      // The agent would answer it aloud: right behind the question that a "ja" is about to answer, or before
+      // Lotsman has said the same itself.
+      if (chat?.listening && !chat.textOnly && (chat.questionSaid || this.#voiceNotices.pending)) continue;
       const text = this.#desk.takeNotices(holder);
       if (text === null) continue;
       try {
@@ -2512,6 +2562,81 @@ export class MainWindow extends Adw.ApplicationWindow {
         );
       }
     }
+  }
+
+  /** The chat the person is talking to. A hidden one never listens (`setForeground`). */
+  #talkingChat(): LotsmanChat | null {
+    const shown = this.#pool.visible;
+    return shown?.listening ? shown : null;
+  }
+
+  #waitsNow(id: string): boolean {
+    const chat = this.#liveChat(id);
+    return chat ? chat.awaitingPerson : this.#hostActivity.get(id) === 'waiting';
+  }
+
+  /** The conversation in `talking` says the questions of `id` itself, so no notice says that it waits. */
+  #asksAloud(talking: LotsmanChat, id: string): boolean {
+    const holder = talking.openSessionId;
+    return holder !== null && this.#liveChat(id) !== undefined && this.#desk.isBelow(id, holder);
+  }
+
+  /** The person's side of what happens in other sessions, in a voice (ADR 0061, point 2). */
+  #tellAloud(talking: LotsmanChat | null): void {
+    if (talking) {
+      talking.setQuestionsElsewhere(this.#questionsFor(talking));
+      if (this.#voiceNotices.pending) talking.speakNotices();
+    }
+    const promised = this.#voiceNotices.takePromised((id) => this.#waitsNow(id));
+    if (promised.length > 0) void this.#tellPromised(promised);
+  }
+
+  /** What waits in the sessions the conversation in `talking` has started, and in theirs. */
+  #questionsFor(talking: LotsmanChat): QuestionElsewhere[] {
+    const holder = talking.openSessionId;
+    if (holder === null) return [];
+    return this.#pool.all.flatMap((chat) => {
+      const id = chat.openSessionId;
+      // A subagent's question stands in its parent's chat too.
+      if (id === null || chat === talking || chat.isSubagent || !this.#desk.isBelow(id, holder)) return [];
+      const waiting = chat.waitingQuestions;
+      if (waiting.length === 0) return [];
+      const others = this.#records
+        .filter((record) => !this.#sessions.main.isArchived(record.id))
+        .map((record) => ({ id: record.id, title: labelOf(record), cwd: record.cwd }));
+      const session = others.find((one) => one.id === id);
+      const from = session ? nameSession(session, others) : null;
+      return waiting.map((one) => ({ ...one, id: `${id} ${one.id}`, from }));
+    });
+  }
+
+  /** After a conversation: aloud where the person allowed it and this is no time for silence, else shown. */
+  async #tellPromised(notices: readonly VoiceNotice[]): Promise<void> {
+    const text = noticeText(notices);
+    if (text === null || this.#closing) return;
+    const { locked } = this.#screenLock;
+    const aloud =
+      maySpeakUp({
+        wanted: this.#options.speakPromised?.() ?? false,
+        hour: new Date().getHours(),
+        quiet: this.#options.quietHours?.() ?? DEFAULT_QUIET_HOURS,
+        doNotDisturb: doNotDisturb(),
+        locked,
+      }) &&
+      ((await this.#pool.visible?.sayOnce(text)) ?? false);
+    // Whoever looks at the window sees it in the list; whoever does not may not have heard it either.
+    if (this.#closing || (this.isActive && !locked)) return;
+    console.log(`lotsman: ${notices.length} promised notice(s) ${aloud ? 'said and shown' : 'shown'}`);
+    const [first] = notices;
+    const notification = new Gio.Notification();
+    // A locked screen shows no title.
+    notification.set_title(noticeText(notices, locked ? () => null : (title) => title || null) ?? text);
+    if (first && notices.length === 1)
+      notification.set_default_action_and_target(
+        'app.open-question',
+        new GLib.Variant('s', encodeTarget({ device: null, sessionId: first.id, question: '' })),
+      );
+    this.application?.send_notification(`promised-${first?.id ?? ''}`, notification);
   }
 
   readonly #titleOf: TitleOf = (id) => {
@@ -3292,7 +3417,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     const note = this.#carry.get(chat);
     // Read when the prompt goes out, once per turn (`AgentSession`): the note is the first turn's only.
     this.#carry.delete(chat);
-    const parts = [main ? MAIN_SESSION_ROLE : null, note === undefined ? null : carryOverContext(note)];
+    const parts = [
+      main ? MAIN_SESSION_ROLE : null,
+      main && chat.listening && !chat.textOnly ? VOICE_NOTICES_CONTEXT : null,
+      note === undefined ? null : carryOverContext(note),
+    ];
     const context = parts.filter((part) => part !== null).join('\n\n');
     return context === '' ? null : context;
   }

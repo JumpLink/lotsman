@@ -48,6 +48,7 @@ import {
   handsFree,
   readAloud,
   SpokenQuestions,
+  waitingPhrases,
   type HandsFreeState,
   type Patience,
   type PcmSource,
@@ -351,7 +352,15 @@ async function answer(): Promise<void> {
     whenQuiet: () => aloud.whenQuiet(sleep),
     interruptVoice: () => aloud.interrupt(),
     spoken: () => aloud.recent,
-    acknowledge: (text) => void aloud.acknowledgeLate(text, sleep(1000), () => true),
+    // Only "Mmh…": the scenes have no agent whose turn would end the others.
+    acknowledge: () => {
+      const { first, long } = waitingPhrases();
+      void aloud.fillSilence(
+        { first: first.slice(0, 1), long: { ...long, afterMs: 3_600_000 } },
+        sleep,
+        () => 'say',
+      );
+    },
     onSend: () => {
       sentAt = now();
       void (async () => {

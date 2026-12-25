@@ -9,7 +9,13 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { readAloud, readAloudOffered, type SpeechEngine, type SpeechUtteranceLike } from '@lotsman/core';
+import {
+  readAloud,
+  readAloudOffered,
+  waitingPhrases,
+  type SpeechEngine,
+  type SpeechUtteranceLike,
+} from '@lotsman/core';
 
 /** `toEqual` compares with `==`, which is no use on arrays. */
 function same(actual: unknown, expected: unknown): void {
@@ -305,30 +311,108 @@ export default async () => {
       same(log, ['prepare']);
     });
 
-    await it('a late "Mmh…" fills a silence and never stands before an answer', async () => {
-      for (const [between, wanted] of [
-        [() => {}, ['Mmh…']],
-        // The first words are here, the sentence is not finished: it comes in a moment.
-        [(aloud: ReturnType<typeof readAloud>) => aloud.feed('Drei Sitz'), []],
-      ] as const) {
-        const { aloud, engine } = warm();
-        aloud.setConversation(true);
-        let late: () => void = () => {};
-        const said = aloud.acknowledgeLate(
-          'Mmh…',
-          new Promise<void>((resolve) => (late = resolve)),
-          () => true,
-        );
-        same(engine.spoken, []);
-        between(aloud);
-        late();
-        await said;
-        same(engine.spoken, wanted);
-      }
+    /** The waiting phrases of a turn against a clock that `after` moves. */
+    const working = () => {
       const { aloud, engine } = warm();
       aloud.setConversation(true);
-      await aloud.acknowledgeLate('Mmh…', Promise.resolve(), () => false);
+      let clock = 0;
+      let due: { at: number; go: () => void }[] = [];
+      let now: 'say' | 'skip' | 'over' = 'say';
+      const fill = () =>
+        aloud.fillSilence(
+          waitingPhrases(),
+          (ms) => new Promise<void>((go) => due.push({ at: clock + ms, go })),
+          () => now,
+        );
+      const after = async (ms: number) => {
+        for (const end = clock + ms; ;) {
+          const next = due.filter(({ at }) => at <= end).sort((a, b) => a.at - b.at)[0];
+          clock = next?.at ?? end;
+          if (!next) return;
+          due = due.filter((one) => one !== next);
+          next.go();
+          for (let turns = 0; turns < 4; turns++) await Promise.resolve();
+        }
+      };
+      return { aloud, engine, fill, after, is: (state: typeof now) => void (now = state) };
+    };
+
+    await it('says little while an agent works, and then nothing', async () => {
+      const { engine, fill, after } = working();
+      const done = fill();
+      await after(900);
       same(engine.spoken, []);
+      await after(100);
+      same(engine.spoken, ['Mmh…']);
+      await after(3000);
+      same(engine.spoken, ['Mmh…', 'One moment.']);
+      await after(16_000);
+      same(engine.spoken.slice(2), ['I am still working on it.']);
+      await done;
+      await after(600_000);
+      expect(engine.spoken.length).toBe(3);
+    });
+
+    await it('no phrase stands before an answer, and one comes when the agent is silent after it', async () => {
+      const { aloud, engine, fill, after } = working();
+      void fill();
+      // The first words are here, the sentence is not finished: it comes in a moment.
+      aloud.feed('Drei Sitz');
+      await after(5000);
+      same(engine.spoken, []);
+      aloud.feed('ungen laufen. Ich sehe nach. ');
+      await after(19_000);
+      same(engine.spoken, ['Drei Sitzungen laufen.', 'Ich sehe nach.']);
+      await after(25_000);
+      same(engine.spoken.slice(2), ['I am still working on it.']);
+    });
+
+    await it('no phrase into a question or the person’s words, after the turn, or for the turn before', async () => {
+      const { engine, fill, after, is } = working();
+      const first = fill();
+      is('skip');
+      await after(30_000);
+      same(engine.spoken, []);
+      is('over');
+      await after(20_000);
+      await first;
+      is('say');
+      void fill();
+      void fill();
+      await after(1000);
+      same(engine.spoken, ['Mmh…']);
+    });
+
+    await it('*Text only* silences a conversation, and what is said next is heard again', async () => {
+      const { aloud, engine, log } = warm();
+      aloud.setConversation(true);
+      aloud.setMuted(true);
+      aloud.feed('Drei Sitzungen laufen. ');
+      aloud.acknowledge('Mmh…');
+      expect(aloud.line('Tests is done.')).toBeNull();
+      same(engine.spoken, []);
+      aloud.stop();
+      same(log, ['prepare']);
+      aloud.setMuted(false);
+      aloud.end();
+      aloud.feed('Zwei sind fertig. ');
+      aloud.end();
+      same(engine.spoken, ['Zwei sind fertig.']);
+    });
+
+    await it('one sentence after a conversation, and the voice is given back', async () => {
+      const { aloud, engine, log } = warm();
+      let polls = 0;
+      // The sentence sounds until the third look.
+      const wait = async () => {
+        if (++polls === 3) engine.synthesis.cancel();
+      };
+      expect(await aloud.once('Tests is done.', wait)).toBe(true);
+      same(engine.spoken, ['Tests is done.']);
+      same(log, ['release']);
+      aloud.setConversation(true);
+      expect(await aloud.once('Tests is done.', async () => {})).toBe(false);
+      expect(engine.spoken.length).toBe(1);
     });
 
     await it('"Warte" keeps the answer until the wait is over', async () => {

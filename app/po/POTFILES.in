@@ -100,6 +100,7 @@ app/src/core/unsent-store.ts
 app/src/core/update-lock.ts
 app/src/core/update-records.ts
 app/src/core/update-service.ts
+app/src/core/voice-notices.ts
 app/src/core/waiting-starts.ts
 app/src/core/window-node.ts
 app/src/core/worktree-desk.ts
@@ -144,6 +145,7 @@ app/src/frontends/gui/devices-page.ts
 app/src/frontends/gui/dictation-engine.ts
 app/src/frontends/gui/dictation-hook.ts
 app/src/frontends/gui/disk-page.ts
+app/src/frontends/gui/do-not-disturb.ts
 app/src/frontends/gui/echo-cancel.ts
 app/src/frontends/gui/hold-actions.ts
 app/src/frontends/gui/hooks.ts

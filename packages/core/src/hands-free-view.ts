@@ -24,7 +24,8 @@ export interface HandsFreeView {
   readonly status: string;
 }
 
-export function handsFreeView(state: HandsFreeState): HandsFreeView | null {
+/** `textOnly`: answers are written, not spoken, and the line says so. */
+export function handsFreeView(state: HandsFreeState, textOnly = false): HandsFreeView | null {
   const leave = _('Tap to stop the conversation.');
   switch (state.kind) {
     case 'starting':
@@ -51,7 +52,9 @@ export function handsFreeView(state: HandsFreeState): HandsFreeView | null {
         tooltip: state.partial !== '' ? _('Send what was heard now.') : leave,
         status:
           state.partial === ''
-            ? _('Listening… speak, I send when you stop.')
+            ? textOnly
+              ? _('Listening… I answer in writing.')
+              : _('Listening… speak, I send when you stop.')
             : state.waiting
               ? waitingLine(state.partial)
               : state.partial,

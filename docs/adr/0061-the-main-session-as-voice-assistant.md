@@ -2,7 +2,7 @@
 
 - Status: **Proposed**
 - Date: 2026-12-25
-- Amended: 2026-12-25, the same voice in a host app (point 8); slice 1 built (see there)
+- Amended: 2026-12-25, the same voice in a host app (point 8); slices 1 to 3 built (see there)
 - Deciders: Pascal Garber
 - Related: [ADR 0021](0021-the-main-session.md) (the main session; its follow-up 1 is answered here, points 4 and 10
   are narrowed), [ADR 0010](0010-conversation-mode.md) and [0009](0009-voice-as-a-surface.md) (conversation),
@@ -41,6 +41,7 @@ Points marked **(P)** are the person's choice; the text gives the recommendation
    and never changes it by itself. Target: 2.5 s from the last word to the first sentence, at the median.
 3. **While it waits it says little.** "Mmh…" only if no answer came within a second. After 4 s "Einen Moment." After
    20 s once "Ich bin noch dran." Then nothing. The progress of a session is spoken only when asked for.
+   Built so: each phrase once per turn, the last one also after the agent has begun to answer and then fell silent.
 4. **Reminders** are a local list with a time and a sentence, made by a tool, shown and deletable in the app. Lotsman
    must be running; one that was missed is told at the next start.
 
@@ -49,13 +50,23 @@ Points marked **(P)** are the person's choice; the text gives the recommendation
 1. **In a conversation**, "‹title› ist fertig", "… ist gescheitert" and "… wartet auf dich" are fixed sentences spoken
    by Lotsman in the next pause, several as one. They never cut into the person's words. The agent gets the notice too,
    but the person does not wait for its turn.
+   Built so: a pause is when nobody speaks, no question waits for its answer and the answer of the agent has rested for
+   1.5 s. The agent's own turn about the notice waits until the sentence is said, and no longer reports a question that
+   has been answered meanwhile. A title that cannot be said (point 3.3) becomes "Eine Sitzung ist fertig".
 2. **After a conversation** Lotsman stays silent and shows a notification, as today, with **one exception (P)**: a
    notice it promised ("Ich sage dir Bescheid") is spoken once. Recommended, because the microphone closes after 30 s of
    silence and most work takes longer.
+   Built, **off until the person has answered this (P)**: *Auch danach Bescheid sagen* in the preferences. Promised is
+   every session that still worked for this conversation when it ended. There was no notification for a session on the
+   same computer, unlike written here before; there is one now for these, and none while the window is in use.
 3. **That exception never applies** at night (22 to 7 o'clock, adjustable), with Do Not Disturb on, or on a locked
    device without a headset. Then it is a notification; on a locked screen without content.
+   Built stricter: never on a locked device, since nothing recognises a headset yet (slice 8). Do Not Disturb is read
+   from GNOME; where it cannot be read, as in the Flatpak, it counts as on.
 4. **In company:** a switch *Text only* on the page. Lotsman listens and answers in writing. Text from a `private`
    profile is read aloud only in a conversation the person started.
+   Built as a row in the options sheet until there is a page. It silences notices, questions and waiting phrases too, and
+   a "ja" is then a message, for no question was said.
 5. **Lotsman never opens the microphone by itself**, not after a notice and not for a question.
 
 ### 3. Interrupting, and closed answers
@@ -80,6 +91,13 @@ Points marked **(P)** are the person's choice; the text gives the recommendation
    adds "Sag bitte ja oder nein", and then an answer counts from 0.7 s after it. A question that was cut off, or that the
    voice could not say, counts as not asked. **Once anything else was read aloud after it**, "ja" is a message and the
    question is said again, at most three times. Once Lotsman has left it to the screen, no word answers it any more.
+   **A question of another session** that works for this one follows the same rules: "Die Sitzung Tests hat eine Frage.
+   Darf dort im Ordner lotsman geändert werden: greeting.ts?" The title comes from a model, so it must not pass for the
+   question. It stands in a sentence of its own, and what is heard last is Lotsman's own full question with the folder.
+   A title is said only with at most six words of Latin letters and digits, without a word that asks, allows or answers,
+   and only if no other session sounds the same. Otherwise Lotsman says "Eine andere Sitzung wartet auf dich. Das geht
+   nur mit einem Tipp", and neither "ja" nor "nein" counts. **What remains:** a title can still be untrue about what its
+   session does. So the "ja" is for the named file or command, never for the title.
 4. **"Ja" grants this one request, once. Never by voice:** "always", Auto or a bypass mode, a new root folder, switching
    on an MCP server, sign-ins and accounts, pairing and device rights, deleting anything. Lotsman says "Das geht nur mit
    einem Tipp" and shows it. This narrows ADR 0021, point 4: a start in Auto or in a bypass mode needs a tap.
@@ -203,9 +221,10 @@ Each slice is useful alone.
    the assistant is set up. Its price: a pause of 2.5 s inside a sentence makes two messages of it.
 2. **Spoken questions, closed answers,** and the list of what never goes by voice. **Built 2026-12-25** for the chat
    that is being talked to ([numbers](../voice/assistant-baseline.md#after-slice-2)); while the screen is locked it only
-   tells. Questions of its child sessions and the card of a proposed start stand in other chats: they come with slice 3.
+   tells. Questions of its child sessions stand in other chats and came with slice 3.
 3. **Notices, questions of child sessions, and waiting phrases** as fixed sentences, promised notices, night and
-   *Text only*.
+   *Text only*. **Built 2026-12-25** ([what was tried](../voice/assistant-baseline.md#after-slice-3)). The card of a
+   proposed start still takes the screen and ends the conversation, as before; that changes with the page.
 4. **The page**, its talk view in the widget from the start; the talk key and `app.listen` go to the main session.
 5. **The fast model**: proposal at setup, a check of answer length, measured with a real agent.
 6. **New day, notebook, reminders.** Three small changes.

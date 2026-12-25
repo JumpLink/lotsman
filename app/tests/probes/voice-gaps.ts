@@ -21,16 +21,12 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import {
-  standInCommand,
-  type ConversationEngine,
-  type SpeechEngine,
-  type SpokenQuestionMode,
-} from '@lotsman/core';
+import { standInCommand, type SpokenQuestionMode } from '@lotsman/core';
 
 import { LotsmanChat, type LotsmanChatOptions } from '../../../packages/widget/src/chat.ts';
 import { installWidgetCss } from '../../../packages/widget/src/css.ts';
 import { usePriel } from '../../../packages/widget/src/message-bar.ts';
+import { notingVoice, scriptedEar } from './lib/silent-voice.ts';
 
 Adw.init();
 const loop = new GLib.MainLoop(null, false);
@@ -48,55 +44,6 @@ async function until(what: string, holds: () => boolean, ms = 8000): Promise<boo
   console.log(`FAIL could not play the scene: ${what}`);
   failed = true;
   return false;
-}
-
-/** Says what is put into `say`, one utterance after the other, each ended by the detector. */
-function scriptedEar(say: string[]): ConversationEngine {
-  return {
-    sampleRate: 16000,
-    engine: 'probe',
-    availability: async () => ({ kind: 'ready', local: true }),
-    openSource() {
-      let stopped = false;
-      return {
-        start() {},
-        read: async () => (await sleep(20), stopped ? null : new Float32Array(1600)),
-        stop: () => void (stopped = true),
-      };
-    },
-    async openRecognizer() {
-      let saying: string | null = null;
-      let chunks = 0;
-      return {
-        accept() {
-          if (saying === null) [saying, chunks] = [say.shift() ?? null, 0];
-          if (saying === null) return { text: '', endpoint: false };
-          return { text: saying, endpoint: ++chunks > 6, endpointSource: 'vad' as const };
-        },
-        finish: () => ({ text: saying ?? '' }),
-        reset: () => void (saying = null),
-        close() {},
-      };
-    },
-  };
-}
-
-/** Each sentence "sounds" for 100 ms. */
-function notingVoice(said: string[]): SpeechEngine {
-  let until = 0;
-  return {
-    synthesis: {
-      speak(utterance) {
-        said.push(utterance.text);
-        until = Math.max(until, Date.now()) + 100;
-      },
-      cancel: () => void (until = 0),
-      get speaking() {
-        return Date.now() < until;
-      },
-    },
-    utterance: (text) => ({ text }),
-  };
 }
 
 const KNOBS = ['LOTSMAN_STANDIN_PERMISSION', 'LOTSMAN_STANDIN_HANG', 'LOTSMAN_STANDIN_CHUNKS'];
@@ -133,6 +80,7 @@ async function scene(
     conversation: { engine: scriptedEar(say), silenceSeconds: 0, questions: () => mode },
     speech: notingVoice(said),
     ...more,
+    ...(more.conversation ? { conversation: { ...more.conversation, engine: scriptedEar(say) } } : {}),
   });
   const window = new Gtk.Window({ defaultWidth: 360, defaultHeight: 740, child: chat });
   window.present();
@@ -288,6 +236,58 @@ async function main(): Promise<void> {
       confirmTool: () => new Promise<boolean>((resolve) => (confirmed = resolve)),
     },
   );
+
+  const tell: string[] = [];
+  await scene(
+    'A notice while the person speaks, and while a question waits',
+    { LOTSMAN_STANDIN_PERMISSION: '1' },
+    async ({ chat, say, said }) => {
+      say.push('räum den ordner auf');
+      if (!(await until('the agent asks', () => chat.awaitingPerson, 6000))) return;
+      await until('the question is said', () => said.some((line) => line.includes('greeting.ts')));
+      tell.push('Tests is done.');
+      chat.speakNotices();
+      await sleep(ANSWER_AFTER_MS);
+      if (said.includes('Tests is done.')) wrong('a notice came between a question and its answer');
+      say.push('ja');
+      await until('the notice is said', () => said.includes('Tests is done.'));
+      const [allowed, notice] = ['Allowed.', 'Tests is done.'].map((line) => said.indexOf(line));
+      console.log(`  said after the "ja": ${list(said.slice(allowed))}`);
+      if (allowed === -1 || (notice ?? -1) < (allowed ?? 0)) wrong('the notice came before the answer');
+      const before = said.length;
+      say.push('und jetzt erzähl mir bitte');
+      await until('the person speaks', () => chat.listening && say.length === 0);
+      await sleep(60);
+      tell.push('Docs has failed.');
+      chat.speakNotices();
+      await sleep(100);
+      if (said.length > before) wrong('a notice was said into the person’s words');
+      await until('it is said afterwards', () => said.includes('Docs has failed.'));
+      console.log(`  said after the person's sentence: ${list(said.slice(before))}`);
+    },
+    {
+      conversation: {
+        engine: undefined as never,
+        silenceSeconds: 0,
+        questions: () => 'answer',
+        notices: () => (tell.length > 0 ? tell.splice(0).join(' ') : null),
+      },
+    },
+  );
+
+  await scene('*Text only*', { LOTSMAN_STANDIN_PERMISSION: '1' }, async ({ chat, say, said, messages }) => {
+    chat.setTextOnly(true);
+    say.push('räum den ordner auf');
+    if (!(await until('the agent asks', () => chat.awaitingPerson, 6000))) return;
+    await sleep(ANSWER_AFTER_MS);
+    say.push('ja');
+    await sleep(1500);
+    console.log(
+      `  said: ${list(said)}, the question is ${chat.awaitingPerson ? 'open' : 'answered'}, messages: ${list([...messages(), ...chat.queuedTexts])}`,
+    );
+    if (said.length > 0) wrong('something was said');
+    if (!chat.awaitingPerson) wrong('"ja" answered a question that was not said');
+  });
 
   await scene('A child session reports', {}, async ({ chat, say, said }) => {
     say.push('hallo lotsman');

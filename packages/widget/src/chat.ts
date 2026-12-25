@@ -154,6 +154,7 @@ import {
   DICTATED_TURN_CONTEXT,
   dictationDraft,
   type DictationDraft,
+  waitingPhrases,
   VOICE_TURN_CONTEXT,
   pushToTalk,
   readAloud,
@@ -210,7 +211,9 @@ import {
   type PermissionQuestion,
   type ConversationEngine,
   type HandsFree,
+  SpokenNotices,
   SpokenQuestions,
+  type SpokenSession,
   type SpokenQuestionMode,
   type PushToTalk,
   type ReadAloud,
@@ -717,6 +720,20 @@ export interface LotsmanChatOptions {
      * said and nothing said is an answer. A tool of `hostTools.hostConfirmed` is never answered by voice.
      */
     readonly questions?: () => SpokenQuestionMode;
+    /**
+     * What the host wants to tell the person now, as one text, asked in a pause of the conversation (ADR
+     * 0061, point 2.1): never while the person or Lotsman speaks, never while a question waits for its
+     * answer. What it returns is said once, so the host forgets it. Call `speakNotices()` when there is
+     * something new. Absent: nothing.
+     */
+    readonly notices?: () => string | null;
+    /**
+     * *Text only* (ADR 0061, point 2.4): Lotsman listens and answers in writing, and no question is said or
+     * answered aloud. `onTextOnly` puts the switch into the options sheet. Absent: no switch, answers are
+     * spoken.
+     */
+    readonly textOnly?: boolean;
+    readonly onTextOnly?: (on: boolean) => void;
   };
   /**
    * A new conversation has its session and its record — the host's chance to list it.
@@ -736,15 +753,38 @@ export interface LotsmanChatOptions {
   readonly now?: () => string;
 }
 
-/** The main loop's timer as a promise: the host's clock for `ReadAloud.whenQuiet`. */
-/** How long an answer may take before "Mmh…" fills the silence. */
-const FILLER_AFTER_MS = 1000;
+/** Something that waits for the person in a chat, for a host that has it said in another one's conversation. */
+export interface WaitingQuestion {
+  readonly id: string;
+  /** The folder of the session that asks. */
+  readonly cwd: string | null;
+  /** Absent: not a permission question, only the screen answers it. */
+  readonly question?: PermissionQuestion;
+  /** Answer it with one of its options, like a tap on its card; `null` declines. A no-op once it is gone. */
+  readonly answer: (optionId: string | null) => void;
+}
+
+/** The same, with the session it comes from as a voice names it; `null`: it cannot be named (`nameSession`). */
+export interface QuestionElsewhere extends WaitingQuestion {
+  readonly from: SpokenSession | null;
+}
+
+/** After text of the answer, this long without more of it is a pause and not the middle of a sentence. */
+const ANSWER_PAUSE_MS = 1500;
+
+function sessionWaits(from: SpokenSession | null): string {
+  const who = from
+    ? fmt(_('The session {title} is waiting for you.'), { title: from.title })
+    : _('Another session is waiting for you.');
+  return `${who} ${_('That only works with a tap.')}`;
+}
 
 /** For what only the screen can answer: an agent's own question, a confirmation of Lotsman's. */
 function waitsSentence(): string {
   return `${_('A question waits on the screen.')} ${_('That only works with a tap.')}`;
 }
 
+/** The main loop's timer as a promise: the host's clock for `ReadAloud`. */
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
@@ -849,6 +889,17 @@ export class LotsmanChat extends Adw.Bin {
   readonly #handsFree: HandsFree | null;
   /** The questions of this chat as the voice says them; `null` where the host does not want that. */
   readonly #questions: SpokenQuestions | null;
+  /** What the host wants said in a pause; `null` without `conversation.notices`. */
+  readonly #spokenNotices: SpokenNotices | null;
+  /** What waits for the person here, by id; `null`: not a permission question. */
+  readonly #waits = new Map<string, PermissionQuestion | null>();
+  /** What waits in other chats and is said in this one's conversation. */
+  readonly #elsewhere = new Map<string, QuestionElsewhere>();
+  /** When text of the running answer came last, on the monotonic clock; 0: none runs. */
+  #answerText = 0;
+  #pauseDue = false;
+  /** Whether a conversation was on when the host was last told. */
+  #talked = false;
   /** Names for what waits and has no id of its own. */
   #told = 0;
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
@@ -1239,7 +1290,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
       // A conversation asks the agent for spoken-style answers; read at send time, never stored.
       turnContext: () => {
-        const voice = this.#handsFree?.active ? VOICE_TURN_CONTEXT : null;
+        const voice = this.#speaksAnswers ? VOICE_TURN_CONTEXT : null;
         const host = options.turnContext?.() ?? null;
         return host && voice ? `${host}\n\n${voice}` : (host ?? voice);
       },
@@ -1445,14 +1496,9 @@ export class LotsmanChat extends Adw.Bin {
           // message waits behind a running turn, and a filler word there would talk over the answer.
           // Only after a second without an answer (ADR 0061): before a quick one it would cost half a
           // second. Not while the person is speaking again.
-          acknowledge: (text) => {
-            if (!turnRunning(this.#agent.snapshot.state) && this.#queue.next === null) {
-              void this.#readAloud?.acknowledgeLate(
-                text,
-                sleep(FILLER_AFTER_MS),
-                () => turnRunning(this.#agent.snapshot.state) && this.#handsFree?.pending !== true,
-              );
-            }
+          acknowledge: () => {
+            if (!turnRunning(this.#agent.snapshot.state) && this.#queue.next === null)
+              void this.#readAloud?.fillSilence(waitingPhrases(), sleep, () => this.#silenceNow());
           },
           // A spoken utterance never touches what is typed in the entry.
           // Marked as dictated: one that leaves the queue after the conversation ended has lost the
@@ -1468,8 +1514,9 @@ export class LotsmanChat extends Adw.Bin {
           onHeard: (text, sinceVoiceMs) => this.#questions?.hear(text, sinceVoiceMs) === true,
           onWaitOver: () => {
             this.#readAloud?.release();
-            this.#speakQuestions();
+            this.#speakUp();
           },
+          onHush: () => this.#speakUp(),
           onState: (state) => {
             // Answers are spoken for exactly as long as the conversation is on; leaving it (tap, Esc,
             // silence) silences what is still being spoken. The toggle is not involved.
@@ -1479,9 +1526,16 @@ export class LotsmanChat extends Adw.Bin {
                 state.kind === 'listening' ||
                 state.kind === 'speaking',
             );
-            if (this.#handsFree?.active === false) this.#questions?.rest();
-            else this.#speakQuestions();
+            if (this.#handsFree?.active === false) {
+              this.#questions?.rest();
+              this.#spokenNotices?.rest();
+            } else this.#speakUp();
             this.#renderDictation();
+            // Which chat the person talks to is what a host's notices and other chats' questions go by.
+            if (this.#talked !== this.listening) {
+              this.#talked = this.listening;
+              this.#hostActivity?.();
+            }
           },
         })
       : null;
@@ -1491,10 +1545,19 @@ export class LotsmanChat extends Adw.Bin {
     this.#questions =
       aloud && conversation && questions
         ? new SpokenQuestions({
-            mode: questions,
-            quiet: () => conversation.state.kind === 'listening' && !conversation.pending && !aloud.audible,
+            mode: () => (aloud.muted ? null : questions()),
+            // The agent that asks here waits; one that asks elsewhere must not cut this one's answer in two.
+            quiet: () =>
+              conversation.state.kind === 'listening' &&
+              !conversation.hearing &&
+              !aloud.audible &&
+              !(this.#elsewhere.size > 0 && this.#answerFlows()),
             say: (text) => aloud.line(text),
-            settle: (id, optionId) => this.#permissions.settle(id, optionId),
+            settle: (id, optionId) => {
+              const elsewhere = this.#elsewhere.get(id);
+              if (elsewhere) elsewhere.answer(optionId);
+              else this.#permissions.settle(id, optionId);
+            },
             show: (id) => {
               const card = this.#permissions.card(id);
               if (card) this.#transcript.revealCard(card);
@@ -1502,6 +1565,23 @@ export class LotsmanChat extends Adw.Bin {
             onUnclear: (text) => this.#briefHint(fmt(_('Neither yes nor no: “{text}”'), { text })),
           })
         : null;
+    const notices = options.conversation?.notices;
+    this.#spokenNotices =
+      aloud && conversation && notices
+        ? new SpokenNotices({
+            take: notices,
+            quiet: () =>
+              conversation.state.kind === 'listening' &&
+              !conversation.hearing &&
+              !aloud.audible &&
+              !aloud.muted &&
+              !aloud.waiting &&
+              this.#questions?.open !== true &&
+              !this.#answerFlows(),
+            say: (text) => aloud.line(text),
+          })
+        : null;
+    if (options.conversation?.textOnly === true) aloud?.setMuted(true);
     if (this.#questions) {
       this.#agent.confirmations.subscribe(({ id, status }) => {
         if (status === 'pending') this.#questions?.tell(`confirmation ${id}`, waitsSentence());
@@ -1553,6 +1633,15 @@ export class LotsmanChat extends Adw.Bin {
         ? {
             onReadAloud: (on: boolean) => void this.#voice?.request(on),
             onReadAloudShown: () => this.#checkVoiceSoon(),
+            ...(options.conversation?.onTextOnly
+              ? {
+                  textOnly: options.conversation.textOnly === true,
+                  onTextOnly: (on: boolean) => {
+                    this.setTextOnly(on);
+                    options.conversation?.onTextOnly?.(on);
+                  },
+                }
+              : {}),
           }
         : {}),
       ...(speechUnavailable ? { readAloudUnavailable: speechUnavailable } : {}),
@@ -2297,20 +2386,133 @@ export class LotsmanChat extends Adw.Bin {
     return true;
   }
 
-  /** Not inside the voice loop's own step: saying a question may close the microphone it is reading. */
-  #speakQuestions(): void {
-    if (this.#questions) void Promise.resolve().then(() => this.#questions?.next());
+  /** Not inside the voice loop's own step: saying something may close the microphone it is reading. */
+  #speakUp(): void {
+    if (!this.#questions && !this.#spokenNotices) return;
+    void Promise.resolve().then(() => {
+      this.#questions?.next();
+      this.#spokenNotices?.next();
+    });
+  }
+
+  /** Text of an answer came a moment ago, so more of the sentence may: look again when it would have. */
+  #answerFlows(): boolean {
+    if (this.#answerText === 0) return false;
+    const left = ANSWER_PAUSE_MS - (GLib.get_monotonic_time() - this.#answerText) / 1000;
+    if (left <= 0) return false;
+    if (!this.#pauseDue) {
+      this.#pauseDue = true;
+      void sleep(Math.ceil(left)).then(() => {
+        this.#pauseDue = false;
+        this.#speakUp();
+      });
+    }
+    return true;
+  }
+
+  /** Whether a waiting phrase may be said now. */
+  #silenceNow(): 'say' | 'skip' | 'over' {
+    if (!this.listening || !turnRunning(this.#agent.snapshot.state)) return 'over';
+    const quiet = this.#handsFree?.hearing !== true && this.#readAloud?.audible !== true;
+    // Not into a question, and not behind one: a "ja" counts only right after it.
+    return quiet && !this.awaitingPerson && this.#questions?.open !== true ? 'say' : 'skip';
+  }
+
+  /** A conversation is on and answers in a voice. */
+  get #speaksAnswers(): boolean {
+    return this.#handsFree?.active === true && this.#readAloud?.muted !== true;
   }
 
   /** A question no voice answers waits until `done`. */
   async #tellWhile<T>(sentence: string, done: Promise<T>): Promise<T> {
     const id = `told ${++this.#told}`;
+    this.#waits.set(id, null);
     this.#questions?.tell(id, sentence);
     try {
       return await done;
     } finally {
+      this.#waits.delete(id);
       this.#questions?.drop(id);
     }
+  }
+
+  /** What waits for the person here (`setQuestionsElsewhere` of the chat they are talking to). */
+  get waitingQuestions(): readonly WaitingQuestion[] {
+    const cwd = this.#openRecord?.cwd ?? null;
+    const confirmations = this.#agent.confirmations.pending().map(({ id }) => `confirmation ${id}`);
+    return [
+      ...[...this.#waits].map(([id, question]) => ({
+        id,
+        cwd,
+        ...(question ? { question } : {}),
+        answer: (optionId: string | null) => this.#permissions.settle(id, optionId),
+      })),
+      ...confirmations.map((id) => ({ id, cwd, answer: () => {} })),
+    ];
+  }
+
+  /**
+   * The questions that wait in other chats and belong to this conversation, all of them as they are now: said
+   * here, and a "ja" that counts goes there. Nothing without `conversation.questions`. The host decides which
+   * belong here, and makes the ids unique.
+   */
+  setQuestionsElsewhere(questions: readonly QuestionElsewhere[]): void {
+    const spoken = this.#questions;
+    if (!spoken) return;
+    for (const id of [...this.#elsewhere.keys()]) {
+      if (questions.some((one) => one.id === id)) continue;
+      this.#elsewhere.delete(id);
+      spoken.drop(id);
+    }
+    for (const one of questions) {
+      const known = this.#elsewhere.has(one.id);
+      this.#elsewhere.set(one.id, one);
+      if (known) continue;
+      if (one.question) spoken.askFor(one.id, one.question, one.cwd, one.from);
+      else spoken.tell(one.id, sessionWaits(one.from));
+    }
+  }
+
+  /** A question waits for a word of the person in this conversation: nothing else should be said now. */
+  get questionSaid(): boolean {
+    return this.listening && this.#questions?.open === true;
+  }
+
+  /** The host has something to tell (`conversation.notices`): now, or in the next pause. */
+  speakNotices(): void {
+    this.#speakUp();
+  }
+
+  /**
+   * Say one sentence although no conversation is on: what was promised in one (ADR 0061, point 2.2). Only with a
+   * voice that is here already, and not while anything else is heard or said. `false`: it was not said.
+   */
+  async sayOnce(text: string): Promise<boolean> {
+    if (!this.#readAloud || !this.#voice || this.listening || this.speaking || this.recording) return false;
+    if ((await this.#voice.refresh()).kind !== 'ready') return false;
+    if (this.listening || this.recording) return false;
+    return this.#readAloud.once(text, sleep);
+  }
+
+  /** Push to talk records now. */
+  get recording(): boolean {
+    return this.#dictation?.state.kind === 'recording';
+  }
+
+  /** *Text only*, from the host's side; the options sheet shows it when it opens. */
+  setTextOnly(on: boolean): void {
+    if (!this.#readAloud || this.#readAloud.muted === on) return;
+    this.#readAloud.setMuted(on);
+    this.#composer.setTextOnly(on);
+    if (on) {
+      this.#questions?.rest();
+      this.#spokenNotices?.rest();
+    } else this.#speakUp();
+    this.#renderDictation();
+  }
+
+  get textOnly(): boolean {
+    return this.#readAloud?.muted === true;
   }
 
   /** Send while listening: what was heard so far goes out now, and the conversation goes on. */
@@ -2467,7 +2669,7 @@ export class LotsmanChat extends Adw.Bin {
 
   /** A conversation says "spoken aloud" for every turn already (`turnContext`); one marker is enough. */
   #dictatedNote(dictated: boolean): string | null {
-    return dictated && this.#handsFree?.active !== true ? DICTATED_TURN_CONTEXT : null;
+    return dictated && !this.#speaksAnswers ? DICTATED_TURN_CONTEXT : null;
   }
 
   /** The unread messages this chat sent. Another surface's are not its own to send again. */
@@ -2667,6 +2869,8 @@ export class LotsmanChat extends Adw.Bin {
     switch (state) {
       case 'idle':
         this.#readAloud?.end();
+        this.#answerText = 0;
+        this.#speakUp();
         return;
       case 'stopped':
       case 'gone':
@@ -2984,7 +3188,11 @@ export class LotsmanChat extends Adw.Bin {
     // its own entry and entries are appended rather than mutated (`core/transcript.ts`), so the
     // texts of a batch, in order, are exactly the deltas as they arrived.
     if (!this.#background)
-      for (const entry of entries) if (entry.kind === SPOKEN_KIND) this.#readAloud?.feed(entry.text);
+      for (const entry of entries) {
+        if (entry.kind !== SPOKEN_KIND) continue;
+        this.#answerText = GLib.get_monotonic_time();
+        this.#readAloud?.feed(entry.text);
+      }
     // Neither the person's own lines nor the host's: `streamed` counts what the *agent* said.
     this.#streamed += entries.filter((entry) => entry.kind !== 'user' && entry.kind !== 'host').length;
     // A session that was showing `'empty'` has just said something. Left as it is, the pane keeps
@@ -3176,10 +3384,12 @@ export class LotsmanChat extends Adw.Bin {
   /** The card, and the voice for it where there is one. The card alone holds the question. */
   async #showPermission(question: PermissionQuestion): Promise<string | null> {
     const shown = this.#permissions.show(question);
+    this.#waits.set(question.id, question);
     this.#questions?.ask(question, this.#openRecord?.cwd ?? null);
     try {
       return await shown;
     } finally {
+      this.#waits.delete(question.id);
       this.#questions?.drop(question.id);
     }
   }
@@ -3771,7 +3981,7 @@ export class LotsmanChat extends Adw.Bin {
       handsFree.interruptSpeech();
       return;
     }
-    if (handsFree.active || !this.#voice || !this.#readAloud) {
+    if (handsFree.active || !this.#voice || !this.#readAloud || this.#readAloud.muted) {
       handsFree.toggle();
       return;
     }
@@ -3803,7 +4013,7 @@ export class LotsmanChat extends Adw.Bin {
     }
     if (this.#handsFree) {
       const handsState = this.#handsFree.state;
-      this.#composer.setHandsFree(handsFreeView(handsState));
+      this.#composer.setHandsFree(handsFreeView(handsState, this.textOnly));
       this.#composer.setConversation(conversationView(handsState, turnRunning(this.#agent.snapshot.state)));
     }
   }

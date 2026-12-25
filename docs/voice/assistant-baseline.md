@@ -141,6 +141,22 @@ the same for Lotsman and the person.
 Only a room shows how strong the echo on a real speaker is, whether other people's "ja" is taken for the person's (it
 is: nothing here tells voices apart), and how short a "ja" may be on the phone's microphone.
 
+## After slice 3
+
+No new delays were measured; two probes play scenes with a silent voice and a scripted ear, so they show order and
+rights, not sound. `spoken-children.ts` drives the real window with a main session and a child (10 runs, all as below),
+`voice-gaps.ts` a single chat.
+
+- The child asks to change a file: its title and the question are said, "ja" allows that one call in the child's chat.
+- The child is done: "Tests ist fertig" comes after the person's sentence and after an open question, never into them.
+- *Text only*: nothing is said, a question stays open, and "ja" goes to the agent as a message.
+- After the conversation: a promised notice is said once, or is a notification.
+- Found on the way: a session that ended in the instant before its hidden chat was put away never told the main session
+  that it was done. Fixed.
+
+Only a room shows whether six words of a title are understood by ear, and whether "Einen Moment" after 4 s calms or
+annoys. Do Not Disturb and the lock were tried as values, not on a desktop that has them on.
+
 ## What follows
 
 As of before slice 1:

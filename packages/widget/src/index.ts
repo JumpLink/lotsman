@@ -33,7 +33,14 @@ import './i18n.ts';
 
 // The short way for a host: the chat with the agents, the limits and the first page done.
 export { EmbeddedChat, type EmbeddedChatOptions } from './embedded-chat.ts';
-export { LotsmanChat, type HostGateAnswer, type LotsmanChatOptions, type OwnFolderHost } from './chat.ts';
+export {
+  LotsmanChat,
+  type HostGateAnswer,
+  type LotsmanChatOptions,
+  type OwnFolderHost,
+  type QuestionElsewhere,
+  type WaitingQuestion,
+} from './chat.ts';
 // The no-agent page is the host's (ADR 0001); it offers the same adapter install the new chat card does.
 export { AdapterDialog, type AdapterDialogHooks, type UpdateHooks } from './adapter-dialog.ts';
 // Priel's composer bar is optional at runtime: the host loads libpriel once and hands it over.
