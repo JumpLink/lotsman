@@ -59,10 +59,49 @@ one whose agent was ended keeps its mode.
 
 **Limits.** Older than a day: not continued. The day counts from the interruption, not from the last start.
 A session that [moved to another device](0040-continuing-a-session-on-another-device.md) is left alone.
-**At most once:** the record says `continued` before the prompt goes out, so a session that crashes the app
-is not prompted again on every start. After a restart somebody asked for it does go on again, because
-nothing suggests that the session was the cause. A reboot is no exception: a session can be what took the
-machine down.
+A turn that takes Lotsman down is not started again for ever, see below.
+
+### When Lotsman dies again and again
+
+*Amended 2026-12-25.* The rule was "at most once": a session was marked `continued` before its prompt went out,
+and one with that mark was not continued after the next crash. The mark said nothing about why Lotsman had
+ended before. After a requested restart, and after a window had taken turns over from `listen`, every session
+had it. So the first real crash counted as the second, and 19 of 20 sessions stood still, for a crash none of
+them had caused. Now (`app/src/core/death-count.ts`):
+
+- **Only deaths count.** Each session at work when the process dies has one death more. A requested restart, a
+  quit and a stop of `listen` add none. A reboot still counts: a session can be what took the machine down.
+- **It starts from zero again** when its turn ends, or when it has worked for 30 minutes since it was
+  continued (`CLEAR_MS`). What a turn does to the process it normally does early. 30 minutes is well above the
+  5 of the next point, so a turn that kills after ten or twenty is still counted.
+- **From the second death in a row on, sessions go on one at a time.** Twenty sessions that went on together
+  all look alike, so one death cannot tell which it was. The next one starts when the one before has ended its
+  turn or has worked for 5 minutes (`TRIAL_MS`). Sessions without two deaths do not wait for that and go first.
+- **Whoever is alone in its 5 minutes when Lotsman dies again is to blame** and stands still. The others go on
+  together at once. 5 minutes, because the crash behind this amendment came four minutes after a start;
+  longer, and the last of twenty would wait for hours. With 5 it waits for at most 95 minutes.
+- **No notice wakes the one to blame.** A sub-session that ends would otherwise start it again unasked. Its notices
+  wait for whoever goes on with it. Whoever does, the count goes on: one more death and it stands still again.
+- **After five deaths in a row a session stands still in any case** (`MAX_DEATHS`). That ends a loop the rule
+  above cannot: a turn that kills later than 5 minutes after its start.
+
+Played through with twenty sessions and both records (`death-count.test.ts`): one that kills early ends up
+alone, and the other 19 work. One that kills after 8 minutes ends the loop after five deaths, with
+seven sessions standing still and 13 at work. The innocent ones among them cannot be told from it; the notice
+below lets them go on with one tap.
+
+### Sessions that stand still
+
+*Amended 2026-12-25.* Before, a mark in the list was all that said so, and only an unanswered question had a card.
+
+- **One notice for all of them:** *3 sessions stand still*, with the reason and their names, *Continue All* and
+  *Dismiss*. It covers those Lotsman kept dying with, those cut off more than a day ago and those that could
+  not be started. What the person stopped or declined is not in it. If none can go on because the folder is
+  gone, it has *Open* instead. One without its folder that had asked something has only the card below.
+- **It stays, over restarts too**, until the sessions work again or it is dismissed. The record keeps them
+  (`still` in `interrupted.json`), and nobody is told about them a second time.
+- *Continue All* goes on with them in Manual, as after a crash. Those with two deaths go last and one at a time.
+- **Without a window** `listen` sends one desktop notice with their number.
 
 ### What the agents are told
 
@@ -85,9 +124,10 @@ taken for a yes** (guardrail 2). What was missing is that anybody says so.
   that this is not a yes, and that it may ask again.
 - **A session that does not go on leaves a card**, above the list and, on a narrow window, above the chat:
   which session, what it had asked and why it stands still, with *Open* and *Dismiss*. That covers a start
-  that failed, one too old, one cut off twice, and one the person stopped or declined. The card stays, over
+  that failed, one too old, one Lotsman kept dying with, and one the person stopped or declined. The card stays, over
   further restarts too, until the session is opened, the card is dismissed or the session works again. Only
-  one shows at a time, with the number of the others.
+  one shows at a time, with the number of the others, and none while the notice about sessions that stand still
+  shows: *Continue All* there tells each session that its question got no answer.
 - **Its parent is told** that a question was open and must not be taken for a yes. Not which question: no
   text of a sub-session goes into a notice.
 
@@ -181,8 +221,8 @@ every hidden session would be the pre-authorized session guardrail 1 forbids.
   - It covers exactly the sessions with `ranAuto`, and a parent at rest that ran in Auto (`autoHolders`) when a
     sub-session's notice wakes it. One that was in Manual stays in Manual, whatever the default of new chats
     is. Choosing Manual in a chat ends it for that session, and one that could not go on is woken in Manual. The card about the progress names those that go on in Auto, beside *Stop All*.
-  - What it does not change: a supervised session never goes to Auto; one cut off twice or too old is not
-    continued; after a quit the tap is still needed, and the card says that it includes Auto; a message from
+  - What it does not change: a supervised session never goes to Auto; one that stands still is not
+    continued by itself; after a quit the tap is still needed, and the card says that it includes Auto; a message from
     another agent puts no session into Auto that was not in it; an open card or an old question is not answered;
     what Auto never answers is asked.
   - Only the person makes this choice, on the card or in Preferences. No tool, no window action on the session
@@ -219,6 +259,12 @@ and hand the agents their tools with a token it knows. The chats still run in `l
   with no window, `listen` asks once on the person's paired devices ([ADR 0058](0058-interrupted-turns-on-a-server.md)).
 - A window that hosts its chats itself takes the turns out of that file, under its lock.
 - If only the window restarts, the turns were never cut off, and nothing is continued.
+- **If only `listen` ends, the open window goes on with its sessions.** *Amended 2026-12-25:* the window connected once,
+  at its start. When `listen` died, its chats kept the last thing they had heard, "running", for ever, and the
+  next `listen` waited for a window that never asked. Now the window says at once that the sessions stand still, with *Restart
+  Lotsman*, takes down the cards nobody can answer any more, and looks every 2 s for the next `listen`. When there is
+  one, it takes the turns like a window that starts, replaces its chats in place and keeps what the person had
+  written.
 
 ### The first restart
 
