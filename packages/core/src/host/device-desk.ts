@@ -337,6 +337,8 @@ export function linkedDevices(caller: LinkCaller): LinkedDevices {
           // The link went away: `listen` answered for this window when it closed.
           .catch(() => undefined);
       });
+      // A host that was started again has not heard of it.
+      caller.onRelink(() => void caller.call(OP_TAKE_OFFERS).catch(() => undefined));
       await caller.call(OP_TAKE_OFFERS);
     },
     sendFile: async (device, bytes, offer) => {
