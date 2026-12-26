@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-26 02:13+0100\n"
+"POT-Creation-Date: 2026-12-26 02:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2130,7 +2130,7 @@ msgid "Browser login"
 msgstr ""
 
 #: packages/core/src/onboarding.ts:92 packages/widget/src/login-dialog.ts:258
-#: packages/widget/src/login-dialog.ts:345
+#: packages/widget/src/login-dialog.ts:347
 msgid "API key"
 msgstr ""
 
@@ -3717,8 +3717,8 @@ msgid "Log in in the browser"
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:165
-#: packages/widget/src/login-dialog.ts:356
-#: packages/widget/src/login-dialog.ts:400
+#: packages/widget/src/login-dialog.ts:358
+#: packages/widget/src/login-dialog.ts:402
 msgid "Back"
 msgstr ""
 
@@ -3745,7 +3745,7 @@ msgid "Code from the page"
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:206
-#: packages/widget/src/login-dialog.ts:351
+#: packages/widget/src/login-dialog.ts:353
 #: packages/widget/src/transcript-view.ts:1054
 msgid "Continue"
 msgstr ""
@@ -3817,7 +3817,7 @@ msgstr ""
 msgid "{provider}: API key"
 msgstr ""
 
-#: packages/widget/src/login-dialog.ts:342
+#: packages/widget/src/login-dialog.ts:343
 msgid ""
 "Paste the key from the provider’s console. It goes to the agent, which "
 "stores it; Lotsman keeps nothing."
@@ -4108,6 +4108,10 @@ msgstr ""
 
 #: packages/widget/src/provider-settings.ts:283
 msgid "Its entry and any key stored for it are deleted."
+msgstr ""
+
+#: packages/widget/src/provider-settings.ts:294
+msgid "Privacy"
 msgstr ""
 
 #: packages/widget/src/provider-settings.ts:300

@@ -291,7 +291,7 @@ export class ProviderSettingsPage {
       }
     }
 
-    const privacy = this.#group({ title: 'Privacy' });
+    const privacy = this.#group({ title: _('Privacy') });
     for (const note of view.privacy) privacy.add(plainLabel(note, ['dim-label']));
   }
 

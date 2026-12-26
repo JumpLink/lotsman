@@ -489,7 +489,8 @@ and also records changes that are not a release of their own.
 - **The Flatpak speaks German.** Its translations went to an extension that a Flatpak in one file does not carry, and the
   app looked for them in the wrong place. The release checks it now, and builds opencode last, so that no other module
   strips it: a stripped opencode does not start.
-- **The page for an API key is translated.** Two texts and the label of the entry stayed English.
+- **The page for an API key is translated**, and the heading "Privacy" in the settings of the providers. They stayed
+  English.
 - **`lotsman_session_ask` waits for its answer.** The tool gave up after 10 s while the window waits up to 30 s for the
   turn, so a question that had arrived was reported as "No Lotsman window answered" and asked again. A call nobody
   answered now takes its request back and says that nothing was done, or that it was taken up and may still happen.

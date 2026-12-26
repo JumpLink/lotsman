@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-26 02:13+0100\n"
+"POT-Creation-Date: 2026-12-26 02:27+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -2361,7 +2361,7 @@ msgid "Browser login"
 msgstr "Browser-Login"
 
 #: packages/core/src/onboarding.ts:92 packages/widget/src/login-dialog.ts:258
-#: packages/widget/src/login-dialog.ts:345
+#: packages/widget/src/login-dialog.ts:347
 msgid "API key"
 msgstr "API-Schlüssel"
 
@@ -4038,8 +4038,8 @@ msgid "Log in in the browser"
 msgstr "Im Browser anmelden"
 
 #: packages/widget/src/login-dialog.ts:165
-#: packages/widget/src/login-dialog.ts:356
-#: packages/widget/src/login-dialog.ts:400
+#: packages/widget/src/login-dialog.ts:358
+#: packages/widget/src/login-dialog.ts:402
 msgid "Back"
 msgstr "Zurück"
 
@@ -4066,7 +4066,7 @@ msgid "Code from the page"
 msgstr "Code von der Seite"
 
 #: packages/widget/src/login-dialog.ts:206
-#: packages/widget/src/login-dialog.ts:351
+#: packages/widget/src/login-dialog.ts:353
 #: packages/widget/src/transcript-view.ts:1054
 msgid "Continue"
 msgstr "Weiter"
@@ -4147,13 +4147,13 @@ msgstr "Beliebt"
 msgid "{provider}: API key"
 msgstr "{provider}: API-Schlüssel"
 
-#: packages/widget/src/login-dialog.ts:342
+#: packages/widget/src/login-dialog.ts:343
 msgid ""
 "Paste the key from the provider’s console. It goes to the agent, which "
 "stores it; Lotsman keeps nothing."
 msgstr ""
-"Füge den Schlüssel aus der Konsole des Anbieters ein. Er geht an den Agenten, "
-"der ihn speichert; Lotsman behält nichts."
+"Füge den Schlüssel aus der Konsole des Anbieters ein. Er geht an den "
+"Agenten, der ihn speichert; Lotsman behält nichts."
 
 #: packages/widget/src/markdown-table.ts:228
 msgid "Table: {columns}, {rows}"
@@ -4450,6 +4450,10 @@ msgstr "{provider} entfernen?"
 #: packages/widget/src/provider-settings.ts:283
 msgid "Its entry and any key stored for it are deleted."
 msgstr "Sein Eintrag und ein dafür gespeicherter Schlüssel werden gelöscht."
+
+#: packages/widget/src/provider-settings.ts:294
+msgid "Privacy"
+msgstr "Datenschutz"
 
 #: packages/widget/src/provider-settings.ts:300
 msgid "Add a custom provider"
