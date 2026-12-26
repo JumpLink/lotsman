@@ -18,6 +18,8 @@ import { createHash } from 'node:crypto';
 
 import type { ConfirmationAction } from '../confirmation.ts';
 import { changesText, type PermissionView } from '../permission.ts';
+import { callText } from '../permission-words.ts';
+import { N_ } from '../i18n.ts';
 import type { QuestionBook } from '../task/deps.ts';
 import { DEFAULT_QUESTION_LIMITS } from '../task/task.ts';
 import { personAskText, readAskAnswer, type AskAnswer, type PersonAsk } from './person-ask.ts';
@@ -32,15 +34,9 @@ const POLL_MS = 1_000;
 
 export type RemoteAnswer = 'yes' | 'no';
 
-/** What the other devices are shown: the call's fields unsummarised, like a `listen` question. */
+/** The question where it has no card (`lotsman questions`): every field of the call, like a `listen` question. */
 export function windowQuestionText(view: PermissionView): string {
-  const lines = [`Allow once: ${view.tool}`];
-  if (view.kind) lines.push(`kind: ${view.kind}`);
-  for (const location of view.locations) lines.push(`at: ${location}`);
-  if (view.rawInput !== null) lines.push(`input: ${view.rawInput}`);
-  const changes = changesText(view);
-  if (changes !== null) lines.push(changes);
-  return lines.join('\n');
+  return callText({ ...view, input: view.rawInput, changes: changesText(view) });
 }
 
 /**
@@ -107,7 +103,7 @@ export class WindowQuestions {
       if (question.status !== 'open' || !question.id.startsWith(WINDOW_ID_PREFIX)) return question;
       if (question.user !== WINDOW_USER) return question;
       count += 1;
-      return { ...question, status: 'cancelled' as const, resolution: 'the window that asked is gone' };
+      return { ...question, status: 'cancelled' as const, resolution: N_('the window that asked is gone') };
     });
     if (count > 0) this.#options.questions.write(next);
     return count;
@@ -258,12 +254,12 @@ export class WindowQuestions {
         if (current === undefined || current.status !== 'open') return;
         const patch: Partial<Question> =
           answer === 'cancelled'
-            ? { status: 'cancelled', resolution: 'not answered in the window' }
+            ? { status: 'cancelled', resolution: N_('not answered in the window') }
             : {
                 status: 'answered',
                 answer: 'text',
                 answeredAt: this.#now().toISOString(),
-                resolution: 'answered in the window',
+                resolution: N_('answered in the window'),
               };
         this.#options.questions.write(book.map((q) => (mine(q) ? { ...q, ...patch } : q)));
       },
@@ -305,12 +301,13 @@ export class WindowQuestions {
         if (current === undefined || current.status !== 'open') return;
         const patch: Partial<Question> =
           answer === 'cancelled'
-            ? { status: 'cancelled', resolution: 'not answered in the window' }
+            ? { status: 'cancelled', resolution: N_('not answered in the window') }
             : {
                 status: 'answered',
                 answer,
                 answeredAt: this.#now().toISOString(),
-                resolution: answer === 'yes' ? 'allowed once in the window' : 'declined in the window',
+                resolution:
+                  answer === 'yes' ? N_('allowed once in the window') : N_('declined in the window'),
               };
         this.#options.questions.write(
           book.map((q) => (q.id === id && q.user === WINDOW_USER ? { ...q, ...patch } : q)),

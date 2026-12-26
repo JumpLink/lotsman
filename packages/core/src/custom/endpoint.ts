@@ -18,6 +18,8 @@
  * never written into a file (`AGENTS.md` § Privacy), and a URL is written into one.
  */
 
+import { _, fmt, N_ } from '../i18n.ts';
+
 /** Where the endpoint is, as far as a URL can tell. */
 export type EndpointReach = 'loopback' | 'lan' | 'remote';
 
@@ -73,18 +75,20 @@ export function hostReach(host: string): EndpointReach {
   return 'remote';
 }
 
-const PRIVACY_NOTE: Record<Exclude<EndpointReach, 'loopback'>, string> = {
-  lan:
-    'This server is on your network, not on this machine: everything you send — prompts, files the ' +
-    'agent reads, tool output — travels there, and over plain http anyone on the network can read it.',
-  remote:
-    'This server is not on this machine: everything you send — prompts, files the agent reads, tool ' +
-    'output — goes to whoever runs it, under their terms.',
-};
-
 /** What crosses to an endpoint of this reach, for a person deciding; `null` on this machine. */
 export function reachPrivacyNote(reach: EndpointReach): string | null {
-  return reach === 'loopback' ? null : PRIVACY_NOTE[reach];
+  switch (reach) {
+    case 'loopback':
+      return null;
+    case 'lan':
+      return _(
+        'This server is on your network, not on this machine: everything you send — prompts, files the agent reads, tool output — travels there, and over plain http anyone on the network can read it.',
+      );
+    case 'remote':
+      return _(
+        'This server is not on this machine: everything you send — prompts, files the agent reads, tool output — goes to whoever runs it, under their terms.',
+      );
+  }
 }
 
 /** Check a base URL against the rules above. */
@@ -94,24 +98,36 @@ export function checkEndpoint(raw: string): EndpointCheck {
   try {
     url = new URL(text);
   } catch {
-    return { ok: false, reason: `"${text}" is not a URL — it looks like http://127.0.0.1:11434/v1` };
+    return {
+      ok: false,
+      reason: fmt(_('"{text}" is not a URL — it looks like {example}'), {
+        text,
+        example: 'http://127.0.0.1:11434/v1',
+      }),
+    };
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    return { ok: false, reason: `only http and https are possible, not ${url.protocol.replace(/:$/, '')}` };
+    return {
+      ok: false,
+      reason: fmt(_('Only http and https are possible, not {scheme}'), {
+        scheme: url.protocol.replace(/:$/, ''),
+      }),
+    };
   }
   if (url.username || url.password) {
     return {
       ok: false,
-      reason: 'a key does not go into the URL — give it as the key, which opencode keeps',
+      reason: _('A key does not go into the URL. Give it as the key, which OpenCode keeps.'),
     };
   }
-  if (url.search || url.hash) return { ok: false, reason: 'a base URL has no query and no fragment' };
+  if (url.search || url.hash) return { ok: false, reason: _('A base URL has no query and no fragment.') };
   const reach = hostReach(url.hostname);
   if (url.protocol === 'http:' && reach === 'remote') {
     return {
       ok: false,
-      reason:
-        'plain http is only possible on this machine or your local network — use https for a server elsewhere',
+      reason: _(
+        'Plain http is only possible on this machine or your local network. Use https for a server elsewhere.',
+      ),
     };
   }
   return {
@@ -119,7 +135,7 @@ export function checkEndpoint(raw: string): EndpointCheck {
     baseUrl: `${url.origin}${url.pathname}`.replace(/\/+$/, ''),
     reach,
     needsConfirmation: url.protocol === 'http:' && reach === 'lan',
-    privacyNote: reach === 'loopback' ? null : PRIVACY_NOTE[reach],
+    privacyNote: reachPrivacyNote(reach),
   };
 }
 
@@ -128,7 +144,7 @@ export interface CustomPreset {
   readonly id: string;
   readonly name: string;
   readonly baseUrl: string;
-  /** Said under the preset: what the person has to do on the server's side. */
+  /** Said under the preset: what the person has to do on the server's side. Marked with `N_`: show it with `_`. */
   readonly note?: string;
 }
 
@@ -137,9 +153,9 @@ export interface CustomPreset {
  * which cuts opencode's ~4300-token system prompt in half and leaves the model reading in a loop.
  * `num_ctx` cannot be set through `/v1`, only on the server.
  */
-const OLLAMA_NOTE =
-  'Set the context on the server, e.g. OLLAMA_CONTEXT_LENGTH=8192: Ollama picks a small default on small ' +
-  'GPUs, and the agent cannot change it.';
+const OLLAMA_NOTE = N_(
+  'Set the context on the server, e.g. OLLAMA_CONTEXT_LENGTH=8192: Ollama picks a small default on small GPUs, and the agent cannot change it.',
+);
 
 /** The local servers a person picks rather than types a URL for. `local-` keeps clear of opencode's own ids (`ollama`, `lmstudio`). */
 export const CUSTOM_PRESETS: readonly CustomPreset[] = [
@@ -155,14 +171,15 @@ export const MIN_CONTEXT_TOKENS = 8192;
 /** A warning for a model whose context is known and too small, else `null`. */
 export function contextWarning(model: string, context: number | undefined): string | null {
   if (context === undefined || context >= MIN_CONTEXT_TOKENS) return null;
-  return (
-    `${model} has a context of ${context} tokens — below ${MIN_CONTEXT_TOKENS} the agent's own instructions ` +
-    'do not fit, and the model loops or forgets the task.'
+  return fmt(
+    _(
+      '{model} has a context of {context} tokens. Below {least} the agent’s own instructions do not fit, and the model loops or forgets the task.',
+    ),
+    { model, context, least: MIN_CONTEXT_TOKENS },
   );
 }
 
 /** The honest expectation, said once wherever a custom provider is added. */
-export const LOCAL_MODEL_HINT =
-  'Useful agent work needs a large model (around 30B parameters) and a lot of VRAM or unified memory. ' +
-  'Small local models answer, but often lose the thread on real tasks; for everyday use the free hosted ' +
-  'models or a provider are the better choice.';
+export const LOCAL_MODEL_HINT = N_(
+  'Useful agent work needs a large model (around 30B parameters) and a lot of VRAM or unified memory. Small local models answer, but often lose the thread on real tasks; for everyday use the free hosted models or a provider are the better choice.',
+);

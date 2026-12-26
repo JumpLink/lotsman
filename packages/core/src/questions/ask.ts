@@ -4,6 +4,7 @@
  */
 
 import type { Profile } from '../profile/profile.ts';
+import { N_ } from '../i18n.ts';
 import type { RunDeps } from '../task/deps.ts';
 import type { AskOutcome } from '../task/gate.ts';
 import { DEFAULT_QUESTION_LIMITS, type Task } from '../task/task.ts';
@@ -60,7 +61,7 @@ export function cancelOrphanedPermissions(deps: Pick<RunDeps, 'questions' | 'now
     return {
       ...question,
       status: 'cancelled' as const,
-      resolution: 'listen restarted; the request it would answer is gone',
+      resolution: N_('listen restarted; the request it would answer is gone'),
     };
   });
   if (count > 0) deps.questions.write(next);
@@ -182,7 +183,7 @@ export async function ask(
     if (Date.parse(current.expiresAt) <= deps.now().getTime()) {
       update(deps, current, {
         status: 'expired',
-        resolution: 'expired before an answer; the request was cancelled',
+        resolution: N_('expired before an answer; the request was cancelled'),
       });
       deps.log?.({ event: 'expired', task: task.id, detail: { question: current.id } });
       await deps.channel.send(user, {
@@ -258,7 +259,7 @@ export async function personNeeded(
       if (deps.now().getTime() >= deadline) {
         update(deps, current, {
           deferred: true,
-          resolution: 'no reply in time; the task went on without you',
+          resolution: N_('no reply in time; the task went on without you'),
         });
         deps.log?.({ event: 'expired', task: task.id, detail: { question: current.id, why: 'deferred' } });
         return { outcome: 'timeout' };
@@ -278,7 +279,7 @@ export function cancelHeldQuestions(deps: RunDeps, sessionId: string): void {
     if (question.status !== 'open' || question.sessionId !== sessionId) return question;
     if (question.kind === 'reply' || (question.kind === 'person' && question.deferred)) return question;
     changed = true;
-    return { ...question, status: 'cancelled' as const, resolution: 'the run ended before an answer' };
+    return { ...question, status: 'cancelled' as const, resolution: N_('the run ended before an answer') };
   });
   if (changed) deps.questions.write(next);
 }

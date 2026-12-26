@@ -37,9 +37,9 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 export default async () => {
   await describe('window question publishing', async () => {
     await it('shows other devices what the dialog shows', async () => {
-      const text = windowQuestionText(view);
-      expect(text.includes('Allow once: Write a.ts')).toBe(true);
-      expect(text.includes('at: a.ts:1')).toBe(true);
+      expect(windowQuestionText(view)).toBe(
+        ['The agent wants to change a file: Write a.ts', 'a.ts:1', 'path: a.ts'].join('\n'),
+      );
     });
 
     await it('maps a remote yes to allow_once and a no to reject_once, never to an always', async () => {

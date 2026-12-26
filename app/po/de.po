@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-26 02:19+0100\n"
+"POT-Creation-Date: 2026-12-26 03:11+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -988,23 +988,23 @@ msgstr "Der Agent ({agent}) hat seine eigene Kopie noch: {reason}"
 msgid "These files may still name it: {files}"
 msgstr "Diese Dateien nennen sie vielleicht noch: {files}"
 
-#: app/src/core/spoken-start.ts:48
+#: app/src/core/spoken-start.ts:49
 msgid "A new session is proposed."
 msgstr "Eine neue Sitzung ist vorgeschlagen."
 
-#: app/src/core/spoken-start.ts:48
+#: app/src/core/spoken-start.ts:49
 msgid "That only works with a tap."
 msgstr "Das geht nur mit einem Tipp."
 
-#: app/src/core/spoken-start.ts:69
+#: app/src/core/spoken-start.ts:70
 msgid "A new session is proposed: {title}."
 msgstr "Eine neue Sitzung ist vorgeschlagen: {title}."
 
-#: app/src/core/spoken-start.ts:72
+#: app/src/core/spoken-start.ts:73
 msgid "May it start in the folder {folder}, with {agent}?"
 msgstr "Darf sie im Ordner {folder} mit {agent} starten?"
 
-#: app/src/core/spoken-start.ts:73
+#: app/src/core/spoken-start.ts:74
 msgid ""
 "May it start in the folder {folder}, with {agent} and the model {model}?"
 msgstr ""
@@ -1084,45 +1084,45 @@ msgstr "Der Ordner {cwd} ist nicht auf diesem Gerät."
 msgid "The folder {cwd} was not allowed."
 msgstr "Der Ordner {cwd} wurde nicht erlaubt."
 
-#: app/src/core/voice-notices.ts:47
+#: app/src/core/voice-notices.ts:49
 msgid "One session is done."
 msgid_plural "{count} sessions are done."
 msgstr[0] "Eine Sitzung ist fertig."
 msgstr[1] "{count} Sitzungen sind fertig."
 
-#: app/src/core/voice-notices.ts:49
+#: app/src/core/voice-notices.ts:51
 msgid "One session has failed."
 msgid_plural "{count} sessions have failed."
 msgstr[0] "Eine Sitzung ist gescheitert."
 msgstr[1] "{count} Sitzungen sind gescheitert."
 
-#: app/src/core/voice-notices.ts:51
+#: app/src/core/voice-notices.ts:53
 msgid "One session is waiting for you."
 msgid_plural "{count} sessions are waiting for you."
 msgstr[0] "Eine Sitzung wartet auf dich."
 msgstr[1] "{count} Sitzungen warten auf dich."
 
-#: app/src/core/voice-notices.ts:59
+#: app/src/core/voice-notices.ts:61
 msgid "{titles} is done."
 msgstr "{titles} ist fertig."
 
-#: app/src/core/voice-notices.ts:59
+#: app/src/core/voice-notices.ts:61
 msgid "{titles} are done."
 msgstr "{titles} sind fertig."
 
-#: app/src/core/voice-notices.ts:61
+#: app/src/core/voice-notices.ts:63
 msgid "{titles} has failed."
 msgstr "{titles} ist gescheitert."
 
-#: app/src/core/voice-notices.ts:61
+#: app/src/core/voice-notices.ts:63
 msgid "{titles} have failed."
 msgstr "{titles} sind gescheitert."
 
-#: app/src/core/voice-notices.ts:63
+#: app/src/core/voice-notices.ts:65
 msgid "{titles} is waiting for you."
 msgstr "{titles} wartet auf dich."
 
-#: app/src/core/voice-notices.ts:63
+#: app/src/core/voice-notices.ts:65
 msgid "{titles} are waiting for you."
 msgstr "{titles} warten auf dich."
 
@@ -4097,6 +4097,7 @@ msgstr ""
 "gilt ab ihrer nächsten Anfrage."
 
 #: app/src/frontends/gui/preferences.ts:282
+#: app/src/frontends/gui/window.blp:314
 msgid "Preferences"
 msgstr "Einstellungen"
 
@@ -4694,6 +4695,10 @@ msgstr "Gerät"
 msgid "On {device} · read only"
 msgstr "Auf {device} · nur lesen"
 
+#: app/src/frontends/gui/remote-sessions.ts:799
+msgid "closed on the other device"
+msgstr "auf dem anderen Gerät geschlossen"
+
 #: app/src/frontends/gui/rename-dialog.ts:32
 msgid "Session name"
 msgstr "Name der Sitzung"
@@ -5189,6 +5194,10 @@ msgstr "Aufräumen …"
 #: app/src/frontends/gui/window.blp:299
 msgid "Only this device"
 msgstr "Nur dieses Gerät"
+
+#: app/src/frontends/gui/window.blp:306
+msgid "Log in to a provider…"
+msgstr "Bei einem Anbieter anmelden …"
 
 #: app/src/frontends/gui/window.blp:336
 msgid "Open Folder"

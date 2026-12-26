@@ -5527,7 +5527,7 @@ function stagedAction(): ConfirmationAction {
     precheck: null,
     personNeeded: PERSON_NEEDED_OFF,
     cwd: '/tmp/lotsman-demo',
-    body: 'Run the tests',
+    body: '',
   };
   return runAction((id) => (id === fixture.id ? fixture : null), fixture.id, {});
 }

@@ -17,15 +17,18 @@ import type { SettingsSession } from '../custom/settings.ts';
 import { createLoginApi } from './api.ts';
 import type { LoginSession } from './controller.ts';
 import { connectionFacts, type ConnectionFacts } from '../onboarding.ts';
+import { _, fmt } from '../i18n.ts';
 
 /** Only opencode has the HTTP login API lotsman drives; another adapter keeps the terminal hint. */
 export function loginUnavailableReason(agent: AgentCommand): string | null {
   const hint = signInHintFor(agent.id);
   if (hint !== null) return hint;
-  if (agent.id !== 'opencode') return `${agent.title} has no login Lotsman can run — use its own login`;
+  if (agent.id !== 'opencode')
+    return fmt(_('{agent} has no login Lotsman can run. Use its own login.'), { agent: agent.title });
   const reason = whyNoLoginServer(agent, currentSandboxFacts());
   if (reason) return reason;
-  if (!which(agent.program)) return `${agent.program} is not on PATH — install it, then try again`;
+  if (!which(agent.program))
+    return fmt(_('{program} is not installed here. Install it, then try again.'), { program: agent.program });
   return null;
 }
 

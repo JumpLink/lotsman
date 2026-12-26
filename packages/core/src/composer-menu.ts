@@ -158,7 +158,9 @@ export function composerMenu(
   accounts: readonly AccountChoice[] = [],
 ): ComposerMenu {
   if (!view.visible && !mcp.visible && accounts.length === 0) return NO_COMPOSER_MENU;
-  const model = view.controls.find((control) => control.category === MODEL_CATEGORY) ?? null;
+  const modelFound = view.controls.find((control) => control.category === MODEL_CATEGORY) ?? null;
+  // Both by Lotsman's name: the agent's is English in every language.
+  const model = modelFound === null ? null : { ...modelFound, name: _('Model') };
   // The effort is only a row under a model button; with no model it is one option among the others.
   const found =
     model === null ? null : (view.controls.find((control) => control.category === EFFORT_CATEGORY) ?? null);
@@ -166,7 +168,7 @@ export function composerMenu(
   const agentMode = view.controls.find((control) => control.category === AGENT_MODE_CATEGORY) ?? null;
   const more: ComposerMore = {
     selects: view.controls.filter(
-      (control) => control !== model && control !== found && control !== agentMode,
+      (control) => control !== modelFound && control !== found && control !== agentMode,
     ),
     switches: view.switches,
     tools: (mcp.visible ? mcp.toggles : []).map((toggle) =>
