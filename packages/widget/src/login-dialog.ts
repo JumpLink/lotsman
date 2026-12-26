@@ -233,7 +233,7 @@ export class LoginDialog {
           plainLabel(
             fmt(
               _(
-                'opencode answered {status}: it wants a password Lotsman does not have. Close this and try again; if it stays, update Lotsman and opencode.',
+                'opencode answered {status}: it wants a password that is not known here. Close this and try again; if it stays, update this app and opencode.',
               ),
               { status: String(state.status) },
             ),
@@ -279,11 +279,7 @@ export class LoginDialog {
    * both: the catalog is 200+ names long. The list scrolls inside the dialog so the search stays in view.
    */
   #renderProviders(content: Gtk.Box, controller: LoginController, providers: readonly LoginProvider[]): void {
-    content.append(
-      plainLabel(
-        _('Use your own subscription, account or API key. Lotsman stores nothing: the agent keeps it.'),
-      ),
-    );
+    content.append(plainLabel(_('Use your own subscription, account or API key. Only the agent stores it.')));
     if (providers.length === 0) {
       // Never a silent blank list: say what happened and what to do.
       content.append(plainLabel(_('No providers available'), ['title-3']));
@@ -339,9 +335,7 @@ export class LoginDialog {
     content.append(plainLabel(fmt(_('{provider}: API key'), { provider: provider.name }), ['title-3']));
     content.append(
       plainLabel(
-        _(
-          'Paste the key from the provider’s console. It goes to the agent, which stores it; Lotsman keeps nothing.',
-        ),
+        _('Paste the key from the provider’s console. It goes to the agent, and only the agent stores it.'),
       ),
     );
     const entry = new Adw.PasswordEntryRow({ title: _('API key') });

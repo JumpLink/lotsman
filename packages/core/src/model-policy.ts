@@ -253,7 +253,7 @@ export const FREE_MODELS_NOT_USED = N_(
 
 /** The sentence for a model lotsman cannot name. It says what happened and does not blame the agent. */
 export const MODEL_UNKNOWN_REASON = N_(
-  'Lotsman cannot tell which model this agent would use, so nothing was sent.',
+  'It is not known which model this agent would use, so nothing was sent.',
 );
 
 /**
@@ -285,6 +285,28 @@ export function modelBlock(
   if (values.some(({ value }) => isFreeModel(value)) && allowedModelValues(values, policy).length === 0)
     return { cause: 'denied', reason: _(MODEL_NEEDS_PROVIDER_REASON), needsProvider: true };
   return { cause: 'denied', reason: _(MODEL_DENIED_REASON) };
+}
+
+/**
+ * The model a chat under limits starts on when the one in use is denied, or `null`: it is allowed, or none is.
+ * `preferred` where it is allowed, else the agent's first allowed one.
+ *
+ * **Only for a chat nobody has chosen a model in** (ADR 0062). opencode without a login takes a free model by
+ * itself, which does not answer under limits, and a person with a model server on their own computer would begin
+ * with a refusal. The caller puts the person's own choice into `options` first, so an allowed one stays.
+ */
+export function allowedStart(
+  options: SessionConfigOption[] | null | undefined,
+  policy: ModelPolicy | undefined,
+  preferred?: string | null,
+): { readonly id: string; readonly value: string } | null {
+  const control = projectConfigOptions(options ?? null).find(
+    (candidate) => candidate.category === MODEL_CATEGORY && candidate.kind === 'select',
+  );
+  if (control?.kind !== 'select' || modelAllowed(policy, control.currentValue)) return null;
+  const allowed = allowedModelValues(control.values, policy);
+  const start = allowed.find(({ value }) => value === preferred) ?? allowed[0];
+  return start ? { id: control.id, value: start.value } : null;
 }
 
 /**

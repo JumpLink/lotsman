@@ -154,6 +154,8 @@ interface HarnessOptions extends FixtureAgentOptions {
    * which is why every other test in this file says nothing about it.
    */
   modelPolicy?: ModelPolicy;
+  /** The host holds the agent to its own tools (ADR 0062). */
+  limits?: AgentSessionOptions['limits'];
   /** Where the agent's last-offered options are kept, to cover the new chat's cached row. */
   configCache?: ConfigCache;
   /** The window's shared rate limits, for tests of two chats on one agent. */
@@ -259,6 +261,7 @@ function harness(options: HarnessOptions = {}): Harness {
     // Spread, like every other optional: `modelPolicy: undefined` and an absent `modelPolicy` mean
     // the same thing to the controller, and only one of them is what a host that set nothing passes.
     ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
+    ...(options.limits ? { limits: options.limits } : {}),
     ...(options.configCache ? { configCache: options.configCache } : {}),
     ...(options.limitMemory ? { limitMemory: options.limitMemory } : {}),
     ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),
@@ -292,6 +295,8 @@ function harness(options: HarnessOptions = {}): Harness {
         client,
         logLines: [],
         agentInfo: 'FixtureAgent 0.1.0',
+        // As `openAgent` does it under limits: no server of the host is needed here.
+        ...(openOptions.limited ? { wire: () => [] } : {}),
         close: () => {
           closed += 1;
           client.close();
@@ -3104,7 +3109,7 @@ export default async () => {
       expect(attachment.status).toBe('failed');
       if (attachment.status === 'failed') {
         expect(attachment.kind).toBe('auth');
-        expect(failureNotice(attachment.kind)?.command).toBe('lotsman auth');
+        expect(failureNotice(attachment.kind, OPENCODE_COMMAND)?.command).toBe('opencode auth login');
       }
     });
   });
@@ -3210,6 +3215,82 @@ export default async () => {
       await h.session.prompt('hello');
       expect(h.agent.calls('session/prompt').length).toBe(0);
       expect(h.session.snapshot.modelBlock?.cause).toBe('denied');
+    });
+  });
+
+  // opencode without a login takes a free hosted model by itself, which does not answer under limits. A person
+  // with a model server on their own computer has others, and must not begin with a refusal.
+  await describe('agent-session — the model a chat under limits starts on', async () => {
+    const FREE = 'opencode/example-free';
+    const OWN = ['ollama/example-small', 'ollama/example-large'];
+    const offer = (...values: string[]): SessionConfigOption[] => [
+      {
+        id: 'model',
+        name: 'Model',
+        category: 'model',
+        type: 'select',
+        currentValue: values[0]!,
+        options: values.map((value) => ({ value, name: value })),
+      },
+    ];
+    const offered = offer(FREE, ...OWN);
+    const limits = { tools: 'host-only', dir: '/synthetic' } as const;
+    const chat = (known: SessionConfigOption[] | null, more: HarnessOptions = {}): Harness => {
+      const configCache = { read: () => known, write: () => undefined };
+      const h = harness({ limits, configOptions: offered, configCache, bind: false, ...more });
+      h.session.startConversation('/fixture');
+      return h;
+    };
+    const shown = (h: Harness): string | undefined => {
+      const row = h.session.configRow.controls.find(({ id }) => id === 'model');
+      return row?.values[row.selected]?.value;
+    };
+
+    await it('is one the limits allow: on the card, and for the first message', async () => {
+      const h = chat(offered);
+      expect(shown(h)).toBe(OWN[0]);
+      expect(h.session.snapshot.modelBlock).toBe(null);
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([{ configId: 'model', value: OWN[0] }]);
+      expect(h.agent.calls('session/prompt').length).toBe(1);
+      // Nobody picked it, so it is on no record as a pick.
+      expect(h.created[0]?.wanted).toBe(undefined);
+    });
+
+    await it('also when the agent had not said before what it offers', async () => {
+      const h = chat(null);
+      await h.session.prompt('hello');
+      expect(h.agent.calls('session/prompt').length).toBe(1);
+      expect(shown(h)).toBe(OWN[0]);
+    });
+
+    await it('is the person’s own earlier choice where there is one', async () => {
+      const h = chat(offered);
+      h.session.chooseNewChatOptions({ model: OWN[1]! });
+      expect(shown(h)).toBe(OWN[1]);
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([{ configId: 'model', value: OWN[1] }]);
+      expect(h.created[0]?.wanted).toStrictEqual({ model: OWN[1] });
+    });
+
+    await it('is what the chat ran on before, when a new process takes it up', async () => {
+      const h = harness({ limits, configOptions: offered, bind: false });
+      h.session.bind({ ...SESSION, hostOnly: true, reported: { model: OWN[1]! } });
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([{ configId: 'model', value: OWN[1] }]);
+      expect(h.agent.calls('session/prompt').length).toBe(1);
+    });
+
+    await it('is none when all are free ones: then a provider is asked for', async () => {
+      const h = chat(offer(FREE, 'opencode/other-free'));
+      expect(h.session.snapshot.modelBlock?.needsProvider).toBe(true);
+    });
+
+    await it('stays the agent’s own without limits', async () => {
+      const h = harness({ configOptions: offered, bind: false });
+      h.session.startConversation('/fixture');
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([]);
     });
   });
 

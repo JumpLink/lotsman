@@ -29,7 +29,8 @@
  *   the dialog on its own: `LotsmanChat` raises it, and a host's say over it is `gate`.
  */
 
-import './i18n.ts';
+// Importing the package binds its texts; a host with the catalogues in a folder of its own names it once.
+export { initWidgetI18n } from './i18n.ts';
 
 // The short way for a host: the chat with the agents, the limits and the first page done.
 export { EmbeddedChat, type EmbeddedChatOptions } from './embedded-chat.ts';

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-26 03:13+0100\n"
+"POT-Creation-Date: 2026-12-26 05:17+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -76,13 +76,11 @@ msgstr "Adapter für {agent} installieren?"
 
 #: packages/core/src/agents/adapter-setup.ts:113
 msgid ""
-"Lotsman talks to {agent} through an adapter. Lotsman installs it with npm "
-"into your own npm packages, with this command:"
-msgstr ""
-"Lotsman spricht über einen Adapter mit {agent}. Lotsman installiert ihn mit "
-"npm in deine eigenen npm-Pakete, mit diesem Befehl:"
+"{agent} is used through an adapter. It is installed with npm into your own "
+"npm packages, with this command:"
+msgstr "{agent} wird über einen Adapter benutzt. Er wird mit npm in deine eigenen npm-Pakete installiert, mit diesem Befehl:"
 
-#: packages/core/src/agents/adapter-setup.ts:119
+#: packages/core/src/agents/adapter-setup.ts:118
 #: packages/core/src/agents/program-view.ts:167
 #: packages/widget/src/adapter-dialog.ts:191
 #: packages/widget/src/chat-reset.ts:157
@@ -93,55 +91,53 @@ msgstr ""
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: packages/core/src/agents/adapter-setup.ts:120
+#: packages/core/src/agents/adapter-setup.ts:119
 msgid "Install"
 msgstr "Installieren"
 
-#: packages/core/src/agents/adapter-setup.ts:140
-#: packages/core/src/agents/adapter-setup.ts:147
+#: packages/core/src/agents/adapter-setup.ts:139
+#: packages/core/src/agents/adapter-setup.ts:146
 msgid "Adapter installed"
 msgstr "Adapter installiert"
 
-#: packages/core/src/agents/adapter-setup.ts:141
+#: packages/core/src/agents/adapter-setup.ts:140
 msgid "You can choose {agent} in a new chat now."
 msgstr "Du kannst {agent} jetzt in einem neuen Chat auswählen."
 
-#: packages/core/src/agents/adapter-setup.ts:149
-msgid "Start Lotsman again to use {agent}."
-msgstr "Starte Lotsman neu, um {agent} zu verwenden."
+#: packages/core/src/agents/adapter-setup.ts:148
+msgid "Start the app again to use {agent}."
+msgstr "Starte die App neu, um {agent} zu verwenden."
 
-#: packages/core/src/agents/adapter-setup.ts:151
+#: packages/core/src/agents/adapter-setup.ts:150
 msgid "Restart now"
 msgstr "Jetzt neu starten"
 
-#: packages/core/src/agents/adapter-setup.ts:151
+#: packages/core/src/agents/adapter-setup.ts:150
 msgid "Later"
 msgstr "Später"
 
-#: packages/core/src/agents/adapter-setup.ts:156
+#: packages/core/src/agents/adapter-setup.ts:155
 msgid "npm was not found"
 msgstr "npm wurde nicht gefunden"
 
-#: packages/core/src/agents/adapter-setup.ts:158
+#: packages/core/src/agents/adapter-setup.ts:157
 msgid ""
 "Install Node.js with npm, or run this command in a terminal yourself, then "
-"start Lotsman again:"
-msgstr ""
-"Installiere Node.js mit npm, oder führe diesen Befehl selbst in einem "
-"Terminal aus und starte Lotsman dann neu:"
+"start the app again:"
+msgstr "Installiere Node.js mit npm, oder führe diesen Befehl selbst in einem Terminal aus und starte die App dann neu:"
 
-#: packages/core/src/agents/adapter-setup.ts:165
+#: packages/core/src/agents/adapter-setup.ts:164
 msgid "The installation did not finish"
 msgstr "Die Installation wurde nicht abgeschlossen"
 
-#: packages/core/src/agents/adapter-setup.ts:168
+#: packages/core/src/agents/adapter-setup.ts:167
 msgid ""
 "npm could not be started. You can run this command in a terminal yourself:"
 msgstr ""
 "npm ließ sich nicht starten. Du kannst diesen Befehl selbst in einem "
 "Terminal ausführen:"
 
-#: packages/core/src/agents/adapter-setup.ts:169
+#: packages/core/src/agents/adapter-setup.ts:168
 msgid ""
 "npm ended with exit code {code}. You can run this command in a terminal "
 "yourself:"
@@ -181,15 +177,12 @@ msgstr "Agent neu starten"
 
 #: packages/core/src/agents/claude.ts:30
 msgid ""
-"Claude Code signs in through its own login: run `lotsman auth --agent "
-"claude` (it starts `claude auth login` and the browser opens), or set "
-"ANTHROPIC_API_KEY. Lotsman never sees or stores the login."
-msgstr ""
-"Claude Code meldet sich über seine eigene Anmeldung an: Führe `lotsman auth "
-"--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
-"oder setze ANTHROPIC_API_KEY. Lotsman sieht oder speichert die Anmeldung nie."
+"Claude Code signs in through its own login: run `claude auth login` in a "
+"terminal (the browser opens), or set ANTHROPIC_API_KEY. Only Claude Code "
+"sees and stores the login."
+msgstr "Claude Code meldet sich über seine eigene Anmeldung an: Führe `claude auth login` in einem Terminal aus (der Browser öffnet sich) oder setze ANTHROPIC_API_KEY. Nur Claude Code sieht und speichert die Anmeldung."
 
-#: packages/core/src/agent-session.ts:639
+#: packages/core/src/agent-session.ts:641
 msgid ""
 "Lotsman may start this session by itself, so it asks you every time. That "
 "cannot be changed here."
@@ -197,7 +190,7 @@ msgstr ""
 "Lotsman darf diese Sitzung von selbst starten, deshalb fragt sie dich jedes "
 "Mal. Das lässt sich hier nicht ändern."
 
-#: packages/core/src/agent-session.ts:642
+#: packages/core/src/agent-session.ts:644
 msgid ""
 "This session must ask before the agent does anything, and the agent could "
 "not be set to ask. Nothing was sent."
@@ -205,23 +198,23 @@ msgstr ""
 "In dieser Sitzung muss der Agent vor jeder Handlung fragen, und er ließ sich "
 "nicht darauf einstellen. Es wurde nichts gesendet."
 
-#: packages/core/src/agent-session.ts:2259 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:2284 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr "Der Chat wird gerade schon zurückgesetzt."
 
-#: packages/core/src/agent-session.ts:2261
+#: packages/core/src/agent-session.ts:2286
 msgid "The chat is on its way to another account."
 msgstr "Der Chat zieht gerade zu einem anderen Konto um."
 
-#: packages/core/src/agent-session.ts:2278
+#: packages/core/src/agent-session.ts:2303
 msgid "The message is still being sent. Try again in a moment."
 msgstr "Die Nachricht wird noch gesendet. Versuch es gleich noch einmal."
 
-#: packages/core/src/agent-session.ts:2283
+#: packages/core/src/agent-session.ts:2308
 msgid "The agent cannot go back to this message."
 msgstr "Der Agent kann nicht zu dieser Nachricht zurück."
 
-#: packages/core/src/agent-session.ts:2298
+#: packages/core/src/agent-session.ts:2323
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
@@ -229,7 +222,7 @@ msgstr ""
 "Der Agent ist zurückgegangen, aber der gespeicherte Verlauf ließ sich nicht "
 "kürzen: {reason}"
 
-#: packages/core/src/agent-session.ts:2365
+#: packages/core/src/agent-session.ts:2390
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
@@ -237,40 +230,40 @@ msgstr ""
 "Der Agent kann nicht zurück, solange er arbeitet. Stoppe die Arbeit oder "
 "warte sie ab und versuch es dann noch einmal."
 
-#: packages/core/src/agent-session.ts:2366
+#: packages/core/src/agent-session.ts:2391
 msgid "The agent did not go back: {reason}"
 msgstr "Der Agent ist nicht zurückgegangen: {reason}"
 
-#: packages/core/src/agent-session.ts:2371
+#: packages/core/src/agent-session.ts:2396
 msgid "Still running: {names}"
 msgstr "Es läuft noch: {names}"
 
-#: packages/core/src/agent-session.ts:3185
+#: packages/core/src/agent-session.ts:3213
 msgid "Its folder cannot be changed now."
 msgstr "Der Ordner lässt sich gerade nicht ändern."
 
-#: packages/core/src/agent-session.ts:3210
-#: packages/core/src/agent-session.ts:3278
+#: packages/core/src/agent-session.ts:3238
+#: packages/core/src/agent-session.ts:3306
 msgid "The folder cannot be created here."
 msgstr "Der Ordner lässt sich hier nicht anlegen."
 
-#: packages/core/src/agent-session.ts:3215
+#: packages/core/src/agent-session.ts:3243
 msgid "The folder could not be created: {reason}"
 msgstr "Der Ordner konnte nicht angelegt werden: {reason}"
 
-#: packages/core/src/agent-session.ts:3221
+#: packages/core/src/agent-session.ts:3249
 msgid "This agent cannot go on with a chat in another folder."
 msgstr "Dieser Agent kann einen Chat nicht in einem anderen Ordner fortsetzen."
 
-#: packages/core/src/agent-session.ts:3239
+#: packages/core/src/agent-session.ts:3267
 msgid "The chat could not be opened in {folder}: {reason}"
 msgstr "Der Chat ließ sich in {folder} nicht öffnen: {reason}"
 
-#: packages/core/src/agent-session.ts:3335
+#: packages/core/src/agent-session.ts:3363
 msgid "This chat cannot go on with another account."
 msgstr "Dieser Chat kann nicht mit einem anderen Konto weitergehen."
 
-#: packages/core/src/agent-session.ts:3345
+#: packages/core/src/agent-session.ts:3373
 msgid ""
 "The agent is still working or waits for your answer. Change the account when "
 "it has finished."
@@ -278,12 +271,12 @@ msgstr ""
 "Der Agent arbeitet noch oder wartet auf deine Antwort. Wechsle das Konto, "
 "wenn er fertig ist."
 
-#: packages/core/src/agent-session.ts:3379
-#: packages/core/src/agent-session.ts:3383
+#: packages/core/src/agent-session.ts:3407
+#: packages/core/src/agent-session.ts:3411
 msgid "Another chat was opened meanwhile."
 msgstr "Inzwischen wurde ein anderer Chat geöffnet."
 
-#: packages/core/src/agent-session.ts:3392
+#: packages/core/src/agent-session.ts:3420
 msgid ""
 "The chat could not be opened with {account}, so it stays where it was: "
 "{reason}"
@@ -291,21 +284,17 @@ msgstr ""
 "Der Chat ließ sich mit {account} nicht öffnen und bleibt deshalb, wo er war: "
 "{reason}"
 
-#: packages/core/src/agent-session.ts:4308
+#: packages/core/src/agent-session.ts:4336
 #: packages/core/src/host/child-chat.ts:217
 msgid "The message did not go through: {reason}"
 msgstr "Die Nachricht ist nicht angekommen: {reason}"
 
 #: packages/core/src/agents/pi.ts:78
 msgid ""
-"Pi signs in through its own login: run `lotsman auth --agent pi --provider "
-"<id>` (it starts `pi auth login <id>`), or set the API key of your provider "
-"in its environment. Lotsman never sees or stores it."
-msgstr ""
-"Pi meldet sich über seine eigene Anmeldung an: Führe `lotsman auth --agent "
-"pi --provider <id>` aus (startet `pi auth login <id>`) oder setze den API-"
-"Schlüssel deines Anbieters in dessen Umgebung. Lotsman sieht oder speichert "
-"ihn nie."
+"Pi signs in through its own login: run `pi auth login <id>` in a terminal, "
+"with the id of your provider, or set the API key of your provider in its "
+"environment. Only Pi sees and stores it."
+msgstr "Pi meldet sich über seine eigene Anmeldung an: Führe `pi auth login <id>` in einem Terminal aus, mit der Kennung deines Anbieters, oder setze den API-Schlüssel deines Anbieters in der Umgebung von Pi. Nur Pi sieht und speichert ihn."
 
 #: packages/core/src/agents/program-view.ts:46
 msgid "{agent} adapter"
@@ -612,11 +601,8 @@ msgstr "Den Ordner des Kontos „{account}“ gibt es nicht: {folder}"
 #: packages/core/src/agents/server.ts:56
 msgid ""
 "Your own OpenCode runs outside this sandbox, so its login server cannot be "
-"reached. Log in with `lotsman auth` in a terminal instead."
-msgstr ""
-"Dein eigenes OpenCode läuft außerhalb dieser Sandbox, deshalb ist sein "
-"Anmelde-Server nicht erreichbar. Melde dich stattdessen in einem Terminal "
-"mit `lotsman auth` an."
+"reached. Log in with `opencode auth login` in a terminal instead."
+msgstr "Dein eigenes OpenCode läuft außerhalb dieser Sandbox, deshalb ist sein Anmelde-Server nicht erreichbar. Melde dich stattdessen in einem Terminal mit `opencode auth login` an."
 
 #: packages/core/src/agents/server.ts:125
 msgid "{program} did not report a port within {seconds} s"
@@ -1065,13 +1051,9 @@ msgstr "{id}: Der Kontext nach „=“ ist eine Zahl von Token, nicht „{text}�
 #: packages/core/src/custom/settings.ts:140
 msgid ""
 "A provider receives everything a chat sends it — your prompts, the files the "
-"agent reads, tool output — and keeps it under its own terms. Lotsman stores "
-"no key: the agent does."
-msgstr ""
-"Ein Anbieter bekommt alles, was ein Chat ihm sendet: deine Nachrichten, die "
-"Dateien, die der Agent liest, und Ausgaben von Werkzeugen. Was er damit "
-"macht, regeln seine eigenen Bedingungen. Lotsman speichert keinen Schlüssel, "
-"das macht der Agent."
+"agent reads, tool output — and keeps it under its own terms. Your key is "
+"stored by the agent and nowhere else."
+msgstr "Ein Anbieter bekommt alles, was ein Chat ihm sendet: deine Nachrichten, die Dateien, die der Agent liest, und Ausgaben von Werkzeugen. Was er damit macht, regeln seine eigenen Bedingungen. Deinen Schlüssel speichert der Agent und sonst niemand."
 
 #: packages/core/src/custom/settings.ts:144
 msgid ""
@@ -1087,20 +1069,16 @@ msgstr "Diese App lässt keine kostenlosen gehosteten Modelle in einem Chat zu."
 
 #: packages/core/src/custom/settings.ts:150
 msgid ""
-"Custom providers are added only to the OpenCode that comes with Lotsman. "
-"Your own OpenCode keeps them in its own config, which Lotsman does not edit."
-msgstr ""
-"Eigene Anbieter lassen sich nur bei dem OpenCode hinzufügen, das mit Lotsman "
-"kommt. Dein eigenes OpenCode hat sie in seiner eigenen Konfiguration, und "
-"die ändert Lotsman nicht."
+"Custom providers are added only to the OpenCode that comes with this app. "
+"Your own OpenCode keeps them in its own config, which is not changed from "
+"here."
+msgstr "Eigene Anbieter lassen sich nur bei dem OpenCode hinzufügen, das mit dieser App kommt. Dein eigenes OpenCode hat sie in seiner eigenen Konfiguration, und die wird von hier aus nicht geändert."
 
 #: packages/core/src/custom/settings.ts:154
 msgid ""
-"This is your own OpenCode: Lotsman shows its logins and changes none of "
-"them. Log out with `opencode auth logout`."
-msgstr ""
-"Das ist dein eigenes OpenCode: Lotsman zeigt seine Anmeldungen und ändert "
-"keine davon. Abmelden kannst du dich mit `opencode auth logout`."
+"This is your own OpenCode: its logins are shown here and not changed. Log "
+"out with `opencode auth logout`."
+msgstr "Das ist dein eigenes OpenCode: Seine Anmeldungen werden hier gezeigt und nicht geändert. Abmelden kannst du dich mit `opencode auth logout`."
 
 #: packages/core/src/custom/settings.ts:158
 msgid "{file} could not be read ({problem}). Fix or remove it first."
@@ -1173,10 +1151,8 @@ msgid "Added {id} with its key."
 msgstr "{id} mit Schlüssel hinzugefügt."
 
 #: packages/core/src/custom/settings.ts:472
-msgid "{id} is not in Lotsman’s file. Remove it where it was written."
-msgstr ""
-"{id} steht nicht in der Datei von Lotsman. Entferne es dort, wo es "
-"eingetragen wurde."
+msgid "{id} was not added here. Remove it where it was written."
+msgstr "{id} wurde nicht hier hinzugefügt. Entferne es dort, wo es eingetragen wurde."
 
 #: packages/core/src/custom/settings.ts:478
 msgid "Removed {id} and its stored key."
@@ -2007,7 +1983,7 @@ msgstr[1] "Das Limit endet in {days} Tagen ({date})."
 msgid "The limit ends in about {duration} (around {time})."
 msgstr "Das Limit endet in etwa {duration} (gegen {time} Uhr)."
 
-#: packages/core/src/failure.ts:568
+#: packages/core/src/failure.ts:568 packages/core/src/turn.ts:268
 msgid "The agent wants you to log in first"
 msgstr "Der Agent möchte, dass du dich zuerst anmeldest"
 
@@ -2027,12 +2003,8 @@ msgstr "Das Modell hat die Anfrage abgelehnt"
 #: packages/core/src/failure.ts:588
 msgid ""
 "The provider turned this request down. It may be limited by region or rate, "
-"or it may need a login. Choose another model, or run lotsman auth in a "
-"terminal."
-msgstr ""
-"Der Anbieter hat diese Anfrage abgewiesen. Sie ist möglicherweise nach "
-"Region oder Rate begrenzt, oder es braucht einen Login. Wähle ein anderes "
-"Modell oder führe lotsman auth in einem Terminal aus."
+"or it may need a new login. Choose another model, or log in again."
+msgstr "Der Anbieter hat diese Anfrage abgewiesen. Sie ist möglicherweise nach Region oder Rate begrenzt, oder es braucht eine neue Anmeldung. Wähle ein anderes Modell oder melde dich neu an."
 
 #: packages/core/src/failure.ts:597
 msgid "This model is not allowed here"
@@ -2079,13 +2051,10 @@ msgstr "Dieser Agent kann diese Sitzung nicht wieder öffnen"
 
 #: packages/core/src/failure.ts:638
 msgid ""
-"It advertises neither session/load nor session/resume, so there is no way "
-"for Lotsman to attach it to a conversation that already exists. Start a new "
-"chat to continue; the conversation is not shown as an empty transcript."
-msgstr ""
-"Er bietet weder session/load noch session/resume an, daher kann Lotsman ihn "
-"nicht an eine bestehende Unterhaltung anhängen. Starte einen neuen Chat, um "
-"weiterzumachen; die Unterhaltung wird nicht als leeres Protokoll angezeigt."
+"It advertises neither session/load nor session/resume, so it cannot be "
+"attached to a conversation that already exists. Start a new chat to "
+"continue; the conversation is not shown as an empty transcript."
+msgstr "Er bietet weder session/load noch session/resume an, daher kann er nicht an eine bestehende Unterhaltung angehängt werden. Starte einen neuen Chat, um weiterzumachen; die Unterhaltung wird nicht als leeres Protokoll angezeigt."
 
 #: packages/core/src/failure.ts:648
 msgid "The agent is not installed"
@@ -2093,11 +2062,8 @@ msgstr "Der Agent ist nicht installiert"
 
 #: packages/core/src/failure.ts:649
 msgid ""
-"Lotsman could not find the agent program on this computer, so nothing was "
-"started."
-msgstr ""
-"Lotsman hat das Agent-Programm auf diesem Computer nicht gefunden, deshalb "
-"wurde nichts gestartet."
+"The agent program was not found on this computer, so nothing was started."
+msgstr "Das Agent-Programm wurde auf diesem Computer nicht gefunden, deshalb wurde nichts gestartet."
 
 #: packages/core/src/failure.ts:656
 msgid "Node.js is missing or too old"
@@ -2481,10 +2447,8 @@ msgid "API key"
 msgstr "API-Schlüssel"
 
 #: packages/core/src/login/session.ts:27
-msgid "{agent} has no login Lotsman can run. Use its own login."
-msgstr ""
-"{agent} hat keine Anmeldung, die Lotsman starten kann. Nimm die eigene "
-"Anmeldung des Agenten."
+msgid "The login of {agent} cannot be started from here. Use its own login."
+msgstr "Die Anmeldung von {agent} lässt sich nicht von hier starten. Nimm die eigene Anmeldung des Agenten."
 
 #: packages/core/src/login/session.ts:31
 msgid "{program} is not installed here. Install it, then try again."
@@ -2594,11 +2558,8 @@ msgstr ""
 "Anbieter, um den Assistenten zu nutzen."
 
 #: packages/core/src/model-policy.ts:256
-msgid ""
-"Lotsman cannot tell which model this agent would use, so nothing was sent."
-msgstr ""
-"Lotsman kann nicht erkennen, welches Modell dieser Agent verwenden würde, "
-"daher wurde nichts gesendet."
+msgid "It is not known which model this agent would use, so nothing was sent."
+msgstr "Es ist nicht bekannt, welches Modell dieser Agent verwenden würde, daher wurde nichts gesendet."
 
 #: packages/core/src/new-session.ts:540
 msgid "A git worktree. If it is removed, this chat loses its folder."
@@ -3226,12 +3187,9 @@ msgstr ""
 
 #: packages/core/src/restore-folder.ts:152
 msgid ""
-"{folder} is no longer there. Lotsman can create it again, but it will be "
-"empty: the files that were in it do not come back. The agent is told."
-msgstr ""
-"{folder} ist nicht mehr da. Lotsman kann den Ordner neu anlegen, aber er ist "
-"dann leer: Die Dateien, die darin waren, kommen nicht zurück. Der Agent "
-"erfährt davon."
+"{folder} is no longer there. It can be created again, but it will be empty: "
+"the files that were in it do not come back. The agent is told."
+msgstr "{folder} ist nicht mehr da. Der Ordner kann neu angelegt werden, aber er ist dann leer: Die Dateien, die darin waren, kommen nicht zurück. Der Agent erfährt davon."
 
 #: packages/core/src/restore-folder.ts:171
 msgid ""
@@ -3754,23 +3712,23 @@ msgstr[1] ""
 msgid "Starting the agent…"
 msgstr "Agent wird gestartet…"
 
-#: packages/core/src/turn.ts:390
+#: packages/core/src/turn.ts:391
 msgid "Allowed once: {what}"
 msgstr "Einmal erlaubt: {what}"
 
-#: packages/core/src/turn.ts:392
+#: packages/core/src/turn.ts:393
 msgid "Allowed, as always in this chat: {what}"
 msgstr "Erlaubt, wie immer in diesem Chat: {what}"
 
-#: packages/core/src/turn.ts:394
+#: packages/core/src/turn.ts:395
 msgid "Allowed automatically: {what}"
 msgstr "Automatisch erlaubt: {what}"
 
-#: packages/core/src/turn.ts:396
+#: packages/core/src/turn.ts:397
 msgid "Declined: {what}"
 msgstr "Abgelehnt: {what}"
 
-#: packages/core/src/turn.ts:398
+#: packages/core/src/turn.ts:399
 msgid "Not answered: {what}"
 msgstr "Nicht beantwortet: {what}"
 
@@ -4172,18 +4130,18 @@ msgstr "Dieser Agent nimmt keine Bilder an."
 msgid "You confirm that in the window."
 msgstr "Das bestätigst du im Fenster."
 
-#: packages/widget/src/chat.ts:3842
+#: packages/widget/src/chat.ts:3847
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:4132
+#: packages/widget/src/chat.ts:4137
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:4243
+#: packages/widget/src/chat.ts:4248
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -4357,11 +4315,7 @@ msgstr "Anmelden…"
 msgid "Sign in"
 msgstr "Anmelden"
 
-#: packages/widget/src/failure-dialog.ts:94
-msgid "Or run `{command}` in a terminal."
-msgstr "Oder führe `{command}` in einem Terminal aus."
-
-#: packages/widget/src/failure-dialog.ts:94
+#: packages/widget/src/failure-dialog.ts:96
 msgid "Run `{command}` in a terminal."
 msgstr "Führe `{command}` in einem Terminal aus."
 
@@ -4474,12 +4428,9 @@ msgstr "Der Login-Server hat die Anfrage abgelehnt"
 
 #: packages/widget/src/login-dialog.ts:236
 msgid ""
-"opencode answered {status}: it wants a password Lotsman does not have. Close "
-"this and try again; if it stays, update Lotsman and opencode."
-msgstr ""
-"opencode antwortete {status}: Es verlangt ein Passwort, das Lotsman nicht "
-"hat. Schließe das Fenster und versuche es erneut; bleibt es dabei, "
-"aktualisiere Lotsman und opencode."
+"opencode answered {status}: it wants a password that is not known here. "
+"Close this and try again; if it stays, update this app and opencode."
+msgstr "opencode antwortete {status}: Es verlangt ein Passwort, das hier nicht bekannt ist. Schließe das Fenster und versuche es erneut; bleibt es dabei, aktualisiere diese App und opencode."
 
 #: packages/widget/src/login-dialog.ts:247
 msgid "The login ran out of time"
@@ -4495,11 +4446,8 @@ msgstr "Europa"
 
 #: packages/widget/src/login-dialog.ts:284
 msgid ""
-"Use your own subscription, account or API key. Lotsman stores nothing: the "
-"agent keeps it."
-msgstr ""
-"Nutze dein eigenes Abo, Konto oder deinen eigenen API-Schlüssel. Lotsman "
-"speichert nichts: Der Agent behält es."
+"Use your own subscription, account or API key. Only the agent stores it."
+msgstr "Nutze dein eigenes Abo, Konto oder deinen eigenen API-Schlüssel. Nur der Agent speichert die Anmeldung."
 
 #: packages/widget/src/login-dialog.ts:289
 msgid "No providers available"
@@ -4527,11 +4475,9 @@ msgstr "{provider}: API-Schlüssel"
 
 #: packages/widget/src/login-dialog.ts:343
 msgid ""
-"Paste the key from the provider’s console. It goes to the agent, which "
-"stores it; Lotsman keeps nothing."
-msgstr ""
-"Füge den Schlüssel aus der Konsole des Anbieters ein. Er geht an den "
-"Agenten, der ihn speichert; Lotsman behält nichts."
+"Paste the key from the provider’s console. It goes to the agent, and only "
+"the agent stores it."
+msgstr "Füge den Schlüssel aus der Konsole des Anbieters ein. Er geht an den Agenten, und nur der speichert ihn."
 
 #: packages/widget/src/markdown-table.ts:228
 msgid "Table: {columns}, {rows}"
@@ -5075,6 +5021,9 @@ msgstr "Verbrauch: {description}"
 #: packages/widget/src/usage-indicator.ts:238
 msgid "Usage"
 msgstr "Verbrauch"
+
+#~ msgid "Or run `{command}` in a terminal."
+#~ msgstr "Oder führe `{command}` in einem Terminal aus."
 
 #~ msgid ""
 #~ "The assistant needs {agent}, a free program. It is downloaded once and "

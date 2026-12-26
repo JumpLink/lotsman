@@ -2,7 +2,7 @@
  * Drives the app against Lotsman's stand-in agent: one message, both tools, close. The one tool runs without a
  * question, the other only after a yes. Exits 1 on a failure. Run by `scripts/check-embed-host`.
  *
- * `STAND_IN`: the stand-in's script. `DATA`: an empty folder.
+ * `STAND_IN`: the stand-in's script. `DATA`: an empty folder. With a German `LANG` only the language is checked.
  */
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -146,10 +146,27 @@ async function talks(): Promise<void> {
   await until('and it closes', () => !window.visible);
 }
 
+/** For a person whose computer speaks German, with the catalogues the build made. */
+async function german(): Promise<void> {
+  const { window, chat } = new NotesWindow({
+    data: join(data, 'german'),
+    server: fileURLToPath(new URL('notes-server.gjs.mjs', import.meta.url)),
+    chat: {
+      pinned: { id: 'stand-in', title: 'Stand-in', program: 'node', args: [GLib.getenv('STAND_IN')!] },
+    },
+  });
+  window.present();
+  await chat.ready;
+  await until('a text of a template is German', () => says(window, 'Neuer Chat'));
+  await until('and one of the code', () => says(window, 'Modell und Aufwand'));
+  window.close();
+  await until('and it closes', () => !window.visible);
+}
+
 Adw.init();
 const loop = new GLib.MainLoop(null, false);
-void drive()
-  .then(talks)
+const checks = GLib.getenv('LANG')?.startsWith('de') ? german() : drive().then(talks);
+void checks
   .catch((error: unknown) => check(error instanceof Error ? String(error.stack) : String(error), false))
   .finally(() => {
     // What was on screen tells more than the name of a check.

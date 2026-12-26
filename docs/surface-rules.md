@@ -117,7 +117,7 @@ second failure has to be shown.
 **Two refusals, two buttons.** `auth` offers **Log in…** (opencode only, `@lotsman/core`'s `login/`, [docs/login.md](login.md)): the
 agent's own browser login or an API key (kept by the agent) through a private `opencode serve`, `LoginController` (no widget) under `login-dialog.ts`; lotsman
 stores no credential, and `restartAgent()` makes the next prompt read the new one. Without that login (another agent,
-a host opencode in a Flatpak) the dialog names `lotsman auth`. The `'model'` banner and the `'quota'` dialog offer **Choose another model**: it
+a host opencode in a Flatpak) the dialog names the agent’s own login command. The `'model'` banner and the `'quota'` dialog offer **Choose another model**: it
 opens the row's dropdown and picks nothing, and `failureAction` withholds either button when the window cannot do it.
 
 **The permission dialog, in two halves.** `LOTSMAN_STANDIN_PERMISSION=1` is the *agent's* own mid-turn

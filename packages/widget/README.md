@@ -158,7 +158,9 @@ without the suffix (`FREE_MODELS_WITHOUT_SUFFIX`), plus an empty or blank id. Ev
 what it is sent and train on it. Free also means hosted: the prompt goes to whoever runs it.
 
 **Under `limits` opencode's free models are denied without a policy**, because they do not answer an agent held to
-the host's tools (ADR 0062). If an agent offers nothing else, a notice above the composer asks for a provider.
+the host's tools (ADR 0062). If an agent offers nothing else, the chat asks for a provider. If it starts on a denied
+model and has an allowed one, a local one for example, the chat starts on the first allowed one. The row shows it before
+the first message, and what the person chose earlier comes first. This is the only time Lotsman takes another model.
 
 **Without a policy and without `limits` the widget warns instead.** While a free model is in use, a card above the composer
 shows `FREE_MODEL_WARNING`. The person can close it; it comes back when they pick another free model
@@ -244,7 +246,8 @@ would be lost.
 When on, the widget starts a private login server once (bounded to 10 s) to read which providers the agent
 has connected. It shows **Connect a provider** only if the agent reports none; browser login and API key
 are offered with provider counts, plus **Use free hosted models**, labelled as time-limited and sent to
-the hosting provider. Under `limits`, or with a `modelPolicy` without free models, that button is **Not Now**. An unreadable state shows the ordinary chat: the page is an offer, never a wall.
+the hosting provider. Under `limits`, or with a `modelPolicy` without free models, that button is **Not Now**. An unreadable state shows the ordinary chat, unless
+the agent has said that it offers nothing that may be used here. The page is an offer, never a wall.
 After a successful login the agent restarts. Nothing here reads or keeps a credential. Core's
 `probeConnections` and `onboardingView` are the pieces, if you want the signal elsewhere.
 
@@ -309,6 +312,7 @@ terminates only afterwards. Terminating first would lose the work of the turn in
 | Export | What it is |
 |---|---|
 | `HostGateAnswer` | `'ask' \| 'decline'`. |
+| `initWidgetI18n(dir?)` | Names the directory with the compiled catalogues, once, before the first widget. See [the guide](../../docs/embedding.md#translations). |
 | `LotsmanChatOptions` | The options above. |
 | `ToolPresenter`, `ToolPresentation`, `ToolCallView`, `McpCall`, `HostItem` | The types `toolPresenter` and host entries use. |
 | `providerOffered(policy, id, models?)`, `ModelPolicy` | Whether a `modelPolicy` lets a chat use any model of a provider; the login dialog and the settings page filter by it. |

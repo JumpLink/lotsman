@@ -264,7 +264,8 @@ export function agentStatus(attachment: AgentAttachment): AgentStatus {
           attachment.kind === 'key' ||
           // The next message looks again: the folder may be back.
           attachment.kind === 'folder',
-        note: attachment.message,
+        // The message names the command of Lotsman's CLI, which is not for a window: that has a dialog.
+        note: attachment.kind === 'auth' ? _('The agent wants you to log in first') : attachment.message,
         ...(attachment.kind === 'folder' ? { sayNote: true as const } : {}),
       };
   }

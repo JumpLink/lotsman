@@ -53,7 +53,7 @@ export function serverCommand(agent: AgentCommand): AgentCommand {
 export function whyNoLoginServer(agent: AgentCommand, facts: SandboxFacts): string | null {
   if (!agent.bundled && isSandboxed(facts)) {
     return _(
-      'Your own OpenCode runs outside this sandbox, so its login server cannot be reached. Log in with `lotsman auth` in a terminal instead.',
+      'Your own OpenCode runs outside this sandbox, so its login server cannot be reached. Log in with `opencode auth login` in a terminal instead.',
     );
   }
   return null;

@@ -151,7 +151,7 @@ jobs:
       - name: Install system prerequisites
         run: >
           dnf install -y --setopt=install_weak_deps=False
-          git tar xz findutils procps-ng gjs gtk4 libadwaita adwaita-icon-theme gettext
+          git tar xz findutils procps-ng gjs gtk4 libadwaita adwaita-icon-theme gettext glibc-langpack-de
           dbus-daemon xorg-x11-server-Xvfb libsoup3 gstreamer1 gstreamer1-plugins-base
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

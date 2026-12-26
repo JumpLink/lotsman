@@ -137,7 +137,7 @@ export type AddOutcome =
   | { readonly kind: 'refused'; readonly reason: string };
 
 export const PROVIDER_PRIVACY_NOTE = N_(
-  'A provider receives everything a chat sends it — your prompts, the files the agent reads, tool output — and keeps it under its own terms. Lotsman stores no key: the agent does.',
+  'A provider receives everything a chat sends it — your prompts, the files the agent reads, tool output — and keeps it under its own terms. Your key is stored by the agent and nowhere else.',
 );
 
 export const FREE_MODELS_PRIVACY_NOTE = N_(
@@ -147,11 +147,11 @@ export const FREE_MODELS_PRIVACY_NOTE = N_(
 export const FREE_MODELS_DENIED_NOTE = N_('This app does not let a chat use free hosted models.');
 
 export const NOT_LOTSMAN_COPY_REASON = N_(
-  'Custom providers are added only to the OpenCode that comes with Lotsman. Your own OpenCode keeps them in its own config, which Lotsman does not edit.',
+  'Custom providers are added only to the OpenCode that comes with this app. Your own OpenCode keeps them in its own config, which is not changed from here.',
 );
 
 export const HOST_READ_ONLY_REASON = N_(
-  'This is your own OpenCode: Lotsman shows its logins and changes none of them. Log out with `opencode auth logout`.',
+  'This is your own OpenCode: its logins are shown here and not changed. Log out with `opencode auth logout`.',
 );
 
 function unreadable(file: string, problem: string): string {
@@ -469,7 +469,7 @@ export class ProviderSettingsController {
       const document = this.#files.read(file);
       if (!document.ok) throw new Error(unreadable(file, document.problem));
       if (!documentProviderIds(document.raw).includes(id)) {
-        throw new Error(fmt(_('{id} is not in Lotsman’s file. Remove it where it was written.'), { id }));
+        throw new Error(fmt(_('{id} was not added here. Remove it where it was written.'), { id }));
       }
       // The key first: once the entry is gone opencode no longer lists the provider, and its credential
       // would be left behind with no way to reach it.

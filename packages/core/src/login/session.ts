@@ -24,7 +24,9 @@ export function loginUnavailableReason(agent: AgentCommand): string | null {
   const hint = signInHintFor(agent.id);
   if (hint !== null) return hint;
   if (agent.id !== 'opencode')
-    return fmt(_('{agent} has no login Lotsman can run. Use its own login.'), { agent: agent.title });
+    return fmt(_('The login of {agent} cannot be started from here. Use its own login.'), {
+      agent: agent.title,
+    });
   const reason = whyNoLoginServer(agent, currentSandboxFacts());
   if (reason) return reason;
   if (!which(agent.program))
