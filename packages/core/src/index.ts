@@ -973,6 +973,7 @@ export {
   isOnScreen,
   leavesRunningTurn,
   permissionDecisionEntry,
+  permissionDecisionNote,
   transition,
   type AgentAttachment,
   type AgentStatus,

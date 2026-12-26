@@ -10,6 +10,9 @@ and also records changes that are not a release of their own.
 
 - **The Flatpak knows its version** (#562). It said 0.3.0 in *About* and "unknown" for `lotsman --version`, because it
   was built with an old copy of gjsify. CI now compares that copy with the pinned version.
+- **An app for macOS or Windows that embeds the chat gives its agent the app's tools.** The program between the agent and
+  the app's MCP server was started with `gjs` there, which those packages do not have.
+- **How a question ended is in the person's language in the chat too**, and no longer names the id of the agent's button.
 
 ## 0.9.0 — 2026-12-26
 

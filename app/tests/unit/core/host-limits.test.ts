@@ -31,6 +31,7 @@ import {
   LIMITS_MEASURED,
   offeredUnderLimits,
   OPENCODE_COMMAND,
+  ownRuntime,
   PI_COMMAND,
   RELAY_REFUSED,
   RelayLink,
@@ -281,6 +282,16 @@ export default async () => {
       h.say(read);
       await tick();
       expect(JSON.parse(h.toServer.at(-1)!)).toStrictEqual(read);
+    });
+
+    await it('runs on Node where there is no /proc, though node-gi has an "imports" there too', async () => {
+      const noProc = () => {
+        throw new Error('ENOENT');
+      };
+      expect(ownRuntime(noProc, { imports: {}, process: { versions: { node: '24' } } })).toBe(
+        process.execPath,
+      );
+      expect(ownRuntime(noProc, { imports: {}, process: { versions: { gjs: '1.88' } } })).toBe('gjs');
     });
 
     await it('stands between a real process and a real server, which alone has its variables', async () => {

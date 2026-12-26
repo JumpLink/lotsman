@@ -10,6 +10,7 @@ import {
   isOnScreen,
   leavesRunningTurn,
   permissionDecisionEntry,
+  permissionDecisionNote,
   transition,
   type AgentAttachment,
   type CancelledBy,
@@ -284,6 +285,26 @@ export default async () => {
       expect(entry.text).toContain('write src/index.ts');
       // The id is in the line because "allowed" alone does not say *what* was allowed.
       expect(entry.text).toContain('allow_once');
+    });
+
+    await it('each recorded decision has a sentence for the person, without the id of the option', async () => {
+      const outcomes = [
+        [{ type: 'allowed', optionId: 'once' }, undefined, 'Allowed once: notes.add (now)'],
+        [{ type: 'allowed', optionId: 'once' }, 'chat', 'Allowed, as always in this chat: notes.add (now)'],
+        [{ type: 'allowed', optionId: 'once' }, 'auto', 'Allowed automatically: notes.add (now)'],
+        [{ type: 'declined', optionId: 'reject' }, undefined, 'Declined: notes.add (now)'],
+        [{ type: 'not-answered', reason: 'agent-gone' }, undefined, 'Not answered: notes.add (now)'],
+      ] as const;
+      for (const [outcome, how, note] of outcomes) {
+        const request = {
+          sessionId: 's1',
+          toolCall: { toolCallId: 'c1', title: 'notes.add (now)' },
+          options: [],
+        };
+        const { text } = permissionDecisionEntry(request, 's1', '2026-10-01T10:00:00.000Z', outcome, how);
+        expect(permissionDecisionNote(text ?? '')).toBe(note);
+      }
+      expect(permissionDecisionNote('the agent declined: to answer')).toBe(null);
     });
 
     await it('a declined permission reads as a decision, not as a failure', async () => {

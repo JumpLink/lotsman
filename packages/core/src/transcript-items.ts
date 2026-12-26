@@ -73,7 +73,7 @@ import { steerNote } from './steering.ts';
 import { taskNoteLine } from './task-note.ts';
 import { AGENT_TITLE_PREFIX } from './transcript.ts';
 import { startsTurn } from './turn-failure.ts';
-import { AGENT_EXITED_PREFIX } from './turn.ts';
+import { AGENT_EXITED_PREFIX, permissionDecisionNote } from './turn.ts';
 import { USAGE_PREFIX } from './usage.ts';
 import type {
   Delivery,
@@ -334,6 +334,7 @@ export class TranscriptProjection {
       const chunk =
         (entry.kind === 'system' && entry.task ? taskNoteLine(entry.task) : null) ??
         (entry.delivery?.state === 'sent' ? sentNowNote(entry.delivery.of.length) : null) ??
+        (entry.kind === 'system' && entry.text ? permissionDecisionNote(entry.text) : null) ??
         entry.text ??
         '';
       const pictures = entry.kind === 'user' && (entry.images?.length ?? 0) > 0;
