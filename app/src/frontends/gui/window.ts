@@ -1832,6 +1832,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           }
           for (const id of new Set([...ended, ...next.keys()]))
             if (!this.#pool.find(id)) this.#desk.observe(id);
+          this.#desk.lookAtSent();
           if (!this.#admitSubagents(unknown)) this.#refreshSessions();
           if (!same) this.#showActivity();
         })
@@ -2054,6 +2055,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           ? { holdStart: this.#options.processor.hold, dropStart: this.#options.processor.takeBack }
           : {}),
         send: (id, text, interrupt) => this.#sendTo(id, text, interrupt === true),
+        missingFolder: (id) => this.#missingFolder(id),
         // ADR 0032: the asking session's own chat shows the card; a session without a live chat is not asked.
         ask: async (id, ask) => {
           const chat = this.#liveChat(id);
@@ -2345,6 +2347,13 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (!resolve) return;
     this.#proposed.delete(chat);
     resolve(failure === undefined ? id : new Error(failure));
+  }
+
+  /** The folder of session `id`, when it is gone. An agent that runs has the session, wherever its folder went. */
+  #missingFolder(id: string): string | null {
+    const cwd = this.#records.find((record) => record.id === id)?.cwd;
+    const runs = this.#pool.find(id)?.agentRunning === true || this.#hostAgents.has(id);
+    return cwd !== undefined && !runs && folderGone(cwd) ? cwd : null;
   }
 
   /** Send for the desk: to the live chat, or to a retired one reopened hidden (`session/load`). */
@@ -5233,13 +5242,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       cancel: (id) => this.#pool.find(id)?.stop(),
       note: (id, text) => this.#noteIn(id, text),
       takeNotices: (id) => this.#desk.takeNotices(id),
-      missingFolder: (id) => {
-        const cwd = this.#records.find((record) => record.id === id)?.cwd;
-        // An agent that runs has the session, wherever its folder went.
-        return cwd !== undefined && this.#pool.find(id)?.agentRunning !== true && folderGone(cwd)
-          ? cwd
-          : null;
-      },
+      missingFolder: (id) => this.#missingFolder(id),
       notContinued: (id, facts) => this.#desk.notContinued(id, facts),
       autoAfterRestart: () => this.#options.autoAfterRestart?.on() ?? false,
       onChange: () => this.#onActivity(),

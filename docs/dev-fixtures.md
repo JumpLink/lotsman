@@ -143,6 +143,8 @@ chunk at the end of the answer, 2,769 → 554 ms in all.
 
 **Messages that never reached the agent.** `app/tests/probes/undelivered.ts` takes the folder away and brings it back under the real chat: the marks, what goes out with the next message, an old transcript, a new chat that cannot start. `LOTSMAN_PROBE_SHOT` and `PROBE_WIDTH` as in `mcp-page.ts`.
 
+**A message between sessions that is lost.** `app/tests/probes/undelivered-notice.ts` runs the real window on a session host behind a link as slow as a busy `listen`: a session in the middle of a turn writes to one without a folder and to one whose agent does not start. Checked are the answers of the tools and the notice after the turn. Run it like `spoken-children.ts`.
+
 **"Reset to here" (ADR 0044).** `LOTSMAN_STANDIN_REWIND` lets the stand-in name positions and go back: `1`, or a JSON list of the messages a loaded session already holds. `LOTSMAN_STANDIN_REWIND_FROM=<n>` makes the first ones unreachable, as after a compaction. `app/tests/probes/reset-menu.ts` drives the menu, the question and a reset in the middle of a turn in the real chat, with injected clicks and keys. Two things about the input helper: each run is a keyboard of its own and the window misses its first key, and a mouse held on selectable text selects, so press and hold is tried on a caption. **Not covered headlessly: a finger's long press on the text itself.** The virtual seat has no touch device.
 
 `LOTSMAN_APP_THINKING=1` sends the prompt, `LOTSMAN_APP_PROMPT=<text>` says which. The two rules about *reading* a
