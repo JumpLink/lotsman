@@ -1347,7 +1347,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     const onPage = this.#stack.visibleChildName === 'no-agent';
     const open = this.#openRecord;
     // Every chat so far was built to send nothing.
-    for (const chat of [...this.#pool.all]) this.#retire(chat);
+    for (const chat of this.#pool.all.slice()) this.#retire(chat);
     if (found.notice) this.#showNotice(found.notice, this.#options.rememberNotice);
     this.#loginAction?.set_enabled(this.#mayLogin());
     if (onPage) this.#startNewChat();
