@@ -119,6 +119,8 @@ export {
 // The stylesheet is installed by `LotsmanChat` itself; only the class-name map is public, for a host
 // that styles its own widgets next to the chat (lotsman's app reuses `calm`).
 export { CSS } from './css.ts';
+// The card of a yes-or-no question, for one the host asks itself (`QuestionElsewhere.card`).
+export { buildConfirmationCard } from './confirmation-card.ts';
 export { releaseSoon, releaseWidgets } from './release.ts';
 export type { McpDefaultsKeeper, NewChatDeviceLabel } from './new-chat-card.ts';
 export { OwnFolderGroup } from './own-folder-group.ts';

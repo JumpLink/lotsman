@@ -67,7 +67,8 @@ export function buildConfirmationCard(
     const yes = new Gtk.Button({
       label: _('Yes'),
       hexpand: true,
-      cssClasses: talk ? [] : ['suggested-action'],
+      // An empty list would take the button's own classes away, and "Yes" would not be as wide as "No".
+      ...(talk ? {} : { cssClasses: ['suggested-action'] }),
     });
     no.set_focus_on_click(false);
     yes.set_focus_on_click(false);

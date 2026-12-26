@@ -556,6 +556,16 @@ export function noticeLine(title: string, event: NoticeEvent): string {
   }
 }
 
+/**
+ * Whether a message was written by Lotsman and not by the person: the lines above and below, and the `[Lotsman]` ones of
+ * `mcp-reach.ts`. Only for what is shown as the person's words; nothing is decided by it.
+ */
+export function isDeskNotice(text: string): boolean {
+  return text
+    .split('\n')
+    .every((line) => /^(\[Lotsman\] |Sub-session "|Proposed session .*: |Session .*: )/.test(line));
+}
+
 /** The notice key of a moved line: a session id has no space in it, so it meets none. */
 const movedKey = (id: string): string => `moved ${id}`;
 

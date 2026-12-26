@@ -2,8 +2,8 @@
 
 - Status: **Proposed**
 - Date: 2026-12-25
-- Amended: 2026-12-25, the same voice in a host app (point 8); slices 1 to 3 and the talk view of slice 4
-  built (see there)
+- Amended: 2026-12-25, the same voice in a host app (point 8); slices 1 to 3 built. 2026-12-26, the page (point 7,
+  slice 4) built
 - Deciders: Pascal Garber
 - Related: [ADR 0021](0021-the-main-session.md) (the main session; its follow-up 1 is answered here, points 4 and 10
   are narrowed), [ADR 0010](0010-conversation-mode.md) and [0009](0009-voice-as-a-surface.md) (conversation),
@@ -66,7 +66,7 @@ Points marked **(P)** are the person's choice; the text gives the recommendation
    from GNOME; where it cannot be read, as in the Flatpak, it counts as on.
 4. **In company:** a switch *Text only* on the page. Lotsman listens and answers in writing. Text from a `private`
    profile is read aloud only in a conversation the person started.
-   Built as a row in the options sheet until there is a page. It silences notices, questions and waiting phrases too, and
+   Built as a row in the options sheet of the chat, which the page leads to. It silences notices, questions and waiting phrases too, and
    a "ja" is then a message, for no question was said.
 5. **Lotsman never opens the microphone by itself**, not after a notice and not for a question.
 
@@ -108,6 +108,9 @@ Points marked **(P)** are the person's choice; the text gives the recommendation
    plain https address. **What the voice cannot say in full, it cannot allow.** That list of words is a help, not a
    proof: `npm test` runs whatever the project says. "Nein" declines everywhere except where the host or the agent asks
    its own question.
+   **A proposed start** is said with title, folder, agent and model, and "ja" starts it only in Manual, in a folder the
+   person already works in, without servers the asking session lacks and without a worktree. The first message is not
+   said, it is on the card: what it leads to is asked about in the new session. Every other start needs a tap.
 5. **On a locked phone** a conversation reads and tells only (ADR 0021, point 10). **One change (P):** a conversation
    begun on the unlocked phone keeps its rights until it ends, or a phone in the pocket could start nothing.
 
@@ -174,6 +177,12 @@ last exchange in large type, the sessions with their state, typing and all chats
 says in words what a tap does, and a tap always does the one likely thing: talk, interrupt, or end. Pictures, the second
 direction and the measurements: [the layout](../design/assistant.md) **(P)**.
 
+**Built in this direction on 2026-12-26, but not chosen by the person.** The session that runs this work decided it, so
+that the page can be judged in use. It is easy to turn back: the chat as it was is one tap away and complete, Lotsman
+opens the main session with the one used last, and no data and no session depends on the page. Without a voice the page
+is for writing, the last exchange and the sessions, with one offer to set up speaking. A proposed start stands on the
+page as a question and no longer takes the screen or ends the conversation.
+
 ### 8. In a host app
 
 Lotsman stays a widget other apps embed, first of all a bookkeeping app with tax data. Such an app has **one
@@ -225,9 +234,9 @@ Each slice is useful alone.
    tells. Questions of its child sessions stand in other chats and came with slice 3.
 3. **Notices, questions of child sessions, and waiting phrases** as fixed sentences, promised notices, night and
    *Text only*. **Built 2026-12-25** ([what was tried](../voice/assistant-baseline.md#after-slice-3)). The card of a
-   proposed start still takes the screen and ends the conversation, as before; that changes with the page.
-4. **The page**, its talk view in the widget from the start; the talk key and `app.listen` go to the main session. The
-   talk view is built (`talkView`); Lotsman's page is next.
+   proposed start still took the screen and ended the conversation, until slice 4.
+4. **The page**, its talk view in the widget from the start; the talk key and `app.listen` go to the main session.
+   **Built 2026-12-26** ([numbers](../design/assistant.md#as-built)): `talkView` in the widget, the page in the app.
 5. **The fast model**: proposal at setup, a check of answer length, measured with a real agent.
 6. **New day, notebook, reminders.** Three small changes.
 7. **In a host app**: the talk view as a setting of `LotsmanChat` (the page of slice 4 is built from it), and the package

@@ -228,6 +228,8 @@ import holdGesture from './unit/core/hold-gesture.test.ts';
 import handsFreeTest from './unit/core/hands-free.test.ts';
 import spokenQuestionTest from './unit/core/spoken-question.test.ts';
 import spokenNoticesTest from './unit/core/spoken-notices.test.ts';
+import pageSessionsTest from './unit/core/page-sessions.test.ts';
+import spokenStartTest from './unit/core/spoken-start.test.ts';
 import voiceNoticesTest from './unit/core/voice-notices.test.ts';
 import voiceCommandsTest from './unit/core/voice-commands.test.ts';
 import echoNetTest from './unit/core/echo-net.test.ts';
@@ -475,6 +477,8 @@ run({
   handsFreeTest,
   spokenQuestionTest,
   spokenNoticesTest,
+  pageSessionsTest,
+  spokenStartTest,
   voiceNoticesTest,
   voiceCommandsTest,
   turnEndTest,

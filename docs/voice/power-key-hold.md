@@ -11,8 +11,11 @@ power key.
 
 ## What a hold does
 
-- The transcript goes into the entry for review and is **not sent**, as with F9 (ADR 0010, stage 2).
-  Whether a hold turn should be sent is not decided by any ADR; it stays an open question.
+- It **talks to the main session**, whatever chat is on screen, and brings it to the front; so does `app.listen` (F8)
+  ([ADR 0061](../adr/0061-the-main-session-as-voice-assistant.md), slice 4). A conversation that is on in another chat
+  keeps both. F9 and the buttons of a chat talk to the chat they are in.
+- The transcript goes where one from F9 in that chat goes: sent after a moment in which it can be taken back, or into the
+  entry for review if dictations are not sent by themselves.
 - The order rules live in `HoldGesture` (`packages/core/src/hold-gesture.ts`): a duplicate down or up
   is ignored, an up without a down is ignored, a cancel after the up is ignored, and a hold that
   arrives before the window exists is replayed when the window attaches.

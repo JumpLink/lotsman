@@ -117,6 +117,8 @@ export const APP_CSS = `
   min-height: 28px;
   font-weight: normal;
 }
+/* The sessions on the main session's page: the badge's ring is the card's colour there, not the sidebar's. */
+.lotsman-page-list .lotsman-badge { border-color: var(--card-bg-color); background-color: var(--card-bg-color); }
 /* A card about interrupted sessions (ADR 0045); libadwaita's card has no padding of its own. */
 .lotsman-continue {
   padding: 12px;
@@ -136,6 +138,7 @@ export const CSS = {
   activity: 'lotsman-activity',
   dateHeader: 'lotsman-date-header',
   openRow: 'lotsman-open-row',
+  pageList: 'lotsman-page-list',
   continueCard: 'lotsman-continue',
   deviceChip: 'lotsman-device-chip',
   archiveRow: 'lotsman-archive-row',

@@ -283,7 +283,8 @@ voice can say in full, such as a named file inside the chat's folder. Your MCP t
 **Something to say in a conversation**: `conversation.notices` returns one text or `null`. Call `chat.speakNotices()` when
 there is news; the chat asks in the next pause, never while somebody speaks or a question waits, and says it once.
 `chat.setQuestionsElsewhere(list)` does the same for questions of other chats of yours, `nameSession` from `@lotsman/core`
-says whether one can be named. **Text only**: `conversation.onTextOnly` adds the switch to the options, `textOnly` is how
+says whether one can be named. With `said` instead of `question` it is a question of your own: `{ text, byVoice }`, and
+"ja" calls `answer(HOST_YES)`. **Text only**: `conversation.onTextOnly` adds the switch to the options, `textOnly` is how
 it starts, `chat.setTextOnly(on)` is the switch from your side. All of these are off when you leave them out.
 
 **A large view for talking**: `talkView` gives the chat a second face with the last exchange in large type, one large

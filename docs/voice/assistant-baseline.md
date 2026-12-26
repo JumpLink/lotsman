@@ -18,7 +18,7 @@ computer. Three to four sentences per case: enough to see seconds, not tenths.
 
 | A conversation needs | State | Seen in the run |
 |---|---|---|
-| Start by tap, hold or key | built | Works. The key and `app.listen` start the chat that is **on screen**, not the main session (read in the code) |
+| Start by tap, hold or key | built | Works. The key and `app.listen` start the chat that is **on screen**, not the main session (read in the code; since slice 4 the main session) |
 | Hearing | built | Local, 68 MB model, German. Listens 3.7 s after the first tap |
 | Hearing each sentence a second time with a larger model | built, though ADR 0010 says it was withdrawn | 0.6 to 1 s slower per turn, about 900 MB more, text no better here |
 | End of turn | built | A finished sentence leaves after 2.6 s, a pause of 2.5 s inside a sentence does not split it. "Stopp." needs 4.5 s |

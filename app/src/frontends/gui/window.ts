@@ -88,6 +88,7 @@ import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { hostname } from 'node:os';
 
+import type { SessionConfigOption } from '@lotsman/acp/types';
 import {
   archivedIds,
   agentRefOf,
@@ -171,6 +172,11 @@ import {
   type ShelfOp,
   encodeTarget,
   nameSession,
+  type SessionToName,
+  HOST_YES,
+  controlFor,
+  projectConfigOptions,
+  resolveOffered,
 } from '@lotsman/core';
 import {
   modelInUse,
@@ -197,15 +203,18 @@ import {
   type McpDefaultsKeeper,
   type OwnFolderHost,
   type QuestionElsewhere,
+  type ChatFace,
+  type TalkViewOptions,
 } from '@lotsman/widget';
 import {
+  APP_ID,
   APP_NAME,
   COLLAPSE_WIDTH_PX,
   WINDOW_HEIGHT,
   WINDOW_MIN_WIDTH_PX,
   WINDOW_WIDTH,
 } from './constants.ts';
-import type { AppDictation } from './dictation-hook.ts';
+import { noConversation, type AppDictation } from './dictation-hook.ts';
 import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
 import { MemoryAgent, type MemoryAgentPorts } from '../../core/memory-agent.ts';
@@ -237,6 +246,10 @@ import {
   type QuietHours,
   type VoiceNotice,
 } from '../../core/voice-notices.ts';
+import { pageSessions } from '../../core/page-sessions.ts';
+import { knownFolder, speakStart } from '../../core/spoken-start.ts';
+import { PageList } from './page-list.ts';
+import { buildStartCard } from './start-card.ts';
 import { DiedAtWork } from '../../core/died-at-work.ts';
 import type { HandedOver, HostWatcher } from '../../core/host-relink.ts';
 import {
@@ -257,6 +270,7 @@ import {
   type Unfinished,
 } from './self-control-host.ts';
 import {
+  agentModeOf,
   MAIN_SESSION_ROLE,
   mainSessionCwd,
   mintMainToken,
@@ -282,6 +296,7 @@ import {
   type SessionToolsScope,
 } from '../../core/settings.ts';
 import {
+  isDeskNotice,
   mainSessionLimits,
   SessionDesk,
   type DeskDevice,
@@ -665,6 +680,9 @@ export interface MainWindowOptions {
   /** *Text only*: the answers of a conversation are written, not spoken (ADR 0061, point 2.4). */
   readonly textOnly?: boolean;
   readonly onTextOnly?: (on: boolean) => void;
+  /** How the main session is shown: its page for talking, or its text (ADR 0061, point 7). Absent: the page. */
+  readonly mainFace?: ChatFace;
+  readonly onMainFace?: (face: ChatFace) => void;
   /** Say after a conversation, once, what a session it left working came to. Absent: a notification only. */
   readonly speakPromised?: () => boolean;
   readonly quietHours?: () => QuietHours;
@@ -678,11 +696,11 @@ export interface MainWindowOptions {
   readonly conversationPatience?: () => Patience;
   /** Push to talk's recogniser and microphone, handed to the widget unchanged. `main.ts` owns the choice. */
   readonly dictation?: AppDictation;
-  /** The power-key hold (`app.hold`, `app.hold-cancel`): bound to this window's push to talk once it exists. */
+  /** The power-key hold (`app.hold`, `app.hold-cancel`): push to talk to the main session. */
   readonly hold?: HoldGesture;
   /** Priel's touch widgets, when the library is installed; absent, every widget is the plain GTK one. */
   readonly priel?: PrielKit;
-  /** `app.listen`: the one entry point to hands-free (mic tap, F8, later a hardware key). */
+  /** `app.listen` (F8, later a hardware key): the conversation with the main session. */
   readonly listen?: ListenSwitch;
   /** The clock, injected so a screenshot run is the only place a real one is used. */
   readonly now?: () => string;
@@ -755,6 +773,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       reserved: this.#mainChats.has(chat) || this.#resetSlots.has(chat),
       // An agent's unasked start still on the way (ADR 0023): neither retired nor reused until it settles.
       startPending: this.#proposed.has(chat) && !this.#askedCards.has(chat) && !startFailed(chat),
+      startWaits: this.#pageStarts.has(chat),
     }),
   );
   /**
@@ -824,6 +843,16 @@ export class MainWindow extends Adw.ApplicationWindow {
    * keeping it would only hide it.
    */
   readonly #askedCards = new Set<LotsmanChat>();
+  /**
+   * The proposed starts that wait on the main session's page, or behind the banner, because their card would have
+   * ended a conversation. One is answered there (`#answerStart`), or its card is opened after all.
+   */
+  readonly #pageStarts = new Map<LotsmanChat, PageStart>();
+  /** The sessions under a main chat's talk view. */
+  readonly #pageLists = new WeakMap<LotsmanChat, PageList>();
+  #mainFace: ChatFace;
+  /** What to do as soon as the main session is on screen: it may have to end its last run first. */
+  #onceMain: ((chat: LotsmanChat) => void) | null = null;
   /** Chats seen running a turn here: naming waits for a turn this window watched end (ADR 0039). */
   readonly #ranTurn = new WeakSet<LotsmanChat>();
   /** Sessions a naming job was tried for in this run, whatever came of it: never twice. */
@@ -1028,6 +1057,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       : null;
     this.#readAloud = options.readAloud;
     this.#textOnly = options.textOnly;
+    this.#mainFace = options.mainFace ?? 'talk';
     this.#dictationAutoSend = options.dictationAutoSend;
     if (options.mainSession) {
       this.#mainToken = mintMainToken();
@@ -1238,13 +1268,22 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installProcessorUse();
     this.#installSearch(app);
     if (options.shelf) this.#installShelf(options.shelf);
-    // The voice belongs to the chat on screen: a hold or a listen never reaches a hidden one.
+    // The keys talk to the main session, whatever is on screen (ADR 0061); a chat's own buttons talk to that chat.
+    // It is brought to the front for it: a hidden chat never hears.
     options.hold?.attach({
-      press: () => void this.#pool.visible?.holdPress(() => options.hold?.held === true),
+      press: () => this.#withMain((chat) => void chat.holdPress(() => options.hold?.held === true)),
       release: () => this.#pool.visible?.holdRelease(),
       cancel: () => this.#pool.visible?.holdCancel(),
     });
-    options.listen?.attach(() => this.#pool.visible?.toggleListening());
+    options.listen?.attach(() => this.#withMain((chat) => chat.toggleListening()));
+    // Nothing is drawn behind a locked screen.
+    this.#screenLock.onChange((locked) => {
+      for (const chat of this.#pool.all) chat.setSeen(!locked);
+    });
+    // More sessions fit under the talk view of a tall window.
+    for (const change of ['notify::default-height', 'notify::maximized', 'notify::fullscreened'] as const)
+      this.connect(change, () => this.#onActivity());
+    this._split.connect('notify::collapsed', () => this.#onActivity());
     this.#load(start);
     if (options.selfControl) this.#startSelfControl(options.selfControl);
     this.#applyDevHooks(options.hooks);
@@ -1356,6 +1395,14 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     let hosted: HostedSession | null = null;
     const service = options.sessionService;
+    // The main session has its page also where nothing can listen: for writing, the last words and the sessions.
+    const hearing = options.dictation?.conversation ?? (main ? noConversation() : undefined);
+    const pageList = main
+      ? new PageList({
+          onOpen: (id) => this.#openListed(id),
+          onAllChats: () => (this._split.showContent = false),
+        })
+      : null;
     const built = new LotsmanChat({
       ...(options.remoteBackend ? { backend: options.remoteBackend } : {}),
       ...(service && !options.remoteBackend
@@ -1480,10 +1527,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         options.onReadAloud?.(on);
       },
       ...(options.dictation ? { dictation: options.dictation } : {}),
-      ...(options.dictation?.conversation
+      ...(pageList ? { talkView: this.#talkView(() => chat, pageList) } : {}),
+      ...(hearing
         ? {
             conversation: {
-              engine: options.dictation.conversation,
+              engine: hearing,
               ...(options.conversationIdleSeconds !== undefined
                 ? { silenceSeconds: options.conversationIdleSeconds }
                 : {}),
@@ -1537,7 +1585,9 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (made) this.#hosted.set(built, made);
     if (token !== null) this.#tokens.set(built, token);
     if (main) this.#mainChats.add(built);
+    if (pageList) this.#pageLists.set(built, pageList);
     built.setForeground(false);
+    if (this.#screenLock.locked) built.setSeen(false);
     if (options.updates) built.setUpdates(options.updates.offers);
     for (const [agentId, at] of this.#adapterChanges) built.markAdapterChanged(agentId, at);
     this.#stack.add_child(built);
@@ -1572,6 +1622,9 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (this.#readAloud !== undefined && chat.readAloudOffered && chat.readAloudOn !== this.#readAloud)
       chat.setReadAloud(this.#readAloud);
     if (this.#textOnly !== undefined) chat.setTextOnly(this.#textOnly);
+    const once = this.#onceMain;
+    this.#onceMain = null;
+    if (this.#mainChats.has(chat)) once?.(chat);
     this.#onActivity();
   }
 
@@ -1619,12 +1672,13 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (shown?.turnRunning && shown.openSessionId && this.#sessions.main.isArchived(shown.openSessionId))
         this.#syncStore();
       this.#tellAloud(talking);
+      this.#showPageList();
       this.#deliverNotices();
       this.#nameFinished();
       // An agent's start that failed is answered now ("did not start", which is then true), so the
       // chat is no longer pending and the usual rules retire it once its failure was seen.
       for (const chat of Array.from(this.#proposed.keys()))
-        if (!this.#askedCards.has(chat) && startFailed(chat))
+        if (!this.#askedCards.has(chat) && !this.#pageStarts.has(chat) && startFailed(chat))
           this.#settleProposal(chat, null, startFailure(chat));
       this.#waitingBanner.revealed = this.#cutByHost === null && this.#waitingHidden() !== undefined;
       this.#scheduleSweep();
@@ -1821,8 +1875,12 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** A hidden chat that waits. Not the parent of the subagent on screen, whose question is right there. */
   #waitingHidden(): LotsmanChat | undefined {
     const shown = this.#pool.visible;
+    const parent = shown?.isSubagent && shown.awaitingPerson ? this.#openRecord?.parent : undefined;
+    const page = this.#mainPage();
     return this.#pool.waitingHidden(
-      shown?.isSubagent && shown.awaitingPerson ? this.#openRecord?.parent : undefined,
+      (chat) =>
+        (parent !== undefined && chat.openSessionId === parent) ||
+        (page !== null && this.#onPage(page, chat)),
     );
   }
 
@@ -1830,6 +1888,10 @@ export class MainWindow extends Adw.ApplicationWindow {
   #openWaiting(): void {
     const chat = this.#waitingHidden();
     if (!chat) return;
+    if (this.#pageStarts.delete(chat)) {
+      this.#showProposal(chat);
+      return;
+    }
     const id = chat.openSessionId;
     const record = id === null ? undefined : this.#sessions.select(id);
     if (record) {
@@ -1869,6 +1931,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** Shut a hidden chat's agent down and drop the widget, keeping its unsent text for the next open. */
   #retire(chat: LotsmanChat, keepDraft = true): void {
     this.#pool.remove(chat);
+    this.#pageStarts.delete(chat);
     this.#parkToken(chat);
     this.#settleProposal(chat, null);
     this.#newChatParent.delete(chat);
@@ -2079,7 +2142,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           // Said as a failure: nobody set it aside.
           this.#settleProposal(chat, null, 'folder');
           discard();
-        } else if (ask) this.#showProposal(chat);
+        } else if (ask) this.#offerStart(chat, { spec, prompt, asksFor, parent });
       });
       return settled;
     }
@@ -2087,8 +2150,89 @@ export class MainWindow extends Adw.ApplicationWindow {
       discard();
       return settled;
     }
-    if (ask) this.#showProposal(chat);
+    if (ask) this.#offerStart(chat, { spec, prompt, asksFor, parent });
     return settled;
+  }
+
+  /**
+   * A filled card waits for the person. It takes the screen, as before, unless that would end what they are doing by
+   * voice or on the main session's page: then it waits there, as a question that a tap answers, or a "ja" where the
+   * voice can say it all (`speakStart`).
+   */
+  #offerStart(chat: LotsmanChat, start: PageStart): void {
+    const shown = this.#pool.visible;
+    if (!shown || !(shown.listening || shown.recording || shown.face === 'talk')) {
+      this.#showProposal(chat);
+      return;
+    }
+    if (this.#closing) return;
+    this.#pageStarts.set(chat, start);
+    this.#onActivity();
+  }
+
+  /** Yes or No to a proposed start that waits on the page. No is setting it aside, and is told like that. */
+  #answerStart(chat: LotsmanChat, yes: boolean): void {
+    const start = this.#pageStarts.get(chat);
+    if (!start) return;
+    this.#pageStarts.delete(chat);
+    if (yes) {
+      chat.clearDraft();
+      chat.prompt(start.prompt);
+    } else this.#retire(chat);
+    this.#onActivity();
+  }
+
+  /** A proposed start as one of the questions of the page or the conversation in `stage`. */
+  #startQuestion(chat: LotsmanChat, start: PageStart, sessions: readonly SessionToName[]): QuestionElsewhere {
+    const { spec, prompt, asksFor } = start;
+    const offered = this.#options.configCache?.read(agentKey(spec.agent.id, spec.agent.account)) ?? null;
+    const model = spec.model === undefined ? null : offeredName(offered, spec.model);
+    const agent = findNewChatAgent(this.#newChatAgents, spec.agent);
+    const label = this.#newChatAgents[agent]?.label ?? spec.agent.id;
+    return {
+      id: `start ${this.#startId(chat)}`,
+      cwd: spec.cwd,
+      from: null,
+      title: spec.title ?? _('New session'),
+      said: speakStart(spec, {
+        agent: label,
+        model,
+        agentMode: agentModeOf(offered),
+        asksFor,
+        known: knownFolder(
+          spec.cwd,
+          mainSessionLimits(this.#options.mainSession?.settings()).roots,
+          this.#records,
+        ),
+        others: sessions,
+      }),
+      answer: (option) => this.#answerStart(chat, option === HOST_YES),
+      card: () =>
+        buildStartCard(
+          {
+            spec,
+            agent: label,
+            model: model ?? spec.model ?? null,
+            prompt,
+            asksFor,
+            home: this.#options.newChat?.home ?? null,
+          },
+          {
+            answer: (yes) => this.#answerStart(chat, yes),
+            full: () => {
+              if (this.#pageStarts.delete(chat)) this.#showProposal(chat);
+            },
+          },
+        ),
+    };
+  }
+
+  readonly #startIds = new WeakMap<LotsmanChat, number>();
+  #startsCounted = 0;
+  #startId(chat: LotsmanChat): number {
+    const id = this.#startIds.get(chat) ?? ++this.#startsCounted;
+    this.#startIds.set(chat, id);
+    return id;
   }
 
   /** A filled card that waits for the person. */
@@ -2564,6 +2708,87 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
   }
 
+  // ─── the main session's page (ADR 0061, point 7) ────────────────────────────────────────────
+
+  /** What makes the main session's chat its page: the widget's talk view, with its sessions under it. */
+  #talkView(chat: () => LotsmanChat | null, list: PageList): TalkViewOptions {
+    const icons = Gtk.IconTheme.get_for_display(this.get_display());
+    const boat = `${APP_ID}-symbolic`;
+    return {
+      face: this.#mainFace,
+      onFace: (face, chosen) => {
+        const built = chat();
+        if (chosen) {
+          this.#mainFace = face;
+          this.#options.onMainFace?.(face);
+        }
+        // The keyboard moves another entry now.
+        if (built && built === this.#pool.visible) this.#keyboardInset?.follow(built.keyboardTargets);
+        this.#onActivity();
+      },
+      ...(icons.has_icon(boat) ? { icon: boat } : {}),
+      below: list.widget,
+      person: (text) => !isDeskNotice(text),
+    };
+  }
+
+  /** The main session's chat while its page is what the person sees. */
+  #mainPage(): LotsmanChat | null {
+    const shown = this.#pool.visible;
+    return shown && this.#mainChats.has(shown) && shown.face === 'talk' ? shown : null;
+  }
+
+  /** Whether what waits in `chat` stands on the page of `page`. */
+  #onPage(page: LotsmanChat, chat: LotsmanChat): boolean {
+    if (this.#pageStarts.has(chat)) return true;
+    const id = chat.openSessionId;
+    const holder = page.openSessionId;
+    return id !== null && holder !== null && this.#desk.isBelow(id, holder);
+  }
+
+  #showPageList(): void {
+    const page = this.#mainPage();
+    const list = page && this.#pageLists.get(page);
+    if (!page || !list) return;
+    const main = page.openSessionId;
+    const mark = (id: string): RowActivity | null => this.#sessions.main.activityOf(id);
+    const count = this.get_height() >= TALL_PX ? PAGE_ROWS_TALL : PAGE_ROWS;
+    const rows = pageSessions(
+      this.#records.filter(
+        (record) =>
+          record.id !== this.#mainPin && !isAgentChild(record) && !this.#sessions.main.isArchived(record.id),
+      ),
+      mark,
+      (id) => main !== null && this.#desk.isBelow(id, main),
+      count,
+    );
+    list.show(
+      rows.map((record) => ({ record, mark: mark(record.id) })),
+      this._split.collapsed,
+    );
+  }
+
+  /**
+   * Do something with the main session, on screen: the keys that talk to it. A conversation that is on elsewhere keeps
+   * them, or a second press would not end it. Without a main session here they reach the chat on screen.
+   */
+  #withMain(act: (chat: LotsmanChat) => void): void {
+    const shown = this.#pool.visible;
+    const { mainSession, newChat, noAgent } = this.#options;
+    if (
+      !mainSession ||
+      newChat === null ||
+      noAgent ||
+      shown?.listening ||
+      (shown && this.#mainChats.has(shown))
+    ) {
+      if (shown) act(shown);
+      return;
+    }
+    this.#onceMain = act;
+    this.#openMain();
+  }
+
   /** The chat the person is talking to. A hidden one never listens (`setForeground`). */
   #talkingChat(): LotsmanChat | null {
     const shown = this.#pool.visible;
@@ -2583,31 +2808,46 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** The person's side of what happens in other sessions, in a voice (ADR 0061, point 2). */
   #tellAloud(talking: LotsmanChat | null): void {
-    if (talking) {
-      talking.setQuestionsElsewhere(this.#questionsFor(talking));
-      if (this.#voiceNotices.pending) talking.speakNotices();
-    }
+    const stage = talking ?? this.#mainPage();
+    stage?.setQuestionsElsewhere(this.#questionsFor(stage));
+    if (talking && this.#voiceNotices.pending) talking.speakNotices();
     const promised = this.#voiceNotices.takePromised((id) => this.#waitsNow(id));
     if (promised.length > 0) void this.#tellPromised(promised);
   }
 
-  /** What waits in the sessions the conversation in `talking` has started, and in theirs. */
+  /** What waits in the sessions `talking` has started, and in theirs, and the starts that wait for a yes. */
   #questionsFor(talking: LotsmanChat): QuestionElsewhere[] {
     const holder = talking.openSessionId;
-    if (holder === null) return [];
-    return this.#pool.all.flatMap((chat) => {
-      const id = chat.openSessionId;
-      // A subagent's question stands in its parent's chat too.
-      if (id === null || chat === talking || chat.isSubagent || !this.#desk.isBelow(id, holder)) return [];
-      const waiting = chat.waitingQuestions;
-      if (waiting.length === 0) return [];
-      const others = this.#records
+    const others = (): SessionToName[] =>
+      this.#records
         .filter((record) => !this.#sessions.main.isArchived(record.id))
         .map((record) => ({ id: record.id, title: labelOf(record), cwd: record.cwd }));
-      const session = others.find((one) => one.id === id);
-      const from = session ? nameSession(session, others) : null;
-      return waiting.map((one) => ({ ...one, id: `${id} ${one.id}`, from }));
-    });
+    // The main session's page is for all of them; another conversation says only its own.
+    const starts = [...this.#pageStarts].filter(
+      ([, { parent }]) =>
+        this.#mainChats.has(talking) ||
+        (holder !== null && parent !== null && (parent === holder || this.#desk.isBelow(parent, holder))),
+    );
+    const asked = starts.map(([chat, start]) => this.#startQuestion(chat, start, others()));
+    if (holder === null) return asked;
+    return this.#pool.all
+      .flatMap((chat) => {
+        const id = chat.openSessionId;
+        // A subagent's question stands in its parent's chat too.
+        if (id === null || chat === talking || chat.isSubagent || !this.#desk.isBelow(id, holder)) return [];
+        const waiting = chat.waitingQuestions;
+        if (waiting.length === 0) return [];
+        const all = others();
+        const session = all.find((one) => one.id === id);
+        const from = session ? nameSession(session, all) : null;
+        return waiting.map((one) => ({
+          ...one,
+          id: `${id} ${one.id}`,
+          from,
+          ...(session ? { title: session.title } : {}),
+        }));
+      })
+      .concat(asked);
   }
 
   /** After a conversation: aloud where the person allowed it and this is no time for silence, else shown. */
@@ -5224,9 +5464,33 @@ function startFailure(chat: LotsmanChat): string {
   return attachment.status === 'failed' ? attachment.kind : 'start';
 }
 
+/** A proposed start as the desk filed it, while it waits on the page. */
+interface PageStart {
+  readonly spec: NewSessionSpec;
+  readonly prompt: string;
+  readonly asksFor: readonly string[];
+  /** The session that asked for it. */
+  readonly parent: string | null;
+}
+
+/** Sessions under the talk view: on a phone the two that matter most, and more from this height on. */
+const PAGE_ROWS = 2;
+const PAGE_ROWS_TALL = 5;
+const TALL_PX = 900;
+
+/** The name `model` has with its agent; `undefined` when the agent does not offer it, or nobody has asked yet. */
+function offeredName(options: SessionConfigOption[] | null, model: string): string | undefined {
+  const control = controlFor(projectConfigOptions(options), 'model');
+  const id = resolveOffered(control, model);
+  return control?.kind === 'select' ? control.values.find(({ value }) => value === id)?.name : undefined;
+}
+
 function factsOf(
   chat: LotsmanChat,
-  window: { readonly reserved: boolean; readonly startPending: boolean },
+  {
+    startWaits,
+    ...window
+  }: { readonly reserved: boolean; readonly startPending: boolean; readonly startWaits: boolean },
 ): ChatFacts {
   // The page of a subagent holds nothing: its parent's chat has the work, the question and the failure, and
   // the host says what its row shows. So it goes as soon as it is hidden.
@@ -5235,7 +5499,7 @@ function factsOf(
     ...window,
     sessionId: chat.openSessionId,
     running: holds && (chat.turnRunning || chat.snapshot.changingAccount === true),
-    waiting: holds && chat.awaitingPerson,
+    waiting: startWaits || (holds && chat.awaitingPerson),
     queued: chat.queued,
     draft: chat.unsent.trim() !== '',
     started: chat.hasChat,

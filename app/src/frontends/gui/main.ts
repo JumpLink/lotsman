@@ -202,7 +202,9 @@ import {
   promisedNoticesSetting,
   withConversationPatience,
   withPromisedNotices,
+  withMainFace,
   withTextOnly,
+  type MainFace,
   speechSetting,
   withSpeech,
   agentUpdatesSetting,
@@ -1306,6 +1308,18 @@ const status = await runAdwaitaApp({
         } catch (error) {
           console.log(
             `lotsman: could not remember text only — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
+      ...(readSettings(paths.settingsFile).settings.mainFace
+        ? { mainFace: readSettings(paths.settingsFile).settings.mainFace! }
+        : {}),
+      onMainFace: (face: MainFace) => {
+        try {
+          saveSettings(paths.settingsFile, withMainFace(readSettings(paths.settingsFile).settings, face));
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember how the main session is shown — ${error instanceof Error ? error.message : String(error)}`,
           );
         }
       },
