@@ -99,6 +99,7 @@ packages/core/src/host/agent-copies.ts
 packages/core/src/host/chat-backend.ts
 packages/core/src/host/child-chat.ts
 packages/core/src/host/device-desk.ts
+packages/core/src/host/device-tunnels.ts
 packages/core/src/hosted-speech.ts
 packages/core/src/host/folders.ts
 packages/core/src/host/host-calls.ts
@@ -155,6 +156,7 @@ packages/core/src/paste-gate.ts
 packages/core/src/paths.ts
 packages/core/src/permission-mode.ts
 packages/core/src/permission.ts
+packages/core/src/permission-words.ts
 packages/core/src/policy.ts
 packages/core/src/processor/load.ts
 packages/core/src/processor/look.ts

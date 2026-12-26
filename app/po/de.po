@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-26 00:47+0100\n"
+"POT-Creation-Date: 2026-12-26 01:53+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1007,7 +1007,8 @@ msgstr "Darf sie im Ordner {folder} mit {agent} starten?"
 #: app/src/core/spoken-start.ts:73
 msgid ""
 "May it start in the folder {folder}, with {agent} and the model {model}?"
-msgstr "Darf sie im Ordner {folder} mit {agent} und dem Modell {model} starten?"
+msgstr ""
+"Darf sie im Ordner {folder} mit {agent} und dem Modell {model} starten?"
 
 #: app/src/core/take-over-source.ts:73
 msgid "There is no such session here."
@@ -4879,15 +4880,15 @@ msgstr "In einem eigenen Ordner, erstellt aus"
 msgid "Permissions"
 msgstr "Berechtigungen"
 
-#: app/src/frontends/gui/start-card.ts:58
+#: app/src/frontends/gui/start-card.ts:60
 msgid "Wants MCP servers the asking session does not have"
 msgstr "Möchte MCP-Server, die die fragende Sitzung nicht hat"
 
-#: app/src/frontends/gui/start-card.ts:61
+#: app/src/frontends/gui/start-card.ts:66
 msgid "First message"
 msgstr "Erste Nachricht"
 
-#: app/src/frontends/gui/start-card.ts:72
+#: app/src/frontends/gui/start-card.ts:77
 msgid "Show everything"
 msgstr "Alles zeigen"
 
