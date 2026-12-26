@@ -136,10 +136,9 @@ void (async () => {
 
   view = open();
   await pause(500);
-  const lost = all(
-    view.dialog,
-    (w) => w instanceof Adw.ActionRow && w.activatable,
-  ).find((w) => all(w, (c) => c instanceof Gtk.Image && c.iconName === 'dialog-warning-symbolic').length > 0);
+  const lost = all(view.dialog, (w) => w instanceof Adw.ActionRow && w.activatable).find(
+    (w) => all(w, (c) => c instanceof Gtk.Image && c.iconName === 'dialog-warning-symbolic').length > 0,
+  );
   (lost as Adw.ActionRow).activate();
   await shoot(window, 'lost');
   const rows = all(window, (w) => w instanceof Adw.AlertDialog).flatMap((d) =>

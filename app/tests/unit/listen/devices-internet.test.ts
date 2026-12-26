@@ -90,11 +90,17 @@ async function twoDevices(dir: string) {
 
 const FAST = { link: { baseDelayMs: 40, maxDelayMs: 200, staggerMs: 20 }, syncMs: 50 };
 
+/** Away from home: nobody knows where the others are. */
+function forgetAddresses(list: DeviceList): void {
+  const known = list.list().flatMap(({ id, addresses }) => addresses.map((address) => ({ id, address })));
+  for (const { id, address } of known) list.removeAddress(id, address);
+}
+
 /** A node on the files of `dir`, without a beacon. `refresh` is what the app does every few seconds. */
 function nodeIn(dir: string, name: string, tunnels?: (id: string, link: FrameLink) => void) {
   const store = deviceStore(devicePaths(dir));
   const { list } = store.read();
-  for (const { id, addresses } of list.list()) for (const a of [...addresses]) list.removeAddress(id, a);
+  forgetAddresses(list);
   const log: string[] = [];
   const node = new DeviceNode({
     identity: store.identity(),
@@ -119,8 +125,7 @@ function nodeIn(dir: string, name: string, tunnels?: (id: string, link: FrameLin
     log,
     refresh: () => {
       const fresh = store.read().list;
-      for (const { id, addresses } of fresh.list())
-        for (const a of [...addresses]) fresh.removeAddress(id, a);
+      forgetAddresses(fresh);
       node.refreshDevices(fresh);
     },
   };
