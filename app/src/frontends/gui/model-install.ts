@@ -1,18 +1,18 @@
 /**
  * Fetching a speech model so that a failure has a reason.
  *
- * `@gjsify/speech-recognition` answers a failed download with a bare `false`, which left the line
- * under the composer at "could not be installed". On 14 Dec 2026 the model's host replaced a file
- * on the branch the manifest fetched from; every first download was refused for its size, and
- * nothing said so. This module runs the download through `@gjsify/model-store` itself, from the
- * commit the manifest's digests were measured at, and names what went wrong by what was observed
- * (the request threw, the status, the declared size, the error code), never by an error's wording.
+ * `@gjsify/speech-recognition` fetches and checks the files, and hands a failure over as an error for
+ * the log. The person needs a sentence, in their language. So the requests are watched on their way
+ * through, and what went wrong is named by what was observed (the request threw, the status, the
+ * declared size, the error code), never by an error's wording.
  *
- * No `gi://` here: the store and `fetch` are handed in.
+ * No `gi://` here: the install and `fetch` are handed in.
  */
-import type { FetchLike } from '@gjsify/model-store';
+import type { SpeechRecognitionInstallOptions } from '@gjsify/speech-recognition';
 
 import { _, fmt } from '../../i18n.ts';
+
+export type FetchLike = NonNullable<SpeechRecognitionInstallOptions['fetchImpl']>;
 
 export type InstallFailure =
   | { readonly kind: 'unreachable' }
@@ -51,38 +51,9 @@ export function installFailureText(failure: InstallFailure): string {
   }
 }
 
-/**
- * The Hugging Face commits the manifest's sizes and digests were measured at. A branch can be
- * rewritten under a digest, a commit cannot.
- */
-const PINNED_REVISIONS: Readonly<Record<string, string>> = {
-  'csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8': 'ed5d745623472f97cfc2e6c2916ee248798fc5a8',
-  'csukuangfj/sherpa-onnx-streaming-zipformer-de-kroko-2025-08-06':
-    '887db3d083240198c2d2b99fb66cfcfe6948ced8',
-};
-
-const HF_BRANCH_URL = /^https:\/\/huggingface\.co\/([^/]+\/[^/]+)\/resolve\/main\/(.+)$/;
-
-/** `…/resolve/main/…` of a repository pinned above becomes `…/resolve/<commit>/…`; anything else stays. */
-export function pinModelUrl(url: string): string {
-  const match = HF_BRANCH_URL.exec(url);
-  const revision = match ? PINNED_REVISIONS[match[1]!] : undefined;
-  return match && revision ? `https://huggingface.co/${match[1]}/resolve/${revision}/${match[2]}` : url;
-}
-
 export interface FetchedFile {
   readonly url: string;
   readonly bytes: number;
-}
-
-export interface FetchedModel {
-  readonly id: string;
-  readonly files: readonly FetchedFile[];
-}
-
-/** The same entry, fetched from the pinned commits. */
-export function pinModel<M extends FetchedModel>(model: M): M {
-  return { ...model, files: model.files.map((file) => ({ ...file, url: pinModelUrl(file.url) })) };
 }
 
 type Seen = 'nothing' | 'threw' | 'answered' | 'other-size' | { readonly status: number };
@@ -91,7 +62,7 @@ type Seen = 'nothing' | 'threw' | 'answered' | 'other-size' | { readonly status:
  * `inner`, remembering what the last request came to, so a failure of the download around it can
  * be named. A full answer (200) declaring another size than the manifest's is the changed file.
  */
-export function watchFetch(
+function watchFetch(
   inner: FetchLike,
   files: readonly FetchedFile[],
 ): { readonly fetch: FetchLike; failure(error: unknown): InstallFailure } {
@@ -125,49 +96,55 @@ export function watchFetch(
   };
 }
 
-/** What `installModel` needs of a `ModelStore`. */
-export interface ModelInstaller {
-  install(
-    id: string,
-    options: {
-      signal?: AbortSignal;
-      fetch?: FetchLike;
-      monitor?: (monitor: EventTarget) => void;
-    },
-  ): Promise<unknown>;
-}
+/** A download's progress as the ports want it: the part that has arrived, 0 to 1. */
+export type Progress = (fraction: number) => void;
+
+/** What gjsify's `install()` takes besides the languages. It resolves `false` after `onError`, and after an abort. */
+export type InstallHooks = Pick<
+  SpeechRecognitionInstallOptions,
+  'fetchImpl' | 'onError' | 'onProgress' | 'signal'
+>;
 
 /**
- * Fetch `model` into the store's cache. Rejects with {@link ModelInstallError}; an abort rejects
- * with whatever the store threw for it, which nobody is shown.
+ * `install` for the model made of `files`, with a reason when it fails: rejects with
+ * {@link ModelInstallError}, and with the abort itself after one, which nobody is shown.
+ *
+ * gjsify joins a second call to a running download only when both bring the same `fetch`. So calls
+ * that overlap share one watch, and the next download starts with a fresh one.
  */
-export async function installModel(
-  store: ModelInstaller,
-  model: FetchedModel,
+export function explainedInstall(
+  files: readonly FetchedFile[],
   fetchImpl: FetchLike,
-  signal?: AbortSignal,
-  onProgress?: (fraction: number) => void,
-): Promise<void> {
-  const watch = watchFetch(fetchImpl, model.files);
-  try {
-    await store.install(model.id, {
-      fetch: watch.fetch,
-      ...(signal ? { signal } : {}),
-      ...(onProgress
-        ? {
-            monitor: (monitor: EventTarget) =>
-              monitor.addEventListener('downloadprogress', (event) => {
-                const { receivedBytes, totalBytes } = event as unknown as {
-                  receivedBytes: number;
-                  totalBytes: number;
-                };
-                if (totalBytes > 0) onProgress(receivedBytes / totalBytes);
-              }),
-          }
-        : {}),
-    });
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    throw new ModelInstallError(watch.failure(error), error instanceof Error ? error.message : String(error));
-  }
+  install: (hooks: InstallHooks) => Promise<boolean>,
+): (signal?: AbortSignal, onProgress?: Progress) => Promise<boolean> {
+  let shared: { readonly watch: ReturnType<typeof watchFetch>; calls: number } | null = null;
+  return async (signal, onProgress) => {
+    const mine = (shared ??= { watch: watchFetch(fetchImpl, files), calls: 0 });
+    mine.calls++;
+    let failed: { readonly error: unknown } | undefined;
+    const onError = (error: unknown): void => void (failed = { error });
+    try {
+      const cached = await install({
+        fetchImpl: mine.watch.fetch,
+        onError,
+        ...(signal ? { signal } : {}),
+        ...(onProgress
+          ? // A total of 0 (unknown) says nothing.
+            { onProgress: ({ received, total }) => void (total > 0 && onProgress(received / total)) }
+          : {}),
+      });
+      if (cached) return true;
+      signal?.throwIfAborted();
+      if (!failed) return false;
+      const { error } = failed;
+      // The call this one had joined was aborted.
+      if ((error as { name?: unknown } | null)?.name === 'AbortError') throw error;
+      throw new ModelInstallError(
+        mine.watch.failure(error),
+        error instanceof Error ? error.message : String(error),
+      );
+    } finally {
+      if (--mine.calls === 0) shared = null;
+    }
+  };
 }
