@@ -461,8 +461,9 @@ and also records changes that are not a release of their own.
 ### Fixed
 
 - **More of the window speaks German**: what is said about privacy where a provider or a server of your own is
-  added, how a login ends, when an agent cannot be reached, "Model" under a chat, and others. CI now fails on a text
-  of a window that nobody marked for translation (`dev/unmarked-texts.js`).
+  added, how a login ends, when an agent cannot be reached, "Model" under a chat, and others. In a conversation the
+  notice that a session is done, and a proposed session, are said in German too. CI now fails on a text of a window
+  that nobody marked for translation (`dev/unmarked-texts.js`).
 - **The window and the About dialog say "Lotsman"** with a capital letter, like the website and the app's entry.
 - **An open chat with a session on another device goes on when the connection changes**
   ([ADR 0059](docs/adr/0059-devices-over-the-internet.md) §13), for example when a phone changes the network. It ended with

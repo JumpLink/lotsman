@@ -207,3 +207,14 @@ export function unmarkedTexts(root, files) {
     return checked ? inTypeScript(file, source, true) : [];
   });
 }
+
+/** Files of the app that translate with the packages' catalogue, which does not have the app's texts. */
+export function wrongTranslator(root, files) {
+  return files.filter(
+    (file) =>
+      file.startsWith('app/') &&
+      [
+        ...readFileSync(`${root}/${file}`, 'utf8').matchAll(/^import \{([^}]*)\} from '@lotsman\/core';$/gm),
+      ].some(([, names]) => names.split(',').some((name) => MARKS.has(name.trim()))),
+  );
+}

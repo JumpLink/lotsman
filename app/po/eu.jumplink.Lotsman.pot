@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-26 02:19+0100\n"
+"POT-Creation-Date: 2026-12-26 02:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -890,23 +890,23 @@ msgstr ""
 msgid "These files may still name it: {files}"
 msgstr ""
 
-#: app/src/core/spoken-start.ts:48
+#: app/src/core/spoken-start.ts:49
 msgid "A new session is proposed."
 msgstr ""
 
-#: app/src/core/spoken-start.ts:48
+#: app/src/core/spoken-start.ts:49
 msgid "That only works with a tap."
 msgstr ""
 
-#: app/src/core/spoken-start.ts:69
+#: app/src/core/spoken-start.ts:70
 msgid "A new session is proposed: {title}."
 msgstr ""
 
-#: app/src/core/spoken-start.ts:72
+#: app/src/core/spoken-start.ts:73
 msgid "May it start in the folder {folder}, with {agent}?"
 msgstr ""
 
-#: app/src/core/spoken-start.ts:73
+#: app/src/core/spoken-start.ts:74
 msgid ""
 "May it start in the folder {folder}, with {agent} and the model {model}?"
 msgstr ""
@@ -981,45 +981,45 @@ msgstr ""
 msgid "The folder {cwd} was not allowed."
 msgstr ""
 
-#: app/src/core/voice-notices.ts:47
+#: app/src/core/voice-notices.ts:49
 msgid "One session is done."
 msgid_plural "{count} sessions are done."
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/core/voice-notices.ts:49
+#: app/src/core/voice-notices.ts:51
 msgid "One session has failed."
 msgid_plural "{count} sessions have failed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/core/voice-notices.ts:51
+#: app/src/core/voice-notices.ts:53
 msgid "One session is waiting for you."
 msgid_plural "{count} sessions are waiting for you."
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/core/voice-notices.ts:59
+#: app/src/core/voice-notices.ts:61
 msgid "{titles} is done."
 msgstr ""
 
-#: app/src/core/voice-notices.ts:59
+#: app/src/core/voice-notices.ts:61
 msgid "{titles} are done."
 msgstr ""
 
-#: app/src/core/voice-notices.ts:61
+#: app/src/core/voice-notices.ts:63
 msgid "{titles} has failed."
 msgstr ""
 
-#: app/src/core/voice-notices.ts:61
+#: app/src/core/voice-notices.ts:63
 msgid "{titles} have failed."
 msgstr ""
 
-#: app/src/core/voice-notices.ts:63
+#: app/src/core/voice-notices.ts:65
 msgid "{titles} is waiting for you."
 msgstr ""
 
-#: app/src/core/voice-notices.ts:63
+#: app/src/core/voice-notices.ts:65
 msgid "{titles} are waiting for you."
 msgstr ""
 
