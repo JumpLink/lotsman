@@ -14,6 +14,13 @@ and also records changes that are not a release of their own.
   of it. A device says "Connected now, over the internet" while it is used.
 - ***Lost a device?* under the paired devices** locks one out and says what is left to do: the other devices and the relay.
 
+### Removed
+
+- **There is no package for Macs with an Intel processor any more.** 0.9.2 is the last version with one. It goes on
+  working and gets no updates, no security fixes either. gjsify, which Lotsman is built with, has stopped supporting these
+  Macs ([its ADR 0161](https://github.com/gjsify/gjsify/blob/main/docs/adr/0161-intel-macos-is-no-longer-a-target.md)).
+  Macs with Apple silicon are not affected.
+
 ## 0.9.2 — 2026-12-26
 
 Fixes for apps that embed the chat, and for messages between sessions.

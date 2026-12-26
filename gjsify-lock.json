@@ -24,7 +24,6 @@
     "typescript@^6.0.3",
     "@gjsify/adwaita-app@0.64.75",
     "@gjsify/node-runtime-darwin-arm64@0.64.75",
-    "@gjsify/node-runtime-darwin-x64@0.64.75",
     "@gjsify/node-runtime-win32-x64@0.64.75",
     "@gjsify/devtools-protocol@0.64.75",
     "@gjsify/npm-registry@0.64.75",
@@ -2336,18 +2335,6 @@
       ],
       "cpu": [
         "arm64"
-      ],
-      "optional": true
-    },
-    "node_modules/@gjsify/node-runtime-darwin-x64": {
-      "version": "0.64.75",
-      "resolved": "https://registry.npmjs.org/@gjsify/node-runtime-darwin-x64/-/node-runtime-darwin-x64-0.64.75.tgz",
-      "integrity": "sha512-EAGy4mgTxt/xM70GKdlYj75PKYeBvurGUNYGhoTwyGhy3NspcLPHtB0y/VLUmz13bZ2UUDRwhyQUjvUDgsvr+w==",
-      "os": [
-        "darwin"
-      ],
-      "cpu": [
-        "x64"
       ],
       "optional": true
     },

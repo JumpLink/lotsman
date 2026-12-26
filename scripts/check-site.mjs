@@ -37,8 +37,7 @@ if (!args.includes('--oauth-only')) {
     AppImage: /\.AppImage"/,
     deb: /_amd64\.deb"/,
     rpm: /\.rpm"/,
-    'macOS (Apple)': /\.macos\.arm64\.zip"/,
-    'macOS (Intel)': /\.macos\.x86_64\.zip"/,
+    macOS: /\.macos\.arm64\.zip"/,
     'Windows installer': /\.msi"/,
     'Windows folder': /\.windows\.x64\.zip"/,
   };

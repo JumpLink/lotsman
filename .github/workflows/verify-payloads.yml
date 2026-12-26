@@ -20,12 +20,6 @@ on:
         required: false
         default: ""
         type: string
-      expect_x64:
-        description: "Priel on macOS Intel: present, or absent (v0.8.0 ships Intel without it)"
-        required: false
-        default: present
-        type: choice
-        options: [present, absent]
 
 permissions:
   contents: read
@@ -33,24 +27,13 @@ permissions:
 
 jobs:
   macos:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15
-            zip: "*.macos.arm64.zip"
-            expect: present
-          - runner: macos-15-intel
-            zip: "*.macos.x86_64.zip"
-            expect: ${{ inputs.expect_x64 }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.tag }}
       RUN_ID: ${{ inputs.run_id }}
-      ZIP: ${{ matrix.zip }}
-      EXPECT: ${{ matrix.expect }}
+      ZIP: "*.macos.arm64.zip"
     steps:
       - name: Fetch the package
         run: |
@@ -94,8 +77,8 @@ jobs:
           line=$(grep -m1 '^lotsman: priel: ' "$log" || true)
           echo "saw: ${line:-<no priel line>}"
           case "$line" in
-            "lotsman: priel: $EXPECT"*) ;;
-            *) echo "::error::expected 'lotsman: priel: $EXPECT', saw '${line:-nothing}'"; echo "---- log"; cat "$log"; exit 1 ;;
+            "lotsman: priel: present"*) ;;
+            *) echo "::error::expected 'lotsman: priel: present', saw '${line:-nothing}'"; echo "---- log"; cat "$log"; exit 1 ;;
           esac
 
   windows:

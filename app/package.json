@@ -86,13 +86,6 @@
             "typelib": "Priel-0.typelib",
             "library": "libpriel-0.0.dylib"
           }
-        ],
-        "darwin-x64": [
-          {
-            "dir": "../node_modules/@atoll-os/priel-darwin-x64/prebuilds/darwin-x64",
-            "typelib": "Priel-0.typelib",
-            "library": "libpriel-0.0.dylib"
-          }
         ]
       },
       "localeDir": "dist/locale",
@@ -173,7 +166,6 @@
   },
   "optionalDependencies": {
     "@gjsify/node-runtime-darwin-arm64": "0.64.75",
-    "@gjsify/node-runtime-darwin-x64": "0.64.75",
     "@gjsify/node-runtime-win32-x64": "0.64.75"
   },
   "devDependencies": {
