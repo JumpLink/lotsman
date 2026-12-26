@@ -44,6 +44,12 @@ msgstr "Ein neuer Chat: Ordner und Agent wählen, dann schreiben"
 msgid "The page for talking, in a window as narrow as a phone"
 msgstr "Die Seite zum Sprechen, in einem Fenster so schmal wie ein Telefon"
 
+msgid "A message that one conversation sends to another is no longer lost without a word."
+msgstr "Eine Nachricht von einer Unterhaltung an eine andere geht nicht mehr unbemerkt verloren."
+
+msgid "Some messages about logging in and about errors are easier to understand."
+msgstr "Einige Meldungen zur Anmeldung und zu Fehlern sind verständlicher."
+
 msgid "The Flatpak shows the right version in About."
 msgstr "Das Flatpak zeigt unter „Info“ die richtige Version."
 

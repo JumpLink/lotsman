@@ -1,6 +1,6 @@
 {
   "name": "@lotsman/widget",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "license": "LGPL-3.0-or-later",
   "type": "module",
   "description": "The chat surface, as a widget a host embeds: LotsmanChat renders one conversation — transcript, composer, model and mode controls, the tool and thought cards, the permission dialog — over @lotsman/core's AgentSession. GTK/Adw, no app shell: the host passes the agent choice, the paths, the cwd, its mcpServers and its own permission gate.",
@@ -47,9 +47,9 @@
   ],
   "dependencies": {
     "@gjsify/adwaita-extended": "0.64.75",
-    "@lotsman/acp": "^0.9.1",
-    "@lotsman/core": "^0.9.1",
-    "@lotsman/session": "^0.9.1"
+    "@lotsman/acp": "^0.9.2",
+    "@lotsman/core": "^0.9.2",
+    "@lotsman/session": "^0.9.2"
   },
   "peerDependencies": {
     "@girs/adw-1": "^5.5.0",

@@ -87,6 +87,14 @@
     <content_attribute id="language-humor">none</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.9.2" date="2026-12-26">
+      <description>
+        <!-- TRANSLATORS: Release notes for version 0.9.2 - messages between sessions -->
+        <p>A message that one conversation sends to another is no longer lost without a word.</p>
+        <!-- TRANSLATORS: Release notes for version 0.9.2 - texts of the login and failure dialogs -->
+        <p>Some messages about logging in and about errors are easier to understand.</p>
+      </description>
+    </release>
     <release version="0.9.1" date="2026-12-26">
       <description>
         <!-- TRANSLATORS: Release notes for version 0.9.1 - the version shown in About. Keep Flatpak as it is. -->
