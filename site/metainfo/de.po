@@ -44,6 +44,15 @@ msgstr "Ein neuer Chat: Ordner und Agent wählen, dann schreiben"
 msgid "The page for talking, in a window as narrow as a phone"
 msgstr "Die Seite zum Sprechen, in einem Fenster so schmal wie ein Telefon"
 
+msgid "Reach your computer when you are out. Paired devices now also find each other over the internet, through a small relay that you run yourself and that cannot read along. It is off until you switch it on for a device."
+msgstr "Erreiche deinen Rechner auch unterwegs. Gekoppelte Geräte finden sich jetzt auch über das Internet, über ein kleines Relay, das du selbst betreibst und das nicht mitlesen kann. Es bleibt aus, bis du es für ein Gerät einschaltest."
+
+msgid "Lost a device? You can lock it out in the preferences, and Lotsman tells you what else to do."
+msgstr "Gerät verloren? In den Einstellungen kannst du es aussperren, und Lotsman sagt dir, was sonst noch zu tun ist."
+
+msgid "There is no version for Macs with an Intel processor any more. The last one is 0.9.2."
+msgstr "Für Macs mit Intel-Prozessor gibt es keine neue Version mehr. Die letzte ist 0.9.2."
+
 msgid "A message that one conversation sends to another is no longer lost without a word."
 msgstr "Eine Nachricht von einer Unterhaltung an eine andere geht nicht mehr unbemerkt verloren."
 
