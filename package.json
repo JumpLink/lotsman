@@ -1,6 +1,6 @@
 {
   "name": "lotsman",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -270,6 +270,20 @@
         ]
       },
       "releases": [
+        {
+          "version": "0.9.1",
+          "date": "2026-12-26",
+          "description": [
+            {
+              "p": "The Flatpak shows the right version in About.",
+              "translatorHint": "Release notes for version 0.9.1 - the version shown in About. Keep Flatpak as it is."
+            },
+            {
+              "p": "Under a question in a chat you now read in your language how it was answered.",
+              "translatorHint": "Release notes for version 0.9.1 - the line that says allowed or declined"
+            }
+          ]
+        },
         {
           "version": "0.9.0",
           "date": "2026-12-26",
@@ -693,7 +707,7 @@
             {
               "type": "git",
               "url": "https://github.com/JumpLink/lotsman.git",
-              "tag": "v0.9.0",
+              "tag": "v0.9.1",
               "x-checker-data": {
                 "type": "git",
                 "tag-pattern": "^v(\\d+\\.\\d+\\.\\d+)$",
