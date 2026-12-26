@@ -812,7 +812,7 @@ msgstr "Auf diesem Rechner nicht gefunden"
 
 #: app/src/core/settings-view.ts:149
 msgid "Not known to this version of Lotsman"
-msgstr "Dieser lotsman-Version nicht bekannt"
+msgstr "Dieser Lotsman-Version nicht bekannt"
 
 #: app/src/core/settings-view.ts:169
 msgid "Automatic"

@@ -460,6 +460,7 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **The window and the About dialog say "Lotsman"** with a capital letter, like the website and the app's entry.
 - **An open chat with a session on another device goes on when the connection changes**
   ([ADR 0059](docs/adr/0059-devices-over-the-internet.md) §13), for example when a phone changes the network. It ended with
   "The session host went away." before. Frames that got lost are sent again. If none of that works within 30 s, the chat
