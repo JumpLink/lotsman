@@ -37,6 +37,8 @@ export const METHOD_SESSIONS = 's.list';
 export const METHOD_READ = 's.read';
 /** How many entries a snapshot carries: the transcript window's own size. */
 export const READ_WINDOW = 150;
+/** What the lines of one answer may take: a message on the channel holds 1 MiB. */
+const READ_MAX_BYTES = 1000 * 1024;
 const TEXT_MAX = 20_000;
 const LIST_MAX = 500;
 const REASON_MAX = TEXT_MAX;
@@ -222,14 +224,21 @@ export function toWireEntry(entry: TranscriptEntry): WireEntry {
 
 /**
  * The answer to `s.read`: without `after` the newest `READ_WINDOW` entries, with `after` the entries
- * from that index on (at most `READ_WINDOW`, so a long gap is a snapshot again; `windowStart`).
+ * from that index on (at most `READ_WINDOW`, so a long gap is a snapshot again; `windowStart`). Only the
+ * newest of them that fit into one message.
  */
 export function toWireTranscript({ head, total, from, entries }: TranscriptTail): WireTranscript {
+  const wire = entries.map(toWireEntry);
+  let start = wire.length;
+  for (let bytes = 0; start > 0; start--) {
+    bytes += Buffer.byteLength(JSON.stringify(wire[start - 1])) + 1;
+    if (bytes > READ_MAX_BYTES) break;
+  }
   return {
     id: head.id,
     total,
-    from,
-    entries: entries.map(toWireEntry),
+    from: from + start,
+    entries: wire.slice(start),
     ...(head.revision !== undefined ? { revision: head.revision } : {}),
   };
 }
