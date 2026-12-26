@@ -87,6 +87,16 @@
     <content_attribute id="language-humor">none</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.10.0" date="2026-12-26">
+      <description>
+        <!-- TRANSLATORS: Release notes for version 0.10.0 - a relay is a small server program that passes data on between two devices -->
+        <p>Reach your computer when you are out. Paired devices now also find each other over the internet, through a small relay that you run yourself and that cannot read along. It is off until you switch it on for a device.</p>
+        <!-- TRANSLATORS: Release notes for version 0.10.0 - the first sentence is also the title of the row in the preferences -->
+        <p>Lost a device? You can lock it out in the preferences, and Lotsman tells you what else to do.</p>
+        <!-- TRANSLATORS: Release notes for version 0.10.0 - Macs with Apple silicon are not affected -->
+        <p>There is no version for Macs with an Intel processor any more. The last one is 0.9.2.</p>
+      </description>
+    </release>
     <release version="0.9.2" date="2026-12-26">
       <description>
         <!-- TRANSLATORS: Release notes for version 0.9.2 - messages between sessions -->

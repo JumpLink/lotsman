@@ -4,7 +4,9 @@ Notable changes to Lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
-## Unreleased
+## 0.10.0 — 2026-12-26
+
+Paired devices reach each other over the internet, through a relay of your own. The package for Intel Macs is gone.
 
 ### Added
 
