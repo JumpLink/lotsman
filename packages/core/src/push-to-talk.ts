@@ -189,7 +189,10 @@ export class PushToTalk {
       this.#opts.voice !== 'any' &&
       this.#opts.voice !== null
     ) {
-      availability = { kind: 'unavailable', reason: 'The voice policy allows only engines on this machine.' };
+      availability = {
+        kind: 'unavailable',
+        reason: _('The voice policy allows only engines on this machine.'),
+      };
     }
     this.#availability = availability;
     this.#opts.onAvailability?.(availability);

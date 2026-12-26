@@ -75,6 +75,7 @@ export default async () => {
       await h.session.prompt('one');
       await h.session.prompt('two', [], null, [], [h.said('one')]);
       expect(h.open()).toStrictEqual(['missed: one', 'missed: two']);
+      expect(h.turns.flatMap((one) => one.delivery?.why ?? [])).toStrictEqual(['folder', 'folder']);
       h.state.gone = false;
       await h.session.prompt('three', [], null, [], [h.said('one'), h.said('two')]);
       expect(h.heard()).toStrictEqual(['one\n\ntwo\n\nthree']);

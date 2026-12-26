@@ -9,7 +9,7 @@
 //
 // This check is the net. For each generated sidecar it reads the `InternalChildren` the emitter derived
 // from the template and asserts every one of them is in the consumer's hand-written array — a subset, not
-// an exact match. A consumer may list MORE: `window.blp` declares `closedPage` and `noAgentPage` outside
+// an exact match. A consumer may list MORE: `window.blp` declares `closedPage` outside
 // the `template` block (chat.blp parents them), and the emitter walks `template.children` only, so those
 // real, correctly-bound ids never reach the sidecar (see window.ts). An id the sidecar DOES carry and the
 // consumer drops is the #438 class, and that is what fails here, naming the ids to add. Compared as sets:

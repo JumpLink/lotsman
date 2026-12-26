@@ -72,19 +72,21 @@ export function initI18n(): string | undefined {
 }
 
 /**
- * Where the catalogues are: what the launcher exported, else the build tree, else the system.
+ * Where the catalogues are: what the launcher exported, else the build tree, else the prefix this program is
+ * installed in, else the system.
  *
  * `GJSIFY_LOCALE_DIR` is set by the `gjsify ship` launcher, which is the only party that knows
  * whether the payload became `/usr`, a `--prefix` tree or `/app`. `gjsify run app/dist/…` sets
  * nothing, so without the `dist/locale` step a German developer sees every converted string in
- * English while the shipped package is correct. Checked for existence, so an installed copy without
- * a build tree keeps the system default.
+ * English while the shipped package is correct. The Flatpak has no launcher either: its program is
+ * `/app/bin/lotsman-app`, and its catalogues are not in `/usr`. Both are checked for existence, so an
+ * installed copy without them keeps the system default.
  */
 function localeDir(): string | undefined {
   const fromLauncher = process.env['GJSIFY_LOCALE_DIR'];
   if (fromLauncher) return fromLauncher;
-  const dev = devLocaleDir();
-  if (dev !== undefined) return dev;
+  const own = devLocaleDir() ?? prefixLocaleDir();
+  if (own !== undefined) return own;
   // Linux only. There is no `/usr/share/locale` on Windows, and on macOS it holds Apple's own data
   // and never an application's catalogues — `@gjsify/adwaita-app`'s `systemLocaleDir` records why
   // binding it there is worse than binding nothing.
@@ -98,6 +100,14 @@ function devLocaleDir(): string | undefined {
   // bundled: app/dist/lotsman.gjs.mjs or app/dist/lotsman-app.gjs.mjs → app/dist/locale
   const dir = join(dirname(fileURLToPath(fileUrl)), 'locale');
   return existsSync(dir) ? dir : undefined;
+}
+
+/** `<prefix>/share/locale` for a program at `<prefix>/bin/`, when our catalogues are there, else `undefined`. */
+function prefixLocaleDir(): string | undefined {
+  const fileUrl = import.meta.url;
+  if (!fileUrl.startsWith('file:') || !fileUrl.includes('/bin/')) return undefined;
+  const dir = join(dirname(fileURLToPath(fileUrl)), '..', 'share', 'locale');
+  return existsSync(join(dir, 'de', 'LC_MESSAGES', `${TEXT_DOMAIN}.mo`)) ? dir : undefined;
 }
 
 // Bound on first import, so a module that translates while it is evaluated (a yargs `describe` is

@@ -39,8 +39,16 @@ if (typeof process === 'object' && process.versions && process.versions.node && 
 }
 `;
 
+/** Not "is there an `imports`": a GTK app on Node has one too, from node-gi. */
+function onGjs(host: { imports?: unknown; process?: { versions?: { gjs?: string } } }): boolean {
+  return host.imports !== undefined && host.process?.versions?.gjs !== undefined;
+}
+
 /** The runtime this process runs in, by its program file. */
-export function ownRuntime(readExe: () => string = () => readlinkSync('/proc/self/exe')): 'gjs' | string {
+export function ownRuntime(
+  readExe: () => string = () => readlinkSync('/proc/self/exe'),
+  host: object = globalThis,
+): 'gjs' | string {
   let exe = '';
   try {
     exe = readExe();
@@ -49,7 +57,7 @@ export function ownRuntime(readExe: () => string = () => readlinkSync('/proc/sel
   }
   const name = basename(exe);
   if (name === 'node' || name.startsWith('gjs')) return exe;
-  return typeof (globalThis as { imports?: unknown }).imports === 'undefined' ? process.execPath : 'gjs';
+  return onGjs(host) ? 'gjs' : process.execPath;
 }
 
 /** The folder in the host's own that holds what the limits need. */

@@ -78,6 +78,8 @@ heard of one.
     `limits: 'none'`.
 13. **The default is Lotsman's** ([ADR 0038](0038-the-persons-own-agents-first.md)): the person's own agent first, then
     the shipped or downloaded opencode. Under limits it is the first one that can be held.
+    **The texts of the chat do not name Lotsman** (2026-12-26). The person sits in another app, has never heard of it and
+    may not have its command. They say "this app", or name what the agent does; `host-words.test.ts` keeps it so.
 14. **What the helper remembers is in the host's folder**: the last choice, what agents offered, the conversations, a
     downloaded agent. From Lotsman's settings file it takes one key, `agentAccounts` (names and folders), because the
     person set their accounts up there. A chat that runs does not change its account in a host.
@@ -88,6 +90,13 @@ heard of one.
     opencode's free models away, on top of the host's own `modelPolicy`: they are not in the list, and no message goes to
     one. A provider comes first: a page before the first chat, and a notice with the button for whoever says "Not Now".
     An agent that offered nothing but free models is asked again at each start and after a login.
+    *Amended 2026-12-26:* **a chat starts on a model that may be used.** opencode without a login takes a free one by itself
+    also where a model server on the computer offers others, so such a person began with "This model is not allowed
+    here". Under limits a new chat whose agent would start on a denied model now starts on the first allowed one, and the
+    card shows it before the first message. What the person chose for the agent earlier comes first. It is nobody's pick,
+    so it is on no record as one ([ADR 0049](0049-the-model-and-effort-of-a-session.md)). A later process puts the chat
+    back on the model it ran on. If nothing may be used, the page for a provider shows also when the login server says
+    nothing.
 16. **Without any agent, a shipped one included, one page with one button**, with name, version, size and server at the
     button. Nothing is fetched before the press, and only the pinned file is accepted. The page says that a provider
     comes next, or, where free models may be used, who gets what the person writes.
@@ -132,8 +141,8 @@ opencode 2.1.4 and 2.6.7, Pi 1.11.0 with `pi-acp` 0.0.36.
   "Free-tier chat models require OpenCode; use paid models or Go from other clients"
   (<https://opencode.ai/docs/zen/>); that this is the reason is an assumption. We did not look for a set of tools that
   gets past it.
-- Where a model server runs on the computer (Ollama), opencode offers its models too, without a login. The chat then asks
-  to pick one of those instead of asking for a provider. That they answer under limits was not measured.
+- Where a model server runs on the computer (Ollama), opencode offers its models too, without a login. The chat then starts
+  on one of those instead of asking for a provider. That they answer under limits was not measured.
 - A model that is gone answers `Model is unavailable.`; a saved default that is gone is replaced without a word.
 - From the press on the button to the chat it took 14 s: 114 MB, checked and unpacked.
 

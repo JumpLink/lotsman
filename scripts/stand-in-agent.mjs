@@ -29,6 +29,7 @@
  * | -------------------------- | ------- | -------------------------------------------------------------------- |
  * | `LOTSMAN_STANDIN_DELAY_MS`      | `350`   | Pause between streamed notifications. `0` makes a turn instant.       |
  * | `LOTSMAN_STANDIN_CHUNKS`        | `4`     | How many of the answer's 4 sentences to stream. More is not more.     |
+ * | `LOTSMAN_STANDIN_ANSWER`        | unset   | Say this instead of the four sentences: pictures in another language.  |
  * | `LOTSMAN_STANDIN_ECHO`          | `1`     | Echo the prompt as `user_message_chunk`, as every real agent does.     |
  * | `LOTSMAN_STANDIN_HANG`          | unset   | **Never** end the turn on its own — Stop has something to stop.       |
  * | `LOTSMAN_STANDIN_EXIT_MID_TURN` | unset   | **Exit the process** partway through, answering nothing.               |
@@ -756,7 +757,9 @@ async function runTurn(id, sessionId, prompt) {
       ? MARKDOWN_ANSWER.match(/[^]{1,12}/g)
       : RICH
         ? RICH_ANSWER
-        : ANSWER.slice(0, Math.max(1, CHUNKS));
+        : process.env.LOTSMAN_STANDIN_ANSWER
+          ? [process.env.LOTSMAN_STANDIN_ANSWER]
+          : ANSWER.slice(0, Math.max(1, CHUNKS));
     const script = [...OPENING, ...answer.map((text) => ({ text }))];
     for (const [index, step] of script.entries()) {
       await pause(DELAY_MS);

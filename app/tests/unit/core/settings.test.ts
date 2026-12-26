@@ -48,6 +48,7 @@ import {
   conversationPatienceSetting,
   promisedNoticesSetting,
   withPromisedNotices,
+  withMainFace,
   withTextOnly,
   withConversationPatience,
   namingSetting,
@@ -202,6 +203,14 @@ export default async () => {
       expect(read.settings.textOnly).toBe(true);
       for (const wrong of ['"textOnly":1', '"speakPromised":"yes"', '"quietHours":{"from":22}'])
         expect('problem' in parseSettings(`{"version":1,${wrong}}`)).toBe(true);
+    });
+
+    await it('keep how the main session was shown, and refuse another word for it', async () => {
+      const bare = parseSettings('{"version":1}');
+      if (!('settings' in bare)) throw new Error('rejected');
+      const read = parseSettings(JSON.stringify(withMainFace(bare.settings, 'text')));
+      expect('settings' in read && read.settings.mainFace).toBe('text');
+      expect('problem' in parseSettings('{"version":1,"mainFace":"page"}')).toBe(true);
     });
   });
 

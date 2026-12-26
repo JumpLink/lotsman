@@ -31,6 +31,7 @@ import type { TranscriptEntry } from '@lotsman/session';
 
 import type { TurnState } from './composer-state.ts';
 import type { FailureKind } from './failure.ts';
+import { _, fmt } from './i18n.ts';
 import type { PermissionDecision } from './permission.ts';
 
 export type { FailureKind, TurnState };
@@ -246,7 +247,7 @@ export function agentStatus(attachment: AgentAttachment): AgentStatus {
       // the composer could not send the one message that would have started anything.
       return { attached: true, note: '' };
     case 'attaching':
-      return { attached: false, note: 'Starting the agent…' };
+      return { attached: false, note: _('Starting the agent…') };
     case 'attached':
       return { attached: true, note: '' };
     case 'gone':
@@ -263,7 +264,8 @@ export function agentStatus(attachment: AgentAttachment): AgentStatus {
           attachment.kind === 'key' ||
           // The next message looks again: the folder may be back.
           attachment.kind === 'folder',
-        note: attachment.message,
+        // The message names the command of Lotsman's CLI, which is not for a window: that has a dialog.
+        note: attachment.kind === 'auth' ? _('The agent wants you to log in first') : attachment.message,
         ...(attachment.kind === 'folder' ? { sayNote: true as const } : {}),
       };
   }
@@ -374,4 +376,26 @@ export function permissionDecisionEntry(
     sessionId,
     text,
   };
+}
+
+/** What {@link permissionDecisionEntry} recorded, in the person's language. The record stays English. */
+export function permissionDecisionNote(text: string): string | null {
+  const found =
+    /^(allowed once|allowed \(always in this chat\)|allowed automatically \(auto mode\)|declined): (.+) \([^()]*\)$/s.exec(
+      text,
+    ) ?? /^(not answered): (.+) — [a-z-]+$/s.exec(text);
+  if (!found) return null;
+  const what = found[2]!;
+  switch (found[1]) {
+    case 'allowed once':
+      return fmt(_('Allowed once: {what}'), { what });
+    case 'allowed (always in this chat)':
+      return fmt(_('Allowed, as always in this chat: {what}'), { what });
+    case 'allowed automatically (auto mode)':
+      return fmt(_('Allowed automatically: {what}'), { what });
+    case 'declined':
+      return fmt(_('Declined: {what}'), { what });
+    default:
+      return fmt(_('Not answered: {what}'), { what });
+  }
 }

@@ -58,6 +58,7 @@ import turnFailure from './unit/core/turn-failure.test.ts';
 import refusalAndFallback from './unit/core/refusal-and-fallback.test.ts';
 import freeModels from './unit/core/free-models.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
+import hostWords from './unit/core/host-words.test.ts';
 import job from './unit/core/job.test.ts';
 import usage from './unit/core/usage.test.ts';
 import usageState from './unit/core/usage-state.test.ts';
@@ -197,6 +198,7 @@ import listenChatText from './unit/listen/chat-text.test.ts';
 import mcpTools from './unit/mcp/tools.test.ts';
 import selfControl from './unit/mcp/self-control.test.ts';
 import sessionTools from './unit/mcp/session-tools.test.ts';
+import undeliveredMessages from './unit/mcp/undelivered-messages.test.ts';
 import agentCalls from './unit/mcp/agent-calls.test.ts';
 import mainSession from './unit/mcp/main-session.test.ts';
 import askPersonWait from './unit/mcp/ask-person-wait.test.ts';
@@ -230,6 +232,8 @@ import holdGesture from './unit/core/hold-gesture.test.ts';
 import handsFreeTest from './unit/core/hands-free.test.ts';
 import spokenQuestionTest from './unit/core/spoken-question.test.ts';
 import spokenNoticesTest from './unit/core/spoken-notices.test.ts';
+import pageSessionsTest from './unit/core/page-sessions.test.ts';
+import spokenStartTest from './unit/core/spoken-start.test.ts';
 import voiceNoticesTest from './unit/core/voice-notices.test.ts';
 import voiceCommandsTest from './unit/core/voice-commands.test.ts';
 import echoNetTest from './unit/core/echo-net.test.ts';
@@ -247,6 +251,7 @@ import acpSteeringTest from './unit/acp/steering.test.ts';
 import sendQueueTest from './unit/core/send-queue.test.ts';
 import spokenMessagesTest from './unit/core/spoken-messages.test.ts';
 import micViewTest from './unit/core/mic-view.test.ts';
+import talkViewTest from './unit/core/talk-view.test.ts';
 import voiceButtonTest from './unit/core/voice-button.test.ts';
 import spokenReply from './unit/core/spoken-reply.test.ts';
 import dictationHook from './unit/gui/dictation-hook.test.ts';
@@ -306,6 +311,7 @@ run({
   refusalAndFallback,
   freeModels,
   modelPolicy,
+  hostWords,
   job,
   usage,
   usageState,
@@ -447,6 +453,7 @@ run({
   mcpTools,
   selfControl,
   sessionTools,
+  undeliveredMessages,
   agentCalls,
   mainSession,
   askPersonWait,
@@ -478,6 +485,8 @@ run({
   handsFreeTest,
   spokenQuestionTest,
   spokenNoticesTest,
+  pageSessionsTest,
+  spokenStartTest,
   voiceNoticesTest,
   voiceCommandsTest,
   turnEndTest,
@@ -495,6 +504,7 @@ run({
   taskNoteTest,
   acpSteeringTest,
   micViewTest,
+  talkViewTest,
   voiceButtonTest,
   spokenReply,
   dictationHook,

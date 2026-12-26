@@ -51,7 +51,8 @@ composer's caption.
 **A message that never reached the agent is said so on record** (`delivery.ts`). It is written down before it is
 sent, so a start that failed left it looking like any other. A later `system` line with a `delivery` field names
 it by its `at`: `missed`, `stopped` (the person's Stop during the handshake), `returned` (the agent takes no
-pictures, the words are back in the entry) or `sent`. The bubble shows **Not delivered** with **Send again**. The
+pictures, the words are back in the entry) or `sent`. `why` beside `missed` is the kind of the failure: a session that
+wrote the message is told of it (`sent-messages.ts`, ADR 0035). The bubble shows **Not delivered** with **Send again**. The
 next message the person sends takes every `missed` one along, in order, as one turn, and so does a tap on one;
 never a message of another session, a notice or a continuation. The session reads the words from its own record
 and takes only what that calls undelivered, whoever asks (`sendable`). Not taken along by themselves: stopped
@@ -117,7 +118,7 @@ second failure has to be shown.
 **Two refusals, two buttons.** `auth` offers **Log in…** (opencode only, `@lotsman/core`'s `login/`, [docs/login.md](login.md)): the
 agent's own browser login or an API key (kept by the agent) through a private `opencode serve`, `LoginController` (no widget) under `login-dialog.ts`; lotsman
 stores no credential, and `restartAgent()` makes the next prompt read the new one. Without that login (another agent,
-a host opencode in a Flatpak) the dialog names `lotsman auth`. The `'model'` banner and the `'quota'` dialog offer **Choose another model**: it
+a host opencode in a Flatpak) the dialog names the agent’s own login command. The `'model'` banner and the `'quota'` dialog offer **Choose another model**: it
 opens the row's dropdown and picks nothing, and `failureAction` withholds either button when the window cannot do it.
 
 **The permission dialog, in two halves.** `LOTSMAN_STANDIN_PERMISSION=1` is the *agent's* own mid-turn

@@ -47,7 +47,8 @@ const TEXT: Readonly<Record<DeliveryState, string>> = {
 
 /**
  * The line that says `state` of the messages `of`. `ownTurn`: they were sent without a new message, so no line
- * of the person's stands for that turn (`rewind.ts` reads the text for it, as for a steered message).
+ * of the person's stands for that turn (`rewind.ts` reads the text for it, as for a steered message). `why`: the kind
+ * of the failure, for whoever wrote it and does not see the chat.
  */
 export function deliveryEntry(
   state: DeliveryState,
@@ -55,9 +56,11 @@ export function deliveryEntry(
   at: string,
   sessionId?: SessionId,
   ownTurn = false,
+  why?: string,
 ): TranscriptEntry {
   const text = ownTurn ? SENT_AGAIN_LINE : TEXT[state];
-  return { kind: 'system', text, at, ...(sessionId ? { sessionId } : {}), delivery: { of: [...of], state } };
+  const delivery = { of: [...of], state, ...(why === undefined ? {} : { why }) };
+  return { kind: 'system', text, at, ...(sessionId ? { sessionId } : {}), delivery };
 }
 
 /** Whether a line only marks a message and is no row of its own. */

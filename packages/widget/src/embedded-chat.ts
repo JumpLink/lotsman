@@ -20,18 +20,13 @@ import { join } from 'node:path';
 import {
   _,
   accountsFromSettings,
-  AgentInstallError,
   AgentSetup,
-  firstRunView,
   freeModelsAllowed,
   lotsmanPathsUnder,
   modelPolicyUnder,
-  OPENCODE_COMMAND,
   transcriptHistory,
   type AgentChatOptions,
-  type AgentLook,
   type AgentSetupOptions,
-  type FirstRunState,
   type ModelPolicy,
 } from '@lotsman/core';
 import {
@@ -42,14 +37,9 @@ import {
   type SessionStore,
 } from '@lotsman/session';
 
-import { AdapterDialog } from './adapter-dialog.ts';
 import { LotsmanChat, type LotsmanChatOptions } from './chat.ts';
 import { installWidgetCss } from './css.ts';
-import { FirstRunPage } from './first-run-page.ts';
-import { waitingPage } from './waiting-page.ts';
-
-/** The most the chat waits for what the agent offers. It opens all the same then. */
-const OFFER_WAIT_MS = 20_000;
+import { FirstRun } from './first-run.ts';
 
 type OwnParts =
   | keyof AgentChatOptions
@@ -77,11 +67,8 @@ export class EmbeddedChat extends Adw.Bin {
   static readonly GTypeName = 'LotsmanEmbeddedChat';
 
   readonly #options: EmbeddedChatOptions;
-  readonly #adapterDialog = new AdapterDialog();
-  readonly #stopFetch = { now: null as AbortController | null };
-  #page: FirstRunPage | null = null;
+  readonly #firstRun: FirstRun;
   #chat: LotsmanChat | null = null;
-  #ended = false;
   /** What is known about the agents here, for an app that shows more of it. */
   readonly setup: AgentSetup;
   /** The conversations of this app. */
@@ -107,11 +94,15 @@ export class EmbeddedChat extends Adw.Bin {
       log: (line) => this.#log(line),
     });
     this.setup.onOffered = () => this.#chat?.refreshOffered();
-    this.#wait(_('Looking for an agent…'));
-    this.ready = this.look().catch((error: unknown) => {
-      this.#log(error instanceof Error ? error.message : String(error));
-      this.#draw(this.setup.found, { kind: 'waiting' });
+    this.#firstRun = new FirstRun({
+      setup: this.setup,
+      ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
+      onReady: () => this.#open(),
+      log: (line) => this.#log(line),
     });
+    this.child = this.#firstRun.widget;
+    this.#firstRun.wait(_('Looking for an agent…'));
+    this.ready = this.#firstRun.look();
   }
 
   /** The chat, once there is an agent. */
@@ -121,14 +112,15 @@ export class EmbeddedChat extends Adw.Bin {
 
   /** Look at this computer again, say after the app saw that something was installed. */
   async look(): Promise<void> {
-    await this.#show(await this.setup.look());
+    if (this.#chat) {
+      await this.setup.look();
+      this.#chat.setAgents(this.setup.chatOptions());
+    } else await this.#firstRun.look();
   }
 
   /** Before the window goes: ends the agent's process, a download, a look. */
   async shutdown(): Promise<void> {
-    this.#ended = true;
-    this.#stopFetch.now?.abort();
-    this.#adapterDialog.cancel();
+    this.#firstRun.stop();
     await Promise.all([this.setup.stop(), this.#chat?.shutdown()]);
   }
 
@@ -140,33 +132,6 @@ export class EmbeddedChat extends Adw.Bin {
   #log(line: string): void {
     if (this.#options.onNotice) this.#options.onNotice(line);
     else console.error(line);
-  }
-
-  async #show(look: AgentLook): Promise<void> {
-    if (this.#ended) return;
-    if (this.#chat) return this.#chat.setAgents(this.setup.chatOptions());
-    if (look.agent === null) return this.#draw(look, { kind: 'waiting' });
-    let { agents } = look;
-    const [first] = agents;
-    // opencode without a login takes a free model by itself, which one only it knows. The warning about it, or that
-    // a provider is needed, has to stand there before the first message, so this one is asked first; it takes a
-    // second or two.
-    const needsProvider =
-      first !== undefined && this.setup.needsProvider(first.id, this.#options.modelPolicy);
-    if (first?.id === OPENCODE_COMMAND.id && (this.setup.cache.probed(first.id) === null || needsProvider)) {
-      this.#wait(_('Starting the assistant…'));
-      await Promise.race([
-        // The person may have signed in elsewhere since.
-        this.setup.probe([first], { force: needsProvider }),
-        new Promise<void>((resolve) =>
-          GLib.timeout_add(GLib.PRIORITY_DEFAULT, OFFER_WAIT_MS, () => (resolve(), GLib.SOURCE_REMOVE)),
-        ),
-      ]);
-      if (this.#ended || this.#chat) return;
-      agents = agents.slice(1);
-    }
-    this.#open();
-    void this.setup.probe(agents);
   }
 
   #open(): void {
@@ -205,7 +170,6 @@ export class EmbeddedChat extends Adw.Bin {
     });
     chat.vexpand = true;
     this.#chat = chat;
-    this.#page = null;
     this.child = chat;
     chat.newChat();
     onChat?.(chat);
@@ -213,51 +177,6 @@ export class EmbeddedChat extends Adw.Bin {
 
   #lookAgain(): void {
     this.look().catch((error: unknown) => this.#log(error instanceof Error ? error.message : String(error)));
-  }
-
-  #wait(sentence: string): void {
-    this.#page = null;
-    this.child = waitingPage(sentence);
-  }
-
-  #draw(look: AgentLook, state: FirstRunState): void {
-    const view = firstRunView(look, state, this.#policy);
-    if (view === null || this.#ended) return;
-    if (this.#page) return this.#page.update(view);
-    this.#page = new FirstRunPage(view, {
-      onFetch: () => void this.#fetch(),
-      onStop: () => this.#stopFetch.now?.abort(),
-      onInstallAdapter: (offer) =>
-        this.#adapterDialog.ask(this, offer, { readyAtOnce: true, installed: () => this.#lookAgain() }),
-    });
-    this.child = this.#page.widget;
-  }
-
-  /** The person pressed the button that names what is fetched. */
-  async #fetch(): Promise<void> {
-    if (this.#stopFetch.now) return;
-    const stop = (this.#stopFetch.now = new AbortController());
-    const before = this.setup.found;
-    let percent = -1;
-    this.#draw(before, { kind: 'loading', received: 0 });
-    try {
-      const look = await this.setup.fetchAgent({
-        signal: stop.signal,
-        onProgress: (received) => {
-          const now = Math.floor((received * 100) / (before.download?.bytes ?? received));
-          if (now === percent) return;
-          percent = now;
-          this.#draw(before, { kind: 'loading', received });
-        },
-      });
-      await this.#show(look);
-    } catch (error) {
-      const known = error instanceof AgentInstallError;
-      this.#log(error instanceof Error ? error.message : String(error));
-      this.#draw(before, { kind: 'failed', why: known ? error.kind : 'write' });
-    } finally {
-      this.#stopFetch.now = null;
-    }
   }
 }
 

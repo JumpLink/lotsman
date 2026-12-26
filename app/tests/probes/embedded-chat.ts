@@ -1,12 +1,13 @@
 /**
  * `EmbeddedChat` (ADR 0062) as an app gets it, over a computer made up here: a folder of small programs is all of
  * `PATH`. First nothing is there, then agents that cannot start or cannot be held, then an opencode without a
- * login, which is the stand-in with nothing but free models, then the same after a login. Checks that nothing
+ * login, which is the stand-in with nothing but free models, then the same after a login, then one with a free model in
+ * use and others beside it, as with a model server on this computer. Checks that nothing
  * promises a free model, that no message goes to one, and that a chat runs once there is another. Last two agents, and
  * the login of the one picked by hand. Fetches nothing.
  * Exits 1 on a failure.
  *
- * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{first,loading,failed,offers,connect,chat,answer,both,picked}.png`; `PROBE_WIDTH` and the
+ * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{first,loading,failed,offers,connect,chat,answer,local,both,picked}.png`; `PROBE_WIDTH` and the
  * way to run it as in `mcp-page.ts`. `PROBE_DOWNLOAD=1` presses the button instead: it fetches the pinned opencode for
  * real, starts it and sends nothing. `PROBE_AGENT=<path of an opencode>` does the same with one that is here.
  */
@@ -132,7 +133,7 @@ void (async () => {
       check('without one the chat says why it cannot send', has(_(FREE_MODELS_NOT_USED)));
     } else {
       // A model server on this computer, say Ollama: opencode finds it by itself.
-      check('it asks for one of the other models', has(_(MODEL_DENIED_REASON)));
+      check('it starts on one of the other models', !has(_(MODEL_DENIED_REASON)));
     }
     await shoot(window, 'fetched-chat');
   } else {
@@ -178,7 +179,7 @@ void (async () => {
     await shoot(window, 'offers');
 
     const standIn = join(GLib.get_current_dir(), 'scripts', 'stand-in-agent.mjs');
-    // No login server in the stand-in: what is connected is not known, and the page about it is staged.
+    // No login server in the stand-in, so what is connected is not known.
     const asked = join(root, 'login-asked');
     const opencode = (free: string) =>
       program(
@@ -190,6 +191,13 @@ void (async () => {
     await chat.look();
     await pause(500);
     check('the chat is there', chat.chat !== null);
+    // Its login server says nothing, but what it offers says enough.
+    check('it asks for a provider first', button(window, _('Not Now')) !== undefined);
+    check('and nothing else does', !has(_(FREE_MODELS_NOT_USED)));
+    check('and has no free models on it', !has(_('Use free hosted models')));
+    await shoot(window, 'connect');
+    button(window, _('Not Now'))?.emit('clicked');
+    await pause(300);
     check('it says that a provider is needed', has(_(FREE_MODELS_NOT_USED)));
     check('and offers no free model to try', !has(_(FREE_MODEL_WARNING)));
     check('with the other way beside it', button(window, _('Connect a Provider…')) !== undefined);
@@ -205,14 +213,6 @@ void (async () => {
     check('and nothing asks for another model', chat.get_root() === window && !has(_('Close')));
     chat.chat?.newChat();
 
-    chat.chat?.stageOnboarding();
-    await pause(300);
-    check('the page asks for a provider', button(window, _('Not Now')) !== undefined);
-    check('and nothing else does', !has(_(FREE_MODELS_NOT_USED)));
-    check('and has no free models on it', !has(_('Use free hosted models')));
-    await shoot(window, 'connect');
-    button(window, _('Not Now'))?.emit('clicked');
-
     // What a login changes: the agent offers other models. It is asked again.
     opencode('0');
     await chat.setup.probe();
@@ -227,6 +227,21 @@ void (async () => {
     check('begun under limits', chat.sessions.heads()[0]?.hostOnly === true);
     await shoot(window, 'answer');
     check('the last choice is remembered', chat.setup.memory.read().agent?.id === 'opencode');
+
+    opencode('1');
+    const local = new EmbeddedChat({ dir: join(root, 'local'), accounts: () => undefined });
+    window.set_content(local);
+    await local.ready;
+    await pause(300);
+    check('a free model beside others: nothing is refused', !has(_(MODEL_DENIED_REASON)));
+    check('and no page asks for a provider', button(window, _('Not Now')) === undefined);
+    await shoot(window, 'local');
+    local.chat?.send('Hello');
+    for (let i = 0; i < 200 && local.sessions.heads().length < 1; i += 1) await pause(50);
+    await pause(1000);
+    check('the first message is delivered', local.sessions.heads().length === 1 && !has(_('Not delivered')));
+    await local.shutdown();
+
     const free = new AgentSetup({
       paths: { dataDir: root } as never,
       limits: 'none',

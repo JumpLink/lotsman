@@ -37,6 +37,7 @@ import {
   type ProvidersDocument,
 } from './file.ts';
 import { planCustomProvider, type CustomProviderInput, type CustomProviderPlan } from './plan.ts';
+import { _, fmt, N_ } from '../i18n.ts';
 
 /** What the controller needs from the private server. `openSettingsSession` is the real one. */
 export interface SettingsSession {
@@ -135,25 +136,29 @@ export type AddOutcome =
   | { readonly kind: 'confirm'; readonly question: string; readonly privacyNote: string | null }
   | { readonly kind: 'refused'; readonly reason: string };
 
-export const PROVIDER_PRIVACY_NOTE =
-  'A provider receives everything a chat sends it — your prompts, the files the agent reads, tool output — ' +
-  'and keeps it under its own terms. Lotsman stores no key: the agent does.';
+export const PROVIDER_PRIVACY_NOTE = N_(
+  'A provider receives everything a chat sends it — your prompts, the files the agent reads, tool output — and keeps it under its own terms. Your key is stored by the agent and nowhere else.',
+);
 
-export const FREE_MODELS_PRIVACY_NOTE =
-  'Free hosted models are listed first. Any of them may keep what it sees and train on it, so nothing ' +
-  'private belongs there.';
+export const FREE_MODELS_PRIVACY_NOTE = N_(
+  'Free hosted models are listed first. Any of them may keep what it sees and train on it, so nothing private belongs there.',
+);
 
-export const FREE_MODELS_DENIED_NOTE = 'This app does not let a chat use free hosted models.';
+export const FREE_MODELS_DENIED_NOTE = N_('This app does not let a chat use free hosted models.');
 
-export const NOT_LOTSMAN_COPY_REASON =
-  'Custom providers are added only to the opencode that comes with lotsman. Your own opencode keeps them in ' +
-  'its own config, which Lotsman does not edit.';
+export const NOT_LOTSMAN_COPY_REASON = N_(
+  'Custom providers are added only to the OpenCode that comes with this app. Your own OpenCode keeps them in its own config, which is not changed from here.',
+);
 
-export const HOST_READ_ONLY_REASON =
-  'This is your own opencode: Lotsman shows its logins and changes none of them. Log out with ' +
-  '`opencode auth logout`.';
+export const HOST_READ_ONLY_REASON = N_(
+  'This is your own OpenCode: its logins are shown here and not changed. Log out with `opencode auth logout`.',
+);
 
-const CUSTOM_OFF_REASON = 'this app does not add or remove custom providers';
+function unreadable(file: string, problem: string): string {
+  return fmt(_('{file} could not be read ({problem}). Fix or remove it first.'), { file, problem });
+}
+
+const CUSTOM_OFF_REASON = N_('This app does not add or remove custom providers.');
 
 const REAL_FILES: SettingsFiles = {
   read: readProvidersDocument,
@@ -217,7 +222,7 @@ export class ProviderSettingsController {
       } catch (error) {
         return this.#set({
           step: 'failed',
-          message: `could not start the agent's server: ${messageOf(error)}`,
+          message: fmt(_('Could not start the agent’s server: {reason}'), { reason: messageOf(error) }),
         });
       }
       if (this.#closed) {
@@ -239,7 +244,10 @@ export class ProviderSettingsController {
     try {
       this.#set({ step: 'ready', view: await this.#view(session) });
     } catch (error) {
-      this.#set({ step: 'failed', message: `could not read the providers: ${messageOf(error)}` });
+      this.#set({
+        step: 'failed',
+        message: fmt(_('Could not read the providers: {reason}'), { reason: messageOf(error) }),
+      });
     }
   }
 
@@ -293,11 +301,11 @@ export class ProviderSettingsController {
     );
     return {
       connected,
-      connectedReadOnlyReason: writable ? null : HOST_READ_ONLY_REASON,
+      connectedReadOnlyReason: writable ? null : _(HOST_READ_ONLY_REASON),
       custom: this.#deps.allowCustomProviders
         ? {
             editable: this.#deps.file !== null,
-            readOnlyReason: this.#deps.file === null ? NOT_LOTSMAN_COPY_REASON : null,
+            readOnlyReason: this.#deps.file === null ? _(NOT_LOTSMAN_COPY_REASON) : null,
             providers: configured.map((provider) => ({
               id: provider.id,
               name: provider.name,
@@ -312,7 +320,10 @@ export class ProviderSettingsController {
             })),
           }
         : null,
-      privacy: [PROVIDER_PRIVACY_NOTE, freeAllowed ? FREE_MODELS_PRIVACY_NOTE : FREE_MODELS_DENIED_NOTE],
+      privacy: [
+        _(PROVIDER_PRIVACY_NOTE),
+        _(freeAllowed ? FREE_MODELS_PRIVACY_NOTE : FREE_MODELS_DENIED_NOTE),
+      ],
       busy: this.#busy,
       message: this.#message,
     };
@@ -341,7 +352,10 @@ export class ProviderSettingsController {
       try {
         await this.#deps.onChanged?.();
       } catch (error) {
-        this.#message = `${this.#message} The agent could not be restarted: ${messageOf(error)}`;
+        this.#message = fmt(_('{message} The agent could not be restarted: {reason}'), {
+          message: this.#message ?? '',
+          reason: messageOf(error),
+        });
       }
     } catch (error) {
       this.#message = messageOf(error);
@@ -356,9 +370,11 @@ export class ProviderSettingsController {
   /** Remove every login opencode holds for a provider — on lotsman's copy only. */
   async disconnect(id: string): Promise<void> {
     await this.#change(id, async (session) => {
-      if (this.#deps.file === null) throw new Error(HOST_READ_ONLY_REASON);
+      if (this.#deps.file === null) throw new Error(_(HOST_READ_ONLY_REASON));
       const removed = await session.disconnect(id);
-      return removed > 0 ? `Logged out of ${id}.` : `${id} had no login to remove.`;
+      return removed > 0
+        ? fmt(_('Logged out of {id}.'), { id })
+        : fmt(_('{id} had no login to remove.'), { id });
     });
   }
 
@@ -373,13 +389,12 @@ export class ProviderSettingsController {
     });
     const session = this.#session;
     const file = this.#deps.file;
-    if (!this.#deps.allowCustomProviders) return refused(CUSTOM_OFF_REASON);
-    if (file === null) return refused(NOT_LOTSMAN_COPY_REASON);
-    if (!session || this.#state.step !== 'ready') return refused('the providers are not loaded yet');
-    if (this.#busy !== null) return refused('another change is still running');
+    if (!this.#deps.allowCustomProviders) return refused(_(CUSTOM_OFF_REASON));
+    if (file === null) return refused(_(NOT_LOTSMAN_COPY_REASON));
+    if (!session || this.#state.step !== 'ready') return refused(_('The providers are not loaded yet.'));
+    if (this.#busy !== null) return refused(_('Another change is still running.'));
     const document = this.#files.read(file);
-    if (!document.ok)
-      return refused(`${file} could not be read (${document.problem}) — fix or remove it first`);
+    if (!document.ok) return refused(unreadable(file, document.problem));
 
     const models = [...input.models];
     const notes: string[] = [];
@@ -398,7 +413,11 @@ export class ProviderSettingsController {
           try {
             models.push(...(await this.#deps.listModels(endpoint.baseUrl, key)).map((id) => ({ id })));
           } catch (error) {
-            return refused(`could not list the models (${messageOf(error)}) — name them yourself`);
+            return refused(
+              fmt(_('Could not list the models ({reason}). Name them yourself.'), {
+                reason: messageOf(error),
+              }),
+            );
           }
         }
       }
@@ -409,15 +428,15 @@ export class ProviderSettingsController {
     if (plan.kind !== 'ok') return plan.kind === 'refused' ? refused(plan.reason) : plan;
     if (plan.privacyNote) notes.push(plan.privacyNote);
     notes.push(...plan.notes);
-    if (plan.reach !== 'remote') notes.push(LOCAL_MODEL_HINT);
+    if (plan.reach !== 'remote') notes.push(_(LOCAL_MODEL_HINT));
 
     const provider = plan.provider;
     let outcome: AddOutcome = { kind: 'added', id: provider.id, notes };
     const ran = await this.#change(provider.id, async (live) => {
       // A fresh read under the lock: the CLI may have written while the models were listed.
       this.#files.update(file, (raw) => withProvider(raw, provider));
-      const verb = plan.replaces ? 'Updated' : 'Added';
-      if (!key) return `${verb} ${provider.id}.`;
+      const { id } = provider;
+      if (!key) return plan.replaces ? fmt(_('Updated {id}.'), { id }) : fmt(_('Added {id}.'), { id });
       const seen = await live.waitForProvider(provider.id, {
         sleep: (ms) => this.#deps.sleep(ms),
         now: () => this.#deps.now(),
@@ -428,33 +447,35 @@ export class ProviderSettingsController {
         throw new Error(outcome.reason);
       };
       if (!seen)
-        fail(`${provider.id} was saved, but opencode did not list it in time — the key was not stored`);
+        fail(fmt(_('{id} was saved, but OpenCode did not list it in time. The key was not stored.'), { id }));
       try {
         await live.connectKey(provider.id, key);
       } catch (error) {
-        fail(`${provider.id} was saved, but the key was not: ${messageOf(error)}`);
+        fail(fmt(_('{id} was saved, but the key was not: {reason}'), { id, reason: messageOf(error) }));
       }
-      return `${verb} ${provider.id} with its key.`;
+      return plan.replaces
+        ? fmt(_('Updated {id} with its key.'), { id })
+        : fmt(_('Added {id} with its key.'), { id });
     });
-    return ran ? outcome : refused('another change is still running');
+    return ran ? outcome : refused(_('Another change is still running.'));
   }
 
   /** Remove a custom provider from lotsman's file, its stored key first. */
   async removeCustom(id: string): Promise<void> {
     await this.#change(id, async (session) => {
       const file = this.#deps.file;
-      if (!this.#deps.allowCustomProviders) throw new Error(CUSTOM_OFF_REASON);
-      if (file === null) throw new Error(NOT_LOTSMAN_COPY_REASON);
+      if (!this.#deps.allowCustomProviders) throw new Error(_(CUSTOM_OFF_REASON));
+      if (file === null) throw new Error(_(NOT_LOTSMAN_COPY_REASON));
       const document = this.#files.read(file);
-      if (!document.ok) throw new Error(`${file} could not be read (${document.problem})`);
+      if (!document.ok) throw new Error(unreadable(file, document.problem));
       if (!documentProviderIds(document.raw).includes(id)) {
-        throw new Error(`${id} is not in Lotsman's file — remove it where it was written`);
+        throw new Error(fmt(_('{id} was not added here. Remove it where it was written.'), { id }));
       }
       // The key first: once the entry is gone opencode no longer lists the provider, and its credential
       // would be left behind with no way to reach it.
       const keys = await session.disconnect(id);
       this.#files.update(file, (raw) => withoutProvider(raw, id));
-      return `Removed ${id}${keys > 0 ? ' and its stored key' : ''}.`;
+      return keys > 0 ? fmt(_('Removed {id} and its stored key.'), { id }) : fmt(_('Removed {id}.'), { id });
     });
   }
 

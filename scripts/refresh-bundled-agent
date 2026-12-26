@@ -16,7 +16,8 @@
 // output: the catalog tests fail when the module in package.json disagrees with the data file.
 //
 // After --write it starts the new version once, as a chat does (scripts/check-shipped-agent): a pin whose program
-// does not start must not be committed. No message is sent.
+// does not start must not be committed. No message is sent. The copies for macOS and Windows are started by CI
+// (.github/workflows/agent-downloads.yml).
 //
 // Then re-run the `gjsify flatpak init --force …` line from AGENTS.md § Packaging so the
 // generated eu.jumplink.Lotsman.json follows.
@@ -36,6 +37,12 @@ const WRAPPER = '@opencode/cli';
 const BINARY = 'package/bin/opencode';
 /** Flatpak arch → platform package suffix. glibc builds: org.gnome.Platform is glibc. */
 const TARGETS = { x86_64: 'linux-x64', aarch64: 'linux-arm64' };
+/** The other systems Lotsman ships for: nothing brings these along, a person fetches one (ADR 0006). */
+const ELSEWHERE = [
+  { os: 'darwin', arch: 'aarch64', suffix: 'darwin-arm64' },
+  { os: 'darwin', arch: 'x86_64', suffix: 'darwin-x64' },
+  { os: 'win32', arch: 'x86_64', suffix: 'windows-x64', binary: `${BINARY}.exe` },
+];
 const REGISTRY = 'https://registry.npmjs.org';
 
 const args = process.argv.slice(2);
@@ -63,8 +70,8 @@ const wrapper = await manifest(WRAPPER, selector);
 const version = wrapper.version;
 console.log(`${WRAPPER}@${selector} = ${version}`);
 
-const dist = [];
-for (const [arch, suffix] of Object.entries(TARGETS)) {
+/** The archive of one platform package, after its integrity and its content were checked. */
+async function pin(suffix, binary = BINARY) {
   const platform = `${WRAPPER}-${suffix}`;
   const wanted = wrapper.optionalDependencies?.[platform];
   if (wanted !== version) fail(`${WRAPPER}@${version} does not pin ${platform} to ${version} (has ${wanted})`);
@@ -94,12 +101,18 @@ for (const [arch, suffix] of Object.entries(TARGETS)) {
   }
   if (listing.status !== 0) fail(`${platform}@${version}: tar could not read the archive`);
   const entries = listing.stdout.split('\n').filter(Boolean);
-  if (!entries.includes(BINARY)) fail(`${platform}@${version}: no ${BINARY} in the archive (has ${entries.join(', ')})`);
+  if (!entries.includes(binary)) fail(`${platform}@${version}: no ${binary} in the archive (has ${entries.join(', ')})`);
 
   const sha256 = createHash('sha256').update(bytes).digest('hex');
-  dist.push({ arch, url: info.dist.tarball, sha256, size: bytes.length });
-  console.log(`  ${arch}: ${bytes.length} bytes, sha256 ${sha256.slice(0, 16)}…, ${algorithm} ok`);
+  console.log(`  ${suffix}: ${bytes.length} bytes, sha256 ${sha256.slice(0, 16)}…, ${algorithm} ok`);
+  return { url: info.dist.tarball, sha256, size: bytes.length };
 }
+
+const dist = [];
+for (const [arch, suffix] of Object.entries(TARGETS)) dist.push({ arch, ...(await pin(suffix)) });
+const elsewhere = [];
+for (const { os, arch, suffix, binary } of ELSEWHERE)
+  elsewhere.push({ os, arch, ...(await pin(suffix, binary)), ...(binary ? { binary } : {}) });
 
 const today = new Date().toISOString().slice(0, 10);
 const catalog = JSON.parse(readFileSync(DATA, 'utf8'));
@@ -107,7 +120,7 @@ const entry = catalog.agents.find((agent) => agent.id === AGENT_ID);
 if (!entry) fail(`no ${AGENT_ID} entry in ${DATA}`);
 
 console.log(`\nbundled-agents.json: ${entry.version} → ${version}, binary ${entry.binary} → ${BINARY}`);
-Object.assign(entry, { version, dist, binary: BINARY, refreshed: today });
+Object.assign(entry, { version, dist, elsewhere, binary: BINARY, refreshed: today });
 catalog.checked = today;
 
 const pkg = JSON.parse(readFileSync(PACKAGE_JSON, 'utf8'));

@@ -6,7 +6,13 @@
  * says what to run instead. opencode is not listed, because lotsman can arrange its login.
  */
 
-import { CLAUDE_COMMAND, CLAUDE_INSTALL_COMMAND, claudeSignInHint } from './claude.ts';
+import {
+  CLAUDE_COMMAND,
+  CLAUDE_INSTALL_COMMAND,
+  CLAUDE_SIGN_IN_PROGRAM,
+  claudeSignInHint,
+} from './claude.ts';
+import { OPENCODE_COMMAND } from './opencode.ts';
 import { PI_COMMAND, PI_INSTALL_COMMAND, piSignInHint } from './pi.ts';
 
 interface HostAgentGuide {
@@ -49,6 +55,13 @@ export function adapterSetupFor(agentId: string): AdapterSetup | null {
 /** The sentence that replaces a login for this agent, or `null` when lotsman can arrange its login. */
 export function signInHintFor(agentId: string): string | null {
   return GUIDES[agentId]?.signInHint() ?? null;
+}
+
+/** The agent's own login as a person types it, for a dialog that has no button for it; `null` for an unknown agent. */
+export function signInTextFor(agentId: string): string | null {
+  if (agentId === CLAUDE_COMMAND.id) return [CLAUDE_SIGN_IN_PROGRAM, 'auth', 'login'].join(' ');
+  if (agentId === PI_COMMAND.id) return 'pi auth login <id>';
+  return agentId === OPENCODE_COMMAND.id ? 'opencode auth login' : null;
 }
 
 /** The command that installs this agent's adapter, or `null` when lotsman has none to name. */

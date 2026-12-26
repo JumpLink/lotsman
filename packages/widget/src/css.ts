@@ -409,6 +409,67 @@ levelbar block.low.filled {
 levelbar block.lotsman-error {
   background-color: @error_bg_color;
 }
+
+/* The talk view (\`talk-view.ts\`): made to be read from an arm's length and hit without looking. The person's words
+   wear the bubble they have in the text. */
+.lotsman-talk-control {
+  padding: 0;
+  border-radius: 28px;
+}
+.lotsman-talk-control:focus-visible {
+  outline-width: 3px;
+}
+.lotsman-talk-state {
+  font-weight: 700;
+  font-size: 1.1em;
+}
+.lotsman-talk-tap {
+  font-size: 0.9em;
+}
+.lotsman-talk-state.is-open {
+  color: var(--error-color);
+}
+.lotsman-talk-heard {
+  border-radius: 22px;
+  padding: 10px 18px;
+}
+.lotsman-talk-small {
+  font-size: 1.1em;
+}
+.lotsman-talk-words {
+  line-height: 1.3;
+}
+.lotsman-talk-words.is-large {
+  font-size: 1.75em;
+  font-weight: 600;
+}
+.lotsman-talk-words.is-middle {
+  font-size: 1.35em;
+  font-weight: 600;
+}
+.lotsman-talk-words.is-small {
+  font-size: 1.1em;
+}
+.lotsman-talk-mark {
+  border-radius: 999px;
+  min-width: 34px;
+  min-height: 34px;
+  border: 3px solid var(--window-bg-color);
+}
+.lotsman-talk-mark.is-calm {
+  background-color: mix(var(--window-bg-color), var(--window-fg-color), 0.16);
+}
+.lotsman-talk-mark.is-open {
+  background-color: var(--error-bg-color);
+  color: var(--error-fg-color);
+}
+.lotsman-talk-mark.is-warn {
+  background-color: var(--warning-bg-color);
+  color: var(--warning-fg-color);
+}
+.lotsman-talk-switch {
+  min-height: 44px;
+}
 `.trim();
 
 /** Class names the widget's files use, exported so a typo is a compile error rather than plain text. */
@@ -421,6 +482,14 @@ export const CSS = {
   toolRowOpens: 'lotsman-tool-row-opens',
   bubble: 'lotsman-bubble',
   bubbleUser: 'lotsman-bubble-user',
+  talkControl: 'lotsman-talk-control',
+  talkState: 'lotsman-talk-state',
+  talkTap: 'lotsman-talk-tap',
+  talkHeard: 'lotsman-talk-heard',
+  talkSmall: 'lotsman-talk-small',
+  talkWords: 'lotsman-talk-words',
+  talkMark: 'lotsman-talk-mark',
+  talkSwitch: 'lotsman-talk-switch',
   agentText: 'lotsman-agent-text',
   answerHead: 'lotsman-answer-head',
   mdCopy: 'lotsman-md-copy',

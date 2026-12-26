@@ -94,7 +94,7 @@ and drives. The rest is in the [host guide](../../docs/embedding.md).
 | `mcpServers` | `readonly McpServer[]` | Your MCP servers, sent unchanged in `session/new` and on reattach. Never read by lotsman past `type`. |
 | `noAgent` | `{ kind: 'no-agent', … }` | Nothing was found: Send is off, and `showNoAgent()` shows the `noAgentPage`. Take the value from `emptyStateView`. |
 | `closedPage` | `Gtk.Widget` | Your "nothing is open" page. Absent: that state renders nothing. |
-| `noAgentPage` | `Gtk.Widget` | Your "no agent found" page. Absent: that state renders nothing. |
+| `noAgentPage` | `Gtk.Widget` | Your page for that, for example `FirstRun`'s `widget`. Absent: that state renders nothing. |
 | `gate` | `(question) => 'ask' \| 'decline' \| Promise<…>` | Your permission policy, asked **before** the person. See below. |
 | `modelPolicy` | `(model: string) => 'allow' \| 'deny'` | Which models your data may reach. Absent: every model, which is lotsman's own window. See below. |
 | `limits` | `HostLimits` | Hold every agent to `mcpServers`: no shell, no files, no web, nothing of the person's settings, each call asked about ([ADR 0062](../../docs/adr/0062-a-hosts-limits-for-every-agent.md)). Absent: `gate`, `hostTools` and `confirmTool` see only what the agent asks about, and opencode asks about nothing. |
@@ -105,6 +105,7 @@ and drives. The rest is in the [host guide](../../docs/embedding.md).
 | `notOffered` | `readonly NotOffered[]` | Agents that are here and cannot be used in your app; the new chat's card names them with the reason. From `offeredUnderLimits`. |
 | `adapterReadyAtOnce` | `boolean` | A newly installed adapter can be used without a restart: you call `setAgents` from `onAdapterInstalled`. |
 | `allowCustomProviders` | `boolean` | Off by default. On: `providerSettingsPage()` lets the person add and remove custom providers (local models, any OpenAI-compatible endpoint). Off: the page lists them read-only. |
+| `talkView` | `TalkViewOptions` | Off by default. A second face for talking: the last exchange in large type, one large button, a place for a widget of yours. Needs `conversation`. See [embedding](../../docs/embedding.md#read-the-answers-aloud-speech). |
 | `onConversation` | `(record, current) => void` | A new conversation has its session and record; list it. Runs before the widget updates its own view. |
 | `onNotice` | `(message) => void` | A line from the agent that is not a transcript entry (it is also logged). |
 | `now` | `() => string` | ISO clock for transcript timestamps. Default is the real clock; inject one for screenshots and tests. |
@@ -157,7 +158,9 @@ without the suffix (`FREE_MODELS_WITHOUT_SUFFIX`), plus an empty or blank id. Ev
 what it is sent and train on it. Free also means hosted: the prompt goes to whoever runs it.
 
 **Under `limits` opencode's free models are denied without a policy**, because they do not answer an agent held to
-the host's tools (ADR 0062). If an agent offers nothing else, a notice above the composer asks for a provider.
+the host's tools (ADR 0062). If an agent offers nothing else, the chat asks for a provider. If it starts on a denied
+model and has an allowed one, a local one for example, the chat starts on the first allowed one. The row shows it before
+the first message, and what the person chose earlier comes first. This is the only time Lotsman takes another model.
 
 **Without a policy and without `limits` the widget warns instead.** While a free model is in use, a card above the composer
 shows `FREE_MODEL_WARNING`. The person can close it; it comes back when they pick another free model
@@ -243,7 +246,8 @@ would be lost.
 When on, the widget starts a private login server once (bounded to 10 s) to read which providers the agent
 has connected. It shows **Connect a provider** only if the agent reports none; browser login and API key
 are offered with provider counts, plus **Use free hosted models**, labelled as time-limited and sent to
-the hosting provider. Under `limits`, or with a `modelPolicy` without free models, that button is **Not Now**. An unreadable state shows the ordinary chat: the page is an offer, never a wall.
+the hosting provider. Under `limits`, or with a `modelPolicy` without free models, that button is **Not Now**. An unreadable state shows the ordinary chat, unless
+the agent has said that it offers nothing that may be used here. The page is an offer, never a wall.
 After a successful login the agent restarts. Nothing here reads or keeps a credential. Core's
 `probeConnections` and `onboardingView` are the pieces, if you want the signal elsewhere.
 
@@ -308,6 +312,7 @@ terminates only afterwards. Terminating first would lose the work of the turn in
 | Export | What it is |
 |---|---|
 | `HostGateAnswer` | `'ask' \| 'decline'`. |
+| `initWidgetI18n(dir?)` | Names the directory with the compiled catalogues, once, before the first widget. See [the guide](../../docs/embedding.md#translations). |
 | `LotsmanChatOptions` | The options above. |
 | `ToolPresenter`, `ToolPresentation`, `ToolCallView`, `McpCall`, `HostItem` | The types `toolPresenter` and host entries use. |
 | `providerOffered(policy, id, models?)`, `ModelPolicy` | Whether a `modelPolicy` lets a chat use any model of a provider; the login dialog and the settings page filter by it. |

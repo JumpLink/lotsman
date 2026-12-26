@@ -11,7 +11,7 @@
  * `packages/widget/src/css.ts` before adding one.
  *
  * `.lotsman-calm` is the one class that crosses the line: the rule is the widget's (its own empty
- * states carry it) and `window.blp`'s idle and no-agent pages carry it too, which is what makes
+ * states carry it) and `window.blp`'s idle page carries it too, which is what makes
  * them look like the pages the widget would have drawn there.
  */
 
@@ -117,6 +117,8 @@ export const APP_CSS = `
   min-height: 28px;
   font-weight: normal;
 }
+/* The sessions on the main session's page: the badge's ring is the card's colour there, not the sidebar's. */
+.lotsman-page-list .lotsman-badge { border-color: var(--card-bg-color); background-color: var(--card-bg-color); }
 /* A card about interrupted sessions (ADR 0045); libadwaita's card has no padding of its own. */
 .lotsman-continue {
   padding: 12px;
@@ -136,6 +138,7 @@ export const CSS = {
   activity: 'lotsman-activity',
   dateHeader: 'lotsman-date-header',
   openRow: 'lotsman-open-row',
+  pageList: 'lotsman-page-list',
   continueCard: 'lotsman-continue',
   deviceChip: 'lotsman-device-chip',
   archiveRow: 'lotsman-archive-row',

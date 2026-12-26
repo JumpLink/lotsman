@@ -25,6 +25,7 @@ import type { HttpResponse, Send } from '../login/api.ts';
 import { prepareIsolation } from './isolation.ts';
 import { isSandboxed, type SandboxFacts } from './sandbox.ts';
 import { inheritedEnv, type AgentCommand } from './stdio.ts';
+import { _, fmt } from '../i18n.ts';
 
 export const SERVER_START_TIMEOUT_MS = 20_000;
 
@@ -51,9 +52,8 @@ export function serverCommand(agent: AgentCommand): AgentCommand {
 /** Why a login server cannot be reached from here, or `null` when it can. */
 export function whyNoLoginServer(agent: AgentCommand, facts: SandboxFacts): string | null {
   if (!agent.bundled && isSandboxed(facts)) {
-    return (
-      'your own opencode runs outside this sandbox, so its login server cannot be reached — ' +
-      'log in with `lotsman auth` in a terminal instead'
+    return _(
+      'Your own OpenCode runs outside this sandbox, so its login server cannot be reached. Log in with `opencode auth login` in a terminal instead.',
     );
   }
   return null;
@@ -120,7 +120,14 @@ export function startServer(
     });
     const timer = setTimeout(
       () =>
-        fail(new Error(`${launch.title} did not report a port within ${SERVER_START_TIMEOUT_MS / 1000}s`)),
+        fail(
+          new Error(
+            fmt(_('{program} did not report a port within {seconds} s'), {
+              program: launch.title,
+              seconds: SERVER_START_TIMEOUT_MS / 1000,
+            }),
+          ),
+        ),
       options.timeoutMs ?? SERVER_START_TIMEOUT_MS,
     );
 
@@ -160,7 +167,12 @@ export function startServer(
     child.once('error', (error) => fail(error));
     child.once('exit', (code, signal) => {
       fail(
-        new Error(`${launch.title} stopped before it listened (${signal ?? `exit code ${code ?? 'none'}`})`),
+        new Error(
+          fmt(_('{program} stopped before it listened ({how})'), {
+            program: launch.title,
+            how: signal ?? `exit code ${code ?? 'none'}`,
+          }),
+        ),
       );
     });
   });

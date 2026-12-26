@@ -29,6 +29,7 @@
 import { echoTokens } from './echo-net.ts';
 import { _, _n, fmt } from './i18n.ts';
 import type { PermissionQuestion, PermissionView } from './permission.ts';
+import { wantsSentence } from './permission-words.ts';
 import type { SpokenLine } from './read-aloud.ts';
 import type { SpokenSession } from './spoken-name.ts';
 import { isCorrection } from './voice-commands.ts';
@@ -41,6 +42,8 @@ export type SpokenQuestionMode = 'answer' | 'tell';
 
 /** After a sentence with "ja" or "nein" in it, an answer that begins sooner may be its echo. */
 export const ANSWER_ECHO_MS = 700;
+/** What a "ja" answers a host's own question with (`askHost`). */
+export const HOST_YES = 'yes';
 /** How often a question is said before it is left to the screen. */
 export const QUESTION_TRIES = 2;
 /** How often it is said again because something else was read aloud after it. */
@@ -190,20 +193,7 @@ function speakOwn(view: PermissionView, what: Sayable | null): SpokenQuestion {
       );
     default:
   }
-  switch (view.kind) {
-    case 'read':
-      return byTap(_('The agent wants to read a file.'));
-    case 'edit':
-      return byTap(_('The agent wants to change a file.'));
-    case 'execute':
-      return byTap(_('The agent wants to run a command.'));
-    case 'fetch':
-      return byTap(_('The agent wants something from the internet.'));
-    case 'delete':
-      return byTap(_('The agent wants to delete something.'));
-    default:
-      return byTap(_('The agent asks for a permission.'));
-  }
+  return byTap(wantsSentence(view.kind));
 }
 
 function ask(sentence: string, values: Record<string, string>): SpokenQuestion {
@@ -312,7 +302,7 @@ export interface SpokenQuestionsOptions {
   readonly quiet: () => boolean;
   /** Say it now. `null`: it could not be said (the person asked to wait), so it is tried again. */
   readonly say: (text: string) => SpokenLine | null;
-  /** A closed answer to the permission question `id`, with the agent's own option; `null` declines. */
+  /** A closed answer to `id`: the agent's own option, or `HOST_YES` for a host's question; `null` declines. */
   readonly settle: (id: string, optionId: string | null) => void;
   /** The question needs the screen: show its card. */
   readonly show?: (id: string) => void;
@@ -322,8 +312,8 @@ export interface SpokenQuestionsOptions {
 
 interface Waiting {
   readonly id: string;
-  /** Absent: not a permission question, so no word answers it, not even "nein". */
-  readonly question?: PermissionQuestion;
+  /** What "ja" and "nein" answer it with (`settle`). Absent: no word answers it, not even "nein". */
+  readonly answers?: { readonly yes: string | null; readonly no: string | null };
   readonly said: (mode: SpokenQuestionMode) => SpokenQuestion;
   line: SpokenLine | null;
   /** `text` had "ja" or "nein" in it. */
@@ -337,6 +327,12 @@ interface Waiting {
   left: boolean;
   /** Said together with others: "nein" would not say to which. */
   grouped: boolean;
+}
+
+/** The agent's own options. Without one the answer is a dismissal, which allows nothing. */
+function answersOf({ view }: PermissionQuestion): NonNullable<Waiting['answers']> {
+  const option = (kind: string) => view.options.find((one) => one.kind === kind)?.optionId ?? null;
+  return { yes: option('allow_once'), no: option('reject_once') };
 }
 
 /** The questions of one chat, oldest first, one said at a time. */
@@ -358,7 +354,7 @@ export class SpokenQuestions {
         if (mode === 'answer' || !said.byVoice) return said;
         return { text: `${_('The agent asks for a permission.')} ${tapSentence()}`, byVoice: false };
       },
-      question,
+      answersOf(question),
     );
   }
 
@@ -369,7 +365,27 @@ export class SpokenQuestions {
   askFor(id: string, question: PermissionQuestion, cwd: string | null, from: SpokenSession | null): void {
     const said = speakQuestion(question.view, cwd, from);
     const told = speakOther(null, from);
-    this.#add(id, (mode) => (mode === 'answer' ? said : told), said.byVoice ? question : undefined);
+    this.#add(
+      id,
+      (mode) => (mode === 'answer' ? said : told),
+      said.byVoice ? answersOf(question) : undefined,
+    );
+  }
+
+  /**
+   * A question of the host's own, in its words. "Ja" settles it with `HOST_YES` and "nein" with `null`, by the same
+   * rules as a permission question. Without `said.byVoice`, or in the mode `tell`, no word answers it.
+   */
+  askHost(id: string, said: SpokenQuestion): void {
+    const told: SpokenQuestion = {
+      text: `${_('A question waits on the screen.')} ${tapSentence()}`,
+      byVoice: false,
+    };
+    this.#add(
+      id,
+      (mode) => (mode === 'answer' || !said.byVoice ? said : told),
+      said.byVoice ? { yes: HOST_YES, no: null } : undefined,
+    );
   }
 
   /** Something else waits that no voice may answer: `what` is the whole sentence. */
@@ -382,6 +398,11 @@ export class SpokenQuestions {
     this.#waiting = this.#waiting.filter((one) => one.id !== id);
     if (this.#current?.id === id) this.#current = null;
     this.next();
+  }
+
+  /** The question the voice is at, for a surface that shows one at a time; `null` for none. */
+  get current(): string | null {
+    return this.#current?.id ?? null;
   }
 
   /** A question waits for a word of the person, or to be said: nothing else may be said now. */
@@ -453,7 +474,7 @@ export class SpokenQuestions {
     if (answer === null && (!said.byVoice || isCorrection(text))) return false;
     const heardOut =
       !current.line.cut && sinceVoiceMs !== null && sinceVoiceMs >= (current.words ? ANSWER_ECHO_MS : 0);
-    const answerable = mode === 'answer' && current.question !== undefined && !current.grouped;
+    const answerable = mode === 'answer' && current.answers !== undefined && !current.grouped;
     if (answer !== null && heardOut && answerable && (said.byVoice || !answer)) {
       this.#answered(current, answer);
       return true;
@@ -472,7 +493,7 @@ export class SpokenQuestions {
     return true;
   }
 
-  #add(id: string, said: Waiting['said'], question?: PermissionQuestion): void {
+  #add(id: string, said: Waiting['said'], answers?: Waiting['answers']): void {
     if (this.#waiting.some((one) => one.id === id)) return;
     this.#waiting.push({
       id,
@@ -484,7 +505,7 @@ export class SpokenQuestions {
       overtaken: 0,
       left: false,
       grouped: false,
-      ...(question ? { question } : {}),
+      ...(answers ? { answers } : {}),
     });
     this.next();
   }
@@ -533,13 +554,10 @@ export class SpokenQuestions {
   }
 
   #answered(one: Waiting, yes: boolean): void {
-    const kind = yes ? 'allow_once' : 'reject_once';
-    const option = one.question?.view.options.find((candidate) => candidate.kind === kind);
     this.#waiting = this.#waiting.filter((other) => other !== one);
     this.#current = null;
     // Said first: a misheard word is noticed while the call is still running.
     this.#opts.say(yes ? _('Allowed.') : _('Declined.'));
-    // Without the option it is a dismissal, which allows nothing.
-    this.#opts.settle(one.id, option?.optionId ?? null);
+    this.#opts.settle(one.id, (yes ? one.answers?.yes : one.answers?.no) ?? null);
   }
 }

@@ -68,6 +68,13 @@ jobs:
 
       # The Flatpak builds offline from gjsify-sources.json. A lockfile bump without regenerating
       # it only fails in release.yml, inside the sandbox, on the first tag (v0.1.1 did).
+      # 0.9.0's Flatpak was built with a gjsify of two months before, and did not know its own version.
+      - name: The Flatpak is built with the pinned gjsify
+        run: |
+          sum() { sha256sum <"$1"; }
+          [ "$(sum node_modules/@gjsify/cli/dist/cli.gjs.mjs)" = "$(sum build-aux/gjsify.gjs.mjs)" ] ||
+            { echo "::error::copy node_modules/@gjsify/cli/dist/cli.gjs.mjs to build-aux/gjsify.gjs.mjs"; exit 1; }
+
       - name: Offline Flatpak sources match the lockfile
         # node, not git diff or cmp: the container has neither git nor diffutils.
         run: |
@@ -144,7 +151,7 @@ jobs:
       - name: Install system prerequisites
         run: >
           dnf install -y --setopt=install_weak_deps=False
-          git tar xz findutils procps-ng gjs gtk4 libadwaita adwaita-icon-theme gettext
+          git tar xz findutils procps-ng gjs gtk4 libadwaita adwaita-icon-theme gettext glibc-langpack-de
           dbus-daemon xorg-x11-server-Xvfb libsoup3 gstreamer1 gstreamer1-plugins-base
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

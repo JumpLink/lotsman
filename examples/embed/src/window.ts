@@ -1,6 +1,7 @@
 /** The window of the app: its notes, and the assistant in a panel beside them. */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import Adw from '@girs/adw-1';
 import Gio from '@girs/gio-2.0';
@@ -8,7 +9,7 @@ import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import type { McpServer } from '@lotsman/core';
-import { EmbeddedChat, type EmbeddedChatOptions } from '@lotsman/widget';
+import { EmbeddedChat, initWidgetI18n, type EmbeddedChatOptions } from '@lotsman/widget';
 
 import { readNotes } from './notes.ts';
 
@@ -18,6 +19,8 @@ export function assistant(
   tools: McpServer,
   more: Partial<EmbeddedChatOptions> = {},
 ): EmbeddedChat {
+  // The chat's texts in the person's language: the catalogues that `npm run build` puts beside the program.
+  initWidgetI18n(fileURLToPath(new URL('locale', import.meta.url)));
   return new EmbeddedChat({
     // A folder of the app's own, only for the chat: conversations, a downloaded agent, the last choice.
     dir,

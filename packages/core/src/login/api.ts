@@ -19,6 +19,7 @@
 
 import type { LoginApi, OAuthAttempt, OAuthStatus } from './flow.ts';
 import { parseIntegrations, type LoginPolicy, type LoginProvider } from './providers.ts';
+import { _, fmt } from '../i18n.ts';
 
 export interface HttpResponse {
   readonly status: number;
@@ -61,7 +62,7 @@ function describeFailure(response: HttpResponse): string {
 function data(response: HttpResponse, what: string): Record<string, unknown> {
   const body = isRecord(response.json) ? response.json['data'] : undefined;
   if (!isRecord(body))
-    throw new LoginApiError(response.status, `${what}: the response has no \`data\` object`);
+    throw new LoginApiError(response.status, fmt(_('{what}: the response has no `data` object'), { what }));
   return body;
 }
 
@@ -104,7 +105,7 @@ function parseStatus(response: HttpResponse): OAuthStatus {
       return {
         status: 'failed',
         message:
-          typeof body['message'] === 'string' && body['message'] ? body['message'] : 'the login failed',
+          typeof body['message'] === 'string' && body['message'] ? body['message'] : _('The login failed.'),
       };
     default:
       throw new LoginApiError(response.status, `status: unknown value ${JSON.stringify(body['status'])}`);

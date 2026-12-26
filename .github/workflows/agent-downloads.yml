@@ -1,0 +1,35 @@
+name: Agent downloads
+
+# "Download and Start" on macOS and Windows fetches a pinned opencode that no build of ours brings along, so nothing
+# else would notice one that is gone, has another checksum or does not start there. Linux: ci.yml.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &paths
+      - .github/workflows/agent-downloads.yml
+      - packages/core/data/bundled-agents.json
+      - packages/core/src/agents/catalog.ts
+      - packages/core/src/agents/install.ts
+      - scripts/check-agent-download.mjs
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: The pinned opencode for this system arrives and starts
+        run: node scripts/check-agent-download.mjs

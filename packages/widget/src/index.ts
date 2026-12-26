@@ -29,10 +29,12 @@
  *   the dialog on its own: `LotsmanChat` raises it, and a host's say over it is `gate`.
  */
 
-import './i18n.ts';
+// Importing the package binds its texts; a host with the catalogues in a folder of its own names it once.
+export { initWidgetI18n } from './i18n.ts';
 
 // The short way for a host: the chat with the agents, the limits and the first page done.
 export { EmbeddedChat, type EmbeddedChatOptions } from './embedded-chat.ts';
+export { FirstRun, type FirstRunOptions } from './first-run.ts';
 export {
   LotsmanChat,
   type HostGateAnswer,
@@ -46,6 +48,7 @@ export { AdapterDialog, type AdapterDialogHooks, type UpdateHooks } from './adap
 // Priel's composer bar is optional at runtime: the host loads libpriel once and hands it over.
 export { loadPriel, usePriel, prielInUse, keyboardInsetFor } from './message-bar.ts';
 export type { KeyboardInset, KeyboardInsetTargets } from './keyboard-inset.ts';
+export type { ChatFace, TalkViewOptions } from './talk-face.ts';
 // The host's say over how its own tool calls are drawn, and what it is handed to decide.
 export type { ToolPresentation, ToolPresenter } from './tool-line.ts';
 export type { ScrollerFactory, TextGuard, TranscriptScroller } from './transcript-view.ts';
@@ -118,6 +121,8 @@ export {
 // The stylesheet is installed by `LotsmanChat` itself; only the class-name map is public, for a host
 // that styles its own widgets next to the chat (lotsman's app reuses `calm`).
 export { CSS } from './css.ts';
+// The card of a yes-or-no question, for one the host asks itself (`QuestionElsewhere.card`).
+export { buildConfirmationCard } from './confirmation-card.ts';
 export { releaseSoon, releaseWidgets } from './release.ts';
 export type { McpDefaultsKeeper, NewChatDeviceLabel } from './new-chat-card.ts';
 export { OwnFolderGroup } from './own-folder-group.ts';

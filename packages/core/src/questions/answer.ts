@@ -1,6 +1,6 @@
 /** `lotsman answer <id> <text>` and an answer from the chat: what the text does to the question. */
 
-import { _, fmt } from '../i18n.ts';
+import { N_, _, fmt } from '../i18n.ts';
 import { withPreamble } from '../profile/resolve.ts';
 import { QUESTION_STRINGS, msg } from './strings.ts';
 import { withAuthHint } from '../run.ts';
@@ -78,7 +78,7 @@ export async function answerQuestion(idText: string, text: string, deps: RunDeps
   }
   const now = deps.now();
   if (Date.parse(question.expiresAt) <= now.getTime()) {
-    const expired = update(deps, question, { status: 'expired', resolution: 'expired before an answer' });
+    const expired = update(deps, question, { status: 'expired', resolution: N_('expired before an answer') });
     deps.log?.({ event: 'expired', task: question.task, detail: { question: question.id } });
     return none('expired', `${label} expired at ${question.expiresAt}; the answer was dropped`, expired);
   }
@@ -105,7 +105,7 @@ export async function answerQuestion(idText: string, text: string, deps: RunDeps
       status: 'answered',
       answer: parsed.kind,
       answeredAt: now.toISOString(),
-      resolution: parsed.kind === 'yes' ? 'allowed once' : 'declined',
+      resolution: parsed.kind === 'yes' ? N_('allowed once') : N_('declined'),
     });
     deps.log?.({
       event: 'answer',
@@ -128,7 +128,7 @@ export async function answerQuestion(idText: string, text: string, deps: RunDeps
       answer: 'text',
       answeredAt: now.toISOString(),
       reply: text.trim(),
-      resolution: 'answered; the waiting chat picks it up',
+      resolution: N_('answered; the waiting chat picks it up'),
     });
     deps.log?.({ event: 'answer', task: question.task, detail: { question: question.id, answer: 'text' } });
     return {
@@ -163,7 +163,12 @@ export async function answerQuestion(idText: string, text: string, deps: RunDeps
         status: 'answered',
         answer,
         answeredAt: now.toISOString(),
-        resolution: reply.kind === 'code' ? 'code received' : reply.kind === 'declined' ? 'declined' : 'done',
+        resolution:
+          reply.kind === 'code'
+            ? N_('code received')
+            : reply.kind === 'declined'
+              ? N_('declined')
+              : N_('done'),
       });
       deps.log?.({ event: 'answer', task: question.task, detail: { question: question.id, answer } });
       return {
@@ -180,7 +185,7 @@ export async function answerQuestion(idText: string, text: string, deps: RunDeps
         status: 'answered',
         answer: 'no',
         answeredAt: now.toISOString(),
-        resolution: 'declined',
+        resolution: N_('declined'),
       });
       deps.log?.({ event: 'answer', task: question.task, detail: { question: question.id, answer: 'no' } });
       return { mode: 'declined', message: `${label} declined`, question: closed, run: null };
@@ -190,7 +195,7 @@ export async function answerQuestion(idText: string, text: string, deps: RunDeps
 
   const task = taskById(deps, question.task);
   if (!task) {
-    update(deps, question, { status: 'cancelled', resolution: 'its task is no longer configured' });
+    update(deps, question, { status: 'cancelled', resolution: N_('its task is no longer configured') });
     return none(
       'dropped',
       `${label} belongs to task "${question.task}", which is no longer configured`,
@@ -210,7 +215,7 @@ export async function answerQuestion(idText: string, text: string, deps: RunDeps
       status: 'answered',
       answer: parsed.kind,
       answeredAt: now.toISOString(),
-      resolution: 'continuing the session',
+      resolution: N_('continuing the session'),
     });
     deps.log?.({ event: 'answer', task: task.id, detail: { question: question.id, answer: parsed.kind } });
     let how: 'loaded' | 'resumed' | 'follow-up' = 'loaded';

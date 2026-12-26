@@ -143,6 +143,8 @@ chunk at the end of the answer, 2,769 → 554 ms in all.
 
 **Messages that never reached the agent.** `app/tests/probes/undelivered.ts` takes the folder away and brings it back under the real chat: the marks, what goes out with the next message, an old transcript, a new chat that cannot start. `LOTSMAN_PROBE_SHOT` and `PROBE_WIDTH` as in `mcp-page.ts`.
 
+**A message between sessions that is lost.** `app/tests/probes/undelivered-notice.ts` runs the real window on a session host behind a link as slow as a busy `listen`: a session in the middle of a turn writes to one without a folder and to one whose agent does not start. Checked are the answers of the tools and the notice after the turn. Run it like `spoken-children.ts`.
+
 **"Reset to here" (ADR 0044).** `LOTSMAN_STANDIN_REWIND` lets the stand-in name positions and go back: `1`, or a JSON list of the messages a loaded session already holds. `LOTSMAN_STANDIN_REWIND_FROM=<n>` makes the first ones unreachable, as after a compaction. `app/tests/probes/reset-menu.ts` drives the menu, the question and a reset in the middle of a turn in the real chat, with injected clicks and keys. Two things about the input helper: each run is a keyboard of its own and the window misses its first key, and a mouse held on selectable text selects, so press and hold is tried on a caption. **Not covered headlessly: a finger's long press on the text itself.** The virtual seat has no touch device.
 
 `LOTSMAN_APP_THINKING=1` sends the prompt, `LOTSMAN_APP_PROMPT=<text>` says which. The two rules about *reading* a
@@ -222,7 +224,7 @@ because each of the four is a failure or a line that a healthy agent produces in
 conversation, and lotsman's surface has a decision for each that nothing else here reaches:
 
 ```sh
-# trap 1: initialize succeeds, session/load answers -32000 → the auth dialog naming `lotsman auth`
+# trap 1: initialize succeeds, session/load answers -32000 → the auth dialog with its login button
 LOTSMAN_STANDIN_AUTH=1
 
 # trap 2: neither loadSession nor resume → the refusal dialog, not an empty transcript
@@ -498,7 +500,7 @@ The bundled copy exists only inside a Flatpak, so two hooks stand in for it. Bot
 - `LOTSMAN_APP_PROCESSOR=session|container|fine` — show the banner of an overloaded processor (ADR 0063) without being it; nothing is started. `session` names the first session of the list, and *Processor Use* shows two invented starts that wait; `LOTSMAN_APP_PROCESSOR_PAGE=1` opens that page. `app/tests/probes/processor-page.ts` looks at both in the real window at 360 px. `app/tests/probes/processor-use.ts` is the real thing: a synthetic agent with a scope and a container of its own, each held to less than one processor (commands in their headers).
 - `LOTSMAN_APP_DISK=low|full` — show the banner of a device short of disk space (ADR 0057) without being it; *Disk Use* then shows invented numbers, worktrees and temporary files, and nothing can be removed. `LOTSMAN_APP_DISK_PAGE=1` opens that page. `app/tests/probes/disk-use.ts` is the real thing: it makes a repository with seven worktrees in `app/dist`, removes some through the page's own question, and checks that one that changed meanwhile, and every branch, stays (commands in its header). `app/tests/probes/old-files.ts` does the same for *Old Temporary Files* over a folder it makes in `app/dist`; `PROBE_MANY=200000` measures a look at that many files.
 - `LOTSMAN_APP_NO_OPTIONS_PROBE=1` — skip the options probe (ADR 0038, amendment on the options before the first chat): no agent is started after the window is drawn. A pinned `LOTSMAN_APP_AGENT` skips it too.
-- `LOTSMAN_APP_NO_AGENT=1` — force the nothing-found resolution (beats `LOTSMAN_APP_AGENT`): the content pane says "No agent found" with the install command (selectable text, no markup), the docs link and a **Preferences** button (`app.preferences`); Send and the entry are off with the reason under the composer. `lotsman start`, `lotsman auth` and `lotsman agents` print the same remedy (`NO_AGENT_REMEDY`).
+- `LOTSMAN_APP_NO_AGENT=1` — force the nothing-found resolution (beats `LOTSMAN_APP_AGENT`): the content pane shows the first page (`FirstRun`, [ADR 0006](adr/0006-per-user-agent-install.md)): one button that downloads the pinned OpenCode, and **Other Ways** with the links and the install command. The button is real: it downloads into `$XDG_DATA_HOME/lotsman`, so point that at a throwaway folder. `lotsman start`, `lotsman auth` and `lotsman agents` print the same remedy (`NO_AGENT_REMEDY`).
 
 ```sh
 # synthetic everything; a missing sessions file is first run

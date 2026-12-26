@@ -1,6 +1,6 @@
 {
   "name": "lotsman",
-  "version": "0.8.0",
+  "version": "0.9.2",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -139,11 +139,11 @@
               "translatorHint": "Feature list: agents and accounts"
             },
             {
-              "item": "On Linux, speak instead of typing and have answers read aloud",
-              "translatorHint": "Feature list: dictation and reading aloud, on Linux only"
+              "item": "On Linux, talk with Lotsman instead of typing",
+              "translatorHint": "Feature list: talking and hearing the answers, on Linux only"
             },
             {
-              "item": "Pair your computers and answer from either one",
+              "item": "Pair your computers and go on from either one",
               "translatorHint": "Feature list: paired devices"
             },
             {
@@ -246,16 +246,16 @@
           "localizedUrls": {
             "de": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/phone.de.light.png"
           },
-          "caption": "The same conversation in a window as narrow as a phone",
-          "captionTranslatorHint": "Screenshot caption: the window at phone width"
+          "caption": "The page for talking, in a window as narrow as a phone",
+          "captionTranslatorHint": "Screenshot caption: the page of the main session at phone width"
         },
         {
           "url": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/phone.en.dark.png",
           "localizedUrls": {
             "de": "https://raw.githubusercontent.com/JumpLink/lotsman/main/docs/screenshots/phone.de.dark.png"
           },
-          "caption": "The same conversation in a window as narrow as a phone",
-          "captionTranslatorHint": "Screenshot caption: the window at phone width",
+          "caption": "The page for talking, in a window as narrow as a phone",
+          "captionTranslatorHint": "Screenshot caption: the page of the main session at phone width",
           "environment": "gnome:dark"
         }
       ],
@@ -270,6 +270,92 @@
         ]
       },
       "releases": [
+        {
+          "version": "0.9.2",
+          "date": "2026-12-26",
+          "description": [
+            {
+              "p": "A message that one conversation sends to another is no longer lost without a word.",
+              "translatorHint": "Release notes for version 0.9.2 - messages between sessions"
+            },
+            {
+              "p": "Some messages about logging in and about errors are easier to understand.",
+              "translatorHint": "Release notes for version 0.9.2 - texts of the login and failure dialogs"
+            }
+          ]
+        },
+        {
+          "version": "0.9.1",
+          "date": "2026-12-26",
+          "description": [
+            {
+              "p": "The Flatpak shows the right version in About.",
+              "translatorHint": "Release notes for version 0.9.1 - the version shown in About. Keep Flatpak as it is."
+            },
+            {
+              "p": "Under a question in a chat you now read in your language how it was answered.",
+              "translatorHint": "Release notes for version 0.9.1 - the line that says allowed or declined"
+            }
+          ]
+        },
+        {
+          "version": "0.9.0",
+          "date": "2026-12-26",
+          "description": [
+            {
+              "p": "You can talk with Lotsman, and it helps you keep your conversations in order.",
+              "translatorHint": "Release notes for version 0.9.0 - opening line"
+            },
+            {
+              "ul": [
+                {
+                  "item": "On Linux, a new page for talking: one large button, the last answer in large type, and your other conversations below it.",
+                  "translatorHint": "Release notes for version 0.9.0 - the page of the main session"
+                },
+                {
+                  "item": "Answer Lotsman's questions by saying yes or no, and say stop when you have heard enough.",
+                  "translatorHint": "Release notes for version 0.9.0 - spoken answers. The words are spoken by the person."
+                },
+                {
+                  "item": "The Flatpak can be installed now, and it brings OpenCode with it, so you can start right away.",
+                  "translatorHint": "Release notes for version 0.9.0 - Flatpak. Keep Flatpak and OpenCode as they are."
+                },
+                {
+                  "item": "The other packages set up OpenCode with one button. You need no account to start.",
+                  "translatorHint": "Release notes for version 0.9.0 - setting up an agent. Keep OpenCode as it is."
+                },
+                {
+                  "item": "Go on with a conversation on another of your computers.",
+                  "translatorHint": "Release notes for version 0.9.0 - moving a conversation to a paired device"
+                },
+                {
+                  "item": "Go back to an earlier message and continue from there.",
+                  "translatorHint": "Release notes for version 0.9.0 - resetting a chat to a message"
+                },
+                {
+                  "item": "Search your conversations, archive them, or delete them for good.",
+                  "translatorHint": "Release notes for version 0.9.0 - search, archive, delete"
+                },
+                {
+                  "item": "Use several accounts of Claude Code, and switch when one is used up.",
+                  "translatorHint": "Release notes for version 0.9.0 - accounts. Keep Claude Code as it is."
+                },
+                {
+                  "item": "After a restart, Lotsman goes on with the work that was cut off.",
+                  "translatorHint": "Release notes for version 0.9.0 - interrupted conversations continue"
+                },
+                {
+                  "item": "Lotsman tells you when memory, disk space or the processor runs short.",
+                  "translatorHint": "Release notes for version 0.9.0 - warnings"
+                },
+                {
+                  "item": "Answering through a messenger is no longer possible.",
+                  "translatorHint": "Release notes for version 0.9.0 - the messenger was removed"
+                }
+              ]
+            }
+          ]
+        },
         {
           "version": "0.8.1",
           "date": "2026-12-25",
@@ -385,7 +471,7 @@
                   "translatorHint": "Release notes for version 0.5.0 - agent install from the command line. Keep the command as it is."
                 },
                 {
-                  "item": "Apps that embed lotsman can offer the same download without bundling the agent.",
+                  "item": "Apps that embed Lotsman can offer the same download without bundling the agent.",
                   "translatorHint": "Release notes for version 0.5.0 - embedding apps can offer the install"
                 }
               ]
@@ -431,13 +517,13 @@
           "date": "2026-10-11",
           "description": [
             {
-              "p": "Kurier is now lotsman, and its building blocks are on npm for other apps to embed.",
+              "p": "Kurier is now Lotsman, and its building blocks are on npm for other apps to embed.",
               "translatorHint": "Release notes for version 0.3.0 - opening line: the rename to lotsman, the libraries on npm. Keep \"Kurier\" and \"lotsman\" as they are."
             },
             {
               "ul": [
                 {
-                  "item": "The libraries @lotsman/acp, @lotsman/session, @lotsman/core and @lotsman/widget are published on npm, so other apps can embed lotsman.",
+                  "item": "The libraries @lotsman/acp, @lotsman/session, @lotsman/core and @lotsman/widget are published on npm, so other apps can embed Lotsman.",
                   "translatorHint": "Release notes for version 0.3.0 - the libraries are on npm. Keep the package names as they are."
                 },
                 {
@@ -469,7 +555,7 @@
                   "translatorHint": "Release notes for version 0.3.0 - headless jobs (runJob)"
                 },
                 {
-                  "item": "Kurier is now called lotsman. An installed Kurier is upgraded, and your sessions and settings are moved over once.",
+                  "item": "Kurier is now called Lotsman. An installed Kurier is upgraded, and your sessions and settings are moved over once.",
                   "translatorHint": "Release notes for version 0.3.0 - the rename from Kurier to lotsman. Keep \"Kurier\" and \"lotsman\" as they are."
                 }
               ],
@@ -635,7 +721,7 @@
             {
               "type": "git",
               "url": "https://github.com/JumpLink/lotsman.git",
-              "tag": "v0.8.1",
+              "tag": "v0.9.2",
               "x-checker-data": {
                 "type": "git",
                 "tag-pattern": "^v(\\d+\\.\\d+\\.\\d+)$",

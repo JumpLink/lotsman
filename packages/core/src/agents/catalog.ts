@@ -55,13 +55,26 @@ export interface BundledDist {
   readonly size: number;
 }
 
+const SYSTEMS = ['darwin', 'win32'] as const;
+
+/** An archive for a system other than Linux. */
+export interface ElsewhereDist extends BundledDist {
+  /** As in `process.platform`. */
+  readonly os: (typeof SYSTEMS)[number];
+  /** Where the program has another name inside this archive. */
+  readonly binary?: string;
+}
+
 export interface BundledAgent {
   /** The launcher id this copy stands in for. */
   readonly id: string;
   readonly title: string;
   readonly version: string;
   readonly license: string;
+  /** For Linux, one per architecture. A Flatpak brings one of these along. */
   readonly dist: readonly BundledDist[];
+  /** For macOS and Windows: no build brings these along, a person fetches one (ADR 0006). */
+  readonly elsewhere?: readonly ElsewhereDist[];
   /** Arguments after the binary, e.g. `['acp']`. */
   readonly command: readonly string[];
   /** Flags for the agent's environment. Never credentials. */
@@ -110,6 +123,45 @@ function date(value: Record<string, unknown>, key: string, where: string): strin
   return found;
 }
 
+function relativePath(value: Record<string, unknown>, key: string, where: string): string {
+  const path = text(value, key, where);
+  if (path.startsWith('/') || path.split('/').some((part) => part === '' || part === '.' || part === '..')) {
+    throw new Error(`bundled catalog: ${where}.${key} must be a relative path inside the archive`);
+  }
+  return path;
+}
+
+function parseElsewhere(value: unknown, where: string): ElsewhereDist {
+  const { os, binary, ...dist } = object(value, where);
+  if (!SYSTEMS.includes(os as ElsewhereDist['os'])) {
+    throw new Error(`bundled catalog: ${where}.os must be one of ${SYSTEMS.join(', ')}`);
+  }
+  return {
+    os: os as ElsewhereDist['os'],
+    ...parseDist(dist, where),
+    ...(binary === undefined ? {} : { binary: relativePath({ binary }, 'binary', where) }),
+  };
+}
+
+/** A list where no two archives are for the same machine. */
+function listOf<T>(
+  value: unknown,
+  where: string,
+  parse: (item: unknown, where: string) => T,
+  machine: (dist: T) => string,
+): T[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`bundled catalog: ${where} must be a non-empty list`);
+  }
+  const list = value.map((item, index) => parse(item, `${where}[${index}]`));
+  const seen = new Set<string>();
+  for (const name of list.map(machine)) {
+    if (seen.has(name)) throw new Error(`bundled catalog: ${where} lists ${name} twice`);
+    seen.add(name);
+  }
+  return list;
+}
+
 function parseDist(value: unknown, where: string): BundledDist {
   const dist = object(value, where);
   onlyKeys(dist, ['arch', 'url', 'sha256', 'size'], where);
@@ -136,7 +188,19 @@ function parseAgent(value: unknown, where: string): BundledAgent {
   const entry = object(value, where);
   onlyKeys(
     entry,
-    ['id', 'title', 'version', 'license', 'dist', 'command', 'env', 'refreshed', 'installPath', 'binary'],
+    [
+      'id',
+      'title',
+      'version',
+      'license',
+      'dist',
+      'elsewhere',
+      'command',
+      'env',
+      'refreshed',
+      'installPath',
+      'binary',
+    ],
     where,
   );
   const id = text(entry, 'id', where);
@@ -144,24 +208,12 @@ function parseAgent(value: unknown, where: string): BundledAgent {
   if (installPath !== `${BUNDLED_PREFIX}/${id}`) {
     throw new Error(`bundled catalog: ${where}.installPath must be ${BUNDLED_PREFIX}/${id}`);
   }
-  const binary = text(entry, 'binary', where);
-  if (
-    binary.startsWith('/') ||
-    binary.split('/').some((part) => part === '' || part === '.' || part === '..')
-  ) {
-    throw new Error(`bundled catalog: ${where}.binary must be a relative path inside the archive`);
-  }
-
-  const distList = entry['dist'];
-  if (!Array.isArray(distList) || distList.length === 0) {
-    throw new Error(`bundled catalog: ${where}.dist must be a non-empty list`);
-  }
-  const dist = distList.map((item, index) => parseDist(item, `${where}.dist[${index}]`));
-  const seen = new Set<string>();
-  for (const item of dist) {
-    if (seen.has(item.arch)) throw new Error(`bundled catalog: ${where}.dist lists ${item.arch} twice`);
-    seen.add(item.arch);
-  }
+  const binary = relativePath(entry, 'binary', where);
+  const dist = listOf(entry['dist'], `${where}.dist`, parseDist, ({ arch }) => arch);
+  const elsewhere =
+    entry['elsewhere'] === undefined
+      ? null
+      : listOf(entry['elsewhere'], `${where}.elsewhere`, parseElsewhere, ({ os, arch }) => `${os} ${arch}`);
 
   const command = entry['command'];
   if (
@@ -185,6 +237,7 @@ function parseAgent(value: unknown, where: string): BundledAgent {
     version: text(entry, 'version', where),
     license: text(entry, 'license', where),
     dist,
+    ...(elsewhere ? { elsewhere } : {}),
     command: command as string[],
     env,
     refreshed: date(entry, 'refreshed', where),

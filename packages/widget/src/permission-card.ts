@@ -33,6 +33,8 @@ function text(label: string, cssClasses: readonly string[]): Gtk.Label {
 
 /** How tall a card's input or change may grow before it scrolls, in pixels: a 360 px phone. */
 const PREVIEW_MAX_HEIGHT = 240;
+/** On the talk view, where the large control has to stay in sight as well. */
+const TALK_PREVIEW_MAX_HEIGHT = 110;
 /** How much of a raw input a card shows; the rest is cut with a note. */
 const INPUT_CHARS = 8000;
 
@@ -40,8 +42,8 @@ function capInput(input: string): string {
   return input.length <= INPUT_CHARS ? input : `${input.slice(0, INPUT_CHARS)}\n…`;
 }
 
-/** Agent text in a monospace label that scrolls once it is taller than `PREVIEW_MAX_HEIGHT`. */
-function scrolled(body: string): Gtk.Widget {
+/** Agent text in a monospace label that scrolls once it is taller than `maxHeight`. */
+function scrolled(body: string, maxHeight: number): Gtk.Widget {
   const label = new Gtk.Label({
     label: body,
     useMarkup: false,
@@ -55,7 +57,7 @@ function scrolled(body: string): Gtk.Widget {
     child: label,
     hscrollbarPolicy: Gtk.PolicyType.NEVER,
     propagateNaturalHeight: true,
-    maxContentHeight: PREVIEW_MAX_HEIGHT,
+    maxContentHeight: maxHeight,
   });
 }
 
@@ -72,14 +74,19 @@ function whole(label: string, cssClasses: readonly string[]): Gtk.Label {
   });
 }
 
-/** What the card offers: allow once, allow always (this chat), decline. Missing kinds are simply absent. */
+/**
+ * What the card offers: allow once, allow always (this chat), decline. Missing kinds are simply absent.
+ * `talk`: for the talk view, where nobody may be looking closely: "Decline" and "Allow" look the same.
+ */
 export function buildPermissionCard(
   question: PermissionQuestion,
   onAnswer: (optionId: string | null) => void,
   showInput = false,
   words: ToolPresentation | null = null,
+  talk = false,
 ): Gtk.Widget {
   const { view } = question;
+  const maxHeight = talk ? TALK_PREVIEW_MAX_HEIGHT : PREVIEW_MAX_HEIGHT;
   const card = new Gtk.Box({
     orientation: Gtk.Orientation.VERTICAL,
     spacing: 8,
@@ -114,12 +121,12 @@ export function buildPermissionCard(
   // title alone. Capped, in a scroller.
   if (showInput) {
     const input = view.rawInput === null ? _('The agent did not send the input.') : capInput(view.rawInput);
-    card.append(scrolled(input));
+    card.append(scrolled(input, maxHeight));
   }
   // The change, whole, in a scroller: for a subagent no tool line has the rest, and an AIR request's
   // raw input has lost the file text.
   const changes = changesText(view);
-  if (changes !== null) card.append(scrolled(changes));
+  if (changes !== null) card.append(scrolled(changes, maxHeight));
   else if (showInput && view.changeNotShown === true) {
     card.append(text(_('The change is not shown: the agent did not send it.'), [CSS.dim, 'caption']));
   }
@@ -144,7 +151,7 @@ export function buildPermissionCard(
   };
   // With no rejecting option the agent offered, "Decline" answers nothing — the fail-closed dismissal.
   buttons.append(button(_('Decline'), reject?.optionId ?? null));
-  if (once) buttons.append(button(_('Allow'), once.optionId, ['suggested-action']));
+  if (once) buttons.append(button(_('Allow'), once.optionId, talk ? [] : ['suggested-action']));
   card.append(buttons);
   // The lasting answer is the rare one, so it is a flat line under the two: still a full-size
   // target, but not a third button competing with the choice above it.
@@ -200,7 +207,7 @@ export class PermissionCards {
       const { view } = question;
       const lined = view.toolCallId !== undefined && this.#host.hasToolLine?.(view.toolCallId) === true;
       const showInput = view.subagent !== undefined || view.foreign === true || !lined;
-      const words = wordsOfApp(view, this.#presenter, (line) => console.warn(`lotsman: ${line}`));
+      const words = this.#words(question);
       const card = buildPermissionCard(question, finish, showInput || words !== null, words);
       this.#cards.set(question.id, card);
       remove = this.#host.addCard(card);
@@ -208,6 +215,16 @@ export class PermissionCards {
       if (question.view.toolCallId !== undefined) this.#calls.set(question.id, question.view.toolCallId);
       this.#report();
     });
+  }
+
+  #words(question: PermissionQuestion): ToolPresentation | null {
+    return wordsOfApp(question.view, this.#presenter, (line) => console.warn(`lotsman: ${line}`));
+  }
+
+  /** A second card for an open question, on the talk view. No tool line stands above it, so it shows the input. */
+  talkCard(question: PermissionQuestion): Gtk.Widget {
+    const answer = (optionId: string | null): void => this.settle(question.id, optionId);
+    return buildPermissionCard(question, answer, true, this.#words(question), true);
   }
 
   /** The card of an open question, for a jump to it (ADR 0034). */

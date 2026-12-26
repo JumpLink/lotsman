@@ -43,9 +43,9 @@ export default async () => {
 
   await describe('whyNoLoginServer', async () => {
     await it("explains a host copy under a Flatpak, which runs where this sandbox's loopback does not reach", async () => {
-      expect(whyNoLoginServer(agent('opencode'), { flatpakInfoExists: true })!.includes('lotsman auth')).toBe(
-        true,
-      );
+      expect(
+        whyNoLoginServer(agent('opencode'), { flatpakInfoExists: true })!.includes('opencode auth login'),
+      ).toBe(true);
     });
 
     await it('has nothing against a bundled copy in a sandbox, or any copy outside one', async () => {

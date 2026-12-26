@@ -201,6 +201,7 @@ import { setupLine, setupNote, type FolderLine, type SetupEnd } from './disk/fol
 import type { OwnFolderWish } from './disk/own-folder.ts';
 import {
   failureKind,
+  type FailureKind,
   isProviderError,
   MissingFolderError,
   outOfMemoryOf,
@@ -229,9 +230,11 @@ import {
   type HostToolPolicy,
 } from './host-tools.ts';
 import {
+  allowedStart,
   freeModelInUse,
   freeModelsAllowed,
   modelBlock,
+  modelInUse,
   modelPolicyUnder,
   ModelDeniedError,
   type ModelBlock,
@@ -1450,11 +1453,11 @@ export class AgentSession {
    * The turn ends without a prompt: its messages are on record and the agent has none of them. Without a
    * session there is no record, and the one message goes back to the person.
    */
-  #undelivered(state: DeliveryState): void {
+  #undelivered(state: DeliveryState, why?: FailureKind): void {
     const sessionId = this.#turnSession;
     if (sessionId === null) this.#events.onNotStarted?.(this.#turnText, this.#turnImages);
     else if (this.#turnLines.length > 0)
-      this.#record(sessionId, [deliveryEntry(state, this.#turnLines, this.#now(), sessionId)]);
+      this.#record(sessionId, [deliveryEntry(state, this.#turnLines, this.#now(), sessionId, false, why)]);
   }
 
   /** Stop was pressed before the prompt went out: nothing to cancel, nothing to wait for. */
@@ -1713,7 +1716,30 @@ export class AgentSession {
     if (!pending) return null;
     const cached = this.#cachedOptions(pending.agent);
     if (cached === null) return null;
-    return withChoices(cached, mergedChoices(cached, this.#pendingWanted, this.#pendingChoices));
+    const chosen = withChoices(cached, mergedChoices(cached, this.#pendingWanted, this.#pendingChoices));
+    const start = this.#limits ? allowedStart(chosen, this.#modelPolicy) : null;
+    return start ? withChoices(chosen, new Map([[start.id, start.value]])) : chosen;
+  }
+
+  /**
+   * Under limits: a session that just opened on a model that does not answer here has to move off it before its
+   * message is sent. `preferred` is what the card showed, or what the session ran on. Nobody's pick, so it never
+   * becomes a wish (ADR 0049). `false`: nothing to do, and the caller waits for nothing, not even a tick.
+   */
+  #mustMove(sessionId: SessionId, preferred: string | null | undefined): boolean {
+    if (!this.#limits || this.#agentSession !== sessionId) return false;
+    const start = allowedStart(this.#configBySession.get(sessionId), this.#modelPolicy, preferred);
+    if (start !== null) this.#dueOf(sessionId).others.set(start.id, start.value);
+    return start !== null;
+  }
+
+  /** Send what `#mustMove` queued. Resolves with what the agent did not offer. */
+  async #moveToAllowed(sessionId: SessionId): Promise<UnofferedWish[]> {
+    const unoffered = await this.#settle(sessionId);
+    if (this.#wanted.get(sessionId)?.effort === undefined) return unoffered;
+    // The effort levels are this model's now, and it starts on its own default.
+    this.#markWanted(sessionId, ['effort']);
+    return this.#settle(sessionId);
   }
 
   /**
@@ -2975,6 +3001,8 @@ export class AgentSession {
       const wanted = current
         ? resolveWanted(fresh, wantedFromChoices(cached, this.#pendingChoices, this.#pendingWanted))
         : {};
+      // Read before the chat has a session: the card's own words.
+      const onCard = current ? modelInUse(this.#cachedForNewChat()) : null;
       const made = conversationRecord({
         id: answer.sessionId,
         agent: command.id,
@@ -3061,7 +3089,8 @@ export class AgentSession {
       this.#markWanted(session.id);
       // A supervised one is opened without the person's settings, so its defaults are not theirs.
       this.#takeConfigOptions(answer.configOptions, session.id, { cache: !pending.supervised });
-      const unoffered = this.#isDue(session.id) ? await this.#settle(session.id) : [];
+      let unoffered = this.#isDue(session.id) ? await this.#settle(session.id) : [];
+      if (this.#mustMove(session.id, onCard)) unoffered = await this.#moveToAllowed(session.id);
       this.#startedWith = Object.fromEntries(
         WANTED_FIELDS.filter(
           (field) => wanted[field] !== undefined && !unoffered.some((wish) => wish.field === field),
@@ -5392,9 +5421,13 @@ export class AgentSession {
     // in between. Nothing else re-applies a wish: a model the agent moves to later stays for as long as this
     // process holds the session, or the two would take turns for ever (ADR 0049).
     const told = this.#beforeAnswer(session.id);
+    const ranOn = this.#reported.get(session.id)?.model;
     this.#markWanted(session.id);
     this.#takeConfigOptions(answer.configOptions, session.id);
     if (this.#isDue(session.id)) await this.#settle(session.id);
+    // What somebody picked for this chat is theirs: if it is denied now, the entry says so.
+    const free = !session.agentChild && this.#wanted.get(session.id)?.model === undefined;
+    if (free && this.#mustMove(session.id, ranOn)) await this.#moveToAllowed(session.id);
     told();
   }
 
@@ -5995,11 +6028,11 @@ export class AgentSession {
     // on that path the desk is empty anyway, because the provider answers before it asks for anything.
     this.#failClosed('agent-gone');
     this.#turnFailed = this.#promptSent;
-    if (!this.#promptSent) this.#undelivered('missed');
     const kind = failureKind(error, {
       promptSent: this.#promptSent,
       ...(this.#nodeMajor && needsNode(this.#limitAgent()) ? { nodeMajor: this.#nodeMajor() } : {}),
     });
+    if (!this.#promptSent) this.#undelivered('missed', kind);
     // `'denied'` joins the two refusals rather than the `!#promptSent` branch below, and the reason is
     // what that branch does *not* do: it would leave the attachment `failed` with `attached: false`,
     // and this refusal is one the person fixes from the model dropdown — the row and its cache have to

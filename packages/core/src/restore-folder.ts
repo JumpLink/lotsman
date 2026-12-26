@@ -149,7 +149,7 @@ export function missingFolderBody(missing: MissingFolder, home: string | null = 
     );
   return fmt(
     _(
-      '{folder} is no longer there. Lotsman can create it again, but it will be empty: the files that were in it do not come back. The agent is told.',
+      '{folder} is no longer there. It can be created again, but it will be empty: the files that were in it do not come back. The agent is told.',
     ),
     { folder },
   );

@@ -17,6 +17,7 @@
  */
 
 import raw from '../../data/login-providers.json' with { type: 'json' };
+import { N_ } from '../i18n.ts';
 
 export interface LoginFieldOption {
   readonly value: string;
@@ -161,7 +162,7 @@ function parseMethod(value: unknown): LoginMethod | null {
   const kind = value['type'];
   if (kind !== 'oauth' && kind !== 'key') return null;
   const id = kind === 'key' ? KEY_METHOD_ID : text(value['id']);
-  const label = kind === 'key' ? 'API key' : text(value['label']);
+  const label = kind === 'key' ? N_('API key') : text(value['label']);
   if (!id || !label) return null;
   const fields: LoginField[] = [];
   for (const entry of Array.isArray(value['form']) ? value['form'] : []) {

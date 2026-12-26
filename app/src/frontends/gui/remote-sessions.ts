@@ -796,7 +796,7 @@ export class RemoteSessionsPane {
               answer: { text: answer, choice: false },
               where: question?.answeredOn ?? question?.origin?.name ?? null,
             }
-          : { why: question?.resolution ?? 'closed on the other device' },
+          : { why: question?.resolution ?? _('closed on the other device') },
       );
     }
   }

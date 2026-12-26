@@ -124,6 +124,8 @@ export interface Settings {
   readonly readAloud?: boolean;
   /** The answers of a conversation are written, not spoken (ADR 0061, point 2.4). Absent: spoken. */
   readonly textOnly?: boolean;
+  /** How the main session was shown last: its page for talking, or its text (ADR 0061, point 7). Absent: the page. */
+  readonly mainFace?: MainFace;
   /**
    * Say once, after a conversation, what became of a session it left working (ADR 0061, point 2.2). Absent: a
    * notification only.
@@ -271,6 +273,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'keepArchivedFolders' &&
       key !== 'readAloud' &&
       key !== 'textOnly' &&
+      key !== 'mainFace' &&
       key !== 'speakPromised' &&
       key !== 'quietHours' &&
       key !== 'dictationAutoSend' &&
@@ -337,6 +340,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const textOnly = value['textOnly'];
   if (textOnly !== undefined && typeof textOnly !== 'boolean')
     return { problem: '"textOnly" must be true or false', kind };
+  const mainFace = value['mainFace'];
+  if (mainFace !== undefined && mainFace !== 'talk' && mainFace !== 'text')
+    return { problem: '"mainFace" must be "talk" or "text"', kind };
   const speakPromised = value['speakPromised'];
   if (speakPromised !== undefined && typeof speakPromised !== 'boolean')
     return { problem: '"speakPromised" must be true or false', kind };
@@ -403,6 +409,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(keepArchivedFolders !== undefined ? { keepArchivedFolders } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
       ...(textOnly !== undefined ? { textOnly } : {}),
+      ...(mainFace !== undefined ? { mainFace } : {}),
       ...(speakPromised !== undefined ? { speakPromised } : {}),
       ...(quietHours !== undefined ? { quietHours } : {}),
       ...(dictationAutoSend !== undefined ? { dictationAutoSend } : {}),
@@ -650,6 +657,12 @@ export function withReadAloud(settings: Settings, readAloud: boolean): Settings 
 
 export function withTextOnly(settings: Settings, textOnly: boolean): Settings {
   return { ...settings, textOnly };
+}
+
+export type MainFace = 'talk' | 'text';
+
+export function withMainFace(settings: Settings, mainFace: MainFace): Settings {
+  return { ...settings, mainFace };
 }
 
 /** What Preferences shows of the notices after a conversation. */

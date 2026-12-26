@@ -84,15 +84,16 @@ export class FailureDialog {
     // class (all of its alert-dialog padding and spacing) would go with it (app/tests/probes/alert-dialog-style.ts).
     dialog.add_css_class('lotsman-failure-dialog');
     // The command goes in the body rather than as a button, because it is not an action this window
-    // can take: `lotsman auth` runs an interactive login in a terminal, and a button here that only
+    // can take: it runs an interactive login or an install in a terminal, and a button here that only
     // copied a string to the clipboard would be a control that points at nothing (`AGENTS.md`'s rule
     // for this window). The sentence already names it.
-    if (notice.command !== null) {
-      const alternative =
-        notice.action === 'login' &&
-        (typeof actions.onLogin === 'function' || typeof actions.onSignIn === 'function');
-      dialog.body = `${notice.body}\n\n${fmt(alternative ? _('Or run `{command}` in a terminal.') : _('Run `{command}` in a terminal.'), { command: notice.command })}`;
-    }
+    // Not beside a login button: that one signs in the copy and the account this chat runs on, and the
+    // command typed in a terminal may be another one's.
+    const loginHere =
+      notice.action === 'login' &&
+      (typeof actions.onLogin === 'function' || typeof actions.onSignIn === 'function');
+    if (notice.command !== null && !loginHere)
+      dialog.body = `${notice.body}\n\n${fmt(_('Run `{command}` in a terminal.'), { command: notice.command })}`;
     // **Both halves of the availability test, and neither is the other's job.** `notice.action` is what
     // the failure offers (`core/failure.ts`'s `failureNotice`); the callback is whether *this* window
     // can do it. A notice whose action has no callback gets a Close-only dialog, because a button that

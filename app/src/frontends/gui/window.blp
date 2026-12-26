@@ -201,13 +201,11 @@ template $LotsmanMainWindow: Adw.ApplicationWindow {
 }
 
 /**
- * The two idle pages, declared OUTSIDE the template — and that placement is the point.
+ * The page for "nothing is open", declared OUTSIDE the template — and that placement is the point.
  *
- * `LotsmanChat`'s `closed` and `no-agent` states are `Adw.Bin` slots, because the copy on them can
- * only be written by something that knows what surrounds the chat: "pick a session from the list"
- * names this window's sidebar, and the remedy for a missing agent names lotsman's own installer and
- * its Preferences dialog. So these two pages are the app's, they live here as markup like every
- * other static tree, and `MainWindow` parents them into the widget's slots.
+ * Its copy can only be written by something that knows what surrounds the chat: "pick a session from the list"
+ * names this window's sidebar. So the page is the app's, it lives here as markup like every other static tree,
+ * and `MainWindow` puts it into its stack.
  *
  * **A top-level object is still an internal child.** It is bound by id exactly like one inside the
  * template and survives a `System.gc()` unparented — measured on GTK 4 / libadwaita before this file
@@ -244,99 +242,6 @@ Adw.StatusPage closedPage {
       "suggested-action",
       "pill",
     ]
-  };
-}
-
-// No agent could be found. Texts come from `emptyStateView` (core); the commands are
-// selectable labels so they can be copied, never markup.
-Adw.StatusPage noAgentPage {
-  icon-name: "dialog-warning-symbolic";
-  vexpand: true;
-
-  styles [
-    "compact",
-    "lotsman-calm",
-  ]
-
-  child: Gtk.Box {
-    orientation: vertical;
-    spacing: 12;
-    halign: center;
-
-    Gtk.Label noAgentBody {
-      wrap: true;
-      use-markup: false;
-      justify: center;
-      max-width-chars: 56;
-    }
-
-    // Install… per agent that is installed without its adapter (ADR 0038): filled from
-    // `emptyStateView`'s `adapters`, one button each; hidden when there are none.
-    Gtk.Box noAgentAdapters {
-      orientation: vertical;
-      spacing: 6;
-      halign: center;
-      visible: false;
-    }
-
-    // The install command as a card: a command is something to copy, so the copy button
-    // sits on it rather than somewhere the eye has to travel to. The label is selectable
-    // too, for a partial copy. Filled from `emptyStateView`, never written here.
-    Gtk.Box noAgentCommands {
-      orientation: horizontal;
-      spacing: 6;
-      halign: center;
-
-      styles [
-        "card",
-      ]
-
-      Gtk.Label noAgentCommand {
-        use-markup: false;
-        selectable: true;
-        wrap: true;
-        xalign: 0;
-        hexpand: true;
-        margin-start: 12;
-        margin-top: 8;
-        margin-bottom: 8;
-
-        styles [
-          "monospace",
-        ]
-      }
-
-      Gtk.Button noAgentCopy {
-        icon-name: "edit-copy-symbolic";
-        tooltip-text: _("Copy");
-        valign: center;
-        margin-end: 6;
-
-        styles [
-          "flat",
-        ]
-
-        accessibility {
-          label: _("Copy");
-        }
-      }
-    }
-
-    Gtk.LinkButton noAgentDocs {
-      halign: center;
-    }
-
-    Gtk.Button noAgentPreferences {
-      label: _("Preferences");
-      action-name: "app.preferences";
-      halign: center;
-      visible: false;
-
-      styles [
-        "suggested-action",
-        "pill",
-      ]
-    }
   };
 }
 
@@ -398,7 +303,7 @@ menu primary_menu {
 
   section {
     item {
-      label: "Log in to a provider…";
+      label: _("Log in to a provider…");
       action: "win.login";
     }
   }
@@ -406,7 +311,7 @@ menu primary_menu {
   // `app.preferences` is installed by `MainWindow.#installPreferences`, which also binds `<Ctrl>comma`.
   section {
     item {
-      label: "Preferences";
+      label: _("Preferences");
       action: "app.preferences";
     }
   }

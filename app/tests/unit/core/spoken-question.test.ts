@@ -6,6 +6,7 @@ import { describe, expect, it } from '@gjsify/unit';
 import {
   ANSWER_ECHO_MS,
   closedAnswer,
+  HOST_YES,
   permissionView,
   QUESTION_REPEATS,
   readAloud,
@@ -457,6 +458,38 @@ export default async function run_(): Promise<void> {
       expect(questions.hear('Ja.', 900)).toBe(false);
       questions.next();
       expect(said.length).toBe(3);
+    });
+  });
+
+  await describe('a question of the host itself', async () => {
+    const START = { text: 'May it start?', byVoice: true };
+
+    await it('is answered by the rules of the others, with a yes or nothing', async () => {
+      const { questions, said, lines, settled } = chat();
+      questions.askHost('start 1', START);
+      expect(said.join()).toBe('May it start?');
+      lines[0]!.followed = true;
+      expect(questions.hear('Ja.', 900)).toBe(false);
+      questions.next();
+      expect(questions.hear('Ja.', 900)).toBe(true);
+      expect(settled.join()).toBe(`start 1: ${HOST_YES}`);
+      const no = chat();
+      no.questions.askHost('start 1', START);
+      expect(no.questions.hear('Nein.', 900)).toBe(true);
+      expect(no.settled.join()).toBe('start 1: null');
+    });
+
+    await it('takes no word when it needs a tap, or on a locked screen', async () => {
+      const tap = chat();
+      tap.questions.askHost('start 1', { text: 'That only works with a tap.', byVoice: false });
+      const locked = chat(() => 'tell');
+      locked.questions.askHost('start 1', START);
+      expect(locked.said[0]).toBe('A question waits on the screen. That only works with a tap.');
+      for (const { questions, settled } of [tap, locked]) {
+        questions.hear('Ja.', 900);
+        questions.hear('Nein.', 900);
+        expect(settled.length).toBe(0);
+      }
     });
   });
 

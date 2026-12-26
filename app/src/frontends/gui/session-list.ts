@@ -21,6 +21,7 @@
  */
 
 import { deviceIcon, namedDevice } from './device-icon.ts';
+import { activityLabel, activityMark, showActivity, type ActivityMark } from './activity-mark.ts';
 import { avatarOfRow } from './session-avatar.ts';
 import { _, _n, fmt } from '../../i18n.ts';
 import { releaseSoon } from '@lotsman/widget';
@@ -130,23 +131,6 @@ type ListState = 'list' | 'empty' | 'error' | 'nothing-found';
 
 /** Read after the row's name, which is where "the one you are looking at" belongs. See `#mark`. */
 const openSessionDesc = () => _('The session you are looking at.');
-/** Read with the row, so the mark is never colour or motion alone (ADR 0015). */
-const activityLabel = (activity: RowActivity): string => {
-  switch (activity) {
-    case 'running':
-      return _('Running');
-    case 'waiting':
-      return _('Waiting for you');
-    case 'failed':
-      return _('The last message was not answered');
-    case 'background':
-      return _('Working in the background');
-    case 'queued':
-      return _('Interrupted, goes on in a moment');
-    case 'stuck':
-      return _('Interrupted, not continued');
-  }
-};
 /** The row menu's entry; the window's header menu says the same through `window.blp`. */
 const renameLabel = () => _('Rename…');
 /** The same words as the header menu's entry in `window.blp`. */
@@ -941,6 +925,11 @@ export class SessionList {
     return (this.#below.get(id) ?? []).filter((kid) => this.#activityOf(kid) === 'waiting').length;
   }
 
+  /** What a session does, as its row says it. */
+  activityOf(id: string): RowActivity | null {
+    return this.#activityOf(id);
+  }
+
   /** A local row's activity from the window, a remote one's from its origin's list. */
   #activityOf(id: string): RowActivity | null {
     return this.#activity.get(id) ?? this.#remote.of(id)?.activity ?? null;
@@ -1148,68 +1137,6 @@ export class SessionList {
       }),
     );
   }
-}
-
-/** The two places a row says its state in. */
-interface ActivityMark {
-  readonly badge: Gtk.Label;
-  readonly word: Gtk.Label;
-}
-
-/** The word below the title. Shorter than `activityLabel`, which is read out and is the tooltip. */
-const activityWord = (activity: RowActivity): string => {
-  switch (activity) {
-    case 'running':
-      return _('Working…');
-    case 'waiting':
-      return _('Waiting for you');
-    case 'failed':
-      return _('Not answered');
-    case 'background':
-      return _('In the background');
-    case 'queued':
-      return _('Goes on soon');
-    case 'stuck':
-      return _('Interrupted');
-  }
-};
-
-/** What a badge says. A plain dot for the rest: only what asks for something needs a sign. */
-const BADGE_SIGN: Partial<Record<RowActivity, string>> = { waiting: '?', failed: '!', stuck: '!' };
-
-/**
- * The state of a row as a messenger shows it: a badge on the avatar and a word where "typing…" stands.
- * Hidden while idle. **Nothing in it turns**: a session works for minutes to hours, and whatever moves
- * meanwhile redraws the window at 60 frames a second (`taskIcon`). The title keeps its whole line.
- */
-function activityMark(): ActivityMark {
-  const badge = new Gtk.Label({
-    visible: false,
-    // The row's description says it in words.
-    accessibleRole: Gtk.AccessibleRole.PRESENTATION,
-    halign: Gtk.Align.END,
-    valign: Gtk.Align.END,
-    cssClasses: [CSS.badge],
-  });
-  const word = new Gtk.Label({
-    visible: false,
-    xalign: 0,
-    // Not ellipsized: in a narrow sidebar the folder gives way first, not this.
-    cssClasses: ['caption', CSS.activity],
-  });
-  return { badge, word };
-}
-
-/** Draw a state into a mark from `activityMark`. `own`: it is the row's, not of a session beneath it. */
-function showActivity({ badge, word }: ActivityMark, activity: RowActivity | null, own: boolean): void {
-  badge.visible = activity !== null;
-  word.visible = activity !== null && own;
-  if (activity === null) return;
-  badge.label = BADGE_SIGN[activity] ?? '';
-  badge.cssClasses = [CSS.badge, `is-${activity}`];
-  badge.tooltipText = activityLabel(activity);
-  word.label = activityWord(activity);
-  word.cssClasses = ['caption', CSS.activity, `is-${activity}`];
 }
 
 /**

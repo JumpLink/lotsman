@@ -110,6 +110,17 @@ import {
   nearModels,
   wordsOf,
 } from './session-list.ts';
+import {
+  failureKindNamed,
+  FOLDER_WAY_ON,
+  lostAt,
+  lostAtEnd,
+  lostReason,
+  placeMessages,
+  SentMessages,
+  type Lost,
+  type Placeable,
+} from './sent-messages.ts';
 import type { MainSessionSettings } from './settings.ts';
 import type { HeldStart, WaitingStart } from './waiting-starts.ts';
 
@@ -178,6 +189,11 @@ export interface SessionHost {
    * message into its running turn is given it instead (ADR 0037): `'steering'`.
    */
   send(id: string, text: string, interrupt?: boolean): 'sent' | 'queued' | 'steering' | 'interrupting';
+  /**
+   * The folder of `id` when it is not there and its agent would have to be started in it. Absent, or `null`: a
+   * message can go out.
+   */
+  missingFolder?(id: string): string | null;
   /** Cancel the running turn; `false` when none ran. */
   cancel(id: string): boolean;
   /** End the session: cancel what runs and shut its agent down. Its record stays. */
@@ -379,18 +395,7 @@ const START_ANSWER_MS = 20_000;
  * history into the record, and a message queued behind a running turn goes out only after the
  * target was idle for a moment. Either looked like "a new turn came and went" to a count.
  */
-interface TurnWait {
-  /** The text as the target records it: origin line and message, trimmed like a prompt. */
-  readonly text: string;
-  /** How many turns the record held when the message went out; the turn is looked for after them. */
-  readonly from: number;
-  /**
-   * When the message went out (ms). A turn stamped well before is history the reopened agent replayed,
-   * even when it holds the same words: the same question asked again must not take the old turn.
-   */
-  readonly sentAt: number;
-  /** Where the turn that carries the message stands in the record, once it was found there. */
-  index?: number;
+interface TurnWait extends Placeable {
   /** The turn was seen running with the message recorded. */
   started: boolean;
   readonly done: (status: SessionStatus) => void;
@@ -401,41 +406,6 @@ interface TurnWait {
  * reads the whole store for it, and a running chat reports a move on every streamed chunk.
  */
 const START_CHECK_MS = 1000;
-
-/** How far a turn's stamp may lie before the send and still be the send's turn: clocks and rounding. */
-const SENT_SKEW_MS = 2000;
-
-function occurrences(text: string, part: string): number {
-  let count = 0;
-  for (let at = text.indexOf(part); at !== -1; at = text.indexOf(part, at + part.length)) count++;
-  return count;
-}
-
-/**
- * Find each wait's turn in `turns` and keep its place: the user turn that holds the message. Holds,
- * not equals: messages queued behind a running turn go out joined into one. Two waits with the same
- * text take two turns, oldest first, unless one turn holds the text twice.
- */
-function placeWaits(waits: readonly TurnWait[], turns: readonly SessionRecord['turns'][number][]): void {
-  const taken = new Map<number, number>();
-  for (const wait of waits) {
-    if (wait.index !== undefined && turns[wait.index]?.text.includes(wait.text) !== true) delete wait.index;
-    if (wait.index !== undefined) taken.set(wait.index, (taken.get(wait.index) ?? 0) + 1);
-  }
-  for (const wait of waits) {
-    if (wait.index !== undefined) continue;
-    // A record rewritten shorter since the message went out is searched whole.
-    for (let index = wait.from <= turns.length ? wait.from : 0; index < turns.length; index++) {
-      const turn = turns[index];
-      if (turn?.kind !== 'user' || (taken.get(index) ?? 0) >= occurrences(turn.text, wait.text)) continue;
-      const at = Date.parse(turn.at);
-      if (!Number.isNaN(at) && at < wait.sentAt - SENT_SKEW_MS) continue;
-      wait.index = index;
-      taken.set(index, (taken.get(index) ?? 0) + 1);
-      break;
-    }
-  }
-}
 
 /**
  * Agent mode values that switch the agent's own permission questions off. A rule, not a list of
@@ -538,10 +508,6 @@ export function capTail(text: string, maxBytes: number): { text: string; truncat
   return { text: `…${chars.slice(from).join('')}`, truncated: true };
 }
 
-/** The person has a button for it, an agent that holds the session has none: it can do the same itself. */
-const FOLDER_WAY_ON =
-  'It can go on with everything it knows: create the folder again (empty, or as the git worktree it was) and send it a message that says what is in the folder now and that its earlier files may be missing.';
-
 /** The one line a notice says about a session. Templates: no child text ever goes in. */
 export function noticeLine(title: string, event: NoticeEvent): string {
   switch (event.type) {
@@ -554,6 +520,16 @@ export function noticeLine(title: string, event: NoticeEvent): string {
         ? `Session ${title}: failed: its folder is no longer there, so its agent was not started. ${FOLDER_WAY_ON}`
         : `Session ${title}: failed: ${event.kind}.`;
   }
+}
+
+/**
+ * Whether a message was written by Lotsman and not by the person: the lines above and below, and the `[Lotsman]` ones of
+ * `mcp-reach.ts`. Only for what is shown as the person's words; nothing is decided by it.
+ */
+export function isDeskNotice(text: string): boolean {
+  return text
+    .split('\n')
+    .every((line) => /^(\[Lotsman\] |Sub-session "|Proposed session .*: |Session .*: )/.test(line));
 }
 
 /** The notice key of a moved line: a session id has no space in it, so it meets none. */
@@ -597,6 +573,14 @@ export function startedLateLine(spec: NewSessionSpec, id: string, root: boolean)
   );
 }
 
+/** The notice key of a lost message: what `id` does next must not replace it. */
+const lostKey = (id: string): string => `undelivered ${id}`;
+
+/** The notice for a message that was "sent" and never arrived. */
+export function undeliveredLine(title: string, lost: Lost): string {
+  return `Session ${title}: your message was not delivered: ${lostReason(lost)}`;
+}
+
 /** What is left of a start that still waited when Lotsman ended. Nothing starts it later. */
 export function lostStartLine(spec: NewSessionSpec): string {
   const what = spec.title ?? `on ${spec.agent.id}`;
@@ -610,32 +594,11 @@ export function failedLine(spec: NewSessionSpec, kind: FailureKind | null = null
 }
 
 /**
- * Every `FailureKind`: what a failed start may tell its caller, a closed set like `noticeLine`'s. A
- * record, so a kind added to the type and not here fails to compile.
- */
-const FAILURE_KINDS: Readonly<Record<FailureKind, true>> = {
-  auth: true,
-  model: true,
-  quota: true,
-  'rate-limit': true,
-  denied: true,
-  unsupported: true,
-  'not-installed': true,
-  runtime: true,
-  arch: true,
-  key: true,
-  memory: true,
-  folder: true,
-  start: true,
-};
-
-/**
  * The kind a failed start was rejected with (the window rejects with the kind as the message), or
  * `null`. Anything else, such as an agent's own words, is dropped rather than passed to another agent.
  */
 export function startFailureKind(error: unknown): FailureKind | null {
-  const message = error instanceof Error ? error.message : null;
-  return message !== null && Object.hasOwn(FAILURE_KINDS, message) ? (message as FailureKind) : null;
+  return failureKindNamed(error instanceof Error ? error.message : null);
 }
 
 /** What one agent offers a start, as `lotsman_sessions_list` tells the main session. */
@@ -729,12 +692,18 @@ const TURN_FAILURE_KINDS = [
 ] as const;
 type TurnFailureKind = (typeof TURN_FAILURE_KINDS)[number];
 
-/** The failed turn a session ended in, or `null`. The agent stays attached, so only the record says so. */
+/**
+ * The failed turn a session ended in, or `null`. The agent stays attached, so only the record says so; and one
+ * that never came up is gone with its chat.
+ */
 function turnFailureOf(
   turns: readonly TranscriptEntry[],
-): { readonly kind: TurnFailureKind | 'unknown'; readonly until: string | null } | null {
+): { readonly kind: FailureKind | TurnFailureKind | 'unknown'; readonly until: string | null } | null {
   const failure = failureAtEnd(turns);
-  if (failure === null) return null;
+  if (failure === null) {
+    const lost = lostAtEnd(turns);
+    return lost?.state === 'missed' ? { kind: lost.why ?? 'unknown', until: null } : null;
+  }
   return {
     kind: TURN_FAILURE_KINDS.find((kind) => kind === failure.kind) ?? 'unknown',
     until: failure.until ?? null,
@@ -922,6 +891,8 @@ export class SessionDesk {
   readonly #calls = new AgentCallBook(() => this.#limits.agentCalls ?? DEFAULT_AGENT_CALLS);
   /** Turns an `ask` waits for, by target id: done once the turn that carried its own message has ended. */
   readonly #turnWaits = new Map<string, TurnWait[]>();
+  /** What was sent and has not been seen to arrive: its sender is told when it did not. */
+  readonly #sent = new SentMessages();
   /** When a running target's record was last read for its waits, by target id (`START_CHECK_MS`). */
   readonly #startChecks = new Map<string, number>();
   /** Targets seen running at their last `observe`: a turn's start is read at once, unthrottled. */
@@ -1010,6 +981,7 @@ export class SessionDesk {
       this.#seenRunning.delete(id);
       this.#startChecks.delete(id);
       this.#notices.delete(id);
+      this.#sent.forget(id);
       this.#dropStartsOf(id);
     }
     for (const [child, holder] of this.#held) if (ids.has(child) || ids.has(holder)) this.#held.delete(child);
@@ -1017,6 +989,7 @@ export class SessionDesk {
       for (const id of ids) {
         lines.delete(id);
         lines.delete(movedKey(id));
+        lines.delete(lostKey(id));
       }
       if (lines.size === 0) this.#notices.delete(key);
     }
@@ -1144,6 +1117,47 @@ export class SessionDesk {
    * to its holder; the person's other sessions never do, even when the main session has read them.
    */
   observe(id: string): void {
+    this.#look(id);
+    this.#tellLost(id);
+  }
+
+  /**
+   * Look at the messages nobody has seen arrive, whatever their target does. A window sees nothing of a session that
+   * runs elsewhere and fails at once, and the record may be written a moment after the state has moved.
+   */
+  lookAtSent(): void {
+    for (const id of this.#sent.targets) this.#tellLost(id);
+    for (const id of this.#turnWaits.keys()) {
+      const status = this.#host.live(id)?.status ?? 'idle';
+      if (status !== 'running') this.#settleWaits(id, status);
+    }
+  }
+
+  /** Tell the senders of messages to `id` that did not arrive. Not while it works: nothing is decided yet. */
+  #tellLost(id: string): void {
+    // Whoever ended it knows what it did not get to.
+    if (this.#ended.has(id)) return this.#sent.forget(id);
+    const status = this.#host.live(id)?.status ?? 'idle';
+    if (status === 'running' || status === 'waiting') return;
+    const lost = this.#sent.settle(
+      id,
+      this.#now(),
+      () => this.#host.ending(id),
+      () => this.#host.record(id)?.turns ?? [],
+    );
+    if (lost.length === 0) return;
+    const label = this.#host.head(id)?.label ?? id;
+    for (const { key, lost: one } of lost) {
+      const lines = this.#notices.get(key) ?? new Map<string, string>();
+      // One word about it is enough, and this one says more.
+      if (lines.get(id)?.startsWith(`Session ${label}: failed: `)) lines.delete(id);
+      lines.set(lostKey(id), undeliveredLine(label, one));
+      this.#notices.set(key, lines);
+    }
+    this.#onNotice?.();
+  }
+
+  #look(id: string): void {
     const now = this.#host.live(id);
     if (now?.status !== 'running') {
       this.#calls.idle(this.#keyOf(id));
@@ -1165,11 +1179,15 @@ export class SessionDesk {
     // Over is not answered: a limit, a refusal or an empty turn leaves the agent idle. The record also tells
     // a used-up allowance from a short limit.
     const failure = event.type === 'waiting' ? null : this.#failureOf(record);
-    if (failure !== null) event = { type: 'failed', kind: failure.kind };
+    if (failure !== null && (failure.kind !== 'unknown' || event.type !== 'failed'))
+      event = { type: 'failed', kind: failure.kind };
     const holder = this.#held.get(id) ?? MAIN;
     const lines = this.#notices.get(holder) ?? new Map<string, string>();
-    lines.set(id, noticeLine(record ? record.label : id, event));
-    this.#notices.set(holder, lines);
+    // Told already that its message did not arrive, and why.
+    if (event.type !== 'failed' || !lines.has(lostKey(id))) {
+      lines.set(id, noticeLine(record ? record.label : id, event));
+      this.#notices.set(holder, lines);
+    }
     this.#onEvent?.(holder === MAIN ? this.#mainId() : holder, id, record?.label ?? '', event);
     this.#onNotice?.();
   }
@@ -1281,6 +1299,7 @@ export class SessionDesk {
   moved(from: string, to: string): void {
     if (from === to) return;
     this.#calls.moved(from, to);
+    this.#sent.moved(from, to);
     // A parked token's agent is the one that started over: it proves the same token for the new id.
     for (const [token, id] of this.#parked) if (id === from) this.#parked.set(token, to);
     for (const [child, holder] of this.#held) if (holder === from) this.#held.set(child, to);
@@ -2221,6 +2240,15 @@ export class SessionDesk {
       return refused(
         `Refused: session ${id} was put away with its working folder, and only its person or whoever started it brings that back.`,
       );
+    // Said now and not after "sent": the agent would not be started there. A worktree that was put away is no such
+    // case, for the message brings it back.
+    const folder = this.#host.ownFolder?.isAway?.(id) ? null : (this.#host.missingFolder?.(id) ?? null);
+    if (folder !== null)
+      return {
+        ok: false,
+        text: `Not sent: the folder of session ${id} (${folder}) is no longer there, so its agent cannot be started. ${FOLDER_WAY_ON}`,
+        data: { status: 'not-sent', failure: 'folder', id },
+      };
     const limit = this.#calls.check(caller.key, this.#keyOf(id));
     if (limit) return refused(limit);
     // A retired child is reopened, which starts its agent again: the same limit and check as a start.
@@ -2244,8 +2272,17 @@ export class SessionDesk {
     const interrupt = args['interrupt'];
     if (interrupt !== undefined && typeof interrupt !== 'boolean')
       return refused('"interrupt" must be true or false');
+    const sentAt = this.#now();
     const how = this.#deliver(caller, id, message, interrupt === true);
     if (typeof how !== 'string') return how;
+    // One that joined a running turn is in the hands of its agent.
+    if (how !== 'steering')
+      this.#sent.add(id, {
+        key: caller.key,
+        text: this.#sentText(caller, message).trim(),
+        sentAt,
+        queued: how !== 'sent',
+      });
     this.observe(id);
     const text =
       how === 'interrupting'
@@ -2312,15 +2349,15 @@ export class SessionDesk {
         data: { status: 'ended', id: open.target },
       };
     const read = this.#read(caller, { id: open.target });
-    // `failed` stays: the turn is over and there is no answer to it.
-    if (read.data?.['status'] === 'failed') return read;
+    // `failed` stays: the turn is over and there is no answer to it. So does a question that never arrived.
+    if (read.data?.['status'] === 'failed' || read.data?.['undelivered'] !== undefined) return read;
     return { ...read, data: { ...read.data, status: 'answered' } };
   }
 
   /** `id`'s turns, with every wait on it placed; one read of the record. */
   #placed(id: string, waits: readonly TurnWait[]): readonly SessionRecord['turns'][number][] {
     const turns = this.#host.record(id)?.turns ?? [];
-    placeWaits(waits, turns);
+    placeMessages(waits, turns);
     return turns;
   }
 
@@ -2351,7 +2388,10 @@ export class SessionDesk {
     const left = waits.filter((wait) => {
       const placed = wait.index !== undefined;
       const answered = placed && (wait.index ?? 0) < turns.length - 1;
-      const over = status === 'waiting' || status === 'ended' || (status === 'failed' && placed);
+      const over =
+        status === 'waiting' ||
+        status === 'ended' ||
+        (placed && (status === 'failed' || lostAt(turns, wait.index!) !== null));
       if (!over && !wait.started && !answered) return true;
       wait.done(status);
       return false;
@@ -2450,12 +2490,25 @@ export class SessionDesk {
     const kind = failure
       ? ` (${failure.kind}${failure.until !== null ? ` until ${failure.until}` : ''})`
       : '';
-    const head = `Session ${title} (${id}): ${status}${kind}.`;
+    // Whoever sent it. Then nothing came after it, so there is no answer either.
+    const lost = lostAtEnd(record.turns);
+    const undelivered = lost === null ? {} : { undelivered: lost.why ?? lost.state };
+    const head =
+      `Session ${title} (${id}): ${status}${kind}.` +
+      (lost === null ? '' : ` The last message to it was not delivered: ${lostReason(lost)}`);
     if (withheld)
       return {
         ok: true,
         text: `${head} Its text is withheld: the session may hold private data and you run on a free or unknown model.`,
-        data: { id, title, status, ...why, held: this.#held.get(id) === caller.key, withheld: true },
+        data: {
+          id,
+          title,
+          status,
+          ...why,
+          ...undelivered,
+          held: this.#held.get(id) === caller.key,
+          withheld: true,
+        },
       };
     if (typeof traceCount === 'number') {
       const lines = this.#host.trace?.(id, traceCount, filter) ?? null;
@@ -2482,12 +2535,18 @@ export class SessionDesk {
     const answer = capTail(latestAnswer(record), READ_CAP_BYTES);
     return {
       ok: true,
-      text: answer.text === '' ? `${head} No answer yet.` : `${head} Latest answer:\n${answer.text}`,
+      text:
+        lost !== null
+          ? head
+          : answer.text === ''
+            ? `${head} No answer yet.`
+            : `${head} Latest answer:\n${answer.text}`,
       data: {
         id,
         title,
         status,
         ...why,
+        ...undelivered,
         held: this.#held.get(id) === caller.key,
         answer: answer.text,
         truncated: answer.truncated,

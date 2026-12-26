@@ -139,6 +139,28 @@ export default async () => {
       await server.close();
     });
 
+    await it('a turn runs from the moment its prompt goes out, also when the host refuses it', async () => {
+      const { service, server, caller } = await hostAndWindow(new FixtureAgent());
+      const v = viewer();
+      const backend = remoteBackends(caller)({ command: OPENCODE_COMMAND, events: v.events });
+      backend.bind({ id: 'ses_fixture_link_2', cwd: '/fixture' });
+      const sent = backend.prompt('do a thing');
+      // A window puts a hidden chat at rest away, and this one's message has not even left yet.
+      expect(backend.turnRunning).toBe(true);
+      await sent;
+      expect(await until(() => !backend.turnRunning)).toBe(true);
+      const seen = v.snapshots.length;
+      const refused = backend.prompt(' ');
+      expect(backend.turnRunning).toBe(true);
+      await refused.catch(() => undefined);
+      expect(backend.turnRunning).toBe(false);
+      // Whoever draws it hears that it is over.
+      expect(v.snapshots.length).toBe(seen + 1);
+      caller.link.close();
+      await service.close(0);
+      await server.close();
+    });
+
     /** A host that makes worktrees for new chats (ADR 0060), and what became of each. */
     const maker = () => {
       const log: string[] = [];

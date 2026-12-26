@@ -213,7 +213,7 @@ Pure functions from state to "what to draw", tested on Node and GJS. Use them to
 - Failures: `failureKind`, `failureNotice`, `failureAction`, `failureToShow`, `isQuotaExhausted`,
   `AuthRequiredError`.
 - Scrolling: `followTarget`, `resolveFollow`, `isAtBottom`, …
-- Empty states and notices: `emptyStateView`, `noticeView`, `noticeDue`, `NOTICE_IDS`, `NO_AGENT_MESSAGE`.
+- Nothing to send to, and notices: `emptyStateView`, `noticeView`, `noticeDue`, `NOTICE_IDS`, `NO_AGENT_MESSAGE`.
 
 ## Related
 
