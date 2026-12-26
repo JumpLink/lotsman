@@ -76,6 +76,7 @@ app/src/core/rest-unwatched.ts
 app/src/core/run-inbox.ts
 app/src/core/run-state.ts
 app/src/core/self-control.ts
+app/src/core/sent-messages.ts
 app/src/core/session-archive.ts
 app/src/core/session-desk.ts
 app/src/core/session-groups.ts

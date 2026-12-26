@@ -33,7 +33,7 @@ export function rightLabel(right: DeviceRight): string {
     case 'view':
       return _('View questions');
     case 'reply':
-      return _('Answer replies');
+      return _('Answer questions');
     case 'grant':
       return _('Grant permissions');
     case 'start':

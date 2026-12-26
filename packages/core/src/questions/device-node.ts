@@ -37,6 +37,8 @@ import {
   type DeviceIdentity,
   type DeviceList,
   type PeerLinkOptions,
+  type RelayAccess,
+  type RelayStatus,
 } from '@gjsify/peer';
 
 import {
@@ -53,6 +55,12 @@ import type { FrameLink } from '../host/local-link.ts';
 import { DeviceTunnels } from '../host/device-tunnels.ts';
 import { TUNNEL_TOPIC } from '../host/tunnel.ts';
 import type { QuestionBook } from '../task/deps.ts';
+import {
+  AllowedRooms,
+  InternetStates,
+  mayMeetOverInternet,
+  type InternetState,
+} from '../devices-internet.ts';
 import { DEVICES_APP_ID, knownRights, mayAnswer, mergeDeviceList } from '../devices.ts';
 import type { AnswerResult } from './answer.ts';
 import { PresenceGrace } from './presence-grace.ts';
@@ -215,6 +223,17 @@ export interface DeviceNodeOptions {
   /** `false`: no beacon, manual addresses only. */
   readonly beacon?: false | Partial<Omit<BeaconOptions, 'identity' | 'app' | 'devices' | 'port'>>;
   readonly link?: Partial<Omit<PeerLinkOptions, 'candidates'>>;
+  /**
+   * The person's relay (ADR 0059). `access` is asked again and again, so a relay that was set up or removed
+   * applies without a restart. Absent: devices are met on direct paths only, and no rooms are agreed on.
+   */
+  readonly relay?: {
+    readonly access: () => RelayAccess | undefined;
+    /** Where the room secrets are kept; in memory without it. */
+    readonly roomsFile?: string;
+    /** Head start of the direct paths. Default 3 s. */
+    readonly delayMs?: number;
+  };
   readonly heartbeatMs?: number;
   readonly deadAfterMs?: number;
   /** How long a device stays online after its last channel closed (a path swap). Default 5 s. */
@@ -285,6 +304,10 @@ export interface DevicePresence {
   readonly id: string;
   readonly connected: boolean;
   readonly lastSeen: number | null;
+  /** Connected through the relay. */
+  readonly relayed?: boolean;
+  /** For a device that may be met over the internet, while a relay is set up. */
+  readonly internet?: InternetState;
 }
 
 const none = (mode: AnswerResult['mode'], message: string, question: Question | null): AnswerResult => ({
@@ -309,6 +332,10 @@ export class DeviceNode {
   readonly #takes: TakeOverServer;
   readonly #sender: OfferSender;
   readonly #presence: PresenceGrace;
+  readonly #rooms: AllowedRooms | undefined;
+  readonly #internet: InternetStates;
+  /** Relay and allowed devices as last applied. */
+  #relayed = '';
   #beacon: BeaconService | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
   #port = 0;
@@ -321,6 +348,14 @@ export class DeviceNode {
     this.#options = options;
     this.#candidates = new CandidateBook(options.devices);
     this.#presence = new PresenceGrace(options.onlineGraceMs ?? 5000, () => this.#now().getTime());
+    this.#internet = new InternetStates(() => this.#now().getTime());
+    const { relay } = options;
+    try {
+      this.#rooms = relay && new AllowedRooms(options.devices, relay.roomsFile);
+    } catch (error) {
+      // A broken file takes the way over the internet, not the devices at home.
+      this.#log(`no relay: ${describe(error)}`);
+    }
     this.#endpoint = new PeerEndpoint({
       identity: options.identity,
       app: DEVICES_APP_ID,
@@ -329,6 +364,15 @@ export class DeviceNode {
       handler: (method, params, context) => this.#handle(method, params, context.device),
       ...(options.heartbeatMs !== undefined ? { heartbeatMs: options.heartbeatMs } : {}),
       ...(options.deadAfterMs !== undefined ? { deadAfterMs: options.deadAfterMs } : {}),
+      ...(relay && this.#rooms
+        ? {
+            relay: {
+              access: relay.access,
+              rooms: this.#rooms,
+              ...(relay.delayMs !== undefined ? { delayMs: relay.delayMs } : {}),
+            },
+          }
+        : {}),
     });
     this.#tunnels = new DeviceTunnels({
       channelFor: (id) => this.#endpoint.channelFor(id),
@@ -353,6 +397,10 @@ export class DeviceNode {
       request: (device, method, params) => this.#request(device, method, params),
     });
     this.#endpoint.on('channel', (channel: Channel) => this.#attach(channel));
+    this.#endpoint.on('relay', (status: RelayStatus) => {
+      if (status.state === 'waiting') this.#internet.waiting(status.deviceId);
+      else this.#internet.failed(status.deviceId, status.error);
+    });
     this.channel = {
       name: 'devices',
       send: () => {
@@ -376,12 +424,49 @@ export class DeviceNode {
 
   /** Every paired device: connected now, and last seen. Written to the presence file for other processes. */
   presence(): DevicePresence[] {
-    return this.#options.devices.list().map((device) => ({
-      id: device.id,
-      connected:
-        device.revokedAt === undefined && (this.connected(device.id) || this.#presence.online(device.id)),
-      lastSeen: device.lastSeen ?? null,
-    }));
+    return this.#options.devices.list().map((device) => {
+      const { id } = device;
+      const state = this.#mayRelay(id) ? this.#internetState(id) : undefined;
+      return {
+        id,
+        connected: device.revokedAt === undefined && (this.connected(id) || this.#presence.online(id)),
+        lastSeen: device.lastSeen ?? null,
+        ...(this.#endpoint.channelFor(id)?.path === 'relayed' ? { relayed: true } : {}),
+        ...(state ? { internet: state } : {}),
+      };
+    });
+  }
+
+  #internetState(deviceId: string): InternetState | undefined {
+    return this.#rooms?.knows(deviceId) ? this.#internet.of(deviceId) : 'unmet';
+  }
+
+  #mayRelay(deviceId: string): boolean {
+    return (
+      this.#options.relay?.access() !== undefined && mayMeetOverInternet(this.#options.devices.get(deviceId))
+    );
+  }
+
+  #endRelayed(channel: Channel): void {
+    channel.close('not over the internet any more');
+  }
+
+  /** Bring what goes over the relay in line with its settings and with the devices that may. */
+  #applyRelay(): void {
+    const { relay, devices } = this.#options;
+    if (!relay || this.#stopped) return;
+    const access = relay.access();
+    const allowed = devices.list().filter(({ id }) => this.#mayRelay(id));
+    for (const { id } of devices.list()) {
+      const channel = this.#endpoint.channelFor(id);
+      if (channel?.path === 'relayed' && !this.#mayRelay(id)) this.#endRelayed(channel);
+    }
+    const now = JSON.stringify([access?.url, access?.key, allowed.map(({ id }) => id).sort()]);
+    if (now === this.#relayed) return;
+    this.#relayed = now;
+    this.#internet.clear();
+    void this.#endpoint.startRelay().catch((error: unknown) => this.#log(`relay: ${describe(error)}`));
+    for (const { id } of allowed) if (!this.connected(id)) this.#links.get(id)?.reconnectNow('relay');
   }
 
   async start(): Promise<number> {
@@ -429,7 +514,10 @@ export class DeviceNode {
         this.#log(`beacon not started: ${describe(error)}`);
       }
     }
+    for (const { id, revokedAt } of this.#options.devices.list())
+      if (revokedAt !== undefined && this.#rooms?.knows(id)) this.#rooms.delete(id);
     this.#linkDevices();
+    this.#applyRelay();
     this.#timer = setInterval(() => {
       this.sync();
       // Reservations and offers end on their own time, not on the next request.
@@ -478,6 +566,7 @@ export class DeviceNode {
       this.#links.delete(id);
     }
     if (!this.#stopped) this.#linkDevices();
+    this.#applyRelay();
     this.#dropRevokedMirrors();
     return changed;
   }
@@ -812,6 +901,8 @@ export class DeviceNode {
 
   #attach(channel: Channel): void {
     const deviceId = channel.device.id;
+    // It was on its way while the person turned this off.
+    if (channel.path === 'relayed' && !this.#mayRelay(deviceId)) return this.#endRelayed(channel);
     // ADR 0036: every offer is checked when it arrives, against the list as it is now.
     const offers = new Map<string, BlobOffer & { tid: string }>();
     channel.onBlobOffer((offer) => {
@@ -837,7 +928,7 @@ export class DeviceNode {
     // A path swap is no news: log only when the device comes online.
     if (this.#presence.opened(deviceId))
       this.#log(
-        `${channel.device.name}: connected (${channel.dialledByUs ? 'dialled' : 'accepted'}), ` +
+        `${channel.device.name}: connected (${channel.dialledByUs ? 'dialled' : 'accepted'}${channel.path === 'relayed' ? ', over the relay' : ''}), ` +
           `view ${device?.rights.includes('view') ? 'granted' : 'not granted'}, ` +
           `${this.#options.questions.read().filter((q) => q.origin === undefined && isOpen(q, this.#now())).length} open here`,
       );

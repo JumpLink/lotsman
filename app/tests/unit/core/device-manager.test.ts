@@ -44,6 +44,9 @@ const view = (patch: Partial<DeviceView>): DeviceView => ({
   revoked: false,
   connected: false,
   lastSeen: null,
+  internet: false,
+  relayed: false,
+  internetState: null,
   ...patch,
 });
 
@@ -168,7 +171,7 @@ export default async () => {
     });
 
     await it('describes a device in one line', async () => {
-      expect(deviceStatus(view({ revoked: true, connected: true }))).toBe('Revoked');
+      expect(deviceStatus(view({ revoked: true, connected: true }))).toBe('Locked out');
       expect(deviceStatus(view({}))).toBe('Not seen yet');
       expect(deviceStatus(view({ lastSeen: Date.now() })).startsWith('Last seen ')).toBe(true);
     });

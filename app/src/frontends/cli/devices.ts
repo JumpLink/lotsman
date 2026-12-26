@@ -1,5 +1,5 @@
 /**
- * `lotsman devices pair | list | rename | address | revoke | allow | deny` (ADR 0030).
+ * `lotsman devices pair | list | rename | address | revoke | allow | deny | relay` (ADR 0030, ADR 0059).
  *
  * The list lives in `devices/devices.json` under the state directory. **A new pairing has every right**
  * (ADR 0030, amendment); `deny` and `allow` change them here, on this device, for that device. `revoke` keeps the entry so
@@ -8,6 +8,7 @@
  * (`@lotsman/core`), the same one Preferences → Devices uses; this file parses arguments and prints.
  */
 
+import { readFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 
 import type { Argv, CommandModule } from 'yargs';
@@ -16,6 +17,7 @@ import {
   DEVICE_RIGHTS,
   DeviceManager,
   encodeQr,
+  internetStatus,
   qrLines,
   type DeviceView,
   type Done,
@@ -46,6 +48,7 @@ function viewOf(device: DeviceView): Record<string, unknown> {
     rights: device.rights,
     revoked: device.revoked,
     lastSeen: device.lastSeen,
+    internet: device.internet,
   };
 }
 
@@ -200,10 +203,14 @@ const command = (listen: ListenPaths): CommandModule => {
           handler: (argv) => {
             const query = pickArgv<string>(argv as Record<string, unknown>, 'device') ?? '';
             show(manager.revoke(query), (device) =>
-              fmt(_('{name} ({id}) is revoked'), { name: device.name, id: device.id }),
+              [
+                fmt(_('{name} ({id}) is revoked'), { name: device.name, id: device.id }),
+                ...manager.lostSteps(device.id),
+              ].join('\n'),
             );
           },
         })
+        .command(relayCommand(manager))
         .command(rightCommand('allow', manager, rightsHelp))
         .command(rightCommand('deny', manager, rightsHelp))
         .demandCommand(1)
@@ -211,6 +218,89 @@ const command = (listen: ListenPaths): CommandModule => {
     handler: () => undefined,
   };
 };
+
+function showRelay(manager: DeviceManager): void {
+  const { relay, problem } = manager.relay();
+  if (problem) err(problem);
+  if (!relay) {
+    out(_('No relay. Devices find each other on the same network only.'));
+    out(_('`gjsify-relay add <name>` on your relay prints a line: `lotsman devices relay use <line>`.'));
+    return;
+  }
+  out(`${relay.host}  ${relay.status}`);
+  for (const device of manager.list().devices)
+    if (!device.revoked) out(`${device.id}  ${device.name}  ${internetStatus(device, true)}`);
+}
+
+/** `devices relay`: the way over the internet (ADR 0059). */
+function relayCommand(manager: DeviceManager): CommandModule {
+  const switchCommand = (verb: 'on' | 'off'): CommandModule => ({
+    command: `${verb} <device>`,
+    describe:
+      verb === 'on'
+        ? _('let a device and this one reach each other over the internet')
+        : _('meet a device on the same network only'),
+    builder: (y) => y.positional('device', { type: 'string', describe: _('device id, id prefix or name') }),
+    handler: (argv) => {
+      const query = pickArgv<string>(argv as Record<string, unknown>, 'device') ?? '';
+      const hasRelay = manager.relay().relay !== null;
+      show(manager.setInternet(query, verb === 'on'), (device) =>
+        [device.name, internetStatus(device, hasRelay)].join('  '),
+      );
+    },
+  });
+  return {
+    command: 'relay',
+    describe: _('reach your devices over the internet, through a relay of your own'),
+    builder: (y) =>
+      y
+        .command({
+          command: 'use <line>',
+          describe: _('use the relay that printed this line (`gjsify-relay add <name>`)'),
+          builder: (yargs) =>
+            yargs
+              .positional('line', { type: 'string', describe: _('the line; it works once, for 15 minutes') })
+              .option('ca', {
+                type: 'string',
+                describe: _(
+                  'PEM file of your own certificate authority, if the relay has no public certificate',
+                ),
+              }),
+          handler: async (argv) => {
+            const raw = argv as Record<string, unknown>;
+            const file = pickArgv<string>(raw, 'ca');
+            let ca: string | undefined;
+            try {
+              ca = file === undefined ? undefined : readFileSync(file, 'utf8');
+            } catch (error) {
+              err(error instanceof Error ? error.message : String(error));
+              process.exitCode = 1;
+              return;
+            }
+            const result = await manager.setUpRelay(pickArgv<string>(raw, 'line') ?? '', ca);
+            if (!result.ok) {
+              err(result.message);
+              process.exitCode = 1;
+              return;
+            }
+            out(fmt(_('This device uses the relay {host} now.'), { host: result.host }));
+            out(_('Turn it on per device, on both sides: `lotsman devices relay on <device>`.'));
+          },
+        })
+        .command(switchCommand('on'))
+        .command(switchCommand('off'))
+        .command({
+          command: 'remove',
+          describe: _('use no relay any more'),
+          handler: () => {
+            manager.removeRelay();
+            out(_('No relay any more. Devices find each other on the same network only.'));
+          },
+        })
+        .strict(),
+    handler: () => showRelay(manager),
+  };
+}
 
 function rightCommand(verb: 'allow' | 'deny', manager: DeviceManager, rightsHelp: string): CommandModule {
   return {

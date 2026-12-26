@@ -214,7 +214,7 @@ jobs:
           echo "$dpkg_dep" | grep -q 'libgtk-4-1 (>= 4.22)' && echo "$dpkg_dep" | grep -q 'libadwaita-1-0 (>= 1.9)'
 
       # macOS and Windows runtimes are `optionalDependencies` gated by os/cpu
-      # (`@gjsify/node-runtime-{darwin-arm64,darwin-x64,win32-x64}`), which a plain install on
+      # (`@gjsify/node-runtime-{darwin-arm64,win32-x64}`), which a plain install on
       # this Linux host SKIPS — naming the target installs it instead, and `ship` picks up both
       # that runtime and the matching `@gjsify/node-gi` native addon from node_modules at pack
       # time. Assembly is not host-bound (ADR 0024 § A1): the Mach-O and PE payloads are only
@@ -225,13 +225,6 @@ jobs:
       - name: Ship macOS (arm64)
         working-directory: app
         run: gjsify ship darwin --arch arm64 --skip-build --target macos-app-zip
-
-      - name: Package macOS (x64)
-        run: gjsify install --os darwin --cpu x64 --immutable
-
-      - name: Ship macOS (x64)
-        working-directory: app
-        run: gjsify ship darwin --arch x64 --skip-build --target macos-app-zip
 
       # `msi` needs `wixl` (msitools, installed above); `windows-dir-zip` needs nothing `ship`
       # does not write itself.
@@ -258,7 +251,6 @@ jobs:
           missing=0
           for f in \
             "${binary}-${version}-1.macos.arm64.zip" \
-            "${binary}-${version}-1.macos.x86_64.zip" \
             "${binary}-${version}-1.windows.x64.zip" \
             "${binary}-${version}-1.x64.msi"; do
             if [ ! -s "$f" ]; then
@@ -268,12 +260,11 @@ jobs:
           done
           [ "$missing" -eq 0 ]
 
-          # Priel: inside both macOS closures; absent, by design (Q2), from Windows, which has no
+          # Priel: inside the macOS closure; absent, by design (Q2), from Windows, which has no
           # @atoll-os/priel package. That one still starts: priel.ts makes the app whole.
-          for z in "${binary}-${version}-1.macos.arm64.zip" "${binary}-${version}-1.macos.x86_64.zip"; do
-            n=$(unzip -l "$z" | grep -cE 'gtk/(lib/libpriel-0\.0\.dylib|girepository-1\.0/Priel-0\.typelib)$' || true)
-            [ "$n" -eq 2 ] || { echo "::error::$z carries $n of 2 Priel files"; exit 1; }
-          done
+          z="${binary}-${version}-1.macos.arm64.zip"
+          n=$(unzip -l "$z" | grep -cE 'gtk/(lib/libpriel-0\.0\.dylib|girepository-1\.0/Priel-0\.typelib)$' || true)
+          [ "$n" -eq 2 ] || { echo "::error::$z carries $n of 2 Priel files"; exit 1; }
           if unzip -l "${binary}-${version}-1.windows.x64.zip" | grep -E 'libpriel|Priel-0\.typelib'; then
             echo "::error::the Windows zip carries Priel, which has no package for that target"
             exit 1
@@ -555,7 +546,6 @@ jobs:
             "${binary}-${version}-1.x86_64.rpm" \
             "${binary}-${version}-1.x86_64.AppImage" \
             "${binary}-${version}-1.macos.arm64.zip" \
-            "${binary}-${version}-1.macos.x86_64.zip" \
             "${binary}-${version}-1.windows.x64.zip" \
             "${binary}-${version}-1.x64.msi" \
             "eu.jumplink.Lotsman.flatpak"; do

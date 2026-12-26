@@ -40,7 +40,6 @@ const TARGETS = { x86_64: 'linux-x64', aarch64: 'linux-arm64' };
 /** The other systems Lotsman ships for: nothing brings these along, a person fetches one (ADR 0006). */
 const ELSEWHERE = [
   { os: 'darwin', arch: 'aarch64', suffix: 'darwin-arm64' },
-  { os: 'darwin', arch: 'x86_64', suffix: 'darwin-x64' },
   { os: 'win32', arch: 'x86_64', suffix: 'windows-x64', binary: `${BINARY}.exe` },
 ];
 const REGISTRY = 'https://registry.npmjs.org';

@@ -201,6 +201,10 @@ itself with the signed UDP beacon and dials every paired device, by beacon sight
 pairing code, or at one given with `lotsman devices address`. A beacon of a connected device is checked only now and then, and where to send one is worked out again
 only when an address of this machine changed (`beacon-thrift.ts`). `devices.json` is re-read every five seconds, so `devices allow`/`revoke` apply without a restart.
 
+- **Over the internet** ([ADR 0059](adr/0059-devices-over-the-internet.md)): with a relay of the person's own and the
+  switch on for a device, `listen` waits for it there and dials it there when no direct path works. A direct path takes
+  over as soon as there is one, and open chats move along. The two must have met on the same network once.
+
 - A device with the `view` right receives every open question asked here, and again all still open ones
   whenever it reconnects. Closing a question (answered anywhere, expired, cancelled) is told to it too.
 - The receiving `listen` keeps a **mirror** in its question store: id `R1`, `R2`, …, marked with the

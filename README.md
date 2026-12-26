@@ -150,7 +150,7 @@ No web surface, no Telegram bot, and no policy for more than one person in a ses
 `git tag vX.Y.Z && git push --tags` runs the whole of CI — tests, type check, lint — and, if it
 passes, builds and attaches every installable format to the tag's GitHub release (packaging runs only on a tag or a manual dispatch, never on a push or PR): `.deb`, `.rpm`,
 `.AppImage`, a Flatpak (`eu.jumplink.Lotsman.flatpak`, from the manifest in
-[data/README.md](data/README.md)), a macOS `.app.zip` (arm64 + x64), and a Windows program
+[data/README.md](data/README.md)), a macOS `.app.zip` (arm64), and a Windows program
 directory `.zip` and `.msi` (x64). All of it packages the GUI (`lotsman-app`), the one binary with
 a desktop entry and an App-ID; the `lotsman` CLI installs alongside it inside the `.deb`/`.rpm`/
 Flatpak but ships no format of its own.
