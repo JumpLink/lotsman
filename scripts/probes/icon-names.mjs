@@ -28,7 +28,7 @@ import Gtk from 'gi://Gtk?version=4.0';
  * would make every run report a miss and there would be nothing left for a real one to say.
  */
 const NAMES = [
-  // window.blp — the unopened page, the session that replaced it, and the no-agent page.
+  // window.blp — the unopened page, and the session that replaced it.
   'mail-send-receive-symbolic',
   // window.blp — the sidebar's New chat button and the window menu.
   'list-add-symbolic',
@@ -55,8 +55,9 @@ const NAMES = [
   'system-run-symbolic',
   // task-strip.ts — a paused task, when no spinner turns.
   'media-playback-pause-symbolic',
-  // window.blp — the no-agent page's copy button.
+  // other-ways.ts — the copy button and the links.
   'edit-copy-symbolic',
+  'adw-external-link-symbolic',
 ];
 
 Adw.init();

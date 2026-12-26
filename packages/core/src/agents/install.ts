@@ -20,7 +20,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 import {
   BUNDLED_AGENTS,
@@ -44,14 +44,23 @@ export function installedPath(dataDir: string, agent: BundledAgent): string {
   return join(installRoot(dataDir), agent.id, agent.version);
 }
 
-/** The entry as it is when its per-user copy is the one to run: only `installPath` differs. */
-export function installedEntry(agent: BundledAgent, dataDir: string): BundledAgent {
-  return { ...agent, installPath: installedPath(dataDir, agent) };
+/** The program's path inside what is unpacked on this system. */
+function binaryOn(agent: BundledAgent, platform: NodeJS.Platform = process.platform): string {
+  return agent.elsewhere?.find(({ os }) => os === platform)?.binary ?? agent.binary;
+}
+
+/** The entry as it is when its per-user copy is the one to run: only where the program is differs. */
+export function installedEntry(
+  agent: BundledAgent,
+  dataDir: string,
+  platform?: NodeJS.Platform,
+): BundledAgent {
+  return { ...agent, installPath: installedPath(dataDir, agent), binary: binaryOn(agent, platform) };
 }
 
 /** Whether the per-user copy of exactly this pinned version is complete. */
-export function isInstalled(agent: BundledAgent, dataDir: string): boolean {
-  return existsSync(join(installedPath(dataDir, agent), agent.binary));
+export function isInstalled(agent: BundledAgent, dataDir: string, platform?: NodeJS.Platform): boolean {
+  return existsSync(join(installedPath(dataDir, agent), binaryOn(agent, platform)));
 }
 
 /** The pin for this machine, or `null` when the catalog has none (a platform without a pinned archive). */
@@ -60,9 +69,10 @@ export function distFor(
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch,
 ): BundledDist | null {
-  if (platform !== 'linux') return null;
   const pinned: BundledArch | null = arch === 'x64' ? 'x86_64' : arch === 'arm64' ? 'aarch64' : null;
-  return pinned === null ? null : (agent.dist.find((dist) => dist.arch === pinned) ?? null);
+  const here =
+    platform === 'linux' ? agent.dist : (agent.elsewhere ?? []).filter(({ os }) => os === platform);
+  return here.find((dist) => dist.arch === pinned) ?? null;
 }
 
 /**
@@ -97,7 +107,7 @@ export function agentDownload(
 ): AgentDownload | null {
   const agent = (options.catalog ?? BUNDLED_AGENTS).find(({ id }) => id === DEFAULT_AGENT);
   const dist = agent ? distFor(agent, options.platform, options.arch) : null;
-  if (!agent || !dist || isInstalled(agent, dataDir)) return null;
+  if (!agent || !dist || isInstalled(agent, dataDir, options.platform)) return null;
   return { agent, bytes: dist.size, from: new URL(dist.url).hostname };
 }
 
@@ -136,7 +146,11 @@ export interface InstallOptions {
 
 function tarUnpack(archive: string, into: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn('tar', ['-xzf', archive, '-C', into], { stdio: ['ignore', 'ignore', 'pipe'] });
+    // By relative names: a GNU tar on Windows takes `C:` for the name of a computer.
+    const child = spawn('tar', ['-xzf', relative(into, archive).replaceAll('\\', '/')], {
+      cwd: into,
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
     let stderr = '';
     child.stderr?.on('data', (chunk: Buffer) => {
       stderr += chunk.toString();
@@ -205,8 +219,9 @@ export async function installAgent(
   options: InstallOptions = {},
 ): Promise<string> {
   const target = installedPath(dataDir, agent);
-  const program = join(target, agent.binary);
-  if (isInstalled(agent, dataDir)) return program;
+  const binary = binaryOn(agent, options.platform);
+  const program = join(target, binary);
+  if (isInstalled(agent, dataDir, options.platform)) return program;
 
   const dist = distFor(agent, options.platform, options.arch);
   if (dist === null) {
@@ -249,10 +264,10 @@ export async function installAgent(
     const unpacked = join(scratch, 'files');
     mkdirSync(unpacked);
     await (options.unpack ?? tarUnpack)(archive, unpacked);
-    if (!existsSync(join(unpacked, agent.binary))) {
-      throw new AgentInstallError('unpack', `the archive has no ${agent.binary}`);
+    if (!existsSync(join(unpacked, binary))) {
+      throw new AgentInstallError('unpack', `the archive has no ${binary}`);
     }
-    chmodSync(join(unpacked, agent.binary), 0o755);
+    chmodSync(join(unpacked, binary), 0o755);
     removeQuietly(target);
     renameSync(unpacked, target);
   } catch (error) {

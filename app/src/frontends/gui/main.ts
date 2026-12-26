@@ -51,7 +51,9 @@ import {
 } from '@lotsman/session';
 
 import {
+  agentDownload,
   AgentSetup,
+  type AgentLook,
   fileConfigCache,
   CLAUDE_COMMAND,
   canHoldOwnMcp,
@@ -240,7 +242,7 @@ import { realSpeech, withHostedSpeech } from './speech-engine.ts';
 import { cachedKeyring } from './speech-keyring.ts';
 import { loadPriel } from './priel.ts';
 import type { AccountsPageActions } from './accounts-page.ts';
-import { MainWindow } from './window.ts';
+import { MainWindow, type FoundAgent } from './window.ts';
 import { mcpServersFor, readOnlyMcpServers } from '../../core/own-mcp.ts';
 import {
   mergeGlobalMcp,
@@ -376,7 +378,14 @@ const agent = chooseAgent(hooks.agent, () => {
 });
 // `LOTSMAN_APP_NO_AGENT` beats `LOTSMAN_APP_AGENT`: it forces the nothing-found resolution for the empty state.
 const noAgent = hooks.noAgent === true || nothingFound;
-const emptyView = noAgent ? emptyStateView({ agent: null, adapters: startup.adapters }) : null;
+const emptyView = noAgent ? emptyStateView({ agent: null }) : null;
+/** What the first page starts from. The hook has found something here, and shows the page all the same. */
+const firstLook: AgentLook = {
+  ...startup,
+  agent: null,
+  agents: [],
+  download: startup.download ?? (noAgent ? agentDownload(paths.dataDir) : null),
+};
 
 /**
  * The bundled-agent notice, read once: nothing seen yet (or a file that could not be read, which shows it
@@ -386,9 +395,9 @@ const emptyView = noAgent ? emptyStateView({ agent: null, adapters: startup.adap
 const noticesPath = paths.noticesFile;
 const noticesRead = readNotices(noticesPath);
 if (noticesRead.problem) console.log(`lotsman: ${noticesRead.problem}`);
-const notice = noAgent
-  ? null
-  : noticeView(hooks.notice === true ? 'bundled' : agent.source, noticesRead.notices.seen);
+const noticeFor = (source: AgentSource) =>
+  noticeView(hooks.notice === true ? 'bundled' : source, noticesRead.notices.seen);
+const notice = noAgent ? null : noticeFor(agent.source);
 for (const note of settingsNotes) console.log(`lotsman: ${note}`);
 if (agent.note) console.log(`lotsman: ${agent.note}`);
 
@@ -471,7 +480,7 @@ const ownMcpServers = ownServersOf(paths.settingsFile);
 async function readOwnServers(): Promise<OwnServersOfAgent[]> {
   const { agentMcp } = readSettings(paths.settingsFile).settings;
   const folder = cwd === null ? null : newChatFolder(cwd);
-  const agents = new Map(startup.agents.map(({ id, label }) => [id, label]));
+  const agents = new Map(setup.found.agents.map(({ id, label }) => [id, label]));
   return [...agents]
     .filter(([id]) => holdsOwnMcp(id))
     .map(([id, label]) => ({
@@ -749,7 +758,7 @@ const memoryState = async (): Promise<MemoryWatchState> => {
 /** The agents a new chat offers, with what each said it has; in a dev run the stand-in. */
 const memoryAgentChoices = (): readonly MemoryAgentChoice[] =>
   (!hooks.agent
-    ? startup.agents
+    ? setup.found.agents
     : hooks.agentChoices
       ? STAND_IN_CHOICES
       : [{ id: agent.command.id, source: 'host' as const, label: agent.command.title }]
@@ -999,7 +1008,7 @@ let startupProbed = false;
 
 /** Claude Code is here on the person's own install, or was: only that one can have several accounts. */
 const hasClaude = (): boolean =>
-  startup.agents.some(({ id, source }) => id === CLAUDE_COMMAND.id && source === 'host') ||
+  setup.found.agents.some(({ id, source }) => id === CLAUDE_COMMAND.id && source === 'host') ||
   readSettings(paths.settingsFile).settings.agentAccounts !== undefined;
 const accountPorts: AccountEditPorts = {
   settingsFile: paths.settingsFile,
@@ -1027,6 +1036,20 @@ function startOptionsProbe(): void {
   if (startupProbed || probeOff) return;
   startupProbed = true;
   void setup.probe();
+}
+
+/** What the window needs of an agent that came while it was open. */
+function foundAgent(): FoundAgent {
+  const { agent: first, adapters } = setup.found;
+  const { command, source } = first ?? agent;
+  const said = noticeFor(source);
+  return {
+    agent: command,
+    agentSource: source,
+    newChatAgents: () => setup.newChatAgents(),
+    adapterOffers: adapters,
+    ...(said ? { notice: said } : {}),
+  };
 }
 
 /** An adapter was installed or updated from the window: ask that agent again, whatever its entry says. */
@@ -1169,21 +1192,19 @@ const status = await runAdwaitaApp({
         : {}),
       agent: agent.command,
       agentSource: agent.source,
-      ...(emptyView?.kind === 'no-agent' ? { noAgent: emptyView } : {}),
-      ...(notice
-        ? {
-            notice,
-            rememberNotice: (id: typeof notice.id) => {
-              try {
-                writeNotices(noticesPath, markSeen(readNotices(noticesPath).notices, id));
-              } catch (error) {
-                console.log(
-                  `lotsman: could not remember the notice — ${error instanceof Error ? error.message : String(error)}`,
-                );
-              }
-            },
-          }
+      ...(emptyView?.kind === 'no-agent'
+        ? { noAgent: emptyView, firstRun: { setup, look: firstLook, found: foundAgent } }
         : {}),
+      ...(notice ? { notice } : {}),
+      rememberNotice: (id) => {
+        try {
+          writeNotices(noticesPath, markSeen(readNotices(noticesPath).notices, id));
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the notice — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
       permissionMode: readSettings(paths.settingsFile).settings.permissionMode ?? 'manual',
       autoAfterRestart: {
         on: () => autoAfterRestart(readSettings(paths.settingsFile).settings),
@@ -1407,7 +1428,7 @@ const status = await runAdwaitaApp({
           }
         : {}),
       // The accounts afresh each time: one added in Preferences is there without a restart (ADR 0056).
-      ...(!hooks.agent && startup.agents.length > 0
+      ...(!hooks.agent && setup.found.agents.length > 0
         ? {
             newChatAgents: () => setup.newChatAgents(),
           }
@@ -1496,7 +1517,7 @@ const status = await runAdwaitaApp({
         memoryAgents: () => memoryAgents(memoryAgentChoices()),
         // The list New chat shows, with what each agent offered when it last answered.
         namingAgents: () =>
-          startup.agents.map((agent) => ({
+          setup.found.agents.map((agent) => ({
             id: agent.id,
             label: agent.label,
             options: configCache.read(agent.id),

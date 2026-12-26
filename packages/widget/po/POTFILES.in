@@ -268,6 +268,7 @@ packages/widget/src/css.ts
 packages/widget/src/embedded-chat.ts
 packages/widget/src/failure-dialog.ts
 packages/widget/src/first-run-page.ts
+packages/widget/src/first-run.ts
 packages/widget/src/i18n.ts
 packages/widget/src/image-attachment.ts
 packages/widget/src/image-strip.ts

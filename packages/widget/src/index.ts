@@ -33,6 +33,7 @@ import './i18n.ts';
 
 // The short way for a host: the chat with the agents, the limits and the first page done.
 export { EmbeddedChat, type EmbeddedChatOptions } from './embedded-chat.ts';
+export { FirstRun, type FirstRunOptions } from './first-run.ts';
 export {
   LotsmanChat,
   type HostGateAnswer,
