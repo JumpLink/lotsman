@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-26 00:47+0100\n"
+"POT-Creation-Date: 2026-12-26 02:13+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2130,6 +2130,7 @@ msgid "Browser login"
 msgstr ""
 
 #: packages/core/src/onboarding.ts:92 packages/widget/src/login-dialog.ts:258
+#: packages/widget/src/login-dialog.ts:345
 msgid "API key"
 msgstr ""
 
@@ -2247,40 +2248,40 @@ msgstr ""
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:553
+#: packages/core/src/questions/device-node.ts:567
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:576
+#: packages/core/src/questions/device-node.ts:590
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:603
+#: packages/core/src/questions/device-node.ts:617
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:808
+#: packages/core/src/questions/device-node.ts:781
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:829
+#: packages/core/src/questions/device-node.ts:802
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1013
+#: packages/core/src/questions/device-node.ts:984
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1015
+#: packages/core/src/questions/device-node.ts:986
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1016
+#: packages/core/src/questions/device-node.ts:987
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1036
+#: packages/core/src/questions/device-node.ts:1007
 msgid "the device that asked it is revoked"
 msgstr ""
 
@@ -3810,6 +3811,16 @@ msgstr ""
 
 #: packages/widget/src/login-dialog.ts:307
 msgid "Popular"
+msgstr ""
+
+#: packages/widget/src/login-dialog.ts:339
+msgid "{provider}: API key"
+msgstr ""
+
+#: packages/widget/src/login-dialog.ts:342
+msgid ""
+"Paste the key from the provider’s console. It goes to the agent, which "
+"stores it; Lotsman keeps nothing."
 msgstr ""
 
 #: packages/widget/src/markdown-table.ts:228

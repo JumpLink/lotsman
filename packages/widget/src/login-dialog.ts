@@ -336,13 +336,15 @@ export class LoginDialog {
   }
 
   #renderKey(content: Gtk.Box, controller: LoginController, provider: LoginProvider): void {
-    content.append(plainLabel(`${provider.name}: API key`, ['title-3']));
+    content.append(plainLabel(fmt(_('{provider}: API key'), { provider: provider.name }), ['title-3']));
     content.append(
       plainLabel(
-        'Paste the key from the provider’s console. It goes to the agent, which stores it; Lotsman keeps nothing.',
+        _(
+          'Paste the key from the provider’s console. It goes to the agent, which stores it; Lotsman keeps nothing.',
+        ),
       ),
     );
-    const entry = new Adw.PasswordEntryRow({ title: 'API key' });
+    const entry = new Adw.PasswordEntryRow({ title: _('API key') });
     const group = new Adw.PreferencesGroup();
     group.add(entry);
     content.append(group);

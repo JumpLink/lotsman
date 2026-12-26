@@ -99,6 +99,7 @@ packages/core/src/host/agent-copies.ts
 packages/core/src/host/chat-backend.ts
 packages/core/src/host/child-chat.ts
 packages/core/src/host/device-desk.ts
+packages/core/src/host/device-tunnels.ts
 packages/core/src/hosted-speech.ts
 packages/core/src/host/folders.ts
 packages/core/src/host/host-calls.ts
