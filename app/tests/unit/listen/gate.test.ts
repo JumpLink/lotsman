@@ -53,8 +53,16 @@ export default async () => {
       expect(callDigest(request({ a: 1 }))).not.toBe(callDigest(request({ a: 2 })));
     });
 
-    await it('the question shows the input verbatim', async () => {
-      expect(describeCall(request({ path: 'a.txt' }))).toContain('input: {"path":"a.txt"}');
+    await it('the question shows every field of the input, whole and without JSON around it', async () => {
+      const text = describeCall(request({ path: 'a.txt', lines: [1, 2], deep: { a: true } }));
+      expect(text).toContain('\ndeep: {"a":true}\nlines: [1,2]\npath: a.txt');
+      const long = 'x'.repeat(5_000);
+      expect(describeCall(request({ command: long }))).toContain(`command: ${long}`);
+    });
+
+    await it('a line break in a value does not look like the next field', async () => {
+      const text = describeCall(request({ command: 'one\npath: /safe' }));
+      expect(text).toContain('command: one\n    path: /safe');
     });
   });
 

@@ -10,6 +10,7 @@
  */
 
 import { _, fmt } from '../i18n.ts';
+import { wantsLine } from '../permission-words.ts';
 import { isOpen, quickReplies, type Question, type QuestionKind } from './question.ts';
 import { targetOf, type QuestionTarget } from './question-target.ts';
 
@@ -59,6 +60,14 @@ export interface RemoteUpdate {
 function summarize(text: string): string {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > SUMMARY_CHARS ? `${flat.slice(0, SUMMARY_CHARS - 1)}…` : flat;
+}
+
+/** In this device's language, for a row that leads to a card. One answered in the row itself keeps its text. */
+function summaryOf(question: Question): string {
+  const { card, text } = question;
+  return card?.kind === 'permission' && targetOf(question) !== null
+    ? wantsLine({ tool: card.tool, kind: card.toolKind, locations: card.locations })
+    : summarize(text);
 }
 
 /** `answered on <device>`, `expired`, … for a mirror that is no longer open. */
@@ -126,7 +135,7 @@ export class RemoteQuestionTracker {
         kind: question.kind,
         task: question.task,
         device,
-        summary: summarize(question.text),
+        summary: summaryOf(question),
         text: question.text,
         replies: quickReplies(question.kind),
         canType: question.kind === 'reply',

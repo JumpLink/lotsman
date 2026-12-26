@@ -156,6 +156,7 @@ packages/core/src/paste-gate.ts
 packages/core/src/paths.ts
 packages/core/src/permission-mode.ts
 packages/core/src/permission.ts
+packages/core/src/permission-words.ts
 packages/core/src/policy.ts
 packages/core/src/processor/load.ts
 packages/core/src/processor/look.ts

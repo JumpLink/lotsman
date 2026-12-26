@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 
 import type { ConfirmationAction } from '../confirmation.ts';
 import { changesText, type PermissionView } from '../permission.ts';
+import { callText } from '../permission-words.ts';
 import type { QuestionBook } from '../task/deps.ts';
 import { DEFAULT_QUESTION_LIMITS } from '../task/task.ts';
 import { personAskText, readAskAnswer, type AskAnswer, type PersonAsk } from './person-ask.ts';
@@ -32,15 +33,9 @@ const POLL_MS = 1_000;
 
 export type RemoteAnswer = 'yes' | 'no';
 
-/** What the other devices are shown: the call's fields unsummarised, like a `listen` question. */
+/** The question where it has no card (`lotsman questions`): every field of the call, like a `listen` question. */
 export function windowQuestionText(view: PermissionView): string {
-  const lines = [`Allow once: ${view.tool}`];
-  if (view.kind) lines.push(`kind: ${view.kind}`);
-  for (const location of view.locations) lines.push(`at: ${location}`);
-  if (view.rawInput !== null) lines.push(`input: ${view.rawInput}`);
-  const changes = changesText(view);
-  if (changes !== null) lines.push(changes);
-  return lines.join('\n');
+  return callText({ ...view, input: view.rawInput, changes: changesText(view) });
 }
 
 /**

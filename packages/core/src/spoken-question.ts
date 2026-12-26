@@ -29,6 +29,7 @@
 import { echoTokens } from './echo-net.ts';
 import { _, _n, fmt } from './i18n.ts';
 import type { PermissionQuestion, PermissionView } from './permission.ts';
+import { wantsSentence } from './permission-words.ts';
 import type { SpokenLine } from './read-aloud.ts';
 import type { SpokenSession } from './spoken-name.ts';
 import { isCorrection } from './voice-commands.ts';
@@ -192,20 +193,7 @@ function speakOwn(view: PermissionView, what: Sayable | null): SpokenQuestion {
       );
     default:
   }
-  switch (view.kind) {
-    case 'read':
-      return byTap(_('The agent wants to read a file.'));
-    case 'edit':
-      return byTap(_('The agent wants to change a file.'));
-    case 'execute':
-      return byTap(_('The agent wants to run a command.'));
-    case 'fetch':
-      return byTap(_('The agent wants something from the internet.'));
-    case 'delete':
-      return byTap(_('The agent wants to delete something.'));
-    default:
-      return byTap(_('The agent asks for a permission.'));
-  }
+  return byTap(wantsSentence(view.kind));
 }
 
 function ask(sentence: string, values: Record<string, string>): SpokenQuestion {

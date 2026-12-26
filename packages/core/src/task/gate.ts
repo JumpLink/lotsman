@@ -23,6 +23,7 @@ import { rejectOnce, type PermissionGate } from '@lotsman/acp';
 import type { PermissionOption, RequestPermissionRequest } from '@lotsman/acp';
 
 import { changesText, permissionView } from '../permission.ts';
+import { callText } from '../permission-words.ts';
 import type { ReleasedArea, RightsLevel } from './task.ts';
 import type { QuestionAction } from '../questions/question.ts';
 
@@ -90,22 +91,19 @@ export function callDigest(request: RequestPermissionRequest): string {
 }
 
 /**
- * The question text: the fields the gate enforces, verbatim and unsummarised (ADR 0002 §8). The raw
- * input is printed as JSON, not paraphrased — a model's précis of a call is not what a yes allows.
+ * The question text: the fields the gate enforces, verbatim and unsummarised (ADR 0002 §8), one per line. No
+ * model's précis: that is not what a yes allows.
  */
 export function describeCall(request: RequestPermissionRequest): string {
   const call = request.toolCall;
-  const lines = [`Allow once: ${toolOf(request)}`];
-  if (call.kind) lines.push(`kind: ${call.kind}`);
-  for (const location of call.locations ?? []) {
-    lines.push(`at: ${location.path}${location.line ? `:${location.line}` : ''}`);
-  }
-  if (call.rawInput !== undefined && call.rawInput !== null)
-    lines.push(`input: ${stableJson(call.rawInput)}`);
-  // The change a raw input without the file text does not show (ADR 0016), as the dialog shows it.
-  const changes = changesText(permissionView(request));
-  if (changes !== null) lines.push(changes);
-  return lines.join('\n');
+  return callText({
+    tool: toolOf(request),
+    kind: call.kind ?? '',
+    locations: (call.locations ?? []).map(({ path, line }) => (line ? `${path}:${line}` : path)),
+    input: call.rawInput,
+    // The change a raw input without the file text does not show (ADR 0016), as the dialog shows it.
+    changes: changesText(permissionView(request)),
+  });
 }
 
 export function actionOf(request: RequestPermissionRequest): QuestionAction {
