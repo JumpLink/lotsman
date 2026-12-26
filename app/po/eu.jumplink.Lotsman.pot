@@ -3725,7 +3725,7 @@ msgid ""
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:282
-#: app/src/frontends/gui/window.blp:330
+#: app/src/frontends/gui/window.blp:330 app/src/frontends/gui/window.blp:409
 msgid "Preferences"
 msgstr ""
 
@@ -4274,6 +4274,10 @@ msgstr ""
 msgid "On {device} · read only"
 msgstr ""
 
+#: app/src/frontends/gui/remote-sessions.ts:799
+msgid "closed on the other device"
+msgstr ""
+
 #: app/src/frontends/gui/rename-dialog.ts:32
 msgid "Session name"
 msgstr ""
@@ -4749,6 +4753,10 @@ msgstr ""
 
 #: app/src/frontends/gui/window.blp:394
 msgid "Only this device"
+msgstr ""
+
+#: app/src/frontends/gui/window.blp:401
+msgid "Log in to a provider…"
 msgstr ""
 
 #: app/src/frontends/gui/window.blp:431

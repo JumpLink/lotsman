@@ -71,9 +71,9 @@ export function outsideReadRequest(sessionId: string, file: string): RequestPerm
       locations: [{ path: file }],
     },
     options: [
-      { optionId: OUTSIDE_ALLOW_ONCE, name: 'Allow', kind: 'allow_once' },
-      { optionId: OUTSIDE_ALLOW_ALWAYS, name: 'Always in this chat', kind: 'allow_always' },
-      { optionId: OUTSIDE_REJECT_ONCE, name: 'Decline', kind: 'reject_once' },
+      { optionId: OUTSIDE_ALLOW_ONCE, name: _('Allow'), kind: 'allow_once' },
+      { optionId: OUTSIDE_ALLOW_ALWAYS, name: _('Always in this chat'), kind: 'allow_always' },
+      { optionId: OUTSIDE_REJECT_ONCE, name: _('Decline'), kind: 'reject_once' },
     ],
   };
 }

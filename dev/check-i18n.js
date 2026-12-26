@@ -10,11 +10,14 @@
 // (docs/adr/0005-two-gettext-domains.md), and fails when
 //   · the committed .pot is stale (a msgid was added or changed without `i18n:extract`),
 //   · a catalogue misses a msgid, leaves it empty or fuzzy,
-//   · a msgstr drops or renames a `{name}` placeholder or changes the number of `%s`.
+//   · a msgstr drops or renames a `{name}` placeholder or changes the number of `%s`,
+//   · a text of a window is not marked for translation at all (`unmarked-texts.js`).
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
+
+import { unmarkedTexts } from './unmarked-texts.js';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 
@@ -112,6 +115,10 @@ try {
       .flatMap((dir) => [...walk(join(ROOT, dir))])
       .map((f) => relative(ROOT, f))
       .sort();
+    for (const { file, line, text } of unmarkedTexts(ROOT, files))
+      problems.push(
+        `${file}:${line}: ${JSON.stringify(text).slice(0, 90)} — not marked: wrap it in _(), or list the file in unmarked-texts.js`,
+      );
     const potfiles = join(tmp, `${domain}.POTFILES`);
     writeFileSync(potfiles, files.join('\n') + '\n');
     const freshPot = join(tmp, `${domain}.pot`);

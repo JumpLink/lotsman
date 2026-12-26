@@ -14,6 +14,7 @@ import {
   type SessionRecord,
   type WantedSettings,
 } from '@lotsman/session';
+import { _, fmt } from './i18n.ts';
 
 const TITLE_MAX = 72;
 
@@ -78,5 +79,10 @@ export function conversationRecord(input: ConversationInput): SessionRecord {
  * disabled under this message until it is pressed.
  */
 export function unsavedMessage(reason: string): string {
-  return `This conversation was not saved (${reason}), so it will not appear in the list. Press New chat to start another.`;
+  return fmt(
+    _(
+      'This conversation was not saved ({reason}), so it will not appear in the list. Press New chat to start another.',
+    ),
+    { reason },
+  );
 }

@@ -178,7 +178,7 @@ export default async () => {
       expect(settings.visible).toBe(true);
       expect(settings.label).toBe('Session settings');
       expect(settings.rows).toStrictEqual([
-        { page: 'model', title: 'm', value: 'A' },
+        { page: 'model', title: 'Model', value: 'A' },
         { page: 'effort', title: 'Effort', value: 'HIGH' },
         { page: 'mode', title: 'Permissions', value: 'Auto · PLAN' },
         { page: 'more', title: 'More options', value: null },
@@ -193,7 +193,7 @@ export default async () => {
         NO_MCP_TOGGLES,
       );
       expect(composerSettings(menu, null).rows).toStrictEqual([
-        { page: 'model', title: 'm', value: 'A' },
+        { page: 'model', title: 'Model', value: 'A' },
         { page: 'effort', title: 'Effort', value: 'DEFAULT' },
       ]);
     });

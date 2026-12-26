@@ -4072,7 +4072,7 @@ msgstr ""
 "gilt ab ihrer nächsten Anfrage."
 
 #: app/src/frontends/gui/preferences.ts:282
-#: app/src/frontends/gui/window.blp:330
+#: app/src/frontends/gui/window.blp:330 app/src/frontends/gui/window.blp:409
 msgid "Preferences"
 msgstr "Einstellungen"
 
@@ -4670,6 +4670,10 @@ msgstr "Gerät"
 msgid "On {device} · read only"
 msgstr "Auf {device} · nur lesen"
 
+#: app/src/frontends/gui/remote-sessions.ts:799
+msgid "closed on the other device"
+msgstr "auf dem anderen Gerät geschlossen"
+
 #: app/src/frontends/gui/rename-dialog.ts:32
 msgid "Session name"
 msgstr "Name der Sitzung"
@@ -5169,6 +5173,10 @@ msgstr "Aufräumen …"
 #: app/src/frontends/gui/window.blp:394
 msgid "Only this device"
 msgstr "Nur dieses Gerät"
+
+#: app/src/frontends/gui/window.blp:401
+msgid "Log in to a provider…"
+msgstr "Bei einem Anbieter anmelden …"
 
 #: app/src/frontends/gui/window.blp:431
 msgid "Open Folder"
