@@ -65,7 +65,7 @@ const PAIR = 'pair';
 const CANCEL = 'cancel';
 
 /** How to run a relay, for somebody who has never seen one. */
-const RELAY_GUIDE = 'https://gjsify.org/guides/relay/';
+const RELAY_GUIDE = 'https://gjsify.org/gjsify/guides/relay/';
 
 /** The picture of a pairing code: 8 px per module, so it scales down cleanly to any width. */
 function qrTexture(text: string): Gdk.Texture {
