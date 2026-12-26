@@ -141,6 +141,32 @@ const de = [
 
 export const SESSIONS = { en, de };
 
+/** The main session, only in the `talk` scene: its page shows the last exchange in large type. */
+export const MAIN = {
+  en: {
+    id: 'ses_site_main',
+    agent: 'claude',
+    folder: 'home',
+    minutes: 3,
+    title: 'Main session',
+    turns: [
+      ['user', 'How far are the recipes?'],
+      ['agent', 'All sorted. Two of them were there twice, and I deleted nothing.'],
+    ],
+  },
+  de: {
+    id: 'ses_site_main',
+    agent: 'claude',
+    folder: 'zuhause',
+    minutes: 3,
+    title: 'Hauptsitzung',
+    turns: [
+      ['user', 'Wie weit sind die Rezepte?'],
+      ['agent', 'Alle sortiert. Zwei waren doppelt, gelöscht habe ich nichts.'],
+    ],
+  },
+};
+
 const text = (sessionUpdate, value) => ({ sessionUpdate, content: { type: 'text', text: value } });
 const options = [
   { optionId: 'once', name: 'Allow once', kind: 'allow_once' },

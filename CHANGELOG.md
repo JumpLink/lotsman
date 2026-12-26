@@ -1,10 +1,12 @@
 # Changelog
 
-Notable changes to lotsman. The per-release notes that ship in the AppStream metainfo are generated
+Notable changes to Lotsman. The per-release notes that ship in the AppStream metainfo are generated
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
-## Unreleased
+## 0.9.0 — 2026-12-26
+
+Talking with the main session, a Flatpak that installs, sessions that move, are archived, reset and go on after a restart.
 
 ### Added
 
@@ -161,110 +163,6 @@ and also records changes that are not a release of their own.
   boat as the symbolic icon.
 
 - **Search sessions** (Ctrl+F): titles, folders, and what was written in this device's sessions, archived ones too.
-
-### Removed
-
-- **The messenger.** The chat channel of `lotsman listen`, requests from the chat (`/ask`, `/run`,
-  `/tasks`, `/status`), `lotsman messenger` and the two settings groups are gone; it is to be designed
-  again on devices ([ADR 0041](docs/adr/0041-messenger-removed.md)). An older `settings.json` or
-  `profiles.json` that names `messenger` stays valid and the entries are ignored. The files
-  `messenger-cursor.json`, `messenger-refs.json` and `pending-requests.json` in the state directory are
-  left in place; delete them if you like. A headless `lotsman listen` no longer takes `lotsman_run`
-  requests; the window does.
-
-### Changed
-
-- **The power key's hold, F8 and `app.listen` talk to the main session**, whatever chat is on screen, and bring it to the
-  front ([ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md), slice 4). A conversation that is on in another
-  chat keeps them. F9 and the microphone button of a chat still talk to that chat.
-- **`lotsman_sessions_list` answers short** (#550, [ADR 0023](docs/adr/0023-session-tools-in-every-session.md)): 15
-  sessions, first those that work, wait or failed, then the caller's own and the latest, and of an agent with more than
-  12 models its default, those in use and a count. The rest is reached with `word`, `status`, `limit` and `skip`, and all
-  models of one agent with `agent`. The same holds for archived sessions and for a paired device. With hundreds of
-  sessions and models an answer was over 100,000 characters; it is now below 8 KB. A start with an unknown model of such
-  an agent names the nearest ones instead of all.
-- **A conversation is quicker and can be stopped by voice** ([ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md)).
-  "Stopp" and "Warte", said alone, are commands: "Stopp" silences the voice, and while Lotsman works it ends the turn;
-  "Warte" keeps Lotsman silent for up to two minutes. "Nein, …" and "Ich meinte …" go to the agent at once instead of
-  after the turn. Talking over the voice needs echo cancelling, as before. Lotsman listens again a quarter of a second
-  after an answer instead of 2.4 s, answers half a second sooner, and says "Mmh…" only when an answer takes
-  longer than a second. The second, larger speech model is no longer loaded in a conversation (about 900 MB).
-
-- **Lotsman is written with a capital L** in the app, and the texts of the website, the package and *About* are short:
-  an AI assistant that works with different providers, without how it works inside.
-
-- **A host's `gate` is asked about every approval** ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)), also
-  one that Auto or an earlier "always" gives. Before, those went past it.
-
-- **"Select text" on a touch screen opens the whole message on a sheet**, with a handle at both ends of the
-  selection. In the chat a selection had none and never reached past its paragraph. Hold a word or tap it twice; the
-  handles stay until you tap beside them, and *Copy* and *Select All* are buttons below the text.
-
-- **Lotsman stays quick while agents build and test.** When the processor is full, agents and what they start wait
-  before the window and other apps do. The example unit of `lotsman listen` now has a higher weight as well.
-
-- **A chat keeps lines that could not be saved at once.** They were dropped when a write failed; now they are
-  tried again for about half a minute, and one broken chat no longer costs the others their lines.
-
-- **Lists of sessions no longer read the conversations.** With a paired device connected, every request for the
-  list read the whole store, every few seconds, and stopped every chat for as long; the same for each session
-  tool an agent called. Devices are also asked less often while nobody looks at the list.
-
-- **A window nobody sees rests.** Behind the lock screen a window counted as shown, so it kept asking paired devices
-  for their sessions and built every row of the list again whenever one of them had moved. A locked window is out of
-  sight now, like a covered one; then no list is asked for, and all of them at once when you are back. A list that did
-  not change is not sent again, only rows that look different are built again, and the device beacon no longer starts
-  a program every five seconds. Questions, answers and notifications come as fast as before.
-
-- **The session list says what a session does as a messenger does**: a badge on its picture, and *Working…* or
-  *Waiting for you* in colour below the title. The turning spinner is gone, the title has its whole line, and a
-  list with sessions at work no longer redraws the window all the time.
-
-- **Agents of chats nobody looks at end again.** With `lotsman listen` running, every chat once opened, and every
-  session an agent wrote to, kept its agent and its MCP servers until the next restart, up to 1 GB each. After ten
-  minutes without work and without a viewer the agent ends now. The chat stays as it is, and the next message starts
-  the agent again.
-
-- **The debug log of the agents' traffic (`LOTSMAN_ACP_TRACE=1`) has a limit**: two files of 64 MB. It grew without
-  end, and a file from before, larger than that, is deleted with the next line written.
-
-- **A session that waits for a background script goes on after `lotsman listen` was restarted.** Only running turns
-  were recorded, so one that had ended its turn to wait stood still: the script was gone and nothing woke it.
-
-- **A chat opened or started from a paired device has this computer's MCP servers**, by the switches of the chat.
-  It had none, Lotsman's own included, also when the window opened it later. When `lotsman listen` runs it, a
-  server that needs the keyring or a sign-in is still left out.
-
-- **One file per session.** Sessions move out of `sessions.json` into `sessions.d/`, a record file and an
-  appended transcript per session ([ADR 0042](docs/adr/0042-one-file-per-session.md)). Writing a
-  streamed line no longer rewrites every conversation: 0.2 ms instead of 416 ms on a copy of a 66 MB
-  store. The move happens once, on the first start; the old file stays as `sessions.v1-backup.json`.
-  Restart the window, `lotsman listen` and running agents together after the update: older Lotsman
-  stops writing once the move is made.
-
-- **A long conversation opens in steps.** The newest rows are drawn in the first frame and the rest of the
-  window a few per frame after it, and so is each older page when you scroll back; it waits while the view
-  moves, and the text you read stays where it is. All rows in one frame held the window up for up to half a
-  second.
-- **A chat that is not on screen draws nothing while its turn runs**; it catches up when you open it.
-- **The first chat of a run no longer loads the speech engine** when reading aloud is off. The voice is
-  looked for when the options sheet shows the *Read answers aloud* row.
-- **Opening or switching a session reads one session, not all of them.** The window read and parsed every
-  transcript of the store for each open, rename and naming, which grew with the store. At startup the
-  store is now read once instead of twice.
-- **Saving a running turn starts no process.** The store's lock was a hard link, and GJS has no call for
-  one, so every save (once a second while a turn streams) ran `ln` and held up the window for it. The lock
-  file is now created exclusively and written directly; an older Lotsman running beside it still respects
-  it, and it respects theirs.
-
-- The tests no longer leave folders behind: each run makes one temporary folder and removes it at the end.
-  `LOTSMAN_KEEP_TEST_FILES=1` keeps it.
-- Bumped gjsify to 0.64.75. Renaming and deleting files no longer goes through GNOME's file metadata service
-  (`gvfsd-metadata`), which rewrote its whole database after each change and could make Lotsman wait.
-- Bumped gjsify to 0.64.74. The message field without Priel grows when a narrower window wraps its text.
-  The workaround for a lock released at the wrong moment is gone: gjsify now answers that case itself.
-
-### Added
 
 - **Several accounts for Claude Code**, a private and a work subscription say. A further account is a name and
   the folder Claude Code is signed in to, `agentAccounts` in `settings.json`. New chat,
@@ -457,6 +355,108 @@ and also records changes that are not a release of their own.
 - **Pictures to another device's session while `lotsman listen` runs**: the window hands the file to
   `listen`, which holds the device link, instead of refusing it. Up to about 6 MiB per file; a larger
   one is refused before anything is sent.
+
+### Changed
+
+- **The power key's hold, F8 and `app.listen` talk to the main session**, whatever chat is on screen, and bring it to the
+  front ([ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md), slice 4). A conversation that is on in another
+  chat keeps them. F9 and the microphone button of a chat still talk to that chat.
+- **`lotsman_sessions_list` answers short** (#550, [ADR 0023](docs/adr/0023-session-tools-in-every-session.md)): 15
+  sessions, first those that work, wait or failed, then the caller's own and the latest, and of an agent with more than
+  12 models its default, those in use and a count. The rest is reached with `word`, `status`, `limit` and `skip`, and all
+  models of one agent with `agent`. The same holds for archived sessions and for a paired device. With hundreds of
+  sessions and models an answer was over 100,000 characters; it is now below 8 KB. A start with an unknown model of such
+  an agent names the nearest ones instead of all.
+- **A conversation is quicker and can be stopped by voice** ([ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md)).
+  "Stopp" and "Warte", said alone, are commands: "Stopp" silences the voice, and while Lotsman works it ends the turn;
+  "Warte" keeps Lotsman silent for up to two minutes. "Nein, …" and "Ich meinte …" go to the agent at once instead of
+  after the turn. Talking over the voice needs echo cancelling, as before. Lotsman listens again a quarter of a second
+  after an answer instead of 2.4 s, answers half a second sooner, and says "Mmh…" only when an answer takes
+  longer than a second. The second, larger speech model is no longer loaded in a conversation (about 900 MB).
+
+- **Lotsman is written with a capital L** in the app, and the texts of the website, the package and *About* are short:
+  an AI assistant that works with different providers, without how it works inside.
+
+- **A host's `gate` is asked about every approval** ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)), also
+  one that Auto or an earlier "always" gives. Before, those went past it.
+
+- **"Select text" on a touch screen opens the whole message on a sheet**, with a handle at both ends of the
+  selection. In the chat a selection had none and never reached past its paragraph. Hold a word or tap it twice; the
+  handles stay until you tap beside them, and *Copy* and *Select All* are buttons below the text.
+
+- **Lotsman stays quick while agents build and test.** When the processor is full, agents and what they start wait
+  before the window and other apps do. The example unit of `lotsman listen` now has a higher weight as well.
+
+- **A chat keeps lines that could not be saved at once.** They were dropped when a write failed; now they are
+  tried again for about half a minute, and one broken chat no longer costs the others their lines.
+
+- **Lists of sessions no longer read the conversations.** With a paired device connected, every request for the
+  list read the whole store, every few seconds, and stopped every chat for as long; the same for each session
+  tool an agent called. Devices are also asked less often while nobody looks at the list.
+
+- **A window nobody sees rests.** Behind the lock screen a window counted as shown, so it kept asking paired devices
+  for their sessions and built every row of the list again whenever one of them had moved. A locked window is out of
+  sight now, like a covered one; then no list is asked for, and all of them at once when you are back. A list that did
+  not change is not sent again, only rows that look different are built again, and the device beacon no longer starts
+  a program every five seconds. Questions, answers and notifications come as fast as before.
+
+- **The session list says what a session does as a messenger does**: a badge on its picture, and *Working…* or
+  *Waiting for you* in colour below the title. The turning spinner is gone, the title has its whole line, and a
+  list with sessions at work no longer redraws the window all the time.
+
+- **Agents of chats nobody looks at end again.** With `lotsman listen` running, every chat once opened, and every
+  session an agent wrote to, kept its agent and its MCP servers until the next restart, up to 1 GB each. After ten
+  minutes without work and without a viewer the agent ends now. The chat stays as it is, and the next message starts
+  the agent again.
+
+- **The debug log of the agents' traffic (`LOTSMAN_ACP_TRACE=1`) has a limit**: two files of 64 MB. It grew without
+  end, and a file from before, larger than that, is deleted with the next line written.
+
+- **A session that waits for a background script goes on after `lotsman listen` was restarted.** Only running turns
+  were recorded, so one that had ended its turn to wait stood still: the script was gone and nothing woke it.
+
+- **A chat opened or started from a paired device has this computer's MCP servers**, by the switches of the chat.
+  It had none, Lotsman's own included, also when the window opened it later. When `lotsman listen` runs it, a
+  server that needs the keyring or a sign-in is still left out.
+
+- **One file per session.** Sessions move out of `sessions.json` into `sessions.d/`, a record file and an
+  appended transcript per session ([ADR 0042](docs/adr/0042-one-file-per-session.md)). Writing a
+  streamed line no longer rewrites every conversation: 0.2 ms instead of 416 ms on a copy of a 66 MB
+  store. The move happens once, on the first start; the old file stays as `sessions.v1-backup.json`.
+  Restart the window, `lotsman listen` and running agents together after the update: older Lotsman
+  stops writing once the move is made.
+
+- **A long conversation opens in steps.** The newest rows are drawn in the first frame and the rest of the
+  window a few per frame after it, and so is each older page when you scroll back; it waits while the view
+  moves, and the text you read stays where it is. All rows in one frame held the window up for up to half a
+  second.
+- **A chat that is not on screen draws nothing while its turn runs**; it catches up when you open it.
+- **The first chat of a run no longer loads the speech engine** when reading aloud is off. The voice is
+  looked for when the options sheet shows the *Read answers aloud* row.
+- **Opening or switching a session reads one session, not all of them.** The window read and parsed every
+  transcript of the store for each open, rename and naming, which grew with the store. At startup the
+  store is now read once instead of twice.
+- **Saving a running turn starts no process.** The store's lock was a hard link, and GJS has no call for
+  one, so every save (once a second while a turn streams) ran `ln` and held up the window for it. The lock
+  file is now created exclusively and written directly; an older Lotsman running beside it still respects
+  it, and it respects theirs.
+
+- The tests no longer leave folders behind: each run makes one temporary folder and removes it at the end.
+  `LOTSMAN_KEEP_TEST_FILES=1` keeps it.
+- Bumped gjsify to 0.64.75. Renaming and deleting files no longer goes through GNOME's file metadata service
+  (`gvfsd-metadata`), which rewrote its whole database after each change and could make Lotsman wait.
+- Bumped gjsify to 0.64.74. The message field without Priel grows when a narrower window wraps its text.
+  The workaround for a lock released at the wrong moment is gone: gjsify now answers that case itself.
+
+### Removed
+
+- **The messenger.** The chat channel of `lotsman listen`, requests from the chat (`/ask`, `/run`,
+  `/tasks`, `/status`), `lotsman messenger` and the two settings groups are gone; it is to be designed
+  again on devices ([ADR 0041](docs/adr/0041-messenger-removed.md)). An older `settings.json` or
+  `profiles.json` that names `messenger` stays valid and the entries are ignored. The files
+  `messenger-cursor.json`, `messenger-refs.json` and `pending-requests.json` in the state directory are
+  left in place; delete them if you like. A headless `lotsman listen` no longer takes `lotsman_run`
+  requests; the window does.
 
 ### Fixed
 

@@ -3,7 +3,7 @@
  * One state of the window for the website's screenshots, in a throwaway home with invented sessions.
  * Runs until it is killed. `shoot.sh` takes the pictures; how: docs/website.md.
  *
- *   node scripts/site-screenshots/run.mjs <conversation|permission|new-chat> <en|de> <lotsman-app.gjs.mjs>
+ *   node scripts/site-screenshots/run.mjs <conversation|permission|new-chat|talk> <en|de> <lotsman-app.gjs.mjs>
  */
 import { spawn } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, openSync, writeFileSync } from 'node:fs';
@@ -11,11 +11,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { SESSIONS, TURN } from './scenes.mjs';
+import { MAIN, SESSIONS, TURN } from './scenes.mjs';
 
 const [scene, lang, bundle] = process.argv.slice(2);
-if (!['conversation', 'permission', 'new-chat'].includes(scene) || !SESSIONS[lang] || !bundle) {
-  console.error('usage: run.mjs <conversation|permission|new-chat> <en|de> <lotsman-app.gjs.mjs>');
+if (!['conversation', 'permission', 'new-chat', 'talk'].includes(scene) || !SESSIONS[lang] || !bundle) {
+  console.error('usage: run.mjs <conversation|permission|new-chat|talk> <en|de> <lotsman-app.gjs.mjs>');
   process.exit(2);
 }
 
@@ -29,7 +29,8 @@ for (const name of ['opencode', 'claude', 'claude-agent-acp', 'pi', 'pi-acp']) {
 }
 
 const now = Date.now();
-const sessions = SESSIONS[lang].map((session) => {
+const shown = scene === 'talk' ? [MAIN[lang], ...SESSIONS[lang]] : SESSIONS[lang];
+const sessions = shown.map((session) => {
   const cwd = join(home, session.folder);
   mkdirSync(cwd, { recursive: true });
   const at = new Date(now - session.minutes * 60_000).toISOString();
@@ -63,6 +64,12 @@ const sessions = SESSIONS[lang].map((session) => {
 const data = join(home, '.local/share/lotsman');
 mkdirSync(data, { recursive: true });
 writeFileSync(join(data, 'sessions.json'), JSON.stringify({ version: 1, sessions }));
+if (scene === 'talk') {
+  const state = join(home, '.local/state/lotsman');
+  mkdirSync(state, { recursive: true, mode: 0o700 });
+  const pin = { version: 1, sessions: { default: MAIN[lang].id } };
+  writeFileSync(join(state, 'main-session.json'), JSON.stringify(pin));
+}
 
 const scenes = {
   conversation: { LOTSMAN_APP_SESSION: 'ses_site_recipes' },
@@ -71,6 +78,8 @@ const scenes = {
     LOTSMAN_APP_THINKING: '1',
     LOTSMAN_APP_PROMPT: TURN[lang].prompt,
   },
+  // Fakes for the microphone and the voice, so that the page is as after setting up speaking. Nothing is heard or said.
+  talk: { LOTSMAN_APP_SESSION: MAIN[lang].id, LOTSMAN_APP_DICTATION: '1', LOTSMAN_APP_SPEECH: '1' },
   'new-chat': { LOTSMAN_APP_NEW_CHAT: '1', LOTSMAN_APP_CWD: sessions[0].cwd },
 };
 // Only what the window needs is passed on, so nothing of the person's own setup reaches the picture.
