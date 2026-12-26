@@ -71,7 +71,8 @@ jobs:
       # 0.9.0's Flatpak was built with a gjsify of two months before, and did not know its own version.
       - name: The Flatpak is built with the pinned gjsify
         run: |
-          cmp node_modules/@gjsify/cli/dist/cli.gjs.mjs build-aux/gjsify.gjs.mjs ||
+          sum() { sha256sum <"$1"; }
+          [ "$(sum node_modules/@gjsify/cli/dist/cli.gjs.mjs)" = "$(sum build-aux/gjsify.gjs.mjs)" ] ||
             { echo "::error::copy node_modules/@gjsify/cli/dist/cli.gjs.mjs to build-aux/gjsify.gjs.mjs"; exit 1; }
 
       - name: Offline Flatpak sources match the lockfile
