@@ -74,7 +74,8 @@ anyway, and it can carry the traffic itself.
     and keeps each one until the other device confirmed it. On a new channel each side says from which
     number on it needs them. This holds in both directions, so a chat also goes on when a phone leaves the
     house. Without a channel a tunnel waits 30 s. If a frame cannot be sent again, the tunnel ends. It never
-    goes on with a gap. With an older Lotsman on the other device it ends with the channel, as before.
+    goes on with a gap. The frames kept for one device take at most 12 MiB, beyond that its largest tunnel
+    ends at the next change. A busy chat needs about 7 MiB for 30 s. With an older Lotsman on the other device it ends with the channel, as before.
 14. **Configuration.** The relay is entered on each device (`lotsman devices relay`, *Preferences → Devices*).
     Access over the internet is **off for every device** until the person turns it on for that device. A
     pairing code does not carry the relay: a screenshot of it must not keep working. Access key and room

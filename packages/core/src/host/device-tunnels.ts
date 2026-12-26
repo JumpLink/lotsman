@@ -38,8 +38,20 @@ type Side = 'origin' | 'viewer';
 
 /** A confirmation goes out every this many frames. */
 const ACK_EVERY = 16;
-/** So many unconfirmed frames are kept; with more the tunnel ends at the next change of the channel. */
-const KEEP_MAX = 1024;
+/**
+ * What the unconfirmed frames of all tunnels of a device may take together. Beyond it the largest tunnel lets go
+ * of its own, all of them since one gap is enough, and ends at the next change of the channel. After a change
+ * everything may be asked for twice, and `@gjsify/peer` ends a channel that holds more than 32 MiB. A busy chat
+ * sends 7 MiB in 30 s, counted like this.
+ */
+const KEEP_MAX_BYTES = 12 * 1024 * 1024;
+/** What the channel counts for a message beside its text. */
+const FRAME_OVERHEAD_BYTES = 1024;
+
+interface KeptFrame {
+  readonly f: Frame;
+  readonly bytes: number;
+}
 
 interface Tunnel {
   readonly device: string;
@@ -47,7 +59,8 @@ interface Tunnel {
   readonly t: string;
   readonly link: TunnelLink;
   /** Frames the other end did not confirm yet; the last one has the number `sent`. */
-  kept: Frame[];
+  kept: KeptFrame[];
+  keptBytes: number;
   sent: number;
   received: number;
   /** Whether the other end numbers its frames; `null` until its first one. */
@@ -143,13 +156,24 @@ export class DeviceTunnels {
     // First sent, then counted: a frame the channel refuses as too large was never part of the tunnel.
     this.#tell(tunnel, { f, n: tunnel.sent + 1 });
     tunnel.sent += 1;
-    tunnel.kept.push(f);
-    if (tunnel.kept.length > KEEP_MAX) tunnel.kept.shift();
+    const bytes = Buffer.byteLength(JSON.stringify(f)) + FRAME_OVERHEAD_BYTES;
+    tunnel.kept.push({ f, bytes });
+    tunnel.keptBytes += bytes;
+    this.#limit(tunnel.device);
+  }
+
+  #limit(deviceId: string): void {
+    const tunnels = this.#of(deviceId);
+    let over = tunnels.reduce((sum, { keptBytes }) => sum + keptBytes, 0) - KEEP_MAX_BYTES;
+    while (over > 0) {
+      const largest = tunnels.reduce((a, b) => (b.keptBytes > a.keptBytes ? b : a));
+      over -= letGo(largest, largest.kept.length);
+    }
   }
 
   #confirmed(tunnel: Tunnel, n: number): void {
     const first = tunnel.sent - tunnel.kept.length + 1;
-    if (n >= first && n <= tunnel.sent) tunnel.kept.splice(0, n - first + 1);
+    if (n >= first && n <= tunnel.sent) letGo(tunnel, n - first + 1);
   }
 
   #sendAgain(tunnel: Tunnel, from: number): void {
@@ -157,7 +181,7 @@ export class DeviceTunnels {
     const first = tunnel.sent - tunnel.kept.length + 1;
     if (from !== first) return tunnel.link.close();
     try {
-      tunnel.kept.forEach((f, i) => this.#tell(tunnel, { f, n: first + i }));
+      tunnel.kept.forEach(({ f }, i) => this.#tell(tunnel, { f, n: first + i }));
     } catch {
       // Kept while there was no channel, and too large for one.
       tunnel.link.close();
@@ -185,6 +209,7 @@ export class DeviceTunnels {
       t,
       link,
       kept: [],
+      keptBytes: 0,
       sent: 0,
       received: 0,
       numbered: null,
@@ -211,6 +236,13 @@ export class DeviceTunnels {
     const channel = this.#options.channelFor(deviceId);
     if (channel?.isOpen) channel.publish(TUNNEL_TOPIC, frame);
   }
+}
+
+/** Drop the `count` oldest frames `tunnel` keeps; returns their bytes. */
+function letGo(tunnel: Tunnel, count: number): number {
+  const bytes = tunnel.kept.splice(0, count).reduce((sum, frame) => sum + frame.bytes, 0);
+  tunnel.keptBytes -= bytes;
+  return bytes;
 }
 
 const other = (side: Side): Side => (side === 'origin' ? 'viewer' : 'origin');

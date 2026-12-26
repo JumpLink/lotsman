@@ -4,6 +4,15 @@ Notable changes to Lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
+## Unreleased
+
+### Fixed
+
+- A chat of another device goes on after 30 s without a connection, also while its agent is busy. After about 9 s of a
+  fast answer it had to be opened anew, because Lotsman kept only 1024 updates. It now keeps 12 MiB for each device.
+- The transcript of a session on another device can be read when its last lines are very long. The answer was larger than
+  one message may be.
+
 ## 0.10.0 — 2026-12-26
 
 Paired devices reach each other over the internet, through a relay of your own. The package for Intel Macs is gone.
