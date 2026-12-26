@@ -32,7 +32,7 @@ for shot in conversation permission new-chat phone; do
       # shellcheck disable=SC2053 # the pattern is one
       [[ $name == $pattern ]] || continue
       scene=$shot app=$bundle
-      [ "$shot" = phone ] && scene=conversation app=$narrow
+      [ "$shot" = phone ] && scene=talk app=$narrow
       args=(--size 2600x1800 --scale 2 --shot-delay 4 --shot-timeout 30 --window-shot "$out/$name.png")
       [ "$scheme" = dark ] && args+=(--dark)
       timeout -k 3 70 unshare --map-current-user --net "$run" "${args[@]}" -- \

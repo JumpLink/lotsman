@@ -99,9 +99,14 @@ export function noConversation(): ConversationEngine {
   };
 }
 
+/** Says it can hear, so that a page for talking looks as it does after setup. It opens nothing: a tap fails. */
+function fakeConversation(): ConversationEngine {
+  return { ...noConversation(), availability: async () => ({ kind: 'ready', local: true }), engine: 'fake' };
+}
+
 /** The hook's flag as an engine: the fake when on, an engine that says it is off otherwise. */
 export function dictationFromHook(on: boolean): AppDictation {
   return on
-    ? { transcriber: new FakeTranscriber(), recorder: new FakeRecorder() }
+    ? { transcriber: new FakeTranscriber(), recorder: new FakeRecorder(), conversation: fakeConversation() }
     : unavailableDictation(_('Dictation is switched off.'));
 }

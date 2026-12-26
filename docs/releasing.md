@@ -10,9 +10,9 @@ Two things ship from one tag `vX.Y.Z`, both from [release.yml](../.github/workfl
 
 ## Cutting a release
 
-1. Bump `version` in `packages/{acp,session,core,widget}/package.json` and in
-   `package.json` and `app/package.json`, plus the `@lotsman/*` ranges (`^X.Y.Z`) in the three packages that depend on each other and in
-   `app/package.json`. Add the release to `CHANGELOG.md` and to `gjsify.flatpak.releases` in
+1. Bump `version` in `packages/{acp,session,core,widget,device-mcp}/package.json` and in
+   `package.json` and `app/package.json`, plus the `@lotsman/*` ranges (`^X.Y.Z`) in every one of them that has some and in
+   `examples/embed/package.json`. Add the release to `CHANGELOG.md` and to `gjsify.flatpak.releases` in
    `package.json`, and set the `lotsman` module's `tag` there to `vX.Y.Z` — then regenerate the
    manifest ([data/README.md](../data/README.md)); 0.5.0 bumped only the manifest, and the next
    `flatpak init --force` turned it back to `v0.4.0`. Renew the website's texts, pictures and privacy page in

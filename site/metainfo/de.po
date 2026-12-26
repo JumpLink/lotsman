@@ -20,11 +20,11 @@ msgstr "Lotsman ist ein KI-Assistent für deinen Computer, der mit verschiedenen
 msgid "Use Claude Code, OpenCode or Pi, with your own account or a free model"
 msgstr "Nutze Claude Code, OpenCode oder Pi, mit deinem Konto oder einem kostenlosen Modell"
 
-msgid "On Linux, speak instead of typing and have answers read aloud"
-msgstr "Unter Linux: sprechen statt tippen und Antworten vorlesen lassen"
+msgid "On Linux, talk with Lotsman instead of typing"
+msgstr "Sprich unter Linux mit Lotsman, statt zu tippen"
 
-msgid "Pair your computers and answer from either one"
-msgstr "Kopple deine Computer und antworte von jedem aus"
+msgid "Pair your computers and go on from either one"
+msgstr "Kopple deine Computer und mach auf jedem weiter"
 
 msgid "Your conversations are stored on your own computer"
 msgstr "Deine Unterhaltungen werden auf deinem eigenen Computer gespeichert"
@@ -41,8 +41,44 @@ msgstr "Der Agent bittet um Erlaubnis, einen Befehl auszuführen"
 msgid "A new chat: choose the folder and the agent, then write"
 msgstr "Ein neuer Chat: Ordner und Agent wählen, dann schreiben"
 
-msgid "The same conversation in a window as narrow as a phone"
-msgstr "Dieselbe Unterhaltung in einem Fenster, so schmal wie ein Telefon"
+msgid "The page for talking, in a window as narrow as a phone"
+msgstr "Die Seite zum Sprechen, in einem Fenster so schmal wie ein Telefon"
+
+msgid "You can talk with Lotsman, and it helps you keep your conversations in order."
+msgstr "Du kannst mit Lotsman sprechen, und deine Unterhaltungen bleiben übersichtlich."
+
+msgid "On Linux, a new page for talking: one large button, the last answer in large type, and your other conversations below it."
+msgstr "Unter Linux gibt es eine neue Seite zum Sprechen: ein großer Knopf, die letzte Antwort in großer Schrift, darunter deine anderen Unterhaltungen."
+
+msgid "Answer Lotsman's questions by saying yes or no, and say stop when you have heard enough."
+msgstr "Beantworte Fragen von Lotsman mit einem gesprochenen Ja oder Nein, und sag Stopp, wenn du genug gehört hast."
+
+msgid "The Flatpak can be installed now, and it brings OpenCode with it, so you can start right away."
+msgstr "Das Flatpak lässt sich jetzt installieren und bringt OpenCode mit, du kannst also gleich loslegen."
+
+msgid "The other packages set up OpenCode with one button. You need no account to start."
+msgstr "Die anderen Pakete richten OpenCode mit einem Knopf ein. Zum Anfangen brauchst du kein Konto."
+
+msgid "Go on with a conversation on another of your computers."
+msgstr "Führe eine Unterhaltung auf einem anderen deiner Computer weiter."
+
+msgid "Go back to an earlier message and continue from there."
+msgstr "Geh zu einer früheren Nachricht zurück und mach von dort aus weiter."
+
+msgid "Search your conversations, archive them, or delete them for good."
+msgstr "Durchsuche deine Unterhaltungen, archiviere sie oder lösche sie endgültig."
+
+msgid "Use several accounts of Claude Code, and switch when one is used up."
+msgstr "Nutze mehrere Konten von Claude Code und wechsle, wenn eines aufgebraucht ist."
+
+msgid "After a restart, Lotsman goes on with the work that was cut off."
+msgstr "Nach einem Neustart macht Lotsman mit der unterbrochenen Arbeit weiter."
+
+msgid "Lotsman tells you when memory, disk space or the processor runs short."
+msgstr "Lotsman sagt dir, wenn Arbeitsspeicher, Speicherplatz oder Prozessor knapp werden."
+
+msgid "Answering through a messenger is no longer possible."
+msgstr "Über einen Messenger zu antworten geht nicht mehr."
 
 msgid "The OpenCode that comes with Lotsman starts again."
 msgstr "Das OpenCode, das Lotsman mitbringt, startet wieder."
@@ -98,8 +134,8 @@ msgstr "Lotsman kann OpenCode für dich herunterladen, wenn keines installiert i
 msgid "lotsman agents --install downloads the pinned OpenCode for your user after asking, and checks it before it is used."
 msgstr "lotsman agents --install fragt, lädt dann das festgelegte OpenCode für dein Benutzerkonto herunter und prüft es, bevor es benutzt wird."
 
-msgid "Apps that embed lotsman can offer the same download without bundling the agent."
-msgstr "Apps, die lotsman einbetten, können denselben Download anbieten, ohne den Agenten mitzuliefern."
+msgid "Apps that embed Lotsman can offer the same download without bundling the agent."
+msgstr "Apps, die Lotsman einbetten, können denselben Download anbieten, ohne den Agenten mitzuliefern."
 
 msgid "Lotsman speaks German, starts the bundled OpenCode by default and warns when a free model is in use."
 msgstr "Lotsman spricht Deutsch, startet von sich aus das mitgelieferte OpenCode und warnt, wenn ein kostenloses Modell benutzt wird."
@@ -119,11 +155,11 @@ msgstr "Eine laufende Aufgabe kann dich rufen, wenn nur du weiterkommst, zum Bei
 msgid "A scheduled task that never ran now starts at its first matching time."
 msgstr "Eine geplante Aufgabe, die noch nie lief, startet jetzt zum ersten passenden Zeitpunkt."
 
-msgid "Kurier is now lotsman, and its building blocks are on npm for other apps to embed."
-msgstr "Kurier heißt jetzt lotsman, und seine Bausteine gibt es auf npm, damit andere Apps sie einbetten können."
+msgid "Kurier is now Lotsman, and its building blocks are on npm for other apps to embed."
+msgstr "Kurier heißt jetzt Lotsman, und seine Bausteine gibt es auf npm, damit andere Apps sie einbetten können."
 
-msgid "The libraries @lotsman/acp, @lotsman/session, @lotsman/core and @lotsman/widget are published on npm, so other apps can embed lotsman."
-msgstr "Die Bibliotheken @lotsman/acp, @lotsman/session, @lotsman/core und @lotsman/widget sind auf npm veröffentlicht, andere Apps können lotsman also einbetten."
+msgid "The libraries @lotsman/acp, @lotsman/session, @lotsman/core and @lotsman/widget are published on npm, so other apps can embed Lotsman."
+msgstr "Die Bibliotheken @lotsman/acp, @lotsman/session, @lotsman/core und @lotsman/widget sind auf npm veröffentlicht, andere Apps können Lotsman also einbetten."
 
 msgid "Local models and any OpenAI-compatible endpoint can be added as a provider for the bundled OpenCode."
 msgstr "Lokale Modelle und jeder OpenAI-kompatible Endpunkt lassen sich als Anbieter für das mitgelieferte OpenCode hinzufügen."
@@ -146,8 +182,8 @@ msgstr "Die Anmeldung bietet jetzt xAI (Grok) an."
 msgid "A host app can run a single prompt as a headless job, with no chat window, and get a typed result back."
 msgstr "Eine einbettende App kann eine einzelne Anfrage ohne Chatfenster ausführen und bekommt ein typisiertes Ergebnis zurück."
 
-msgid "Kurier is now called lotsman. An installed Kurier is upgraded, and your sessions and settings are moved over once."
-msgstr "Kurier heißt jetzt lotsman. Ein installiertes Kurier wird aktualisiert, und deine Sitzungen und Einstellungen ziehen einmalig um."
+msgid "Kurier is now called Lotsman. An installed Kurier is upgraded, and your sessions and settings are moved over once."
+msgstr "Kurier heißt jetzt Lotsman. Ein installiertes Kurier wird aktualisiert, und deine Sitzungen und Einstellungen ziehen einmalig um."
 
 msgid "The first release with installable packages. Kurier can now log you in to your model providers itself, and the Flatpak brings its own copy of OpenCode."
 msgstr "Die erste Version mit installierbaren Paketen. Kurier kann dich jetzt selbst bei deinen Modellanbietern anmelden, und das Flatpak bringt sein eigenes OpenCode mit."
