@@ -1115,7 +1115,7 @@ msgid "View questions"
 msgstr ""
 
 #: packages/core/src/devices.ts:36
-msgid "Answer replies"
+msgid "Answer questions"
 msgstr ""
 
 #: packages/core/src/devices.ts:38

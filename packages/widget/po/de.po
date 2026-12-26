@@ -1195,8 +1195,8 @@ msgid "View questions"
 msgstr "Fragen ansehen"
 
 #: packages/core/src/devices.ts:36
-msgid "Answer replies"
-msgstr "Antworten beantworten"
+msgid "Answer questions"
+msgstr "Fragen beantworten"
 
 #: packages/core/src/devices.ts:38
 msgid "Grant permissions"

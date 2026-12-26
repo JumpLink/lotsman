@@ -52,6 +52,9 @@ anyway, and it can carry the traffic itself.
    their channel whenever they meet **directly**, never over the relay. So an existing pairing needs one
    meeting on the LAN and no new pairing. The room is `HMAC-SHA256(secret, UTC date)`. A device waits in
    today's room and dials today's, yesterday's and tomorrow's.
+   The secret is exchanged with every paired device, also while its internet access is off (point 14), so
+   that the person can turn it on later from anywhere. While it is off the secret is not used: this device
+   neither waits for the other one at the relay nor dials it there.
 8. **A certificate of its own for this path.** The relay could answer the TLS handshake itself and would
    see the certificate. So a relayed channel uses a second certificate that does not contain the device id.
    The devices exchange its fingerprint together with the room secret.

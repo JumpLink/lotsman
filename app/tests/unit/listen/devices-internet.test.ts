@@ -267,6 +267,7 @@ export default async () => {
             await phone.node.start();
             await until(() => phone.node.connected(d.desktopId), 'the direct channel');
             expect(phone.node.presence()[0]!.relayed).toBe(undefined);
+            // The phone does not allow it yet and gets the secret all the same.
             await until(roomKnown, 'the room');
           } finally {
             await phone.node.stop();
