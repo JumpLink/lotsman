@@ -56,6 +56,9 @@ msgstr "Beantworte Fragen von Lotsman mit einem gesprochenen Ja oder Nein, und s
 msgid "The Flatpak can be installed now, and it brings OpenCode with it, so you can start right away."
 msgstr "Das Flatpak lässt sich jetzt installieren und bringt OpenCode mit, du kannst also gleich loslegen."
 
+msgid "The other packages set up OpenCode with one button. You need no account to start."
+msgstr "Die anderen Pakete richten OpenCode mit einem Knopf ein. Zum Anfangen brauchst du kein Konto."
+
 msgid "Go on with a conversation on another of your computers."
 msgstr "Führe eine Unterhaltung auf einem anderen deiner Computer weiter."
 

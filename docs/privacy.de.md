@@ -64,7 +64,7 @@ Ohne etwas, das du einrichtest oder startest, baut Lotsman keine weitere Verbind
 
 ## 7. Installation
 
-Die Pakete werden von GitHub geladen. Das Flatpak von dort enthält OpenCode ([check-flatpak.sh](https://github.com/JumpLink/lotsman/blob/v0.9.0/scripts/check-flatpak.sh)). Die anderen Pakete enthalten keinen Agenten. Der Befehl `lotsman agents --install` lädt OpenCode von `registry.npmjs.org`, nachdem er dich gefragt hat, und vergleicht es mit einer festen Prüfsumme ([install.ts](https://github.com/JumpLink/lotsman/blob/v0.9.0/packages/core/src/agents/install.ts)). Wie bei jedem Download sieht der Server deine IP-Adresse.
+Die Pakete werden von GitHub geladen. Das Flatpak von dort enthält OpenCode ([check-flatpak.sh](https://github.com/JumpLink/lotsman/blob/v0.9.0/scripts/check-flatpak.sh)). Die anderen Pakete enthalten keinen Agenten. Ist auf deinem Rechner keiner, bietet Lotsman an, OpenCode einzurichten. Erst wenn du *Herunterladen und starten* drückst oder `lotsman agents --install` aufrufst und zustimmst, lädt es OpenCode von `registry.npmjs.org` und vergleicht es mit einer festen Prüfsumme ([install.ts](https://github.com/JumpLink/lotsman/blob/v0.9.0/packages/core/src/agents/install.ts)). Wie bei jedem Download sieht der Server deine IP-Adresse.
 
 ## 8. Deine Rechte
 

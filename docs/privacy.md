@@ -64,7 +64,7 @@ Lotsman makes no other connection to the network without something you set up or
 
 ## 7. Installation
 
-The packages are downloaded from GitHub. The Flatpak from there contains OpenCode ([check-flatpak.sh](https://github.com/JumpLink/lotsman/blob/v0.9.0/scripts/check-flatpak.sh)). The other packages do not contain an agent. The command `lotsman agents --install` downloads OpenCode from `registry.npmjs.org` after asking you, and compares it with a fixed checksum ([install.ts](https://github.com/JumpLink/lotsman/blob/v0.9.0/packages/core/src/agents/install.ts)). As with every download, the server sees your IP address.
+The packages are downloaded from GitHub. The Flatpak from there contains OpenCode ([check-flatpak.sh](https://github.com/JumpLink/lotsman/blob/v0.9.0/scripts/check-flatpak.sh)). The other packages do not contain an agent. If there is none on your computer, Lotsman offers to set up OpenCode. Only when you press *Download and Start*, or run `lotsman agents --install` and agree, does it download OpenCode from `registry.npmjs.org` and compare it with a fixed checksum ([install.ts](https://github.com/JumpLink/lotsman/blob/v0.9.0/packages/core/src/agents/install.ts)). As with every download, the server sees your IP address.
 
 ## 8. Your rights
 

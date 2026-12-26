@@ -98,6 +98,8 @@
           <li>Answer Lotsman's questions by saying yes or no, and say stop when you have heard enough.</li>
           <!-- TRANSLATORS: Release notes for version 0.9.0 - Flatpak. Keep Flatpak and OpenCode as they are. -->
           <li>The Flatpak can be installed now, and it brings OpenCode with it, so you can start right away.</li>
+          <!-- TRANSLATORS: Release notes for version 0.9.0 - setting up an agent. Keep OpenCode as it is. -->
+          <li>The other packages set up OpenCode with one button. You need no account to start.</li>
           <!-- TRANSLATORS: Release notes for version 0.9.0 - moving a conversation to a paired device -->
           <li>Go on with a conversation on another of your computers.</li>
           <!-- TRANSLATORS: Release notes for version 0.9.0 - resetting a chat to a message -->
