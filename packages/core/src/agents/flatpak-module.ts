@@ -12,7 +12,8 @@
  *
  * **Two forms.** `extra-data` is for a Flatpak that comes from a repository such as Flathub: the person's computer
  * fetches the agent at install time. A Flatpak in one file cannot do that and does not install at all, so
- * `builtInAgentModule` makes the agent part of the build, 90 MB larger.
+ * `builtInAgentModule` makes the agent part of the build, 90 MB larger. **It must be the last module**: its
+ * `build-options` hold only while it is built, and the module after it may strip the file as one of its own.
  */
 
 import { BUILT_IN_PREFIX, type BundledAgent, type BundledArch, type BundledDist } from './catalog.ts';

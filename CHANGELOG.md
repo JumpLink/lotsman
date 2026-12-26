@@ -486,6 +486,9 @@ and also records changes that are not a release of their own.
 - **The Flatpak installs and starts.** The file on the release page could not be installed (a Flatpak in one file cannot
   fetch opencode), and the app in it lacked two native libraries. opencode is part of the file now, about 95 MB, and every
   release installs and starts it before it is published.
+- **The Flatpak speaks German.** Its translations went to an extension that a Flatpak in one file does not carry. The
+  release checks that they are in it, and builds opencode last, so that no other module strips it: a stripped opencode
+  does not start.
 - **`lotsman_session_ask` waits for its answer.** The tool gave up after 10 s while the window waits up to 30 s for the
   turn, so a question that had arrived was reported as "No Lotsman window answered" and asked again. A call nobody
   answered now takes its request back and says that nothing was done, or that it was taken up and may still happen.

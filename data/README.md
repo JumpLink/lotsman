@@ -179,6 +179,7 @@ it ended with "Extra data missing in detached metadata" (flatpak 1.18.6). `relea
 `scripts/flatpak-agent-module opencode --built-in`, which unpacks to `/app/lib/agents/opencode/` (`BUILT_IN_PREFIX`;
 exporting a build leaves `/app/extra` out). `bundledProgram()` looks there first. `scripts/check-flatpak.sh FILE` installs
 such a file in a throwaway place and starts the command line, the shipped opencode and the window; the release runs it.
+The release also builds that module last and sets `"separate-locales": false`; `release.yml` says why.
 
 **The archive is an npm tarball, not a GitHub release.** opencode v2 is published as
 `@opencode/cli`, one binary package per platform in the wrapper's `optionalDependencies`
