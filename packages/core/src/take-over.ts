@@ -9,6 +9,8 @@
  * cleanup, said in the result.
  */
 
+import { _, fmt } from './i18n.ts';
+
 /** Longest hand-over report that is kept; the old agent's own words, cut. */
 export const HANDOFF_REPORT_MAX = 4000;
 
@@ -92,7 +94,10 @@ export async function takeOver(
   if (!target.hasAgent(request.agent))
     return {
       state: 'refused',
-      reason: `${request.toName} does not run ${request.agent}. A session moves only to a device with the same agent.`,
+      reason: fmt(_('{device} does not run {agent}. A session moves only to a device with the same agent.'), {
+        device: request.toName,
+        agent: request.agent,
+      }),
     };
   let blocker: string | null;
   try {

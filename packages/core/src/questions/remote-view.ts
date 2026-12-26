@@ -74,9 +74,9 @@ function summaryOf(question: Question): string {
 function resolvedLine(question: Question): string {
   const device = question.origin?.name ?? '';
   if (question.status === 'answered')
-    return question.resolution ?? fmt(_('answered on {device}'), { device });
+    return question.resolution ? _(question.resolution) : fmt(_('answered on {device}'), { device });
   if (question.status === 'expired') return _('expired');
-  return question.resolution ?? _('cancelled');
+  return question.resolution ? _(question.resolution) : _('cancelled');
 }
 
 export interface TrackerOptions {

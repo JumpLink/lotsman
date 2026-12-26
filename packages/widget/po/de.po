@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-26 02:42+0100\n"
+"POT-Creation-Date: 2026-12-26 02:52+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -609,6 +609,23 @@ msgstr ""
 msgid "The folder of the account “{account}” is not there: {folder}"
 msgstr "Den Ordner des Kontos „{account}“ gibt es nicht: {folder}"
 
+#: packages/core/src/agents/server.ts:56
+msgid ""
+"Your own OpenCode runs outside this sandbox, so its login server cannot be "
+"reached. Log in with `lotsman auth` in a terminal instead."
+msgstr ""
+"Dein eigenes OpenCode läuft außerhalb dieser Sandbox, deshalb ist sein "
+"Anmelde-Server nicht erreichbar. Melde dich stattdessen in einem Terminal "
+"mit `lotsman auth` an."
+
+#: packages/core/src/agents/server.ts:125
+msgid "{program} did not report a port within {seconds} s"
+msgstr "{program} hat innerhalb von {seconds} s keinen Port gemeldet"
+
+#: packages/core/src/agents/server.ts:171
+msgid "{program} stopped before it listened ({how})"
+msgstr "{program} wurde beendet, bevor es bereit war ({how})"
+
 #: packages/core/src/agent-tasks.ts:380
 msgid "Subagent"
 msgstr "Subagent"
@@ -737,12 +754,12 @@ msgstr "Komprimieren des Verlaufs fehlgeschlagen."
 msgid "Compacting the conversation history failed: {reason}"
 msgstr "Komprimieren des Verlaufs fehlgeschlagen: {reason}"
 
-#: packages/core/src/composer-menu.ts:88 packages/core/src/composer-menu.ts:275
+#: packages/core/src/composer-menu.ts:88 packages/core/src/composer-menu.ts:277
 msgid "Options"
 msgstr "Optionen"
 
 #: packages/core/src/composer-menu.ts:139
-#: packages/core/src/composer-menu.ts:269 packages/widget/src/config-row.ts:374
+#: packages/core/src/composer-menu.ts:271 packages/widget/src/config-row.ts:374
 #: packages/widget/src/config-row.ts:423
 msgid "Permissions"
 msgstr "Berechtigungen"
@@ -759,20 +776,24 @@ msgstr "Werkzeuge: {name}"
 msgid "Lets the agent use them in this chat."
 msgstr "Der Agent darf sie in diesem Chat nutzen."
 
-#: packages/core/src/composer-menu.ts:165
+#: packages/core/src/composer-menu.ts:163
+msgid "Model"
+msgstr "Modell"
+
+#: packages/core/src/composer-menu.ts:167
 msgid "Effort"
 msgstr "Aufwand"
 
-#: packages/core/src/composer-menu.ts:234 packages/widget/src/config-row.ts:552
+#: packages/core/src/composer-menu.ts:236 packages/widget/src/config-row.ts:552
 msgid "Account"
 msgstr "Konto"
 
-#: packages/core/src/composer-menu.ts:275 packages/widget/src/config-row.ts:481
+#: packages/core/src/composer-menu.ts:277 packages/widget/src/config-row.ts:481
 #: packages/widget/src/config-row.ts:493
 msgid "More options"
 msgstr "Weitere Optionen"
 
-#: packages/core/src/composer-menu.ts:277
+#: packages/core/src/composer-menu.ts:279
 msgid "Session settings"
 msgstr "Sitzungseinstellungen"
 
@@ -920,6 +941,250 @@ msgstr "Andere"
 #: packages/core/src/context-limit.ts:126
 msgid "Type a limit below"
 msgstr "Limit unten eingeben"
+
+#: packages/core/src/conversation.ts:84
+msgid ""
+"This conversation was not saved ({reason}), so it will not appear in the "
+"list. Press New chat to start another."
+msgstr ""
+"Dieses Gespräch wurde nicht gespeichert ({reason}) und erscheint deshalb "
+"nicht in der Liste. Mit „Neuer Chat“ beginnst du ein anderes."
+
+#: packages/core/src/custom/endpoint.ts:85
+msgid ""
+"This server is on your network, not on this machine: everything you send — "
+"prompts, files the agent reads, tool output — travels there, and over plain "
+"http anyone on the network can read it."
+msgstr ""
+"Dieser Server steht in deinem Netzwerk, nicht auf diesem Gerät: Alles, was "
+"du sendest, geht dorthin, auch Dateien, die der Agent liest, und Ausgaben "
+"von Werkzeugen. Über einfaches http kann es jeder im Netzwerk mitlesen."
+
+#: packages/core/src/custom/endpoint.ts:89
+msgid ""
+"This server is not on this machine: everything you send — prompts, files the "
+"agent reads, tool output — goes to whoever runs it, under their terms."
+msgstr ""
+"Dieser Server steht nicht auf diesem Gerät: Alles, was du sendest, geht an "
+"den Betreiber und unterliegt seinen Bedingungen, auch Dateien, die der Agent "
+"liest, und Ausgaben von Werkzeugen."
+
+#: packages/core/src/custom/endpoint.ts:103
+msgid "\"{text}\" is not a URL — it looks like {example}"
+msgstr "„{text}“ ist keine Adresse. So sieht eine aus: {example}"
+
+#: packages/core/src/custom/endpoint.ts:112
+msgid "Only http and https are possible, not {scheme}"
+msgstr "Nur http und https sind möglich, nicht {scheme}"
+
+#: packages/core/src/custom/endpoint.ts:120
+msgid ""
+"A key does not go into the URL. Give it as the key, which OpenCode keeps."
+msgstr ""
+"Ein Schlüssel gehört nicht in die Adresse. Trage ihn als Schlüssel ein, "
+"OpenCode bewahrt ihn auf."
+
+#: packages/core/src/custom/endpoint.ts:123
+msgid "A base URL has no query and no fragment."
+msgstr "Eine Basis-Adresse hat keine Abfrage (?) und kein Fragment (#)."
+
+#: packages/core/src/custom/endpoint.ts:129
+msgid ""
+"Plain http is only possible on this machine or your local network. Use https "
+"for a server elsewhere."
+msgstr ""
+"Einfaches http geht nur auf diesem Gerät oder in deinem lokalen Netzwerk. "
+"Nimm https für einen Server anderswo."
+
+#: packages/core/src/custom/endpoint.ts:157
+msgid ""
+"Set the context on the server, e.g. OLLAMA_CONTEXT_LENGTH=8192: Ollama picks "
+"a small default on small GPUs, and the agent cannot change it."
+msgstr ""
+"Stelle den Kontext auf dem Server ein, z. B. OLLAMA_CONTEXT_LENGTH=8192: "
+"Ollama wählt auf kleinen Grafikkarten einen kleinen Wert, und der Agent kann "
+"ihn nicht ändern."
+
+#: packages/core/src/custom/endpoint.ts:176
+msgid ""
+"{model} has a context of {context} tokens. Below {least} the agent’s own "
+"instructions do not fit, and the model loops or forgets the task."
+msgstr ""
+"{model} hat einen Kontext von {context} Token. Unter {least} passen die "
+"eigenen Anweisungen des Agenten nicht hinein, und das Modell dreht sich im "
+"Kreis oder vergisst die Aufgabe."
+
+#: packages/core/src/custom/endpoint.ts:184
+msgid ""
+"Useful agent work needs a large model (around 30B parameters) and a lot of "
+"VRAM or unified memory. Small local models answer, but often lose the thread "
+"on real tasks; for everyday use the free hosted models or a provider are the "
+"better choice."
+msgstr ""
+"Für brauchbare Arbeit braucht ein Agent ein großes Modell (etwa 30 "
+"Milliarden Parameter) und viel Grafikspeicher oder gemeinsamen Speicher. "
+"Kleine lokale Modelle antworten zwar, verlieren bei echten Aufgaben aber oft "
+"den Faden. Für den Alltag sind die kostenlosen gehosteten Modelle oder ein "
+"Anbieter die bessere Wahl."
+
+#: packages/core/src/custom/plan.ts:88
+msgid "There is no preset \"{preset}\". There are: {presets}"
+msgstr "Es gibt keine Vorlage „{preset}“. Es gibt: {presets}"
+
+#: packages/core/src/custom/plan.ts:95
+msgid "A custom provider needs an id (or a preset)."
+msgstr "Ein eigener Anbieter braucht eine Kennung (oder eine Vorlage)."
+
+#: packages/core/src/custom/plan.ts:104
+msgid "\"{id}\" is already one of OpenCode’s providers. Pick another id."
+msgstr "„{id}“ ist schon ein Anbieter von OpenCode. Wähle eine andere Kennung."
+
+#: packages/core/src/custom/plan.ts:108
+msgid "A custom provider needs a base URL (or a preset)."
+msgstr "Ein eigener Anbieter braucht eine Basis-Adresse (oder eine Vorlage)."
+
+#: packages/core/src/custom/plan.ts:114
+msgid ""
+"{url} is plain http on your network. Send your prompts there unencrypted?"
+msgstr ""
+"{url} nutzt einfaches http in deinem Netzwerk. Deine Nachrichten "
+"unverschlüsselt dorthin senden?"
+
+#: packages/core/src/custom/plan.ts:121
+msgid "Name at least one model: the server did not list any."
+msgstr "Nenne mindestens ein Modell: Der Server hat keines aufgelistet."
+
+#: packages/core/src/custom/plan.ts:193
+msgid "A model is an id or id=context, not \"{text}\""
+msgstr "Ein Modell ist eine Kennung oder Kennung=Kontext, nicht „{text}“"
+
+#: packages/core/src/custom/plan.ts:200
+msgid "{id}: the context after \"=\" is a number of tokens, not \"{text}\""
+msgstr "{id}: Der Kontext nach „=“ ist eine Zahl von Token, nicht „{text}“"
+
+#: packages/core/src/custom/settings.ts:140
+msgid ""
+"A provider receives everything a chat sends it — your prompts, the files the "
+"agent reads, tool output — and keeps it under its own terms. Lotsman stores "
+"no key: the agent does."
+msgstr ""
+"Ein Anbieter bekommt alles, was ein Chat ihm sendet: deine Nachrichten, die "
+"Dateien, die der Agent liest, und Ausgaben von Werkzeugen. Was er damit "
+"macht, regeln seine eigenen Bedingungen. Lotsman speichert keinen Schlüssel, "
+"das macht der Agent."
+
+#: packages/core/src/custom/settings.ts:144
+msgid ""
+"Free hosted models are listed first. Any of them may keep what it sees and "
+"train on it, so nothing private belongs there."
+msgstr ""
+"Kostenlose gehostete Modelle stehen zuerst. Jedes davon darf behalten, was "
+"es sieht, und damit trainieren. Privates gehört deshalb nicht dorthin."
+
+#: packages/core/src/custom/settings.ts:147
+msgid "This app does not let a chat use free hosted models."
+msgstr "Diese App lässt keine kostenlosen gehosteten Modelle in einem Chat zu."
+
+#: packages/core/src/custom/settings.ts:150
+msgid ""
+"Custom providers are added only to the OpenCode that comes with Lotsman. "
+"Your own OpenCode keeps them in its own config, which Lotsman does not edit."
+msgstr ""
+"Eigene Anbieter lassen sich nur bei dem OpenCode hinzufügen, das mit Lotsman "
+"kommt. Dein eigenes OpenCode hat sie in seiner eigenen Konfiguration, und "
+"die ändert Lotsman nicht."
+
+#: packages/core/src/custom/settings.ts:154
+msgid ""
+"This is your own OpenCode: Lotsman shows its logins and changes none of "
+"them. Log out with `opencode auth logout`."
+msgstr ""
+"Das ist dein eigenes OpenCode: Lotsman zeigt seine Anmeldungen und ändert "
+"keine davon. Abmelden kannst du dich mit `opencode auth logout`."
+
+#: packages/core/src/custom/settings.ts:158
+msgid "{file} could not be read ({problem}). Fix or remove it first."
+msgstr ""
+"{file} ließ sich nicht lesen ({problem}). Repariere oder entferne die Datei "
+"zuerst."
+
+#: packages/core/src/custom/settings.ts:161
+msgid "This app does not add or remove custom providers."
+msgstr "Diese App fügt keine eigenen Anbieter hinzu und entfernt keine."
+
+#: packages/core/src/custom/settings.ts:225
+msgid "Could not start the agent’s server: {reason}"
+msgstr "Der Server des Agenten ließ sich nicht starten: {reason}"
+
+#: packages/core/src/custom/settings.ts:249
+msgid "Could not read the providers: {reason}"
+msgstr "Die Anbieter ließen sich nicht lesen: {reason}"
+
+#: packages/core/src/custom/settings.ts:355
+msgid "{message} The agent could not be restarted: {reason}"
+msgstr "{message} Der Agent ließ sich nicht neu starten: {reason}"
+
+#: packages/core/src/custom/settings.ts:376
+msgid "Logged out of {id}."
+msgstr "Von {id} abgemeldet."
+
+#: packages/core/src/custom/settings.ts:377
+msgid "{id} had no login to remove."
+msgstr "Für {id} gab es keine Anmeldung zu entfernen."
+
+#: packages/core/src/custom/settings.ts:394
+msgid "The providers are not loaded yet."
+msgstr "Die Anbieter sind noch nicht geladen."
+
+#: packages/core/src/custom/settings.ts:395
+#: packages/core/src/custom/settings.ts:460
+msgid "Another change is still running."
+msgstr "Eine andere Änderung läuft noch."
+
+#: packages/core/src/custom/settings.ts:417
+msgid "Could not list the models ({reason}). Name them yourself."
+msgstr "Die Modelle ließen sich nicht auflisten ({reason}). Nenne sie selbst."
+
+#: packages/core/src/custom/settings.ts:439
+msgid "Updated {id}."
+msgstr "{id} aktualisiert."
+
+#: packages/core/src/custom/settings.ts:439
+msgid "Added {id}."
+msgstr "{id} hinzugefügt."
+
+#: packages/core/src/custom/settings.ts:450
+msgid ""
+"{id} was saved, but OpenCode did not list it in time. The key was not stored."
+msgstr ""
+"{id} wurde gespeichert, aber OpenCode hat es nicht rechtzeitig aufgelistet. "
+"Der Schlüssel wurde nicht gespeichert."
+
+#: packages/core/src/custom/settings.ts:454
+msgid "{id} was saved, but the key was not: {reason}"
+msgstr "{id} wurde gespeichert, der Schlüssel aber nicht: {reason}"
+
+#: packages/core/src/custom/settings.ts:457
+msgid "Updated {id} with its key."
+msgstr "{id} mit Schlüssel aktualisiert."
+
+#: packages/core/src/custom/settings.ts:458
+msgid "Added {id} with its key."
+msgstr "{id} mit Schlüssel hinzugefügt."
+
+#: packages/core/src/custom/settings.ts:472
+msgid "{id} is not in Lotsman’s file. Remove it where it was written."
+msgstr ""
+"{id} steht nicht in der Datei von Lotsman. Entferne es dort, wo es "
+"eingetragen wurde."
+
+#: packages/core/src/custom/settings.ts:478
+msgid "Removed {id} and its stored key."
+msgstr "{id} und den gespeicherten Schlüssel entfernt."
+
+#: packages/core/src/custom/settings.ts:478
+msgid "Removed {id}."
+msgstr "{id} entfernt."
 
 #: packages/core/src/day.ts:5
 msgctxt "month"
@@ -2004,7 +2269,7 @@ msgstr ""
 "speichern und damit trainieren. Für vertrauliche Daten wie Steuer- oder "
 "Kundendaten nicht geeignet, nur zum Ausprobieren empfohlen."
 
-#: packages/core/src/hands-free.ts:467
+#: packages/core/src/hands-free.ts:467 packages/core/src/push-to-talk.ts:194
 msgid "The voice policy allows only engines on this machine."
 msgstr "Die Sprachrichtlinie erlaubt nur Engines auf diesem Rechner."
 
@@ -2215,6 +2480,44 @@ msgstr ""
 "Die Werkzeuge dieser App sind nicht da ({servers}). Der Agent antwortet "
 "deshalb ohne sie. Ein neuer Chat kann helfen."
 
+#: packages/core/src/login/api.ts:65
+msgid "{what}: the response has no `data` object"
+msgstr "{what}: Die Antwort enthält kein `data`-Objekt"
+
+#: packages/core/src/login/api.ts:108
+msgid "The login failed."
+msgstr "Die Anmeldung ist fehlgeschlagen."
+
+#: packages/core/src/login/controller.ts:144
+msgid "Could not start the login server: {reason}"
+msgstr "Der Anmelde-Server ließ sich nicht starten: {reason}"
+
+#: packages/core/src/login/controller.ts:163
+msgid "Could not read the provider list: {reason}"
+msgstr "Die Liste der Anbieter ließ sich nicht lesen: {reason}"
+
+#: packages/core/src/login/controller.ts:235
+msgid "Logged in, but the agent could not be restarted: {reason}"
+msgstr "Angemeldet, aber der Agent ließ sich nicht neu starten: {reason}"
+
+#: packages/core/src/login/providers.ts:165 packages/core/src/onboarding.ts:92
+#: packages/widget/src/login-dialog.ts:258
+#: packages/widget/src/login-dialog.ts:347
+msgid "API key"
+msgstr "API-Schlüssel"
+
+#: packages/core/src/login/session.ts:27
+msgid "{agent} has no login Lotsman can run. Use its own login."
+msgstr ""
+"{agent} hat keine Anmeldung, die Lotsman starten kann. Nimm die eigene "
+"Anmeldung des Agenten."
+
+#: packages/core/src/login/session.ts:31
+msgid "{program} is not installed here. Install it, then try again."
+msgstr ""
+"{program} ist hier nicht installiert. Installiere es und versuche es noch "
+"einmal."
+
 #: packages/core/src/mcp-toggles.ts:112
 msgid "Own servers of {agent}"
 msgstr "Eigene Server von {agent}"
@@ -2360,11 +2663,6 @@ msgstr[1] "{n} Anbieter"
 msgid "Browser login"
 msgstr "Browser-Login"
 
-#: packages/core/src/onboarding.ts:92 packages/widget/src/login-dialog.ts:258
-#: packages/widget/src/login-dialog.ts:347
-msgid "API key"
-msgstr "API-Schlüssel"
-
 #: packages/core/src/onboarding.ts:93
 msgid "Connect a provider"
 msgstr "Anbieter verbinden"
@@ -2413,6 +2711,22 @@ msgstr ""
 msgid "Read outside the working folder"
 msgstr "Außerhalb des Arbeitsordners lesen"
 
+#: packages/core/src/outside-read.ts:74 packages/core/src/permission.ts:393
+#: packages/widget/src/permission-card.ts:154
+msgid "Allow"
+msgstr "Erlauben"
+
+#: packages/core/src/outside-read.ts:75
+#: packages/widget/src/permission-card.ts:158
+msgid "Always in this chat"
+msgstr "Immer in diesem Chat"
+
+#: packages/core/src/outside-read.ts:76 packages/core/src/permission.ts:119
+#: packages/core/src/permission.ts:393
+#: packages/widget/src/permission-card.ts:153
+msgid "Decline"
+msgstr "Ablehnen"
+
 #: packages/core/src/permission-mode.ts:35
 msgid "Auto"
 msgstr "Auto"
@@ -2437,19 +2751,9 @@ msgstr "Einmal erlauben"
 msgid "Always allow"
 msgstr "Immer erlauben"
 
-#: packages/core/src/permission.ts:119 packages/core/src/permission.ts:393
-#: packages/widget/src/permission-card.ts:153
-msgid "Decline"
-msgstr "Ablehnen"
-
 #: packages/core/src/permission.ts:120
 msgid "Always decline"
 msgstr "Immer ablehnen"
-
-#: packages/core/src/permission.ts:393
-#: packages/widget/src/permission-card.ts:154
-msgid "Allow"
-msgstr "Erlauben"
 
 #: packages/core/src/permission.ts:418
 msgid "The agent calls these: {names}"
@@ -2486,11 +2790,11 @@ msgstr "Der Agent will etwas löschen."
 msgid "The agent asks for a permission."
 msgstr "Der Agent bittet um eine Erlaubnis."
 
-#: packages/core/src/push-to-talk.ts:298
+#: packages/core/src/push-to-talk.ts:301
 msgid "The microphone did not start."
 msgstr "Das Mikrofon ist nicht gestartet."
 
-#: packages/core/src/push-to-talk.ts:458
+#: packages/core/src/push-to-talk.ts:461
 msgid "The microphone did not answer."
 msgstr "Das Mikrofon hat nicht geantwortet."
 
@@ -2502,15 +2806,65 @@ msgstr "ein beschädigter Kopplungscode ({reason})"
 msgid "not a pairing code"
 msgstr "kein Kopplungscode"
 
+#: packages/core/src/questions/answer.ts:81
+msgid "expired before an answer"
+msgstr "vor einer Antwort abgelaufen"
+
 #: packages/core/src/questions/answer.ts:91
 msgid "{label} was asked on {device}; answer it where `lotsman listen` runs"
 msgstr ""
 "{label} wurde auf {device} gestellt; beantworte sie dort, wo `lotsman "
 "listen` läuft"
 
+#: packages/core/src/questions/answer.ts:108
+msgid "allowed once"
+msgstr "einmal erlaubt"
+
+#: packages/core/src/questions/answer.ts:108
+#: packages/core/src/questions/answer.ts:170
+#: packages/core/src/questions/answer.ts:188
+msgid "declined"
+msgstr "abgelehnt"
+
+#: packages/core/src/questions/answer.ts:131
+msgid "answered; the waiting chat picks it up"
+msgstr "beantwortet, der wartende Chat übernimmt es"
+
 #: packages/core/src/questions/answer.ts:150
 msgid " or the code"
 msgstr " oder den Code"
+
+#: packages/core/src/questions/answer.ts:168
+msgid "code received"
+msgstr "Code erhalten"
+
+#: packages/core/src/questions/answer.ts:171
+msgid "done"
+msgstr "erledigt"
+
+#: packages/core/src/questions/answer.ts:198
+msgid "its task is no longer configured"
+msgstr "die Aufgabe dazu gibt es nicht mehr"
+
+#: packages/core/src/questions/answer.ts:218
+msgid "continuing the session"
+msgstr "die Sitzung geht weiter"
+
+#: packages/core/src/questions/ask.ts:64
+msgid "listen restarted; the request it would answer is gone"
+msgstr "„listen“ wurde neu gestartet, die Anfrage gibt es nicht mehr"
+
+#: packages/core/src/questions/ask.ts:186
+msgid "expired before an answer; the request was cancelled"
+msgstr "vor einer Antwort abgelaufen, die Anfrage wurde abgebrochen"
+
+#: packages/core/src/questions/ask.ts:262
+msgid "no reply in time; the task went on without you"
+msgstr "keine Antwort rechtzeitig, die Aufgabe lief ohne dich weiter"
+
+#: packages/core/src/questions/ask.ts:282
+msgid "the run ended before an answer"
+msgstr "der Lauf endete vor einer Antwort"
 
 #: packages/core/src/questions/device-node.ts:567
 msgid "{device} may not answer this {kind} question"
@@ -2730,6 +3084,27 @@ msgstr "Dieses Gerät hat zu viele Übergaben offen."
 msgid "The session changed while it was handed over. Try again."
 msgstr ""
 "Die Sitzung hat sich während der Übergabe geändert. Versuche es erneut."
+
+#: packages/core/src/questions/window-publish.ts:106
+msgid "the window that asked is gone"
+msgstr "das Fenster, das gefragt hat, ist geschlossen"
+
+#: packages/core/src/questions/window-publish.ts:257
+#: packages/core/src/questions/window-publish.ts:304
+msgid "not answered in the window"
+msgstr "im Fenster nicht beantwortet"
+
+#: packages/core/src/questions/window-publish.ts:262
+msgid "answered in the window"
+msgstr "im Fenster beantwortet"
+
+#: packages/core/src/questions/window-publish.ts:310
+msgid "allowed once in the window"
+msgstr "im Fenster einmal erlaubt"
+
+#: packages/core/src/questions/window-publish.ts:310
+msgid "declined in the window"
+msgstr "im Fenster abgelehnt"
 
 #: packages/core/src/reset-menu.ts:50
 msgid "No message of yours comes before this."
@@ -3119,6 +3494,14 @@ msgstr ""
 msgid "The message was sent again, as a new turn."
 msgstr "Die Nachricht wurde als neuer Zug noch einmal geschickt."
 
+#: packages/core/src/take-over.ts:97
+msgid ""
+"{device} does not run {agent}. A session moves only to a device with the "
+"same agent."
+msgstr ""
+"Auf {device} läuft {agent} nicht. Eine Sitzung zieht nur auf ein Gerät mit "
+"demselben Agenten um."
+
 #: packages/core/src/talk-view.ts:73
 msgid "A question for you"
 msgid_plural "{count} questions for you"
@@ -3392,6 +3775,10 @@ msgstr[0] ""
 msgstr[1] ""
 "Seit {minutes} Minuten kein Lebenszeichen vom Agenten. Wenn er hängt, drücke "
 "Stopp."
+
+#: packages/core/src/turn.ts:250 packages/widget/src/chat-reset.ts:93
+msgid "Starting the agent…"
+msgstr "Agent wird gestartet…"
 
 #: packages/core/src/usage-state.ts:377
 msgid "5 h"
@@ -3695,10 +4082,6 @@ msgid ""
 msgstr ""
 "Öffnet den Chat, zu dem dieser Subagent gehört. Dessen Agent kann deine "
 "Nachricht weitergeben."
-
-#: packages/widget/src/chat-reset.ts:93
-msgid "Starting the agent…"
-msgstr "Agent wird gestartet…"
 
 #: packages/widget/src/chat-reset.ts:102
 msgid "The agent did not start, so nothing was reset."
@@ -4067,6 +4450,7 @@ msgstr "Code von der Seite"
 
 #: packages/widget/src/login-dialog.ts:206
 #: packages/widget/src/login-dialog.ts:353
+#: packages/widget/src/login-dialog.ts:397
 #: packages/widget/src/transcript-view.ts:1054
 msgid "Continue"
 msgstr "Weiter"
@@ -4323,10 +4707,6 @@ msgstr "Der Agent hat die Eingabe nicht mitgeschickt."
 #: packages/widget/src/permission-card.ts:131
 msgid "The change is not shown: the agent did not send it."
 msgstr "Die Änderung wird nicht gezeigt: Der Agent hat sie nicht mitgeschickt."
-
-#: packages/widget/src/permission-card.ts:158
-msgid "Always in this chat"
-msgstr "Immer in diesem Chat"
 
 #: packages/widget/src/permission-dialog.ts:68
 msgid "The agent did not say what it wanted to do with this."

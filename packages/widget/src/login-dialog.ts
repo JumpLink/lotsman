@@ -149,7 +149,7 @@ export class LoginDialog {
         const group = new Adw.PreferencesGroup();
         for (const method of state.provider.methods) {
           const row = new Adw.ActionRow({
-            title: method.label,
+            title: _(method.label),
             subtitle:
               method.kind === 'key'
                 ? _('Paste a key from the provider’s console')
@@ -366,7 +366,7 @@ export class LoginDialog {
     method: LoginMethod,
     missing: readonly LoginField[],
   ): void {
-    content.append(plainLabel(`${provider.name}: ${method.label}`, ['title-3']));
+    content.append(plainLabel(`${provider.name}: ${_(method.label)}`, ['title-3']));
     const group = new Adw.PreferencesGroup();
     const read: Array<() => [string, string]> = [];
     for (const field of missing) {
@@ -394,7 +394,7 @@ export class LoginDialog {
     content.append(group);
     content.append(
       button(
-        'Continue',
+        _('Continue'),
         () => void controller.submitFields(provider, method, Object.fromEntries(read.map((get) => get()))),
         true,
       ),

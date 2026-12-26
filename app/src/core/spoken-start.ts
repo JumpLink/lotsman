@@ -11,8 +11,9 @@
  * Pure: the window knows the folders, the labels and the modes.
  */
 
-import { _, fmt, nameSession, sayableTitle, type NewSessionSpec, type SpokenQuestion } from '@lotsman/core';
+import { fmt, nameSession, sayableTitle, type NewSessionSpec, type SpokenQuestion } from '@lotsman/core';
 
+import { _ } from '../i18n.ts';
 import { insideRoots, isBypassMode } from './session-desk.ts';
 
 export interface StartFacts {
