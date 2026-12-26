@@ -105,6 +105,7 @@ and drives. The rest is in the [host guide](../../docs/embedding.md).
 | `notOffered` | `readonly NotOffered[]` | Agents that are here and cannot be used in your app; the new chat's card names them with the reason. From `offeredUnderLimits`. |
 | `adapterReadyAtOnce` | `boolean` | A newly installed adapter can be used without a restart: you call `setAgents` from `onAdapterInstalled`. |
 | `allowCustomProviders` | `boolean` | Off by default. On: `providerSettingsPage()` lets the person add and remove custom providers (local models, any OpenAI-compatible endpoint). Off: the page lists them read-only. |
+| `talkView` | `TalkViewOptions` | Off by default. A second face for talking: the last exchange in large type, one large button, a place for a widget of yours. Needs `conversation`. See [embedding](../../docs/embedding.md#read-the-answers-aloud-speech). |
 | `onConversation` | `(record, current) => void` | A new conversation has its session and record; list it. Runs before the widget updates its own view. |
 | `onNotice` | `(message) => void` | A line from the agent that is not a transcript entry (it is also logged). |
 | `now` | `() => string` | ISO clock for transcript timestamps. Default is the real clock; inject one for screenshots and tests. |

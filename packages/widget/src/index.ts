@@ -46,6 +46,7 @@ export { AdapterDialog, type AdapterDialogHooks, type UpdateHooks } from './adap
 // Priel's composer bar is optional at runtime: the host loads libpriel once and hands it over.
 export { loadPriel, usePriel, prielInUse, keyboardInsetFor } from './message-bar.ts';
 export type { KeyboardInset, KeyboardInsetTargets } from './keyboard-inset.ts';
+export type { ChatFace, TalkViewOptions } from './talk-face.ts';
 // The host's say over how its own tool calls are drawn, and what it is handed to decide.
 export type { ToolPresentation, ToolPresenter } from './tool-line.ts';
 export type { ScrollerFactory, TextGuard, TranscriptScroller } from './transcript-view.ts';

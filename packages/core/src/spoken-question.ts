@@ -384,6 +384,11 @@ export class SpokenQuestions {
     this.next();
   }
 
+  /** The question the voice is at, for a surface that shows one at a time; `null` for none. */
+  get current(): string | null {
+    return this.#current?.id ?? null;
+  }
+
   /** A question waits for a word of the person, or to be said: nothing else may be said now. */
   get open(): boolean {
     const mode = this.#opts.mode();

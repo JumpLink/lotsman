@@ -11,6 +11,8 @@ import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
+import type { ConversationEngine } from '@lotsman/core';
+
 import { addNote, readNotes } from '../src/notes.ts';
 import { NotesWindow } from '../src/window.ts';
 
@@ -75,6 +77,7 @@ async function drive(): Promise<void> {
   await chat.ready;
   await until('the notes are there', () => says(window, FIRST));
   check('and the chat beside them', chat.chat?.get_mapped() === true);
+  check('with one face, its text', chat.chat?.face === null && button(window, 'Large view') === undefined);
 
   check(
     'nothing there switches the tools of the app off',
@@ -111,9 +114,42 @@ async function drive(): Promise<void> {
   await until('and closes when it is gone', () => !window.visible);
 }
 
+/** An app that switches the talk view on. Its engine here hears nothing, so nothing is opened. */
+async function talks(): Promise<void> {
+  const engine: ConversationEngine = {
+    engine: 'none',
+    sampleRate: 16000,
+    availability: async () => ({ kind: 'unavailable', reason: 'No microphone was found.' }),
+    openSource: () => {
+      throw new Error('opened');
+    },
+    openRecognizer: () => Promise.reject(new Error('opened')),
+  };
+  const own = new Gtk.Label({ label: 'The app says this' });
+  const { window, chat } = new NotesWindow({
+    data: join(data, 'talks'),
+    server: fileURLToPath(new URL('notes-server.gjs.mjs', import.meta.url)),
+    chat: {
+      pinned: { id: 'stand-in', title: 'Stand-in', program: 'node', args: [GLib.getenv('STAND_IN')!] },
+      conversation: { engine },
+      talkView: { greeting: 'Ask me about your notes.', below: own },
+    },
+  });
+  window.present();
+  await chat.ready;
+  await until('an app can have the talk view', () => chat.chat?.face === 'talk');
+  await until('with its words', () => says(window, 'Ask me about your notes.') && own.get_mapped());
+  await until('and it says why nobody listens', () => says(window, 'No microphone was found.'));
+  chat.chat?.showFace('text');
+  await until('one button leads to the text and back', () => labels(window).includes('Large view'));
+  window.close();
+  await until('and it closes', () => !window.visible);
+}
+
 Adw.init();
 const loop = new GLib.MainLoop(null, false);
 void drive()
+  .then(talks)
   .catch((error: unknown) => check(error instanceof Error ? String(error.stack) : String(error), false))
   .finally(() => {
     // What was on screen tells more than the name of a check.

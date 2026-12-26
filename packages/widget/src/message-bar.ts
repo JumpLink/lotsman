@@ -219,7 +219,7 @@ function gjsifyBar(): MessageBar {
   };
 }
 
-interface PressClock {
+export interface PressClock {
   /** How long the press that just came up was down: `handledMs` unless the events say it was shorter. */
   heldMs(handledMs: number): number;
 }
@@ -236,7 +236,7 @@ interface PressClock {
  * It claims nothing and stops nothing.
  */
 // fixed upstream in priel: `action-released` should report the events' own times (file by hand).
-function pressClock(bar: Gtk.Widget): PressClock {
+export function pressClock(bar: Gtk.Widget): PressClock {
   let downAt: number | null = null;
   let upAt: number | null = null;
   const events = new GtkNs.EventControllerLegacy({ propagationPhase: GtkNs.PropagationPhase.CAPTURE });
@@ -260,7 +260,7 @@ function pressClock(bar: Gtk.Widget): PressClock {
   };
 }
 
-interface HoldGesture {
+export interface HoldGesture {
   /** Whether a press is reported here, or left to the button's own click. */
   setEnabled(enabled: boolean): void;
   readonly press: (() => void)[];
@@ -278,7 +278,7 @@ interface HoldGesture {
  * It lives here only until gjsify's `ComposerBar` has the hold itself (the werkstatt rule: a
  * capability two bars need belongs in the core); this is the consumer-side stand-in for it.
  */
-function holdGesture(button: Gtk.Button): HoldGesture {
+export function holdGesture(button: Gtk.Button): HoldGesture {
   let enabled = false;
   let own: Gtk.EventController | null = null;
   // The phase GTK gave the button's gesture, to give back: it is GTK's choice, not a constant of ours.

@@ -48,7 +48,8 @@ The view needs 264 px. The narrowest panel we know asks for 320, and every state
 - **"Nein" and "Ja, einmal" look the same**, neither is suggested and neither has the focus.
 - The person's words wear the bubble they have in every chat; Lotsman's have none.
 - Sessions keep their avatar, badge and state word from the list. Each row is one sentence for a screen reader.
-- A change of state is announced to a screen reader, answers are not: Lotsman speaks them already.
+- A change of state is announced to a screen reader, but nothing while a conversation is on: the open microphone would
+  hear the screen reader as the person. An answer is announced when no voice reads it.
 
 ## The moving water
 

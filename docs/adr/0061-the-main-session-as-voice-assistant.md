@@ -2,7 +2,8 @@
 
 - Status: **Proposed**
 - Date: 2026-12-25
-- Amended: 2026-12-25, the same voice in a host app (point 8); slices 1 to 3 built (see there)
+- Amended: 2026-12-25, the same voice in a host app (point 8); slices 1 to 3 and the talk view of slice 4
+  built (see there)
 - Deciders: Pascal Garber
 - Related: [ADR 0021](0021-the-main-session.md) (the main session; its follow-up 1 is answered here, points 4 and 10
   are narrowed), [ADR 0010](0010-conversation-mode.md) and [0009](0009-voice-as-a-surface.md) (conversation),
@@ -225,7 +226,8 @@ Each slice is useful alone.
 3. **Notices, questions of child sessions, and waiting phrases** as fixed sentences, promised notices, night and
    *Text only*. **Built 2026-12-25** ([what was tried](../voice/assistant-baseline.md#after-slice-3)). The card of a
    proposed start still takes the screen and ends the conversation, as before; that changes with the page.
-4. **The page**, its talk view in the widget from the start; the talk key and `app.listen` go to the main session.
+4. **The page**, its talk view in the widget from the start; the talk key and `app.listen` go to the main session. The
+   talk view is built (`talkView`); Lotsman's page is next.
 5. **The fast model**: proposal at setup, a check of answer length, measured with a real agent.
 6. **New day, notebook, reminders.** Three small changes.
 7. **In a host app**: the talk view as a setting of `LotsmanChat` (the page of slice 4 is built from it), and the package

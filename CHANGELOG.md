@@ -27,6 +27,10 @@ and also records changes that are not a release of their own.
   or an open question. A question of such a session is said with its title and can be answered with "ja" or "nein" under
   the same rules; if the title cannot be said safely, it needs a tap. If an answer takes long, you hear "Einen Moment."
   and once "Ich bin noch dran."
+- **A large view for talking, for apps that embed the chat** (`talkView`,
+  [ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md), slice 4): the last exchange in large type, one large
+  button that says what a tap does, an entry, and a place for a widget of the app's own. Questions are answered on it. One
+  button leads to the text and back without ending a conversation. Off by default.
 - ***Text only* in the options of a chat**: Lotsman listens and answers in writing.
 - ***Tell me afterwards too* in the preferences**, off by default: a session that a conversation left working is announced
   once when it is done, not at night (22 to 7 o'clock, adjustable), with Do Not Disturb on or on a locked screen. Then you
