@@ -242,7 +242,7 @@ export class AgentSetup {
   /** The part of `LotsmanChat`'s options that is about agents, for what the last `look` found. */
   chatOptions(): AgentChatOptions {
     const { agent, agents, adapters, notOffered } = this.#look;
-    const empty = emptyStateView({ agent, adapters });
+    const empty = emptyStateView({ agent });
     return {
       agent: agent?.command ?? requireLauncher(DEFAULT_AGENT),
       agentSource: agent?.source ?? 'host',

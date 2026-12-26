@@ -236,7 +236,9 @@ module as it is. The unpack path (`/app/extra/agents/<id>`) is fixed: `apply_ext
 
 **You hand out one `.flatpak` file instead of a repository?** Then use `--built-in` (in code `builtInAgentModule`). A
 file cannot fetch `extra-data` and does not install at all with the module above. Built in, the agent is part of your
-app, about 90 MB larger, under `/app/lib/agents/<id>`; `bundledProgram()` finds either place.
+app, about 90 MB larger, under `/app/lib/agents/<id>`; `bundledProgram()` finds either place. Put this one **last** in
+`modules`: a module built after it may strip the agent, which then does not start. And set `"separate-locales": false`,
+or your translations go to an extension that the one file does not carry.
 
 ## Read the answers aloud: `speech`
 

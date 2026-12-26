@@ -24,6 +24,7 @@ import type { ConfiguredProvider } from '../custom/api.ts';
 import { LoginApiError } from './api.ts';
 
 import type { LoginField, LoginMethod, LoginProvider } from './providers.ts';
+import { _, fmt } from '../i18n.ts';
 
 /** What the controller needs from the private server. `createLoginApi` + `startServer` are the real one. */
 export interface LoginSession extends LoginApi {
@@ -138,7 +139,10 @@ export class LoginController {
     try {
       session = await this.#deps.openSession();
     } catch (error) {
-      this.#set({ step: 'failed', message: `could not start the login server: ${messageOf(error)}` });
+      this.#set({
+        step: 'failed',
+        message: fmt(_('Could not start the login server: {reason}'), { reason: messageOf(error) }),
+      });
       return;
     }
     if (this.#closed) {
@@ -154,7 +158,10 @@ export class LoginController {
       this.#set({ step: 'denied', status: error.httpStatus });
       return;
     }
-    this.#set({ step: 'failed', message: `could not read the provider list: ${messageOf(error)}` });
+    this.#set({
+      step: 'failed',
+      message: fmt(_('Could not read the provider list: {reason}'), { reason: messageOf(error) }),
+    });
   }
 
   async #offered(session: LoginSession): Promise<LoginProvider[]> {
@@ -225,7 +232,9 @@ export class LoginController {
       // The login itself worked; only the follow-up did not. Say so instead of calling it a failure.
       this.#set({
         step: 'failed',
-        message: `logged in, but the agent could not be restarted: ${messageOf(error)}`,
+        message: fmt(_('Logged in, but the agent could not be restarted: {reason}'), {
+          reason: messageOf(error),
+        }),
       });
       return;
     }

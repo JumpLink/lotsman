@@ -7,6 +7,7 @@ import { LOGIN_POLICY } from '../login/providers.ts';
 
 import { CUSTOM_PRESETS, checkEndpoint, contextWarning, type EndpointReach } from './endpoint.ts';
 import { providerIdProblem, type CustomModel, type CustomProvider } from './file.ts';
+import { _, fmt } from '../i18n.ts';
 
 /**
  * Provider ids no custom provider may take, whatever opencode answered. `knownIds` comes from a running
@@ -84,11 +85,14 @@ export function planCustomProvider(
   if (input.preset !== undefined && !preset) {
     return {
       kind: 'refused',
-      reason: `no preset "${input.preset}" — there are ${CUSTOM_PRESETS.map((p) => p.id).join(', ')}`,
+      reason: fmt(_('There is no preset "{preset}". There are: {presets}'), {
+        preset: input.preset,
+        presets: CUSTOM_PRESETS.map((p) => p.id).join(', '),
+      }),
     };
   }
   const id = input.id ?? preset?.id;
-  if (!id) return { kind: 'refused', reason: 'a custom provider needs an id (or a preset)' };
+  if (!id) return { kind: 'refused', reason: _('A custom provider needs an id (or a preset).') };
   const idProblem = providerIdProblem(id);
   if (idProblem) return { kind: 'refused', reason: idProblem };
   const replaces = facts.ownIds.has(id);
@@ -97,28 +101,30 @@ export function planCustomProvider(
   if (RESERVED_PROVIDER_IDS.has(id) || (!replaces && facts.knownIds.has(id))) {
     return {
       kind: 'refused',
-      reason: `"${id}" is already one of opencode's providers — a custom one may not shadow it; pick another id`,
+      reason: fmt(_('"{id}" is already one of OpenCode’s providers. Pick another id.'), { id }),
     };
   }
   const rawUrl = input.baseUrl ?? preset?.baseUrl;
-  if (!rawUrl) return { kind: 'refused', reason: 'a custom provider needs a base URL (or a preset)' };
+  if (!rawUrl) return { kind: 'refused', reason: _('A custom provider needs a base URL (or a preset).') };
   const endpoint = checkEndpoint(rawUrl);
   if (!endpoint.ok) return { kind: 'refused', reason: endpoint.reason };
   if (endpoint.needsConfirmation && !input.confirmedLan) {
     return {
       kind: 'confirm',
-      question: `${endpoint.baseUrl} is plain http on your network. Send your prompts there unencrypted?`,
+      question: fmt(_('{url} is plain http on your network. Send your prompts there unencrypted?'), {
+        url: endpoint.baseUrl,
+      }),
       privacyNote: endpoint.privacyNote,
     };
   }
   if (input.models.length === 0) {
-    return { kind: 'refused', reason: 'name at least one model — the server did not list any' };
+    return { kind: 'refused', reason: _('Name at least one model: the server did not list any.') };
   }
   const notes = input.models.flatMap((model) => {
     const warning = contextWarning(model.id, model.context);
     return warning ? [warning] : [];
   });
-  if (preset?.note) notes.push(preset.note);
+  if (preset?.note) notes.push(_(preset.note));
   return {
     kind: 'ok',
     provider: {
@@ -184,14 +190,17 @@ export function parseModelSpecs(entries: readonly string[]): CustomModel[] | str
     const text = entry.trim();
     const at = text.lastIndexOf('=');
     const id = at < 0 ? text : text.slice(0, at);
-    if (!id) return `a model is an id or id=context, got "${text}"`;
+    if (!id) return fmt(_('A model is an id or id=context, not "{text}"'), { text });
     if (at < 0) {
       models.push({ id });
       continue;
     }
     const context = Number(text.slice(at + 1));
     if (!Number.isInteger(context) || context <= 0) {
-      return `${id}: the context after "=" is a number of tokens, got "${text.slice(at + 1)}"`;
+      return fmt(_('{id}: the context after "=" is a number of tokens, not "{text}"'), {
+        id,
+        text: text.slice(at + 1),
+      });
     }
     models.push({ id, context });
   }

@@ -10,6 +10,12 @@ Talking with the main session, a Flatpak that installs, sessions that move, are 
 
 ### Added
 
+- **Somebody without an agent sets one up with one button**
+  ([ADR 0006](docs/adr/0006-per-user-agent-install.md)): the window says what OpenCode is, how large the download is and
+  where it comes from, shows the progress, and opens a chat without a restart. Without an account it starts with a free
+  model and the usual warning. If the download fails, the page says why in plain words and offers *Try Again*. This works on
+  macOS and Windows too. Claude Code, Pi and the install command are behind *Other Ways*. For hosts: `FirstRun` in the
+  widget is this page, and `emptyStateView` holds only why nothing can be sent.
 - **The main session has a page for talking**
   ([ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md), slice 4): the last exchange in large type, your
   sessions under it, and one large button at the bottom that says what a tap does. Typing, all chats and the chat as it
@@ -460,6 +466,15 @@ Talking with the main session, a Flatpak that installs, sessions that move, are 
 
 ### Fixed
 
+- **More of the window speaks German**: what is said about privacy where a provider or a server of your own is
+  added, how a login ends, when an agent cannot be reached, "Model" under a chat, and others. In a conversation the
+  notice that a session is done, and a proposed session, are said in German too. CI now fails on a text of a window
+  that nobody marked for translation (`dev/unmarked-texts.js`).
+- **"Open questions" and the notification say what the agent wants in your language**: "The agent wants to run a
+  command: Publish the website" instead of "Allow once: … kind: execute input: {…}". The words are those of the spoken
+  question, and a paired device says them in its own language. How a question ended ("allowed once in the
+  window") is in your language too. Where a question is answered without a card (a task's
+  question, `lotsman questions`), every field of the call is still there in full, now one per line.
 - **The window and the About dialog say "Lotsman"** with a capital letter, like the website and the app's entry.
 - **An open chat with a session on another device goes on when the connection changes**
   ([ADR 0059](docs/adr/0059-devices-over-the-internet.md) §13), for example when a phone changes the network. It ended with
@@ -486,6 +501,11 @@ Talking with the main session, a Flatpak that installs, sessions that move, are 
 - **The Flatpak installs and starts.** The file on the release page could not be installed (a Flatpak in one file cannot
   fetch opencode), and the app in it lacked two native libraries. opencode is part of the file now, about 95 MB, and every
   release installs and starts it before it is published.
+- **The Flatpak speaks German.** Its translations went to an extension that a Flatpak in one file does not carry, and the
+  app looked for them in the wrong place. The release checks it now, and builds opencode last, so that no other module
+  strips it: a stripped opencode does not start.
+- **The page for an API key is translated**, and the heading "Privacy" in the settings of the providers. They stayed
+  English.
 - **`lotsman_session_ask` waits for its answer.** The tool gave up after 10 s while the window waits up to 30 s for the
   turn, so a question that had arrived was reported as "No Lotsman window answered" and asked again. A call nobody
   answered now takes its request back and says that nothing was done, or that it was taken up and may still happen.

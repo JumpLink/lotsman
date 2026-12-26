@@ -149,7 +149,7 @@ export class LoginDialog {
         const group = new Adw.PreferencesGroup();
         for (const method of state.provider.methods) {
           const row = new Adw.ActionRow({
-            title: method.label,
+            title: _(method.label),
             subtitle:
               method.kind === 'key'
                 ? _('Paste a key from the provider’s console')
@@ -336,13 +336,15 @@ export class LoginDialog {
   }
 
   #renderKey(content: Gtk.Box, controller: LoginController, provider: LoginProvider): void {
-    content.append(plainLabel(`${provider.name}: API key`, ['title-3']));
+    content.append(plainLabel(fmt(_('{provider}: API key'), { provider: provider.name }), ['title-3']));
     content.append(
       plainLabel(
-        'Paste the key from the provider’s console. It goes to the agent, which stores it; Lotsman keeps nothing.',
+        _(
+          'Paste the key from the provider’s console. It goes to the agent, which stores it; Lotsman keeps nothing.',
+        ),
       ),
     );
-    const entry = new Adw.PasswordEntryRow({ title: 'API key' });
+    const entry = new Adw.PasswordEntryRow({ title: _('API key') });
     const group = new Adw.PreferencesGroup();
     group.add(entry);
     content.append(group);
@@ -364,7 +366,7 @@ export class LoginDialog {
     method: LoginMethod,
     missing: readonly LoginField[],
   ): void {
-    content.append(plainLabel(`${provider.name}: ${method.label}`, ['title-3']));
+    content.append(plainLabel(`${provider.name}: ${_(method.label)}`, ['title-3']));
     const group = new Adw.PreferencesGroup();
     const read: Array<() => [string, string]> = [];
     for (const field of missing) {
@@ -392,7 +394,7 @@ export class LoginDialog {
     content.append(group);
     content.append(
       button(
-        'Continue',
+        _('Continue'),
         () => void controller.submitFields(provider, method, Object.fromEntries(read.map((get) => get()))),
         true,
       ),

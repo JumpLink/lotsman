@@ -9,7 +9,9 @@
  * Pure: the window says when a conversation begins and ends and does the speaking.
  */
 
-import { _, _n, fmt, sayableTitle } from '@lotsman/core';
+import { fmt, sayableTitle } from '@lotsman/core';
+
+import { _, _n } from '../i18n.ts';
 
 export type VoiceNoticeKind = 'finished' | 'failed' | 'waiting';
 

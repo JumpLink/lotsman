@@ -163,6 +163,7 @@ app/src/frontends/gui/memory-page.ts
 app/src/frontends/gui/model-install.ts
 app/src/frontends/gui/model-policy-hook.ts
 app/src/frontends/gui/old-files-page.ts
+app/src/frontends/gui/other-ways.ts
 app/src/frontends/gui/page-list.ts
 app/src/frontends/gui/preferences.ts
 app/src/frontends/gui/priel-prefix.ts

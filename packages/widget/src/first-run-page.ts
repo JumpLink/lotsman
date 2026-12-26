@@ -1,5 +1,5 @@
 /**
- * Draws `firstRunView` (`@lotsman/core`): the first page of an embedded chat on a computer without an agent. One
+ * Draws `firstRunView` (`@lotsman/core`): the first page on a computer without an agent. One
  * button, what it fetches right under it, and the other ways in below. Decides nothing.
  */
 
@@ -42,7 +42,8 @@ export class FirstRunPage {
   #rows: [Adw.PreferencesGroup, Gtk.Widget][] = [];
   #listed = '';
 
-  constructor(view: FirstRunView, handlers: FirstRunHandlers) {
+  /** `others`: the host's own ways in, at the end. */
+  constructor(view: FirstRunView, handlers: FirstRunHandlers, others?: Gtk.Widget) {
     this.#handlers = handlers;
     this.#button.connect('clicked', handlers.onFetch);
     this.#stop.connect('clicked', handlers.onStop);
@@ -57,6 +58,7 @@ export class FirstRunPage {
       this.#note,
       this.#adapters,
       this.#refused,
+      ...(others ? [others] : []),
     ])
       column.append(part);
     // In a bin of its own: Adwaita adds a wide gap of its own to a box right in a status page's clamp.

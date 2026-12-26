@@ -23,6 +23,12 @@ out=$(run 60 lotsman agents --use opencode:bundled) || fail "the command line do
 grep -q '/app/lib/agents/opencode' <<<"$out" || fail "the shipped opencode is not found" "$out"
 echo "ok   installs, and finds its opencode"
 
+# English with LANGUAGE, because a runtime installed for another language has no German locale. C.UTF-8 ignores it.
+out=$(dbus-run-session -- timeout 30 flatpak --user run --env=LANG=en_US.UTF-8 --env=LANGUAGE=de --command=lotsman "$app" \
+  --help </dev/null 2>&1) || fail "the command line does not start in German" "$out"
+grep -q 'Sitzung' <<<"$out" || fail "it does not speak German" "$out"
+echo "ok   it speaks German"
+
 out=$(run 90 lotsman agents --check opencode:bundled) || fail "the shipped opencode does not start" "$out"
 echo "ok   the shipped opencode starts and opens a session"
 

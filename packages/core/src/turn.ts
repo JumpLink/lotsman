@@ -31,6 +31,7 @@ import type { TranscriptEntry } from '@lotsman/session';
 
 import type { TurnState } from './composer-state.ts';
 import type { FailureKind } from './failure.ts';
+import { _ } from './i18n.ts';
 import type { PermissionDecision } from './permission.ts';
 
 export type { FailureKind, TurnState };
@@ -246,7 +247,7 @@ export function agentStatus(attachment: AgentAttachment): AgentStatus {
       // the composer could not send the one message that would have started anything.
       return { attached: true, note: '' };
     case 'attaching':
-      return { attached: false, note: 'Starting the agent…' };
+      return { attached: false, note: _('Starting the agent…') };
     case 'attached':
       return { attached: true, note: '' };
     case 'gone':

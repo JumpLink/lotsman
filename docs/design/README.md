@@ -45,7 +45,7 @@ in [dev-fixtures.md](../dev-fixtures.md).
 | Permission request | ![](screenshots/permission.png) | |
 | First run (new chat) | ![](screenshots/first-run.png) | |
 | Start with earlier chats, none open | ![](screenshots/startup.png) | |
-| No agent found | ![](screenshots/no-agent.png) | |
+| First run without an agent | ![](screenshots/no-agent.png) | |
 | Notice banner | ![](screenshots/notice.png) | |
 | Provider onboarding (no provider connected) | ![](screenshots/onboarding.png) | |
 | Composer blocked by a host's model policy | ![](screenshots/model-policy.png) | |

@@ -18,6 +18,7 @@ import {
   distFor,
   effectiveCatalog,
   installAgent,
+  installedEntry,
   installedPath,
   isInstalled,
   type BundledAgent,
@@ -44,6 +45,26 @@ function agent(over: Partial<BundledAgent> = {}): BundledAgent {
     ...over,
   };
 }
+
+const ELSEWHERE = agent({
+  elsewhere: [
+    {
+      os: 'win32',
+      arch: 'x86_64',
+      url: 'https://example.invalid/windows.tgz',
+      sha256: SHA,
+      size: BYTES.byteLength,
+      binary: 'bin/demo-cli.exe',
+    },
+    {
+      os: 'darwin',
+      arch: 'aarch64',
+      url: 'https://example.invalid/mac.tgz',
+      sha256: SHA,
+      size: BYTES.byteLength,
+    },
+  ],
+});
 
 const respond =
   (body: Uint8Array, status = 200): typeof fetch =>
@@ -90,6 +111,14 @@ export default async () => {
       expect(distFor(agent(), 'linux', 'arm64')!.arch).toBe('aarch64');
     });
 
+    await it('has a pin for macOS and Windows only where the catalog names one', async () => {
+      expect(distFor(ELSEWHERE, 'win32', 'x64')!.url).toContain('windows');
+      expect(distFor(ELSEWHERE, 'darwin', 'arm64')!.url).toContain('mac');
+      expect(distFor(ELSEWHERE, 'darwin', 'x64')).toBe(null);
+      expect(distFor(ELSEWHERE, 'win32', 'arm64')).toBe(null);
+      expect(distFor(ELSEWHERE, 'linux', 'x64')!.arch).toBe('x86_64');
+    });
+
     await it('has no pin for another platform or architecture', async () => {
       expect(distFor(agent(), 'win32', 'x64')).toBe(null);
       expect(distFor(agent(), 'darwin', 'arm64')).toBe(null);
@@ -110,6 +139,21 @@ export default async () => {
         expect(existsSync(program)).toBe(true);
         expect(isInstalled(entry, dir)).toBe(true);
         expect(leftovers(dir).join()).toBe('1.0.0');
+      });
+    });
+
+    await it('finds the program under the name it has on Windows', async () => {
+      await withDataDir(async (dir) => {
+        const windows = { platform: 'win32', arch: 'x64' } as const;
+        const program = await installAgent(ELSEWHERE, dir, {
+          ...windows,
+          fetch: respond(BYTES),
+          unpack: unpackBinary('bin/demo-cli.exe'),
+        });
+        expect(program.endsWith('demo-cli.exe')).toBe(true);
+        expect(isInstalled(ELSEWHERE, dir, 'win32')).toBe(true);
+        expect(isInstalled(ELSEWHERE, dir, 'linux')).toBe(false);
+        expect(installedEntry(ELSEWHERE, dir, 'win32').binary).toBe('bin/demo-cli.exe');
       });
     });
 

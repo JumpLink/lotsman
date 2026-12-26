@@ -11,7 +11,7 @@
  * `packages/widget/src/css.ts` before adding one.
  *
  * `.lotsman-calm` is the one class that crosses the line: the rule is the widget's (its own empty
- * states carry it) and `window.blp`'s idle and no-agent pages carry it too, which is what makes
+ * states carry it) and `window.blp`'s idle page carries it too, which is what makes
  * them look like the pages the widget would have drawn there.
  */
 
