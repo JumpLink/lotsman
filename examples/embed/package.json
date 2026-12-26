@@ -12,8 +12,8 @@
     "start": "gjs -m dist/main.gjs.mjs"
   },
   "dependencies": {
-    "@lotsman/core": "^0.9.1",
-    "@lotsman/widget": "^0.9.1"
+    "@lotsman/core": "^0.9.2",
+    "@lotsman/widget": "^0.9.2"
   },
   "devDependencies": {
     "@girs/adw-1": "^5.5.0",
