@@ -4,6 +4,16 @@ Notable changes to Lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
+## Unreleased
+
+### Added
+
+- **Reach your devices over the internet** ([ADR 0059](docs/adr/0059-devices-over-the-internet.md)), through a small relay
+  you run yourself. *Preferences → Devices → Over the internet* takes the line the relay prints, and each device has a
+  switch, off at first. On the command line it is `lotsman devices relay`. The relay passes everything on and can read none
+  of it. A device says "Connected now, over the internet" while it is used.
+- ***Lost a device?* under the paired devices** locks one out and says what is left to do: the other devices and the relay.
+
 ## 0.9.2 — 2026-12-26
 
 Fixes for apps that embed the chat, and for messages between sessions.

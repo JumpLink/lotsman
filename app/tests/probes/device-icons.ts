@@ -130,9 +130,15 @@ async function main(): Promise<void> {
     revoked: false,
     connected: online,
     lastSeen: Date.now() - 3_600_000,
+    internet: false,
+    relayed: false,
+    internetState: null,
   }));
   const page = new DevicesPage({
-    manager: { list: () => ({ devices: views, problem: null }) } as unknown as DeviceManager,
+    manager: {
+      list: () => ({ devices: views, problem: null }),
+      relay: () => ({ relay: null }),
+    } as unknown as DeviceManager,
     nodeState: () => 'own' as never,
     look: (id) => MACHINES.find((machine) => machine.id === id)?.look,
   });

@@ -5,13 +5,21 @@
  */
 
 import { FileInbox } from './file-inbox.ts';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { DeviceList, loadOrCreateIdentity, type DeviceIdentity } from '@gjsify/peer';
+import {
+  DeviceList,
+  loadOrCreateIdentity,
+  loadRelayAccess,
+  saveRelayAccess,
+  type DeviceIdentity,
+  type RelayAccess,
+} from '@gjsify/peer';
 import {
   DeviceNode,
   NodeLock,
+  isInternetState,
   type DevicePresence,
   type DeviceStore,
   parseDeviceList,
@@ -31,6 +39,10 @@ interface DevicePaths {
   readonly nodeLockFile: string;
   /** Who is connected, as the process running the node last wrote it. */
   readonly presenceFile: string;
+  /** The relay's address and this device's key for it (ADR 0059). */
+  readonly relayFile: string;
+  /** The secrets this device shares with others to meet them there. */
+  readonly relayRoomsFile: string;
 }
 
 export function devicePaths(stateDir: string): DevicePaths {
@@ -41,6 +53,8 @@ export function devicePaths(stateDir: string): DevicePaths {
     devicesFile: join(dir, 'devices.json'),
     nodeLockFile: join(dir, 'node.lock'),
     presenceFile: join(dir, 'presence.json'),
+    relayFile: join(dir, 'relay.json'),
+    relayRoomsFile: join(dir, 'relay-rooms.json'),
   };
 }
 
@@ -74,7 +88,27 @@ export function deviceStore(paths: DevicePaths): DeviceStore {
     presence: () => readPresence(paths),
     nodePort: () => readNodePort(paths),
     identity: () => deviceIdentity(paths),
+    relay: {
+      read: () => readRelay(paths),
+      write: (access) => {
+        ensureDir(paths.dir);
+        if (access) saveRelayAccess(paths.relayFile, access);
+        else rmSync(paths.relayFile, { force: true });
+      },
+    },
   };
+}
+
+/** The relay as set up on this device. A file that cannot be read is reported: without it, no relay. */
+export function readRelay(paths: DevicePaths): { access?: RelayAccess; problem?: string } {
+  try {
+    const access = loadRelayAccess(paths.relayFile);
+    return access ? { access } : {};
+  } catch (error) {
+    return {
+      problem: `relay.json could not be read (${error instanceof Error ? error.message : String(error)})`,
+    };
+  }
 }
 
 /** A presence file older than this is a node that is gone: nobody is connected. */
@@ -94,7 +128,12 @@ export function readPresence(paths: DevicePaths, now: () => number = Date.now): 
       devices?: DevicePresence[];
     };
     const fresh = now() - Date.parse(file.writtenAt ?? '') <= PRESENCE_FRESH_MS;
-    return (file.devices ?? []).map((entry) => ({ ...entry, connected: fresh && entry.connected === true }));
+    return (file.devices ?? []).map(({ internet, relayed, ...entry }) => ({
+      ...entry,
+      connected: fresh && entry.connected === true,
+      ...(fresh && relayed === true ? { relayed } : {}),
+      ...(fresh && isInternetState(internet) ? { internet } : {}),
+    }));
   } catch {
     return [];
   }
@@ -138,7 +177,10 @@ export function presenceWriter(
 ): (devices: readonly DevicePresence[], port?: number) => void {
   let written = { said: '', at: -Infinity };
   return (devices, port) => {
-    const said = JSON.stringify([port, devices.map(({ id, connected }) => [id, connected])]);
+    const said = JSON.stringify([
+      port,
+      devices.map(({ id, connected, relayed, internet }) => [id, connected, relayed, internet]),
+    ]);
     if (said === written.said && Math.abs(now() - written.at) < PRESENCE_REWRITE_MS) return;
     writePresence(paths, devices, port);
     written = { said, at: now() };
@@ -185,6 +227,13 @@ export function openDeviceNode(options: {
   prune();
   const timer = setInterval(prune, 60 * 60 * 1000) as unknown as { unref?: () => void };
   timer.unref?.();
+  let relayProblem = '';
+  const relayAccess = (): RelayAccess | undefined => {
+    const { access, problem = '' } = readRelay(paths);
+    if (problem !== relayProblem && problem !== '') options.log(problem);
+    relayProblem = problem;
+    return access;
+  };
   const node = new DeviceNode({
     identity: deviceIdentity(paths),
     devices,
@@ -204,6 +253,7 @@ export function openDeviceNode(options: {
       },
     },
     ...(options.port !== undefined ? { port: options.port } : {}),
+    relay: { access: relayAccess, roomsFile: paths.relayRoomsFile },
     log: options.log,
   });
   const sayPresence = presenceWriter(paths);

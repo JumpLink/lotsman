@@ -70,6 +70,7 @@ packages/core/src/day.ts
 packages/core/src/delivery.ts
 packages/core/src/device-look.ts
 packages/core/src/device-manager.ts
+packages/core/src/devices-internet.ts
 packages/core/src/devices.ts
 packages/core/src/devtools-deny.ts
 packages/core/src/dictation-context.ts

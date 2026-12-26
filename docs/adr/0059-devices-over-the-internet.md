@@ -52,6 +52,9 @@ anyway, and it can carry the traffic itself.
    their channel whenever they meet **directly**, never over the relay. So an existing pairing needs one
    meeting on the LAN and no new pairing. The room is `HMAC-SHA256(secret, UTC date)`. A device waits in
    today's room and dials today's, yesterday's and tomorrow's.
+   The secret is exchanged with every paired device, also while its internet access is off (point 14), so
+   that the person can turn it on later from anywhere. While it is off the secret is not used: this device
+   neither waits for the other one at the relay nor dials it there.
 8. **A certificate of its own for this path.** The relay could answer the TLS handshake itself and would
    see the certificate. So a relayed channel uses a second certificate that does not contain the device id.
    The devices exchange its fingerprint together with the room secret.
@@ -68,8 +71,10 @@ anyway, and it can carry the traffic itself.
     request, finishes its requests and file transfers, and closes when both sides are done.
 13. **Tunnels move along** (plan 5.2). An open chat with a session on another device is a tunnel: a stream of
     frames, no request, so `@gjsify/peer` does not finish it on the old channel. Lotsman numbers the frames
-    and continues the tunnel on the new channel, in order. If a frame got lost, the tunnel ends, as it does
-    today when a device goes away, and is never continued with a gap.
+    and keeps each one until the other device confirmed it. On a new channel each side says from which
+    number on it needs them. This holds in both directions, so a chat also goes on when a phone leaves the
+    house. Without a channel a tunnel waits 30 s. If a frame cannot be sent again, the tunnel ends. It never
+    goes on with a gap. With an older Lotsman on the other device it ends with the channel, as before.
 14. **Configuration.** The relay is entered on each device (`lotsman devices relay`, *Preferences → Devices*).
     Access over the internet is **off for every device** until the person turns it on for that device. A
     pairing code does not carry the relay: a screenshot of it must not keep working. Access key and room

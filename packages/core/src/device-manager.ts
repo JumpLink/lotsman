@@ -19,10 +19,14 @@ import { networkInterfaces } from 'node:os';
 import {
   PairingSession,
   PeerEndpoint,
+  enrolAtRelay,
   parsePairingUri,
+  parseRelayInvite,
+  parseRelayUrl,
   type Device,
   type DeviceIdentity,
   type DeviceList,
+  type RelayAccess,
 } from '@gjsify/peer';
 
 import {
@@ -36,6 +40,14 @@ import {
   renameDevice,
   type DeviceRight,
 } from './devices.ts';
+import {
+  lostDeviceSteps,
+  mayMeetOverInternet,
+  relayStatus,
+  setInternet,
+  setUpProblem,
+  type InternetState,
+} from './devices-internet.ts';
 import { _, fmt } from './i18n.ts';
 import { DEVICE_LISTEN_HOST, type DevicePresence } from './questions/device-node.ts';
 
@@ -50,6 +62,12 @@ export interface DeviceStore {
   nodePort?(): number | null;
   /** This device's keys; generated on first use. */
   identity(): DeviceIdentity;
+  /** The person's relay and this device's key for it (ADR 0059). Absent: this host keeps none. */
+  readonly relay?: {
+    read(): { access?: RelayAccess; problem?: string };
+    /** `null` removes it. */
+    write(access: RelayAccess | null): void;
+  };
 }
 
 export type Failure = { readonly ok: false; readonly message: string };
@@ -66,6 +84,20 @@ export interface DeviceView {
   readonly connected: boolean;
   /** When it was last seen (ms since the epoch), if ever. */
   readonly lastSeen: number | null;
+  /** It may be met over the internet (ADR 0059). */
+  readonly internet: boolean;
+  /** Connected through the relay right now. */
+  readonly relayed: boolean;
+  /** `null` while no node runs, no relay is set up or it may not. */
+  readonly internetState: InternetState | null;
+}
+
+/** The relay as a surface shows it. */
+export interface RelayView {
+  /** Its name, without the parts nobody needs to read. */
+  readonly host: string;
+  readonly url: string;
+  readonly status: string;
 }
 
 /** Non-loopback IPv4 addresses with the port: what a pairing code offers the other device to dial. */
@@ -112,15 +144,23 @@ function view(device: Device, connected: boolean, seen?: DevicePresence): Device
     revoked: device.revokedAt !== undefined,
     connected: connected && device.revokedAt === undefined,
     lastSeen: lastSeen > 0 ? lastSeen : null,
+    internet: mayMeetOverInternet(device),
+    relayed: connected && seen?.relayed === true,
+    internetState: seen?.internet ?? null,
   };
+}
+
+function hostOf(url: string): string {
+  const { host, port, isSecure } = parseRelayUrl(url);
+  return port === (isSecure ? 443 : 80) ? host : `${host}:${port}`;
 }
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** One line under a device's name: connected now, revoked, when it was last seen, or never. */
 export function deviceStatus(device: DeviceView): string {
-  if (device.revoked) return _('Revoked');
-  if (device.connected) return _('Connected now');
+  if (device.revoked) return _('Locked out');
+  if (device.connected) return device.relayed ? _('Connected now, over the internet') : _('Connected now');
   if (device.lastSeen === null) return _('Not seen yet');
   return fmt(_('Last seen {when}'), {
     when: new Date(device.lastSeen).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
@@ -217,6 +257,50 @@ export class DeviceManager {
   /** One right on or off, as a switch does it. */
   setRight(query: string, right: DeviceRight, on: boolean): Done<{ device: DeviceView }> | Failure {
     return this.#rights(query, [right], on);
+  }
+
+  /** Whether the device may be met over the relay. Off for every new device. */
+  setInternet(query: string, on: boolean): Done<{ device: DeviceView }> | Failure {
+    return this.#change(query, (list, device) => {
+      if (on && device.revokedAt !== undefined)
+        return { ok: false, message: fmt(_('{id} is revoked; pair it again first'), { id: device.id }) };
+      return { next: list, device: setInternet(list, device.id, on) };
+    });
+  }
+
+  /** The relay this device uses, `null` without one. `problem`: its file cannot be read. */
+  relay(): { relay: RelayView | null; problem?: string } {
+    const { access, problem } = this.#options.store.relay?.read() ?? {};
+    if (!access) return { relay: null, ...(problem ? { problem } : {}) };
+    return {
+      relay: { host: hostOf(access.url), url: access.url, status: relayStatus(this.list().devices) },
+    };
+  }
+
+  /** `invite` is the line `gjsify-relay add` shows. `ca`: the authority that signed the relay's certificate. */
+  async setUpRelay(invite: string, ca?: string): Promise<Done<{ host: string }> | Failure> {
+    const { relay } = this.#options.store;
+    if (!relay) return { ok: false, message: _('This device cannot use a relay.') };
+    try {
+      const { url, code } = parseRelayInvite(invite);
+      relay.write(await enrolAtRelay({ url, ...(ca !== undefined ? { ca } : {}) }, code));
+      return { ok: true, host: hostOf(url) };
+    } catch (error) {
+      return { ok: false, message: setUpProblem(error) };
+    }
+  }
+
+  removeRelay(): void {
+    this.#options.store.relay?.write(null);
+  }
+
+  /** What else has to be done when this device is lost, in order. */
+  lostSteps(id: string): string[] {
+    const others = this.list().devices.filter((device) => !device.revoked && device.id !== id);
+    return lostDeviceSteps(
+      others.map(({ name }) => name),
+      this.relay().relay?.host ?? null,
+    );
   }
 
   #rights(query: string, names: readonly string[], on: boolean): Done<{ device: DeviceView }> | Failure {
