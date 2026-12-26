@@ -20,6 +20,30 @@
           "size": 112482911
         }
       ],
+      "elsewhere": [
+        {
+          "os": "darwin",
+          "arch": "aarch64",
+          "url": "https://registry.npmjs.org/@opencode/cli-darwin-arm64/-/cli-darwin-arm64-2.1.4.tgz",
+          "sha256": "daa2fe04f27885090dccaeed9e0d6514bc80a7849ccb0a9d94521b383851bfa5",
+          "size": 100581765
+        },
+        {
+          "os": "darwin",
+          "arch": "x86_64",
+          "url": "https://registry.npmjs.org/@opencode/cli-darwin-x64/-/cli-darwin-x64-2.1.4.tgz",
+          "sha256": "58677f9cab0cfbaf340a7eebf434035183bf1da6fb6a3a4134444a3206d6b3fe",
+          "size": 105696933
+        },
+        {
+          "os": "win32",
+          "arch": "x86_64",
+          "url": "https://registry.npmjs.org/@opencode/cli-windows-x64/-/cli-windows-x64-2.1.4.tgz",
+          "sha256": "cdd10a40552893d72e5a6920d63cebff1e9c056a2d28f77cf617267d453720c1",
+          "size": 116673623,
+          "binary": "package/bin/opencode.exe"
+        }
+      ],
       "command": [
         "acp"
       ],

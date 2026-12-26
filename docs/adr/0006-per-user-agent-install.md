@@ -8,6 +8,13 @@
 
 > **Amended by [ADR 0038](0038-the-persons-own-agents-first.md):** the bundled or per-user copy is
 > now the default only when the person has no agent of their own.
+>
+> **Amended 2026-12-26 — a button in the window, and macOS and Windows.** Somebody without an agent sees one page with
+> one button: what is downloaded, how large it is and from where, then the progress and *Stop*, or a plain error and
+> *Try Again*. It is the page of the embedded chat ([ADR 0062](0062-a-hosts-limits-for-every-agent.md)), drawn by
+> `FirstRun`. Nothing is downloaded before the tap, and the chat opens without a restart. The install command, Claude
+> Code and Pi are behind *Other Ways*. The catalog's `elsewhere` pins the archives for macOS and Windows; a system
+> without a pin has no button. `.github/workflows/agent-downloads.yml` fetches and starts each pin on its own system.
 
 ## Context
 
@@ -45,8 +52,8 @@ The catalog (`bundled-agents.json`) already pins what a build may ship: version,
 
 - Non-Flatpak packages need no bundled agent; #95 item 1 of the Steuererklärung shrinks to "ask,
   then call `installAgent`".
-- Linux x86_64 and aarch64 only, because the catalog pins only those. Windows and macOS need an
-  `os` field and pins.
+- `dist` pins Linux x86_64 and aarch64, which is what a Flatpak can bring along. macOS and Windows are in
+  `elsewhere`, with their `os`.
 - Updates are as slow as lotsman releases. An externally updated catalog would need a signature; it
   is built only if that proves too slow.
 - Old versions are pruned after a successful install, so the directory holds one copy.

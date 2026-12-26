@@ -79,7 +79,6 @@ import { descendantsOf } from '../../core/tree-collapse.ts';
 import type { AgentCallLimits } from '../../core/agent-calls.ts';
 import { _, _n, fmt } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
-import Gdk from '@girs/gdk-4.0';
 import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import GObject from '@girs/gobject-2.0';
@@ -121,6 +120,8 @@ import {
   type AdapterOffer,
   type AgentCommand,
   type ConfirmationAction,
+  type AgentLook,
+  type AgentSetup,
   type EmptyStateView,
   OWN_MCP_AGENTS,
   ownMcpMark,
@@ -193,7 +194,7 @@ import {
   unsentImagesLine,
 } from '@lotsman/core';
 import {
-  AdapterDialog,
+  FirstRun,
   keyboardInsetFor,
   LotsmanChat,
   type KeyboardInset,
@@ -248,6 +249,7 @@ import {
 } from '../../core/voice-notices.ts';
 import { pageSessions } from '../../core/page-sessions.ts';
 import { knownFolder, speakStart } from '../../core/spoken-start.ts';
+import { otherWays } from './other-ways.ts';
 import { PageList } from './page-list.ts';
 import { buildStartCard } from './start-card.ts';
 import { DiedAtWork } from '../../core/died-at-work.ts';
@@ -432,6 +434,12 @@ function readAtStart(loadSessions: () => readonly SessionRecord[]): StartRead {
     return { records: [], error };
   }
 }
+
+/** What the window takes over when somebody without an agent got one. */
+export type FoundAgent = Pick<
+  MainWindowOptions,
+  'agent' | 'agentSource' | 'newChatAgents' | 'adapterOffers' | 'notice'
+>;
 
 export interface MainWindowOptions {
   /**
@@ -646,6 +654,12 @@ export interface MainWindowOptions {
   readonly preferences?: PreferencesActions;
   /** Nothing could be resolved: the content pane says so and Send is off. Absent: an agent exists. */
   readonly noAgent?: Extract<EmptyStateView, { kind: 'no-agent' }>;
+  /** With `noAgent`: what the first page offers, and what holds once there is an agent. */
+  readonly firstRun?: {
+    readonly setup: AgentSetup;
+    readonly look: AgentLook;
+    readonly found: () => FoundAgent;
+  };
   /** The privacy banner to show under the content header, until it is dismissed. */
   readonly notice?: NoticeView;
   /** Remember that the notice was dismissed. */
@@ -749,17 +763,8 @@ export class MainWindow extends Adw.ApplicationWindow {
    * `no-agent` slots. `window.blp` says why the app writes them; `LotsmanChat` decides when they show.
    */
   declare readonly _closedPage: Adw.StatusPage;
-  declare readonly _noAgentPage: Adw.StatusPage;
-  declare readonly _noAgentBody: Gtk.Label;
-  declare readonly _noAgentAdapters: Gtk.Box;
-  declare readonly _noAgentCommands: Gtk.Box;
-  declare readonly _noAgentCommand: Gtk.Label;
-  declare readonly _noAgentCopy: Gtk.Button;
-  declare readonly _noAgentDocs: Gtk.LinkButton;
-  declare readonly _noAgentPreferences: Gtk.Button;
 
   /** The no-agent page's adapter install (ADR 0038); a chat has its own for the new chat card. */
-  readonly #adapterDialog = new AdapterDialog();
   readonly #sessions: SessionLists;
   /**
    * The live conversations, one `LotsmanChat` each, and which one is on screen (ADR 0015).
@@ -787,7 +792,9 @@ export class MainWindow extends Adw.ApplicationWindow {
    * otherwise resize the pane it is not on, and its width would count against the 360 px floor.
    */
   readonly #stack = new Gtk.Stack({ vexpand: true, hhomogeneous: false, vhomogeneous: false });
-  readonly #options: MainWindowOptions;
+  /** Changed once at most: when somebody without an agent got one (`#agentFound`). */
+  #options: MainWindowOptions;
+  #loginAction: Gio.SimpleAction | null = null;
   /** The folder, permission mode and read-aloud choice the person made last: what the next chat starts with. */
   #lastCwd: string | null = null;
   /**
@@ -1118,17 +1125,16 @@ export class MainWindow extends Adw.ApplicationWindow {
             },
           }
         : {}),
-      ...(options.newChat !== null && !options.noAgent
+      ...(options.newChat !== null
         ? { onSubSession: (record: SessionRecord) => this.#startNewChat(record.id) }
         : {}),
     });
     this.#sessions.setMainId(this.#mainPin);
     // **The two TypeScript-built widgets into the template's two hosts.** The session list, and the
-    // stack the chats live in. The two idle pages are markup of this file's (`window.blp`), because
-    // their copy names this window's sidebar and lotsman's own installer; they are pages of the
-    // window's stack rather than slots of one chat, so no chat has to own them.
+    // stack the chats live in. The page for nothing open is markup of this file's (`window.blp`), because
+    // its copy names this window's sidebar; it is a page of the window's stack rather than a slot of one
+    // chat, so no chat has to own it. So is the first page (`#showFirstRun`).
     this.#stack.add_named(this._closedPage, 'closed');
-    this.#stack.add_named(this._noAgentPage, 'no-agent');
     this.#stack.visibleChildName = 'closed';
     this.#waitingBanner.connect('button-clicked', () => this.#openWaiting());
     const content = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
@@ -1171,7 +1177,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         chat: (backend) =>
           new LotsmanChat({
             backend,
-            agent: options.agent,
+            agent: this.#options.agent,
             newChat: null,
             allowCustomProviders: false,
             ...(options.priel
@@ -1249,7 +1255,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (this._split.collapsed && !this._split.showContent && visible && this.#askedCards.has(visible))
         this.#showPage('closed');
     });
-    if (options.noAgent) this.#showNoAgent(options.noAgent, options.preferences !== undefined);
+    if (options.firstRun) this.#showFirstRun(options.firstRun);
     if (options.notice) this.#showNotice(options.notice, options.rememberNotice);
     if (options.preferences) this.#installPreferences(app, options.preferences);
     this.#installNewChat(app);
@@ -1319,41 +1325,34 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
   }
 
-  /**
-   * The nothing-found page: what `emptyStateView` said, on screen, with the commands selectable.
-   *
-   * **The page is filled here and shown by the widget.** The copy names lotsman's own install command
-   * and its Preferences dialog, so writing it is the app's; deciding that `no-agent` is the state the
-   * conversation is in belongs to the widget, which is why the last line is a call rather than a
-   * `visibleChildName` assignment.
-   */
-  #showNoAgent(view: Extract<EmptyStateView, { kind: 'no-agent' }>, hasPreferences: boolean): void {
-    this._noAgentPage.title = view.title;
-    this._noAgentBody.label = view.body;
-    for (const offer of view.adapters) {
-      const install = new Gtk.Button({
-        label: fmt(_('Install the {agent} adapter…'), { agent: offer.label }),
-        halign: Gtk.Align.CENTER,
-        cssClasses: ['suggested-action', 'pill'],
-      });
-      install.connect('clicked', () =>
-        this.#adapterDialog.ask(this._noAgentPage, offer, {
-          installed: () => this.adapterChanged(offer.id),
-        }),
-      );
-      this._noAgentAdapters.append(install);
-    }
-    this._noAgentAdapters.visible = view.adapters.length > 0;
-    // The page has room for one command and `emptyStateView` offers one; a second would need a second card.
-    const command = view.commands[0] ?? '';
-    this._noAgentCommand.label = command;
-    this._noAgentCopy.connect('clicked', () => {
-      Gdk.Display.get_default()?.get_clipboard().set(command);
+  /** Nothing was found: the page that offers to fetch an agent, until there is one. */
+  #showFirstRun({ setup, look, found }: NonNullable<MainWindowOptions['firstRun']>): void {
+    const run: FirstRun = new FirstRun({
+      setup,
+      others: otherWays(look.download === null, () => void run.look()),
+      onReady: () => this.#agentFound(found()),
+      log: (line) => console.log(`lotsman: first agent — ${line}`),
     });
-    this._noAgentDocs.label = view.docsUrl;
-    this._noAgentDocs.uri = view.docsUrl;
-    this._noAgentPreferences.visible = hasPreferences;
+    this.#stack.add_named(run.widget, 'no-agent');
+    this.connect('destroy', () => run.stop());
+    void run.show(look);
     this.#showPage('no-agent');
+  }
+
+  /** There is an agent now: the window goes on as if it had been there at the start. */
+  #agentFound(found: FoundAgent): void {
+    if (this.#closing) return;
+    const { noAgent: _noAgent, firstRun: _firstRun, ...rest } = this.#options;
+    this.#options = { ...rest, ...found };
+    const onPage = this.#stack.visibleChildName === 'no-agent';
+    const open = this.#openRecord;
+    // Every chat so far was built to send nothing.
+    for (const chat of [...this.#pool.all]) this.#retire(chat);
+    if (found.notice) this.#showNotice(found.notice, this.#options.rememberNotice);
+    this.#loginAction?.set_enabled(this.#mayLogin());
+    if (onPage) this.#startNewChat();
+    else if (open) this.#open(open);
+    void this.#options.updates?.refresh();
   }
 
   /**
@@ -2986,14 +2985,17 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   #installLogin(): void {
     // Asked of the agent rather than of a chat, so no chat is built at startup just to answer it.
-    const action = new Gio.SimpleAction({
-      name: 'login',
-      enabled: loginUnavailableReason(this.#options.agent) === null || windowCanSignIn(this.#options.agent),
-    });
+    const action = new Gio.SimpleAction({ name: 'login', enabled: this.#mayLogin() });
+    this.#loginAction = action;
     action.connect('activate', () =>
       this.#chat.canSignIn ? this.#chat.openSignIn() : this.#chat.openLogin(),
     );
     this.add_action(action);
+  }
+
+  #mayLogin(): boolean {
+    const { agent } = this.#options;
+    return loginUnavailableReason(agent) === null || windowCanSignIn(agent);
   }
 
   /**
@@ -5540,11 +5542,10 @@ GObject.registerClass(
     // the right nesting.
     //
     // **Written out rather than imported from `window.blp`'s sidecar, because the sidecar cannot
-    // carry these.** `closedPage` and `noAgentPage` are declared *outside* the template (see
+    // carry these.** `closedPage` is declared *outside* the template (see
     // `window.blp`, and `chat.blp` for who parents them), and the blueprint emitter builds its
     // `InternalChildren` tuple from `template.children` alone — `@gjsify/blueprint`'s
-    // `deriveExports` in `src/typed-exports.mjs`. A generated list would therefore be eight ids,
-    // and the six no-agent labels this file fills would come back `undefined` at runtime. The
+    // `deriveExports` in `src/typed-exports.mjs`. A generated list would leave it out. The
     // `declare readonly _x` fields above are the matching half: with a literal list there is no
     // generated `Children` type to spread.
     InternalChildren: [
@@ -5569,14 +5570,6 @@ GObject.registerClass(
       'chatHost',
       'noticeBanner',
       'closedPage',
-      'noAgentPage',
-      'noAgentBody',
-      'noAgentAdapters',
-      'noAgentCommands',
-      'noAgentCommand',
-      'noAgentCopy',
-      'noAgentDocs',
-      'noAgentPreferences',
     ],
   },
   MainWindow,

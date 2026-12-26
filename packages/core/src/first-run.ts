@@ -1,6 +1,7 @@
 /**
- * The first page of an embedded chat on a computer without an agent (ADR 0062): what is missing, one button that
- * says what it fetches, and the other ways in behind it. Pure; `EmbeddedChat` draws it.
+ * The first page on a computer without an agent (ADR 0062): what is missing, one button that
+ * says what it fetches, and the other ways in behind it. Pure; `FirstRun` in the widget
+ * draws it.
  *
  * Written for somebody who has never heard of an agent. So no command, no terminal and no account, and where the
  * text will go is said here already, before anything is there to write into.
@@ -86,7 +87,8 @@ export function firstRunView(
     title: _('Set Up the Assistant'),
     body: fmt(
       _(
-        'The assistant needs {agent}, a free program. It is downloaded once and stays in the folder of this app.',
+        'The assistant needs {agent}, a free program that connects it to AI models. It is downloaded once and ' +
+          'stays in the folder of this app.',
       ),
       { agent: agent.title },
     ),

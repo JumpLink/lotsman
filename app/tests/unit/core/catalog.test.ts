@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { BUNDLED_AGENTS, BUNDLED_PREFIX, bundledProgram, parseBundledCatalog } from '@lotsman/core';
+import { BUNDLED_AGENTS, BUNDLED_PREFIX, bundledProgram, distFor, parseBundledCatalog } from '@lotsman/core';
 import manifest from '../../../../eu.jumplink.Lotsman.json' with { type: 'json' };
 import pkg from '../../../../package.json' with { type: 'json' };
 
@@ -109,6 +109,39 @@ export default async () => {
 
     await it('rejects a non-string env value', async () => {
       rejects((c) => (c.agents[0]!.env['DEMO_FLAG'] = true), /DEMO_FLAG/);
+    });
+
+    await it('takes archives for macOS and Windows beside the Linux ones, one per machine', async () => {
+      const other = (c: Catalog, over: Record<string, unknown> = {}) => ({
+        ...c.agents[0]!.dist[0],
+        os: 'win32',
+        ...over,
+      });
+      const catalog = valid();
+      catalog.agents[0]!['elsewhere'] = [
+        other(catalog, { binary: 'bin/demo.exe' }),
+        other(catalog, { os: 'darwin' }),
+      ];
+      expect(
+        parseBundledCatalog(catalog)
+          .agents[0]!.elsewhere!.map(({ os }) => os)
+          .join(),
+      ).toBe('win32,darwin');
+      rejects((c) => (c.agents[0]!['elsewhere'] = [other(c, { os: 'linux' })]), /os/);
+      rejects((c) => (c.agents[0]!['elsewhere'] = [other(c, { binary: '../demo.exe' })]), /binary/);
+      rejects((c) => (c.agents[0]!['elsewhere'] = [other(c), other(c)]), /twice/);
+    });
+
+    await it('pins opencode for every system Lotsman is packaged for', async () => {
+      const entry = BUNDLED_AGENTS.find(({ id }) => id === 'opencode')!;
+      for (const [platform, arch] of [
+        ['linux', 'x64'],
+        ['linux', 'arm64'],
+        ['darwin', 'x64'],
+        ['darwin', 'arm64'],
+        ['win32', 'x64'],
+      ] as const)
+        expect(distFor(entry, platform, arch)!.url).toContain(entry.version);
     });
 
     await it('rejects an empty dist and a repeated arch', async () => {

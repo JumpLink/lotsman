@@ -400,7 +400,7 @@ msgid "The agent says: {why}"
 msgstr "Der Agent sagt: {why}"
 
 #: app/src/core/memory-agent.ts:189 app/src/frontends/gui/memory-page.ts:103
-#: app/src/frontends/gui/window.blp:374
+#: app/src/frontends/gui/window.blp:279
 msgid "Memory Use"
 msgstr "Speicherbelegung"
 
@@ -691,8 +691,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr "Sa"
 
-#: app/src/core/session-host.ts:337 app/src/frontends/gui/window.ts:4275
-#: app/src/frontends/gui/window.ts:5219
+#: app/src/core/session-host.ts:337 app/src/frontends/gui/window.ts:4277
+#: app/src/frontends/gui/window.ts:5221
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
 
@@ -1602,7 +1602,7 @@ msgstr "listen startet noch"
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:308 app/src/frontends/gui/main.ts:609
+#: app/src/frontends/cli/listen.ts:308 app/src/frontends/gui/main.ts:618
 msgid "This device is still starting. Try again in a moment."
 msgstr "Dieses Gerät startet noch. Versuche es gleich noch einmal."
 
@@ -2571,7 +2571,7 @@ msgstr "Sitzung"
 
 #: app/src/frontends/gui/chat-folders.ts:235
 #: app/src/frontends/gui/session-list.ts:151
-#: app/src/frontends/gui/window.blp:470
+#: app/src/frontends/gui/window.blp:375
 msgid "Delete…"
 msgstr "Löschen …"
 
@@ -2589,7 +2589,7 @@ msgid "Continue All"
 msgstr "Alle fortsetzen"
 
 #: app/src/frontends/gui/continue-strip.ts:118
-#: app/src/frontends/gui/window.ts:4250
+#: app/src/frontends/gui/window.ts:4252
 msgid "OK"
 msgstr "OK"
 
@@ -2608,7 +2608,7 @@ msgstr "Immer"
 #: app/src/frontends/gui/continue-strip.ts:130
 #: app/src/frontends/gui/continue-strip.ts:144
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:881
+#: app/src/frontends/gui/window.ts:888
 msgid "Open"
 msgstr "Öffnen"
 
@@ -2974,12 +2974,13 @@ msgid "{done}, {count} kept"
 msgstr "{done}, {count} behalten"
 
 #: app/src/frontends/gui/disk-page.ts:116
-#: app/src/frontends/gui/disk-page.ts:125 app/src/frontends/gui/window.blp:388
+#: app/src/frontends/gui/disk-page.ts:125 app/src/frontends/gui/window.blp:293
 msgid "Disk Use"
 msgstr "Speicherplatz"
 
 #: app/src/frontends/gui/disk-page.ts:120
 #: app/src/frontends/gui/disk-page.ts:121
+#: app/src/frontends/gui/other-ways.ts:49
 msgid "Look Again"
 msgstr "Erneut nachsehen"
 
@@ -3091,17 +3092,17 @@ msgstr "Nachsehen nicht möglich"
 msgid "Removing {at} of {all}…"
 msgstr "{at} von {all} wird entfernt …"
 
-#: app/src/frontends/gui/main.ts:481
+#: app/src/frontends/gui/main.ts:490
 msgid "Can be switched only with Lotsman’s Pi extension"
 msgstr "Nur mit Lotsmans Pi-Erweiterung schaltbar"
 
-#: app/src/frontends/gui/main.ts:608
+#: app/src/frontends/gui/main.ts:617
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 "Die Sitzungen dieses Geräts laufen in lotsman listen; übernimm sie dort."
 
-#: app/src/frontends/gui/main.ts:1098
+#: app/src/frontends/gui/main.ts:1121
 msgid ""
 "Lotsman is an AI assistant for your computer that works with different "
 "providers. It answers questions, works on your files and takes care of tasks "
@@ -3187,7 +3188,7 @@ msgstr "Standardmäßig nur Lotsman"
 msgid "Only Lotsman on"
 msgstr "Nur Lotsman an"
 
-#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:3233
+#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:3235
 msgid "Undo"
 msgstr "Rückgängig"
 
@@ -3940,6 +3941,30 @@ msgstr "{size} frei gemacht"
 msgid "Nothing was removed"
 msgstr "Nichts wurde entfernt"
 
+#: app/src/frontends/gui/other-ways.ts:15
+msgid "For people with a Claude account"
+msgstr "Für Menschen mit einem Claude-Konto"
+
+#: app/src/frontends/gui/other-ways.ts:17
+msgid "For people who like to set things up themselves"
+msgstr "Für Menschen, die gern selbst einrichten"
+
+#: app/src/frontends/gui/other-ways.ts:22
+msgid "Other Ways"
+msgstr "Andere Wege"
+
+#: app/src/frontends/gui/other-ways.ts:32
+msgid "OpenCode in a Terminal"
+msgstr "OpenCode im Terminal"
+
+#: app/src/frontends/gui/other-ways.ts:40
+msgid "Copy"
+msgstr "Kopieren"
+
+#: app/src/frontends/gui/other-ways.ts:48
+msgid "Installed one?"
+msgstr "Eines installiert?"
+
 #: app/src/frontends/gui/page-list.ts:71 app/src/frontends/gui/page-list.ts:119
 msgid "All chats"
 msgstr "Alle Chats"
@@ -4072,7 +4097,6 @@ msgstr ""
 "gilt ab ihrer nächsten Anfrage."
 
 #: app/src/frontends/gui/preferences.ts:282
-#: app/src/frontends/gui/window.blp:330
 msgid "Preferences"
 msgstr "Einstellungen"
 
@@ -4294,8 +4318,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:995
 #: app/src/frontends/gui/session-list.ts:221
-#: app/src/frontends/gui/window.blp:348 app/src/frontends/gui/window.ts:2672
-#: app/src/frontends/gui/window.ts:3715
+#: app/src/frontends/gui/window.blp:253 app/src/frontends/gui/window.ts:2671
+#: app/src/frontends/gui/window.ts:3717
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -4396,7 +4420,7 @@ msgid "Another program"
 msgstr "Ein anderes Programm"
 
 #: app/src/frontends/gui/processor-page.ts:65
-#: app/src/frontends/gui/window.blp:381
+#: app/src/frontends/gui/window.blp:286
 msgid "Processor Use"
 msgstr "Prozessornutzung"
 
@@ -4511,7 +4535,7 @@ msgid "Point the camera at the code on the other device."
 msgstr "Richte die Kamera auf den Code auf dem anderen Gerät."
 
 #: app/src/frontends/gui/received-files.ts:44
-#: app/src/frontends/gui/window.blp:368
+#: app/src/frontends/gui/window.blp:273
 msgid "Received Files"
 msgstr "Empfangene Dateien"
 
@@ -4617,7 +4641,7 @@ msgstr "Ordner oder Branch ändern"
 
 #: app/src/frontends/gui/remote-sessions.ts:489
 #: app/src/frontends/gui/remote-sessions.ts:580
-#: app/src/frontends/gui/window.ts:2196
+#: app/src/frontends/gui/window.ts:2195
 msgid "New session"
 msgstr "Neue Sitzung"
 
@@ -4644,7 +4668,7 @@ msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
 #: app/src/frontends/gui/remote-sessions.ts:557
-#: app/src/frontends/gui/window.ts:1751
+#: app/src/frontends/gui/window.ts:1750
 msgid "Start"
 msgstr "Starten"
 
@@ -4695,12 +4719,12 @@ msgid "The session you are looking at."
 msgstr "Die Sitzung, die du gerade ansiehst."
 
 #: app/src/frontends/gui/session-list.ts:135
-#: app/src/frontends/gui/window.blp:419
+#: app/src/frontends/gui/window.blp:324
 msgid "Rename…"
 msgstr "Umbenennen…"
 
 #: app/src/frontends/gui/session-list.ts:137
-#: app/src/frontends/gui/window.blp:425
+#: app/src/frontends/gui/window.blp:330
 msgid "Start Over…"
 msgstr "Neu beginnen…"
 
@@ -4721,7 +4745,7 @@ msgid "Move to Device…"
 msgstr "Auf ein Gerät verschieben …"
 
 #: app/src/frontends/gui/session-list.ts:143
-#: app/src/frontends/gui/window.blp:437
+#: app/src/frontends/gui/window.blp:342
 msgid "Copy Session ID"
 msgstr "Sitzungs-ID kopieren"
 
@@ -4730,23 +4754,23 @@ msgid "End Agent and Its Background Work…"
 msgstr "Agent und Hintergrundarbeit beenden …"
 
 #: app/src/frontends/gui/session-list.ts:148
-#: app/src/frontends/gui/tidy-dialog.ts:58 app/src/frontends/gui/window.blp:458
+#: app/src/frontends/gui/tidy-dialog.ts:58 app/src/frontends/gui/window.blp:363
 msgid "Archive"
 msgstr "Archivieren"
 
 #: app/src/frontends/gui/session-list.ts:149
-#: app/src/frontends/gui/window.blp:189 app/src/frontends/gui/window.blp:464
-#: app/src/frontends/gui/window.ts:3331
+#: app/src/frontends/gui/window.blp:189 app/src/frontends/gui/window.blp:369
+#: app/src/frontends/gui/window.ts:3333
 msgid "Unarchive"
 msgstr "Zurückholen"
 
 #: app/src/frontends/gui/session-list.ts:152
-#: app/src/frontends/gui/window.blp:445
+#: app/src/frontends/gui/window.blp:350
 msgid "Continue on this device"
 msgstr "Auf diesem Gerät fortsetzen"
 
 #: app/src/frontends/gui/session-list.ts:153
-#: app/src/frontends/gui/window.blp:450
+#: app/src/frontends/gui/window.blp:355
 msgid "Continue on this device without hand-over"
 msgstr "Auf diesem Gerät ohne Übergabe fortsetzen"
 
@@ -5121,7 +5145,7 @@ msgid "Checked on {time}"
 msgstr "Geprüft am {time}"
 
 #: app/src/frontends/gui/window.blp:72 app/src/frontends/gui/window.blp:75
-#: app/src/frontends/gui/window.blp:239
+#: app/src/frontends/gui/window.blp:237
 msgid "New chat"
 msgstr "Neuer Chat"
 
@@ -5142,11 +5166,11 @@ msgstr "Sitzungsmenü"
 msgid "This session is archived"
 msgstr "Diese Sitzung ist archiviert"
 
-#: app/src/frontends/gui/window.blp:221
+#: app/src/frontends/gui/window.blp:219
 msgid "No session open"
 msgstr "Keine Sitzung geöffnet"
 
-#: app/src/frontends/gui/window.blp:226
+#: app/src/frontends/gui/window.blp:224
 msgid ""
 "Pick a session from the list, or start a new chat. The agent starts when you "
 "send your first message."
@@ -5154,92 +5178,84 @@ msgstr ""
 "Wähle eine Sitzung aus der Liste oder beginne einen neuen Chat. Der Agent "
 "startet, sobald du deine erste Nachricht sendest."
 
-#: app/src/frontends/gui/window.blp:311 app/src/frontends/gui/window.blp:320
-msgid "Copy"
-msgstr "Kopieren"
-
-#: app/src/frontends/gui/window.blp:354
+#: app/src/frontends/gui/window.blp:259
 msgid "Archived Sessions"
 msgstr "Archivierte Sitzungen"
 
-#: app/src/frontends/gui/window.blp:360
+#: app/src/frontends/gui/window.blp:265
 msgid "Tidy Up…"
 msgstr "Aufräumen …"
 
-#: app/src/frontends/gui/window.blp:394
+#: app/src/frontends/gui/window.blp:299
 msgid "Only this device"
 msgstr "Nur dieses Gerät"
 
-#: app/src/frontends/gui/window.blp:431
+#: app/src/frontends/gui/window.blp:336
 msgid "Open Folder"
 msgstr "Ordner öffnen"
 
-#: app/src/frontends/gui/window.ts:880
+#: app/src/frontends/gui/window.ts:887
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:1140 app/src/frontends/gui/window.ts:1143
-#: app/src/frontends/gui/window.ts:2903 app/src/frontends/gui/window.ts:2919
+#: app/src/frontends/gui/window.ts:1146 app/src/frontends/gui/window.ts:1149
+#: app/src/frontends/gui/window.ts:2902 app/src/frontends/gui/window.ts:2918
 msgid "Details"
 msgstr "Details"
 
-#: app/src/frontends/gui/window.ts:1335
-msgid "Install the {agent} adapter…"
-msgstr "Adapter für {agent} installieren…"
-
-#: app/src/frontends/gui/window.ts:2903
+#: app/src/frontends/gui/window.ts:2902
 msgid "Got it"
 msgstr "Verstanden"
 
-#: app/src/frontends/gui/window.ts:3072
+#: app/src/frontends/gui/window.ts:3074
 msgid "The folder could not be opened: {reason}"
 msgstr "Der Ordner konnte nicht geöffnet werden: {reason}"
 
-#: app/src/frontends/gui/window.ts:3076
+#: app/src/frontends/gui/window.ts:3078
 msgid "it is not there"
 msgstr "er ist nicht da"
 
-#: app/src/frontends/gui/window.ts:3100
+#: app/src/frontends/gui/window.ts:3102
 msgid "Session ID copied"
 msgstr "Sitzungs-ID kopiert"
 
-#: app/src/frontends/gui/window.ts:3123
+#: app/src/frontends/gui/window.ts:3125
 msgid "Back to {parent}"
 msgstr "Zurück zu {parent}"
 
-#: app/src/frontends/gui/window.ts:3153
+#: app/src/frontends/gui/window.ts:3155
 msgid "The chat it belongs to is just being closed. Try again in a moment."
 msgstr ""
 "Der Chat, zu dem er gehört, wird gerade geschlossen. Versuche es gleich noch "
 "einmal."
 
-#: app/src/frontends/gui/window.ts:3166
+#: app/src/frontends/gui/window.ts:3168
 msgid "Tell the subagent “{name}”:"
 msgstr "Sag dem Subagenten „{name}“:"
 
-#: app/src/frontends/gui/window.ts:4020
+#: app/src/frontends/gui/window.ts:4022
 msgid "{n} chat stayed where it was"
 msgid_plural "{n} chats stayed where they were"
 msgstr[0] "{n} Chat blieb, wo er war"
 msgstr[1] "{n} Chats blieben, wo sie waren"
 
-#: app/src/frontends/gui/window.ts:4034
+#: app/src/frontends/gui/window.ts:4036
 msgid "Subagent of {parent}"
 msgstr "Subagent von {parent}"
 
-#: app/src/frontends/gui/window.ts:4117
+#: app/src/frontends/gui/window.ts:4119
 msgid "The session moved"
 msgstr "Die Sitzung ist umgezogen"
 
-#: app/src/frontends/gui/window.ts:4124 app/src/frontends/gui/window.ts:4212
+#: app/src/frontends/gui/window.ts:4126 app/src/frontends/gui/window.ts:4214
 msgid "This session cannot move now"
 msgstr "Diese Sitzung kann jetzt nicht umziehen"
 
-#: app/src/frontends/gui/window.ts:4127 app/src/frontends/gui/window.ts:4226
+#: app/src/frontends/gui/window.ts:4129 app/src/frontends/gui/window.ts:4228
 msgid "Did the session move?"
 msgstr "Ist die Sitzung umgezogen?"
 
-#: app/src/frontends/gui/window.ts:4130
+#: app/src/frontends/gui/window.ts:4132
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
@@ -5247,11 +5263,11 @@ msgstr ""
 "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht "
 "dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
 
-#: app/src/frontends/gui/window.ts:4139 app/src/frontends/gui/window.ts:4196
+#: app/src/frontends/gui/window.ts:4141 app/src/frontends/gui/window.ts:4198
 msgid "The session did not move"
 msgstr "Die Sitzung ist nicht umgezogen"
 
-#: app/src/frontends/gui/window.ts:4227
+#: app/src/frontends/gui/window.ts:4229
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 "Dieses Fenster hat den Umzug aus den Augen verloren. Sieh auf {device} nach. "
@@ -5264,6 +5280,9 @@ msgid ""
 msgstr ""
 "die Verzeichnisse dieses Build-Profils verwenden (development: das Fenster "
 "von build:app:dev)"
+
+#~ msgid "Install the {agent} adapter…"
+#~ msgstr "Adapter für {agent} installieren…"
 
 #~ msgid ""
 #~ "This session was cut off a second time while Lotsman was going on with "

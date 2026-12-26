@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-26 02:27+0100\n"
+"POT-Creation-Date: 2026-12-26 02:31+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1563,36 +1563,17 @@ msgstr ""
 msgid "Used within a day"
 msgstr ""
 
-#: packages/core/src/empty-state.ts:47
-msgid "No agent found"
-msgstr ""
-
-#: packages/core/src/empty-state.ts:52
-msgid ""
-"{agents} is installed, but Lotsman needs its adapter to talk to it. Install "
-"the adapter below, or install opencode with the command under it. Then start "
-"Lotsman again."
-msgstr ""
-
-#: packages/core/src/empty-state.ts:58
-msgid ""
-"Lotsman starts a coding agent but found none on this machine. Install "
-"opencode with the command below, or install the Claude Code adapter (claude-"
-"agent-acp) or Pi with its adapter (pi-acp) with npm, or install Lotsman from "
-"Flatpak, which bundles one. Then start Lotsman again."
-msgstr ""
-
-#: packages/core/src/empty-state.ts:65
+#: packages/core/src/empty-state.ts:33
 msgid "No agent found, so there is nothing to send to."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:78
+#: packages/core/src/empty-state.ts:45
 msgid ""
 "Bundled OpenCode, free models: time-limited, and use without an account is "
 "undocumented. What you send goes to that provider."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:85
+#: packages/core/src/empty-state.ts:52
 msgid "Got it"
 msgstr ""
 
@@ -1727,78 +1708,78 @@ msgid ""
 "again."
 msgstr ""
 
-#: packages/core/src/first-run.ts:45
+#: packages/core/src/first-run.ts:46
 msgid ""
 "The download did not finish. Check the internet connection and try again."
 msgstr ""
 
-#: packages/core/src/first-run.ts:48
+#: packages/core/src/first-run.ts:49
 msgid ""
 "What arrived is not the expected file, so it was thrown away. Try again "
 "later."
 msgstr ""
 
-#: packages/core/src/first-run.ts:51
+#: packages/core/src/first-run.ts:52
 msgid "It could not be stored. Is there enough free space on the disk?"
 msgstr ""
 
-#: packages/core/src/first-run.ts:53
+#: packages/core/src/first-run.ts:54
 msgid "There is no download for this kind of computer."
 msgstr ""
 
-#: packages/core/src/first-run.ts:55
+#: packages/core/src/first-run.ts:56
 msgid "The download was stopped. Nothing was kept."
 msgstr ""
 
-#: packages/core/src/first-run.ts:70
+#: packages/core/src/first-run.ts:71
 msgid "No Assistant on This Computer"
 msgstr ""
 
-#: packages/core/src/first-run.ts:72
+#: packages/core/src/first-run.ts:73
 msgid ""
 "The assistant needs a program that runs on this computer, and there is no "
 "download for this kind of computer. Install OpenCode, Claude Code or Pi "
 "yourself and start the app again."
 msgstr ""
 
-#: packages/core/src/first-run.ts:86
+#: packages/core/src/first-run.ts:87
 msgid "Set Up the Assistant"
 msgstr ""
 
-#: packages/core/src/first-run.ts:89
+#: packages/core/src/first-run.ts:90
 msgid ""
-"The assistant needs {agent}, a free program. It is downloaded once and stays "
-"in the folder of this app."
+"The assistant needs {agent}, a free program that connects it to AI models. "
+"It is downloaded once and stays in the folder of this app."
 msgstr ""
 
-#: packages/core/src/first-run.ts:93 packages/core/src/restore-folder.ts:119
+#: packages/core/src/first-run.ts:95 packages/core/src/restore-folder.ts:119
 msgid "Try Again"
 msgstr ""
 
-#: packages/core/src/first-run.ts:93
+#: packages/core/src/first-run.ts:95
 msgid "Download and Start"
 msgstr ""
 
-#: packages/core/src/first-run.ts:94
+#: packages/core/src/first-run.ts:96
 msgid "{agent} {version}, {size}, from {server}"
 msgstr ""
 
-#: packages/core/src/first-run.ts:106
+#: packages/core/src/first-run.ts:108
 msgid "Checking and unpacking…"
 msgstr ""
 
-#: packages/core/src/first-run.ts:107
+#: packages/core/src/first-run.ts:109
 msgid "{received} of {size}"
 msgstr ""
 
-#: packages/core/src/first-run.ts:113
+#: packages/core/src/first-run.ts:115
 msgid ""
 "You need no account: it starts with a free model. The provider of that model "
 "gets what you write and what the assistant reads for you, and may store it "
 "and train on it. You can connect a provider of your own afterwards."
 msgstr ""
 
-#: packages/core/src/first-run.ts:117
+#: packages/core/src/first-run.ts:119
 msgid ""
 "After that you connect a provider of your own. This app does not use the "
 "free models."
@@ -3403,7 +3384,7 @@ msgstr ""
 msgid "Neither yes nor no: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1827 packages/widget/src/embedded-chat.ts:157
+#: packages/widget/src/chat.ts:1827 packages/widget/src/first-run.ts:74
 msgid "Starting the assistant…"
 msgstr ""
 
@@ -3647,7 +3628,7 @@ msgstr ""
 msgid "Yes"
 msgstr ""
 
-#: packages/widget/src/embedded-chat.ts:110
+#: packages/widget/src/embedded-chat.ts:104
 msgid "Looking for an agent…"
 msgstr ""
 

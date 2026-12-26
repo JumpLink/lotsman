@@ -94,7 +94,7 @@ and drives. The rest is in the [host guide](../../docs/embedding.md).
 | `mcpServers` | `readonly McpServer[]` | Your MCP servers, sent unchanged in `session/new` and on reattach. Never read by lotsman past `type`. |
 | `noAgent` | `{ kind: 'no-agent', … }` | Nothing was found: Send is off, and `showNoAgent()` shows the `noAgentPage`. Take the value from `emptyStateView`. |
 | `closedPage` | `Gtk.Widget` | Your "nothing is open" page. Absent: that state renders nothing. |
-| `noAgentPage` | `Gtk.Widget` | Your "no agent found" page. Absent: that state renders nothing. |
+| `noAgentPage` | `Gtk.Widget` | Your page for that, for example `FirstRun`'s `widget`. Absent: that state renders nothing. |
 | `gate` | `(question) => 'ask' \| 'decline' \| Promise<…>` | Your permission policy, asked **before** the person. See below. |
 | `modelPolicy` | `(model: string) => 'allow' \| 'deny'` | Which models your data may reach. Absent: every model, which is lotsman's own window. See below. |
 | `limits` | `HostLimits` | Hold every agent to `mcpServers`: no shell, no files, no web, nothing of the person's settings, each call asked about ([ADR 0062](../../docs/adr/0062-a-hosts-limits-for-every-agent.md)). Absent: `gate`, `hostTools` and `confirmTool` see only what the agent asks about, and opencode asks about nothing. |

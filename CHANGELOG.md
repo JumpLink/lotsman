@@ -8,6 +8,12 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Somebody without an agent sets one up with one button**
+  ([ADR 0006](docs/adr/0006-per-user-agent-install.md)): the window says what OpenCode is, how large the download is and
+  where it comes from, shows the progress, and opens a chat without a restart. Without an account it starts with a free
+  model and the usual warning. If the download fails, the page says why in plain words and offers *Try Again*. This works on
+  macOS and Windows too. Claude Code, Pi and the install command are behind *Other Ways*. For hosts: `FirstRun` in the
+  widget is this page, and `emptyStateView` holds only why nothing can be sent.
 - **The main session has a page for talking**
   ([ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md), slice 4): the last exchange in large type, your
   sessions under it, and one large button at the bottom that says what a tap does. Typing, all chats and the chat as it
