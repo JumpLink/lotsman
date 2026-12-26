@@ -6,7 +6,7 @@
 # Installs into a throwaway place and runs in a throwaway home: nothing of the person's is read or changed. The
 # runtime comes from the system, or from Flathub. Sends no message to a model. Needs flatpak, dbus-run-session, xvfb-run.
 set -euo pipefail
-file=$(realpath "$1"); app=eu.jumplink.Lotsman
+file=$(realpath "$1"); here=$(dirname "$(realpath "$0")"); app=eu.jumplink.Lotsman
 place=$(mktemp -d /var/tmp/lotsman-flatpak-check.XXXXXX)
 cleanup() { flatpak --user kill "$app" >/dev/null 2>&1 || true; rm -rf "$place"; }
 trap cleanup EXIT
@@ -22,6 +22,11 @@ flatpak --user install -y --noninteractive "$file" || fail "the file does not in
 out=$(run 60 lotsman agents --use opencode:bundled) || fail "the command line does not start" "$out"
 grep -q '/app/lib/agents/opencode' <<<"$out" || fail "the shipped opencode is not found" "$out"
 echo "ok   installs, and finds its opencode"
+
+want=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$here/../app/package.json")
+out=$(run 30 lotsman --version) || fail "it does not tell its version" "$out"
+grep -qxF "$want" <<<"$out" || fail "it does not say that it is $want" "$out"
+echo "ok   it knows its version"
 
 # English with LANGUAGE, because a runtime installed for another language has no German locale. C.UTF-8 ignores it.
 out=$(dbus-run-session -- timeout 30 flatpak --user run --env=LANG=en_US.UTF-8 --env=LANGUAGE=de --command=lotsman "$app" \

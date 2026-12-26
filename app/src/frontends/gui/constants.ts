@@ -27,8 +27,8 @@ export const APP_ID = APP_ID_NOW;
 /** What the window and the about dialog call the app. */
 export const APP_NAME = buildProfile === 'development' ? 'Lotsman (Dev)' : 'Lotsman';
 
-/** Read from the package so the about dialog cannot drift from the installed version. */
-export const APP_VERSION = builtVersion ?? '0.3.0';
+/** Baked in by `gjsify build`. A made-up number here was shown as the version of the 0.9.0 Flatpak. */
+export const APP_VERSION = builtVersion ?? 'unknown';
 
 /**
  * The env prefix for the dev hooks, without a trailing underscore.

@@ -4,6 +4,13 @@ Notable changes to Lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
+## Unreleased
+
+### Fixed
+
+- **The Flatpak knows its version** (#562). It said 0.3.0 in *About* and "unknown" for `lotsman --version`, because it
+  was built with an old copy of gjsify. CI now compares that copy with the pinned version.
+
 ## 0.9.0 — 2026-12-26
 
 Talking with the main session, a Flatpak that installs, sessions that move, are archived, reset and go on after a restart.
