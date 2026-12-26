@@ -14,6 +14,11 @@ and also records changes that are not a release of their own.
   of it. A device says "Connected now, over the internet" while it is used.
 - ***Lost a device?* under the paired devices** locks one out and says what is left to do: the other devices and the relay.
 
+### Changed
+
+- Bumped gjsify to 0.66.0, which has the relay. The window goes on drawing while Lotsman has a lot of small work to do,
+  and a stream whose data arrives faster than it is read no longer hangs.
+
 ### Removed
 
 - **There is no package for Macs with an Intel processor any more.** 0.9.2 is the last version with one. It goes on

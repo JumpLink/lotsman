@@ -127,7 +127,7 @@ Phase 3 and reuses the same request shape.
 
 | # | Step | Repo | Branch / PR | Gate | Status |
 |---|---|---|---|---|---|
-| 5.1 | Relayed transport and relay server in `@gjsify/peer`: rooms, access keys, TLS over the joined stream, direct path replaces relayed; the program `gjsify-relay` and its image ([ADR 0059](../adr/0059-devices-over-the-internet.md), proposed) | gjsify | gjsify#2870, replaced by gjsify#2886 | two devices, relay and proxy in containers; GJS and Node | done; in the first release after 0.64.76 |
+| 5.1 | Relayed transport and relay server in `@gjsify/peer`: rooms, access keys, TLS over the joined stream, direct path replaces relayed; the program `gjsify-relay` and its image ([ADR 0059](../adr/0059-devices-over-the-internet.md), proposed) | gjsify | gjsify#2870, replaced by gjsify#2886 | two devices, relay and proxy in containers; GJS and Node | done; in gjsify 0.66.0 |
 | 5.2 | Tunnels survive a change of channel; then `lotsman devices relay`, room secrets, Preferences, internet access per device (off by default), "through the relay" in the window | lotsman | #552, feat/devices-relay | tests + screenshot at 360 px | review |
 | 5.3 | Relay on the person's server; phone on mobile data reaches the desktop; keepalive measured on the phone | lotsman | — | manual run recorded in the log | todo |
 | 5.4 | Direct path across networks: WebRTC DataChannel with STUN, signalled over the relayed channel | gjsify | — | test green | later |
@@ -236,3 +236,4 @@ offline devices: maybe later, for questions only.
   devices dial at once, so a second relayed channel could open just after the switch was turned off; it is checked when
   it opens now. Run with the real relay program and two `listen` in a network namespace of their own. Waits for the
   first gjsify release with #2886.
+- 2026-12-26 — gjsify#2886 merged and released in 0.66.0; all pins in lotsman moved to it.
