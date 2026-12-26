@@ -75,7 +75,7 @@ export const PI_INSTALL_COMMAND = 'npm install --global @earendil-works/pi-codin
 /** What `lotsman auth` and the login dialog say instead of running a Pi login. Built per call, so it translates. */
 export function piSignInHint(): string {
   return _(
-    'Pi signs in through its own login: run `lotsman auth --agent pi --provider <id>` (it starts ' +
-      '`pi auth login <id>`), or set the API key of your provider in its environment. Lotsman never sees or stores it.',
+    'Pi signs in through its own login: run `pi auth login <id>` in a terminal, with the id of your provider, or set ' +
+      'the API key of your provider in its environment. Only Pi sees and stores it.',
   );
 }

@@ -222,7 +222,7 @@ because each of the four is a failure or a line that a healthy agent produces in
 conversation, and lotsman's surface has a decision for each that nothing else here reaches:
 
 ```sh
-# trap 1: initialize succeeds, session/load answers -32000 → the auth dialog naming `lotsman auth`
+# trap 1: initialize succeeds, session/load answers -32000 → the auth dialog with its login button
 LOTSMAN_STANDIN_AUTH=1
 
 # trap 2: neither loadSession nor resume → the refusal dialog, not an empty transcript

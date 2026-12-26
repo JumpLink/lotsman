@@ -192,7 +192,7 @@ export default async () => {
       {
         attachment: { status: 'failed', kind: 'auth', message: 'run `lotsman auth`, then try again' },
         attached: false,
-        mentions: 'lotsman auth',
+        mentions: 'log in first',
       },
     ];
 
@@ -224,10 +224,10 @@ export default async () => {
       expect(agentStatus({ status: 'attached', name: 'LotsmanStandIn 0.1.0' }).attached).toBe(true);
     });
 
-    await it('carries the auth hint through verbatim — it is the remedy', async () => {
+    await it('asks for the login without the hint for a terminal', async () => {
       const message =
         'attaching to the session failed: the agent wants a human to log in first. Run `lotsman auth`, then try again.';
-      expect(agentStatus({ status: 'failed', kind: 'auth', message }).note).toBe(message);
+      expect(agentStatus({ status: 'failed', kind: 'auth', message }).note).not.toContain('lotsman');
     });
 
     await it('names the agent only while it is attached', async () => {

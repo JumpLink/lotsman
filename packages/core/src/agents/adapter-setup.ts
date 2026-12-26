@@ -110,8 +110,7 @@ export function adapterQuestionView(offer: AdapterOffer): AdapterQuestionView {
     heading: fmt(_('Install the adapter for {agent}?'), { agent: offer.label }),
     body: fmt(
       _(
-        'Lotsman talks to {agent} through an adapter. Lotsman installs it with npm into your own npm ' +
-          'packages, with this command:',
+        '{agent} is used through an adapter. It is installed with npm into your own npm packages, with this command:',
       ),
       { agent: offer.label },
     ),
@@ -146,7 +145,7 @@ export function adapterOutcomeView(
     return {
       heading: _('Adapter installed'),
       // The agent list is read once at startup; a restart is what makes the new agent startable.
-      body: fmt(_('Start Lotsman again to use {agent}.'), { agent: offer.label }),
+      body: fmt(_('Start the app again to use {agent}.'), { agent: offer.label }),
       command: null,
       restart: { now: _('Restart now'), later: _('Later') },
     };
@@ -155,7 +154,7 @@ export function adapterOutcomeView(
     return {
       heading: _('npm was not found'),
       body: _(
-        'Install Node.js with npm, or run this command in a terminal yourself, then start Lotsman again:',
+        'Install Node.js with npm, or run this command in a terminal yourself, then start the app again:',
       ),
       command: offer.command,
       restart: null,

@@ -12,7 +12,6 @@ import { RpcError, UnsupportedCapabilityError } from '@lotsman/acp';
 import { describe, expect, it } from '@gjsify/unit';
 
 import {
-  AUTH_COMMAND,
   AgentExitError,
   MIN_NODE_MAJOR,
   parseNodeMajor,
@@ -165,11 +164,12 @@ export default async function failure(): Promise<void> {
   });
 
   await describe('failure — what the window says', async () => {
-    await it('names `lotsman auth` for the auth trap, and offers the login the window can drive', async () => {
-      const notice = failureNotice('auth');
+    await it('names the agent’s own login for the auth trap, and offers the login the window can drive', async () => {
+      const notice = failureNotice('auth', { id: 'opencode' });
       expect(notice).not.toBe(null);
-      expect(notice?.command).toBe(AUTH_COMMAND);
-      expect(notice?.command).toBe('lotsman auth');
+      expect(notice?.command).toBe('opencode auth login');
+      expect(failureNotice('auth', { id: 'claude' })?.command).toBe('claude auth login');
+      expect(failureNotice('auth', { id: 'does-not-exist' })?.command).toBe(null);
       expect(notice?.action).toBe('login');
       expect(failureAction(notice!, { modelChoice: false, login: true })).toBe('login');
       expect(failureAction(notice!, { modelChoice: true, login: false })).toBe(null);
@@ -193,7 +193,7 @@ export default async function failure(): Promise<void> {
     await it('names a provider refusal without blaming one cause, and names both remedies', async () => {
       // The three causes are indistinguishable on this path — a region block, a rate limit and a login
       // that expired mid-turn all arrive as the same `-32000` — so the sentence may not pick one. And
-      // `lotsman auth` has to stay in it: it is wrong for the case this notice was written for (issue
+      // the login has to stay in it: it is wrong for the case this notice was written for (issue
       // #2) and right for the case that remains, so it is one clause of a sentence rather than the
       // headline.
       const notice = failureNotice('model');
@@ -202,7 +202,7 @@ export default async function failure(): Promise<void> {
       expect(notice?.body).toContain('region');
       expect(notice?.body).toContain('rate');
       expect(notice?.body).toContain('login');
-      expect(notice?.body).toContain('lotsman auth');
+      expect(notice?.body).toContain('log in again');
       expect(notice?.body).toContain('another model');
     });
 
@@ -216,13 +216,13 @@ export default async function failure(): Promise<void> {
     await it('is total over the four kinds, and never returns a command for the three that have none', async () => {
       const kinds = ['auth', 'model', 'unsupported', 'start'] as const;
       for (const kind of kinds) {
-        const notice = failureNotice(kind);
+        const notice = failureNotice(kind, { id: 'claude' });
         if (kind === 'start') {
           expect(notice).toBe(null);
         } else {
           expect(notice?.heading.length).toBeGreaterThan(0);
           expect(notice?.body.length).toBeGreaterThan(0);
-          expect(notice?.command).toBe(kind === 'auth' ? AUTH_COMMAND : null);
+          expect(notice?.command).toBe(kind === 'auth' ? 'claude auth login' : null);
         }
       }
     });
@@ -292,7 +292,7 @@ export default async function failure(): Promise<void> {
     });
 
     await it('owes a dialog the first time it sees a failure', async () => {
-      expect(failureToShow(authFailure(), null)?.command).toBe(AUTH_COMMAND);
+      expect(failureToShow(authFailure(), null, { id: 'claude' })?.command).toBe('claude auth login');
       expect(failureToShow(startFailure(), null)).toBe(null);
     });
 

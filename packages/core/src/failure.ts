@@ -77,7 +77,7 @@ import { _, _n, fmt } from './i18n.ts';
 import { isAuthRequired, RpcError, UnsupportedCapabilityError } from '@lotsman/acp';
 
 import { AgentExitError, AgentOutOfMemoryError } from './agents/stdio.ts';
-import { installCommandFor } from './agents/host-agents.ts';
+import { installCommandFor, signInTextFor } from './agents/host-agents.ts';
 import { ownFolderProblemText, type OwnFolderProblem } from './disk/own-folder.ts';
 import { ModelDeniedError } from './model-policy.ts';
 import type { AgentAttachment } from './turn.ts';
@@ -431,7 +431,7 @@ export interface FailureNotice {
    * the only honest remedy it can name is the command a person runs themselves. An empty string is
    * never returned: a caller that has nothing to run gets `null` and shows no command line.
    *
-   * `null` for `'model'` **on purpose**, and the notice's own body says why: it names `lotsman auth` as
+   * `null` for `'model'` **on purpose**, and the notice's own body says why: it names a login as
    * one of two remedies rather than as the one. `FailureDialog` renders `command` as a bolded "Run this
    * in a terminal" call to action, which is the wrong shape for a sentence whose other half is a button
    * this window *can* press.
@@ -469,8 +469,8 @@ export interface FailureActionContext {
   readonly modelChoice: boolean;
   /**
    * The window can log in itself: the agent is one whose own login API lotsman drives (opencode), and its
-   * login server can be reached from here (`whyNoLoginServer`). Without it the `auth` dialog stays a
-   * sentence that names `lotsman auth`, as before.
+   * login server can be reached from here (`whyNoLoginServer`). Without it the `auth` dialog names the
+   * agent's own command.
    */
   readonly login: boolean;
   /**
@@ -570,9 +570,9 @@ export function failureNotice(kind: FailureKind, agent?: { readonly id: string }
           'It cannot answer a prompt until somebody has logged in. Everything else keeps working; ' +
             'the prompt on screen was not sent.',
         ),
-        // Stays: the dialog names it as the way in when the window cannot log in itself (an agent that
-        // has no login API lotsman drives, or one outside the sandbox), and as the alternative otherwise.
-        command: AUTH_COMMAND,
+        // The agent's own command, for a window that cannot log in itself. Not `lotsman auth`: whoever sits in
+        // an app that embeds the chat may not have it, and a Flatpak puts it on nobody's PATH.
+        command: agent ? signInTextFor(agent.id) : null,
         action: 'login',
       };
     case 'model':
@@ -581,14 +581,14 @@ export function failureNotice(kind: FailureKind, agent?: { readonly id: string }
         // **Both remedies, in provider-neutral words, and neither of them asserted.** Three causes are
         // indistinguishable on this path — a region block, a rate limit and a login that expired
         // mid-turn all arrive as the same `-32000` — so the sentence names all three and does not pick
-        // one. The `lotsman auth` advice that used to stand alone here was *wrong* for the case it was
+        // one. The advice to log in that used to stand alone here was *wrong* for the case it was
         // written for (issue #2), and dropping it entirely would be wrong for the case that remains; so
         // it stays, as one half of a sentence, and the button is the half lotsman can actually perform.
         body: _(
           'The provider turned this request down. It may be limited by region or rate, or it may need ' +
-            'a login. Choose another model, or run lotsman auth in a terminal.',
+            'a new login. Choose another model, or log in again.',
         ),
-        // `null`, not `AUTH_COMMAND`: see `FailureNotice.command`. This dialog's remedy is a button.
+        // `null`, not a command: see `FailureNotice.command`. This dialog's remedy is a button.
         command: null,
         action: 'choose-model',
       };
@@ -635,8 +635,8 @@ export function failureNotice(kind: FailureKind, agent?: { readonly id: string }
       return {
         heading: _('This agent cannot reopen this session'),
         body: _(
-          'It advertises neither session/load nor session/resume, so there is no way for Lotsman to ' +
-            'attach it to a conversation that already exists. Start a new chat to continue; the ' +
+          'It advertises neither session/load nor session/resume, so it cannot be attached to a ' +
+            'conversation that already exists. Start a new chat to continue; the ' +
             'conversation is not shown as an empty transcript.',
         ),
         command: null,
@@ -646,7 +646,7 @@ export function failureNotice(kind: FailureKind, agent?: { readonly id: string }
       const install = agent ? installCommandFor(agent.id) : null;
       return {
         heading: _('The agent is not installed'),
-        body: _('Lotsman could not find the agent program on this computer, so nothing was started.'),
+        body: _('The agent program was not found on this computer, so nothing was started.'),
         command: install,
         action: null,
       };

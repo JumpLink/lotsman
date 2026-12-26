@@ -58,6 +58,7 @@ import turnFailure from './unit/core/turn-failure.test.ts';
 import refusalAndFallback from './unit/core/refusal-and-fallback.test.ts';
 import freeModels from './unit/core/free-models.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
+import hostWords from './unit/core/host-words.test.ts';
 import job from './unit/core/job.test.ts';
 import usage from './unit/core/usage.test.ts';
 import usageState from './unit/core/usage-state.test.ts';
@@ -308,6 +309,7 @@ run({
   refusalAndFallback,
   freeModels,
   modelPolicy,
+  hostWords,
   job,
   usage,
   usageState,

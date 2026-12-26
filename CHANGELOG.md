@@ -4,6 +4,18 @@ Notable changes to Lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
+## Unreleased
+
+### Fixed
+
+- **An app that embeds the chat can show it in the person's language.** `initWidgetI18n` was in the guide and not in
+  the package. The example uses it, and CI checks a German chat there.
+- **A person with only local models is not greeted with "This model is not allowed here"** in an app that holds agents to
+  its tools ([ADR 0062](docs/adr/0062-a-hosts-limits-for-every-agent.md)). The chat starts on a model that may be used, or on
+  the one they chose before. If there is none, the page for a provider shows.
+- **The chat does not call itself Lotsman in another app**: the login, the notices about failures, the providers and the
+  installation of an adapter. Where a login needs a terminal, they name the agent's own command, not `lotsman auth`.
+
 ## 0.9.1 — 2026-12-26
 
 Fixes for the Flatpak and for apps that embed the chat.

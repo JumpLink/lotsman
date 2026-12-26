@@ -201,12 +201,12 @@ export default async () => {
         expect(view.reason).toContain('Starting the agent');
       });
 
-      await it('shows the auth remedy verbatim — it is the only useful thing on screen', async () => {
+      await it('asks for the login, without the command of a CLI that an app’s person may not have', async () => {
         const message =
           'attaching to the session failed: the agent wants a human to log in first. Run `lotsman auth`, then try again.';
         const view = composerView(from('idle', { status: 'failed', kind: 'auth', message }));
         expect(view.buttonEnabled).toBe(false);
-        expect(view.reason).toBe(message);
+        expect(view.reason).toBe('The agent wants you to log in first');
       });
 
       await it('stays usable and says the next message restarts the agent', async () => {
