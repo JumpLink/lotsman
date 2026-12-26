@@ -82,6 +82,8 @@ const scenes = {
   talk: { LOTSMAN_APP_SESSION: MAIN[lang].id, LOTSMAN_APP_DICTATION: '1', LOTSMAN_APP_SPEECH: '1' },
   'new-chat': { LOTSMAN_APP_NEW_CHAT: '1', LOTSMAN_APP_CWD: sessions[0].cwd },
 };
+// Times in the pictures are in the afternoon, whenever they are taken. `Etc/GMT+5` is five hours behind UTC.
+const behind = Math.max(-14, Math.min(12, new Date().getUTCHours() - 15));
 // Only what the window needs is passed on, so nothing of the person's own setup reaches the picture.
 const keep = [
   'WAYLAND_DISPLAY',
@@ -107,6 +109,7 @@ const child = spawn('gjs', ['-m', resolve(bundle)], {
     PATH: `${bin}:/usr/bin:/bin`,
     LANG: lang === 'de' ? 'de_DE.UTF-8' : 'en_US.UTF-8',
     LANGUAGE: lang,
+    TZ: `Etc/GMT${behind < 0 ? '' : '+'}${behind}`,
     SITE_LANG: lang,
     // No beacon: a picture must not reach the person's paired devices.
     LOTSMAN_DEVICES: '0',

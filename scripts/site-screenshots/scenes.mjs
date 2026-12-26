@@ -150,7 +150,7 @@ export const MAIN = {
     minutes: 3,
     title: 'Main session',
     turns: [
-      ['user', 'How far are the recipes?'],
+      ['user', 'Are the recipes done?'],
       ['agent', 'All sorted. Two of them were there twice, and I deleted nothing.'],
     ],
   },
