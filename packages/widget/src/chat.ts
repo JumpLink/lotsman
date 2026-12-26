@@ -3661,7 +3661,12 @@ export class LotsmanChat extends Adw.Bin {
       enabled: this.#providerOnboarding,
       noAgent: this.#unavailable !== undefined,
       loginAvailable: this.#onboardingStaged || this.hasLogin,
-      connection: this.#connection,
+      // The agent said what it offers and nothing of it may be used: whatever the login server knows, or could not
+      // say, only a provider helps.
+      connection:
+        this.#connection.kind !== 'none' && this.#agent.snapshot.modelBlock?.needsProvider
+          ? { kind: 'none', browser: 0, key: 0 }
+          : this.#connection,
       dismissed: this.#onboardingDismissed,
       freeModels: this.#freeModels,
     };
