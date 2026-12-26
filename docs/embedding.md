@@ -45,7 +45,7 @@ That is all an app needs ([ADR 0062](adr/0062-a-hosts-limits-for-every-agent.md)
   for it.
 - **A provider first.** Without a login opencode has only free models, and those do not answer an agent that is held to
   your tools. So the chat asks for a provider before the first message. The person needs an account there, and it may
-  cost money. A local model works too, if opencode knows it.
+  cost money. A local model works too, if opencode knows it: the chat then starts on it.
 - **Limits.** An agent has your MCP servers and nothing else. See [below](#limits-and-your-rules).
 
 `onChat` gives you the `LotsmanChat` for a menu, `chat.sessions` are the stored conversations, and
@@ -152,7 +152,9 @@ import { allowOnlyProviders } from '@lotsman/core';
 modelPolicy: allowOnlyProviders(['anthropic', 'mistral']),
 ```
 
-- A denied model is not in the list, and a message to one is not sent. Lotsman never changes the model by itself.
+- A denied model is not in the list, and a message to one is not sent. Lotsman changes the model by itself in one case:
+  under limits, a chat whose agent would start on a denied model starts on the first allowed one, unless the person chose
+  another before. The chat shows it before the first message.
 - It fails closed: an error in your policy is a no, and so is a model Lotsman cannot identify.
 - `allowOnlyProviders` compares the part of the name before the first `/`. `denyFreeHostedModels` refuses only the free
   models it knows, which may store what is sent and train on it. Under limits those are refused anyway.
@@ -367,13 +369,22 @@ What it promises:
 
 ## Translations
 
-The widget's strings live in the gettext domain `lotsman`. The `.po` files ship in the `@lotsman/widget`
-package (`po/`); compile them with `msgfmt` into your own locale directory as
-`<dir>/<lang>/LC_MESSAGES/lotsman.mo`. Importing `@lotsman/widget` binds the domain to
-`GJSIFY_LOCALE_DIR`, else `/usr/share/locale`. To use another directory, call
-`initWidgetI18n(dir)` before building the first widget. A host that has already registered its own
-translator with `setLibraryTranslator` keeps it. Without a catalogue the widget shows English.
-Details: [i18n.md](i18n.md).
+The chat speaks the language of the person's computer once you do two things. Without them it is English.
+
+1. **Compile the catalogues.** The `.po` files are in the `@lotsman/widget` package (`po/`), and `msgfmt` makes
+   `<dir>/<lang>/LC_MESSAGES/lotsman.mo` of each. The example does it in its `locale` script, as part of the build.
+2. **Name the directory** before you build the first widget:
+
+   ```ts
+   import { initWidgetI18n } from '@lotsman/widget';
+
+   initWidgetI18n(fileURLToPath(new URL('locale', import.meta.url)));
+   ```
+
+You can leave out the second step if the catalogues are in `/usr/share/locale` or in the directory that
+`GJSIFY_LOCALE_DIR` names: importing the package looks there. The texts are in a gettext domain of their own, `lotsman`,
+so your `textdomain` stays as it is. An own translator that you registered with `setLibraryTranslator` is replaced by
+`initWidgetI18n`, and kept if you do not call it. More: [i18n.md](i18n.md).
 
 ## Test your app without a model
 

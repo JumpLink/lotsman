@@ -7,7 +7,8 @@
   "description": "A small notes app with the Lotsman chat in a side panel. See README.md.",
   "scripts": {
     "check": "gjsify tsc --noEmit --project tsconfig.json",
-    "build": "gjsify build src/main.ts --app gjs --outfile dist/main.gjs.mjs && gjsify build src/notes-server.ts --app gjs --outfile dist/notes-server.gjs.mjs",
+    "build": "gjsify build src/main.ts --app gjs --outfile dist/main.gjs.mjs && gjsify build src/notes-server.ts --app gjs --outfile dist/notes-server.gjs.mjs && npm run locale",
+    "locale": "for po in node_modules/@lotsman/widget/po/*.po; do to=dist/locale/$(basename $po .po)/LC_MESSAGES; mkdir -p $to && msgfmt -o $to/lotsman.mo $po || exit 1; done",
     "start": "gjs -m dist/main.gjs.mjs"
   },
   "dependencies": {

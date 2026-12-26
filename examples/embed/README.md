@@ -8,6 +8,7 @@ reads the notes without a question, one writes a note after a yes.
 - `src/notes-server.ts`: the MCP server with `read_notes` and `add_note`. The agent starts it.
 - `src/notes.ts`: the notes, one per line in a text file.
 - `src/main.ts`: starts the app. `NOTES_DATA` names its folder; without it, one in your data directory.
+- `npm run locale`, a part of the build: compiles the translations of the chat, which `assistant()` names.
 - `test/check.ts`: drives the window with an agent that needs no model.
 
 ## Try it
