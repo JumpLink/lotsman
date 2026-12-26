@@ -87,6 +87,14 @@
     <content_attribute id="language-humor">none</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.9.1" date="2026-12-26">
+      <description>
+        <!-- TRANSLATORS: Release notes for version 0.9.1 - the version shown in About. Keep Flatpak as it is. -->
+        <p>The Flatpak shows the right version in About.</p>
+        <!-- TRANSLATORS: Release notes for version 0.9.1 - the line that says allowed or declined -->
+        <p>Under a question in a chat you now read in your language how it was answered.</p>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-12-26">
       <description>
         <!-- TRANSLATORS: Release notes for version 0.9.0 - opening line -->

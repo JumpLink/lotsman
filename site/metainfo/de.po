@@ -44,6 +44,12 @@ msgstr "Ein neuer Chat: Ordner und Agent wählen, dann schreiben"
 msgid "The page for talking, in a window as narrow as a phone"
 msgstr "Die Seite zum Sprechen, in einem Fenster so schmal wie ein Telefon"
 
+msgid "The Flatpak shows the right version in About."
+msgstr "Das Flatpak zeigt unter „Info“ die richtige Version."
+
+msgid "Under a question in a chat you now read in your language how it was answered."
+msgstr "Unter einer Frage im Chat steht jetzt in deiner Sprache, wie sie beantwortet wurde."
+
 msgid "You can talk with Lotsman, and it helps you keep your conversations in order."
 msgstr "Du kannst mit Lotsman sprechen, und deine Unterhaltungen bleiben übersichtlich."
 
