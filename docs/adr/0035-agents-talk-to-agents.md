@@ -167,3 +167,30 @@ With `agentCalls.open: false` a session reached every session of a paired device
 checked. Now this side checks too: a session lists, reads and messages there only what it started and what is
 beneath it (`parentDevice` on the wire). The main session reads all of them, as it does here. With the switch
 on, nothing changes.
+
+## Amendment (2026-12-26): a message that does not arrive
+
+"Sent" is said before the agent of the target runs, and an agent may never come up. That happened to a session whose
+folder had been removed. Its transcript said "not delivered"; the sender had heard "sent", got no notice, and
+read "idle" with no answer. With the sessions in `lotsman listen`, three things went wrong:
+
+- The chat a message opens is hidden, and a hidden chat at rest is put away (ADR 0015). It counted as at rest until
+  `listen` said that a turn runs. Put away in between, the window did not see the start fail, and with a slow answer
+  the message did not even leave it.
+- After that the window knows of a session in `listen` only whether it runs or waits, so a failed one read "idle".
+- Nobody looked at the folder before "sent".
+
+So now:
+
+1. **A turn runs from the moment its prompt is given to the host** (`RemoteBackend.prompt`), as it does in process.
+2. **`send` and `ask` look at the folder first** and answer "Not sent", with the reason and the way on (ADR 0045). A
+   worktree that was put away is no such case: the message brings it back (ADR 0060).
+3. **The record says why** a message was `missed`: the kind of the failure in `delivery.why`, never its words.
+4. **The desk keeps each message until its target has answered it** (`sent-messages.ts`, memory only), and looks at the
+   record rather than at what a window saw. A lost one is a notice to its sender, whether or not that one holds the
+   session. Like every notice it waits for the end of the sender's turn. One that has no line in the record after
+   30 s, while the session does nothing, counts as lost too.
+5. **`read` says** that the last message was not delivered, and why. The session counts as failed then.
+
+Nothing is sent again by itself: the sender decides that. A message to a session on another device is not followed; that
+device's record has the mark, and `read` with `device` does not name it yet.

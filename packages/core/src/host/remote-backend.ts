@@ -21,7 +21,12 @@
 import { Buffer } from 'node:buffer';
 
 import type { PromptImage } from '../prompt-images.ts';
-import { AgentSession, type AgentSessionEvents, type AgentSessionOptions } from '../agent-session.ts';
+import {
+  AgentSession,
+  type AgentSessionEvents,
+  type AgentSessionOptions,
+  type AgentSnapshot,
+} from '../agent-session.ts';
 import type { AgentCommand } from '../agents/stdio.ts';
 import { ConfirmationBook } from '../confirmation.ts';
 import { ownFolderProblemText } from '../disk/own-folder.ts';
@@ -137,6 +142,8 @@ export class RemoteBackend {
   #state: Record<string, unknown>;
   #sub: number | null = null;
   #detached = false;
+  /** Prompts the host has not taken yet. Its last state still says that nothing runs. */
+  #sending = 0;
   /** The link it was opened on is gone, and its `sub` with it: on a new link that number is another viewer's. */
   #lost = false;
   /** The permission questions on this surface that the host waits for. */
@@ -286,6 +293,22 @@ export class RemoteBackend {
     return this.#caller.call('call', { sub, method, args: args as Frame[string], ...extra });
   }
 
+  /**
+   * Send a prompt. The turn counts as running from here on, as it does in process: a window puts a hidden chat at
+   * rest away, and one put away before the host answered lost its message without a word.
+   */
+  async prompt(args: readonly unknown[]): Promise<unknown> {
+    this.#sending += 1;
+    try {
+      return await this.command('prompt', args);
+    } finally {
+      this.#sending -= 1;
+      // The host's state came before its answer. If no turn runs by it, nothing else says that this is over.
+      if (!this.#detached && this.#sending === 0 && this.#state['turnRunning'] !== true)
+        this.#events.onSnapshot(this.#state['snapshot'] as AgentSnapshot);
+    }
+  }
+
   /** Each image's bytes go first; the prompt then names them by transfer id. */
   async #uploaded(images: readonly PromptImage[]): Promise<unknown[]> {
     const sent: unknown[] = [];
@@ -308,6 +331,7 @@ export class RemoteBackend {
   read(key: string): unknown {
     // A viewer that left runs nothing here: the session goes on in the host, not in this process.
     if (this.#detached && DETACHED_IDLE.has(key)) return false;
+    if (key === 'turnRunning' && this.#sending > 0) return true;
     return this.#state[key];
   }
 
@@ -358,7 +382,7 @@ export function asChatBackend(remote: RemoteBackend): ChatBackend {
       if (typeof key === 'string' && getters.has(key)) return remote.read(key);
       if (typeof key === 'string' && commands.has(key))
         return (...args: unknown[]) => {
-          const sent = remote.command(key, args);
+          const sent = key === 'prompt' ? remote.prompt(args) : remote.command(key, args);
           remote.expect(key);
           // A fire-and-forget command's failure is a notice, not an unhandled rejection. A refused
           // prompt (its image refused by the host) is said in the chat: the composer awaits nothing.

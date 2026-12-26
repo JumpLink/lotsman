@@ -201,6 +201,7 @@ import { setupLine, setupNote, type FolderLine, type SetupEnd } from './disk/fol
 import type { OwnFolderWish } from './disk/own-folder.ts';
 import {
   failureKind,
+  type FailureKind,
   isProviderError,
   MissingFolderError,
   outOfMemoryOf,
@@ -1452,11 +1453,11 @@ export class AgentSession {
    * The turn ends without a prompt: its messages are on record and the agent has none of them. Without a
    * session there is no record, and the one message goes back to the person.
    */
-  #undelivered(state: DeliveryState): void {
+  #undelivered(state: DeliveryState, why?: FailureKind): void {
     const sessionId = this.#turnSession;
     if (sessionId === null) this.#events.onNotStarted?.(this.#turnText, this.#turnImages);
     else if (this.#turnLines.length > 0)
-      this.#record(sessionId, [deliveryEntry(state, this.#turnLines, this.#now(), sessionId)]);
+      this.#record(sessionId, [deliveryEntry(state, this.#turnLines, this.#now(), sessionId, false, why)]);
   }
 
   /** Stop was pressed before the prompt went out: nothing to cancel, nothing to wait for. */
@@ -6027,11 +6028,11 @@ export class AgentSession {
     // on that path the desk is empty anyway, because the provider answers before it asks for anything.
     this.#failClosed('agent-gone');
     this.#turnFailed = this.#promptSent;
-    if (!this.#promptSent) this.#undelivered('missed');
     const kind = failureKind(error, {
       promptSent: this.#promptSent,
       ...(this.#nodeMajor && needsNode(this.#limitAgent()) ? { nodeMajor: this.#nodeMajor() } : {}),
     });
+    if (!this.#promptSent) this.#undelivered('missed', kind);
     // `'denied'` joins the two refusals rather than the `!#promptSent` branch below, and the reason is
     // what that branch does *not* do: it would leave the attachment `failed` with `attached: false`,
     // and this refusal is one the person fixes from the model dropdown — the row and its cache have to

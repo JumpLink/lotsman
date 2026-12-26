@@ -15,6 +15,12 @@ and also records changes that are not a release of their own.
   the one they chose before. If there is none, the page for a provider shows.
 - **The chat does not call itself Lotsman in another app**: the login, the notices about failures, the providers and the
   installation of an adapter. Where a login needs a terminal, they name the agent's own command, not `lotsman auth`.
+- **A message between sessions is no longer lost without a word**
+  ([ADR 0035](docs/adr/0035-agents-talk-to-agents.md#amendment-2026-12-26-a-message-that-does-not-arrive)). With the
+  sessions in `lotsman listen`, a window put the hidden chat away before its message had left, or before it saw the
+  agent fail to start. `lotsman_session_send` now says at once when the session's folder is gone. A message that is
+  lost after "sent" comes back to its sender as a notice, and `lotsman_session_read` says that it was not delivered,
+  and why.
 
 ## 0.9.1 — 2026-12-26
 

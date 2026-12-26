@@ -51,7 +51,8 @@ composer's caption.
 **A message that never reached the agent is said so on record** (`delivery.ts`). It is written down before it is
 sent, so a start that failed left it looking like any other. A later `system` line with a `delivery` field names
 it by its `at`: `missed`, `stopped` (the person's Stop during the handshake), `returned` (the agent takes no
-pictures, the words are back in the entry) or `sent`. The bubble shows **Not delivered** with **Send again**. The
+pictures, the words are back in the entry) or `sent`. `why` beside `missed` is the kind of the failure: a session that
+wrote the message is told of it (`sent-messages.ts`, ADR 0035). The bubble shows **Not delivered** with **Send again**. The
 next message the person sends takes every `missed` one along, in order, as one turn, and so does a tap on one;
 never a message of another session, a notice or a continuation. The session reads the words from its own record
 and takes only what that calls undelivered, whoever asks (`sendable`). Not taken along by themselves: stopped

@@ -163,6 +163,8 @@ export interface Delivery {
    * A reader leaves an unknown one alone.
    */
   state: string;
+  /** Why it was `missed`: the kind of the failure, never its words. Absent: not known, or an older record. */
+  why?: string;
 }
 
 /** What the agent said about a prompt once it took it in. An address and a label, never a permission. */

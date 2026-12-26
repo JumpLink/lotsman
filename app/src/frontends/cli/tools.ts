@@ -627,7 +627,8 @@ export function sessionTools(
         'is cancelled for it (its partial answer is kept, a tool call in progress is abandoned). For a ' +
         'correction that must not wait, not for an addition. Your message arrives with a line naming you. ' +
         "You reach the person's own sessions only when they turned agent calls on; at most 3 hops from " +
-        'their message, no circles, 6 messages a minute.',
+        'their message, no circles, 6 messages a minute. "Sent" is not "read": if it does not reach the ' +
+        'agent there, you get a notice.',
       inputSchema: {
         type: 'object',
         properties: {

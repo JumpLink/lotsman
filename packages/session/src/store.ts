@@ -977,7 +977,8 @@ function isDelivery(value: unknown): boolean {
     isObject(value) &&
     typeof value.state === 'string' &&
     Array.isArray(value.of) &&
-    value.of.every((at) => typeof at === 'string')
+    value.of.every((at) => typeof at === 'string') &&
+    isOptionalString(value.why)
   );
 }
 

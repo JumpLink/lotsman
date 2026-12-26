@@ -57,6 +57,7 @@ export interface DeskWindow {
   holdStart?: SessionHost['holdStart'];
   dropStart?: SessionHost['dropStart'];
   send: SessionHost['send'];
+  missingFolder?: SessionHost['missingFolder'];
   ask?: SessionHost['ask'];
   devices?(): readonly DeskDevice[];
   startOn?: SessionHost['startOn'];
@@ -136,6 +137,7 @@ export function deskHost(
     ...(window.holdStart ? { holdStart: window.holdStart } : {}),
     ...(window.dropStart ? { dropStart: window.dropStart } : {}),
     send: (id, text, interrupt) => window.send(id, text, interrupt),
+    ...(window.missingFolder ? { missingFolder: window.missingFolder } : {}),
     ...(window.ask ? { ask: window.ask } : {}),
     ...(window.devices ? { devices: () => window.devices?.() ?? [] } : {}),
     ...(window.startOn ? { startOn: window.startOn } : {}),

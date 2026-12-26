@@ -23,6 +23,7 @@ const FOR_OTHERS = new Set([
   'app/src/core/processor-notice.ts',
   'app/src/core/self-control.ts',
   'app/src/core/session-desk.ts',
+  'app/src/core/sent-messages.ts',
   'app/src/core/session-reset.ts',
   'app/src/core/agent-calls.ts',
   'app/src/core/disk-notice.ts',
