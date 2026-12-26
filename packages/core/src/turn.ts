@@ -31,7 +31,7 @@ import type { TranscriptEntry } from '@lotsman/session';
 
 import type { TurnState } from './composer-state.ts';
 import type { FailureKind } from './failure.ts';
-import { _ } from './i18n.ts';
+import { _, fmt } from './i18n.ts';
 import type { PermissionDecision } from './permission.ts';
 
 export type { FailureKind, TurnState };
@@ -375,4 +375,26 @@ export function permissionDecisionEntry(
     sessionId,
     text,
   };
+}
+
+/** What {@link permissionDecisionEntry} recorded, in the person's language. The record stays English. */
+export function permissionDecisionNote(text: string): string | null {
+  const found =
+    /^(allowed once|allowed \(always in this chat\)|allowed automatically \(auto mode\)|declined): (.+) \([^()]*\)$/s.exec(
+      text,
+    ) ?? /^(not answered): (.+) — [a-z-]+$/s.exec(text);
+  if (!found) return null;
+  const what = found[2]!;
+  switch (found[1]) {
+    case 'allowed once':
+      return fmt(_('Allowed once: {what}'), { what });
+    case 'allowed (always in this chat)':
+      return fmt(_('Allowed, as always in this chat: {what}'), { what });
+    case 'allowed automatically (auto mode)':
+      return fmt(_('Allowed automatically: {what}'), { what });
+    case 'declined':
+      return fmt(_('Declined: {what}'), { what });
+    default:
+      return fmt(_('Not answered: {what}'), { what });
+  }
 }

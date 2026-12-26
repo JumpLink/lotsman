@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-26 03:08+0100\n"
+"POT-Creation-Date: 2026-12-26 03:13+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3352,7 +3352,7 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:637
+#: packages/core/src/transcript-items.ts:638
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""
@@ -3401,6 +3401,26 @@ msgstr[1] ""
 
 #: packages/core/src/turn.ts:250 packages/widget/src/chat-reset.ts:93
 msgid "Starting the agent…"
+msgstr ""
+
+#: packages/core/src/turn.ts:390
+msgid "Allowed once: {what}"
+msgstr ""
+
+#: packages/core/src/turn.ts:392
+msgid "Allowed, as always in this chat: {what}"
+msgstr ""
+
+#: packages/core/src/turn.ts:394
+msgid "Allowed automatically: {what}"
+msgstr ""
+
+#: packages/core/src/turn.ts:396
+msgid "Declined: {what}"
+msgstr ""
+
+#: packages/core/src/turn.ts:398
+msgid "Not answered: {what}"
 msgstr ""
 
 #: packages/core/src/usage-state.ts:377

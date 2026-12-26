@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-26 03:08+0100\n"
+"POT-Creation-Date: 2026-12-26 03:13+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -3695,7 +3695,7 @@ msgstr "Aufgabe „{id}“ hat keinen Parameter „{name}“"
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr "Aufgabe „{id}“ braucht den Parameter „{name}“"
 
-#: packages/core/src/transcript-items.ts:637
+#: packages/core/src/transcript-items.ts:638
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
@@ -3753,6 +3753,26 @@ msgstr[1] ""
 #: packages/core/src/turn.ts:250 packages/widget/src/chat-reset.ts:93
 msgid "Starting the agent…"
 msgstr "Agent wird gestartet…"
+
+#: packages/core/src/turn.ts:390
+msgid "Allowed once: {what}"
+msgstr "Einmal erlaubt: {what}"
+
+#: packages/core/src/turn.ts:392
+msgid "Allowed, as always in this chat: {what}"
+msgstr "Erlaubt, wie immer in diesem Chat: {what}"
+
+#: packages/core/src/turn.ts:394
+msgid "Allowed automatically: {what}"
+msgstr "Automatisch erlaubt: {what}"
+
+#: packages/core/src/turn.ts:396
+msgid "Declined: {what}"
+msgstr "Abgelehnt: {what}"
+
+#: packages/core/src/turn.ts:398
+msgid "Not answered: {what}"
+msgstr "Nicht beantwortet: {what}"
 
 #: packages/core/src/usage-state.ts:377
 msgid "5 h"
