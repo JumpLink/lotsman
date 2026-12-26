@@ -464,6 +464,11 @@ and also records changes that are not a release of their own.
   added, how a login ends, when an agent cannot be reached, "Model" under a chat, and others. In a conversation the
   notice that a session is done, and a proposed session, are said in German too. CI now fails on a text of a window
   that nobody marked for translation (`dev/unmarked-texts.js`).
+- **"Open questions" and the notification say what the agent wants in your language**: "The agent wants to run a
+  command: Publish the website" instead of "Allow once: … kind: execute input: {…}". The words are those of the spoken
+  question, and a paired device says them in its own language. How a question ended ("allowed once in the
+  window") is in your language too. Where a question is answered without a card (a task's
+  question, `lotsman questions`), every field of the call is still there in full, now one per line.
 - **The window and the About dialog say "Lotsman"** with a capital letter, like the website and the app's entry.
 - **An open chat with a session on another device goes on when the connection changes**
   ([ADR 0059](docs/adr/0059-devices-over-the-internet.md) §13), for example when a phone changes the network. It ended with

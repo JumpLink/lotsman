@@ -53,6 +53,28 @@ export default async () => {
       expect(update.appeared.map((r) => r.id)).toStrictEqual(['R1']);
     });
 
+    await it('a row that leads to a card says what the agent wants, without its input', async () => {
+      const card = {
+        kind: 'permission',
+        tool: 'Publish the website',
+        toolKind: 'execute',
+        locations: [],
+        input: '{ "command": "./publish.sh" }',
+        options: [],
+      } as const;
+      const asked = mirror({ origin: { device: 'dev-a', name: 'Server', id: 'W7' }, sessionId: 's1', card });
+      const line = (question: Question) =>
+        new RemoteQuestionTracker().update([question], T0).rows[0]!.summary;
+      expect(line(asked)).toBe('The agent wants to run a command: Publish the website');
+      const edit = { ...card, tool: 'Edit', toolKind: 'edit', locations: ['/home/me/site/index.html:3'] };
+      expect(line({ ...asked, card: edit })).toBe('The agent wants to change a file: Edit · index.html');
+      expect(line({ ...asked, card: { ...edit, tool: 'Edit index.html' } })).toBe(
+        'The agent wants to change a file: Edit index.html',
+      );
+      // Answered in the row itself: the text stays whole.
+      expect(line({ ...asked, sessionId: '' })).toBe('Allow the synthetic tool?');
+    });
+
     await it('a reply question takes typed text and no quick reply', async () => {
       const row = new RemoteQuestionTracker().update([mirror({ kind: 'reply' })], T0).rows[0]!;
       expect(row.replies).toStrictEqual([]);
