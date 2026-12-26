@@ -176,14 +176,11 @@ export class ChatPool<T> {
   }
 
   /**
-   * A hidden chat that waits for the person, for the in-content banner on a collapsed window. `except`: a
-   * session whose question is on screen already.
+   * A hidden chat that waits for the person, for the in-content banner on a collapsed window. `shown`: its
+   * question is on screen already.
    */
-  waitingHidden(except?: string): T | undefined {
-    return this.#chats.find((chat) => {
-      const facts = this.#facts(chat);
-      return chat !== this.#visible && facts.waiting && (except === undefined || facts.sessionId !== except);
-    });
+  waitingHidden(shown: (chat: T) => boolean = () => false): T | undefined {
+    return this.#chats.find((chat) => chat !== this.#visible && this.#facts(chat).waiting && !shown(chat));
   }
 
   /**

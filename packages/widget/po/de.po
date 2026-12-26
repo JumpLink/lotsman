@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-25 23:58+0100\n"
+"POT-Creation-Date: 2026-12-26 00:47+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -814,7 +814,7 @@ msgstr "Der Agent wartet auf deine Antwort."
 msgid "The agent exited. Your next message restarts it."
 msgstr "Der Agent wurde beendet. Deine nächste Nachricht startet ihn neu."
 
-#: packages/core/src/composer-state.ts:247 packages/widget/src/chat.ts:2583
+#: packages/core/src/composer-state.ts:247 packages/widget/src/chat.ts:2592
 msgid "Stopped."
 msgstr "Gestoppt."
 
@@ -2920,119 +2920,124 @@ msgstr ""
 "Der Agent hat sie jetzt nicht angenommen, deine Nachrichten bleiben in der "
 "Warteschlange."
 
-#: packages/core/src/spoken-question.ts:141 packages/widget/src/chat.ts:799
+#: packages/core/src/spoken-question.ts:143 packages/widget/src/chat.ts:805
 msgid "The session {title} is waiting for you."
 msgstr "Die Sitzung {title} wartet auf dich."
 
-#: packages/core/src/spoken-question.ts:141 packages/widget/src/chat.ts:800
+#: packages/core/src/spoken-question.ts:143 packages/widget/src/chat.ts:806
 msgid "Another session is waiting for you."
 msgstr "Eine andere Sitzung wartet auf dich."
 
-#: packages/core/src/spoken-question.ts:149
+#: packages/core/src/spoken-question.ts:151
 msgid "May this be read there, in the folder {folder}: {files}?"
 msgstr "Darf dort im Ordner {folder} gelesen werden: {files}?"
 
-#: packages/core/src/spoken-question.ts:151
+#: packages/core/src/spoken-question.ts:153
 msgid "May this be changed there, in the folder {folder}: {files}?"
 msgstr "Darf dort im Ordner {folder} geändert werden: {files}?"
 
-#: packages/core/src/spoken-question.ts:153
+#: packages/core/src/spoken-question.ts:155
 msgid "May this command run there, in the folder {folder}: {command}?"
 msgstr "Darf dort im Ordner {folder} dieser Befehl laufen: {command}?"
 
-#: packages/core/src/spoken-question.ts:155
+#: packages/core/src/spoken-question.ts:157
 msgid "May a page of {host} be opened there?"
 msgstr "Darf dort eine Seite von {host} geöffnet werden?"
 
-#: packages/core/src/spoken-question.ts:159
+#: packages/core/src/spoken-question.ts:161
 msgid "The session {title} has a question."
 msgstr "Die Sitzung {title} hat eine Frage."
 
-#: packages/core/src/spoken-question.ts:172
+#: packages/core/src/spoken-question.ts:174
 msgid "May a subagent read {files}?"
 msgstr "Darf ein Subagent {files} lesen?"
 
-#: packages/core/src/spoken-question.ts:172
+#: packages/core/src/spoken-question.ts:174
 msgid "May the agent read {files}?"
 msgstr "Darf der Agent {files} lesen?"
 
-#: packages/core/src/spoken-question.ts:176
+#: packages/core/src/spoken-question.ts:178
 msgid "May a subagent change {files}?"
 msgstr "Darf ein Subagent {files} ändern?"
 
-#: packages/core/src/spoken-question.ts:176
+#: packages/core/src/spoken-question.ts:178
 msgid "May the agent change {files}?"
 msgstr "Darf der Agent {files} ändern?"
 
-#: packages/core/src/spoken-question.ts:182
+#: packages/core/src/spoken-question.ts:184
 msgid "May a subagent run this command: {command}?"
 msgstr "Darf ein Subagent diesen Befehl ausführen: {command}?"
 
-#: packages/core/src/spoken-question.ts:183
+#: packages/core/src/spoken-question.ts:185
 msgid "May the agent run this command: {command}?"
 msgstr "Darf der Agent diesen Befehl ausführen: {command}?"
 
-#: packages/core/src/spoken-question.ts:188
+#: packages/core/src/spoken-question.ts:190
 msgid "May a subagent open a page of {host}?"
 msgstr "Darf ein Subagent eine Seite von {host} öffnen?"
 
-#: packages/core/src/spoken-question.ts:188
+#: packages/core/src/spoken-question.ts:190
 msgid "May the agent open a page of {host}?"
 msgstr "Darf der Agent eine Seite von {host} öffnen?"
 
-#: packages/core/src/spoken-question.ts:195
+#: packages/core/src/spoken-question.ts:197
 msgid "The agent wants to read a file."
 msgstr "Der Agent will eine Datei lesen."
 
-#: packages/core/src/spoken-question.ts:197
+#: packages/core/src/spoken-question.ts:199
 msgid "The agent wants to change a file."
 msgstr "Der Agent will eine Datei ändern."
 
-#: packages/core/src/spoken-question.ts:199
+#: packages/core/src/spoken-question.ts:201
 msgid "The agent wants to run a command."
 msgstr "Der Agent will einen Befehl ausführen."
 
-#: packages/core/src/spoken-question.ts:201
+#: packages/core/src/spoken-question.ts:203
 msgid "The agent wants something from the internet."
 msgstr "Der Agent will etwas aus dem Internet."
 
-#: packages/core/src/spoken-question.ts:203
+#: packages/core/src/spoken-question.ts:205
 msgid "The agent wants to delete something."
 msgstr "Der Agent will etwas löschen."
 
-#: packages/core/src/spoken-question.ts:205
-#: packages/core/src/spoken-question.ts:359
+#: packages/core/src/spoken-question.ts:207
+#: packages/core/src/spoken-question.ts:367
 msgid "The agent asks for a permission."
 msgstr "Der Agent bittet um eine Erlaubnis."
 
-#: packages/core/src/spoken-question.ts:214 packages/widget/src/chat.ts:801
-#: packages/widget/src/chat.ts:806
+#: packages/core/src/spoken-question.ts:216 packages/widget/src/chat.ts:807
+#: packages/widget/src/chat.ts:812
 msgid "That only works with a tap."
 msgstr "Das geht nur mit einem Tipp."
 
-#: packages/core/src/spoken-question.ts:263
+#: packages/core/src/spoken-question.ts:265
 msgid "{file} in {folder}"
 msgstr "{file} in {folder}"
 
-#: packages/core/src/spoken-question.ts:432
+#: packages/core/src/spoken-question.ts:393 packages/widget/src/chat.ts:812
+#: packages/widget/src/chat.ts:1960
+msgid "A question waits on the screen."
+msgstr "Eine Frage wartet auf dem Bildschirm."
+
+#: packages/core/src/spoken-question.ts:460
 msgid "{count} question waits on the screen."
 msgid_plural "{count} questions wait on the screen."
 msgstr[0] "{count} Frage wartet auf dem Bildschirm."
 msgstr[1] "{count} Fragen warten auf dem Bildschirm."
 
-#: packages/core/src/spoken-question.ts:476
+#: packages/core/src/spoken-question.ts:504
 msgid "Please say yes or no."
 msgstr "Sag bitte ja oder nein."
 
-#: packages/core/src/spoken-question.ts:516
+#: packages/core/src/spoken-question.ts:544
 msgid "The question stays on the screen."
 msgstr "Die Frage bleibt auf dem Bildschirm."
 
-#: packages/core/src/spoken-question.ts:546
+#: packages/core/src/spoken-question.ts:572
 msgid "Allowed."
 msgstr "Erlaubt."
 
-#: packages/core/src/spoken-question.ts:546
+#: packages/core/src/spoken-question.ts:572
 msgid "Declined."
 msgstr "Abgelehnt."
 
@@ -3578,7 +3583,7 @@ msgstr "{program} wird aktualisiert…"
 
 #: packages/widget/src/adapter-dialog.ts:130
 #: packages/widget/src/adapter-dialog.ts:216
-#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:3203
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:3213
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -3707,104 +3712,100 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr "Der Chat wurde nicht zurückgesetzt"
 
-#: packages/widget/src/chat.ts:806 packages/widget/src/chat.ts:1953
-msgid "A question waits on the screen."
-msgstr "Eine Frage wartet auf dem Bildschirm."
-
-#: packages/widget/src/chat.ts:1534
+#: packages/widget/src/chat.ts:1540
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1620
+#: packages/widget/src/chat.ts:1626
 msgid "Neither yes nor no: “{text}”"
 msgstr "Weder ja noch nein: „{text}“"
 
-#: packages/widget/src/chat.ts:1821 packages/widget/src/embedded-chat.ts:157
+#: packages/widget/src/chat.ts:1827 packages/widget/src/embedded-chat.ts:157
 msgid "Starting the assistant…"
 msgstr "Assistent wird gestartet …"
 
-#: packages/widget/src/chat.ts:1958
+#: packages/widget/src/chat.ts:1965
 msgid "Another session"
 msgstr "Eine andere Sitzung"
 
-#: packages/widget/src/chat.ts:2422
+#: packages/widget/src/chat.ts:2431
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:2460
+#: packages/widget/src/chat.ts:2469
 msgid "Choose the Repository…"
 msgstr "Repository wählen …"
 
-#: packages/widget/src/chat.ts:2460
+#: packages/widget/src/chat.ts:2469
 msgid "Choose Another Folder…"
 msgstr "Anderen Ordner wählen…"
 
-#: packages/widget/src/chat.ts:2529
+#: packages/widget/src/chat.ts:2538
 msgid "The chat can go on. Write a message."
 msgstr "Der Chat kann weitergehen. Schreib eine Nachricht."
 
-#: packages/widget/src/chat.ts:2578
+#: packages/widget/src/chat.ts:2587
 msgid "Waiting. Go on when you are ready."
 msgstr "Ich warte. Sprich weiter, wenn du so weit bist."
 
-#: packages/widget/src/chat.ts:2816
+#: packages/widget/src/chat.ts:2826
 msgid "Could not save your choice: {reason}"
 msgstr "Deine Auswahl konnte nicht gespeichert werden: {reason}"
 
-#: packages/widget/src/chat.ts:2901
+#: packages/widget/src/chat.ts:2911
 msgid "The agent did not stop it."
 msgstr "Der Agent hat es nicht beendet."
 
-#: packages/widget/src/chat.ts:2967
+#: packages/widget/src/chat.ts:2977
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] "Füge das Bild noch einmal an."
 msgstr[1] "Füge die Bilder noch einmal an."
 
-#: packages/widget/src/chat.ts:3027
+#: packages/widget/src/chat.ts:3037
 msgid "Resetting the chat…"
 msgstr "Chat wird zurückgesetzt…"
 
-#: packages/widget/src/chat.ts:3029
+#: packages/widget/src/chat.ts:3039
 msgid "Taking the chat to the other account…"
 msgstr "Der Chat zieht zum anderen Konto um …"
 
-#: packages/widget/src/chat.ts:3031
+#: packages/widget/src/chat.ts:3041
 msgid "Making the working folder…"
 msgstr "Arbeitsordner wird angelegt …"
 
-#: packages/widget/src/chat.ts:3033
+#: packages/widget/src/chat.ts:3043
 msgid "Setting up the working folder…"
 msgstr "Arbeitsordner wird eingerichtet …"
 
-#: packages/widget/src/chat.ts:3162
+#: packages/widget/src/chat.ts:3172
 msgid "How much it has left is not known."
 msgstr "Wie viel dort noch übrig ist, ist nicht bekannt."
 
-#: packages/widget/src/chat.ts:3202
+#: packages/widget/src/chat.ts:3212
 msgid "The account was not changed"
 msgstr "Das Konto wurde nicht gewechselt"
 
-#: packages/widget/src/chat.ts:3399 packages/widget/src/composer.ts:138
+#: packages/widget/src/chat.ts:3409 packages/widget/src/composer.ts:138
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:3641
+#: packages/widget/src/chat.ts:3651
 msgid "You confirm that in the window."
 msgstr "Das bestätigst du im Fenster."
 
-#: packages/widget/src/chat.ts:3832
+#: packages/widget/src/chat.ts:3842
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:4122
+#: packages/widget/src/chat.ts:4132
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:4233
+#: packages/widget/src/chat.ts:4243
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -4591,9 +4592,11 @@ msgstr "Große Ansicht"
 
 #: packages/widget/src/talk-face.ts:111
 msgid "Show what was said last in large type, with one large button to talk"
-msgstr "Zeigt das zuletzt Gesagte in großer Schrift, mit einem großen Knopf zum Sprechen"
+msgstr ""
+"Zeigt das zuletzt Gesagte in großer Schrift, mit einem großen Knopf zum "
+"Sprechen"
 
-#: packages/widget/src/talk-face.ts:241
+#: packages/widget/src/talk-face.ts:249
 msgid "What can I do for you?"
 msgstr "Was kann ich für dich tun?"
 

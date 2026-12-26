@@ -127,6 +127,11 @@ export class TalkFace {
     return this.#shown;
   }
 
+  /** What is shown as soon as the page of the text allows it. */
+  get wanted(): ChatFace {
+    return this.#wanted;
+  }
+
   show(face: ChatFace, chosen: boolean): void {
     this.#wanted = face;
     this.#apply(chosen);
@@ -185,6 +190,9 @@ export class TalkFace {
     if (talk) toolbar.add_top_bar(bars);
     else toolbar.add_bottom_bar(bars);
     this.#parts.onText(!talk);
+    // Else GTK moves the focus from the pressed button to a message, which marks all of its text.
+    const root = this.#faces.get_root();
+    if (chosen && root instanceof Gtk.Window) root.set_focus(null);
     this.#faces.visibleChildName = face;
     if (talk) {
       this.#control();

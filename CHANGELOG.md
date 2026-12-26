@@ -8,6 +8,14 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **The main session has a page for talking**
+  ([ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md), slice 4): the last exchange in large type, your
+  sessions under it, and one large button at the bottom that says what a tap does. Typing, all chats and the chat as it
+  was are one tap away, and Lotsman opens the one you used last. Without a voice it is a page for writing, with one offer
+  to set up speaking. Nothing is downloaded and no microphone opens before a tap.
+- **Questions of your other sessions and proposed starts are answered on that page**, by tap, or by "ja" and "nein" in a
+  conversation. A proposed start no longer takes the screen and ends the conversation. "Ja" starts one only in Manual and
+  in a folder you already work in; every other start needs a tap.
 - **Lotsman notices when the processor is overloaded for minutes**
   ([ADR 0063](docs/adr/0063-when-the-processor-is-overloaded.md)): one notice says which session, container or program
   uses the most, with the scopes and Podman containers a session started counted as its own. *Processor Use* in the main
@@ -166,6 +174,9 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
+- **The power key's hold, F8 and `app.listen` talk to the main session**, whatever chat is on screen, and bring it to the
+  front ([ADR 0061](docs/adr/0061-the-main-session-as-voice-assistant.md), slice 4). A conversation that is on in another
+  chat keeps them. F9 and the microphone button of a chat still talk to that chat.
 - **`lotsman_sessions_list` answers short** (#550, [ADR 0023](docs/adr/0023-session-tools-in-every-session.md)): 15
   sessions, first those that work, wait or failed, then the caller's own and the latest, and of an agent with more than
   12 models its default, those in use and a count. The rest is reached with `word`, `status`, `limit` and `skip`, and all

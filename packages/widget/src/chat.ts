@@ -214,6 +214,7 @@ import {
   SpokenNotices,
   speakQuestion,
   SpokenQuestions,
+  type SpokenQuestion,
   talkQueueLine,
   type SpokenSession,
   type TalkAction,
@@ -770,7 +771,7 @@ export interface WaitingQuestion {
   readonly id: string;
   /** The folder of the session that asks. */
   readonly cwd: string | null;
-  /** Absent: not a permission question, only the screen answers it. */
+  /** Absent: not a permission question, only the screen answers it, or `said`. */
   readonly question?: PermissionQuestion;
   /** Answer it with one of its options, like a tap on its card; `null` declines. A no-op once it is gone. */
   readonly answer: (optionId: string | null) => void;
@@ -783,6 +784,11 @@ export interface QuestionElsewhere extends WaitingQuestion {
   readonly from: SpokenSession | null;
   /** The session's title as the person knows it, for the screen. */
   readonly title?: string;
+  /**
+   * A question of the host's own, in its words: `answer` gets `HOST_YES` for a "ja" that counts, `null` for "nein". Only
+   * with `byVoice`, and only if everything it would start is in the sentence. Give it a `card`.
+   */
+  readonly said?: SpokenQuestion;
 }
 
 /** What waits here: the question, when it is one of permission, and what builds a second card for it. */
@@ -1949,7 +1955,8 @@ export class LotsmanChat extends Adw.Bin {
       sentence: one.question
         ? speakQuestion(one.question.view, one.cwd, from).text
         : one.card
-          ? null
+          ? // The card says it all.
+            null
           : _('A question waits on the screen.'),
       card: one.card ?? (() => new Adw.Bin()),
     });
@@ -2197,8 +2204,10 @@ export class LotsmanChat extends Adw.Bin {
    * `false` when `proposeNewChat` would be.
    */
   startOver(spec: NewSessionSpec): boolean {
+    const face = this.#talk?.wanted;
     if (!this.proposeNewChat(spec, '', false)) return false;
     this.#card.setProposal(null);
+    if (face) this.#talk?.show(face, false);
     return true;
   }
 
@@ -2683,7 +2692,8 @@ export class LotsmanChat extends Adw.Bin {
       const known = this.#elsewhere.has(one.id);
       this.#elsewhere.set(one.id, one);
       if (known) continue;
-      if (one.question) spoken?.askFor(one.id, one.question, one.cwd, one.from);
+      if (one.said) spoken?.askHost(one.id, one.said);
+      else if (one.question) spoken?.askFor(one.id, one.question, one.cwd, one.from);
       else spoken?.tell(one.id, sessionWaits(one.from));
     }
     this.#talk?.render();

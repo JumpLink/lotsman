@@ -329,6 +329,7 @@ export {
   rememberNewSession,
   offeredValues,
   resolveOffered,
+  controlFor,
   resolveWanted,
   specChoices,
   unofferedWanted,
@@ -2020,6 +2021,7 @@ export {
 } from './echo-net.ts';
 export {
   ANSWER_ECHO_MS,
+  HOST_YES,
   closedAnswer,
   QUESTION_REPEATS,
   QUESTION_TRIES,

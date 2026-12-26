@@ -43,9 +43,9 @@ export function installHoldActions(app: Gtk.Application, gesture: HoldGesture): 
 }
 
 /**
- * `app.listen` — toggles the hands-free conversation (ADR 0010 stage 3). The in-app mic tap, F8 and a
- * later hardware key (volume key, alert slider, `gapplication action eu.jumplink.Lotsman listen`) all
- * land on this one action. Like `hold` it is registered at startup and replayed when the window attaches.
+ * `app.listen` — toggles the hands-free conversation (ADR 0010 stage 3) with the main session
+ * (ADR 0061). F8 and a later hardware key (volume key, alert slider, `gapplication action eu.jumplink.Lotsman
+ * listen`) land on this one action; a chat's own button talks to that chat. Like `hold` it is registered at startup and replayed when the window attaches.
  * It never opens a microphone itself: `HandsFree` does, only while a conversation is on.
  */
 export function installListenAction(app: Gtk.Application, listen: ListenSwitch): void {

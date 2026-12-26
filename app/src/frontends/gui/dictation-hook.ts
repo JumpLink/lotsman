@@ -84,6 +84,21 @@ export function unavailableDictation(reason: string): AppDictation {
   };
 }
 
+/** For the main session's page where nothing can hear: it says so, and is for writing. */
+export function noConversation(): ConversationEngine {
+  const reason = _('Speech recognition is not available here.');
+  const none = (): never => {
+    throw new Error(reason);
+  };
+  return {
+    availability: async () => ({ kind: 'unavailable', reason }),
+    openSource: none,
+    openRecognizer: async () => none(),
+    sampleRate: 16_000,
+    engine: 'none',
+  };
+}
+
 /** The hook's flag as an engine: the fake when on, an engine that says it is off otherwise. */
 export function dictationFromHook(on: boolean): AppDictation {
   return on
