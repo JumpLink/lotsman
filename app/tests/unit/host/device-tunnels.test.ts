@@ -155,13 +155,62 @@ export default async () => {
       const [first, second] = [new Channel(), new Channel()];
       const t = open(s, first);
       // Nothing of this arrives, and it is more than an end keeps.
-      for (let i = 0; i < 1100; i++) t.origin.send({ i });
+      for (let i = 0; i < 13; i++) t.origin.send({ i, text: 'x'.repeat(1_000_000) });
       s.close(first);
       s.attach(second);
       s.settle(second);
       expect(t.atPhone).toStrictEqual(['opened']);
       expect(t.viewer.closed).toBe(true);
       expect(t.origin.closed).toBe(true);
+    });
+
+    await it('goes on after 30 s of a busy chat without a channel', async () => {
+      const s = setup();
+      const [first, second] = [new Channel(), new Channel()];
+      const t = open(s, first);
+      s.close(first);
+      // Measured: 50 updates a second are 3300 frames and 3.3 MB in 30 s.
+      for (let i = 0; i < 3300; i++) t.origin.send({ i, text: 'x'.repeat(1000) });
+      s.attach(second);
+      s.settle(second);
+      expect(t.atPhone.length).toBe(3301);
+      expect(t.atPhone.at(-1)).toBe(3299);
+      expect(t.viewer.closed || t.origin.closed).toBe(false);
+    });
+
+    await it('keeps for all chats of a device together what a channel takes twice, and ends the largest', async () => {
+      const s = setup();
+      const [first, second] = [new Channel(), new Channel()];
+      const small = open(s, first);
+      const others = [1, 2].map(() => {
+        const viewer = s.phone.tunnels.open(DESKTOP);
+        viewer.send({ i: 'open' });
+        s.settle(first);
+        const origin = s.desktop.served.at(-1)!;
+        origin.send({ i: 'opened' });
+        s.settle(first);
+        return { viewer, origin };
+      });
+      s.close(first);
+      small.origin.send({ i: 'small' });
+      const [large, largest] = others.map(({ origin }) => origin) as [FrameLink, FrameLink];
+      for (let i = 0; i < 7; i++) {
+        largest.send({ i, text: 'x'.repeat(1_000_000) });
+        if (i > 0) large.send({ i, text: 'x'.repeat(1_000_000) });
+      }
+      s.attach(second);
+      // The phone asks for what it misses, and once more when the old channel is gone.
+      s.phone.tunnels.detached(DESKTOP, false);
+      for (const data of second.toDesktop.waiting.splice(0)) s.desktop.tunnels.receive(PHONE, data);
+      const bytes = second.toPhone.waiting.reduce<number>(
+        (sum, data) => sum + JSON.stringify(data).length,
+        0,
+      );
+      expect(bytes > 11 * 1024 * 1024).toBe(true);
+      expect(bytes < 24 * 1024 * 1024).toBe(true);
+      s.settle(second);
+      expect(small.atPhone).toStrictEqual(['opened', 'small']);
+      expect(others.map(({ viewer }) => viewer.closed)).toStrictEqual([false, true]);
     });
 
     await it('ends at both sides when only one side still has it', async () => {

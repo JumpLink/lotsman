@@ -3995,6 +3995,15 @@ export class LotsmanChat extends Adw.Bin {
     this.clearDraft();
   }
 
+  /** What was not sent, out of the queue and the entry, for the chat that takes this one's place at once. */
+  takeUnsent(): { readonly text: string; readonly images: readonly PromptImage[] } {
+    const { unsent } = this;
+    const images = [...this.#queue.items.flatMap((item) => item.images ?? []), ...this.#composer.images];
+    this.#spoken.clear();
+    this.clearDraft();
+    return { text: unsent, images };
+  }
+
   /**
    * Say in the log that pictures are being dropped. **Only the text of a draft is kept** over a
    * restart or a close (`unsent`): a pasted picture is megabytes of what was on a screen, and it
@@ -4015,9 +4024,10 @@ export class LotsmanChat extends Adw.Bin {
     this.#composer.startDraft(text);
   }
 
-  /** Put text back into the entry for review. **Never sends.** */
-  restoreDraft(text: string): void {
-    this.#insert(text);
+  /** Put text and pictures back into the entry for review. **Never sends.** */
+  restoreDraft(text: string, images: readonly PromptImage[] = []): void {
+    if (text.trim() !== '') this.#insert(text);
+    this.#restoreImages(images);
   }
 
   /**

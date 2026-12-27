@@ -11,7 +11,14 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { DeviceList, PairingSession, PeerEndpoint, generateIdentity, parsePairingUri } from '@gjsify/peer';
+import {
+  DeviceList,
+  MAX_MESSAGE_BYTES,
+  PairingSession,
+  PeerEndpoint,
+  generateIdentity,
+  parsePairingUri,
+} from '@gjsify/peer';
 import type { DeviceIdentity } from '@gjsify/peer';
 import {
   DEVICES_APP_ID,
@@ -190,6 +197,27 @@ export default async () => {
       expect(first.entries.length).toBe(READ_WINDOW);
       expect(readWindow(long, long.turns.length - 2).entries.length).toBe(2);
       expect(readWindow(long, 0).from).toBe(20); // too far back: a snapshot again
+    });
+
+    await it('sends the newest lines that fit into one message, and the viewer reads on from there', async () => {
+      const turns = Array.from({ length: 400 }, (_u, i) => entry(i, { text: `${i} ${'ü'.repeat(19_000)}` }));
+      const answers: WireTranscript[] = [];
+      const remote = new RemoteSessions({
+        listSessions: async () => [],
+        readSession: async (_d, id, after) => {
+          const answer = readWindow(record(id, turns), after);
+          answers.push(answer);
+          return parseWireTranscript(JSON.parse(JSON.stringify(answer)))!;
+        },
+      });
+      await remote.follow('dev', 'ses_1');
+      expect(Buffer.byteLength(JSON.stringify(answers[0])) < MAX_MESSAGE_BYTES).toBe(true);
+      expect(answers[0]!.entries.length > 20).toBe(true);
+      expect(answers[0]!.from + answers[0]!.entries.length).toBe(400);
+      turns.push(entry(400));
+      expect(await remote.follow('dev', 'ses_1')).toBe(true);
+      expect(answers[1]!.entries.length).toBe(1);
+      expect(remote.transcript('dev', 'ses_1').at(-1)?.text).toBe('synthetic line 400');
     });
 
     await it('the viewer follows, and takes a new snapshot when a session starts over', async () => {
@@ -571,6 +599,12 @@ export default async () => {
         expect(await nodeB.listSessions(desktop.id)).toStrictEqual(changed);
         expect((await nodeB.readSession(desktop.id, 'ses_a')).entries.length).toBe(2);
         expect((await nodeB.readSession(desktop.id, 'ses_a', 2)).entries.length).toBe(0);
+        // More than one message on the channel holds.
+        const turns = Array.from({ length: READ_WINDOW }, (_u, i) => entry(i, { text: 'x'.repeat(20_000) }));
+        store.update('ses_a', (known) => ({ ...known, turns }));
+        const long = await nodeB.readSession(desktop.id, 'ses_a');
+        expect(long.from + long.entries.length).toBe(READ_WINDOW);
+        expect(long.entries.length > 40).toBe(true);
         let unknown = '';
         await nodeB.readSession(desktop.id, 'ses_x').catch((error: Error) => void (unknown = error.message));
         expect(unknown).toContain('there is no session ses_x');

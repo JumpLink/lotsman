@@ -73,8 +73,12 @@ anyway, and it can carry the traffic itself.
     frames, no request, so `@gjsify/peer` does not finish it on the old channel. Lotsman numbers the frames
     and keeps each one until the other device confirmed it. On a new channel each side says from which
     number on it needs them. This holds in both directions, so a chat also goes on when a phone leaves the
-    house. Without a channel a tunnel waits 30 s. If a frame cannot be sent again, the tunnel ends. It never
-    goes on with a gap. With an older Lotsman on the other device it ends with the channel, as before.
+    house. Without a channel a tunnel waits 45 s, because `@gjsify/peer` may try again only after 39 s. If a
+    frame cannot be sent again, the tunnel ends. It never goes on with a gap. The frames kept for one device
+    take at most 12 MiB, beyond that its largest tunnel ends at the next change. A busy chat needs about
+    11 MiB for 45 s. The page of a chat whose tunnel ended opens it anew once the device is there, with what
+    was not sent in the entry. It tries once at once, then every 10 s, and not again after a refusal. Until the
+    other device said yes the page stays as it is and says why. With an older Lotsman on the other device it ends with the channel, as before.
 14. **Configuration.** The relay is entered on each device (`lotsman devices relay`, *Preferences → Devices*).
     Access over the internet is **off for every device** until the person turns it on for that device. A
     pairing code does not carry the relay: a screenshot of it must not keep working. Access key and room
