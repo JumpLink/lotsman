@@ -6,8 +6,14 @@ and also records changes that are not a release of their own.
 
 ## Unreleased
 
+### Changed
+
+- Bumped gjsify to 0.66.3.
+
 ### Fixed
 
+- A device that connects to this one a second time gets through while the first connection is still being given up. Its
+  chats could end after a break under heavy load.
 - A very large Claude Code chat can move to another account ([ADR 0056](docs/adr/0056-several-accounts-for-one-agent.md)).
   Lotsman compared the size of the agent's whole file with its limit, and most of a long file is not the conversation. Now
   only what is copied counts. Above 64 MB the copy begins at an earlier summary of the agent; the chat still shows
