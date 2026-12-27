@@ -364,7 +364,7 @@ export default async () => {
         { ...mark, resumeSessionAt: 'elsewhere' },
         { ...mark, droppedPromptUuid: 'elsewhere' },
       ])
-        expect(read(twice, wrong)).toContain('the chat was reset');
+        expect(read(twice, wrong)).toContain('The chat was reset');
     });
   });
 };

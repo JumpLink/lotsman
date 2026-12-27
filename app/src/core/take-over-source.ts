@@ -62,7 +62,7 @@ export interface TakeOverSourcePorts {
     cwd: string,
     sessionId: string,
     account?: string,
-  ): StateResult<{ text: string }>;
+  ): Promise<StateResult<{ text: string }>>;
   now(): string;
 }
 
@@ -123,7 +123,7 @@ export function takeOverHost(ports: TakeOverSourcePorts): TakeOverHost {
       const record = need(id);
       const agent = stateAgentOf(record.agent);
       if (agent === null) return { record, state: null };
-      const state = ports.readState(agent, record.cwd, id, record.agentAccount);
+      const state = await ports.readState(agent, record.cwd, id, record.agentAccount);
       if (!state.ok) throw new Error(state.reason);
       return { record, state: { agent, text: state.text } };
     },

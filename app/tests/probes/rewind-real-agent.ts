@@ -115,7 +115,7 @@ try {
     !session.permissionWaiting,
     existsSync(join(dir, 'synthetic-pipe')),
   );
-  const state = readAgentState('claude', dir, id);
+  const state = await readAgentState('claude', dir, id);
   const text = state.ok ? state.text : '';
   check(
     'the dropped turns stay here',

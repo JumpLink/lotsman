@@ -1370,15 +1370,18 @@ export {
 export {
   AGENT_STATE_MAX,
   agentStateDir,
-  claudeMessageIds,
   agentStateName,
+  claudeProblem,
   exportAgentState,
   importAgentState,
-  parseRewindMark,
   stateAgentOf,
+  stateTooLarge,
+  unreadableLine,
   type StateAgent,
   type StateResult,
 } from './agent-state.ts';
+
+export { ClaudeFile, lineOf, parseRewindMark, type ClaudeChoice, type RewindMark } from './claude-file.ts';
 
 export {
   HANDOFF_REPORT_MAX,

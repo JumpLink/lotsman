@@ -37,6 +37,8 @@ import accountUsage from './unit/core/account-usage.test.ts';
 import changeAccountTest from './unit/core/change-account.test.ts';
 import agentStateFiles from './unit/core/agent-state-files.test.ts';
 import agentState from './unit/core/agent-state.test.ts';
+import claudeCopy from './unit/core/claude-copy.test.ts';
+import claudeFile from './unit/core/claude-file.test.ts';
 import takeOverFlow from './unit/core/take-over.test.ts';
 import turnSilence from './unit/core/turn-silence.test.ts';
 import remotePace from './unit/core/remote-pace.test.ts';
@@ -270,6 +272,8 @@ run({
   remotePace,
   remoteSourceTests,
   agentState,
+  claudeCopy,
+  claudeFile,
   accountEdit,
   accountState,
   accountUsage,

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-27 02:20+0100\n"
+"POT-Creation-Date: 2026-12-27 02:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -187,85 +187,89 @@ msgid ""
 "not be set to ask. Nothing was sent."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2285 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:2291 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2287
+#: packages/core/src/agent-session.ts:2293
 msgid "The chat is on its way to another account."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2304
+#: packages/core/src/agent-session.ts:2310
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2309
+#: packages/core/src/agent-session.ts:2315
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2324
+#: packages/core/src/agent-session.ts:2330
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2391
+#: packages/core/src/agent-session.ts:2397
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2392
+#: packages/core/src/agent-session.ts:2398
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2397
+#: packages/core/src/agent-session.ts:2403
 msgid "Still running: {names}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3214
+#: packages/core/src/agent-session.ts:3221
 msgid "Its folder cannot be changed now."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3239
-#: packages/core/src/agent-session.ts:3307
+#: packages/core/src/agent-session.ts:3246
+#: packages/core/src/agent-session.ts:3314
 msgid "The folder cannot be created here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3244
+#: packages/core/src/agent-session.ts:3251
 msgid "The folder could not be created: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3250
+#: packages/core/src/agent-session.ts:3257
 msgid "This agent cannot go on with a chat in another folder."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3268
+#: packages/core/src/agent-session.ts:3275
 msgid "The chat could not be opened in {folder}: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3364
+#: packages/core/src/agent-session.ts:3371
 msgid "This chat cannot go on with another account."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3374
+#: packages/core/src/agent-session.ts:3381
 msgid ""
 "The agent is still working or waits for your answer. Change the account when "
 "it has finished."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3408
-#: packages/core/src/agent-session.ts:3412
+#: packages/core/src/agent-session.ts:3416
+#: packages/core/src/agent-session.ts:3434
 msgid "Another chat was opened meanwhile."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3421
+#: packages/core/src/agent-session.ts:3417
+msgid "The chat was closed meanwhile."
+msgstr ""
+
+#: packages/core/src/agent-session.ts:3443
 msgid ""
 "The chat could not be opened with {account}, so it stays where it was: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:4337
+#: packages/core/src/agent-session.ts:4359
 #: packages/core/src/host/child-chat.ts:217
 msgid "The message did not go through: {reason}"
 msgstr ""
@@ -560,6 +564,30 @@ msgstr ""
 msgid "{program} stopped before it listened ({how})"
 msgstr ""
 
+#: packages/core/src/agent-state.ts:107
+msgid ""
+"This chat is too long for another device: at most {size} can be sent. It can "
+"go on where it is."
+msgstr ""
+
+#: packages/core/src/agent-state.ts:113
+msgid ""
+"A line in the agent’s file of this chat is damaged, so the chat cannot be "
+"moved. It can go on where it is."
+msgstr ""
+
+#: packages/core/src/agent-state.ts:119
+msgid ""
+"The agent’s file of this chat holds no conversation yet. Send a message "
+"first."
+msgstr ""
+
+#: packages/core/src/agent-state.ts:121
+msgid ""
+"The chat was reset, and Lotsman cannot tell which messages were removed "
+"then, so it does not copy the chat. It can go on where it is."
+msgstr ""
+
 #: packages/core/src/agent-tasks.ts:380
 msgid "Subagent"
 msgstr ""
@@ -651,8 +679,8 @@ msgstr ""
 
 #: packages/core/src/change-account.ts:138
 msgid ""
-"The whole conversation is copied to that account’s folder on this device, "
-"and what the agent sends goes to the provider under that account."
+"The conversation is copied to that account’s folder on this device, and what "
+"the agent sends goes to the provider under that account."
 msgstr ""
 
 #: packages/core/src/change-account.ts:142

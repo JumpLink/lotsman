@@ -25,31 +25,31 @@ async function inTemp(run: (roots: { pi: string; claude: string }) => void | Pro
 export default async () => {
   await describe('the agent state on disk (ADR 0040)', async () => {
     await it('finds a Pi file by its id under the folder of its working directory', async () => {
-      await inTemp((roots) => {
+      await inTemp(async (roots) => {
         const dir = join(roots.pi, '--syn-pc--');
         mkdirSync(dir, { recursive: true });
         writeFileSync(join(dir, '2026-01-01T10-00-00-000Z_syn-1.jsonl'), PI);
         writeFileSync(join(dir, '2026-01-01T09-00-00-000Z_other.jsonl'), 'x');
-        const read = readAgentState('pi', '/syn/pc', 'syn-1', roots);
+        const read = await readAgentState('pi', '/syn/pc', 'syn-1', roots);
         expect(read.ok && read.text).toBe(PI);
-        expect(readAgentState('pi', '/syn/pc', 'missing', roots).ok).toBe(false);
-        expect(readAgentState('pi', '/syn/elsewhere', 'syn-1', roots).ok).toBe(false);
+        expect((await readAgentState('pi', '/syn/pc', 'missing', roots)).ok).toBe(false);
+        expect((await readAgentState('pi', '/syn/elsewhere', 'syn-1', roots)).ok).toBe(false);
       });
     });
 
     await it('reads a Claude Code file and hands it out filtered', async () => {
-      await inTemp((roots) => {
+      await inTemp(async (roots) => {
         const dir = join(roots.claude, '-syn-pc');
         mkdirSync(dir, { recursive: true });
         writeFileSync(join(dir, 'syn-1.jsonl'), CLAUDE);
-        const read = readAgentState('claude', '/syn/pc', 'syn-1', roots);
+        const read = await readAgentState('claude', '/syn/pc', 'syn-1', roots);
         expect(read.ok && read.text.includes('acct-syn')).toBe(false);
         expect(read.ok && read.text.includes('"user"')).toBe(true);
       });
     });
 
     await it('honours the adapter’s rewind mark, and refuses one it cannot read', async () => {
-      await inTemp((roots) => {
+      await inTemp(async (roots) => {
         const dir = join(roots.claude, '-syn-pc');
         mkdirSync(join(dir, 'syn-1'), { recursive: true });
         const dropped = {
@@ -60,49 +60,51 @@ export default async () => {
           message: 'taken back',
         };
         writeFileSync(join(dir, 'syn-1.jsonl'), `${CLAUDE}${JSON.stringify(dropped)}\n`);
-        const text = () => {
-          const read = readAgentState('claude', '/syn/pc', 'syn-1', roots);
+        const text = async () => {
+          const read = await readAgentState('claude', '/syn/pc', 'syn-1', roots);
           return read.ok ? read.text : null;
         };
-        expect(text()?.includes('taken back')).toBe(true);
+        expect((await text())?.includes('taken back')).toBe(true);
         const mark = join(dir, 'syn-1', 'rewind.json');
         writeFileSync(mark, JSON.stringify({ resumeSessionAt: 'u', droppedPromptUuid: 'v' }));
-        expect(text()?.includes('taken back')).toBe(false);
-        expect(text()?.includes('"leafUuid":"u"')).toBe(true);
+        expect((await text())?.includes('taken back')).toBe(false);
+        expect((await text())?.includes('"leafUuid":"u"')).toBe(true);
         writeFileSync(mark, '{}');
-        expect(text()).toBe(null);
+        expect(await text()).toBe(null);
       });
     });
 
     await it('finds a Pi file only by its whole id, not by the end of another id', async () => {
-      await inTemp((roots) => {
+      await inTemp(async (roots) => {
         const dir = join(roots.pi, '--syn-pc--');
         mkdirSync(dir, { recursive: true });
         writeFileSync(join(dir, '2026-01-01T10-00-00-000Z_a_b_c.jsonl'), PI);
-        expect(readAgentState('pi', '/syn/pc', 'b_c', roots).ok).toBe(false);
-        expect(readAgentState('pi', '/syn/pc', 'a_b_c', roots).ok).toBe(true);
+        expect((await readAgentState('pi', '/syn/pc', 'b_c', roots)).ok).toBe(false);
+        expect((await readAgentState('pi', '/syn/pc', 'a_b_c', roots)).ok).toBe(true);
       });
     });
 
-    await it('refuses a file over the cap by its size on disk, without reading it', async () => {
-      await inTemp((roots) => {
+    await it('refuses what is over the cap once it is filtered, not a large file', async () => {
+      await inTemp(async (roots) => {
         const dir = join(roots.claude, '-syn-pc');
         mkdirSync(dir, { recursive: true });
         writeFileSync(join(dir, 'syn-1.jsonl'), CLAUDE);
-        const small = readAgentState('claude', '/syn/pc', 'syn-1', roots, 10);
-        expect(small.ok).toBe(false);
+        expect((await readAgentState('claude', '/syn/pc', 'syn-1', roots, 10)).ok).toBe(false);
+        const noise = JSON.stringify({ type: 'api-request-blob', text: 'x'.repeat(5000) });
+        writeFileSync(join(dir, 'syn-1.jsonl'), `${CLAUDE}${noise}\n`);
+        expect((await readAgentState('claude', '/syn/pc', 'syn-1', roots, 1000)).ok).toBe(true);
       });
     });
 
     await it('refuses an id that could climb out of the folder', async () => {
-      await inTemp((roots) => {
-        expect(readAgentState('claude', '/syn/pc', '../../x', roots).ok).toBe(false);
-        expect(readAgentState('pi', '/syn/pc', '../x', roots).ok).toBe(false);
+      await inTemp(async (roots) => {
+        expect((await readAgentState('claude', '/syn/pc', '../../x', roots)).ok).toBe(false);
+        expect((await readAgentState('pi', '/syn/pc', '../x', roots)).ok).toBe(false);
       });
     });
 
     await it('files an arrived Pi file privately under the target folder, and never over an existing one', async () => {
-      await inTemp((roots) => {
+      await inTemp(async (roots) => {
         const filed = fileAgentState('pi', PI, '/syn/phone', undefined, roots);
         if (!filed.ok) throw new Error(filed.reason);
         const path = join(roots.pi, '--syn-phone--', '2026-01-01T10-00-00-000Z_syn-1.jsonl');
@@ -117,7 +119,7 @@ export default async () => {
     });
 
     await it('files a Claude Code file, and leaves nothing when the file is refused', async () => {
-      await inTemp((roots) => {
+      await inTemp(async (roots) => {
         const filed = fileAgentState('claude', CLAUDE, '/syn/phone', 'syn-1', roots);
         expect(filed.ok && existsSync(join(roots.claude, '-syn-phone', 'syn-1.jsonl'))).toBe(true);
         const bad = fileAgentState('claude', 'not json\n', '/syn/tablet', 'syn-1', roots);
@@ -127,7 +129,7 @@ export default async () => {
     });
 
     await it('replaces a file of the same session only when asked, keeps the old one, and can take it all back', async () => {
-      await inTemp((roots) => {
+      await inTemp(async (roots) => {
         const first = fileAgentState('claude', CLAUDE, '/syn/pc', 'syn-1', roots);
         expect(first.ok).toBe(true);
         const refused = fileAgentState('claude', CLAUDE, '/syn/pc', 'syn-1', roots);
@@ -145,7 +147,7 @@ export default async () => {
     });
 
     await it('files a Pi file only for the session it was asked for', async () => {
-      await inTemp((roots) => {
+      await inTemp(async (roots) => {
         expect(fileAgentState('pi', PI, '/syn/phone', 'someone-else', roots).ok).toBe(false);
         expect(fileAgentState('pi', PI, '/syn/phone', 'syn-1', roots).ok).toBe(true);
       });
