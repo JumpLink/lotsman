@@ -8,10 +8,12 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
-- Bumped gjsify to 0.66.1. A paired device or a relay can no longer use up the memory by sending without ever reading.
+- Bumped gjsify to 0.66.2. A paired device or a relay can no longer use up the memory by sending without ever reading.
 
 ### Fixed
 
+- Lotsman no longer freezes when it gives up the connection to a device that has stopped reading, for example a phone
+  that lost its network in the middle of a busy chat.
 - A chat of another device goes on after a break of up to 45 s, also while its agent is busy. After about 9 s of a fast
   answer it had to be opened anew, because Lotsman kept only 1024 updates. It now keeps 12 MiB for each device.
 - After a longer break the chat opens anew by itself once the device is back, with the text and pictures that were not
