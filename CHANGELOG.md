@@ -6,6 +6,10 @@ and also records changes that are not a release of their own.
 
 ## Unreleased
 
+### Changed
+
+- Bumped gjsify to 0.66.4.
+
 ### Fixed
 
 - A conversation no longer opens the microphone twice when the computer stood still for a moment while the speech model
