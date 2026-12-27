@@ -1,6 +1,6 @@
 {
   "name": "lotsman",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -270,6 +270,20 @@
         ]
       },
       "releases": [
+        {
+          "version": "0.10.1",
+          "date": "2026-12-27",
+          "description": [
+            {
+              "p": "Lotsman no longer freezes when a paired device drops out in the middle of a busy chat.",
+              "translatorHint": "Release notes for version 0.10.1 - for example a phone that lost its network"
+            },
+            {
+              "p": "A chat on another device goes on after a short break in the connection. After a longer one it opens again by itself, and what you had typed is still there.",
+              "translatorHint": "Release notes for version 0.10.1 - short means up to 45 seconds"
+            }
+          ]
+        },
         {
           "version": "0.10.0",
           "date": "2026-12-26",
@@ -739,7 +753,7 @@
             {
               "type": "git",
               "url": "https://github.com/JumpLink/lotsman.git",
-              "tag": "v0.10.0",
+              "tag": "v0.10.1",
               "x-checker-data": {
                 "type": "git",
                 "tag-pattern": "^v(\\d+\\.\\d+\\.\\d+)$",

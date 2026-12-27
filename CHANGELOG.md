@@ -4,7 +4,9 @@ Notable changes to Lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
-## Unreleased
+## 0.10.1 — 2026-12-27
+
+Chats on other devices survive a bad connection.
 
 ### Changed
 
