@@ -44,6 +44,12 @@ msgstr "Ein neuer Chat: Ordner und Agent wählen, dann schreiben"
 msgid "The page for talking, in a window as narrow as a phone"
 msgstr "Die Seite zum Sprechen, in einem Fenster so schmal wie ein Telefon"
 
+msgid "Lotsman no longer freezes when a paired device drops out in the middle of a busy chat."
+msgstr "Lotsman friert nicht mehr ein, wenn ein gekoppeltes Gerät mitten in einem lebhaften Chat ausfällt."
+
+msgid "A chat on another device goes on after a short break in the connection. After a longer one it opens again by itself, and what you had typed is still there."
+msgstr "Ein Chat auf einem anderen Gerät läuft nach einer kurzen Unterbrechung der Verbindung weiter. Nach einer längeren öffnet er sich von selbst wieder, und was du geschrieben hattest, ist noch da."
+
 msgid "Reach your computer when you are out. Paired devices now also find each other over the internet, through a small relay that you run yourself and that cannot read along. It is off until you switch it on for a device."
 msgstr "Erreiche deinen Rechner auch unterwegs. Gekoppelte Geräte finden sich jetzt auch über das Internet, über ein kleines Relay, das du selbst betreibst und das nicht mitlesen kann. Es bleibt aus, bis du es für ein Gerät einschaltest."
 
