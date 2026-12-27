@@ -414,6 +414,31 @@ export default async function run(): Promise<void> {
       expect(log.accepted > 0).toBe(true);
       hf.stop('tap');
     });
+
+    await it('nor one that was due while the computer stood still for the load', async () => {
+      const { engine, log } = engineOf(['late']);
+      const hf = handsFree({
+        engine: {
+          ...engine,
+          openRecognizer: async (options) => {
+            // The microphone is open by then, and waits for its first chunk.
+            await pause(20);
+            const until = Date.now() + 3 * DEAF_TEST_MS;
+            while (Date.now() < until);
+            return engine.openRecognizer(options);
+          },
+        },
+        voice: null,
+        silenceSeconds: 0,
+        deafMs: DEAF_TEST_MS,
+        onSend: () => {},
+      });
+      void hf.start();
+      await pause(500);
+      expect(log.opens).toBe(1);
+      expect(log.accepted > 0).toBe(true);
+      hf.stop('tap');
+    });
   });
 
   await describe('hands-free and the second hearing', async () => {
