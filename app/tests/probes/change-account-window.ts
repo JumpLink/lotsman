@@ -160,7 +160,7 @@ app.connect('activate', () => {
     history: { read: (id) => records.get(id)?.turns ?? [], cut: () => {} },
     appendTurns: (id, entries) => keep(id, (record) => appendTurns(record, entries)),
     accountsFor: (agent, model) => accountChoices(agents, agent, model, views),
-    toAccount: ({ id }, account) => {
+    toAccount: async ({ id }, account) => {
       if (id === 'ses_stuck') throw new Error('synthetic: no file');
       return {
         label: account === null ? 'Claude Code' : 'Claude Code · Work',

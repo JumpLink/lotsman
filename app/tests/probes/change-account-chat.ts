@@ -122,7 +122,7 @@ void (async () => {
       },
     }),
     accountsFor: (agent, model) => accountChoices(agents, agent, model, views),
-    toAccount: (_session, account) => {
+    toAccount: async (_session, account) => {
       if (refuse) throw new Error('Der Chat konnte nicht umziehen: synthetisch');
       log.push(`to ${account}`);
       return {

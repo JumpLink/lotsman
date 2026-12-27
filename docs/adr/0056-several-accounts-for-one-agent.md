@@ -61,7 +61,7 @@ A weekly allowance ends in the middle of work. The conversation is in the folder
 up, so the other account could only start from nothing.
 
 9. **Only a choice moves a session, never a rule.** A person makes it in the chat, beside model and effort, or
-   with one press in the banner of the used-up limit. The place of the choice says what happens: the whole
+   with one press in the banner of the used-up limit. The place of the choice says what happens: the
    conversation is copied to that account's folder and goes to the provider under that account. The banner
    offers an account seen with some allowance left, then one nobody knows about and says so, never one known to be used up.
    After the banner's press the agent is told to go on. The refused message is in its own conversation already
@@ -76,7 +76,7 @@ up, so the other account could only start from nothing.
 12. **The file is filtered as for another device** ([ADR 0040](0040-continuing-a-session-on-another-device.md)):
     Claude Code writes the account and organisation of the login into it. Turns a reset dropped stay behind. What
     Claude Code wrote about the refusal stays behind too, because the key that hides it from the model does.
-    The cap is 256 MB here, not 64: a 64 MB conversation took 0.6 to 1.6 s.
+    How large a chat may be is said in points 23 and 24.
 13. **The old file stays.** It is the unfiltered original and the way back when loading fails, Claude Code clears
     old files by itself, and tool results the conversation points at lie beside it. On a later move back it is an
     older copy like any other. Deleting the session deletes it on every account
@@ -84,7 +84,8 @@ up, so the other account could only start from nothing.
 14. **A copy that is there already is set aside, never written over.** One that only holds what the session has
     had is removed once the session is loaded. One with messages of its own (a script that copies between the
     folders, a session gone on with outside Lotsman) is kept under a name Claude Code does not read, and the chat
-    says where. Accounts whose `projects` folder is one by a link need no copy.
+    says where. So is one that begins earlier than the file that is moved: after a cut (point 24) it is the only
+    file with the older part. Accounts whose `projects` folder is one by a link need no copy.
 15. **Several at once.** After a move off a used-up account, a dialog names the other chats that stopped at the
     same limit and offers to take them along. They start a few at a time, as after a restart
     ([ADR 0045](0045-interrupted-sessions-go-on.md)); the ones that could not move are counted.
@@ -125,3 +126,49 @@ conversation; writing to one of them again needs the account it ran on.
 22. **The list is read when it is needed.** The window looks it up for each new chat, and a change in Preferences
     reaches the chats that are open. `lotsman listen` has always read the settings at each start, so a paired device
     and a session tool see a new account at once.
+
+## Amendment, 2026-12-27: very large chats
+
+A chat of 806 MB could not be moved: the cap of 256 MB was compared with the size of the file. Most of such a file is
+not the conversation (second copies of tool results, API requests, attachments). About 268 MB of it was, and only a
+small part of that came after the last compactions.
+
+23. **What counts is what is copied.** The file is read line by line, in two passes (`ClaudeFile`): the first keeps of
+    each line its ids and its size, the second writes the lines that go. The size of the file does not matter, and
+    memory holds the index and one line at a time.
+24. **Above 64 MB the oldest parts stay behind**, cut at a compaction. The newest sections that fit go, and always
+    everything from the last compaction on; that last part alone may be 256 MB, and above that the sentence says to
+    send `/compact` first. Only a compaction the conversation goes through counts, found by walking up from the
+    message the agent goes on from: after a reset to before a compaction, that one is on a dropped branch. The
+    messages a compaction kept word for word stand before its marker, and they come along.
+    - *The agent loses nothing.* What was before a compaction reaches the model as the summary only. The chain ends at
+      the marker, whose `logicalParentUuid` is set to `null`, as in a chat that began there.
+    - *The person loses nothing from view.* The chat shows Lotsman's own transcript, not what the agent replays. A
+      reset to a message before the last compaction was not possible before the move either. The chat says in one
+      sentence that the agent's copy begins at an earlier summary.
+25. **The main loop keeps its turn.** The process that copies hosts all sessions and draws the window, so the work runs
+    in slices of 8 ms with a timer between them. A child process would have kept the memory apart, but it would have
+    needed a program of its own in every package, and a way to end it with the window. Closing the chat or opening
+    another in it calls the copy off. The order of point 11 is the same.
+26. **A copy has its name only when it is whole.** It is written as `<id>.jsonl.moving`, which no agent reads, and
+    renamed at the end. A crash leaves that name; the next move writes over it, and deleting the session removes it.
+    Before writing, the free space of the disk is asked, and 64 MB more than the copy needs has to be free.
+
+Measured on GJS with a made-up file of 758 MB, 95,000 lines and 75 compactions, in the disk cache:
+
+| | time | longest wait of the main loop | peak memory | copied |
+| --- | --- | --- | --- | --- |
+| before, without its cap | 6.5 s | 6.5 s | 3.0 GB | 338 MB |
+| now | 6.3 s | 33 ms | 420 MB | 61 MB |
+
+**A gap this uncovered.** The filter dropped `compactMetadata`, the only place that says which messages a compaction
+kept word for word. After every move, to an account or a device, the agent had the summary without them. The part
+of it that names messages now crosses, limited to messages that cross too: Claude Code ignores the whole list when one
+is missing.
+
+**Another device gets no cut.** It uses the same reading, and its 64 MiB count what is sent. A cut would leave the
+older part only on the device the chat left, and the transfer has no field to say so. Such a chat is refused with a
+sentence.
+
+Checked with the reader of the Claude Agent SDK 0.3.355 and the replay of `claude-agent-acp` 0.119.2 on synthetic files:
+whole and cut files give the same messages. Not checked with a running Claude Code.

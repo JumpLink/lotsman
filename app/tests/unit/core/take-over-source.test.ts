@@ -55,7 +55,7 @@ function rig(
       log.push(`mark ${id}`);
       put(change(store.get(id)!));
     },
-    readState: (agent, cwd, id, account) => {
+    readState: async (agent, cwd, id, account) => {
       log.push(`read ${agent} ${cwd} ${id}${account === undefined ? '' : ` on ${account}`}`);
       return over.state ?? { ok: true, text: '{"type":"session"}\n' };
     },
@@ -244,7 +244,7 @@ export default async () => {
         store,
         service,
         flush: () => flushes.push('flush'),
-        readState: () => ({ ok: true, text: '' }),
+        readState: async () => ({ ok: true, text: '' }),
         now: () => AT,
       });
       return { ports, flushes };

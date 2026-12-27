@@ -124,8 +124,10 @@ Facts the design rests on:
   doubled or trailing slash), the Pi start time must be a timestamp and the ids plain ids, and the
   final path must still be inside the agent's folder.
 - **Never over a file:** a session id that already exists on the target is not replaced.
-- **At most 64 MiB**, counted in bytes, checked on the disk before a file is read and again before a
-  received one is parsed; a larger file is refused with a sentence.
+- **At most 64 MiB**, counted in bytes: what is sent, not the file it is read from, and again before a
+  received one is parsed. A larger one is refused with a sentence.
+- **Since 2026-12-27** `compactMetadata` crosses in part: its token counts and the ids of the messages a compaction
+  kept, which the agent does not load otherwise ([ADR 0056](0056-several-accounts-for-one-agent.md), point 24).
 - **Not verified against a live agent.** The tests cover the filtering and the filing. Whether an agent
   loads the filtered file with `session/load` is checked on a real device before the menu entry is
   shown for that agent; until then a failed load makes the move fail and leaves the session on the

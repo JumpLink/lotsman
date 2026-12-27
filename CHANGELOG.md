@@ -4,6 +4,19 @@ Notable changes to Lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
+## Unreleased
+
+### Fixed
+
+- A very large Claude Code chat can move to another account ([ADR 0056](docs/adr/0056-several-accounts-for-one-agent.md)).
+  Lotsman compared the size of the agent's whole file with its limit, and most of a long file is not the conversation. Now
+  only what is copied counts. Above 64 MB the copy begins at an earlier summary of the agent; the chat still shows
+  everything, and says so.
+- The window and the other chats no longer stand still while a chat moves to another account.
+- After a move to another account or device, the agent again has the messages it had kept word for word when it last
+  summarized the chat. It got the summary without them.
+- When a chat cannot move, the reason is in your language and says what you can do, also when the disk is too full.
+
 ## 0.10.1 — 2026-12-27
 
 Chats on other devices survive a bad connection.

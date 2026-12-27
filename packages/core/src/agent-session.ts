@@ -816,13 +816,15 @@ export interface AgentSessionOptions {
   readonly saveFolder?: (sessionId: SessionId, cwd: string, news: FolderNews | null) => void;
   /**
    * Take the agent's own files of a session to another of its accounts (ADR 0056), `null` for the agent's own
-   * login. Called while no agent runs. Throws, with nothing changed, when it cannot. Absent: no session changes
+   * login. Called while no agent runs. Rejects, with nothing changed, when it cannot or when `signal` calls it
+   * off. A long conversation takes seconds: the host must not stand still for it. Absent: no session changes
    * its account here.
    */
   readonly toAccount?: (
     session: { readonly id: SessionId; readonly cwd: string; readonly agent: AgentRef },
     account: string | null,
-  ) => AccountMove;
+    signal: AbortSignal,
+  ) => Promise<AccountMove>;
   /** Persist which account holds a session (`withAccount`). */
   readonly saveAccount?: (sessionId: SessionId, account: string | null) => void;
   /**
@@ -990,6 +992,8 @@ export class AgentSession {
   #movingSession: Promise<void> | null = null;
   /** It goes to another account: its agent ends and starts anew, and nothing else may start one. */
   #changingAccount = false;
+  /** Calls off the copy of a session's files on their way to another account. */
+  #stopMove: AbortController | null = null;
   readonly #inheritedEnv: Readonly<Record<string, string | undefined>>;
   readonly #now: () => string;
   /** The running agent process; see `AgentSnapshot.agentProcess`. */
@@ -1772,6 +1776,7 @@ export class AgentSession {
     // Before the window points anywhere else: the turn that is running belongs to the chat being left.
     this.#leaveTurn(session?.id ?? null);
     this.confirmations.expireAll('session-ended');
+    if (session !== this.#session) this.#stopMove?.abort();
     this.#session = session;
     this.#pending = null;
     void this.#dropMade();
@@ -1835,6 +1840,7 @@ export class AgentSession {
     // A running turn is stopped the way the Stop button stops it, before the pane is emptied.
     this.#leaveTurn(null);
     this.confirmations.expireAll('session-ended');
+    this.#stopMove?.abort();
     this.#session = null;
     this.#pending = { pending: true, cwd, ...(agent ? { agent } : {}) };
     void this.#dropMade();
@@ -2907,6 +2913,7 @@ export class AgentSession {
    */
   async shutdown(graceMs = this.#closeGraceMs): Promise<void> {
     this.confirmations.expireAll('session-ended');
+    this.#stopMove?.abort();
     // A retired chat must not keep redrawing for a window-wide store it no longer shows.
     this.#stopLimits();
     // A close with a dialog up: same rule as Stop, and it comes first so the dialog is gone before the
@@ -3402,10 +3409,25 @@ export class AgentSession {
   ): Promise<void> {
     await this.#retireAfterPrevious();
     this.#setAttachment({ status: 'none' });
-    const files = move({ id: session.id, cwd: session.cwd, agent }, account);
+    const stop = new AbortController();
+    this.#stopMove = stop;
+    // A reason to end, not a break: whatever was copied goes, and the session is on its old account.
+    const checkStays = (): void => {
+      if (this.#session !== session) throw new Error(_('Another chat was opened meanwhile.'));
+      if (stop.signal.aborted) throw new Error(_('The chat was closed meanwhile.'));
+    };
+    let files: AccountMove;
+    try {
+      files = await move({ id: session.id, cwd: session.cwd, agent }, account, stop.signal);
+    } catch (error) {
+      checkStays();
+      throw error;
+    } finally {
+      this.#stopMove = null;
+    }
     const moved: BoundSession = { ...session, agent: onAccountRef(agent, account) };
     try {
-      if (this.#session !== session) throw new Error(_('Another chat was opened meanwhile.'));
+      checkStays();
       this.#session = moved;
       await this.#attach(moved);
       if (this.#session !== moved || this.#agentSession !== moved.id)

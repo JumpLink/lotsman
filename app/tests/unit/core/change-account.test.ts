@@ -40,6 +40,8 @@ function chat(options: { second?: FixtureAgentOptions; first?: FixtureAgentOptio
   const folders: string[] = [];
   const turns: TranscriptEntry[] = [];
   const fail: { move?: Error; save?: Error } = {};
+  /** What the copy of the files waits for, with what may call it off. */
+  const copy: { until?: (signal: AbortSignal) => Promise<void> } = {};
   let tick = 0;
   let gone = false;
   let listed = true;
@@ -82,8 +84,9 @@ function chat(options: { second?: FixtureAgentOptions; first?: FixtureAgentOptio
               isolation: null,
             },
           },
-    toAccount: ({ agent }, account) => {
+    toAccount: async ({ agent }, account, signal) => {
       log.push(`move ${agent.account ?? null} to ${account}`);
+      await copy.until?.(signal);
       if (fail.move) throw fail.move;
       return {
         label: `Agent ${account ?? 'own'}`,
@@ -119,6 +122,7 @@ function chat(options: { second?: FixtureAgentOptions; first?: FixtureAgentOptio
     folders,
     turns,
     fail,
+    copy,
     session,
     record: () => record,
     loseFolder: () => void (gone = true),
@@ -239,6 +243,67 @@ export default async () => {
       expect(h.log.slice(-2)).toStrictEqual(['close work', 'undo']);
       expect('agentAccount' in h.record()).toBe(false);
       expect(h.session.snapshot.sessionId).toBe(null);
+    });
+  });
+
+  await describe('change-account — while the files are copied', async () => {
+    /** A copy that goes on until it is called off or `end` is called. */
+    const held = (h: ReturnType<typeof chat>) => {
+      let end = (): void => {};
+      const begun = new Promise<void>((begins) => {
+        h.copy.until = (signal) =>
+          new Promise<void>((done, stop) => {
+            end = done;
+            signal.addEventListener('abort', () => stop(new Error('called off')));
+            begins();
+          });
+      });
+      return { begun, end: () => end() };
+    };
+
+    await it('a message waits, and nothing else may start the old agent or move the chat again', async () => {
+      const h = chat();
+      const copy = held(h);
+      const moving = h.session.changeAccount('work');
+      await copy.begun;
+      expect(h.session.snapshot.changingAccount).toBe(true);
+      expect(await refusal(h.session.changeAccount('work'))).not.toBe('nothing');
+      expect(await refusal(h.session.rewind('any'))).not.toBe('nothing');
+      expect(await h.session.restartAgent({ reattach: true })).toBe(false);
+      const sent = h.session.prompt('meanwhile');
+      await new Promise((r) => setTimeout(r, 5));
+      expect(h.log).toStrictEqual(['move null to work']);
+      copy.end();
+      await moving;
+      await sent;
+      expect([h.agents.first.prompts.length, h.agents.work.prompts.length]).toStrictEqual([0, 1]);
+    });
+
+    await it('opening another chat calls it off, and no agent is started', async () => {
+      const h = chat();
+      const copy = held(h);
+      const moving = refusal(h.session.changeAccount('work'));
+      await copy.begun;
+      h.session.bind(null);
+      expect(await moving).toContain('Another chat');
+      expect(h.log).toStrictEqual(['move null to work']);
+      expect('agentAccount' in h.record()).toBe(false);
+    });
+
+    await it('closing the chat calls it off, also when the copy is there by then', async () => {
+      for (const listens of [true, false]) {
+        const h = chat();
+        const copy = held(h);
+        if (!listens) h.copy.until = async () => h.session.shutdown();
+        const moving = refusal(h.session.changeAccount('work'));
+        if (listens) {
+          await copy.begun;
+          await h.session.shutdown();
+        }
+        expect(await moving).toContain('closed');
+        expect(h.log).toStrictEqual(['move null to work', ...(listens ? [] : ['undo'])]);
+        expect('agentAccount' in h.record()).toBe(false);
+      }
     });
   });
 

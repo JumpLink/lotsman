@@ -12,6 +12,7 @@ app/src/core/answer-view.ts
 app/src/core/archived-folders.ts
 app/src/core/auto-updates.ts
 app/src/core/build-profile.ts
+app/src/core/claude-copy.ts
 app/src/core/config-files.ts
 app/src/core/continuation-queue.ts
 app/src/core/continuation-text.ts
@@ -31,6 +32,7 @@ app/src/core/disk-watch.ts
 app/src/core/end-agent.ts
 app/src/core/ended-agents.ts
 app/src/core/file-inbox.ts
+app/src/core/file-lines.ts
 app/src/core/folder-keeper.ts
 app/src/core/folder-setup.ts
 app/src/core/global-mcp.ts

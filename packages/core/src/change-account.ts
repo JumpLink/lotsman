@@ -135,7 +135,7 @@ export function allowanceLine(choice: AccountChoice): string {
 /** What happens to the conversation. Said wherever the choice is made. */
 export const accountConsequence = (): string =>
   _(
-    'The whole conversation is copied to that account’s folder on this device, and what the agent sends goes to the provider under that account.',
+    'The conversation is copied to that account’s folder on this device, and what the agent sends goes to the provider under that account.',
   );
 
 export const goOnWithLabel = (choice: AccountChoice): string =>

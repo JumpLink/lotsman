@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-27 02:20+0100\n"
+"POT-Creation-Date: 2026-12-27 02:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -48,45 +48,76 @@ msgid ""
 "Code already uses."
 msgstr ""
 
-#: app/src/core/account-state.ts:210 app/src/core/left-turns-question.ts:44
+#: app/src/core/account-state.ts:155
+msgid ""
+"What the agent still knows word for word is {size}, and at most {max} can be "
+"copied. Send /compact here, then try again."
+msgstr ""
+
+#: app/src/core/account-state.ts:161
+msgid ""
+"The agent’s file of this chat belongs to another chat, so it is not copied."
+msgstr ""
+
+#: app/src/core/account-state.ts:293 app/src/core/left-turns-question.ts:44
 msgid "{n} more"
 msgid_plural "{n} more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/core/account-state.ts:212
+#: app/src/core/account-state.ts:295
 msgid "{n} More Chat Stopped at This Limit"
 msgid_plural "{n} More Chats Stopped at This Limit"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/core/account-state.ts:217
+#: app/src/core/account-state.ts:300
 msgid ""
 "Move them to the same account and go on? What they hold is copied and sent "
 "under that account, too."
 msgstr ""
 
-#: app/src/core/account-state.ts:221
+#: app/src/core/account-state.ts:304
 msgid "Move and Go On"
 msgstr ""
 
-#: app/src/core/account-state.ts:222
+#: app/src/core/account-state.ts:305
 #: app/src/frontends/gui/continue-strip.ts:114
 msgid "Not Now"
 msgstr ""
 
-#: app/src/core/account-state.ts:233
-msgid "This agent has one account."
+#: app/src/core/account-state.ts:315
+msgid ""
+"It is very long, so the agent’s copy begins at an earlier summary. Nothing "
+"is missing here, and the agent knows as much as before."
 msgstr ""
 
-#: app/src/core/account-state.ts:243
+#: app/src/core/account-state.ts:320
+msgid "The agent’s file with the older part of this chat is kept as {path}."
+msgstr ""
+
+#: app/src/core/account-state.ts:324
 msgid ""
 "That account had a copy of this chat that had gone on by itself. It is kept "
 "as {path}."
 msgstr ""
 
-#: app/src/core/account-state.ts:249
+#: app/src/core/account-state.ts:338
+msgid "This agent has one account."
+msgstr ""
+
+#: app/src/core/account-state.ts:349
 msgid "The chat could not be taken to {account}: {reason}"
+msgstr ""
+
+#: app/src/core/agent-state-files.ts:132
+msgid ""
+"The agent here already has a file of this chat, and Lotsman does not replace "
+"it."
+msgstr ""
+
+#: app/src/core/agent-state-files.ts:149 app/src/core/claude-copy.ts:236
+msgid "The copy could not be written: {reason}"
 msgstr ""
 
 #: app/src/core/answer-view.ts:51
@@ -135,6 +166,26 @@ msgstr ""
 
 #: app/src/core/answer-view.ts:98
 msgid "from task {task}"
+msgstr ""
+
+#: app/src/core/claude-copy.ts:42
+msgid ""
+"The agent has no file of this chat here. It may have cleared it, as agents "
+"do with old chats."
+msgstr ""
+
+#: app/src/core/claude-copy.ts:44
+msgid "The agent’s file of this chat changed while it was read. Try again."
+msgstr ""
+
+#: app/src/core/claude-copy.ts:72
+msgid "The agent’s file of this chat could not be read: {reason}"
+msgstr ""
+
+#: app/src/core/claude-copy.ts:154
+msgid ""
+"There is not enough space on the disk: the copy needs {needed}, and {free} "
+"is free. Free some, then try again."
 msgstr ""
 
 #: app/src/core/continuation-text.ts:33
