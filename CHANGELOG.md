@@ -6,10 +6,17 @@ and also records changes that are not a release of their own.
 
 ## Unreleased
 
+### Changed
+
+- Bumped gjsify to 0.66.1. A paired device or a relay can no longer use up the memory by sending without ever reading.
+
 ### Fixed
 
-- A chat of another device goes on after 30 s without a connection, also while its agent is busy. After about 9 s of a
-  fast answer it had to be opened anew, because Lotsman kept only 1024 updates. It now keeps 12 MiB for each device.
+- A chat of another device goes on after a break of up to 45 s, also while its agent is busy. After about 9 s of a fast
+  answer it had to be opened anew, because Lotsman kept only 1024 updates. It now keeps 12 MiB for each device.
+- After a longer break the chat opens anew by itself once the device is back. It used to stay as it was, still said
+  *Session on …*, and took no message.
+- A message that was on its way when the connection to the other device ended comes back into the entry.
 - The transcript of a session on another device can be read when its last lines are very long. The answer was larger than
   one message may be.
 
