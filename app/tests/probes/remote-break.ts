@@ -1,0 +1,221 @@
+/**
+ * The page of a session on another device when its tunnel ends (ADR 0059 §13): two real device nodes on loopback,
+ * the real `RemoteSessionsPane` and `LotsmanChat`, a stand-in session host. Synthetic devices and sessions only.
+ *
+ * ```sh
+ * ./node_modules/.bin/gjsify build app/tests/probes/remote-break.ts --app gjs --outfile app/dist/remote-break.gjs.mjs
+ * <werkstatt>/scripts/headless-run --size 360x720 -- ./node_modules/.bin/gjsify run app/dist/remote-break.gjs.mjs
+ * ```
+ *
+ * The channel ends twice as `overloaded`. First Lotsman still has what the phone misses, and the chat goes on. Then
+ * it is more than Lotsman keeps: checks that the chat opens anew by itself, shows every line once, takes the unsent
+ * draft along and is live again. `LOTSMAN_PROBE_SHOT=<prefix>` saves
+ * `<prefix>-before.png` and `-after.png`. Exits 1 on a failure.
+ */
+import Adw from '@girs/adw-1';
+import GLib from '@girs/glib-2.0';
+import Gtk from '@girs/gtk-4.0';
+
+import {
+  Channel,
+  DeviceList,
+  PairingSession,
+  PeerEndpoint,
+  generateIdentity,
+  parsePairingUri,
+} from '@gjsify/peer';
+import {
+  AgentSession,
+  CHAT_BACKEND_GETTERS,
+  DEVICES_APP_ID,
+  DeviceNode,
+  LinkCaller,
+  OPENCODE_COMMAND,
+  allowRights,
+  type Frame,
+  type FrameLink,
+  type WireEntry,
+  type WireSession,
+} from '@lotsman/core';
+import { LotsmanChat } from '@lotsman/widget';
+
+import { RemoteSessionsPane } from '../../src/frontends/gui/remote-sessions.ts';
+
+Adw.init();
+let failures = 0;
+function check(name: string, ok: boolean, detail = ''): void {
+  print(`${ok ? 'ok     ' : 'FAILED '} ${name}${detail ? ` — ${detail}` : ''}`);
+  if (!ok) failures += 1;
+}
+const pause = (ms: number): Promise<void> =>
+  new Promise((resolve) =>
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => (resolve(), GLib.SOURCE_REMOVE)),
+  );
+async function until(done: () => boolean, ms = 15_000): Promise<boolean> {
+  for (const end = Date.now() + ms; !done() && Date.now() < end;) await pause(20);
+  return done();
+}
+
+function labels(widget: Gtk.Widget, text: string): number {
+  let count = widget instanceof Gtk.Label && widget.label.includes(text) ? 1 : 0;
+  for (let child = widget.get_first_child(); child; child = child.get_next_sibling())
+    count += labels(child, text);
+  return count;
+}
+
+function shoot(window: Gtk.Window, name: string): void {
+  const prefix = GLib.getenv('LOTSMAN_PROBE_SHOT');
+  if (!prefix) return;
+  const snapshot = new Gtk.Snapshot();
+  new Gtk.WidgetPaintable({ widget: window }).snapshot(snapshot, window.get_width(), window.get_height());
+  const node = snapshot.to_node();
+  if (node) window.get_renderer()?.render_texture(node, null).save_to_png(`${prefix}-${name}.png`);
+}
+
+const SESSION = 'ses_synthetic';
+const SESSIONS: WireSession[] = [
+  {
+    id: SESSION,
+    agent: 'synthetic-agent',
+    folder: 'project-x',
+    label: 'Refactor the parser',
+    updatedAt: new Date().toISOString(),
+  },
+];
+const ENTRIES: WireEntry[] = ['one', 'two', 'three', 'four'].map((word, i) => ({
+  kind: i % 2 === 0 ? 'user' : 'agent',
+  text: `Synthetic line ${word}.`,
+  at: new Date(Date.now() - 60_000 + i * 1000).toISOString(),
+}));
+
+/** What a session host says to a viewer of an idle session. */
+function hostState(): Record<string, unknown> {
+  const blank = new AgentSession({
+    command: OPENCODE_COMMAND,
+    events: { onSnapshot: () => undefined, onEntries: () => undefined },
+  });
+  const state = Object.fromEntries(
+    CHAT_BACKEND_GETTERS.map((key) => [key, (blank as unknown as Record<string, unknown>)[key] ?? null]),
+  );
+  return structuredClone({ ...state, snapshot: { ...blank.snapshot, sessionId: SESSION } });
+}
+
+async function twoNodes(serve: (link: FrameLink) => void) {
+  const a = { identity: generateIdentity(), devices: new DeviceList() };
+  const b = { identity: generateIdentity(), devices: new DeviceList() };
+  let session: PairingSession | undefined;
+  const app = DEVICES_APP_ID;
+  const shower = new PeerEndpoint({ ...a, app, name: 'Synthetic desk', pairing: () => session });
+  const { deviceId, fingerprint } = a.identity;
+  const addresses = [`127.0.0.1:${await shower.listen(0, '127.0.0.1')}`];
+  session = new PairingSession({ app, deviceId, fingerprint, name: 'Synthetic desk', addresses });
+  const scanner = new PeerEndpoint({ ...b, app, name: 'Synthetic phone' });
+  await scanner.pair(parsePairingUri(session.uri));
+  await scanner.close();
+  await shower.close();
+  const [phoneId, deskId] = [a.devices.list()[0]!.id, b.devices.list()[0]!.id];
+  allowRights(a.devices, phoneId, ['view']);
+  const base = {
+    questions: { read: () => [], write: () => undefined },
+    answer: () => Promise.reject(new Error('nobody asks here')),
+    host: '127.0.0.1',
+    beacon: false as const,
+    log: (line: string) => print(line),
+  };
+  const desk = new DeviceNode({ ...base, ...a, name: 'Synthetic desk', tunnels: (_id, link) => serve(link) });
+  const phone = new DeviceNode({ ...base, ...b, name: 'Synthetic phone' });
+  b.devices.addAddress(deskId, `127.0.0.1:${await desk.start()}`);
+  await phone.start();
+  return { desk, phone, deskId };
+}
+
+async function run(window: Adw.ApplicationWindow): Promise<void> {
+  /** The tunnels of the chats. The page has others, to ask what the device is. */
+  const served: FrameLink[] = [];
+  const nodes = await twoNodes((link) => {
+    link.onFrame((frame: Frame) => {
+      if (frame['op'] === 'resume') {
+        served.push(link);
+        link.send({ id: frame['id'], ok: true, value: { sub: 1, state: hostState() } });
+      } else link.send({ id: frame['id'], ok: true, value: null });
+    });
+  });
+  await until(() => nodes.phone.connected(nodes.deskId));
+  const chats: LotsmanChat[] = [];
+  const pane = new RemoteSessionsPane({
+    host: {
+      peers: () => [
+        { id: nodes.deskId, name: 'Synthetic desk', online: nodes.phone.connected(nodes.deskId) },
+      ],
+      fetcher: {
+        listSessions: async () => SESSIONS,
+        readSession: async (_device, id) => ({ id, total: ENTRIES.length, from: 0, entries: ENTRIES }),
+      },
+      questions: () => [],
+      answer: () => undefined,
+      tunnel: async (device) => new LinkCaller(nodes.phone.openTunnel(device)),
+    },
+    show: () => undefined,
+    chat: (backend) => {
+      const chat = new LotsmanChat({ backend, agent: OPENCODE_COMMAND, newChat: null });
+      chats.push(chat);
+      return chat;
+    },
+    log: (line) => print(line),
+  });
+  window.content = pane.page;
+  await pane.tick();
+  await pane.open(nodes.deskId, SESSION);
+  check('the chat is live', await until(() => labels(pane.page, 'Session on Synthetic desk') === 1));
+  chats[0]!.restoreDraft('Not sent yet');
+  await pause(600);
+  shoot(window, 'before');
+  // As often as the window asks while the page is on screen.
+  const ticks = setInterval(() => void pane.tick(), 5000);
+  const ends: string[] = [];
+  const { emit } = Channel.prototype;
+  Channel.prototype.emit = function (this: Channel, name: string | symbol, ...rest: unknown[]) {
+    if (name === 'close') ends.push(String(rest[0]));
+    return emit.call(this, name, ...rest);
+  };
+  const flood = (frames: number): void => {
+    for (let i = 0; i < frames; i++)
+      served[0]!.send({ sub: 1, event: 'synthetic', text: 'x'.repeat(900_000) });
+  };
+  flood(40);
+  check('the channel ends', await until(() => ends.length === 2), ends.join());
+  await until(() => nodes.phone.connected(nodes.deskId));
+  await pause(3000);
+  check('with all that is missing still there the chat goes on', chats.length === 1 && !served[0]!.closed);
+  const broken = Date.now();
+  flood(80);
+  check('the chat opens anew by itself', await until(() => chats.length === 2 && served.length === 2));
+  check('it is live again', await until(() => labels(pane.page, 'Session on Synthetic desk') === 1));
+  print(`${Date.now() - broken} ms from the break to the live chat`);
+  await pause(800);
+  shoot(window, 'after');
+  const shown = ENTRIES.map(({ text }) => labels(pane.page, text));
+  check(
+    'every line is there once',
+    shown.every((n) => n === 1),
+    shown.join(' '),
+  );
+  check('what was not sent is in the entry', chats.at(-1)!.unsent === 'Not sent yet', chats.at(-1)!.unsent);
+  check('nothing opens a third time', chats.length === 2);
+  clearInterval(ticks);
+  pane.dispose();
+  await nodes.phone.stop();
+  await nodes.desk.stop();
+}
+
+const app = new Adw.Application({ applicationId: 'eu.jumplink.Lotsman.ProbeRemoteBreak' });
+app.connect('activate', () => {
+  const window = new Adw.ApplicationWindow({ application: app, defaultWidth: 360, defaultHeight: 720 });
+  window.present();
+  void run(window)
+    .catch((error: unknown) => check('the probe ran', false, String(error)))
+    .finally(() => app.quit());
+});
+// Not `run`: under it the dynamic imports of the device node never finish.
+await app.runAsync([]);
+if (failures > 0) imports.system.exit(1);

@@ -23,7 +23,7 @@ async function until(ready: () => boolean): Promise<void> {
     if (Date.now() > end) throw new Error('waited in vain');
 }
 
-/** A host that answers `calls`, and writes down what it is asked. */
+/** A host that writes down what it is asked and gives `answers`; one that is `null` never comes. */
 async function host(answers: Record<string, unknown>) {
   const asked: string[] = [];
   const links: FrameLink[] = [];
@@ -32,6 +32,7 @@ async function host(answers: Record<string, unknown>) {
     link.onFrame((frame: Frame) => {
       const op = String(frame['op']);
       asked.push(op);
+      if (answers[op] === null) return;
       if (op in answers) link.send({ id: frame['id'], ok: true, value: answers[op] });
       else link.send({ id: frame['id'], ok: false, error: `unknown call ${op}` });
     });
@@ -112,7 +113,7 @@ export default async () => {
         caller.relink(await second.dial());
         // What it was doing when the host ended is still to be read.
         expect(backend.read('turnRunning')).toBe(true);
-        await backend.command('prompt', ['Synthetic words', [], null]).catch(() => undefined);
+        await backend.prompt(['Synthetic words', [], null]).catch(() => undefined);
         expect(returned).toStrictEqual(['Synthetic words']);
         // The number of its viewer belongs to somebody else there.
         second.links[0]!.send({ sub: 1, event: 'onSnapshot', data: [{}] });
@@ -123,6 +124,34 @@ export default async () => {
       } finally {
         caller.link.close();
         await second.server.close();
+      }
+    });
+
+    await it('gives a prompt back that was on its way, and keeps one whose turn began', async () => {
+      for (const began of [false, true]) {
+        const first = await host({ open: { sub: 1, state: { turnRunning: false } }, call: null });
+        const caller = new LinkCaller(await first.dial());
+        const returned: string[] = [];
+        const backend = new RemoteBackend(caller, {
+          command: COMMAND,
+          events: {
+            onSnapshot: () => undefined,
+            onEntries: () => undefined,
+            onNotStarted: (text) => void returned.push(text),
+          },
+        });
+        try {
+          await backend.ready;
+          const sent = backend.prompt(['Synthetic words', [], null]).catch(() => undefined);
+          await until(() => first.asked.includes('call'));
+          if (began) first.links[0]!.send({ sub: 1, event: 'state', data: { turnRunning: true } });
+          await wait(20);
+          await first.server.close();
+          await sent;
+          expect(returned).toStrictEqual(began ? [] : ['Synthetic words']);
+        } finally {
+          caller.link.close();
+        }
       }
     });
 

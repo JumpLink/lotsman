@@ -30,19 +30,24 @@ export interface DeviceTunnelsOptions {
   readonly channelFor: (deviceId: string) => TunnelChannel | undefined;
   /** Take a tunnel a device opened; `null` when it is not served. */
   readonly serve: (deviceId: string) => ((link: FrameLink) => void) | null;
-  /** How long a tunnel waits for a new channel. Default 30 s. */
+  /** How long a tunnel waits for a new channel. Default 45 s. */
   readonly graceMs?: number;
 }
 
 type Side = 'origin' | 'viewer';
 
+/**
+ * `PeerLink` tries again 31 to 39 s after a channel broke, and before that after 15 to 19 s. With less than this a
+ * break of 20 s could end every chat, although the device was back.
+ */
+const GRACE_MS = 45_000;
 /** A confirmation goes out every this many frames. */
 const ACK_EVERY = 16;
 /**
  * What the unconfirmed frames of all tunnels of a device may take together. Beyond it the largest tunnel lets go
  * of its own, all of them since one gap is enough, and ends at the next change of the channel. After a change
  * everything may be asked for twice, and `@gjsify/peer` ends a channel that holds more than 32 MiB. A busy chat
- * sends 7 MiB in 30 s, counted like this.
+ * sends 11 MiB in 45 s, counted like this.
  */
 const KEEP_MAX_BYTES = 12 * 1024 * 1024;
 /** What the channel counts for a message beside its text. */
@@ -100,7 +105,7 @@ export class DeviceTunnels {
     const timer = setTimeout(() => {
       this.#waiting.delete(deviceId);
       for (const tunnel of this.#of(deviceId)) this.#drop(tunnel);
-    }, this.#options.graceMs ?? 30_000);
+    }, this.#options.graceMs ?? GRACE_MS);
     timer.unref?.();
     this.#waiting.set(deviceId, timer);
   }

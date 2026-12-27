@@ -144,6 +144,8 @@ export class RemoteBackend {
   #detached = false;
   /** Prompts the host has not taken yet. Its last state still says that nothing runs. */
   #sending = 0;
+  /** A turn ran at the host since the last prompt went out, so that prompt arrived. */
+  #began = false;
   /** The link it was opened on is gone, and its `sub` with it: on a new link that number is another viewer's. */
   #lost = false;
   /** The permission questions on this surface that the host waits for. */
@@ -277,9 +279,6 @@ export class RemoteBackend {
   /** Send one command; resolves with the host's answer. */
   async command(method: string, args: readonly unknown[]): Promise<unknown> {
     const sub = await this.#ready;
-    if (this.#lost && !this.#detached && method === 'prompt')
-      // It never left, so the words are the person's again.
-      this.#events.onNotStarted?.(String(args[0] ?? ''), (args[1] ?? []) as readonly PromptImage[]);
     if (sub === null || this.#detached || this.#lost) throw new Error('not connected to the session host');
     // Only a prompt starts a turn, so only it carries the turn's context.
     const extra = method === 'prompt' ? { context: this.#turnContext?.() ?? null } : {};
@@ -299,8 +298,14 @@ export class RemoteBackend {
    */
   async prompt(args: readonly unknown[]): Promise<unknown> {
     this.#sending += 1;
+    this.#began = false;
     try {
       return await this.command('prompt', args);
+    } catch (error) {
+      // The link ended before the host said that a turn runs, so the words are the person's again.
+      if (this.#lost && !this.#began && !this.#detached)
+        this.#events.onNotStarted?.(String(args[0] ?? ''), (args[1] ?? []) as readonly PromptImage[]);
+      throw error;
     } finally {
       this.#sending -= 1;
       // The host's state came before its answer. If no turn runs by it, nothing else says that this is over.
@@ -339,6 +344,7 @@ export class RemoteBackend {
     const event = frame['event'];
     if (event === 'state') {
       this.#state = { ...this.#state, ...(frame['data'] as Record<string, unknown>) };
+      if (this.#state['turnRunning'] === true) this.#began = true;
       return;
     }
     if (typeof event !== 'string') return;

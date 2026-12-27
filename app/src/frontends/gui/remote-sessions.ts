@@ -110,6 +110,10 @@ interface OpenPage {
   readonly caller: LinkCaller | null;
   /** The origin's host took this chat as a viewer: live events, and what the device's rights allow. */
   live: boolean;
+  /** That host took it once, also as the page this one follows on: a lost link is worth another try. */
+  wasLive: boolean;
+  /** The session's id there; `''` before a new one has it. */
+  readonly session: () => string;
   /** How many polled lines the chat was opened with; `-1` before the first. */
   shown: number;
   /** The ask mirrors shown as cards here (#358), by local mirror id. */
@@ -128,6 +132,9 @@ function goneLink(): LinkCaller {
   link.ended();
   return new LinkCaller(link);
 }
+
+/** A chat its host once took has no tunnel any more. */
+const isLost = (page: OpenPage): boolean => page.wasLive && page.caller?.link.closed !== false;
 
 /** A remote session as the chat opens it: the folder's last segment, never the origin's path. */
 function recordOf(session: WireSession, entries: readonly WireEntry[]): SessionRecord {
@@ -403,7 +410,9 @@ export class RemoteSessionsPane {
   async open(device: string, sessionId: string, question?: string): Promise<void> {
     const session = this.#sessions.session(device, sessionId);
     if (!session) return;
-    if (this.#open?.device !== device || this.#open.sessionId !== sessionId) {
+    const before = this.#open?.device === device && this.#open.session() === sessionId ? this.#open : null;
+    if (!before || isLost(before)) {
+      const draft = before?.chat.unsent ?? '';
       this.#close();
       let caller: LinkCaller | null = null;
       try {
@@ -414,7 +423,9 @@ export class RemoteSessionsPane {
       // Another click won the race while the tunnel opened.
       if (this.#open) caller?.link.close();
       if (this.#open) return;
-      this.#mount(device, sessionId, caller, { resume: sessionId });
+      const page = this.#mount(device, sessionId, caller, { resume: sessionId });
+      page.wasLive = before?.wasLive === true;
+      if (draft.trim() !== '') page.chat.restoreDraft(draft);
     }
     this.#title.label = session.label;
     this.#drawSubtitle();
@@ -431,8 +442,12 @@ export class RemoteSessionsPane {
     target: { readonly resume: string } | { readonly start: RemoteStart & { parent?: StartParent } },
     /** Its worktree was not made, or the start was refused: nothing began, and the message is in the entry. */
     notStarted?: () => void,
-  ): void {
+  ): OpenPage {
     let remote: RemoteBackend | null = null;
+    // An image is for the session as the host knows it; a new one has its id once it started.
+    const session = (): string =>
+      ((remote?.read('snapshot') as { sessionId?: string | null } | null)?.sessionId ?? sessionId) ||
+      sessionId;
     const chat = this.#options.chat((given) => {
       const options = {
         ...given,
@@ -445,10 +460,6 @@ export class RemoteSessionsPane {
         },
       };
       const upload = this.#options.host.upload;
-      // An image is for the session as the host knows it; a new one has its id once it started.
-      const session = (): string =>
-        ((remote?.read('snapshot') as { sessionId?: string | null } | null)?.sessionId ?? sessionId) ||
-        sessionId;
       remote = new RemoteBackend(caller ?? goneLink(), options, {
         ...target,
         ...(upload
@@ -466,14 +477,32 @@ export class RemoteSessionsPane {
     });
     chat.vexpand = true;
     this.page.append(chat);
-    const page: OpenPage = { device, sessionId, chat, caller, live: false, shown: -1, asks: new Map() };
+    const page: OpenPage = {
+      device,
+      sessionId,
+      chat,
+      caller,
+      live: false,
+      wasLive: false,
+      session,
+      shown: -1,
+      asks: new Map(),
+    };
     this.#open = page;
     const ready = (remote as RemoteBackend | null)?.ready;
     void ready?.then((sub) => {
-      page.live = sub !== null;
+      page.live = sub !== null && caller?.link.closed === false;
+      page.wasLive ||= sub !== null;
       if (sub === null) notStarted?.();
       if (this.#open === page) this.#drawSubtitle();
     });
+    caller?.link.onClose(() => {
+      page.live = false;
+      if (this.#open !== page) return;
+      this.#drawSubtitle();
+      void this.tick().catch((error: unknown) => this.#options.log?.(`remote sessions: ${String(error)}`));
+    });
+    return page;
   }
 
   /**
@@ -752,6 +781,7 @@ export class RemoteSessionsPane {
       this.#learnInfo(peers);
       if (what === 'presence') return;
       this.#drawSidebar();
+      await this.#reopen();
       await this.#follow();
       this.#syncAsks();
     } finally {
@@ -799,6 +829,17 @@ export class RemoteSessionsPane {
           : { why: question?.resolution ?? _('closed on the other device') },
       );
     }
+  }
+
+  /**
+   * The tunnel under the page ended because it could not follow a change of the channel (ADR 0059 §13). Once the
+   * device is there the chat opens anew, with what the person had not sent in its entry.
+   */
+  async #reopen(): Promise<void> {
+    const open = this.#open;
+    if (!open || !isLost(open)) return;
+    if (this.#sessions.devices().some(({ id, online }) => id === open.device && online))
+      await this.open(open.device, open.session());
   }
 
   async #follow(): Promise<void> {

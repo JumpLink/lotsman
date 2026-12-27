@@ -238,7 +238,7 @@ export interface DeviceNodeOptions {
   readonly deadAfterMs?: number;
   /** How long a device stays online after its last channel closed (a path swap). Default 5 s. */
   readonly onlineGraceMs?: number;
-  /** How long an open tunnel waits for a new channel (ADR 0059 §13). Default 30 s. */
+  /** How long an open tunnel waits for a new channel (ADR 0059 §13). Default 45 s. */
   readonly tunnelGraceMs?: number;
   /** How often the question store is compared with what each device was told. Default 2 s. */
   readonly syncMs?: number;
