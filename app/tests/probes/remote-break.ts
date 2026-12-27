@@ -9,7 +9,8 @@
  *
  * The channel ends twice as `overloaded`. First Lotsman still has what the phone misses, and the chat goes on. Then
  * it is more than Lotsman keeps: checks that the chat opens anew by itself, shows every line once, takes the unsent
- * draft along and is live again. `LOTSMAN_PROBE_SHOT=<prefix>` saves
+ * draft along and is live again. After that the device is there and does not take the chat: no session host answers,
+ * it refuses, the session is gone, the rights are gone. The page has to stay as it is, say why, and ask seldom. `LOTSMAN_PROBE_SHOT=<prefix>` saves
  * `<prefix>-before.png` and `-after.png`. Exits 1 on a failure.
  */
 import Adw from '@girs/adw-1';
@@ -34,11 +35,13 @@ import {
   allowRights,
   type Frame,
   type FrameLink,
+  type PromptImage,
   type WireEntry,
   type WireSession,
 } from '@lotsman/core';
 import { LotsmanChat } from '@lotsman/widget';
 
+import { REMOTE_ASIDE_MS, REMOTE_SEEN_MS } from '../../src/core/remote-pace.ts';
 import { RemoteSessionsPane } from '../../src/frontends/gui/remote-sessions.ts';
 
 Adw.init();
@@ -63,6 +66,18 @@ function labels(widget: Gtk.Widget, text: string): number {
   return count;
 }
 
+/** The line under the title. */
+const subtitle = (page: Gtk.Widget): string =>
+  (page.get_first_child()?.get_first_child()?.get_next_sibling() as Gtk.Label | null)?.label ?? '';
+
+const picture = (): PromptImage => ({
+  mimeType: 'image/png',
+  data: PIXEL,
+  width: 1,
+  height: 1,
+  preview: { mimeType: 'image/png', data: PIXEL, width: 1, height: 1 },
+});
+
 function shoot(window: Gtk.Window, name: string): void {
   const prefix = GLib.getenv('LOTSMAN_PROBE_SHOT');
   if (!prefix) return;
@@ -72,6 +87,8 @@ function shoot(window: Gtk.Window, name: string): void {
   if (node) window.get_renderer()?.render_texture(node, null).save_to_png(`${prefix}-${name}.png`);
 }
 
+const PIXEL =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const SESSION = 'ses_synthetic';
 const SESSIONS: WireSession[] = [
   {
@@ -132,9 +149,16 @@ async function twoNodes(serve: (link: FrameLink) => void) {
 async function run(window: Adw.ApplicationWindow): Promise<void> {
   /** The tunnels of the chats. The page has others, to ask what the device is. */
   const served: FrameLink[] = [];
+  let answer: 'yes' | 'nobody' | 'no' = 'yes';
+  let list: () => WireSession[] = () => SESSIONS;
+  let tunnels = 0;
   const nodes = await twoNodes((link) => {
+    // As a node without a session host behind it.
+    if (answer === 'nobody') return link.close();
     link.onFrame((frame: Frame) => {
-      if (frame['op'] === 'resume') {
+      if (frame['op'] === 'resume' && answer === 'no')
+        link.send({ id: frame['id'], ok: false, error: 'synthetic reason' });
+      else if (frame['op'] === 'resume') {
         served.push(link);
         link.send({ id: frame['id'], ok: true, value: { sub: 1, state: hostState() } });
       } else link.send({ id: frame['id'], ok: true, value: null });
@@ -148,12 +172,15 @@ async function run(window: Adw.ApplicationWindow): Promise<void> {
         { id: nodes.deskId, name: 'Synthetic desk', online: nodes.phone.connected(nodes.deskId) },
       ],
       fetcher: {
-        listSessions: async () => SESSIONS,
+        listSessions: async () => list(),
         readSession: async (_device, id) => ({ id, total: ENTRIES.length, from: 0, entries: ENTRIES }),
       },
       questions: () => [],
       answer: () => undefined,
-      tunnel: async (device) => new LinkCaller(nodes.phone.openTunnel(device)),
+      tunnel: async (device) => {
+        tunnels += 1;
+        return new LinkCaller(nodes.phone.openTunnel(device));
+      },
     },
     show: () => undefined,
     chat: (backend) => {
@@ -167,11 +194,11 @@ async function run(window: Adw.ApplicationWindow): Promise<void> {
   await pane.tick();
   await pane.open(nodes.deskId, SESSION);
   check('the chat is live', await until(() => labels(pane.page, 'Session on Synthetic desk') === 1));
-  chats[0]!.restoreDraft('Not sent yet');
+  chats[0]!.restoreDraft('Not sent yet', [picture()]);
   await pause(600);
   shoot(window, 'before');
   // As often as the window asks while the page is on screen.
-  const ticks = setInterval(() => void pane.tick(), 5000);
+  const ticks = setInterval(() => void pane.tick(), REMOTE_SEEN_MS);
   const ends: string[] = [];
   const { emit } = Channel.prototype;
   Channel.prototype.emit = function (this: Channel, name: string | symbol, ...rest: unknown[]) {
@@ -201,7 +228,51 @@ async function run(window: Adw.ApplicationWindow): Promise<void> {
     shown.join(' '),
   );
   check('what was not sent is in the entry', chats.at(-1)!.unsent === 'Not sent yet', chats.at(-1)!.unsent);
+  check('and the picture', chats.at(-1)!.unsentImageCount === 1);
   check('nothing opens a third time', chats.length === 2);
+
+  /** End the chat's tunnel and watch for `ms` what the page does. */
+  const lose = async (name: string, says: string, most: number, ms: number): Promise<void> => {
+    const [chat, count, before] = [chats.at(-1)!, chats.length, tunnels];
+    served.at(-1)!.close();
+    await pause(500);
+    chat.restoreDraft('!');
+    // Shortly after the last time it was opened anew the page waits before it tries.
+    await until(() => labels(pane.page, says) === 1, REMOTE_ASIDE_MS + 3000);
+    await pause(ms);
+    check(
+      `${name}: the page stays, with what is typed meanwhile`,
+      chats.length === count && chat.unsent.includes('!'),
+    );
+    check(`${name}: at most ${most} tries`, tunnels - before <= most, String(tunnels - before));
+    check(`${name}: it says why`, labels(pane.page, says) === 1, subtitle(pane.page));
+    shoot(window, name.replaceAll(' ', '-'));
+  };
+  const back = async (name: string): Promise<void> => {
+    const count = chats.length;
+    const isBack = await until(
+      () => labels(pane.page, 'Session on Synthetic desk') === 1 && chats.length > count,
+    );
+    check(`${name}: then it goes on`, isBack && chats.length === count + 1, subtitle(pane.page));
+    await pause(500);
+  };
+  answer = 'nobody';
+  await lose('no host', 'not taking this chat', 3, 12_000);
+  answer = 'yes';
+  await back('no host');
+  answer = 'no';
+  await lose('refused', 'synthetic reason', 1, 4500);
+  answer = 'yes';
+  void pane.open(nodes.deskId, SESSION);
+  await back('opened by hand');
+  list = () => [];
+  answer = 'no';
+  await lose('deleted', 'no longer there', 1, 4500);
+  list = () => {
+    throw Object.assign(new Error('forbidden'), { code: 'forbidden' });
+  };
+  await pane.tick();
+  check('no rights: it says so', labels(pane.page, 'no longer shows') === 1, subtitle(pane.page));
   clearInterval(ticks);
   pane.dispose();
   await nodes.phone.stop();

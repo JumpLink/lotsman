@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-26 01:49+0100\n"
+"POT-Creation-Date: 2026-12-27 02:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3914,11 +3914,11 @@ msgstr ""
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:4137
+#: packages/widget/src/chat.ts:4147
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:4248
+#: packages/widget/src/chat.ts:4258
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 

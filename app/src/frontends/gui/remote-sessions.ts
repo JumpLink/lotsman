@@ -56,6 +56,7 @@ import {
 import { newSession, type SessionRecord } from '@lotsman/session';
 import type { LotsmanChat } from '@lotsman/widget';
 
+import { REMOTE_ASIDE_MS } from '../../core/remote-pace.ts';
 import type { RemotePeer } from '../../core/remote-peers.ts';
 import type { RestartHost } from '../../core/restart-agent.ts';
 import { CSS } from './css.ts';
@@ -110,8 +111,15 @@ interface OpenPage {
   readonly caller: LinkCaller | null;
   /** The origin's host took this chat as a viewer: live events, and what the device's rights allow. */
   live: boolean;
-  /** That host took it once, also as the page this one follows on: a lost link is worth another try. */
+  /** That host took it once: when its tunnel ends, the page tries to open it anew. */
   wasLive: boolean;
+  /** When it was last opened anew, or a try to do so began. */
+  triedAt: number;
+  isTrying: boolean;
+  /** What came of the tries: nobody there took it, or why it is refused. Then only the person tries again. */
+  outcome: 'unanswered' | { readonly refused: string } | null;
+  /** The device's name, also when it is not known any more. */
+  deviceName: string;
   /** The session's id there; `''` before a new one has it. */
   readonly session: () => string;
   /** How many polled lines the chat was opened with; `-1` before the first. */
@@ -133,8 +141,11 @@ function goneLink(): LinkCaller {
   return new LinkCaller(link);
 }
 
+/** After the first try at once. A device can be there for hours without a session host. */
+const REOPEN_MS = REMOTE_ASIDE_MS;
+
 /** A chat its host once took has no tunnel any more. */
-const isLost = (page: OpenPage): boolean => page.wasLive && page.caller?.link.closed !== false;
+const isLost = (page: OpenPage): boolean => page.wasLive && page.caller?.link.closed === true;
 
 /** A remote session as the chat opens it: the folder's last segment, never the origin's path. */
 function recordOf(session: WireSession, entries: readonly WireEntry[]): SessionRecord {
@@ -410,9 +421,9 @@ export class RemoteSessionsPane {
   async open(device: string, sessionId: string, question?: string): Promise<void> {
     const session = this.#sessions.session(device, sessionId);
     if (!session) return;
-    const before = this.#open?.device === device && this.#open.session() === sessionId ? this.#open : null;
-    if (!before || isLost(before)) {
-      const draft = before?.chat.unsent ?? '';
+    const here = this.#open;
+    if (here?.device === device && isLost(here) && here.session() === sessionId) void this.#reopen(true);
+    else if (here?.device !== device || here.sessionId !== sessionId) {
       this.#close();
       let caller: LinkCaller | null = null;
       try {
@@ -423,9 +434,7 @@ export class RemoteSessionsPane {
       // Another click won the race while the tunnel opened.
       if (this.#open) caller?.link.close();
       if (this.#open) return;
-      const page = this.#mount(device, sessionId, caller, { resume: sessionId });
-      page.wasLive = before?.wasLive === true;
-      if (draft.trim() !== '') page.chat.restoreDraft(draft);
+      this.#mount(device, sessionId, caller, { resume: sessionId });
     }
     this.#title.label = session.label;
     this.#drawSubtitle();
@@ -484,6 +493,10 @@ export class RemoteSessionsPane {
       caller,
       live: false,
       wasLive: false,
+      triedAt: -REOPEN_MS,
+      isTrying: false,
+      outcome: null,
+      deviceName: device,
       session,
       shown: -1,
       asks: new Map(),
@@ -702,10 +715,13 @@ export class RemoteSessionsPane {
   #drawSubtitle(): void {
     const open = this.#open;
     if (!open) return;
-    const name = this.#sessions.devices().find((entry) => entry.id === open.device)?.name ?? open.device;
-    this.#subtitle.label = open.live
-      ? fmt(_('Session on {device}'), { device: name })
-      : fmt(_('On {device} · read only'), { device: name });
+    open.deviceName =
+      this.#sessions.devices().find((entry) => entry.id === open.device)?.name ?? open.deviceName;
+    if (isLost(open)) this.#subtitle.label = this.#lostText(open);
+    else
+      this.#subtitle.label = fmt(open.live ? _('Session on {device}') : _('On {device} · read only'), {
+        device: open.deviceName,
+      });
   }
 
   /** The first open card of a listed remote session, for `LOTSMAN_APP_REMOTE_CARD`. */
@@ -781,7 +797,9 @@ export class RemoteSessionsPane {
       this.#learnInfo(peers);
       if (what === 'presence') return;
       this.#drawSidebar();
-      await this.#reopen();
+      this.#drawSubtitle();
+      // Not awaited: without a channel its answer takes as long as a tunnel waits for one.
+      void this.#reopen();
       await this.#follow();
       this.#syncAsks();
     } finally {
@@ -833,19 +851,66 @@ export class RemoteSessionsPane {
 
   /**
    * The tunnel under the page ended because it could not follow a change of the channel (ADR 0059 §13). Once the
-   * device is there the chat opens anew, with what the person had not sent in its entry.
+   * device is there the chat opens anew, with what the person had not sent in its entry. The page stays as it is
+   * until the host there has said yes: somebody may be reading or typing on it.
    */
-  async #reopen(): Promise<void> {
+  async #reopen(isWanted = false): Promise<void> {
     const open = this.#open;
-    if (!open || !isLost(open)) return;
-    if (this.#sessions.devices().some(({ id, online }) => id === open.device && online))
-      await this.open(open.device, open.session());
+    if (!open || !isLost(open) || open.isTrying) return;
+    if (!this.#sessions.devices().some(({ id, online }) => id === open.device && online)) return;
+    const isRefused = open.outcome !== null && open.outcome !== 'unanswered';
+    if (!isWanted && (isRefused || performance.now() - open.triedAt < REOPEN_MS)) return;
+    const id = open.session();
+    open.isTrying = true;
+    open.triedAt = performance.now();
+    let caller: LinkCaller | null = null;
+    try {
+      caller = (await this.#options.host.tunnel?.(open.device)) ?? null;
+      const first = (await caller?.call('resume', { id })) as { readonly sub: number } | undefined;
+      if (!caller || !first) throw new Error('no tunnel');
+      if (this.#open !== open) return caller.link.close();
+      const { text, images } = open.chat.takeUnsent();
+      this.#close();
+      const page = this.#mount(open.device, id, caller, { resume: id });
+      page.live = page.wasLive = true;
+      page.triedAt = open.triedAt;
+      page.chat.restoreDraft(text, images);
+      this.#drawSubtitle();
+      // The page is a viewer of its own by now.
+      void caller.call('detach', { sub: first.sub }).catch(() => undefined);
+      await this.#follow();
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      this.#options.log?.(`remote chat: ${why}`);
+      // A host that says no leaves the tunnel open. Without one there the tunnel ends.
+      open.outcome = caller && !caller.link.closed ? { refused: why } : 'unanswered';
+      caller?.link.close();
+    } finally {
+      open.isTrying = false;
+      this.#drawSubtitle();
+    }
+  }
+
+  /** Why a chat that was live is not any more, and what happens next. */
+  #lostText({ device, deviceName, outcome, session }: OpenPage): string {
+    const known = this.#sessions.devices().find(({ id }) => id === device);
+    const text = (): string => {
+      if (!known) return _('{device} no longer shows its sessions here.');
+      if (!known.online) return _('Not connected to {device}. The chat goes on when it is back.');
+      if (outcome === null) return _('Opening the chat on {device} again…');
+      if (outcome === 'unanswered')
+        return _('{device} is connected, but Lotsman there is not taking this chat. Trying again.');
+      if (!this.#sessions.has(device, session())) return _('This session is no longer there on {device}.');
+      return _('{device} does not open this chat again: {reason}');
+    };
+    const reason = outcome !== null && outcome !== 'unanswered' ? outcome.refused : '';
+    return fmt(text(), { device: deviceName, reason });
   }
 
   async #follow(): Promise<void> {
     const open = this.#open;
     // A session started here has no id in the device's list yet: the chat hears it live.
-    if (!open || open.sessionId === '') return;
+    if (!open || open.sessionId === '' || isLost(open)) return;
     // Live, the chat hears the origin's own events; the poll only fills it once. Not live, every poll
     // that brought lines redraws the stored transcript.
     const filled = (): boolean => open.live && open.shown >= 0;

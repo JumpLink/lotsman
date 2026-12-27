@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-26 17:09+0100\n"
+"POT-Creation-Date: 2026-12-27 02:20+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -4231,7 +4231,7 @@ msgstr "Einstellungen"
 #: app/src/frontends/gui/preferences.ts:285
 #: app/src/frontends/gui/preferences.ts:292
 #: app/src/frontends/gui/preferences.ts:931
-#: app/src/frontends/gui/remote-sessions.ts:534
+#: app/src/frontends/gui/remote-sessions.ts:576
 #: app/src/frontends/gui/start-card.ts:48
 msgid "Agent"
 msgstr "Agent"
@@ -4755,7 +4755,7 @@ msgstr "Frage von {device} zeigen"
 msgid "Question from {device}"
 msgstr "Frage von {device}"
 
-#: app/src/frontends/gui/remote-sessions.ts:171
+#: app/src/frontends/gui/remote-sessions.ts:189
 msgid ""
 "Sessions of other devices are not shown while `lotsman listen` runs the "
 "device node."
@@ -4763,68 +4763,94 @@ msgstr ""
 "Sitzungen anderer Geräte werden nicht angezeigt, solange `lotsman listen` "
 "den Geräteknoten betreibt."
 
-#: app/src/frontends/gui/remote-sessions.ts:188
+#: app/src/frontends/gui/remote-sessions.ts:206
 msgid "Change Folder or Branch"
 msgstr "Ordner oder Branch ändern"
 
-#: app/src/frontends/gui/remote-sessions.ts:489
-#: app/src/frontends/gui/remote-sessions.ts:580
+#: app/src/frontends/gui/remote-sessions.ts:531
+#: app/src/frontends/gui/remote-sessions.ts:622
 #: app/src/frontends/gui/window.ts:2197
 msgid "New session"
 msgstr "Neue Sitzung"
 
-#: app/src/frontends/gui/remote-sessions.ts:490
-#: app/src/frontends/gui/remote-sessions.ts:678
+#: app/src/frontends/gui/remote-sessions.ts:532
+#: app/src/frontends/gui/remote-sessions.ts:722
 msgid "Session on {device}"
 msgstr "Sitzung auf {device}"
 
-#: app/src/frontends/gui/remote-sessions.ts:513
+#: app/src/frontends/gui/remote-sessions.ts:555
 msgid "This window reaches no device node."
 msgstr "Dieses Fenster erreicht keinen Geräteknoten."
 
-#: app/src/frontends/gui/remote-sessions.ts:522
+#: app/src/frontends/gui/remote-sessions.ts:564
 msgid "That device offers no agent to start."
 msgstr "Dieses Gerät bietet keinen Agenten zum Starten an."
 
-#: app/src/frontends/gui/remote-sessions.ts:527
+#: app/src/frontends/gui/remote-sessions.ts:569
 msgid "Run where? {device} · {os} {arch}"
 msgstr "Wo ausführen? {device} · {os} {arch}"
 
-#: app/src/frontends/gui/remote-sessions.ts:541
-#: app/src/frontends/gui/remote-sessions.ts:544
+#: app/src/frontends/gui/remote-sessions.ts:583
+#: app/src/frontends/gui/remote-sessions.ts:586
 msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
-#: app/src/frontends/gui/remote-sessions.ts:557
+#: app/src/frontends/gui/remote-sessions.ts:599
 #: app/src/frontends/gui/window.ts:1750
 msgid "Start"
 msgstr "Starten"
 
-#: app/src/frontends/gui/remote-sessions.ts:617
-#: app/src/frontends/gui/remote-sessions.ts:621
+#: app/src/frontends/gui/remote-sessions.ts:659
+#: app/src/frontends/gui/remote-sessions.ts:663
 msgid "Browse folders"
 msgstr "Ordner durchsuchen"
 
-#: app/src/frontends/gui/remote-sessions.ts:634
+#: app/src/frontends/gui/remote-sessions.ts:676
 msgid "The device sent no folder list."
 msgstr "Das Gerät hat keine Ordnerliste geschickt."
 
-#: app/src/frontends/gui/remote-sessions.ts:639
+#: app/src/frontends/gui/remote-sessions.ts:681
 msgid "No subfolders"
 msgstr "Keine Unterordner"
 
-#: app/src/frontends/gui/remote-sessions.ts:657
-#: app/src/frontends/gui/remote-sessions.ts:660
+#: app/src/frontends/gui/remote-sessions.ts:699
+#: app/src/frontends/gui/remote-sessions.ts:702
 msgid "Device"
 msgstr "Gerät"
 
-#: app/src/frontends/gui/remote-sessions.ts:679
+#: app/src/frontends/gui/remote-sessions.ts:722
 msgid "On {device} · read only"
 msgstr "Auf {device} · nur lesen"
 
-#: app/src/frontends/gui/remote-sessions.ts:799
+#: app/src/frontends/gui/remote-sessions.ts:847
 msgid "closed on the other device"
 msgstr "auf dem anderen Gerät geschlossen"
+
+#: app/src/frontends/gui/remote-sessions.ts:898
+msgid "{device} no longer shows its sessions here."
+msgstr "{device} zeigt seine Sitzungen hier nicht mehr."
+
+#: app/src/frontends/gui/remote-sessions.ts:899
+msgid "Not connected to {device}. The chat goes on when it is back."
+msgstr "Nicht mit {device} verbunden. Der Chat geht weiter, wenn es wieder da ist."
+
+#: app/src/frontends/gui/remote-sessions.ts:900
+msgid "Opening the chat on {device} again…"
+msgstr "Der Chat auf {device} wird wieder geöffnet …"
+
+#: app/src/frontends/gui/remote-sessions.ts:902
+msgid ""
+"{device} is connected, but Lotsman there is not taking this chat. Trying "
+"again."
+msgstr "{device} ist verbunden, aber Lotsman nimmt den Chat dort gerade nicht an. Es wird weiter versucht."
+
+#: app/src/frontends/gui/remote-sessions.ts:903
+msgid "This session is no longer there on {device}."
+msgstr "Diese Sitzung gibt es auf {device} nicht mehr."
+
+#: app/src/frontends/gui/remote-sessions.ts:904
+msgid "{device} does not open this chat again: {reason}"
+msgstr "{device} öffnet diesen Chat nicht wieder: {reason}"
 
 #: app/src/frontends/gui/rename-dialog.ts:32
 msgid "Session name"
