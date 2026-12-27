@@ -289,4 +289,5 @@ app.connect('activate', () => {
 });
 // Not `run`: under it the dynamic imports of the device node never finish.
 await app.runAsync([]);
-if (failures > 0) imports.system.exit(1);
+// The timers of the page and the nodes would keep the process alive.
+process.exit(failures > 0 ? 1 : 0);
