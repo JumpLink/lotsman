@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@gjsify/unit';
 import { mkdtempSync, statSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -115,6 +116,26 @@ export default async () => {
   });
 
   await describe('local-link — a chat through the proxy', async () => {
+    await it('the host can end when a window left in the middle of an answer', async () => {
+      const links: FrameLink[] = [];
+      const server = await listenLink((link) => void links.push(link));
+      const socket = connect({ host: '127.0.0.1', port: server.address.port });
+      // It never reads, so the answer is still on its way when it goes.
+      socket.pause();
+      socket.on('error', () => undefined);
+      socket.write(`${JSON.stringify({ hello: server.address.token })}\n`);
+      expect(await until(() => links.length === 1)).toBe(true);
+      for (let i = 0; i < 4; i++) links[0]!.send({ text: 'x'.repeat(4 * 1024 * 1024) });
+      // Its goodbye first, then the reset: the write fails after the host has read the end.
+      socket.end();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      socket.destroy();
+      expect(await until(() => links[0]!.closed)).toBe(true);
+      let ended = false;
+      void server.close().then(() => (ended = true));
+      expect(await until(() => ended, 1500)).toBe(true);
+    });
+
     await it('a remote viewer starts a session, prompts, and answers its card', async () => {
       const agent = new FixtureAgent({ permissionOptions: OPTIONS });
       const { service, server, caller, stored } = await hostAndWindow(agent);
