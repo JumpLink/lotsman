@@ -94,7 +94,11 @@ export class FrameSocket implements FrameLink {
     socket.setEncoding('utf8');
     socket.on('data', (chunk: string | Buffer) => this.#read(String(chunk)));
     socket.on('close', () => this.#closeNow());
-    socket.on('error', () => this.#closeNow());
+    socket.on('error', () => {
+      // `@gjsify/stream` reports a failed write and leaves the socket open; its server then never closes.
+      socket.destroy();
+      this.#closeNow();
+    });
   }
 
   get closed(): boolean {

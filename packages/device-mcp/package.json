@@ -1,6 +1,6 @@
 {
   "name": "@lotsman/device-mcp",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "license": "LGPL-3.0-or-later",
   "private": true,
   "type": "module",
@@ -44,14 +44,14 @@
     "README.md"
   ],
   "dependencies": {
-    "@gjsify/sqlite": "0.66.2",
-    "@lotsman/core": "^0.10.1"
+    "@gjsify/sqlite": "0.66.3",
+    "@lotsman/core": "^0.10.2"
   },
   "devDependencies": {
     "@girs/gio-2.0": "5.4.0",
     "@girs/glib-2.0": "5.5.0",
-    "@gjsify/cli": "0.66.2",
-    "@gjsify/unit": "0.66.2",
+    "@gjsify/cli": "0.66.3",
+    "@gjsify/unit": "0.66.3",
     "@types/node": "^26.6.5",
     "typescript": "^6.0.3"
   }

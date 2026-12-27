@@ -1,6 +1,6 @@
 {
   "name": "lotsman",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -270,6 +270,20 @@
         ]
       },
       "releases": [
+        {
+          "version": "0.10.2",
+          "date": "2026-12-27",
+          "description": [
+            {
+              "p": "Very long Claude Code chats can move to another account. The chat still shows everything.",
+              "translatorHint": "Release notes for version 0.10.2 - account = a second Claude subscription; the agent's own file was too large to move before"
+            },
+            {
+              "p": "The window and your other chats keep responding while a chat moves.",
+              "translatorHint": "Release notes for version 0.10.2 - they stood still for some seconds before"
+            }
+          ]
+        },
         {
           "version": "0.10.1",
           "date": "2026-12-27",
@@ -753,7 +767,7 @@
             {
               "type": "git",
               "url": "https://github.com/JumpLink/lotsman.git",
-              "tag": "v0.10.1",
+              "tag": "v0.10.2",
               "x-checker-data": {
                 "type": "git",
                 "tag-pattern": "^v(\\d+\\.\\d+\\.\\d+)$",

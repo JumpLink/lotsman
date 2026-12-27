@@ -12,8 +12,8 @@
     "start": "gjs -m dist/main.gjs.mjs"
   },
   "dependencies": {
-    "@lotsman/core": "^0.10.1",
-    "@lotsman/widget": "^0.10.1"
+    "@lotsman/core": "^0.10.2",
+    "@lotsman/widget": "^0.10.2"
   },
   "devDependencies": {
     "@girs/adw-1": "^5.5.0",
@@ -22,7 +22,7 @@
     "@girs/glib-2.0": "^5.5.0",
     "@girs/gobject-2.0": "^5.5.0",
     "@girs/gtk-4.0": "^5.5.0",
-    "@gjsify/cli": "0.66.2",
+    "@gjsify/cli": "0.66.3",
     "@types/node": "^24.0.0",
     "typescript": "^6.0.3"
   }
