@@ -44,6 +44,12 @@ msgstr "Ein neuer Chat: Ordner und Agent wählen, dann schreiben"
 msgid "The page for talking, in a window as narrow as a phone"
 msgstr "Die Seite zum Sprechen, in einem Fenster so schmal wie ein Telefon"
 
+msgid "Very long Claude Code chats can move to another account. The chat still shows everything."
+msgstr "Auch sehr lange Chats mit Claude Code können auf ein anderes Konto umziehen. Der Chat zeigt weiterhin alles."
+
+msgid "The window and your other chats keep responding while a chat moves."
+msgstr "Das Fenster und deine anderen Chats reagieren weiter, während ein Chat umzieht."
+
 msgid "Lotsman no longer freezes when a paired device drops out in the middle of a busy chat."
 msgstr "Lotsman friert nicht mehr ein, wenn ein gekoppeltes Gerät mitten in einem lebhaften Chat ausfällt."
 
