@@ -723,6 +723,7 @@ export class HandsFree {
     // When the capture last delivered a chunk (or was opened): a capture that fell silent while the
     // model loaded is deaf before the first read of the loop below.
     let heardAt = Date.now();
+    const seemsDeaf = (): boolean => deafMs > 0 && Date.now() - heardAt >= deafMs + DEAF_GRACE_MS;
     try {
       source = engine.openSource();
       // Registered before the (seconds-long) load, so a stop() during it closes the device.
@@ -770,6 +771,8 @@ export class HandsFree {
         throw error;
       }
       loaded = true;
+      // The main loop may have stood still while it loaded: a read that is due then gets its moment here too.
+      if (seemsDeaf()) await new Promise<void>((resolve) => setTimeout(resolve, DEAF_GRACE_MS));
       if (generation !== this.#generation) {
         // Overtaken by a voice: the load was not for nothing, the next listening takes it.
         if (conversation === this.#conversation) this.#park(recognizer, endOfTurnMs);
@@ -798,7 +801,7 @@ export class HandsFree {
     this.#openedMs = endOfTurnMs;
     // Deaf already: the load took longer than a capture may stay silent, and nothing came. It is
     // opened again before the bar ever says "Listening".
-    let deafAtLoad = deafMs > 0 && Date.now() - heardAt >= deafMs + DEAF_GRACE_MS;
+    let deafAtLoad = seemsDeaf();
     if (!deafAtLoad) this.#set({ kind: 'listening', partial: '' });
 
     // Counted in audio time, and only while the agent is idle with nothing queued: a person who

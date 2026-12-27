@@ -4,6 +4,13 @@ Notable changes to Lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
+## Unreleased
+
+### Fixed
+
+- A conversation no longer opens the microphone twice when the computer stood still for a moment while the speech model
+  loaded.
+
 ## 0.10.2 — 2026-12-27
 
 Very long chats can move to another account.
