@@ -3576,14 +3576,20 @@ export class AgentSession {
 
   async #resumeMcp(handle: AgentClientHandle, session: BoundSession): Promise<void> {
     const active = this.#activeMcp(session.id);
-    const answer = await withAuthHint('resuming the session', () =>
-      handle.client.resumeSession({
-        sessionId: session.id,
-        cwd: session.cwd,
-        mcpServers: this.#wired(handle, active),
-        ...this.#sessionMeta(session.id, this.#agentIdOf(session)),
-      }),
-    );
+    let answer: Awaited<ReturnType<AgentClientHandle['client']['resumeSession']>>;
+    this.#loading = session.id;
+    try {
+      answer = await withAuthHint('resuming the session', () =>
+        handle.client.resumeSession({
+          sessionId: session.id,
+          cwd: session.cwd,
+          mcpServers: this.#wired(handle, active),
+          ...this.#sessionMeta(session.id, this.#agentIdOf(session)),
+        }),
+      );
+    } finally {
+      this.#loading = null;
+    }
     this.#mcpHeld.set(session.id, this.#mcpNames(session.id, session.agent?.id));
     if (answer.configOptions) {
       // A resume may start the agent's own process again, on its defaults.
@@ -4622,6 +4628,8 @@ export class AgentSession {
   #noteTasks(sessionId: SessionId, before: readonly AgentTask[], after: readonly AgentTask[]): void {
     // An update names its session itself: only one this chat opened has a record it may write to.
     if (!this.#opened.has(sessionId)) return;
+    // What a load replays has ended long ago, and its line is written.
+    if (this.#loading === sessionId) return;
     const said = this.#woke.get(sessionId) ?? { lastReason: null, endUnanswered: false };
     const ends = endedNotes(before, after);
     this.#note(sessionId, ends);

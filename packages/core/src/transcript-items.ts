@@ -70,7 +70,7 @@ import { parseOrigin, type MessageOrigin } from './origin-line.ts';
 import { _n, fmt } from './i18n.ts';
 import { IMAGES_REFUSED_PREFIX } from './prompt-images.ts';
 import { steerNote } from './steering.ts';
-import { taskNoteLine } from './task-note.ts';
+import { isReplayedEnd, taskNoteLine } from './task-note.ts';
 import { AGENT_TITLE_PREFIX } from './transcript.ts';
 import { startsTurn } from './turn-failure.ts';
 import { AGENT_EXITED_PREFIX, permissionDecisionNote } from './turn.ts';
@@ -224,6 +224,9 @@ export interface HostItem {
 export type TranscriptItem = UserItem | AgentItem | ThoughtItem | ToolItem | SystemItem | HostItem;
 
 /** One run of adjacent entries of a single kind, before it is turned into an item. */
+/** System lines in one row at most: a row is laid out as one text, and a very long one holds up the window. */
+const SYSTEM_RUN_MAX = 12;
+
 interface Run {
   readonly kind: EntryKind;
   /**
@@ -360,6 +363,7 @@ export class TranscriptProjection {
         !sealed &&
         last.kind === entry.kind &&
         MERGED_KINDS.has(entry.kind) &&
+        !(entry.kind === 'system' && last.chunks.length >= SYSTEM_RUN_MAX) &&
         entry.prompt !== true &&
         !standsAlone(entry) &&
         !standsAlone(last.entry)
@@ -485,6 +489,7 @@ function foldStatus(before: string | undefined, next: string | undefined): strin
 function shownElsewhere(entry: TranscriptEntry, chunk: string): boolean {
   if (entry.kind !== 'system') return false;
   const line = chunk.trimStart();
+  if (entry.task && isReplayedEnd(entry.task)) return true;
   if (entry.agentTitle !== undefined || line.startsWith(AGENT_TITLE_PREFIX)) return true;
   return isUsageLine(chunk);
 }

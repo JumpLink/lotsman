@@ -91,6 +91,25 @@ export function wokeNote(
     : { event: 'woke', watcher: '' };
 }
 
+/** An end this soon after its start is no run: nothing a person starts in the background is over that fast. */
+const REPLAYED_MS = 50;
+
+/**
+ * Whether the line was written for a task the agent only told again. An agent that loads a session announces
+ * every script it ever ran and its end, in one go; until 0.11.0 each became a line, hundreds at once.
+ */
+export function isReplayedEnd(note: TaskNote): boolean {
+  return note.event === 'ended' && Date.parse(note.to) - Date.parse(note.from) <= REPLAYED_MS;
+}
+
+/** A script's title is its whole command, which can be a page long; its card in the transcript shows it in full. */
+const TITLE_MAX = 120;
+
+function shortTitle(title: string): string {
+  const flat = title.replace(/\s+/g, ' ').trim();
+  return flat.length > TITLE_MAX ? `${flat.slice(0, TITLE_MAX - 1).trimEnd()}…` : flat;
+}
+
 type Translate = (msgid: string) => string;
 const same: Translate = (msgid) => msgid;
 
@@ -101,12 +120,16 @@ function line(note: TaskNote, _: Translate): string | null {
     if (note.watcher === undefined) return _('The agent continues by itself.');
     return note.watcher === ''
       ? _('A watcher reported something, and the agent continues.')
-      : fmt(_('The watcher “{title}” reported something, and the agent continues.'), { title: note.watcher });
+      : fmt(_('The watcher “{title}” reported something, and the agent continues.'), {
+          title: shortTitle(note.watcher),
+        });
   }
-  if (note.event === 'moved') return fmt(_('The script goes on in the background: {title}'), note);
-  if (note.event === 'lost') return fmt(_('The script failed or was not run to its end: {title}'), note);
+  if (note.event === 'moved')
+    return fmt(_('The script goes on in the background: {title}'), { title: shortTitle(note.title) });
+  if (note.event === 'lost')
+    return fmt(_('The script failed or was not run to its end: {title}'), { title: shortTitle(note.title) });
   if (note.event !== 'ended') return null;
-  const facts = { title: note.title, time: taskElapsed(note.from, note.to, _) };
+  const facts = { title: shortTitle(note.title), time: taskElapsed(note.from, note.to, _) };
   switch (`${note.kind} ${note.state}`) {
     case 'script completed':
       return fmt(_('Background script finished after {time}: {title}'), facts);

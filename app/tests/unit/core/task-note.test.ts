@@ -9,6 +9,8 @@ import {
   taskCaption,
   taskElapsed,
   taskIcon,
+  taskNoteRecord,
+  takesFullWidth,
   toTranscriptItems,
   type AgentTask,
   type AgentTasksView,
@@ -188,13 +190,14 @@ export default async function run(): Promise<void> {
       await h.spawn('s', 'shell', 'long tests');
       await h.spawn('t1', 'turn', 'Working', { description: 'A scheduled wakeup fired.' });
       await h.say('The impor');
+      h.wait(1);
       await h.end('s');
       expect(h.notes().length).toBe(1);
       await h.say('tant part');
       await h.end('t1');
       expect(h.drawn().slice(-2)).toStrictEqual([
         'agent: The important part',
-        'system: Background script finished after < 1 min: long tests',
+        'system: Background script finished after 1 min: long tests',
       ]);
     });
 
@@ -403,6 +406,78 @@ export default async function run(): Promise<void> {
       expect(await h.session.stopTask('unknown')).toBe(false);
       expect(h.agent.taskStops.length).toBe(0);
       expect(ASYNC_TASK_STOP_METHOD).toBe('_session/async_task/stop');
+    });
+  });
+
+  await describe('tasks — old ends told again', async () => {
+    await it('a load that tells of old scripts writes no line about them', async () => {
+      const h = await idle();
+      await h.spawn('s', 'shell', 'long tests');
+      h.wait(3);
+      await h.end('s');
+      expect(h.notes().length).toBe(1);
+      h.session.bind({ id: 'ses_fixture_other', cwd: '/fixture' });
+      await h.session.prompt('elsewhere');
+      h.settings.holdLoad = true;
+      h.session.bind({ id: ID, cwd: '/fixture' });
+      const sent = h.session.prompt('back again');
+      await new Promise((r) => setTimeout(r, 5));
+      expect(h.agent.calls('session/load').at(-1)?.params).toMatchObject({ sessionId: ID });
+      for (const id of ['s', 't', 'u']) {
+        await h.spawn(id, 'shell', `script ${id}`);
+        h.wait(1);
+        await h.end(id);
+      }
+      h.agent.releaseLoad();
+      await sent;
+      expect(h.notes().length).toBe(1);
+      // What ends after it is news again.
+      await h.spawn('v', 'shell', 'more tests');
+      h.wait(3);
+      await h.end('v');
+      expect(h.notes().at(-1)).toBe('Background script finished after 3 min: more tests');
+    });
+
+    const ended = (title: string, ms: number): TranscriptEntry => {
+      const task = {
+        event: 'ended' as const,
+        kind: 'script' as const,
+        state: 'completed' as const,
+        title,
+        from: new Date(START).toISOString(),
+        to: new Date(START + ms).toISOString(),
+      };
+      return { kind: 'system', text: taskNoteRecord(task), at: task.to, sessionId: ID, task };
+    };
+    const texts = (entries: TranscriptEntry[]) =>
+      toTranscriptItems(entries).map((item) => ('text' in item ? item.text : ''));
+
+    await it('one that an older Lotsman wrote is not shown', () => {
+      const old = Array.from({ length: 200 }, (_each, n) => ended(`old ${n}`, n % 3));
+      expect(texts(old)).toStrictEqual([]);
+      expect(texts([...old, ended('real', 61_000)])).toStrictEqual([
+        'Background script finished after 1 min: real',
+      ]);
+    });
+
+    await it('a line names a command in one short line', () => {
+      const [text] = texts([ended(`cd /fixture/project\n${'run --all  && '.repeat(400)}`, 61_000)]);
+      expect(
+        text!.startsWith('Background script finished after 1 min: cd /fixture/project run --all && run'),
+      ).toBe(true);
+      expect(text!.length < 170).toBe(true);
+      expect(text!.endsWith('…')).toBe(true);
+    });
+
+    await it('many lines in a row are several rows, and none is lost', () => {
+      const rows = texts(Array.from({ length: 30 }, (_each, n) => ended(`script ${n}`, 61_000)));
+      expect(rows.map((row) => row.split('\n').length)).toStrictEqual([12, 12, 6]);
+    });
+
+    await it('only a long message with long lines takes the full width', () => {
+      expect(takesFullWidth('short')).toBe(false);
+      expect(takesFullWidth('word '.repeat(400))).toBe(true);
+      expect(takesFullWidth('a short line\n'.repeat(400))).toBe(false);
     });
   });
 }
