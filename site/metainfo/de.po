@@ -44,6 +44,15 @@ msgstr "Ein neuer Chat: Ordner und Agent wählen, dann schreiben"
 msgid "The page for talking, in a window as narrow as a phone"
 msgstr "Die Seite zum Sprechen, in einem Fenster so schmal wie ein Telefon"
 
+msgid "Speak to a session on another device: dictate, have answers read aloud, or hold a whole conversation. Your own device does the listening and the speaking."
+msgstr "Sprich mit einer Sitzung auf einem anderen Gerät: diktieren, Antworten vorlesen lassen oder ein ganzes Gespräch führen. Zuhören und Sprechen übernimmt dein eigenes Gerät."
+
+msgid "Short notices no longer cover the message field."
+msgstr "Kurze Hinweise verdecken das Eingabefeld nicht mehr."
+
+msgid "A conversation no longer opens the microphone twice when the computer is busy."
+msgstr "Ein Gespräch öffnet das Mikrofon nicht mehr doppelt, wenn der Computer stark beschäftigt ist."
+
 msgid "Very long Claude Code chats can move to another account. The chat still shows everything."
 msgstr "Auch sehr lange Chats mit Claude Code können auf ein anderes Konto umziehen. Der Chat zeigt weiterhin alles."
 
