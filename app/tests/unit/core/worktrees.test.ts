@@ -80,10 +80,14 @@ quiet() { for one in "$@"; do touch -d '3 days ago' "$one" "$(git -C "$one" rev-
 
 /** Run `script` in `root`, with git as if nobody had set anything up. */
 export async function sh(root: string, script: string): Promise<string> {
-  const { code, stdout } = await runQuietly(['env', `ROOT=${root}`, 'bash', '-c', `${SETUP}\n${script}`], {
+  const {
+    code,
+    stdout,
+    reason = '',
+  } = await runQuietly(['env', `ROOT=${root}`, 'bash', '-c', `${SETUP}\n${script}`], {
     limitMs: 60_000,
   });
-  if (code !== 0) throw new Error(`the test's own git failed with ${code}: ${stdout}`);
+  if (code !== 0) throw new Error(`the test's own git failed with ${code} ${reason}: ${stdout}`);
   return stdout;
 }
 

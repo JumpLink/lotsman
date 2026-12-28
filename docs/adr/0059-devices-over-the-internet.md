@@ -1,6 +1,6 @@
 # 59. Devices over the internet go through the person's own relay
 
-- Status: **Proposed**
+- Status: **Accepted** (2026-12-28, after a phone on mobile data worked through a relay)
 - Date: 2026-12-24, rewritten 2026-12-26 to what gjsify built
 - Deciders: Pascal Garber
 - Related: [ADR 0030](0030-devices.md) (devices and rights), [plan](../plans/devices.md) Phase 5, #324,

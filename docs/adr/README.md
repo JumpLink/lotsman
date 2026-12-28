@@ -67,7 +67,7 @@ parts stays **Accepted** and names the record and the parts.
 | [0056](0056-several-accounts-for-one-agent.md) | Several accounts for one agent | Accepted (slice 1) |
 | [0057](0057-disk-space-and-what-agents-leave.md) | Disk space, and what agents leave behind | Accepted (part 1, points 17 and 18) |
 | [0058](0058-interrupted-turns-on-a-server.md) | Interrupted turns on a server ask the person's devices | Accepted |
-| [0059](0059-devices-over-the-internet.md) | Devices over the internet go through the person's own relay | Proposed |
+| [0059](0059-devices-over-the-internet.md) | Devices over the internet go through the person's own relay | Accepted |
 | [0060](0060-a-working-folder-of-its-own.md) | A working folder of its own for a chat | Accepted |
 | [0061](0061-the-main-session-as-voice-assistant.md) | The main session as a voice assistant | Proposed |
 | [0062](0062-a-hosts-limits-for-every-agent.md) | A host's limits hold for every agent, and one helper for hosts | Accepted |
