@@ -103,9 +103,11 @@ GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
       });
       window.set_default_size(width, 720);
       const row = await until('the chat in the list', () =>
-        named(window, 'row').find((one) => named(one, 'label').some((l) => (l as Gtk.Label).label === 'Plan the garden')),
+        named(window, 'row').find((one) =>
+          named(one, 'label').some((l) => (l as Gtk.Label).label === 'Plan the garden'),
+        ),
       );
-      (row.get_parent() as Gtk.ListBox).emit('row-activated', row);
+      (row.get_parent() as Gtk.ListBox).emit('row-activated', row as Gtk.ListBoxRow);
       await sleep(1500);
       await look(window, 'one-line', 1);
       await look(window, 'six-lines', 6);
