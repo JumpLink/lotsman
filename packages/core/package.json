@@ -37,9 +37,9 @@
     "README.md"
   ],
   "dependencies": {
-    "@gjsify/devtools-protocol": "0.66.4",
-    "@gjsify/npm-registry": "0.66.4",
-    "@gjsify/peer": "0.66.4",
+    "@gjsify/devtools-protocol": "0.66.5",
+    "@gjsify/npm-registry": "0.66.5",
+    "@gjsify/peer": "0.66.5",
     "@lotsman/acp": "^0.10.2",
     "@lotsman/session": "^0.10.2",
     "@modelcontextprotocol/sdk": "^1.32.2"

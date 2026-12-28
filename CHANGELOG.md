@@ -13,7 +13,7 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
-- Bumped gjsify to 0.66.4.
+- Bumped gjsify to 0.66.5.
 
 ### Fixed
 
