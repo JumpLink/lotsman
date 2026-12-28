@@ -46,7 +46,7 @@
     "README.md"
   ],
   "dependencies": {
-    "@gjsify/adwaita-extended": "0.66.5",
+    "@gjsify/adwaita-extended": "^0.66.5",
     "@lotsman/acp": "^0.11.0",
     "@lotsman/core": "^0.11.0",
     "@lotsman/session": "^0.11.0"

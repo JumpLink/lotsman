@@ -4,6 +4,13 @@ Notable changes to Lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
+## Unreleased
+
+### Changed
+
+- `@lotsman/core`, `@lotsman/widget` and `@lotsman/device-mcp` take any patch release of the gjsify version they were built
+  with. An app on a newer one no longer bundles the runtime twice (#581).
+
 ## 0.11.0 — 2026-12-28
 
 Speaking works in sessions on other devices too.
