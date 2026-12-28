@@ -1422,6 +1422,19 @@ export default async () => {
         );
       });
 
+      await it('asks a device that has not said its agents yet, and starts there (#580)', async () => {
+        const r = withDevices({ id: DESK.id, name: DESK.name, online: true });
+        expect((await r.call('session_start', onDevice({}))).ok).toBe(false);
+        const asked: string[] = [];
+        r.host.agentsOn = (device) => {
+          asked.push(device);
+          return Promise.resolve(DESK.agents ?? []);
+        };
+        expect((await r.call('session_start', onDevice({}))).ok).toBe(true);
+        expect(asked).toStrictEqual([DESK.id]);
+        expect(r.host.remoteStarts.length).toBe(1);
+      });
+
       await it('says when the device did not start it', async () => {
         const r = withDevices(DESK);
         r.host.remoteId = null;

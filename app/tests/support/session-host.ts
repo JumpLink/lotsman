@@ -109,6 +109,8 @@ export class TestSessionHost implements SessionHost {
   desk: SessionDesk | null = null;
   /** The paired devices `sessions_list` names; a test sets it. */
   devices: () => readonly DeskDevice[] = () => [];
+  /** What a device answers that is asked for its agents at a start. */
+  agentsOn?: SessionHost['agentsOn'];
   /** The starts on another device (#317), in order; `startOn` answers with `remoteId`. */
   readonly remoteStarts: {
     device: string;

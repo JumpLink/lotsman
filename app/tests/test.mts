@@ -41,6 +41,7 @@ import claudeCopy from './unit/core/claude-copy.test.ts';
 import claudeFile from './unit/core/claude-file.test.ts';
 import takeOverFlow from './unit/core/take-over.test.ts';
 import turnSilence from './unit/core/turn-silence.test.ts';
+import deviceInfos from './unit/core/device-infos.test.ts';
 import remotePace from './unit/core/remote-pace.test.ts';
 import remoteSourceTests from './unit/core/remote-source.test.ts';
 import config from './unit/core/config.test.ts';
@@ -269,6 +270,7 @@ run({
   sessionNaming,
   takeOverFlow,
   turnSilence,
+  deviceInfos,
   remotePace,
   remoteSourceTests,
   agentState,

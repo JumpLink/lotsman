@@ -2027,6 +2027,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         record: (id) => this.#stored(id),
         ending: (id) => this.#options.listed.ending(id),
         devices: () => this.#deskDevices(),
+        agentsOn: async (device) => (await this.#remoteSessions?.infoNow(device))?.agents ?? [],
         startOn: (device, start, prompt, parent) => this.#startOnDevice(device, start, prompt, parent),
         talkOn: (device, id, text, from, waitMs) => {
           const pane = this.#remoteSessions;
@@ -2658,7 +2659,6 @@ export class MainWindow extends Adw.ApplicationWindow {
     return id;
   }
 
-  /** The *Device* row's entries: this device, then the online devices the window lists. */
   /** The paired devices for `lotsman_sessions_list`; nothing without a remote pane. */
   #deskDevices(): DeskDevice[] {
     const pane = this.#remoteSessions;
@@ -2685,6 +2685,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     return pane.startHeadless(device, start, prompt, parent, this.#options.agent);
   }
 
+  /** The *Device* row's entries: this device, then the online devices the window lists. */
   #deviceChoices(): DeviceChoice[] {
     const pane = this.#remoteSessions;
     return pane ? deviceChoices(hostname(), pane.devices(), (id) => pane.info(id)) : [];
