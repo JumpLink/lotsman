@@ -113,7 +113,8 @@ export const DEAF_MS = 1500;
 /**
  * What a read gets on top of `DEAF_MS` before the capture counts as deaf. A main loop that stood
  * still (a long answer drawn, a throttled phone) makes the watchdog and the read's own wake-up due
- * at once, the watchdog first: the read gets this long to hand over what was waiting for it.
+ * at once, the watchdog first: the read gets this long to hand over what was waiting for it, and one turn of the
+ * loop more. If the loop stood still during that time too, both are due in the same turn again.
  */
 const DEAF_GRACE_MS = 50;
 /** Audio a reopened microphone must deliver before a later gap earns another reopen, in seconds. */
@@ -772,7 +773,8 @@ export class HandsFree {
       }
       loaded = true;
       // The main loop may have stood still while it loaded: a read that is due then gets its moment here too.
-      if (seemsDeaf()) await new Promise<void>((resolve) => setTimeout(resolve, DEAF_GRACE_MS));
+      if (seemsDeaf())
+        await new Promise<void>((resolve) => setTimeout(() => setTimeout(resolve, 0), DEAF_GRACE_MS));
       if (generation !== this.#generation) {
         // Overtaken by a voice: the load was not for nothing, the next listening takes it.
         if (conversation === this.#conversation) this.#park(recognizer, endOfTurnMs);
@@ -924,13 +926,15 @@ export class HandsFree {
       let timer = setTimeout(() => {
         // Not deaf yet: after a stalled main loop the read is due in this very turn (`DEAF_GRACE_MS`).
         timer = setTimeout(() => {
-          if (generation !== this.#generation || reading !== source) return;
-          deaf = true;
-          try {
-            reading.stop();
-          } catch {
-            // A capture that is already gone needs no closing.
-          }
+          timer = setTimeout(() => {
+            if (generation !== this.#generation || reading !== source) return;
+            deaf = true;
+            try {
+              reading.stop();
+            } catch {
+              // A capture that is already gone needs no closing.
+            }
+          }, 0);
         }, DEAF_GRACE_MS);
       }, deafMs);
       return () => clearTimeout(timer);

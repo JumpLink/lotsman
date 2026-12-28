@@ -6,6 +6,11 @@ and also records changes that are not a release of their own.
 
 ## Unreleased
 
+### Added
+
+- Speaking to a session on another device: dictation, reading aloud and the hands-free conversation work there too, with
+  this device's microphone and speech models. The other device gets text and answers with its own model.
+
 ### Changed
 
 - Bumped gjsify to 0.66.4.
@@ -14,6 +19,7 @@ and also records changes that are not a release of their own.
 
 - A conversation no longer opens the microphone twice when the computer stood still for a moment while the speech model
   loaded.
+- The same when it stood still at the moment the microphone's first sound was overdue.
 - A short notice such as "Session archived" stands above the message field and no longer covers it.
 - "Look Again" on the first page no longer takes a running download off the screen.
 

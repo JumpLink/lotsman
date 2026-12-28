@@ -9,7 +9,7 @@
  *
  * The channel ends twice as `overloaded`. First Lotsman still has what the phone misses, and the chat goes on. Then
  * it is more than Lotsman keeps: checks that the chat opens anew by itself, shows every line once, takes the unsent
- * draft along and is live again. After that the device is there and does not take the chat: no session host answers,
+ * draft and a conversation along and is live again. After that the device is there and does not take the chat: no session host answers,
  * it refuses, the session is gone, the rights are gone. The page has to stay as it is, say why, and ask seldom. `LOTSMAN_PROBE_SHOT=<prefix>` saves
  * `<prefix>-before.png` and `-after.png`. Exits 1 on a failure.
  */
@@ -33,6 +33,7 @@ import {
   LinkCaller,
   OPENCODE_COMMAND,
   allowRights,
+  type ConversationEngine,
   type Frame,
   type FrameLink,
   type PromptImage,
@@ -117,6 +118,38 @@ function hostState(): Record<string, unknown> {
   return structuredClone({ ...state, snapshot: { ...blank.snapshot, sessionId: SESSION } });
 }
 
+/** Microphones open now, over every chat of the page. */
+let microphones = 0;
+
+/** A quiet room: a microphone that delivers silence and a recogniser that never hears a word. */
+const quietRoom: ConversationEngine = {
+  sampleRate: 16_000,
+  engine: 'synthetic',
+  availability: async () => ({ kind: 'ready', local: true }),
+  openSource() {
+    let open = false;
+    return {
+      start: () => {
+        open = true;
+        microphones += 1;
+      },
+      read: async () => {
+        await pause(100);
+        return open ? new Float32Array(1600).fill(0.001) : null;
+      },
+      stop: () => {
+        if (open) microphones -= 1;
+        open = false;
+      },
+    };
+  },
+  openRecognizer: async () => ({
+    accept: () => ({ text: '', endpoint: false }),
+    finish: () => ({ text: '' }),
+    close: () => undefined,
+  }),
+};
+
 async function twoNodes(serve: (link: FrameLink) => void) {
   const a = { identity: generateIdentity(), devices: new DeviceList() };
   const b = { identity: generateIdentity(), devices: new DeviceList() };
@@ -184,7 +217,12 @@ async function run(window: Adw.ApplicationWindow): Promise<void> {
     },
     show: () => undefined,
     chat: (backend) => {
-      const chat = new LotsmanChat({ backend, agent: OPENCODE_COMMAND, newChat: null });
+      const chat = new LotsmanChat({
+        backend,
+        agent: OPENCODE_COMMAND,
+        newChat: null,
+        conversation: { engine: quietRoom, silenceSeconds: 600 },
+      });
       chats.push(chat);
       return chat;
     },
@@ -214,6 +252,8 @@ async function run(window: Adw.ApplicationWindow): Promise<void> {
   await until(() => nodes.phone.connected(nodes.deskId));
   await pause(3000);
   check('with all that is missing still there the chat goes on', chats.length === 1 && !served[0]!.closed);
+  chats[0]!.toggleListening();
+  check('a conversation is on', (await until(() => microphones === 1)) && chats[0]!.listening);
   const broken = Date.now();
   flood(80);
   check('the chat opens anew by itself', await until(() => chats.length === 2 && served.length === 2));
@@ -230,6 +270,13 @@ async function run(window: Adw.ApplicationWindow): Promise<void> {
   check('what was not sent is in the entry', chats.at(-1)!.unsent === 'Not sent yet', chats.at(-1)!.unsent);
   check('and the picture', chats.at(-1)!.unsentImageCount === 1);
   check('nothing opens a third time', chats.length === 2);
+  check(
+    'the conversation goes on in the new chat',
+    await until(() => chats[1]!.listening && !chats[0]!.listening),
+  );
+  check('with one microphone', microphones === 1, String(microphones));
+  chats[1]!.toggleListening();
+  check('and ends there', await until(() => microphones === 0), String(microphones));
 
   /** End the chat's tunnel and watch for `ms` what the page does. */
   const lose = async (name: string, says: string, most: number, ms: number): Promise<void> => {
