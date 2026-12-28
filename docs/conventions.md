@@ -4,7 +4,9 @@ Toolchain and commit rules moved from `AGENTS.md`.
 
 - `gjsify install` — never `npm install`, it prunes gjsify deps.
 - All `@gjsify/*` packages are pinned to the **same exact version** (0.66.5 here). gjsify ships as
-  one release train; a CLI ↔ libs skew produces silently broken bundles. `@gjsify/napi` is absent on
+  one release train; a CLI ↔ libs skew produces silently broken bundles. Only the `dependencies` of the published
+  packages (`core`, `widget`, `device-mcp`) are a range (`^0.66.5`): with an exact version an app on another patch release
+  bundles the runtime twice (#581). The lock file keeps the range at that one version here. `@gjsify/napi` is absent on
   purpose: [toolchain-traps.md](toolchain-traps.md#why-gjsifynapi-is-not-pinned).
   With each bump, copy `node_modules/@gjsify/cli/dist/cli.gjs.mjs` to `build-aux/gjsify.gjs.mjs`: the Flatpak is built with it.
 - `gjsify foreach -A check` (the `-A` includes `private: true` workspaces), `gjsify workspace

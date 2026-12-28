@@ -6,6 +6,11 @@ and also records changes that are not a release of their own.
 
 ## Unreleased
 
+### Changed
+
+- `@lotsman/core`, `@lotsman/widget` and `@lotsman/device-mcp` take any patch release of the gjsify version they were built
+  with. An app on a newer one no longer bundles the runtime twice (#581).
+
 ### Fixed
 
 - An agent can start a session on a paired device that was online before its session host was up. One failed question for
