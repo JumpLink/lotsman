@@ -53,10 +53,12 @@ export class FirstRun {
   /** Look at this computer, at the start and again when something was installed. */
   async look(): Promise<void> {
     try {
-      await this.show(await this.#options.setup.look());
+      const look = await this.#options.setup.look();
+      // A download is on the page, with the button that stops it: finding nothing changes nothing there.
+      if (look.agent !== null || !this.#fetching) await this.show(look);
     } catch (error) {
       this.#log(error);
-      this.#draw(this.#options.setup.found, { kind: 'waiting' });
+      if (!this.#fetching) this.#draw(this.#options.setup.found, { kind: 'waiting' });
     }
   }
 

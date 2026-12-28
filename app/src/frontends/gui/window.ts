@@ -912,6 +912,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #shelfMenu: Record<'archive' | 'unarchive' | 'delete', Gio.SimpleAction> | null = null;
   /** What the last archive or delete said, while it is on screen. */
   #shelfToast: Adw.Toast | null = null;
+  readonly #toastPlace = new Gtk.CssProvider();
   /** The host's `shelf.changes` as last seen; `null`: it has none to tell. */
   #shelfChanges: unknown = undefined;
   /** The working folder of the archived session on screen; null without a shelf. */
@@ -1248,6 +1249,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     // the same breakpoint sets `collapsed` on the first frame at 500 px — checked by running it, not
     // by reading it.
     this.#applyBreakpoint();
+    Gtk.StyleContext.add_provider_for_display(
+      this.get_display(),
+      this.#toastPlace,
+      Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
     // Back to the list on a narrow window (the swipe) leaves a proposed card with no row to return to:
     // that is setting it aside, and the session that proposed it is told, rather than the card waiting unseen.
     this._split.connect('notify::show-content', () => {
@@ -3078,7 +3084,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       const cwd = this.#openRecord?.cwd;
       if (cwd === undefined) return;
       const fail = (reason: string): void =>
-        this._toasts.add_toast(
+        this.#toast(
           new Adw.Toast({
             title: fmt(_('The folder could not be opened: {reason}'), { reason }),
             useMarkup: false,
@@ -3105,10 +3111,23 @@ export class MainWindow extends Adw.ApplicationWindow {
     return this.#openRecord?.id ?? this.#remoteSessions?.current()?.sessionId ?? null;
   }
 
+  /**
+   * A short confirmation, above the bar of the chat on screen: over the message field it would lie on the text
+   * and on the button that sends.
+   */
+  #toast(toast: Adw.Toast): void {
+    const chatShown = !this._split.collapsed || this._split.showContent;
+    const bar = chatShown ? (this.#pool.visible?.bottomBarHeight ?? 0) : 0;
+    this.#toastPlace.load_from_string(
+      bar > 0 ? `.lotsman-toasts > toast { margin-bottom: ${bar + 12}px; }` : '',
+    );
+    this._toasts.add_toast(toast);
+  }
+
   /** To name a session to an agent, which finds it by this id (`lotsman_session_read`). */
   #copySessionId(id: string): void {
     this.get_clipboard().set(id);
-    this._toasts.add_toast(new Adw.Toast({ title: _('Session ID copied'), timeout: 2 }));
+    this.#toast(new Adw.Toast({ title: _('Session ID copied'), timeout: 2 }));
   }
 
   /** Switch the entries of the session menu with what is on screen. */
@@ -3250,7 +3269,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         toast.connect('dismissed', () => {
           if (this.#shelfToast === toast) this.#shelfToast = null;
         });
-        this._toasts.add_toast(toast);
+        this.#toast(toast);
       },
       askDelete: (question, copies, onDelete) => void showDeleteDialog(this, { question, copies, onDelete }),
       tellLeftovers: (text) => void (this.#closing || showDeleteLeftovers(this, text)),
@@ -3366,7 +3385,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       // A host from before this, or one that went away: there is nothing to say.
       if (op === 'archive.folder.answer' && !this.#closing) {
         const title = error instanceof Error ? error.message : String(error);
-        this._toasts.add_toast(new Adw.Toast({ title, useMarkup: false }));
+        this.#toast(new Adw.Toast({ title, useMarkup: false }));
         void this.#askArchivedFolder('archive.folder', {});
         return;
       }
@@ -4032,7 +4051,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           n: String(failed),
         });
         failed = 0;
-        this._toasts.add_toast(new Adw.Toast({ title, useMarkup: false }));
+        this.#toast(new Adw.Toast({ title, useMarkup: false }));
       },
     });
     queue.add(ids);

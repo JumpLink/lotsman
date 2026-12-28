@@ -21,6 +21,10 @@ using Adw 1;
 template $LotsmanMainWindow: Adw.ApplicationWindow {
   // Holds the short confirmations that need no answer.
   content: Adw.ToastOverlay toasts {
+    styles [
+      "lotsman-toasts",
+    ]
+
     child: Adw.NavigationSplitView split {
       min-sidebar-width: 260;
       max-sidebar-width: 340;

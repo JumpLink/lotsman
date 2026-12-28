@@ -4030,6 +4030,11 @@ export class LotsmanChat extends Adw.Bin {
     this.#restoreImages(images);
   }
 
+  /** How much of the chat's lower end the composer and its notices take. */
+  get bottomBarHeight(): number {
+    return (this.child as Adw.ToolbarView).bottomBarHeight;
+  }
+
   /**
    * What a window's keyboard inset helper moves for this chat: the composer, and the transcript it keeps
    * anchored (`keyboardInsetFor`). The host owns the helper, because there is one per window.
