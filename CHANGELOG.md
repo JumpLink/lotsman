@@ -4,6 +4,13 @@ Notable changes to Lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
+## Unreleased
+
+### Fixed
+
+- An agent can start a session on a paired device that was online before its session host was up. One failed question for
+  its agents refused every start until the device had been offline once. Now it is asked again, and a start asks too (#580).
+
 ## 0.11.0 — 2026-12-28
 
 Speaking works in sessions on other devices too.
@@ -24,8 +31,6 @@ Speaking works in sessions on other devices too.
 - The same when it stood still at the moment the microphone's first sound was overdue.
 - A short notice such as "Session archived" stands above the message field and no longer covers it.
 - "Look Again" on the first page no longer takes a running download off the screen.
-- An agent can start a session on a paired device that was online before its session host was up. One failed question for
-  its agents refused every start until the device had been offline once. Now it is asked again, and a start asks too (#580).
 
 ## 0.10.2 — 2026-12-27
 
