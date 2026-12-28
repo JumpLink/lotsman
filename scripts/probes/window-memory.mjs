@@ -62,6 +62,16 @@ function* turns(id, bytes, minutes) {
     }
   }
 }
+/** `LOTSMAN_PROBE_NOTES` lines about finished scripts at the end of each long chat, with a long command each. */
+function* taskNotes(id, minutes) {
+  const [from, to] = [at(minutes + 3), at(minutes)];
+  for (let n = 0; n < number('NOTES', 0); n++) {
+    const title = `${n} ${'cd ~/fixture; ./survey --all 2>&1 | tail -5 && echo done; '.repeat(7)}`;
+    const task = { event: 'ended', kind: 'script', state: 'completed', title, from, to };
+    const text = `Background script finished after 3 min: ${title}`;
+    yield `${JSON.stringify({ kind: 'system', text, at: to, sessionId: id, task })}\n`;
+  }
+}
 const data = join(dir, 'data');
 mkdirSync(join(data, 'sessions.d'), { recursive: true, mode: 0o700 });
 writeFileSync(join(data, 'sessions.json'), '{"version":2,"layout":"sessions.d"}\n');
@@ -82,7 +92,9 @@ for (let i = 0; i < sessions; i++) {
   writeFileSync(join(data, 'sessions.d', `${id}.json`), `${JSON.stringify(head, null, 2)}\n`);
   writeFileSync(
     join(data, 'sessions.d', `${id}.jsonl`),
-    [...turns(id, isLong ? longKb * 1024 : 4096, minutes)].join(''),
+    [...turns(id, isLong ? longKb * 1024 : 4096, minutes), ...(isLong ? taskNotes(id, minutes) : [])].join(
+      '',
+    ),
   );
 }
 

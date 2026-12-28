@@ -13,6 +13,11 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- A chat no longer repeats every background script it ever ran when its agent loads the session again: hundreds of lines
+  "Background script finished", each with the whole command. Those an older Lotsman wrote are no longer shown.
+- The window stood still for such a chat, because the lines were one text of up to 76,000 characters. A line now names a
+  command in at most 120 characters, a row holds at most twelve lines, and a long text is laid out at a given width instead
+  of a searched one.
 - An agent can start a session on a paired device that was online before its session host was up. One failed question for
   its agents refused every start until the device had been offline once. Now it is asked again, and a start asks too (#580).
 

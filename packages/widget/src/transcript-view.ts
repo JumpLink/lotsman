@@ -88,6 +88,7 @@ import {
   type Undelivered,
   failureText,
   linksIn,
+  takesFullWidth,
 } from '@lotsman/core';
 import { AgentMessage } from './agent-message.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
@@ -1388,7 +1389,7 @@ function buildBubble(text: string, align: Gtk.Align, speaker: string): Gtk.Widge
   return buildLabel({
     text,
     xalign: 0,
-    align,
+    align: takesFullWidth(text) ? Gtk.Align.FILL : align,
     cssClasses: [CSS.bubble, speaker, CSS.transcriptText],
   });
 }
@@ -1575,10 +1576,10 @@ function buildToolStatus(status: ToolLine['status']): Gtk.Widget {
 function buildNote(text: string, tone: 'error' | null = null): Gtk.Widget {
   // An error is the one note that must be read, so it drops the dimming and takes Adwaita's own
   // `error` text colour, which the theme keeps readable on light and dark.
+  // The whole width, not `halign: CENTER`: it looks the same and spares the search for a width (`takesFullWidth`).
   return buildLabel({
     text,
     xalign: 0.5,
-    align: Gtk.Align.CENTER,
     cssClasses: tone === 'error' ? [CSS.note, CSS.noteError, 'error'] : [CSS.note],
   });
 }
@@ -1595,7 +1596,6 @@ function buildFailure(failure: TurnFailure): Gtk.Widget {
     const why = buildLabel({
       text: detail,
       xalign: 0.5,
-      align: Gtk.Align.CENTER,
       cssClasses: [CSS.note, CSS.noteError],
     });
     why.justify = Gtk.Justification.CENTER;
