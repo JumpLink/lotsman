@@ -87,6 +87,16 @@
     <content_attribute id="language-humor">none</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.11.0" date="2026-12-28">
+      <description>
+        <!-- TRANSLATORS: Release notes for version 0.11.0 - the microphone and speech models of the device in the person's hand are used, not those of the other one -->
+        <p>Speak to a session on another device: dictate, have answers read aloud, or hold a whole conversation. Your own device does the listening and the speaking.</p>
+        <!-- TRANSLATORS: Release notes for version 0.11.0 - such as Session archived, shown for a few seconds -->
+        <p>Short notices no longer cover the message field.</p>
+        <!-- TRANSLATORS: Release notes for version 0.11.0 - happened while the speech model loaded -->
+        <p>A conversation no longer opens the microphone twice when the computer is busy.</p>
+      </description>
+    </release>
     <release version="0.10.2" date="2026-12-27">
       <description>
         <!-- TRANSLATORS: Release notes for version 0.10.2 - account = a second Claude subscription; the agent's own file was too large to move before -->
