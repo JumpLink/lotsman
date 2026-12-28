@@ -56,6 +56,7 @@ import {
 import { newSession, type SessionRecord } from '@lotsman/session';
 import type { LotsmanChat } from '@lotsman/widget';
 
+import { DeviceInfos } from '../../core/device-infos.ts';
 import { REMOTE_ASIDE_MS } from '../../core/remote-pace.ts';
 import type { RemotePeer } from '../../core/remote-peers.ts';
 import type { RestartHost } from '../../core/restart-agent.ts';
@@ -218,7 +219,7 @@ export class RemoteSessionsPane {
   /** The lists were asked for while a tick ran. */
   #owed = false;
   /** What each online device's host said about itself (`info`); dropped when it goes offline. */
-  readonly #infos = new Map<string, HostInfo | null>();
+  readonly #infos = new DeviceInfos((device) => this.#askInfo(device));
   /** The paired devices of the last tick, also those that show no sessions. */
   #peers: readonly RemotePeer[] = [];
 
@@ -272,15 +273,21 @@ export class RemoteSessionsPane {
     const peers = await this.#options.host.peers();
     return Promise.all(
       peers.map(async (peer) => {
-        const known = this.#infos.get(peer.id) ?? null;
-        if (!peer.online) return { ...peer, info: known };
-        const fresh = this.#askInfo(peer.id).catch(() => known);
-        const late = new Promise<HostInfo | null>((resolve) =>
-          setTimeout(() => resolve(known), INFO_WAIT_MS),
-        );
-        return { ...peer, info: await Promise.race([fresh, late]) };
+        if (!peer.online) return { ...peer, info: this.#infos.get(peer.id) ?? null };
+        return { ...peer, info: await this.infoNow(peer.id) };
       }),
     );
+  }
+
+  /** What an online device says about itself now; what it said before when it does not answer in time. */
+  async infoNow(device: string): Promise<HostInfo | null> {
+    const known = this.#infos.get(device) ?? null;
+    const fresh = this.#infos.ask(device).then(
+      (info) => info ?? known,
+      () => known,
+    );
+    const late = new Promise<HostInfo | null>((resolve) => setTimeout(() => resolve(known), INFO_WAIT_MS));
+    return Promise.race([fresh, late]);
   }
 
   async #askInfo(device: string): Promise<HostInfo | null> {
@@ -293,19 +300,18 @@ export class RemoteSessionsPane {
     }
   }
 
-  /** Ask each online device's host once for its OS and agents; never waits, never twice at once. */
+  /** Ask each online device's host for its OS and agents until it answered; never waits, never twice at once. */
   #learnInfo(peers: readonly RemotePeer[]): void {
     const tunnel = this.#options.host.tunnel;
     for (const peer of peers) {
       if (!peer.online) {
-        this.#infos.delete(peer.id);
+        this.#infos.drop(peer.id);
         continue;
       }
-      if (!tunnel || this.#infos.has(peer.id)) continue;
-      this.#infos.set(peer.id, null);
-      void this.#askInfo(peer.id)
+      if (!tunnel || !this.#infos.due(peer.id, Date.now())) continue;
+      void this.#infos
+        .ask(peer.id)
         .then((info) => {
-          this.#infos.set(peer.id, info);
           if (!info) return;
           this.#options.looks?.set(peer.id, info);
           this.#drawn = null;

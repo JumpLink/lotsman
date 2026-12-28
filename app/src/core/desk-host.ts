@@ -60,6 +60,7 @@ export interface DeskWindow {
   missingFolder?: SessionHost['missingFolder'];
   ask?: SessionHost['ask'];
   devices?(): readonly DeskDevice[];
+  agentsOn?: SessionHost['agentsOn'];
   startOn?: SessionHost['startOn'];
   talkOn?: SessionHost['talkOn'];
   listOn?: SessionHost['listOn'];
@@ -140,6 +141,7 @@ export function deskHost(
     ...(window.missingFolder ? { missingFolder: window.missingFolder } : {}),
     ...(window.ask ? { ask: window.ask } : {}),
     ...(window.devices ? { devices: () => window.devices?.() ?? [] } : {}),
+    ...(window.agentsOn ? { agentsOn: window.agentsOn } : {}),
     ...(window.startOn ? { startOn: window.startOn } : {}),
     ...(window.talkOn ? { talkOn: window.talkOn } : {}),
     ...(window.listOn ? { listOn: window.listOn } : {}),

@@ -210,6 +210,8 @@ export interface SessionHost {
   } | null>;
   /** The paired devices this window lists, for `lotsman_sessions_list`. Absent: no device node. */
   devices?(): readonly DeskDevice[];
+  /** Ask this online device for its agents now, for a start before its host answered (#580). */
+  agentsOn?(device: string): Promise<NonNullable<DeskDevice['agents']>>;
   /**
    * Start a session on paired device `device` (#317) with an agent key its host offered and a folder
    * there, send `prompt`, and resolve with the new session's id, or `null` when nothing started. The
@@ -1870,7 +1872,7 @@ export class SessionDesk {
           `that device's own).`,
       );
     const agentWish = typeof s['agent'] === 'string' ? s['agent'].toLowerCase() : '';
-    const offered = device.agents ?? [];
+    const offered = device.agents ?? (await this.#host.agentsOn?.(device.id)) ?? [];
     const agent = offered.find(
       (a) =>
         a.id.toLowerCase() === agentWish ||
