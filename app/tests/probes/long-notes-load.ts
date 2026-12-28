@@ -86,7 +86,7 @@ await rest(1500);
 await phase('the width changes', 10, (n) => {
   bin.marginEnd = n % 2 === 0 ? 60 : 0;
 });
-const adjustment = view.scroller.get_vadjustment();
+const adjustment = view.scroller.get_vadjustment()!;
 await phase('the reader scrolls', 30, (n) => adjustment.set_value(adjustment.get_upper() * (0.7 - n * 0.01)));
 await phase('an answer streams in', 30, () => view.appendEntries([answer]));
 System.exit(bad ? 1 : 0);
