@@ -762,6 +762,11 @@ export class RemoteSessionsPane {
     return this.#open ? { device: this.#open.device, sessionId: this.#open.sessionId } : null;
   }
 
+  /** The chat on screen, or `null` when no page is open. */
+  get chat(): LotsmanChat | null {
+    return this.#open?.chat ?? null;
+  }
+
   /** The page left the screen: stop following, forget the transcript. */
   hide(): void {
     this.#close();
@@ -870,6 +875,7 @@ export class RemoteSessionsPane {
       if (!caller || !first) throw new Error('no tunnel');
       if (this.#open !== open) return caller.link.close();
       const { text, images } = open.chat.takeUnsent();
+      const { listening } = open.chat;
       this.#close();
       const page = this.#mount(open.device, id, caller, { resume: id });
       page.live = page.wasLive = true;
@@ -879,6 +885,8 @@ export class RemoteSessionsPane {
       // The page is a viewer of its own by now.
       void caller.call('detach', { sub: first.sub }).catch(() => undefined);
       await this.#follow();
+      // A conversation goes on in the new chat; the old one let go of the microphone.
+      if (listening && this.#open === page && !page.chat.listening) page.chat.toggleListening();
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
       this.#options.log?.(`remote chat: ${why}`);

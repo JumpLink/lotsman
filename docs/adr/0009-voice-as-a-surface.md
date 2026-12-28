@@ -123,3 +123,18 @@ Measurements on 2026-10-26:
 5. **Dictation:** a microphone button, `SpeechToText` with `mistral`, ACP audio when advertised.
 6. **Hands-free:** VAD, barge-in, echo cancellation.
 7. **Pocket as a Spiel provider** if step 2 says so; whisper.cpp for local dictation.
+
+## Amendment: a session on another device (2026-12-28)
+
+A chat with a session on a paired device speaks and listens like any other. **The voice belongs to the device in the
+person's hand:** its microphone, its speaker, its recognition and speech models, its switches. The other device gets
+the words as text and answers with its own agent and model. No sound crosses the link, so it costs nothing on mobile
+data and works where the other device has no speech model.
+
+- Push to talk, reading aloud and the hands-free conversation are offered. The request for a spoken-style answer goes
+  along with each prompt.
+- When the link breaks and the chat opens anew, the conversation goes on in it. Words that did not arrive are in the
+  message field; nothing says so aloud.
+- Leaving the chat ends the recording and the voice, as for a chat of this device.
+- What happens in this device's other sessions is not said in such a conversation. The notice is shown instead.
+- The other device's main session opens as a plain chat, without the page for talking of ADR 0061.

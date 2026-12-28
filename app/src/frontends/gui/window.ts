@@ -120,6 +120,7 @@ import {
   type AdapterOffer,
   type AgentCommand,
   type ConfirmationAction,
+  type ConversationEngine,
   type AgentLook,
   type AgentSetup,
   type EmptyStateView,
@@ -197,6 +198,7 @@ import {
   FirstRun,
   keyboardInsetFor,
   LotsmanChat,
+  type LotsmanChatOptions,
   type KeyboardInset,
   type ScrollAreaOptions,
   type SpeechEngine,
@@ -343,6 +345,20 @@ import { showRenameDialog } from './rename-dialog.ts';
 import { showResetDialog, showRestartProblem } from './reset-dialog.ts';
 import { SessionLists } from './session-lists.ts';
 import Template from './window.blp';
+
+/** What a chat takes to speak and listen (`#voiceOptions`). */
+type VoiceOptions = Pick<
+  LotsmanChatOptions,
+  | 'speech'
+  | 'speechSetup'
+  | 'speechUnavailable'
+  | 'readAloud'
+  | 'onReadAloud'
+  | 'dictation'
+  | 'dictationAutoSend'
+  | 'onDictationAutoSend'
+  | 'conversation'
+>;
 
 /**
  * How often `LOTSMAN_APP_PERMISSION` reconsiders, and how long it waits for a real request before it
@@ -1181,6 +1197,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             agent: this.#options.agent,
             newChat: null,
             allowCustomProviders: false,
+            ...this.#voiceOptions(options.dictation?.conversation),
             ...(options.priel
               ? { scroller: (child: Gtk.Widget) => options.priel!.newScrollView(child) }
               : {}),
@@ -1284,8 +1301,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     // It is brought to the front for it: a hidden chat never hears.
     options.hold?.attach({
       press: () => this.#withMain((chat) => void chat.holdPress(() => options.hold?.held === true)),
-      release: () => this.#pool.visible?.holdRelease(),
-      cancel: () => this.#pool.visible?.holdCancel(),
+      release: () => this.#chatOnScreen()?.holdRelease(),
+      cancel: () => this.#chatOnScreen()?.holdCancel(),
     });
     options.listen?.attach(() => this.#withMain((chat) => chat.toggleListening()));
     // Nothing is drawn behind a locked screen.
@@ -1514,53 +1531,12 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.configCache ? { configCache: options.configCache } : {}),
       limitMemory: this.#limitMemory,
       commandMemory: this.#commandMemory,
-      ...(options.speech ? { speech: options.speech } : {}),
-      ...(options.speechSetup ? { speechSetup: options.speechSetup } : {}),
-      ...(options.speechUnavailable ? { speechUnavailable: options.speechUnavailable } : {}),
-      ...(this.#readAloud !== undefined ? { readAloud: this.#readAloud } : {}),
-      ...(this.#dictationAutoSend !== undefined ? { dictationAutoSend: this.#dictationAutoSend } : {}),
-      ...(options.onDictationAutoSend
-        ? {
-            onDictationAutoSend: (on: boolean) => {
-              this.#dictationAutoSend = on;
-              options.onDictationAutoSend?.(on);
-            },
-          }
-        : {}),
-      onReadAloud: (on) => {
-        this.#readAloud = on;
-        options.onReadAloud?.(on);
-      },
-      ...(options.dictation ? { dictation: options.dictation } : {}),
+      ...this.#voiceOptions(hearing, () => {
+        // The agent's own notice waited for this one.
+        if (this.#voiceNotices.pending) this.#onActivity();
+        return this.#voiceNotices.take((id) => this.#waitsNow(id) && !(chat && this.#asksAloud(chat, id)));
+      }),
       ...(pageList ? { talkView: this.#talkView(() => chat, pageList) } : {}),
-      ...(hearing
-        ? {
-            conversation: {
-              engine: hearing,
-              ...(options.conversationIdleSeconds !== undefined
-                ? { silenceSeconds: options.conversationIdleSeconds }
-                : {}),
-              ...(options.conversationEndOfTurnMs !== undefined
-                ? { endOfTurnMs: options.conversationEndOfTurnMs }
-                : {}),
-              ...(options.conversationPatience ? { patience: options.conversationPatience } : {}),
-              // A locked screen tells and grants nothing: whoever holds the phone is not known.
-              questions: () => (this.#screenLock.locked ? 'tell' : 'answer'),
-              notices: () => {
-                // The agent's own notice waited for this one.
-                if (this.#voiceNotices.pending) this.#onActivity();
-                return this.#voiceNotices.take(
-                  (id) => this.#waitsNow(id) && !(chat && this.#asksAloud(chat, id)),
-                );
-              },
-              ...(this.#textOnly !== undefined ? { textOnly: this.#textOnly } : {}),
-              onTextOnly: (on: boolean) => {
-                this.#textOnly = on;
-                options.onTextOnly?.(on);
-              },
-            },
-          }
-        : {}),
       // lotsman's own window: the person's own servers are theirs to add (#17).
       allowCustomProviders: true,
       // A phone scroll view keeps the end when the on-screen keyboard resizes the window.
@@ -1598,6 +1574,56 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#stack.add_child(built);
     this.#pool.add(built);
     return built;
+  }
+
+  /**
+   * Speaking and listening of one chat. The engines, their models and the switches are this device's, also for a
+   * session on another one: words go there as text, and its answer comes back as text.
+   */
+  #voiceOptions(hearing: ConversationEngine | undefined, notices?: () => string | null): VoiceOptions {
+    const options = this.#options;
+    return {
+      ...(options.speech ? { speech: options.speech } : {}),
+      ...(options.speechSetup ? { speechSetup: options.speechSetup } : {}),
+      ...(options.speechUnavailable ? { speechUnavailable: options.speechUnavailable } : {}),
+      ...(this.#readAloud !== undefined ? { readAloud: this.#readAloud } : {}),
+      ...(this.#dictationAutoSend !== undefined ? { dictationAutoSend: this.#dictationAutoSend } : {}),
+      ...(options.onDictationAutoSend
+        ? {
+            onDictationAutoSend: (on: boolean) => {
+              this.#dictationAutoSend = on;
+              options.onDictationAutoSend?.(on);
+            },
+          }
+        : {}),
+      onReadAloud: (on) => {
+        this.#readAloud = on;
+        options.onReadAloud?.(on);
+      },
+      ...(options.dictation ? { dictation: options.dictation } : {}),
+      ...(hearing
+        ? {
+            conversation: {
+              engine: hearing,
+              ...(options.conversationIdleSeconds !== undefined
+                ? { silenceSeconds: options.conversationIdleSeconds }
+                : {}),
+              ...(options.conversationEndOfTurnMs !== undefined
+                ? { endOfTurnMs: options.conversationEndOfTurnMs }
+                : {}),
+              ...(options.conversationPatience ? { patience: options.conversationPatience } : {}),
+              // A locked screen tells and grants nothing: whoever holds the phone is not known.
+              questions: () => (this.#screenLock.locked ? 'tell' : 'answer'),
+              ...(notices ? { notices } : {}),
+              ...(this.#textOnly !== undefined ? { textOnly: this.#textOnly } : {}),
+              onTextOnly: (on: boolean) => {
+                this.#textOnly = on;
+                options.onTextOnly?.(on);
+              },
+            },
+          }
+        : {}),
+    };
   }
 
   /**
@@ -2787,7 +2813,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    * them, or a second press would not end it. Without a main session here they reach the chat on screen.
    */
   #withMain(act: (chat: LotsmanChat) => void): void {
-    const shown = this.#pool.visible;
+    const shown = this.#chatOnScreen();
     const { mainSession, newChat, noAgent } = this.#options;
     if (
       !mainSession ||
@@ -2801,6 +2827,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     this.#onceMain = act;
     this.#openMain();
+  }
+
+  /** The chat on screen, also one of a session on another device. */
+  #chatOnScreen(): LotsmanChat | null {
+    return this.#pool.visible ?? this.#remoteSessions?.chat ?? null;
   }
 
   /** The chat the person is talking to. A hidden one never listens (`setForeground`). */
@@ -3117,7 +3148,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   #toast(toast: Adw.Toast): void {
     const chatShown = !this._split.collapsed || this._split.showContent;
-    const bar = chatShown ? (this.#pool.visible?.bottomBarHeight ?? 0) : 0;
+    const bar = chatShown ? (this.#chatOnScreen()?.bottomBarHeight ?? 0) : 0;
     this.#toastPlace.load_from_string(
       bar > 0 ? `.lotsman-toasts > toast { margin-bottom: ${bar + 12}px; }` : '',
     );

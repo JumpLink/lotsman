@@ -6,6 +6,11 @@ and also records changes that are not a release of their own.
 
 ## Unreleased
 
+### Added
+
+- Speaking to a session on another device: dictation, reading aloud and the hands-free conversation work there too, with
+  this device's microphone and speech models. The other device gets text and answers with its own model.
+
 ### Changed
 
 - Bumped gjsify to 0.66.4.
