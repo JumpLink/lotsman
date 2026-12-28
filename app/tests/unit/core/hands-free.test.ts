@@ -439,6 +439,37 @@ export default async function run(): Promise<void> {
       expect(log.accepted > 0).toBe(true);
       hf.stop('tap');
     });
+
+    await it('nor one that came due with the end of the grace period', async () => {
+      const { engine, log } = engineOf(['late']);
+      const open = engine.openSource.bind(engine);
+      engine.openSource = () => {
+        const source = open();
+        return {
+          ...source,
+          read: () => {
+            // Stands still from the watchdog's first look until its second is overdue; the chunk is due in between.
+            setTimeout(() => {
+              const until = Date.now() + 2 * DEAF_TEST_MS;
+              while (Date.now() < until);
+            }, DEAF_TEST_MS + 5);
+            return source.read();
+          },
+        };
+      };
+      const hf = handsFree({
+        engine,
+        voice: null,
+        silenceSeconds: 0,
+        deafMs: DEAF_TEST_MS,
+        onSend: () => {},
+      });
+      void hf.start();
+      await pause(700);
+      expect(log.opens).toBe(1);
+      expect(log.accepted > 0).toBe(true);
+      hf.stop('tap');
+    });
   });
 
   await describe('hands-free and the second hearing', async () => {
