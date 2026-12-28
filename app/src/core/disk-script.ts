@@ -21,6 +21,8 @@ export interface RunResult {
   /** `null`: ended early, or never started. */
   readonly code: number | null;
   readonly stdout: string;
+  /** With `code` null: the signal that ended it, or why it could not start. For a log, not for the person. */
+  readonly reason?: string;
 }
 
 /** One pipe page: a larger write blocks GJS's main loop until the reader took it (`agents/stdio.ts`). */
@@ -56,8 +58,10 @@ export function runQuietly(argv: readonly string[], options: RunOptions): Promis
       if (stdout.length > MOST) stop();
     });
     child.stdin?.on('error', () => undefined);
-    child.on('error', () => finish(nothing));
-    child.on('close', (code: number | null) => finish({ code, stdout }));
+    child.on('error', (error) => finish({ ...nothing, reason: String(error) }));
+    child.on('close', (code: number | null, by: string | null) =>
+      finish({ code, stdout, ...(code === null && by ? { reason: by } : {}) }),
+    );
     const bytes = Buffer.from(input);
     for (let at = 0; at < bytes.length; at += STDIN_CHUNK)
       child.stdin?.write(bytes.subarray(at, at + STDIN_CHUNK));
