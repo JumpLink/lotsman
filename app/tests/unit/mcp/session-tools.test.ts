@@ -2253,7 +2253,12 @@ export default async () => {
           token,
         );
         expect(interrupt.ok).toBe(false);
+        // The way that works is in the refusal: an agent took it for "no message at all".
+        expect(interrupt.text).toContain('without "interrupt"');
         expect(r.host.sent.length).toBe(0);
+        // The rig has no chat behind it, so past the refusal is as far as a plain one gets here.
+        const plain = await r.call('session_send', { id: 'ses_own_1', message: 'x' }, token);
+        expect(plain.text).not.toContain('Refused');
       });
 
       await it('the session that caused a turn may cancel it', async () => {
