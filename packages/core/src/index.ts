@@ -2248,4 +2248,5 @@ export {
 export { withClaudeBackground } from './agents/claude-background.ts';
 export { onlyCommand } from './agent-tasks.ts';
 export { takesFullWidth } from './long-text.ts';
+export { CODE_COLOURS, codeLanguage, HIGHLIGHT_MAX_CHARS, highlightMarkup } from './highlight.ts';
 export { endedNotes, isReplayedEnd, taskNoteLine, taskNoteRecord, wokeNote } from './task-note.ts';

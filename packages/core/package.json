@@ -42,6 +42,7 @@
     "@gjsify/peer": "^0.66.5",
     "@lotsman/acp": "^0.11.1",
     "@lotsman/session": "^0.11.1",
-    "@modelcontextprotocol/sdk": "^1.32.2"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "highlight.js": "^11.13.0"
   }
 }

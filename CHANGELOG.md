@@ -4,6 +4,18 @@ Notable changes to Lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
+## Unreleased
+
+### Added
+
+- Code has colours: in the code blocks of an answer and in what an agent ran, for 18 languages and in a light and a dark
+  window. A language Lotsman does not know stays plain (highlight.js, in `@lotsman/core` as `highlightMarkup`).
+
+### Changed
+
+- What an agent runs takes one line in the chat: what the agent says it is for, or the start of the command. A script of
+  many lines filled the screen. A tap opens the whole command in a card with a copy button; it was cut at 2,000 characters.
+
 ## 0.11.1 — 2026-12-29
 
 Chats with many background scripts no longer freeze the window.

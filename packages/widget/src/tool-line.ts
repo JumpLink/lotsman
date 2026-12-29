@@ -113,7 +113,12 @@ export function toolRow(
   warn: (message: string) => void = () => {},
 ): ToolRow {
   const line = call === null ? parseToolLine(summary) : lineOfCall(call, summary);
-  const standard: ToolRow = { ...line, subtitle: null, icon: iconOf(line.title, call?.kind) };
+  const standard: ToolRow = {
+    ...line,
+    title: line.title === '' ? '' : toolHeading(line.title, call?.rawInput),
+    subtitle: null,
+    icon: iconOf(line.title, call?.kind),
+  };
   const own = call === null ? null : presented(call, presenter, warn);
   if (own === null) return standard;
   return {
@@ -197,8 +202,51 @@ function iconOf(title: string, kind: string | undefined): string {
   return toolIcon(title);
 }
 
+/** Longer than this, a row's one line is cut on a wide window too, so its text must be a tap away. */
+const LINE_FITS_CHARS = 60;
+/** What a closed row holds of a title. A window shows less; more only costs GTK the measuring. */
+const LINE_MAX_CHARS = 200;
+
+/**
+ * The closed row's one line. A shell call's own `description` says what it is for, and its command is one tap
+ * away; without one it is the title. An agent's title can be a whole script, so line breaks become spaces.
+ */
+export function toolHeading(title: string, rawInput: unknown): string {
+  const said = commandOf(rawInput) === null ? undefined : (rawInput as { description?: unknown }).description;
+  const flat = (typeof said === 'string' && said.trim() !== '' ? said : title).replace(/\s+/g, ' ').trim();
+  return flat.length > LINE_MAX_CHARS ? `${flat.slice(0, LINE_MAX_CHARS - 1)}…` : flat;
+}
+
+/** The shell command in a call's input, or `null` when it is not a shell call. */
+function commandOf(rawInput: unknown): string | null {
+  if (typeof rawInput !== 'object' || rawInput === null) return null;
+  const { command } = rawInput as { command?: unknown };
+  return typeof command === 'string' && command.trim() !== '' ? command : null;
+}
+
+/** What an opened row shows: text, and the language it is written in (`''`: none, so no colours). */
+export interface ToolDetail {
+  readonly text: string;
+  readonly language: string;
+}
+
+/**
+ * What a tap on a tool row shows, or `null` when the closed line said it all: a chevron that opens the same few
+ * words is a control without a use. The input goes before the title, which an agent may have cut.
+ */
+export function toolDetail(heading: string, title: string, rawInput: unknown): ToolDetail | null {
+  const input = toolInputDetail(rawInput);
+  // A host presenter's own title is not a cut one: without input there is nothing behind it.
+  const text = input ?? (heading === toolHeading(title, rawInput) ? title.trim() : '');
+  if (text === heading && text.length <= LINE_FITS_CHARS) return null;
+  if (text === '') return null;
+  const structured = input !== null && typeof rawInput === 'object' && commandOf(rawInput) === null;
+  const language = commandOf(rawInput) !== null ? 'bash' : structured ? 'json' : '';
+  return { text, language };
+}
+
 /** How much of a call's input a row shows behind its line; the rest is an ellipsis. */
-const INPUT_DETAIL_CHARS = 2000;
+const INPUT_DETAIL_CHARS = 10_000;
 
 /**
  * What a tool row shows when it is opened: the call's own input, as text.

@@ -68,6 +68,7 @@ import usageState from './unit/core/usage-state.test.ts';
 import quota from './unit/core/quota.test.ts';
 import compaction from './unit/core/compaction.test.ts';
 import contextLimit from './unit/core/context-limit.test.ts';
+import highlight from './unit/core/highlight.test.ts';
 import markdown from './unit/core/markdown.test.ts';
 import policy from './unit/core/policy.test.ts';
 import interrupt from './unit/core/interrupt.test.ts';
@@ -324,6 +325,7 @@ run({
   quota,
   compaction,
   contextLimit,
+  highlight,
   markdown,
   policy,
   interrupt,
