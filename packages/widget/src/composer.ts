@@ -80,7 +80,6 @@ import {
   placeCommand,
   VoiceButton,
   voiceUnavailableTooltip,
-  workingElapsed,
   type ComposerInput,
   type DictationView,
 } from '@lotsman/core';
@@ -298,23 +297,7 @@ export class Composer {
   #textOnly = false;
   #readAloudReason: string | null = null;
   /**
-   * The working bar: a full bar above the composer while the agent answers, with the turn's clock next
-   * to it; the status line alone was too easy
-   * to miss on a phone. Not `osd`: that style is 2 px on a transparent trough, which is the same
-   * easy-to-miss again.
-   *
-   * **Still, not pulsed.** A pulsed `Gtk.ProgressBar` animates from a tick callback, so a turn kept the
-   * window at 60 frames a second, and every frame walks the whole transcript: 60 % of a core with a
-   * long conversation, for most of the time the app is in use (idle-load probe). The clock changes once
-   * a second, which is one frame a second, and still says the agent is alive.
-   */
-  readonly #working = new Gtk.Box({ spacing: 8, visible: false });
-  readonly #workingBar = new Gtk.ProgressBar({ hexpand: true, valign: Gtk.Align.CENTER, fraction: 1 });
-  readonly #workingClock = new Gtk.Label({ cssClasses: ['numeric', 'dim-label', 'caption'] });
-  #workingTick = 0;
-  #workingSince = 0;
-  /**
-   * The agent's background jobs and subagents, right under the working bar (`task-strip.ts`). Its own
+   * The agent's background jobs and subagents, above the entry (`task-strip.ts`). Its own
    * input, not part of `ComposerInput`: it outlives the turn, which is the case it is there for.
    */
   readonly #tasks: TaskStrip;
@@ -555,12 +538,6 @@ export class Composer {
     this.#queueBox.set_margin_start(16);
     this.#queueBox.set_margin_end(16);
     this.#hint.set_margin_start(16);
-    this.#working.set_margin_start(16);
-    this.#working.set_margin_end(16);
-    this.#working.set_margin_top(4);
-    this.#working.append(this.#workingBar);
-    this.#working.append(this.#workingClock);
-    column.append(this.#working);
     this.#tasks.widget.set_margin_start(16);
     this.#tasks.widget.set_margin_end(16);
     this.#tasks.widget.set_margin_top(4);
@@ -1467,25 +1444,6 @@ export class Composer {
     this.#bar.setHint(this.#hintShown);
     // Nor the turn's own line: "Thinking… keep talking." in the entry already says it.
     this.#bar.setStatus(reason || (conversation !== '' ? '' : (inPlace ? '' : voice) || view.status));
-    this.#applyWorking(this.#input.state === 'thinking');
-  }
-
-  #applyWorking(working: boolean): void {
-    if (this.#working.visible === working) return;
-    this.#working.visible = working;
-    if (this.#workingTick) GLib.source_remove(this.#workingTick);
-    this.#workingTick = 0;
-    if (!working) return;
-    this.#workingSince = GLib.get_monotonic_time();
-    this.#showWorkingClock();
-    this.#workingTick = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
-      this.#showWorkingClock();
-      return GLib.SOURCE_CONTINUE;
-    });
-  }
-
-  #showWorkingClock(): void {
-    this.#workingClock.label = workingElapsed((GLib.get_monotonic_time() - this.#workingSince) / 1000);
   }
 
   /** The agent's running tasks changed (`AgentSessionEvents.onTasks`). */
@@ -1496,10 +1454,5 @@ export class Composer {
   /** The task strip is showing, for the headless probe. */
   get tasksVisible(): boolean {
     return this.#tasks.widget.visible;
-  }
-
-  /** The working bar is showing, for the headless probe. */
-  get workingVisible(): boolean {
-    return this.#working.visible;
   }
 }

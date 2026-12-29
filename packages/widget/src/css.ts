@@ -85,6 +85,19 @@ button.lotsman-tool-row-opens {
   margin-top: 6px;
 }
 
+/* Its three dots, one lit at a time (\`working-note.ts\`). No transition: that would draw every frame. */
+.lotsman-working-dot {
+  min-width: 6px;
+  min-height: 6px;
+  border-radius: 3px;
+  background: var(--accent-color);
+  opacity: 0.3;
+  transition: none;
+}
+.lotsman-working-dot-lit {
+  opacity: 1;
+}
+
 /* A message bubble — **the person's own messages only**, which is what makes it a bubble rather than
    a row type. Adwaita has no name for one: \`Adw.StatusPage\`'s icons and \`.card\` are the toolkit's
    idea of an inset surface, and a card per message is a wall of borders in a long conversation. So
@@ -485,6 +498,8 @@ export const CSS = {
   gateInput: 'gate-input',
   gap: 'lotsman-gap',
   turnNote: 'lotsman-turn-note',
+  workingDot: 'lotsman-working-dot',
+  workingDotLit: 'lotsman-working-dot-lit',
   toolRow: 'lotsman-tool-row',
   toolRowOpens: 'lotsman-tool-row-opens',
   bubble: 'lotsman-bubble',

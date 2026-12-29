@@ -94,7 +94,7 @@ export function followTarget(upper: number, pageSize: number): number | null {
  * taller moves `upper` and `page_size` in separate notifications, so a follow that acts on the first
  * one computes an end against a stale `page_size`, asks for a value past the real maximum, and is
  * quietly given the maximum — which is short by exactly the `page_size` delta. Measured at 480 px as
- * a partially visible final line with "Working — the agent is answering" still on screen.
+ * a partially visible final line with "The agent is working" still on screen.
  *
  * **`tolerance` is zero here, unlike `isAtBottom`'s band, and the difference is the point.** The band
  * exists to forgive a *fraction* of a pixel in a person's scroll position; here the question is
@@ -204,7 +204,7 @@ export interface FollowUpdate {
  *   the moment, and a re-wrap before it lands makes that target short of the new end — so re-deriving
  *   the state from our own `set_value` would switch the follow off by the act of following. Measured at
  *   360×720 mid-stream: the newest bubble cut off at the composer's edge while the status line still read
- *   "Working — the agent is answering". We only scroll while following, so a scroll we caused can only
+ *   "The agent is working". We only scroll while following, so a scroll we caused can only
  *   mean *still following*.
  * - **A reader who scrolls up turns it off**, which is `isAtBottom` on the position — the plan's §6 rule
  *   restated as a state change rather than as a position, so it survives the next re-wrap.

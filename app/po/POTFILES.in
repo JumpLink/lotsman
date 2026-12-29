@@ -23,6 +23,7 @@ app/src/core/desk-host.ts
 app/src/core/desktop-channel.ts
 app/src/core/device-choice.ts
 app/src/core/device-form.ts
+app/src/core/device-infos.ts
 app/src/core/device-looks.ts
 app/src/core/devices-state.ts
 app/src/core/died-at-work.ts

@@ -96,6 +96,7 @@ packages/core/src/first-run.ts
 packages/core/src/free-models.ts
 packages/core/src/hands-free.ts
 packages/core/src/hands-free-view.ts
+packages/core/src/highlight.ts
 packages/core/src/hold-gesture.ts
 packages/core/src/host/agent-copies.ts
 packages/core/src/host/chat-backend.ts
@@ -132,6 +133,7 @@ packages/core/src/login/controller.ts
 packages/core/src/login/flow.ts
 packages/core/src/login/providers.ts
 packages/core/src/login/session.ts
+packages/core/src/long-text.ts
 packages/core/src/markdown.ts
 packages/core/src/mcp/client.ts
 packages/core/src/mcp/connect-server.ts
@@ -261,6 +263,7 @@ packages/widget/src/chat.blp
 packages/widget/src/chat-pattern.ts
 packages/widget/src/chat-reset.ts
 packages/widget/src/chat.ts
+packages/widget/src/code-view.ts
 packages/widget/src/command-menu.ts
 packages/widget/src/composer.ts
 packages/widget/src/config-row.ts
@@ -311,3 +314,4 @@ packages/widget/src/types/priel-optional.d.ts
 packages/widget/src/usage-indicator.ts
 packages/widget/src/voice-dialogs.ts
 packages/widget/src/waiting-page.ts
+packages/widget/src/working-note.ts

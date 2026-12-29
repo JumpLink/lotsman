@@ -15,6 +15,8 @@ and also records changes that are not a release of their own.
 
 - What an agent runs takes one line in the chat: what the agent says it is for, or the start of the command. A script of
   many lines filled the screen. A tap opens the whole command in a card with a copy button; it was cut at 2,000 characters.
+- While an agent works, the chat says so under the newest message, with three dots like a messenger's "is typing" and the
+  time. The full blue bar over the message field is gone: it read like "done".
 
 ## 0.11.1 — 2026-12-29
 

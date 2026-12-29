@@ -7,7 +7,7 @@
  * 8 s) each:
  *
  * - `idle`: no turn, no task, usage hidden;
- * - `working`: a turn runs with nothing streaming, so the working bar shows and its clock counts;
+ * - `working`: a turn runs with nothing streaming, so its line shows, the dots step and the clock counts;
  * - `tasks`: no turn, one background task, so the strip's spinner turns;
  * - `usage`: the usage line shows;
  * - `all`: the three at once, the state the person reported.
@@ -19,7 +19,7 @@
  * it fails when the six grow resident memory by more than `CHURN_MIB`.
  *
  * **Exits 1 when any phase draws more than `MAX_FPS` frames a second**, a running turn included:
- * nothing streams here, so the clock's one frame a second is all a turn may draw. Every frame
+ * nothing streams here, so the two steps a second of its line are all a turn may draw. Every frame
  * walks the whole transcript in the renderer, about 10 ms at 1,750 rows on the phone, so anything that
  * keeps the frame clock running costs a core (docs/surface-rules.md, "Motion costs a whole frame").
  *
@@ -175,7 +175,7 @@ interface Phase {
   readonly tasks: boolean;
   readonly usage: boolean;
 }
-/** `working` before the still ones after it on purpose: a bar that stops moving must stop drawing too. */
+/** `working` before the still ones after it on purpose: a line that is gone must stop drawing too. */
 const PHASES: readonly Phase[] = [
   { name: 'idle', working: false, tasks: false, usage: false },
   { name: 'working', working: true, tasks: false, usage: false },
@@ -183,12 +183,13 @@ const PHASES: readonly Phase[] = [
   { name: 'usage', working: false, tasks: false, usage: true },
   { name: 'all', working: true, tasks: true, usage: true },
 ];
-/** Any phase may draw this many frames a second at most: a turn's clock ticks once, plus a tooltip or a fade. */
-const MAX_FPS = 2;
+/** Any phase may draw this many frames a second at most: a turn's line steps twice, plus a tooltip or a fade. */
+const MAX_FPS = 3;
 let failures = 0;
 
 async function measure(phase: Phase): Promise<string> {
   composer.setInput({ state: phase.working ? 'thinking' : 'idle', agent, sessionId: 's1' });
+  view.setTurnNote(phase.working ? 'The agent is working' : '', phase.working ? 'working' : 'still');
   composer.setTasks(agentTasksView(phase.tasks ? [TASK] : []));
   usageView = phase.usage ? SHOWN_USAGE : HIDDEN_USAGE;
   usage.setView(usageView);
@@ -196,7 +197,8 @@ async function measure(phase: Phase): Promise<string> {
   await pause(SETTLE_MS * 2);
   let frames = 0;
   const clock = window.get_frame_clock();
-  const paint = clock?.connect('after-paint', () => frames++);
+  // `paint`, not `after-paint`: that one also comes for the empty cycle GDK adds after a drawn one.
+  const paint = clock?.connect('paint', () => frames++);
   let layouts = 0;
   let paintStart = 0;
   let paintUs = 0;
@@ -289,5 +291,6 @@ main()
     print(`probe failed: ${error instanceof Error ? error.stack : String(error)}`);
   })
   .finally(() => loop.quit());
-loop.run();
+// Not `run()`: the bundle's top level is a promise job, and a loop nested in one runs no other job.
+await loop.runAsync();
 imports.system.exit(failures === 0 ? 0 : 1);

@@ -329,7 +329,8 @@ export default async function run(): Promise<void> {
       void backend.prompt('Hello?');
       expect(await until(() => seen.entries.length === 2)).toBe(true);
       expect(seen.entries[1]?.text).toContain(`session ${ROOT} is not open`);
-      expect(backend.turnRunning).toBe(false);
+      // The end of the turn is a message of its own, after the entries.
+      expect(await until(() => !backend.turnRunning)).toBe(true);
       expect([h.agents.length, before > 0]).toStrictEqual([0, true]);
       caller.link.close();
       await h.close();

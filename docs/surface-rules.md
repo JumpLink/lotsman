@@ -195,9 +195,10 @@ entire point of the `packages/acp` ↔ `app` split.
   spinner held a core at about 60 % while nothing else happened. Measured with
   `app/tests/probes/idle-load.ts`, which reports CPU, frames and layouts per state.
 - So nothing that can stay on screen for minutes moves: the task strip draws still icons
-  (`taskIcon`), and the working bar is a full, still bar with the turn's clock (`workingElapsed`),
-  which changes once a second. A turn runs most of the time the app is in use, so it may cost no more
-  than a still window plus one frame a second; the probe fails above 2 frames a second.
+  (`taskIcon`), and the line of a running turn (`working-note.ts`) has three dots that step twice a
+  second on the timer of its clock, with no transition between the steps. A turn runs most of the time
+  the app is in use, so it may cost no more than a still window plus two frames a second; the probe
+  fails above 3 frames a second.
 - Every built row costs every changed frame, on screen or not, so the transcript builds a window: the
   newest 150 items on open (40 in the first frame, the rest a few per frame, never while the view moves:
   `fillStep`), 50 older ones per step when the reader rests near the top or presses "Show
