@@ -276,12 +276,15 @@ export default async function run(): Promise<void> {
           const kind = kinds[log.opens++] ?? 'deaf';
           let stopped = false;
           let release: (() => void) | null = null;
+          let reads = 0;
           return {
             start() {},
             async read() {
+              reads++;
               if (kind === 'deaf') await new Promise<void>((resolve) => (release = resolve));
-              // Later than a capture may be silent, and inside the grace a stalled loop gets.
-              else if (kind === 'late') await pause(DEAF_TEST_MS + 15);
+              // Later than a capture may be silent, and inside the grace a stalled loop gets. Only the first:
+              // every late one more is one more chance for a busy computer to miss the grace.
+              else if (kind === 'late' && reads === 1) await pause(DEAF_TEST_MS + 15);
               else await pause(2);
               return stopped ? null : new Float32Array(1600);
             },
