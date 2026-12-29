@@ -110,6 +110,7 @@ import {
   type ToolPresenter,
   type ToolRow,
 } from './tool-line.ts';
+import { WorkingNote, type NoteKind } from './working-note.ts';
 
 /**
  * The conversation's measure is `CONTENT_MAX_WIDTH_PX`, not a constant of this file.
@@ -311,13 +312,8 @@ export class TranscriptView {
   /**
    * The running turn's sentence (`ComposerView.turnNote`), small and dim under the newest row like a
    * typing indicator. Not an item: it is not part of the record, and it goes when the turn ends.
-   * Still text, no motion (surface-rules, "Motion costs a whole frame").
    */
-  readonly #turnNote = new Gtk.Label({
-    xalign: 0,
-    wrap: true,
-    cssClasses: ['dim-label', 'caption', CSS.turnNote],
-  });
+  readonly #turnNote = new WorkingNote();
   /** Under a failed turn that is the newest thing said: the message once more, after a model change too. */
   readonly #again = new Gtk.Button({ label: _('Send again'), halign: Gtk.Align.CENTER, marginTop: 8 });
   #canSendAgain = false;
@@ -1009,8 +1005,8 @@ export class TranscriptView {
   }
 
   /** Show the running turn's sentence under the newest row, or take it away with `''`. */
-  setTurnNote(text: string): void {
-    this.#turnNote.label = text;
+  setTurnNote(text: string, kind: NoteKind = 'still'): void {
+    this.#turnNote.set(text, kind);
     this.#keepNoteLast();
   }
 
@@ -1087,19 +1083,20 @@ export class TranscriptView {
   /** The note follows the newest row: re-appended after it, since GTK 4's box has no move. */
   #keepNoteLast(): void {
     this.#keepAgainLast();
-    const shown = this.#turnNote.get_parent() === this.#column;
-    if (this.#turnNote.label === '') {
-      if (shown) this.#column.remove(this.#turnNote);
+    const note = this.#turnNote.widget;
+    const shown = note.get_parent() === this.#column;
+    if (this.#turnNote.text === '') {
+      if (shown) this.#column.remove(note);
       return;
     }
-    if (shown && this.#turnNote.get_prev_sibling() === (this.#rows.at(-1) ?? null)) return;
-    if (shown) this.#column.remove(this.#turnNote);
-    this.#column.append(this.#turnNote);
+    if (shown && note.get_prev_sibling() === (this.#rows.at(-1) ?? null)) return;
+    if (shown) this.#column.remove(note);
+    this.#column.append(note);
   }
 
   /** The turn note as shown, for the headless probe; `''` while none is. */
   get turnNote(): string {
-    return this.#turnNote.get_parent() === this.#column ? this.#turnNote.label : '';
+    return this.#turnNote.widget.get_parent() === this.#column ? this.#turnNote.text : '';
   }
 
   /**
@@ -1164,7 +1161,7 @@ export class TranscriptView {
    * **This was measured, not assumed, and the inline version was the bug.** The first cut of this
    * method set the value inline, against a comment that already described the idle — and a
    * mid-stream screenshot showed the newest bubble sitting *below* the fold, half the prompt bubble
-   * cut off at the composer's edge while the status line read "Working — the agent is answering".
+   * cut off at the composer's edge while the status line read "The agent is working".
    * The reason is that a row appended during a turn is not in `upper` yet: the column's natural
    * height grows at the next allocation, so inline arithmetic targets the *previous* end and lands
    * one bubble short. The idle is what makes `upper` include the bubble that just arrived.

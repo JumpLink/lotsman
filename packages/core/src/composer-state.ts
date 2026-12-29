@@ -161,10 +161,7 @@ export function composerView(input: ComposerInput): ComposerView {
             : '',
       ...(subagent?.canWrite === false ? { writeToParent: true as const } : {}),
       status: '',
-      turnNote:
-        state === 'thinking'
-          ? _('Working — the agent is answering.')
-          : _('The agent is waiting for your answer.'),
+      turnNote: state === 'thinking' ? _('The agent is working') : _('The agent is waiting for your answer.'),
     };
   }
 
@@ -272,13 +269,13 @@ export function offersStop(state: TurnState): boolean {
 }
 
 /**
- * How long the turn has run, as a clock next to the working bar: `0:07`, `12:30`, `1:02:03`.
+ * How long the turn has run, as a clock next to the turn's sentence: `0:07`, `12:30`, `1:02:03`.
  *
- * **A clock rather than motion.** An animated bar keeps GTK's frame clock at 60 frames a second, and
- * every frame walks the whole transcript in the renderer: about 10 ms at 1,750 rows on the phone, so a
- * turn cost 60 % of a core while the agent was only thinking (idle-load probe). A clock that changes
- * once a second draws one frame a second and still says the agent is alive. Digits and colons only,
- * so there is no word to translate and the width stays put with tabular figures.
+ * **A clock rather than an animation.** Anything animated keeps GTK's frame clock at 60 frames a second,
+ * and every frame walks the whole transcript in the renderer: about 10 ms at 1,750 rows on the phone, so
+ * a turn cost 60 % of a core while the agent was only thinking (idle-load probe). A clock changes once a
+ * second and still says the agent is alive. Digits and colons only, so there is no word to translate and
+ * the width stays put with tabular figures.
  */
 export function workingElapsed(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));

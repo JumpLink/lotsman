@@ -3135,7 +3135,8 @@ export class LotsmanChat extends Adw.Bin {
   #renderTurnNote(): void {
     const minutes = this.#silence.silentMinutes(this.#noteState);
     this.#silenceShown = minutes !== null;
-    this.#transcript.setTurnNote(minutes === null ? this.#noteBase : silenceNote(minutes));
+    const kind = this.#noteState !== 'thinking' ? 'still' : minutes === null ? 'working' : 'silent';
+    this.#transcript.setTurnNote(minutes === null ? this.#noteBase : silenceNote(minutes), kind);
     if (this.#noteState !== 'thinking' || this.#silenceTimer || this.#silenceEnded) return;
     this.#silenceTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 15, () => {
       if (this.#noteState !== 'thinking') {
