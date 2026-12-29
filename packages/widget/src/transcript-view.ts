@@ -1677,8 +1677,6 @@ interface DisclosureHead {
 type DisclosureBody = () => Gtk.Widget;
 
 /** A body of plain text: a label and not a `Gtk.TextView`, because it is a short input or a thought. */
-function disclosureText(text: string, bodyClass: string): DisclosureBody;
-function disclosureText(text: string | null, bodyClass: string): DisclosureBody | null;
 function disclosureText(text: string | null, bodyClass: string): DisclosureBody | null {
   if (text === null) return null;
   return () => {

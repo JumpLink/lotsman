@@ -137,6 +137,26 @@ async function main(): Promise<void> {
     light.every((each, i) => each !== dark[i]),
   );
   check('and the text stays', drawn[0]?.get_text() === SCRIPT);
+
+  // A long block that grows: its end is plain until the agent pauses, and nothing is missing meanwhile.
+  const lines = `${CODE}\n`.repeat(20);
+  const open = '\n\n```ts\n';
+  view.setStreaming(true);
+  view.appendEntries([{ kind: 'agent', text: open + lines.slice(0, 3000), at: AT }]);
+  await pause(600);
+  view.appendEntries([{ kind: 'agent', text: lines.slice(3000), at: AT }]);
+  await pause(200);
+  const grown = codes().at(-1)!;
+  const colours = (): number => grown.label.split('<span foreground').length;
+  const early = colours();
+  check('code that grows is whole at once', grown.get_text().trimEnd() === lines.trimEnd());
+  await pause(600);
+  check(
+    'and has its colours after a pause',
+    colours() > early && grown.get_text().trimEnd() === lines.trimEnd(),
+  );
+  view.setStreaming(false);
+
   window.set_content(null);
   await pause(100);
   style.colorScheme = Adw.ColorScheme.FORCE_LIGHT;

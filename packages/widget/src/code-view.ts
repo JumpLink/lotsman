@@ -10,12 +10,16 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 
-import { _, fmt, highlightMarkup } from '@lotsman/core';
+import { _, escapeMarkup, fmt, highlightMarkup } from '@lotsman/core';
 
 import { CSS } from './css.ts';
 
 /** How long a copy button says that it copied. */
 const COPIED_MS = 1500;
+
+/** Longer code that still grows gets its colours in pauses: all of it again with each chunk costs a frame. */
+const GROWS_COLOURED_CHARS = 2_000;
+const PAUSE_MS = 300;
 
 export interface CodeSpec {
   readonly text: string;
@@ -68,18 +72,25 @@ export function buildCodeCard(spec: CodeSpec): CodeCard {
     cssClasses: [CSS.mono, CSS.mdCode],
   });
   const style = Adw.StyleManager.get_default();
-  let drawnDark = style.dark;
+  let drawn = { text, dark: style.dark, markup: '' };
+  let pause = 0;
+  const endPause = (): void => {
+    if (pause !== 0) GLib.source_remove(pause);
+    pause = 0;
+  };
   const draw = (): void => {
-    drawnDark = style.dark;
-    label.label = highlightMarkup(text, language, drawnDark);
+    endPause();
+    drawn = { text, dark: style.dark, markup: highlightMarkup(text, language, style.dark) };
+    label.label = drawn.markup;
   };
   draw();
   let watching = 0;
   label.connect('map', () => {
-    if (style.dark !== drawnDark) draw();
+    if (style.dark !== drawn.dark || text !== drawn.text) draw();
     if (watching === 0) watching = style.connect('notify::dark', draw);
   });
   label.connect('unmap', () => {
+    endPause();
     if (watching !== 0) style.disconnect(watching);
     watching = 0;
   });
@@ -100,7 +111,14 @@ export function buildCodeCard(spec: CodeSpec): CodeCard {
     setText(next) {
       if (next === text) return;
       text = next;
-      draw();
+      if (text.length <= GROWS_COLOURED_CHARS || !text.startsWith(drawn.text)) return draw();
+      label.label = drawn.markup + escapeMarkup(text.slice(drawn.text.length));
+      endPause();
+      pause = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, PAUSE_MS, () => {
+        pause = 0;
+        draw();
+        return GLib.SOURCE_REMOVE;
+      });
     },
   };
 }
