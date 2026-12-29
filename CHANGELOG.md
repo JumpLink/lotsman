@@ -18,6 +18,11 @@ and also records changes that are not a release of their own.
 - While an agent works, the chat says so under the newest message, with three dots like a messenger's "is typing" and the
   time. The full blue bar over the message field is gone: it read like "done".
 
+### Fixed
+
+- An agent that wants to interrupt a session it did not start is told that a plain message works. The refusal read as if it
+  could not write there at all.
+
 ## 0.11.1 — 2026-12-29
 
 Chats with many background scripts no longer freeze the window.

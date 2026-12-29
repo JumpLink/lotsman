@@ -2232,6 +2232,16 @@ export class SessionDesk {
     const subagent = this.#subagentRefusal(id);
     if (subagent) return subagent;
     // An interrupt is a cancel: outside the subtree only of a turn this caller caused.
+    if (
+      interrupt &&
+      this.#open &&
+      !this.#below(id, caller.key) &&
+      !this.#calls.caused(caller.key, this.#keyOf(id))
+    )
+      return refused(
+        `Refused: session ${id} is not one you or your children started, so you cannot interrupt it. ` +
+          'Send the message without "interrupt": it follows the turn that runs there.',
+      );
     this.#holdOrRefuse(caller, id, interrupt ? 'caused' : 'open');
     if (this.#ended.has(id)) return refused(`Refused: session ${id} was ended.`);
     // A session another device took over is a read-only copy here (ADR 0040): sending would start its

@@ -620,14 +620,14 @@ export function sessionTools(
     {
       name: TOOL_SESSION_SEND,
       description:
-        'Send a message to a session below you: one you started, one your children started, or one the ' +
-        'person handed to you. It is queued when a turn runs and follows that turn. With interrupt=true ' +
-        'what is queued there goes out at once, in its order, your message last: into the running turn when ' +
-        'its agent can take one (it reads it at its next step, after a tool that runs now), else the turn ' +
-        'is cancelled for it (its partial answer is kept, a tool call in progress is abandoned). For a ' +
-        'correction that must not wait, not for an addition. Your message arrives with a line naming you. ' +
-        "You reach the person's own sessions only when they turned agent calls on; at most 3 hops from " +
-        'their message, no circles, 6 messages a minute. "Sent" is not "read": if it does not reach the ' +
+        'Send a message to a session: yours, or any other unless the person turned agent calls off. It is ' +
+        'queued when a turn runs and follows that turn. With interrupt=true, only for a session you or your ' +
+        'children started or the person handed to you, what is queued there goes out at once, in its order, ' +
+        'your message last: into the running turn when its agent can take one (it reads it at its next step, ' +
+        'after a tool that runs now), else the turn is cancelled for it (its partial answer is kept, a tool ' +
+        'call in progress is abandoned). For a correction that must not wait, not for an addition. Your ' +
+        "message arrives with a line naming you. At most 3 hops from the person's message, no circles, 6 " +
+        'messages a minute. "Sent" is not "read": if it does not reach the ' +
         'agent there, you get a notice.',
       inputSchema: {
         type: 'object',
