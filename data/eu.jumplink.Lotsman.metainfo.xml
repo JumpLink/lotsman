@@ -87,6 +87,16 @@
     <content_attribute id="language-humor">none</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.11.1" date="2026-12-29">
+      <description>
+        <!-- TRANSLATORS: Release notes for version 0.11.1 - bug fix -->
+        <p>The window no longer freezes in chats that ran many background scripts.</p>
+        <!-- TRANSLATORS: Release notes for version 0.11.1 - bug fix -->
+        <p>A chat no longer repeats old background scripts when it is loaded again.</p>
+        <!-- TRANSLATORS: Release notes for version 0.11.1 - bug fix; the other device is a paired phone or computer -->
+        <p>Agents can start sessions on another device even if it was still starting up when it connected.</p>
+      </description>
+    </release>
     <release version="0.11.0" date="2026-12-28">
       <description>
         <!-- TRANSLATORS: Release notes for version 0.11.0 - the microphone and speech models of the device in the person's hand are used, not those of the other one -->

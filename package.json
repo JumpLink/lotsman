@@ -1,6 +1,6 @@
 {
   "name": "lotsman",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -270,6 +270,24 @@
         ]
       },
       "releases": [
+        {
+          "version": "0.11.1",
+          "date": "2026-12-29",
+          "description": [
+            {
+              "p": "The window no longer freezes in chats that ran many background scripts.",
+              "translatorHint": "Release notes for version 0.11.1 - bug fix"
+            },
+            {
+              "p": "A chat no longer repeats old background scripts when it is loaded again.",
+              "translatorHint": "Release notes for version 0.11.1 - bug fix"
+            },
+            {
+              "p": "Agents can start sessions on another device even if it was still starting up when it connected.",
+              "translatorHint": "Release notes for version 0.11.1 - bug fix; the other device is a paired phone or computer"
+            }
+          ]
+        },
         {
           "version": "0.11.0",
           "date": "2026-12-28",
@@ -785,7 +803,7 @@
             {
               "type": "git",
               "url": "https://github.com/JumpLink/lotsman.git",
-              "tag": "v0.11.0",
+              "tag": "v0.11.1",
               "x-checker-data": {
                 "type": "git",
                 "tag-pattern": "^v(\\d+\\.\\d+\\.\\d+)$",

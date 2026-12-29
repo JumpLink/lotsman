@@ -44,6 +44,15 @@ msgstr "Ein neuer Chat: Ordner und Agent wählen, dann schreiben"
 msgid "The page for talking, in a window as narrow as a phone"
 msgstr "Die Seite zum Sprechen, in einem Fenster so schmal wie ein Telefon"
 
+msgid "The window no longer freezes in chats that ran many background scripts."
+msgstr "Das Fenster bleibt in Chats mit vielen Hintergrundskripten nicht mehr stehen."
+
+msgid "A chat no longer repeats old background scripts when it is loaded again."
+msgstr "Ein Chat wiederholt alte Hintergrundskripte nicht mehr, wenn er neu geladen wird."
+
+msgid "Agents can start sessions on another device even if it was still starting up when it connected."
+msgstr "Agenten können Sitzungen auf einem anderen Gerät auch dann starten, wenn es beim Verbinden noch hochfuhr."
+
 msgid "Speak to a session on another device: dictate, have answers read aloud, or hold a whole conversation. Your own device does the listening and the speaking."
 msgstr "Sprich mit einer Sitzung auf einem anderen Gerät: diktieren, Antworten vorlesen lassen oder ein ganzes Gespräch führen. Zuhören und Sprechen übernimmt dein eigenes Gerät."
 
