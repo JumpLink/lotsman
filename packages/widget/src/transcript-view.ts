@@ -93,6 +93,7 @@ import {
 import { AgentMessage } from './agent-message.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 import { buildConfirmationCard } from './confirmation-card.ts';
+import { buildCodeCard } from './code-view.ts';
 import { CSS } from './css.ts';
 import { previewTexture } from './image-attachment.ts';
 import { fixedPicture, thumbSize } from './image-strip.ts';
@@ -101,7 +102,8 @@ import { mediaRefsOfInput, type MediaRef } from './media-refs.ts';
 import { releaseSoon } from './release.ts';
 import {
   shortenHome,
-  toolInputDetail,
+  parseToolLine,
+  toolDetail,
   toolRow,
   TOOL_FALLBACK_ICON,
   type ToolLine,
@@ -1314,8 +1316,7 @@ function buildItem(
       // not prose. See `.lotsman-thought` and the `monospace` name class.
       return buildDisclosure(
         { icon: 'dialog-information-symbolic', title: item.summary },
-        item.detail,
-        CSS.thought,
+        disclosureText(item.detail, CSS.thought),
         item.expanded,
       );
     case 'tool': {
@@ -1483,12 +1484,21 @@ function buildOwnMessage(item: Extract<TranscriptItem, { kind: 'user' }>): Gtk.W
  * A subtitle is only ever a host presenter's (`toolRow`), drawn as a dim caption under the title.
  *
  * **It opens when there is something behind it.** The record keeps a call's input and never its
- * output, so what a tap shows is that input, or the recorded body of an older line. A call whose
- * input says nothing the title does not is a plain row with no chevron.
+ * output, so what a tap shows is that input as code, or the recorded body of an older line. A call whose
+ * input says nothing the line does not is a plain row with no chevron.
  */
 function buildToolRow(line: ToolRow, item: ToolItem): Gtk.Widget {
-  const input = item.call?.rawInput === undefined ? null : toolInputDetail(item.call.rawInput);
-  const detail = item.detail ?? (input !== null && input !== line.title.trim() ? input : null);
+  const title = item.call?.title ?? parseToolLine(item.summary).title;
+  const code = toolDetail(line.title, title, item.call?.rawInput);
+  const body =
+    item.detail !== null
+      ? disclosureText(item.detail, CSS.mono)
+      : code &&
+        (() => {
+          const { widget } = buildCodeCard({ ...code, wrap: true });
+          widget.add_css_class(CSS.disclosureCode);
+          return widget;
+        });
   return buildDisclosure(
     {
       icon: line.icon,
@@ -1496,10 +1506,10 @@ function buildToolRow(line: ToolRow, item: ToolItem): Gtk.Widget {
       tooltip: line.title,
       subtitle: line.subtitle,
       mark: line.status === null ? null : buildStatusMark(line.status),
-      middle: true,
+      // A command and its description are read from their start, a path from both ends.
+      middle: code?.language !== 'bash',
     },
-    detail,
-    CSS.mono,
+    body,
     item.expanded,
   );
 }
@@ -1609,8 +1619,7 @@ function buildFailure(failure: TurnFailure): Gtk.Widget {
     box.append(
       buildDisclosure(
         { icon: 'dialog-information-symbolic', title: _('Explanation from the agent') },
-        failure.reason,
-        CSS.dim,
+        disclosureText(failure.reason, CSS.dim),
         false,
       ),
     );
@@ -1641,7 +1650,7 @@ function buildNotice(notice: EntryNotice): Gtk.Widget {
   const icon = notice.model ? 'object-flip-horizontal-symbolic' : other;
   const cut = !notice.model && title.length > NOTICE_TITLE_MAX;
   const body = cut ? `${title}\n\n${notice.detail}` : notice.detail;
-  return buildDisclosure({ icon, title, tooltip: title }, body, CSS.dim, false);
+  return buildDisclosure({ icon, title, tooltip: title }, disclosureText(body, CSS.dim), false);
 }
 
 /**
@@ -1664,12 +1673,22 @@ interface DisclosureHead {
   readonly middle?: boolean;
 }
 
-function buildDisclosure(
-  head: DisclosureHead,
-  detail: string | null,
-  bodyClass: string,
-  expanded: boolean,
-): Gtk.Widget {
+/** The body of a line that opens, built when it first does: a chat holds hundreds that never are. */
+type DisclosureBody = () => Gtk.Widget;
+
+/** A body of plain text: a label and not a `Gtk.TextView`, because it is a short input or a thought. */
+function disclosureText(text: string, bodyClass: string): DisclosureBody;
+function disclosureText(text: string | null, bodyClass: string): DisclosureBody | null;
+function disclosureText(text: string | null, bodyClass: string): DisclosureBody | null {
+  if (text === null) return null;
+  return () => {
+    const body = buildLabel({ text, xalign: 0, cssClasses: [CSS.disclosureBody, bodyClass] });
+    body.wrapMode = Pango.WrapMode.WORD_CHAR;
+    return body;
+  };
+}
+
+function buildDisclosure(head: DisclosureHead, body: DisclosureBody | null, expanded: boolean): Gtk.Widget {
   // The icon is the *kind* — a tool call, a thought — not the open/closed state; that is the chevron
   // at the other end, and only a line with a body gets one. Icon names are verified with
   // `Gtk.IconTheme.has_icon`; one the theme lacks renders as a broken-image placeholder.
@@ -1709,19 +1728,14 @@ function buildDisclosure(
   }
   if (head.mark != null) line.append(head.mark);
 
-  if (detail === null) {
+  if (body === null) {
     line.add_css_class(CSS.toolRow);
     return line;
   }
 
   const chevron = new Gtk.Image({ iconName: 'pan-end-symbolic', pixelSize: 12, cssClasses: [CSS.dim] });
   line.append(chevron);
-  // The body is a label and not a `Gtk.TextView`: it is a command, a short input or a thought, and a
-  // text view would be inventing a surface for a diff that is not here.
-  const body = buildLabel({ text: detail, xalign: 0, cssClasses: [CSS.disclosureBody, bodyClass] });
-  body.wrapMode = Pango.WrapMode.WORD_CHAR;
   const revealer = new Gtk.Revealer({
-    child: body,
     transitionType: Gtk.RevealerTransitionType.SLIDE_DOWN,
     transitionDuration: 150,
   });
@@ -1729,6 +1743,7 @@ function buildDisclosure(
   const toggle = new Gtk.Button({ child: line, cssClasses: ['flat', CSS.toolRow, CSS.toolRowOpens] });
   toggle.set_focus_on_click(false);
   const apply = (open: boolean): void => {
+    if (open) revealer.child ??= body();
     revealer.revealChild = open;
     chevron.iconName = open ? 'pan-down-symbolic' : 'pan-end-symbolic';
     toggle.update_state([Gtk.AccessibleState.EXPANDED], [open ? 1 : 0]);

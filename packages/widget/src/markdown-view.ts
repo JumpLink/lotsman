@@ -6,8 +6,8 @@
  * ones are added, and everything before is not touched: no flicker, a selection in a finished block
  * stays, and a chunk costs its own block instead of the whole answer.
  *
- * **Markup only from `inlineMarkup`**, which escaped every agent byte. Code and its language, the two
- * strings that come here raw, are labels with `useMarkup: false` (see `transcript-view.ts`).
+ * **Markup only from `inlineMarkup`**, which escaped every agent byte, and from `highlightMarkup` for code
+ * (`code-view.ts`). The language's name comes here raw: a label with `useMarkup: false` (see `transcript-view.ts`).
  *
  * A label with a long word (a path) may break inside it: the word would otherwise be the label's minimum
  * width, and so the window's. Only such a label (and headings, of which there are few, in large type),
@@ -16,12 +16,12 @@
  * (`app/tests/probes/long-transcript.ts`).
  */
 
-import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 
-import { _, fmt, MarkdownDocument, type MarkdownBlock, type MarkdownListItem } from '@lotsman/core';
+import { _, MarkdownDocument, type MarkdownBlock, type MarkdownListItem } from '@lotsman/core';
 
+import { buildCodeCard } from './code-view.ts';
 import { CSS } from './css.ts';
 import { MarkdownTable } from './markdown-table.ts';
 
@@ -36,8 +36,6 @@ interface BlockWidget {
   update(block: MarkdownBlock): boolean;
 }
 
-/** How long a copy button says that it copied. */
-const COPIED_MS = 1500;
 /**
  * A word longer than this may break. At 360 px and with text enlarged 1.5 times, a shorter one fits;
  * a capital counts one and a half (`WINDOW_MIN_WIDTH_PX`).
@@ -265,77 +263,14 @@ class ListWidget implements BlockWidget {
   }
 }
 
-/** Code in a card: its language, a copy button, and lines that scroll sideways instead of wrapping. */
+/** Code in a card of its own (`code-view.ts`), its lines scrolling sideways instead of wrapping. */
 function buildCode(block: Of<'code'>, onLabel: OnLabel): BlockWidget {
-  let { text } = block;
   const { language } = block;
-  const card = new Gtk.Box({
-    orientation: Gtk.Orientation.VERTICAL,
-    accessibleRole: Gtk.AccessibleRole.GROUP,
-    overflow: Gtk.Overflow.HIDDEN,
-    cssClasses: ['card', CSS.mdCard],
-  });
-  const name = language === '' ? _('Code') : fmt(_('Code: {language}'), { language });
-  card.update_property([Gtk.AccessibleProperty.LABEL], [name]);
-
-  const head = new Gtk.Box({ cssClasses: [CSS.mdCodeHead] });
-  head.append(
-    new Gtk.Label({
-      label: language === '' ? _('Code') : language,
-      useMarkup: false,
-      xalign: 0,
-      hexpand: true,
-      ellipsize: Pango.EllipsizeMode.END,
-      cssClasses: ['caption', CSS.dim],
-    }),
-  );
-  head.append(copyButton(_('Copy code'), () => text));
-  card.append(head);
-
-  const body = new Gtk.Label({
-    label: text,
-    useMarkup: false,
-    selectable: true,
-    xalign: 0,
-    yalign: 0,
-    cssClasses: [CSS.mono, CSS.mdCode],
-  });
-  onLabel(body);
-  card.append(
-    new Gtk.ScrolledWindow({
-      child: body,
-      hscrollbarPolicy: Gtk.PolicyType.AUTOMATIC,
-      vscrollbarPolicy: Gtk.PolicyType.NEVER,
-      propagateNaturalHeight: true,
-    }),
-  );
-  return inPlace('code', card, (next) => {
+  const card = buildCodeCard(block);
+  onLabel(card.label);
+  return inPlace('code', card.widget, (next) => {
     if (next.language !== language) return false;
-    if (next.text !== text) body.label = text = next.text;
+    card.setText(next.text);
     return true;
   });
-}
-
-/** A flat icon button that puts `text()` on the clipboard and says so, by icon and to a screen reader. */
-export function copyButton(label: string, text: () => string): Gtk.Button {
-  const button = new Gtk.Button({
-    iconName: 'edit-copy-symbolic',
-    tooltipText: label,
-    valign: Gtk.Align.CENTER,
-    cssClasses: ['flat', CSS.dim, CSS.mdCopy],
-  });
-  button.update_property([Gtk.AccessibleProperty.LABEL], [label]);
-  let timer = 0;
-  button.connect('clicked', () => {
-    button.get_clipboard().set(text());
-    button.iconName = 'object-select-symbolic';
-    button.announce(_('Copied'), Gtk.AccessibleAnnouncementPriority.MEDIUM);
-    if (timer) GLib.source_remove(timer);
-    timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, COPIED_MS, () => {
-      timer = 0;
-      button.iconName = 'edit-copy-symbolic';
-      return GLib.SOURCE_REMOVE;
-    });
-  });
-  return button;
 }

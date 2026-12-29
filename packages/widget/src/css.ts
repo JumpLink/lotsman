@@ -213,6 +213,13 @@ button.lotsman-tool-row-opens {
   margin-bottom: 10px;
 }
 
+/* A command under its row's line: a code card, which has its own type and frame, at the same place. */
+.lotsman-disclosure-code {
+  margin-left: 24px;
+  margin-top: 2px;
+  margin-bottom: 10px;
+}
+
 /* The message bar. Its shape is the widget's own; what is added is the radius of a bar that floats
    over the page rather than closing it — at one line of text it reads as a capsule, at five as a
    rounded panel. The same number on both bars, Priel's and gjsify's. */
@@ -509,6 +516,7 @@ export const CSS = {
   /** A menu row that cannot be used: its name is dim, its reason stays readable. */
   rowOff: 'lotsman-row-off',
   disclosureBody: 'lotsman-disclosure-body',
+  disclosureCode: 'lotsman-disclosure-code',
   thought: 'lotsman-thought',
   menuButton: 'lotsman-menu-button',
   composerBar: 'lotsman-composer-bar',

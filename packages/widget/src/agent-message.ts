@@ -21,7 +21,8 @@ import Gtk from '@girs/gtk-4.0';
 import { _ } from '@lotsman/core';
 
 import { CSS } from './css.ts';
-import { copyButton, MarkdownView } from './markdown-view.ts';
+import { copyButton } from './code-view.ts';
+import { MarkdownView } from './markdown-view.ts';
 import { buildMediaStrip } from './media-preview.ts';
 import { mediaRefsInText } from './media-refs.ts';
 

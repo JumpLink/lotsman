@@ -7,6 +7,8 @@ import type { PermissionView, ToolCallView } from '@lotsman/core';
 import {
   parseToolLine,
   shortenHome,
+  toolDetail,
+  toolHeading,
   toolIcon,
   toolInputDetail,
   toolRow,
@@ -30,9 +32,48 @@ export default async () => {
     });
 
     await it('cuts a long input and says so', async () => {
-      const cut = toolInputDetail('x'.repeat(5000));
-      expect(cut?.length).toBe(2002);
+      const cut = toolInputDetail('x'.repeat(20_000));
+      expect(cut?.length).toBe(10_002);
       expect(cut?.endsWith('\n…')).toBe(true);
+    });
+  });
+
+  await describe('toolHeading and toolDetail', async () => {
+    const script = "cd /tmp &&\n  python3 - <<'E'\nprint(1)\nE";
+    const shell = { command: script, description: 'Print a number' };
+
+    await it('names a shell call by what the agent says it is for, with the command behind it', async () => {
+      expect(toolHeading(script, shell)).toBe('Print a number');
+      expect(toolDetail('Print a number', script, shell)).toStrictEqual({ text: script, language: 'bash' });
+    });
+
+    await it('writes a command without a description on one line', async () => {
+      const line = toolHeading(script, { command: script });
+      expect(line).toBe("cd /tmp && python3 - <<'E' print(1) E");
+      expect(toolDetail(line, script, { command: script })?.text).toBe(script);
+      expect(toolHeading('x '.repeat(500), undefined).length).toBe(200);
+    });
+
+    await it('takes a description only from a shell call', async () => {
+      expect(toolHeading('create_task', { description: 'Water the plants' })).toBe('create_task');
+      expect(toolHeading('ls', { command: 'ls', description: '  ' })).toBe('ls');
+    });
+
+    await it('opens a call without input when its line cannot hold the title', async () => {
+      const long = `echo ${'a'.repeat(80)}`;
+      expect(toolDetail(long, long, undefined)).toStrictEqual({ text: long, language: '' });
+      expect(toolDetail(toolHeading(script, undefined), script, undefined)?.text).toBe(script);
+    });
+
+    await it('has nothing to open when the line says it all', async () => {
+      expect(toolDetail('ls -la', 'ls -la', { command: 'ls -la' })).toBe(null);
+      expect(toolDetail('Read a.md', 'Read a.md', undefined)).toBe(null);
+      expect(toolDetail('', '', undefined)).toBe(null);
+    });
+
+    await it("does not show an agent's name for a call behind the title a host gave it", async () => {
+      expect(toolDetail('Order placed', 'execute', undefined)).toBe(null);
+      expect(toolDetail('Order placed', 'execute', { sku: 'A1' })?.language).toBe('json');
     });
   });
 
