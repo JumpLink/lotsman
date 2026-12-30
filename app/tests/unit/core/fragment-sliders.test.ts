@@ -1,4 +1,7 @@
-/** Sliders and their formulas (ADR 0065): the small language, what an agent may send, and the message. Synthetic only. */
+/**
+ * Sliders and their formulas (ADR 0065): the small language, what an agent may send, and the message.
+ * Synthetic only.
+ */
 
 import { describe, expect, it } from '@gjsify/unit';
 import type { TranscriptEntry } from '@lotsman/session';

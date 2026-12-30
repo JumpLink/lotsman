@@ -316,8 +316,8 @@ export class TranscriptView {
     { readonly id: string; readonly blocks: readonly { update(state: AnswerState): void }[] }
   >();
   /**
-   * What is typed in forms or set on sliders, and not sent, since rows far from the view are dropped. By time and id: a session's own
-   * ids may come again in another one, and this view shows them all.
+   * What is typed in forms or set on sliders, and not sent, since rows far from the view are dropped. By time and
+   * id: a session's own ids may come again in another one, and this view shows them all.
    */
   readonly #drafts = new Map<string, string[]>();
   /** A slider is being moved: the chat stays where it is. */

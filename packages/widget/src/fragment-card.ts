@@ -7,7 +7,8 @@
  *
  * **Nothing here moves by itself or changes.** A fragment is the state at one moment; a new state is a new
  * fragment. That is why there is no `update`, and why the bars are drawn once. Only the person changes how it
- * looks: a chart can be read as a table, and and buttons, forms and sliders have files of their own (`fragment-buttons.ts`).
+ * looks: a chart can be read as a table, and buttons, forms and sliders have files of their own
+ * (`fragment-buttons.ts`, `fragment-form.ts`, `fragment-sliders.ts`).
  */
 
 import GObject from '@girs/gobject-2.0';
