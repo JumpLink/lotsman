@@ -417,6 +417,7 @@ export {
   type MemoryReading,
   type Stage,
 } from './memory/stages.ts';
+export { PAGES_LOOK_MS, PagesFirst } from './memory/pages-first.ts';
 export {
   MEMORY_FINE,
   MemoryWatchdog,
@@ -1609,6 +1610,18 @@ export {
   type ChartType,
   type ChartScale,
 } from './fragment/chart.ts';
+export {
+  PAGE_SAY_MAX,
+  PageDesk,
+  pageFileName,
+  withPageWords,
+  type CardPage,
+  type OpenedPage,
+  type PageCalls,
+  type PageListener,
+  type PagePorts,
+  type PageState,
+} from './fragment/page-desk.ts';
 export { pageFolders, showTool, type ShowToolOptions } from './fragment/show-tool.ts';
 export {
   firstDay,
