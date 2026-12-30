@@ -53,7 +53,7 @@ const LIST_RULE =
 /** The same words as `SHOW_RULE` in `app/src/frontends/cli/tools.ts`, held to them by a test. */
 const SHOW_RULE =
   'When numbers, a comparison or a state read better drawn than written, show them to the person with the ' +
-  'MCP tool lotsman_show ({"help": true} gives the format): figures, tables, charts, progress bars and answer buttons in the chat. ' +
+  'MCP tool lotsman_show ({"help": true} gives the format): figures, tables, charts, progress bars, answer buttons and forms in the chat. ' +
   'A plain answer stays text.';
 
 /** The same words as `SESSION_TMP_RULE` in `packages/core/src/agents/session-tmp.ts`, held to them by a test. */

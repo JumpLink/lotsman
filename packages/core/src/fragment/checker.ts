@@ -12,7 +12,7 @@ const PROBLEMS_MAX = 12;
  * One line without what a label cannot show: control characters, halves of a character, and marks nobody sees, which
  * turn the words around or hide some. Kept are the joiners that emoji and some scripts need, and marks of direction.
  */
-const oneLine = (text: string): string =>
+export const oneLine = (text: string): string =>
   text
     .replace(/\p{Cs}/gu, '')
     .replace(/(?![\u200c-\u200f])\p{Cf}/gu, '')

@@ -27,11 +27,44 @@ export type AnswerState =
   /** The person cannot write here. */
   | { readonly kind: 'closed'; readonly reason: string };
 
-interface Choice {
-  readonly value: string;
-  readonly button: Gtk.Button;
-  readonly mark: Gtk.Image;
+/** A button that answers: a mark and its words. */
+export class AnswerButton {
+  readonly widget: Gtk.Button;
+  readonly #mark = new Gtk.Image({ iconName: 'object-select-symbolic', visible: false });
+
+  constructor(value: string) {
+    const words = new Gtk.Label({
+      label: value,
+      useMarkup: false,
+      wrap: true,
+      wrapMode: Pango.WrapMode.WORD_CHAR,
+      xalign: 0,
+    });
+    const face = new Gtk.Box({ spacing: 6 });
+    face.append(this.#mark);
+    face.append(words);
+    this.widget = new Gtk.Button({ child: face, cssClasses: [CSS.fragmentButton] });
+    this.widget.update_property([Gtk.AccessibleProperty.LABEL], [value]);
+  }
+
+  /** The chosen one says so and does nothing more. Not `canTarget`: GTK takes the focus away with it. */
+  update(open: boolean, chosen: boolean, note: string): void {
+    this.#mark.visible = chosen;
+    this.widget.sensitive = open || chosen;
+    this.widget.update_property([Gtk.AccessibleProperty.DESCRIPTION], [chosen ? note : '']);
+  }
 }
+
+/** What became of the answer, under what it is given with. */
+export const answerNote = (): Gtk.Label =>
+  new Gtk.Label({
+    useMarkup: false,
+    wrap: true,
+    wrapMode: Pango.WrapMode.WORD_CHAR,
+    xalign: 0,
+    visible: false,
+    cssClasses: [CSS.dim, 'caption'],
+  });
 
 export class FragmentButtons {
   readonly widget = new Gtk.Box({
@@ -40,40 +73,20 @@ export class FragmentButtons {
     accessibleRole: Gtk.AccessibleRole.GROUP,
     cssClasses: [CSS.fragmentInset],
   });
-  readonly #choices: readonly Choice[];
-  readonly #note = new Gtk.Label({
-    useMarkup: false,
-    wrap: true,
-    wrapMode: Pango.WrapMode.WORD_CHAR,
-    xalign: 0,
-    visible: false,
-    cssClasses: [CSS.dim, 'caption'],
-  });
+  readonly #choices: ReadonlyMap<string, AnswerButton>;
+  readonly #note = answerNote();
   #open = true;
 
-  constructor({ items }: ButtonsBlock, title: string, onAnswer: (value: string) => void) {
+  constructor({ items }: ButtonsBlock, title: string, onAnswer: (values: readonly string[]) => void) {
     this.widget.update_property([Gtk.AccessibleProperty.LABEL], [title]);
     const row = new Adw.WrapBox({ childSpacing: 8, lineSpacing: 8 });
-    this.#choices = items.map((value) => {
-      const mark = new Gtk.Image({ iconName: 'object-select-symbolic', visible: false });
-      const words = new Gtk.Label({
-        label: value,
-        useMarkup: false,
-        wrap: true,
-        wrapMode: Pango.WrapMode.WORD_CHAR,
-        xalign: 0,
+    this.#choices = new Map(items.map((value) => [value, new AnswerButton(value)]));
+    for (const [value, { widget }] of this.#choices) {
+      widget.connect('clicked', () => {
+        if (this.#open) onAnswer([value]);
       });
-      const face = new Gtk.Box({ spacing: 6 });
-      face.append(mark);
-      face.append(words);
-      const button = new Gtk.Button({ child: face, cssClasses: [CSS.fragmentButton] });
-      button.update_property([Gtk.AccessibleProperty.LABEL], [value]);
-      button.connect('clicked', () => {
-        if (this.#open) onAnswer(value);
-      });
-      row.append(button);
-      return { value, button, mark };
-    });
+      row.append(widget);
+    }
     this.widget.append(row);
     this.widget.append(this.#note);
   }
@@ -82,19 +95,13 @@ export class FragmentButtons {
     this.#open = state.kind === 'open';
     const note = noteOf(state);
     const chosen = state.kind === 'answered' || state.kind === 'waiting' ? state.values : [];
-    for (const { value, button, mark } of this.#choices) {
-      const mine = chosen.includes(value);
-      mark.visible = mine;
-      // The chosen one says so and does nothing more. Not `canTarget`: GTK takes the focus away with it.
-      button.sensitive = this.#open || mine;
-      button.update_property([Gtk.AccessibleProperty.DESCRIPTION], [mine ? note : '']);
-    }
+    for (const [value, button] of this.#choices) button.update(this.#open, chosen.includes(value), note);
     this.#note.label = note;
     this.#note.visible = note !== '';
   }
 }
 
-function noteOf(state: AnswerState): string {
+export function noteOf(state: AnswerState): string {
   switch (state.kind) {
     case 'open':
       return '';

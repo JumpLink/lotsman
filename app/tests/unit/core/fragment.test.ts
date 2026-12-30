@@ -52,6 +52,7 @@ const CHART = {
   labels: ['Room', 'Food'],
   series: [{ name: 'Cost', values: [240, 72] }],
 };
+const FORM = { kind: 'form', fields: [{ type: 'text', label: 'Name' }] };
 const BUTTONS = { kind: 'buttons', items: ['Look for a cheaper room', 'Plan it like this'] };
 const TEXT = { kind: 'text', text: 'Take the **early** train.' };
 
@@ -60,7 +61,8 @@ export default async () => {
     await it('takes every kind there is and fills in what may be left out', async () => {
       const fragment = read(frame(TEXT, FIGURES, TABLE, PROGRESS, CHART, BUTTONS));
       expect(fragment.v).toBe(1);
-      expect(fragment.blocks.map((block) => block.kind)).toStrictEqual([...BLOCK_KIND_NAMES]);
+      const form = read(frame(FORM)).blocks;
+      expect([...fragment.blocks, ...form].map((block) => block.kind)).toStrictEqual([...BLOCK_KIND_NAMES]);
       const [, , table, progress] = fragment.blocks;
       expect(table?.kind === 'table' && table.align).toStrictEqual(['start', 'end']);
       expect(progress?.kind === 'progress' && progress.items[1]).toStrictEqual({

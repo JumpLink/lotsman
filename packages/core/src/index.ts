@@ -1577,11 +1577,25 @@ export {
 } from './fragment/chart.ts';
 export { showTool } from './fragment/show-tool.ts';
 export {
+  firstDay,
+  FORM_TEXT_MAX,
+  shownFieldValue,
+  startValue,
+  steppedValue,
+  SWITCH_OFF,
+  SWITCH_ON,
+  typedValue,
+  type FormBlock,
+  type FormField,
+} from './fragment/form.ts';
+export {
   BLOCK_KIND_NAMES,
   chartTable,
+  isAnswerable,
   isBlockKind,
   progressValue,
   type BlockKind,
+  type AnswerableBlock,
   type ButtonsBlock,
   type ChartBlock,
   type Figure,

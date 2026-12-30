@@ -7,7 +7,7 @@
  *
  * **Nothing here moves by itself or changes.** A fragment is the state at one moment; a new state is a new
  * fragment. That is why there is no `update`, and why the bars are drawn once. Only the person changes how it
- * looks: a chart can be read as a table, and a button is answered (`fragment-buttons.ts`).
+ * looks: a chart can be read as a table, and buttons and a form are answered (`fragment-buttons.ts`, `fragment-form.ts`).
  */
 
 import GObject from '@girs/gobject-2.0';
@@ -22,7 +22,8 @@ import {
   figureColumns,
   progressValue,
   shownValue,
-  type ButtonsBlock,
+  isAnswerable,
+  type AnswerableBlock,
   type Figure,
   type Fragment,
   type FragmentBlock,
@@ -57,7 +58,7 @@ const VALUE_WHOLE_CHARS = 16;
 export function buildFragmentCard(
   { title, summary, blocks }: Fragment,
   copied: string,
-  answer: (block: ButtonsBlock) => Gtk.Widget,
+  answer: (block: AnswerableBlock) => Gtk.Widget,
 ): Gtk.Widget {
   const card = column(14, ['card', CSS.mdCard, CSS.fragment]);
   // A table's header would paint over the round corners.
@@ -74,11 +75,11 @@ export function buildFragmentCard(
   head.append(top);
   head.append(text(summary, [CSS.fragmentSummary]));
   card.append(head);
-  for (const block of blocks) card.append(block.kind === 'buttons' ? answer(block) : buildBlock(block));
+  for (const block of blocks) card.append(isAnswerable(block) ? answer(block) : buildBlock(block));
   return card;
 }
 
-function buildBlock(block: Exclude<FragmentBlock, ButtonsBlock>): Gtk.Widget {
+function buildBlock(block: Exclude<FragmentBlock, AnswerableBlock>): Gtk.Widget {
   switch (block.kind) {
     case 'text': {
       const view = new MarkdownView(noGuard);

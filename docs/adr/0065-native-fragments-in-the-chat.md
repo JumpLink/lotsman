@@ -147,7 +147,7 @@ A flat list of blocks, without nesting: nothing to lay out, and one column at ev
 | `table` | columns with alignment, rows of text or numbers | 6 columns, 50 rows |
 | `progress` | label, value, maximum | 8 bars |
 | `chart` | `bar` (3 series, 24 labels) or `line` (4 series, 60 points), unit | 1 chart per block |
-| `form` | fields: text, choice, switch, number, date | 12 fields, 12 choices each |
+| `form` | fields: text, choice, switch, number, date; a note, a start value, limits | 12 fields, 12 choices each |
 | `sliders` | label, minimum, maximum, step, start, unit, and results | 6 sliders, 6 results |
 | `buttons` | short answers | 4, of 60 characters |
 
@@ -194,6 +194,14 @@ more room; and formulas as nested JSON, which are longer and which nobody can re
 6. **What is typed but not sent** is kept in memory with the chat, not in the widget, because the transcript drops
    rows that are far from the view. It is gone after a restart.
 7. **Focus.** A fragment that arrives never takes it, no button is a default, and Enter in a field sends nothing.
+   While the focus is in a field, the chat does not follow new messages: the field would move away under the hand.
+8. **The values of a form are the same in every language**: a point in a number, a day as `2026-08-01`, ✓ or ✗ for a
+   switch. The host checks the message against its own record, and it may speak another language than the phone. The
+   field itself shows them as the language writes them. An empty field is in the message too, as "–".
+9. **Nothing is corrected in silence.** What is missing or beyond a limit is said at its field when the person sends,
+   the first one comes into view, and nothing goes out. So a number is an entry with two buttons and not a
+   `Gtk.SpinButton`, which makes 14 of a typed 99. A number is read with the decimal sign of the language only, because
+   "1.500" is not the same number for everybody.
 
 **Beside `lotsman_ask_person`.** That tool waits, inside the turn, for one decision the agent cannot go on without. It
 marks the chat, notifies and reaches every device. A fragment waits for nothing: the turn ends, and the person
@@ -219,7 +227,8 @@ A form can also be answered by voice: whatever the person says is a message, as 
 ### 6. How it looks
 
 1. **A plain card in the agent's column**, the shape of today's tables and code. Native widgets: `MarkdownTable`,
-   `Gtk.LevelBar`, libadwaita's rows for forms, `Gtk.Scale`. Priel only where the app already uses it, since it may be
+   `Gtk.LevelBar`, `Gtk.Entry`, `Gtk.Calendar`, `Gtk.Scale`. Not libadwaita's rows for forms: they cut long labels off
+   at 360 px. Priel only where the app already uses it, since it may be
    missing.
 2. **360 px first.** One column, targets of 44 px, long labels wrap. Figures stand two in a row and use more width
    where there is some. A drag that starts on a slider and goes up or down scrolls the chat.

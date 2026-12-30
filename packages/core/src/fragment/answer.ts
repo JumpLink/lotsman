@@ -15,6 +15,7 @@ import type { FragmentAnswer, TranscriptEntry } from '@lotsman/session';
 import { foldDelivery, type DeliveryMarks } from '../delivery.ts';
 import { _ } from '../i18n.ts';
 import { isAnswerable } from './blocks.ts';
+import { fillsForm, formAnswer } from './form.ts';
 import { readFragment, type Fragment } from './fragment.ts';
 
 export type FragmentAnswers = ReadonlyMap<string, readonly string[]>;
@@ -32,14 +33,22 @@ export class FragmentAnsweredError extends Error {
 
 /**
  * The message for `values`. The title is quoted first, so it cannot begin with a slash command or a line that says
- * who wrote the message.
+ * who wrote the message. Of a form each field has a line, also one that was left empty.
  */
-export const answerText = ({ title }: Pick<Fragment, 'title'>, values: readonly string[]): string =>
-  `"${title}": ${values.join(', ')}`;
+export function answerText(
+  { title, blocks }: Pick<Fragment, 'title' | 'blocks'>,
+  values: readonly string[],
+): string {
+  const block = blocks.find(isAnswerable);
+  return block?.kind === 'form'
+    ? `"${title}":\n${formAnswer(block, values)}`
+    : `"${title}": ${values.join(', ')}`;
+}
 
 /** Whether `values` is something the person can answer `fragment` with. */
 function answers(fragment: Fragment, values: readonly string[]): boolean {
   const block = fragment.blocks.find(isAnswerable);
+  if (block?.kind === 'form') return fillsForm(block, values);
   return block !== undefined && values.length === 1 && block.items.includes(values[0]!);
 }
 
@@ -87,7 +96,7 @@ export function readAnswer(value: unknown): FragmentAnswer | null {
   return { fragment, values: values as string[] };
 }
 
-/** As much as a line of the wire takes. A form will have more than one value. */
+/** As much as a line of the wire takes. A form has a value for each field. */
 const ANSWER_ID_MAX = 300;
 const ANSWER_VALUES_MAX = 12;
 const ANSWER_VALUE_MAX = 2_000;

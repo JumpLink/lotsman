@@ -18,7 +18,7 @@
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { _, type AgentItem, type ButtonsBlock, type Fragment } from '@lotsman/core';
+import { _, type AgentItem, type AnswerableBlock, type Fragment } from '@lotsman/core';
 
 import { CSS } from './css.ts';
 import { copyButton } from './code-view.ts';
@@ -64,7 +64,7 @@ export function buildFragmentMessage(
   fragment: Fragment,
   agentName: string,
   follows: boolean,
-  answer: (block: ButtonsBlock) => Gtk.Widget,
+  answer: (block: AnswerableBlock) => Gtk.Widget,
 ): Gtk.Widget {
   const message = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4 });
   if (follows) message.add_css_class(CSS.fragmentFollows);

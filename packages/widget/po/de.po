@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 11:40+0100\n"
+"POT-Creation-Date: 2026-12-30 12:01+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1321,6 +1321,11 @@ msgctxt "date"
 msgid "{day} {month}"
 msgstr "{day}. {month}"
 
+#: packages/core/src/day.ts:34
+msgctxt "date"
+msgid "{day} {year}"
+msgstr "{day} {year}"
+
 #: packages/core/src/delivery.ts:182 packages/widget/src/ask-card.ts:98
 msgid "Not answered"
 msgstr "Nicht beantwortet"
@@ -2415,7 +2420,7 @@ msgstr ""
 "Danach verbindest du einen eigenen Anbieter. Die kostenlosen Modelle nutzt "
 "diese App nicht."
 
-#: packages/core/src/fragment/answer.ts:28
+#: packages/core/src/fragment/answer.ts:29
 msgid "This was answered already, so nothing was sent."
 msgstr "Das wurde schon beantwortet, deshalb wurde nichts gesendet."
 
@@ -2424,6 +2429,58 @@ msgstr "Das wurde schon beantwortet, deshalb wurde nichts gesendet."
 msgctxt "decimal sign"
 msgid "."
 msgstr ","
+
+#: packages/core/src/fragment/form.ts:235
+msgid "Write a number like {example}"
+msgstr "Schreib eine Zahl wie {example}"
+
+#: packages/core/src/fragment/form.ts:244
+msgid "Choose one"
+msgstr "Wähle etwas aus"
+
+#: packages/core/src/fragment/form.ts:245
+#: packages/widget/src/fragment-form.ts:297
+msgid "Choose a day"
+msgstr "Tag auswählen"
+
+#: packages/core/src/fragment/form.ts:245
+msgid "Fill this in"
+msgstr "Bitte ausfüllen"
+
+#: packages/core/src/fragment/form.ts:248
+#: packages/core/src/fragment/form.ts:258
+msgid "This does not fit here"
+msgstr "Das passt hier nicht"
+
+#: packages/core/src/fragment/form.ts:254
+msgid "Only whole numbers"
+msgstr "Nur ganze Zahlen"
+
+#: packages/core/src/fragment/form.ts:255
+msgid "At most {count} decimal"
+msgid_plural "At most {count} decimals"
+msgstr[0] "Höchstens {count} Nachkommastelle"
+msgstr[1] "Höchstens {count} Nachkommastellen"
+
+#: packages/core/src/fragment/form.ts:281
+msgid "From {least} to {most}"
+msgstr "Von {least} bis {most}"
+
+#: packages/core/src/fragment/form.ts:283
+msgid "Not before {day}"
+msgstr "Nicht vor dem {day}"
+
+#: packages/core/src/fragment/form.ts:284
+msgid "Not after {day}"
+msgstr "Nicht nach dem {day}"
+
+#: packages/core/src/fragment/form.ts:286
+msgid "At least {least}"
+msgstr "Mindestens {least}"
+
+#: packages/core/src/fragment/form.ts:287
+msgid "At most {most}"
+msgstr "Höchstens {most}"
 
 #: packages/core/src/free-models.ts:76
 msgid ""
@@ -3630,8 +3687,8 @@ msgstr ""
 "Beendet den laufenden Zug samt Werkzeug und schickt deine Nachricht sofort"
 
 #: packages/core/src/steering.ts:80 packages/widget/src/talk-view.ts:315
-#: packages/widget/src/transcript-view.ts:337
-#: packages/widget/src/transcript-view.ts:1163
+#: packages/widget/src/transcript-view.ts:347
+#: packages/widget/src/transcript-view.ts:1182
 msgid "Send again"
 msgstr "Erneut senden"
 
@@ -4182,7 +4239,7 @@ msgid "Copy"
 msgstr "Kopieren"
 
 #: packages/widget/src/agent-message.ts:88
-#: packages/widget/src/fragment-card.ts:71
+#: packages/widget/src/fragment-card.ts:72
 msgid "Copy answer"
 msgstr "Antwort kopieren"
 
@@ -4200,7 +4257,7 @@ msgstr "Deine Antwort"
 
 #: packages/widget/src/ask-card.ts:74 packages/widget/src/composer.ts:117
 #: packages/widget/src/composer.ts:668 packages/widget/src/composer.ts:672
-#: packages/widget/src/talk-view.ts:168
+#: packages/widget/src/fragment-form.ts:73 packages/widget/src/talk-view.ts:168
 msgid "Send"
 msgstr "Senden"
 
@@ -4607,13 +4664,34 @@ msgstr "Ihnen fehlt noch ein Teil, bevor du sie nutzen kannst."
 msgid "Not Available in This App"
 msgstr "In dieser App nicht verfügbar"
 
-#: packages/widget/src/fragment-buttons.ts:102
+#: packages/widget/src/fragment-buttons.ts:109
 msgid "Answered"
 msgstr "Beantwortet"
 
-#: packages/widget/src/fragment-buttons.ts:104
+#: packages/widget/src/fragment-buttons.ts:111
 msgid "Waiting to be sent"
 msgstr "Wartet auf das Senden"
+
+#: packages/widget/src/fragment-form.ts:136
+msgid "{label} (optional)"
+msgstr "{label} (freiwillig)"
+
+#: packages/widget/src/fragment-form.ts:235
+msgid "Less"
+msgstr "Weniger"
+
+#: packages/widget/src/fragment-form.ts:236
+msgid "More"
+msgstr "Mehr"
+
+#: packages/widget/src/fragment-form.ts:248
+msgid "No answer"
+msgstr "Keine Angabe"
+
+#: packages/widget/src/fragment-form.ts:287
+#: packages/widget/src/fragment-form.ts:290
+msgid "Leave empty"
+msgstr "Leer lassen"
 
 #: packages/widget/src/image-strip.ts:24
 msgid "Remove this image"
@@ -4676,7 +4754,7 @@ msgstr "Code von der Seite"
 #: packages/widget/src/login-dialog.ts:206
 #: packages/widget/src/login-dialog.ts:347
 #: packages/widget/src/login-dialog.ts:391
-#: packages/widget/src/transcript-view.ts:1163
+#: packages/widget/src/transcript-view.ts:1182
 msgid "Continue"
 msgstr "Weiter"
 
@@ -5242,46 +5320,46 @@ msgstr "Läuft"
 msgid "Cut off"
 msgstr "Abgebrochen"
 
-#: packages/widget/src/transcript-view.ts:474
+#: packages/widget/src/transcript-view.ts:484
 msgid "Show earlier messages"
 msgstr "Frühere Nachrichten anzeigen"
 
-#: packages/widget/src/transcript-view.ts:1047
+#: packages/widget/src/transcript-view.ts:1066
 msgid "You can only read along here."
 msgstr "Hier kannst du nur mitlesen."
 
-#: packages/widget/src/transcript-view.ts:1441
+#: packages/widget/src/transcript-view.ts:1460
 msgid "Waiting for approval"
 msgstr "Wartet auf Freigabe"
 
-#: packages/widget/src/transcript-view.ts:1524
+#: packages/widget/src/transcript-view.ts:1543
 msgid "From {session} on {device}"
 msgstr "Von {session} auf {device}"
 
-#: packages/widget/src/transcript-view.ts:1577
+#: packages/widget/src/transcript-view.ts:1596
 msgid "Image in your message"
 msgstr "Bild in deiner Nachricht"
 
-#: packages/widget/src/transcript-view.ts:1693
+#: packages/widget/src/transcript-view.ts:1712
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 
-#: packages/widget/src/transcript-view.ts:1733
+#: packages/widget/src/transcript-view.ts:1752
 msgid "Read more on {site}"
 msgstr "Mehr dazu auf {site}"
 
-#: packages/widget/src/transcript-view.ts:1738
+#: packages/widget/src/transcript-view.ts:1757
 msgid "Explanation from the agent"
 msgstr "Erklärung des Agenten"
 
-#: packages/widget/src/transcript-view.ts:1753
+#: packages/widget/src/transcript-view.ts:1772
 msgid ""
 "This chat ran on {before}. Now it runs on {model}. You can change it below."
 msgstr ""
 "Dieser Chat lief auf {before}. Jetzt läuft er auf {model}. Du kannst das "
 "unten ändern."
 
-#: packages/widget/src/transcript-view.ts:1754
+#: packages/widget/src/transcript-view.ts:1773
 msgid ""
 "The effort of this chat was {before}. Now it is {effort}. You can change it "
 "below."
@@ -5289,7 +5367,7 @@ msgstr ""
 "Der Aufwand in diesem Chat war {before}. Jetzt ist er {effort}. Du kannst "
 "das unten ändern."
 
-#: packages/widget/src/transcript-view.ts:1763
+#: packages/widget/src/transcript-view.ts:1782
 msgid "Now running on {model}"
 msgstr "Läuft jetzt mit {model}"
 
