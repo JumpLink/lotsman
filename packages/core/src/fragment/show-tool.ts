@@ -1,5 +1,6 @@
 /**
- * The tool an agent shows a fragment with (ADR 0065 point 1).
+ * The tool an agent shows a fragment with (ADR 0065 point 1), for the MCP server of any host: Lotsman's own, and
+ * that of an app that embeds the chat (point 7), which names it with the chat's option `showTool`.
  *
  * **It only checks its input and answers.** The chat takes the fragment out of the agent's stream
  * (`calls.ts`), so the tool asks no window, writes no file and waits for nobody. What it cannot know, whether
@@ -17,8 +18,14 @@ import { checkFragment, fragmentFormat, fragmentProblems } from './fragment.ts';
 const SHOWN_MAX = 6;
 const WINDOW_MS = 60_000;
 
-/** `ask`: the host's tool for a question that has to be answered within the turn. */
-export function showTool(name: string, ask: string, now: () => number = Date.now): ToolDefinition {
+export interface ShowToolOptions {
+  /** The host's tool for a question that has to be answered within the turn. Absent: it has none. */
+  readonly ask?: string;
+  readonly now?: () => number;
+}
+
+/** `name` is the host's choice, and unique in its server. */
+export function showTool(name: string, { ask, now = Date.now }: ShowToolOptions = {}): ToolDefinition {
   let shown: number[] = [];
   return {
     name,
@@ -26,8 +33,8 @@ export function showTool(name: string, ask: string, now: () => number = Date.now
       'Show the person data in this chat, drawn with native widgets: key figures, a table, progress bars, a bar or ' +
       'line chart, buttons with short answers, a form, sliders that calculate, and Markdown text between them. Use it ' +
       'when numbers, a comparison or a state read better drawn than written; a plain answer stays text. What the ' +
-      'person answers with it is their next message: end your turn and do not wait. What you need to know within the ' +
-      `turn, ask with ${ask}. ` +
+      'person answers with it is their next message: end your turn and do not wait. ' +
+      (ask === undefined ? '' : `What you need to know within the turn, ask with ${ask}. `) +
       'First call it with only {"help": true}: it answers with the format of the blocks. A mistake shows nothing and ' +
       'tells you what to correct. What is shown stays as it is: a new state is a new call, at most ' +
       `${SHOWN_MAX} a minute. Do not repeat its content in your answer, and put no secrets in it.`,

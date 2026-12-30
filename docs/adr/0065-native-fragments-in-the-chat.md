@@ -260,6 +260,9 @@ tool as a finished `ToolDefinition` that a host puts into its own server (`creat
 choice, and one option of the chat names it. Off when left out. Under limits it is a `read`, so `unasked` can cover
 it. The format, the check and the text are in core, the widgets in `@lotsman/widget`, and `app/` only lists the tool.
 
+The option is `showTool: { server, tool }`. A host names every server itself, so the name is enough there. Where people
+can add servers, as in Lotsman, `ours` says by what a server starts whether it is the host's (point 1.2).
+
 ### 8. Room for the other stages
 
 - **Stage 2** would be another kind of fragment, with the same title, summary and text, and a button that opens the

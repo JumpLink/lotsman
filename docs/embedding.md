@@ -8,8 +8,8 @@ The packages are LGPL-3.0-or-later, so an application under another licence may 
 LGPL. Every option: [`@lotsman/widget`](../packages/widget/README.md), [`@lotsman/core`](../packages/core/README.md).
 
 **A finished app is in [`examples/embed`](../examples/embed/README.md)**: a window with notes, the chat in a panel of
-360 px, and an MCP server with a reading and a writing tool. CI installs it from the packed packages, builds it and
-drives it, so what it shows works.
+360 px, and an MCP server with a tool that reads, one that writes and one that shows data. CI installs it from the
+packed packages, builds it and drives it, so what it shows works.
 
 ## The chat
 
@@ -28,6 +28,8 @@ export function assistant(
     // All an agent can use. The person is asked about each call, except of the tools named in `unasked`.
     mcpServers: [tools],
     limits: { unasked: [{ kind: 'read' }] },
+    // The tool of that server that shows data as a card. It only reads, so nobody is asked.
+    showTool: { server: tools.name, tool: 'show' },
     // Your own words for your own tools. `null`: Lotsman's.
     toolPresenter: (call) => (call.title?.endsWith('add_note') ? { title: 'Write a note' } : null),
     onNotice: (line) => console.error(`assistant: ${line}`),
@@ -94,6 +96,41 @@ such programs (stdio, no address), and they have to answer MCP's `initialize`.
   question shows it as it is.
 - **They are always on.** A new chat has no switch for them, since an agent has nothing else.
 - `chat.chat?.appendHostItem({ type, text })` adds a line about something your app did.
+
+## Data as cards: `showTool`
+
+An agent can show key figures, tables, charts, progress bars, buttons, a form or sliders in the chat, drawn with native
+widgets ([ADR 0065](adr/0065-native-fragments-in-the-chat.md)). Off until you do both of these:
+
+```ts
+// In your MCP server
+import { createToolServer, showTool } from '@lotsman/core';
+
+createToolServer({
+  name: 'notes',
+  version: '1',
+  instructions: 'When a comparison or a state reads better drawn than written, show it with the tool show.',
+  tools: [...yours, showTool('show')],
+});
+
+// In the chat
+showTool: { server: 'notes', tool: 'show' },
+```
+
+- **The tool does nothing but check its input.** The chat takes the data from the agent's call, so your server needs no
+  link to your window. If you see an ordinary tool row instead of a card, one of the two names is wrong, the call failed,
+  or that agent does not report what it called the tool with.
+- **Questions.** Under limits it is a `read`: `unasked: [{ kind: 'read' }]` covers it, and `{ name: 'notes.show' }` covers
+  it alone. Without either, the person is asked before each card. Your `gate` sees it like any call. With
+  `limits: 'none'` Claude Code is told not to ask about this one tool.
+- **`instructions`** is worth its one sentence: some agents list no tool of a server up front.
+- **`showTool('show', { ask: 'my_question' })`** if your server has a tool that asks the person something and waits. The
+  description then says when to use which.
+- **What the person answers is a message of theirs**, sent once, and never an approval. For a decision that your app has
+  to be sure of, use a tool and [`confirmTool`](#tools-you-confirm-yourself).
+- **On disk** a card is a line of the conversation, with its data and as Markdown text. The agent had that data already.
+- **Can people add servers in your app?** Then one could have the name of yours. Give `showTool` an `ours(server)` as well
+  that says by the command whether it is yours.
 
 ## Limits and your rules
 
@@ -389,8 +426,8 @@ so your `textdomain` stays as it is. An own translator that you registered with 
 ## Test your app without a model
 
 `pinned` names one agent for a test, and `scripts/stand-in-agent.mjs` is an agent that needs no model
-([dev-fixtures.md](dev-fixtures.md)). `examples/embed/test/check.ts` is such a test: it sends a message, lets both tools
-be called, answers the question and closes the window.
+([dev-fixtures.md](dev-fixtures.md)). `examples/embed/test/check.ts` is such a test: it sends a message, lets the three
+tools be called, answers the question, taps a button on the card and closes the window.
 
 ## Do a part yourself
 

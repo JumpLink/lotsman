@@ -92,6 +92,7 @@ and drives. The rest is in the [host guide](../../docs/embedding.md).
 | `appendTurns` | `(sessionId, entries) => void` | Persist streamed transcript lines, once per arriving batch, in order. `SessionStore.append`. |
 | `resolveAgent` | `(id, source, account?) => Promise<RecordedResolution>` | The agent a stored session names, on the copy and the account that held it: `resolveRecorded`. Leave out to run every session on `agent`. |
 | `mcpServers` | `readonly McpServer[]` | Your MCP servers, sent unchanged in `session/new` and on reattach. Never read by lotsman past `type`. |
+| `showTool` | `{ server, tool, ours? }` | The tool in one of your servers that shows data as a card: `showTool()` of `@lotsman/core`. Absent: its calls are ordinary rows. See [embedding](../../docs/embedding.md#data-as-cards-showtool). |
 | `noAgent` | `{ kind: 'no-agent', … }` | Nothing was found: Send is off, and `showNoAgent()` shows the `noAgentPage`. Take the value from `emptyStateView`. |
 | `closedPage` | `Gtk.Widget` | Your "nothing is open" page. Absent: that state renders nothing. |
 | `noAgentPage` | `Gtk.Widget` | Your page for that, for example `FirstRun`'s `widget`. Absent: that state renders nothing. |

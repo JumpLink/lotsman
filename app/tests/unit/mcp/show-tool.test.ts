@@ -59,14 +59,23 @@ async function openedWith(command: string, supervised = false): Promise<unknown>
 export default async () => {
   await describe('the tool that shows a fragment', async () => {
     await it('costs a session under 1,600 characters, and a sentence under 300', async () => {
-      const { name, description, inputSchema } = showTool('lotsman_show', 'lotsman_ask_person');
+      const { name, description, inputSchema } = showTool('lotsman_show', { ask: 'lotsman_ask_person' });
       expect(JSON.stringify({ name, description, inputSchema }).length).toBeLessThan(1600);
       expect(SHOW_RULE.length).toBeLessThan(300);
       expect(SHOW_RULE).toContain(TOOL_SHOW);
     });
 
+    await it('names the tool for a question only where the host has one', async () => {
+      expect(showTool('show', { ask: 'my_question' }).description).toContain('ask with my_question. First');
+      const { description } = showTool('show');
+      expect(showTool('show').annotations?.readOnlyHint).toBe(true);
+      expect(description).not.toContain('ask with');
+      expect(description).not.toContain('undefined');
+      expect(description).toContain('do not wait. First');
+    });
+
     await it('gives the format of every kind on "help", and each example in it is right', async () => {
-      const help = await said(showTool('show', 'ask'), { help: true });
+      const help = await said(showTool('show'), { help: true });
       const examples = [...help.matchAll(/^- (\{"kind".*?\})(?= \(|$)/gm)].map(([, json]) =>
         JSON.parse(json!),
       );
@@ -75,11 +84,11 @@ export default async () => {
         const check = checkFragment({ ...GOOD, blocks: [example] });
         expect(check.ok ? [] : check.problems).toStrictEqual([]);
       }
-      expect(await said(showTool('show', 'ask'), { ...GOOD, help: true })).toContain('ERROR');
+      expect(await said(showTool('show'), { ...GOOD, help: true })).toContain('ERROR');
     });
 
     await it('takes a good one, does not claim that anybody saw it, and says what is wrong with a bad one', async () => {
-      const tool = showTool('show', 'ask');
+      const tool = showTool('show');
       expect(await said(tool, GOOD)).toContain('Accepted');
       expect(await said(tool, GOOD)).toContain('not told whether');
       const bad = await said(tool, { ...GOOD, blocks: [{ kind: 'table', columns: ['A'], rows: [[1, 2]] }] });
@@ -91,7 +100,7 @@ export default async () => {
 
     await it('takes six in a minute, and mistakes and "help" do not count', async () => {
       let now = 0;
-      const tool = showTool('show', 'ask', () => now);
+      const tool = showTool('show', { now: () => now });
       const answers = [];
       for (let i = 0; i < 6; i++) {
         await said(tool, { help: true });
@@ -107,7 +116,7 @@ export default async () => {
     });
 
     await it('a mistake is an error over MCP, so the chat keeps the row of the call', async () => {
-      const server = createToolServer({ name: 'x', version: '1', tools: [showTool('show', 'ask')] });
+      const server = createToolServer({ name: 'x', version: '1', tools: [showTool('show')] });
       const call = async (args: unknown) => {
         const message = {
           jsonrpc: '2.0',

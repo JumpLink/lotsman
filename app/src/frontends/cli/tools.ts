@@ -315,7 +315,7 @@ export function lotsmanTools(
       ? [
           askPersonTool(control, mainToken, wait),
           mcpRequestTool(control, mainToken, wait),
-          showTool(TOOL_SHOW, TOOL_ASK_PERSON),
+          showTool(TOOL_SHOW, { ask: TOOL_ASK_PERSON }),
         ]
       : []),
     ...(control && mainToken && !askOnly ? sessionTools(control, mainToken, wait) : []),

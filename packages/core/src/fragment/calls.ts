@@ -29,8 +29,11 @@ export interface ShowTool {
   /** The server's name in the session's list. */
   readonly server: string;
   readonly tool: string;
-  /** Whether a server of that name in the list is the host's own, by what it starts. */
-  ours(server: McpServer): boolean;
+  /**
+   * Whether a server of that name in the list is the host's own, by what it starts. Absent: the host names every
+   * server itself, so its name is enough. A host whose person can add servers has to say it.
+   */
+  readonly ours?: (server: McpServer) => boolean;
 }
 
 export interface FragmentCallsOptions {
@@ -44,7 +47,7 @@ export interface FragmentCallsOptions {
 /** Whether `tool` is in a session with `servers`: the server of its name is there, and it is ours. */
 export function hasShowTool(servers: readonly McpServer[], tool: ShowTool): boolean {
   const named = servers.filter(({ name }) => name === tool.server);
-  return named.length > 0 && named.every((server) => tool.ours(server));
+  return named.length > 0 && named.every((server) => tool.ours?.(server) ?? true);
 }
 
 /** What a running call has said so far. */

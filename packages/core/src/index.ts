@@ -1575,7 +1575,7 @@ export {
   type ChartType,
   type ChartScale,
 } from './fragment/chart.ts';
-export { showTool } from './fragment/show-tool.ts';
+export { showTool, type ShowToolOptions } from './fragment/show-tool.ts';
 export {
   firstDay,
   FORM_TEXT_MAX,

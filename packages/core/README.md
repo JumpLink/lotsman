@@ -206,6 +206,8 @@ labels them that way on the onboarding page; treat the same rule as yours (see
 Pure functions from state to "what to draw", tested on Node and GJS. Use them to build your own surface.
 
 - Transcript: `toTranscript`, `toTranscriptItems` and the `…Item` types, `describeUsage`, `formatCost`.
+- Data as cards: `showTool(name)` is the tool for your MCP server (`createToolServer`),
+  `checkFragment` and `fragmentText` are its check and its text.
 - Composer: `composerView`, `offersStop`.
 - Agent options (model, effort, mode): `projectConfigOptions`, `findControl`, `configValue`, and the row
   model `configRowInput`, `configSelection`, `applyConfigUpdate`, `modelControl`.
