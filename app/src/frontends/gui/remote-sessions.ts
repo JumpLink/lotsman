@@ -88,6 +88,8 @@ export interface RemoteSessionsOptions {
   readonly host: RemoteSessionsHost;
   /** Put `page` on screen: the window shows it in its content pane. */
   readonly show: () => void;
+  /** What is on the page and on which device: the window's header bar says it, the page does not. */
+  readonly onHeading: (title: string, subtitle: string) => void;
   /** The window's chat, built like a local one on `backend`, not added to the window's own chats. */
   readonly chat: (backend: ChatBackendFactory) => LotsmanChat;
   readonly log?: (line: string) => void;
@@ -200,13 +202,23 @@ export class RemoteSessionsPane {
   readonly page = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
   readonly #options: RemoteSessionsOptions;
   readonly #sessions: RemoteSessions;
-  readonly #title = new Gtk.Label({ xalign: 0, ellipsize: Pango.EllipsizeMode.END, cssClasses: ['heading'] });
-  readonly #subtitle = new Gtk.Label({ xalign: 0, wrap: true, cssClasses: [CSS.dim, 'caption'] });
+  #title = '';
+  /** Why the chat does not go on now, over it: too long for the header bar. */
+  readonly #lost = new Gtk.Label({ xalign: 0, wrap: true, cssClasses: [CSS.dim, 'caption'] });
   /** Back to "Run where?" from a chat that could not begin, with what was written. */
   readonly #back = new Gtk.Button({
     label: _('Change Folder or Branch'),
     halign: Gtk.Align.START,
-    marginTop: 6,
+    visible: false,
+  });
+  /** The two above; not there while neither has anything to say. */
+  readonly #head = new Gtk.Box({
+    orientation: Gtk.Orientation.VERTICAL,
+    spacing: 6,
+    marginTop: 8,
+    marginBottom: 8,
+    marginStart: 12,
+    marginEnd: 12,
     visible: false,
   });
   #again: NewSessionCarry = {};
@@ -226,17 +238,8 @@ export class RemoteSessionsPane {
   constructor(options: RemoteSessionsOptions) {
     this.#options = options;
     this.#sessions = new RemoteSessions(options.host.fetcher);
-    const head = new Gtk.Box({
-      orientation: Gtk.Orientation.VERTICAL,
-      spacing: 2,
-      marginTop: 8,
-      marginBottom: 8,
-      marginStart: 12,
-      marginEnd: 12,
-    });
-    head.append(this.#title);
-    head.append(this.#subtitle);
-    head.append(this.#back);
+    this.#head.append(this.#lost);
+    this.#head.append(this.#back);
     this.#back.connect('clicked', () => {
       const open = this.#open;
       if (!open) return;
@@ -244,7 +247,7 @@ export class RemoteSessionsPane {
       const draft = open.chat.unsent;
       void this.newSession(open.device, { ...rest, ...(draft.trim() === '' ? {} : { draft }) });
     });
-    this.page.append(head);
+    this.page.append(this.#head);
   }
 
   /** The devices with their last lists and what they are, as the window shows them. */
@@ -442,8 +445,8 @@ export class RemoteSessionsPane {
       if (this.#open) return;
       this.#mount(device, sessionId, caller, { resume: sessionId });
     }
-    this.#title.label = session.label;
-    this.#drawSubtitle();
+    this.#title = session.label;
+    this.#drawHeading();
     this.#options.show();
     await this.#follow();
     if (question) this.#open?.chat.revealQuestion(question);
@@ -513,12 +516,12 @@ export class RemoteSessionsPane {
       page.live = sub !== null && caller?.link.closed === false;
       page.wasLive ||= sub !== null;
       if (sub === null) notStarted?.();
-      if (this.#open === page) this.#drawSubtitle();
+      if (this.#open === page) this.#drawHeading();
     });
     caller?.link.onClose(() => {
       page.live = false;
       if (this.#open !== page) return;
-      this.#drawSubtitle();
+      this.#drawHeading();
       void this.tick().catch((error: unknown) => this.#options.log?.(`remote sessions: ${String(error)}`));
     });
     return page;
@@ -533,9 +536,8 @@ export class RemoteSessionsPane {
     if (this.#form) this.page.remove(this.#form);
     this.#form = null;
     const name = this.#sessions.devices().find((entry) => entry.id === device)?.name ?? device;
-    this.#back.visible = false;
-    this.#title.label = _('New session');
-    this.#subtitle.label = fmt(_('Session on {device}'), { device: name });
+    this.#title = _('New session');
+    this.#options.onHeading(this.#title, fmt(_('Session on {device}'), { device: name }));
     const form = new Gtk.Box({
       orientation: Gtk.Orientation.VERTICAL,
       spacing: 12,
@@ -625,18 +627,18 @@ export class RemoteSessionsPane {
       if (this.#form !== form) return;
       this.page.remove(form);
       this.#form = null;
-      this.#title.label = _('New session');
       const parent = carry.parent ? { parent: { id: carry.parent, onCaller: true as const } } : {};
       const wanted: RemoteStart = { agent: chosen.id, cwd, ...(worktree ? { worktree } : {}) };
       const isAgain = worktree
         ? () => {
             this.#again = { ...carry, form: wanted };
             this.#back.visible = true;
+            this.#drawHeading();
           }
         : undefined;
       this.#mount(device, '', caller, { start: { ...wanted, ...parent } }, isAgain);
       if (carry.draft) this.#open?.chat.restoreDraft(carry.draft);
-      this.#drawSubtitle();
+      this.#drawHeading();
     };
     start.connect('clicked', () => void go());
     folder.connect('activate', () => void go());
@@ -718,16 +720,18 @@ export class RemoteSessionsPane {
     return box;
   }
 
-  #drawSubtitle(): void {
+  #drawHeading(): void {
     const open = this.#open;
     if (!open) return;
+    // A session started here gets its title there, and one can be renamed while it is on screen.
+    this.#title = this.#sessions.session(open.device, open.session())?.label ?? this.#title;
     open.deviceName =
       this.#sessions.devices().find((entry) => entry.id === open.device)?.name ?? open.deviceName;
-    if (isLost(open)) this.#subtitle.label = this.#lostText(open);
-    else
-      this.#subtitle.label = fmt(open.live ? _('Session on {device}') : _('On {device} · read only'), {
-        device: open.deviceName,
-      });
+    const where = open.live || isLost(open) ? _('Session on {device}') : _('On {device} · read only');
+    this.#options.onHeading(this.#title, fmt(where, { device: open.deviceName }));
+    this.#lost.visible = isLost(open);
+    if (isLost(open)) this.#lost.label = this.#lostText(open);
+    this.#head.visible = this.#lost.visible || this.#back.visible;
   }
 
   /** The first open card of a listed remote session, for `LOTSMAN_APP_REMOTE_CARD`. */
@@ -808,7 +812,7 @@ export class RemoteSessionsPane {
       this.#learnInfo(peers);
       if (what === 'presence') return;
       this.#drawSidebar();
-      this.#drawSubtitle();
+      this.#drawHeading();
       // Not awaited: without a channel its answer takes as long as a tunnel waits for one.
       void this.#reopen();
       await this.#follow();
@@ -887,7 +891,7 @@ export class RemoteSessionsPane {
       page.live = page.wasLive = true;
       page.triedAt = open.triedAt;
       page.chat.restoreDraft(text, images);
-      this.#drawSubtitle();
+      this.#drawHeading();
       // The page is a viewer of its own by now.
       void caller.call('detach', { sub: first.sub }).catch(() => undefined);
       await this.#follow();
@@ -901,7 +905,7 @@ export class RemoteSessionsPane {
       caller?.link.close();
     } finally {
       open.isTrying = false;
-      this.#drawSubtitle();
+      this.#drawHeading();
     }
   }
 
@@ -950,6 +954,8 @@ export class RemoteSessionsPane {
     if (!open) return;
     this.#open = null;
     this.#back.visible = false;
+    this.#lost.visible = false;
+    this.#head.visible = false;
     this.#sessions.unfollow(open.device, open.sessionId);
     this.page.remove(open.chat);
     // The chat leaves as a viewer; the session goes on at its origin.

@@ -20,6 +20,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- A session of another device has one title. The header bar kept the title of the chat that was open before, and the right
+  one stood under it. Now the bar names the session and its device, and the chat has that room.
 - An agent that wants to interrupt a session it did not start is told that a plain message works. The refusal read as if it
   could not write there at all.
 

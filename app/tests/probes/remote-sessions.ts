@@ -178,11 +178,12 @@ const mirror: Question = {
 } as Question;
 const questions: Question[] = [mirror];
 
-function main(): void {
+async function main(): Promise<void> {
   const app = new Adw.Application({ applicationId: 'eu.jumplink.Lotsman.ProbeRemoteSessions' });
   const window = new Adw.ApplicationWindow({ defaultWidth: 360, defaultHeight: 720 });
   const content = new Gtk.Stack({ hexpand: true, vexpand: true });
   content.add_named(new Gtk.Label({ label: 'local chat' }), 'local');
+  const heading = new Adw.WindowTitle();
   const pane = new RemoteSessionsPane({
     host: {
       peers: () => [
@@ -197,6 +198,10 @@ function main(): void {
       answer: () => {},
     },
     show: () => (content.visibleChildName = 'remote'),
+    onHeading: (title, subtitle) => {
+      heading.title = title;
+      heading.subtitle = subtitle;
+    },
     chat: (backend) => new LotsmanChat({ backend, agent: OPENCODE_COMMAND, newChat: null }),
     onDevices: (devices) => list.setRemote(RemoteRows.from(devices, null)),
   });
@@ -267,6 +272,12 @@ function main(): void {
       show?.emit('clicked');
       await pause(700);
       check('the page is on screen', content.visibleChildName === 'remote');
+      check(
+        'the header bar names the session and its device',
+        heading.title !== '' && heading.subtitle.includes('Synthetic desk'),
+        `${heading.title} / ${heading.subtitle}`,
+      );
+      check('the page does not say it again', !visibleTitle(pane.page, heading.title));
       // The card itself needs a live tunnel since 4.8 (the page is the origin's chat, drawn from its
       // host's events); that part is covered by device-tunnel.test.ts and the standin-device probe.
       if (prefix) shoot(window, `${prefix}-page.png`);
@@ -274,8 +285,8 @@ function main(): void {
       app.quit();
     })();
   });
-  app.run([]);
+  await app.runAsync([]);
 }
 
-main();
+await main();
 if (failures > 0) imports.system.exit(1);
