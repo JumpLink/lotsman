@@ -44,7 +44,8 @@ one is checked like a message from a paired device.
 ### 2. It is shut in, or there is no page
 
 - **On Linux** bubblewrap: no network, no home folder, no session bus, an empty environment, `/usr` to read, one
-  Wayland socket. **In a Flatpak** `flatpak-spawn --sandbox --no-network` does the same.
+  Wayland socket. **In a Flatpak** Flatpak's own box, `flatpak-spawn --sandbox --no-network`, which holds the same and
+  shows a little more ([below](#inside-a-flatpak)).
 - HTML has a second wall inside: a network session in memory only, a policy that loads nothing from outside, and the
   page in `<iframe sandbox="allow-scripts">`.
 - A **native page is a program**, and the box is its only wall. No box, no native page: no setting changes that.
@@ -57,8 +58,9 @@ one is checked like a message from a paired device.
   listen` has the agents.
 - **WebKit's own sandbox stays on inside ours.** Ubuntu 26.04 forbids that as it comes (measured 2026-12-30): its AppArmor
   profile for bubblewrap (`bwrap-userns-restrict`) allows a box and none inside it. So there is no page there, and the
-  reason says it is the system. WebKit can be told to do without; whether our box alone is enough for HTML would be a
-  decision of its own.
+  reason says it is the system. WebKit can be told to do without, and we do not tell it.
+  **In a Flatpak it does without by itself**, since a box in the box is not to be had there. We open pages all the same:
+  see [what is weaker there](#what-is-weaker-there).
 - Where the box cannot be made, the card says so and offers to save the page as a file. It is never opened with less.
 
 ### 3. A window that belongs to ours
@@ -198,6 +200,40 @@ device whose free memory is a number less what the page holds (`app/tests/probes
 6 GB the first page would have taken all 900 MB before anybody looked. While there is very little memory no page is opened,
 and its card says so.
 
+## Inside a Flatpak
+
+A Flatpak may not make namespaces, so bubblewrap does not work in one. Its portal makes a second, empty instance of the
+app on request, which needs no permission. Measured 2026-12-30 with Flatpak 1.18.6, systemd 262 and the GNOME 51 runtime, in
+an installed app with the rights of our manifest (`packages/page/scripts/test-flatpak.sh`). CI does the same with Flatpak 1.16.6 on an
+Ubuntu as it comes:
+
+- **WebKitGTK 6.0 is in the runtime.** The Flatpak grows by the viewer, 0.8 MB before it is packed.
+- **It holds.** The hostile page and the hostile program get to no server, file, bus or user manager, and not to the host,
+  which the app itself does reach. What can be seen in there and not in bubblewrap: the name of the computer, its fonts and
+  icons, and the empty folders above the home folder, with the person's user name in them.
+- **The portal hands on its own environment**, and that is the person's session with the keys in it. `env -i` inside clears
+  it. `--clear-env` does not on 1.18, and on 1.16 it clears what Flatpak needs to find the app.
+- **The limit** is set on the scope Flatpak makes for the instance. The viewer says which instance it is, before there is a page in it. A helper on
+  the host sets 640 MB to 1 GB, no swap and 256 processes, and tells what the kernel has. Only then the viewer gets the
+  page. It takes 30 ms and goes through `org.freedesktop.Flatpak`, which the manifest has for the agents: **no new permission**.
+  An app without it has no pages; the card names the limit.
+- **How it ended.** systemd forgets such a scope as soon as it ends, and with it that the memory ran out. The helper has a
+  scope that wants the page's, which keeps the reason until it is read.
+- **Nothing is left** when the page hangs and is closed, and when the app is killed or crashes meanwhile: the helper's input
+  ends then, and it kills the page.
+- A page has loaded after about a second, like outside.
+
+### What is weaker there
+
+WebKit has no sandbox of its own around a page in there. It asks for Flatpak's, and that needs the bus, which the box does not
+have. With a bus (`--sandbox-flag=allow-dbus`) a box in the box gets a scope of its own, outside our limit, and the page's box could
+ask the portals, also the one that opens addresses (measured). In our setup WebKit crashed with it as well.
+
+So whoever breaks out of WebKit is in the viewer, and still in the box: no network, no file, no bus, one Wayland socket
+and the lines to us, which are checked. That is what a native page would have from the start (point 2), and the box was
+tried with a hostile program and not only with a page. On Ubuntu as it comes the same would be a wall we take away
+ourselves; there it stays as it was.
+
 ## Not decided here
 
 Publishing a page to a server of the person's (#76). It needs an account and a decision for each page, and nothing
@@ -213,6 +249,6 @@ above depends on it.
 3. The phone: maximized, back button, the on-screen keyboard, one page at a time and the limit above. Done on a computer with
    a small screen. **To be tried on a real one**, with touch, its keyboard and the app switcher:
    [a check for the phone](../../packages/page/README.md#can-this-device-open-a-page).
-4. Flatpak: the limit set from inside, tried whole. Until then the card there says that pages cannot be opened, and saves.
+4. Flatpak: the limit set from inside. Done, [measured in an installed one](#inside-a-flatpak).
 5. On paired devices, open and save. Done before 4, since a phone mostly shows the chats of a computer.
 6. Native pages.

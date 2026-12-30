@@ -109,6 +109,9 @@ deliberate and are the reason to read it before trusting it:
   is answered by a person, `fs/*_text_file` is refused), but it governs the ACP channel,
   not the agent process once it is on the host.
 
+The first one also sets the memory limit of a page an agent made (ADR 0066): `flatpak-spawn --host` runs `systemctl --user
+set-property` on the page's scope. The page itself is in a box, without either of the two.
+
 Together they say: **the Flatpak is a convenient installer, not a sandbox.** Anyone
 reviewing a Flathub submission should be told that in the description, not left to
 infer it from the manifest.

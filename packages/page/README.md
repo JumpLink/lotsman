@@ -14,6 +14,8 @@ Licence: **LGPL-3.0-or-later** (`LICENSE`, `COPYING` in this directory). Not on 
 |---|---|
 | `protocol.ts` | The JSON lines between an app and a viewer. Both ends check each one |
 | `box.ts` | The command line that shuts a viewer in |
+| `flatpak.ts` | The same when your app is a Flatpak, and the helper on the host that sets the limit |
+| `walls.ts` | Which of the two there is here, and what is missing |
 | `html.ts` | The second wall inside: the policy, the frame, where a page may go |
 | `limits.ts`, `lines.ts` | 2 MB for a page, 640 MB to 1 GB of memory (an eighth of the device's), 64 KB for a message, and how many |
 | `screen.ts` | Which screens are too small for a window beside others |
@@ -29,6 +31,11 @@ Licence: **LGPL-3.0-or-later** (`LICENSE`, `COPYING` in this directory). Not on 
 - **Around the viewer**: a systemd scope with the memory limit, and in it bubblewrap. No network, no home folder, no
   session bus, an empty environment, `/usr` to read, and one socket: the Wayland display.
 - **Around the page**: a policy that loads nothing from outside, and the page in `<iframe sandbox="allow-scripts">`.
+
+**Is your app a Flatpak**, then the box is Flatpak's own (`flatpak-spawn --sandbox --no-network`), and WebKit has no sandbox of its own in
+there. Your manifest needs `--socket=wayland`, a runtime with WebKitGTK 6.0 (GNOME's has it) and
+`--talk-name=org.freedesktop.Flatpak` for the limit. That last one lets your app run anything on the host: do not add it for pages
+alone. The viewer has to be in `/app`. `slice` is not used there.
 
 **There is no weaker form.** If bubblewrap, the scope, Wayland or WebKitGTK is missing, there is no page. The app gets a
 `PageProblem`, and `pageProblemText` has a sentence for it. No option changes that.
@@ -101,6 +108,13 @@ The pure half is tested with the app (`app/tests/unit/page`), on Node and GJS. T
 `tests/pages/hostile.html` tries every way out it knows, `tests/programs/hostile-program.js` does the same as a program.
 A server on this computer and a file with a made-up secret are the witnesses. Control runs without the box show that the
 witnesses notice. **These tests cannot be skipped**: where a part of the box is missing, they fail and name it.
+
+In a Flatpak, with the same tests in a small app that has the rights of Lotsman's manifest. It is installed into a throwaway place, and
+checks at the end that nothing is left:
+
+```sh
+<headless compositor> gjsify workspace @lotsman/page test:flatpak # needs flatpak, jq and the runtime, about 50 s
+```
 
 ## Can this device open a page?
 
