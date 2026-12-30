@@ -1553,6 +1553,14 @@ export {
   type Fragment,
   type FragmentCheck,
 } from './fragment/fragment.ts';
+export {
+  answeredIn,
+  answerText,
+  checkedAnswer,
+  FragmentAnsweredError,
+  readAnswer,
+  type FragmentAnswers,
+} from './fragment/answer.ts';
 export { FragmentCalls, type FragmentCallsOptions, type ShowTool } from './fragment/calls.ts';
 export { figureColumns } from './fragment/figures-grid.ts';
 export {
@@ -1563,6 +1571,7 @@ export {
   lineScale,
   placedLabels,
   chartPortion,
+  shownValue,
   type ChartType,
   type ChartScale,
 } from './fragment/chart.ts';
@@ -1573,6 +1582,7 @@ export {
   isBlockKind,
   progressValue,
   type BlockKind,
+  type ButtonsBlock,
   type ChartBlock,
   type Figure,
   type FragmentBlock,

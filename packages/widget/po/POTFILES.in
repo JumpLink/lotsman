@@ -93,6 +93,7 @@ packages/core/src/escape.ts
 packages/core/src/failure.ts
 packages/core/src/files.ts
 packages/core/src/first-run.ts
+packages/core/src/fragment/answer.ts
 packages/core/src/fragment/blocks.ts
 packages/core/src/fragment/calls.ts
 packages/core/src/fragment/chart.ts
@@ -283,6 +284,7 @@ packages/widget/src/embedded-chat.ts
 packages/widget/src/failure-dialog.ts
 packages/widget/src/first-run-page.ts
 packages/widget/src/first-run.ts
+packages/widget/src/fragment-buttons.ts
 packages/widget/src/fragment-card.ts
 packages/widget/src/i18n.ts
 packages/widget/src/image-attachment.ts

@@ -152,6 +152,8 @@ export interface TranscriptEntry {
    * of it as Markdown. With a `toolCallId`, the line stands for that call and takes its row.
    */
   fragment?: EntryFragment;
+  /** On the `user` line of a message that answers a fragment (ADR 0065). `text` says all of it to the agent. */
+  answers?: FragmentAnswer;
 }
 
 /** `data` is `@lotsman/core`'s to read (`readFragment`), which checks it each time: here it is only kept. */
@@ -159,6 +161,13 @@ export interface EntryFragment {
   /** The same for the same call, so one that is told twice is on record once. */
   readonly id: string;
   readonly data: unknown;
+}
+
+export interface FragmentAnswer {
+  /** The `EntryFragment.id`. */
+  readonly fragment: string;
+  /** What the person chose, in the words they saw. */
+  readonly values: readonly string[];
 }
 
 /** Whether messages reached the agent, on a line after them. The newest line about a message counts. */

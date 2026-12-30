@@ -15,7 +15,13 @@
  */
 
 import type { SteerOutcome } from '@lotsman/acp';
-import { isAgentChild, type SessionRecord, type SessionStore, type TranscriptEntry } from '@lotsman/session';
+import {
+  isAgentChild,
+  type FragmentAnswer,
+  type SessionRecord,
+  type SessionStore,
+  type TranscriptEntry,
+} from '@lotsman/session';
 import type { TurnWriter } from '@lotsman/session';
 
 import type {
@@ -41,9 +47,13 @@ import type { ChatBackend } from './chat-backend.ts';
 /** Hands a message to the session the subagent belongs to. Rejects when that one cannot be reached. */
 export type SendToSubagent = (text: string, options: SubagentPrompt) => Promise<void>;
 
+/** `AgentSession.checkAnswer` of that session, for this one's record. */
+export type CheckSubagentAnswer = (answers: FragmentAnswer, text: string) => FragmentAnswer | null;
+
 export class ChildChat implements ChatBackend, SubagentPage {
   readonly session: SubagentSession;
   readonly #send: SendToSubagent;
+  readonly #check: CheckSubagentAnswer;
   #canWrite: boolean;
   /** A message of the person that is on its way or being answered. */
   #sending: { cancelled: boolean } | null = null;
@@ -56,7 +66,13 @@ export class ChildChat implements ChatBackend, SubagentPage {
   readonly confirmations = new ConfirmationBook();
   readonly configRow = configRowInput({ options: null, busy: false, error: null });
 
-  constructor(session: SubagentSession, events: AgentSessionEvents, send: SendToSubagent) {
+  constructor(
+    session: SubagentSession,
+    events: AgentSessionEvents,
+    send: SendToSubagent,
+    check: CheckSubagentAnswer,
+  ) {
+    this.#check = check;
     this.session = session;
     this.#events = events;
     this.#send = send;
@@ -182,18 +198,41 @@ export class ChildChat implements ChatBackend, SubagentPage {
 
   // ─── writing to it ───────────────────────────────────────────────────────────────────────────
 
-  /** Resolves when it has answered. */
-  async prompt(text: string): Promise<void> {
+  checkAnswer(answers: FragmentAnswer | null, text: string): FragmentAnswer | null {
+    return answers === null ? null : this.#check(answers, text);
+  }
+
+  /** Resolves when it has answered. Its pictures, notes and earlier messages do not exist here. */
+  async prompt(
+    text: string,
+    _images?: unknown,
+    _note?: unknown,
+    _again?: unknown,
+    _earlier?: unknown,
+    answers: FragmentAnswer | null = null,
+  ): Promise<void> {
     if (!this.#canWrite) throw new Error(subagentReadOnly());
     if (text.trim() === '' || this.#sending) return;
-    await this.#write(text, {});
+    this.checkAnswer(answers, text);
+    await this.#write(text, { answers });
   }
 
   /** Resolves when the message is in the running work, not when that ends. */
-  async steer(text: string): Promise<SteerOutcome> {
+  async steer(
+    text: string,
+    _images?: unknown,
+    _note?: unknown,
+    _id?: unknown,
+    answers: FragmentAnswer | null = null,
+  ): Promise<SteerOutcome> {
     if (!this.snapshot.canSteer || text.trim() === '') return 'promptRequired';
+    try {
+      this.checkAnswer(answers, text);
+    } catch {
+      return 'promptRequired';
+    }
     return new Promise((resolve) => {
-      void this.#write(text, { steered: true, onSent: () => resolve('injected') }).then(() =>
+      void this.#write(text, { answers, steered: true, onSent: () => resolve('injected') }).then(() =>
         resolve('failed'),
       );
     });

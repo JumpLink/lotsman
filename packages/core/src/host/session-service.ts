@@ -135,6 +135,7 @@ export class SessionService {
             },
           },
           async (text, how) => this.#chatOf(child).promptSubagent(child, text, how),
+          (answers, text) => this.#chatOf(child).checkAnswer(answers, text, child.id),
         ),
       undefined,
       () => this.#dropIdleChild(slot),

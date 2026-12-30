@@ -34,10 +34,15 @@
  * done. A waiting message of both is taken apart for that. The words cannot tell the two apart, a
  * child's notice has no origin line, so whoever submits says who wrote it.
  *
+ * **An answer to a fragment is a message of its own** (ADR 0065): it says which one it answers, and joined with other
+ * words it would not. So it joins nothing and nothing joins it. Taken into the entry it is a text like any other.
+ *
  * Pure: no `gi://`, no timers, and `send` is synchronous: it starts the turn and returns. (A
  * promise that lasts as long as the turn would hold a "sending" flag past the turn's end, and a
  * message submitted in that gap would wait for an edge that never comes.)
  */
+
+import type { FragmentAnswer } from '@lotsman/session';
 
 import type { TurnState } from './composer-state.ts';
 import { parseOrigin } from './origin-line.ts';
@@ -67,6 +72,8 @@ export interface QueuedMessage {
   readonly dictated?: true;
   /** Written before a rewind and held back by it: sent only by `sendUnsent`. */
   readonly unsent?: true;
+  /** It answers this fragment, which waits with it. */
+  readonly answers?: FragmentAnswer;
 }
 
 /** Who wrote a message: the person, or another session (an agent's message, a child's notice). */
@@ -77,6 +84,7 @@ interface Part {
   readonly text: string;
   readonly images: readonly PromptImage[];
   readonly sender: QueueSender;
+  readonly answers?: FragmentAnswer;
 }
 
 export interface SendQueueOptions {
@@ -84,7 +92,8 @@ export interface SendQueueOptions {
    * Start a turn with this text; `queued` is true for one that waited (the voice may still be
    * reading), `dictated` for words that came from speech recognition as they are, `again` for what was put
    * back with `putBack`: the ids of the messages it repeats. `person`: some of it is the person's own, so
-   * what they wrote before and was never delivered goes with it (`delivery.ts`).
+   * what they wrote before and was never delivered goes with it (`delivery.ts`). `answers`: it answers a
+   * fragment. Not for one that is sent again, whose first line says so.
    */
   readonly send: (
     text: string,
@@ -93,6 +102,7 @@ export interface SendQueueOptions {
     dictated: boolean,
     again: readonly string[],
     person: boolean,
+    answers: FragmentAnswer | null,
   ) => void;
   readonly onChange?: (items: readonly QueuedMessage[]) => void;
 }
@@ -148,16 +158,17 @@ export class SendQueue {
     images: readonly PromptImage[] = [],
     dictated = false,
     sender: QueueSender = parseOrigin(text.trim()) === null ? 'person' : 'session',
+    answers: FragmentAnswer | null = null,
   ): 'sent' | 'queued' | 'ignored' {
     const body = text.trim();
     // `gone` sends too: the controller restarts the agent for a prompt (issue #274), and the composer
     // says so. Only the *automatic* drains below wait for a person to send first.
     if (body === '' && images.length === 0) return 'ignored';
     if (!turnRunning(state) && !this.#rewinding && this.next === null) {
-      this.#opts.send(body, false, images, dictated, [], sender === 'person');
+      this.#opts.send(body, false, images, dictated, [], sender === 'person', answers);
       return 'sent';
     }
-    this.#enqueue([{ text: body, images, sender }], dictated);
+    this.#enqueue([{ text: body, images, sender, ...(answers ? { answers } : {}) }], dictated);
     if (turnRunning(state) || this.#rewinding) this.#changed();
     else this.#drainOne();
     return 'queued';
@@ -169,7 +180,8 @@ export class SendQueue {
     while (index >= 0 && this.#items[index]!.unsent) index--;
     const last = this.#items[index];
     const open = last && !last.pending && !last.held && !last.steering && !last.again;
-    if (open && (last.dictated === true) === dictated)
+    const joins = !last?.answers && !parts.some((part) => part.answers);
+    if (open && joins && (last.dictated === true) === dictated)
       this.#items[index] = this.#message(last.id, [...this.#partsOf(last), ...parts], dictated);
     else this.#items.push(this.#message(this.#nextId++, parts, dictated));
   }
@@ -183,6 +195,7 @@ export class SendQueue {
     const worded = parts.filter((part) => part.text !== '');
     const mixed = new Set(worded.map((part) => part.sender)).size > 1;
     const images = parts.flatMap((part) => part.images);
+    const answers = parts[0]?.answers;
     this.#parts.set(id, parts);
     return {
       id,
@@ -191,6 +204,7 @@ export class SendQueue {
         .join('\n\n'),
       ...(images.length > 0 ? { images } : {}),
       ...(dictated ? { dictated: true as const } : {}),
+      ...(answers ? { answers } : {}),
     };
   }
 
@@ -372,6 +386,8 @@ export class SendQueue {
         last !== undefined &&
         last.dictated === message.dictated &&
         senders.size === 1 &&
+        !last.answers &&
+        !message.answers &&
         parseOrigin(last.text) === null &&
         parseOrigin(message.text) === null;
       if (!joins) {
@@ -438,7 +454,8 @@ export class SendQueue {
     this.#items.splice(this.#items.indexOf(next), 1);
     this.#parts.delete(next.id);
     this.#changed();
-    this.#opts.send(next.text, true, next.images ?? [], next.dictated === true, next.again ?? [], person);
+    const { text, images = [], dictated = false, again = [], answers = null } = next;
+    this.#opts.send(text, true, images, dictated, again, person, again.length > 0 ? null : answers);
   }
 
   #changed(): void {

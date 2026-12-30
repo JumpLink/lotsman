@@ -20,6 +20,8 @@ const NOTE_MAX = 120;
 const CELL_MAX = 200;
 const SERIES_NAME_MAX = 40;
 const UNIT_MAX = 12;
+const BUTTONS_MAX = 4;
+const BUTTON_MAX = 60;
 /** Beyond it a scale has no exact steps any more. */
 const NUMBER_MAX = 1e15;
 /** Bars get a line of their own each; what lines need is room beside each other. */
@@ -36,7 +38,8 @@ export interface TextBlock {
 
 export interface Figure {
   readonly label: string;
-  readonly value: string;
+  /** A number stays one, so that it is shown with the decimal sign of the language. */
+  readonly value: string | number;
   readonly note?: string;
 }
 
@@ -76,11 +79,18 @@ export interface ChartBlock {
   readonly kind: 'chart';
   readonly type: ChartType;
   readonly unit?: string;
-  readonly labels: readonly string[];
+  readonly labels: readonly (string | number)[];
   readonly series: readonly ChartSeries[];
 }
 
-export type FragmentBlock = TextBlock | FiguresBlock | TableBlock | ProgressBlock | ChartBlock;
+/** Short answers. The words are all there is: what a button sends, the person has read on it. */
+export interface ButtonsBlock {
+  readonly kind: 'buttons';
+  /** Each one once. */
+  readonly items: readonly string[];
+}
+
+export type FragmentBlock = TextBlock | FiguresBlock | TableBlock | ProgressBlock | ChartBlock | ButtonsBlock;
 export type BlockKind = FragmentBlock['kind'];
 type Of<K extends BlockKind> = Extract<FragmentBlock, { kind: K }>;
 
@@ -113,9 +123,14 @@ const row = (cells: readonly string[]): string =>
 
 const DELIMITER: Readonly<Record<CellAlign, string>> = { start: ':--', center: ':-:', end: '--:' };
 
-/** `value` of a bar as a person reads it: a percentage when the whole is 100, else "3 / 5". */
-export const progressValue = ({ value, max }: ProgressItem): string =>
-  max === 100 ? `${value} %` : `${value} / ${max}`;
+/**
+ * `value` of a bar as a person reads it: a percentage when the whole is 100, else "3 / 5". `write` is `shownValue`
+ * on a screen; the stored text has the numbers as the agent gave them.
+ */
+export const progressValue = (
+  { value, max }: ProgressItem,
+  write: (value: number) => string = String,
+): string => (max === 100 ? `${write(value)} %` : `${write(value)} / ${write(max)}`);
 
 /** A chart as the table that says the same, for its text and for "Show as table". */
 export function chartTable({ unit, labels, series }: ChartBlock): TableBlock {
@@ -158,7 +173,10 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
         const amount = figure['value'];
         return {
           label: checker.line(figure['label'], `${at}.label`, LABEL_MAX),
-          value: checker.line(typeof amount === 'number' ? String(amount) : amount, `${at}.value`, VALUE_MAX),
+          value:
+            typeof amount === 'number'
+              ? checker.number(amount, `${at}.value`)
+              : checker.line(amount, `${at}.value`, VALUE_MAX),
           ...(figure['note'] !== undefined
             ? { note: checker.line(figure['note'], `${at}.note`, NOTE_MAX) }
             : {}),
@@ -169,7 +187,7 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
       items
         .map(
           ({ label, value, note }) =>
-            `- ${literalMarkdown(label)}: **${inline(value)}**${note ? ` (${inline(note)})` : ''}`,
+            `- ${literalMarkdown(label)}: **${inline(String(value))}**${note ? ` (${inline(note)})` : ''}`,
         )
         .join('\n'),
   },
@@ -249,7 +267,7 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
       if (given !== type) checker.problem(`${path}.type`, 'must be "bar" or "line"');
       const most = CHART_MAX[type];
       const labels = checker.list(value['labels'], `${path}.labels`, most.labels, (item, at) =>
-        checker.line(typeof item === 'number' ? String(item) : item, at, LABEL_MAX),
+        typeof item === 'number' ? checker.number(item, at) : checker.line(item, at, LABEL_MAX),
       );
       if (type === 'line' && labels.length === 1)
         checker.problem(`${path}.labels`, 'a line needs at least 2; one value is a figure');
@@ -274,7 +292,29 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
     },
     text: (chart) => tableText(chartTable(chart)),
   },
+
+  buttons: {
+    format:
+      '{"kind":"buttons","items":["Look for a cheaper room","Plan it like this"]} ' +
+      `(1 to ${BUTTONS_MAX} short answers, at most ${BUTTON_MAX} characters each, once in a fragment; a tap sends the ` +
+      'title and these words as the next message of the person, in a turn of its own; it is no permission)',
+    fields: ['items'],
+    read: (checker, value, path) => {
+      const items = checker.list(value['items'], `${path}.items`, BUTTONS_MAX, (item, at) =>
+        checker.line(item, at, BUTTON_MAX),
+      );
+      items.forEach((item, index) => {
+        if (item !== '' && items.indexOf(item) < index)
+          checker.problem(`${path}.items[${index}]`, 'is there twice');
+      });
+      return { items };
+    },
+    text: ({ items }) => items.map((item) => `- ▸ ${inline(item)}`).join('\n'),
+  },
 };
+
+/** The kinds the person answers with. A fragment has one of them at most, so it is clear what was answered. */
+export const isAnswerable = (block: FragmentBlock): block is ButtonsBlock => block.kind === 'buttons';
 
 export const BLOCK_KIND_NAMES = Object.keys(BLOCK_KINDS) as readonly BlockKind[];
 

@@ -26,12 +26,14 @@ import {
   type EntryKind,
   type EntryFragment,
   type EntryNotice,
+  type FragmentAnswer,
   type ListedSession,
   type TranscriptEntry,
   type TranscriptTail,
   type TurnFailure,
 } from '@lotsman/session';
 
+import { readAnswer } from '../fragment/answer.ts';
 import { readFragment } from '../fragment/fragment.ts';
 import { isAvatarGlyph } from '../naming.ts';
 
@@ -97,6 +99,8 @@ export interface WireEntry {
   readonly delivery?: Delivery;
   /** What the agent showed (ADR 0065). `data` is checked by whoever draws it (`readFragment`). */
   readonly fragment?: EntryFragment;
+  /** The fragment this message answers. */
+  readonly answers?: FragmentAnswer;
 }
 
 export interface WireTranscript {
@@ -182,7 +186,7 @@ export function wireListed(
 
 /** One line of a record as it may cross: the line's own text and a tool line's head, nothing else. */
 export function toWireEntry(entry: TranscriptEntry): WireEntry {
-  const { tool, failure, notice, delivery, fragment } = entry;
+  const { tool, failure, notice, delivery, fragment, answers } = entry;
   const pictures = entry.images?.length ?? entry.picturesLeft ?? 0;
   return {
     kind: entry.kind,
@@ -226,6 +230,7 @@ export function toWireEntry(entry: TranscriptEntry): WireEntry {
       : {}),
     // Shown to the person, so it is no tool input that stays here.
     ...(fragment ? { fragment: { id: fragment.id, data: fragment.data } } : {}),
+    ...(answers ? { answers: { fragment: answers.fragment, values: [...answers.values] } } : {}),
   };
 }
 
@@ -263,6 +268,7 @@ export function transcriptEntryOf(entry: WireEntry): TranscriptEntry {
     ...(entry.notice ? { notice: { ...entry.notice } } : {}),
     ...(entry.delivery ? { delivery: { ...entry.delivery } } : {}),
     ...(entry.fragment ? { fragment: { ...entry.fragment } } : {}),
+    ...(entry.answers ? { answers: { ...entry.answers } } : {}),
   };
 }
 
@@ -283,7 +289,7 @@ function wireMovedTo(value: unknown): { movedTo?: WireSession['movedTo'] } {
 /** A line's extras from a peer, each one whole or dropped: the line itself is still worth showing. */
 function wireExtras(
   e: Record<string, unknown>,
-): Pick<WireEntry, 'prompt' | 'pictures' | 'failure' | 'notice' | 'delivery' | 'fragment'> {
+): Pick<WireEntry, 'prompt' | 'pictures' | 'failure' | 'notice' | 'delivery' | 'fragment' | 'answers'> {
   const { prompt, pictures } = e;
   const failure = e['failure'] as Record<string, unknown> | null | undefined;
   const notice = e['notice'] as Record<string, unknown> | null | undefined;
@@ -291,6 +297,7 @@ function wireExtras(
   const of = delivery?.['of'];
   const fragment = e['fragment'] as Record<string, unknown> | null | undefined;
   const shown = e['kind'] === 'agent' ? readFragment(fragment?.['data']) : null;
+  const answers = e['kind'] === 'user' ? readAnswer(e['answers']) : null;
   const count = Number.isInteger(pictures) && (pictures as number) > 0 ? (pictures as number) : 0;
   return {
     ...(e['kind'] === 'user' && prompt === true ? { prompt: true as const } : {}),
@@ -326,6 +333,7 @@ function wireExtras(
     ...(shown && isText(fragment?.['id'], FRAGMENT_ID_MAX)
       ? { fragment: { id: fragment['id'], data: shown } }
       : {}),
+    ...(answers ? { answers } : {}),
   };
 }
 

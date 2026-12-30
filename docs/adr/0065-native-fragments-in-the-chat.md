@@ -171,7 +171,9 @@ more room; and formulas as nested JSON, which are longer and which nobody can re
 
 1. **A tap sends a visible message**, on the path of a typed one. It names the fragment, then each field with its
    value, or the words on the button. **Nothing goes to the agent that the person cannot read there**: the format has
-   no hidden values and no ids to send along, and the tool refuses them.
+   no hidden values and no ids to send along, and the tool refuses them. Marks that nobody sees are dropped from
+   labels, those that turn the words around too. The title comes first and in quotes, so a message can never begin
+   with a slash command or with a line that says who wrote it.
 2. **It is never an approval.** It answers no permission request, no `lotsman_ask_person` and no question of Lotsman's
    own, and a stored fragment holds no right. An "Allow" button drawn by an agent sends the word "Allow" and nothing
    more. So that it does not look like more, a fragment has no accent-coloured or red button and never the head of a
@@ -179,9 +181,12 @@ more room; and formulas as nested JSON, which are longer and which nobody can re
 3. **Sent once.** The message's line carries `answers` with the fragment's id and the values. The projection folds
    that into the fragment, as it does with `delivery`: it is drawn as sent, with the values, and cannot be sent again.
    A rewind that cuts the message opens it again. A message that was not delivered says so as today, with **Send
-   again**. The controller refuses a second answer, so two devices cannot both send one.
+   again**. The controller refuses a second answer, so two devices cannot both send one. It believes `answers` only
+   when its own record has the fragment, the value is one of its answers and the message says exactly that; else it is
+   an ordinary message. An agent on another device answers nothing in the person's name.
 4. **While the agent works** the message waits in the queue, as a row of its own that is never joined with others. The
-   fragment says that it waits. Taking the row out opens the fragment again.
+   fragment says that it waits. Taking the row out opens the fragment again. "Send now" puts it into the running turn
+   like any other.
 5. **Where the person cannot write** (a moved chat, a subagent that takes no messages, a device without the `start`
    right) the fields and buttons are off, with the reason. Sliders still calculate. **On another device** with that
    right it is the same message over the same link. An older Lotsman there drops `answers`: the message arrives, and
@@ -229,7 +234,9 @@ A form can also be answered by voice: whatever the person says is a message, as 
    With high contrast, the lines of a scale and the frames take the text colour.
 5. **One caption for what belongs together.** A card right under words of the same agent has no "Agent · time" of its
    own. The copy button is in the title's line, so it is there either way.
-6. **Nothing moves** ([surface rules](../surface-rules.md#motion-costs-a-whole-frame)). No growing bars, no counting
+6. **Numbers have the decimal sign of the interface language** on the card. The stored text keeps the point, so that
+   every reader and every agent finds the same one. Words are shown as the agent wrote them.
+7. **Nothing moves** ([surface rules](../surface-rules.md#motion-costs-a-whole-frame)). No growing bars, no counting
    numbers, no moving progress. A slider redraws its own results, once per frame, while a finger is on it.
 
 ### 7. Host apps

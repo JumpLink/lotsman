@@ -52,12 +52,13 @@ const CHART = {
   labels: ['Room', 'Food'],
   series: [{ name: 'Cost', values: [240, 72] }],
 };
+const BUTTONS = { kind: 'buttons', items: ['Look for a cheaper room', 'Plan it like this'] };
 const TEXT = { kind: 'text', text: 'Take the **early** train.' };
 
 export default async () => {
   await describe('a fragment (ADR 0065)', async () => {
     await it('takes every kind there is and fills in what may be left out', async () => {
-      const fragment = read(frame(TEXT, FIGURES, TABLE, PROGRESS, CHART));
+      const fragment = read(frame(TEXT, FIGURES, TABLE, PROGRESS, CHART, BUTTONS));
       expect(fragment.v).toBe(1);
       expect(fragment.blocks.map((block) => block.kind)).toStrictEqual([...BLOCK_KIND_NAMES]);
       const [, , table, progress] = fragment.blocks;
@@ -142,6 +143,17 @@ export default async () => {
           frame({ kind: 'progress', items: times(8, { label: 'a', value: 1 }) }),
           frame({ kind: 'progress', items: times(9, { label: 'a', value: 1 }) }),
         ],
+        [
+          'buttons',
+          frame({ kind: 'buttons', items: ['a', 'b', 'c', 'd'.repeat(60)] }),
+          frame({ kind: 'buttons', items: ['a', 'b', 'c', 'd'.repeat(61)] }),
+        ],
+        ['answers', frame(BUTTONS, TEXT), frame(BUTTONS, { kind: 'buttons', items: ['x', 'y', 'z'] })],
+        [
+          'words of a button',
+          frame({ kind: 'buttons', items: ['Yes', 'No'] }),
+          frame({ kind: 'buttons', items: ['Yes', ' Yes '] }),
+        ],
       ];
       for (const [name, most, over] of cases) {
         expect(`${name}: ${problemsOf(most).join()}`).toBe(`${name}: `);
@@ -211,6 +223,11 @@ export default async () => {
       expect(fragment.title).toBe('Two lines');
       expect(fragment.summary).toBe('half a sign');
       expect(fragment.blocks[0]).toStrictEqual({ kind: 'text', text: 'a\nb' });
+      // Marks nobody sees: one turns the words around, the others would carry something along.
+      const [buttons] = read(
+        frame({ kind: 'buttons', items: ['A\u202egreed\u{e0041}', 'No\u200b', '👩\u200d🚀'] }),
+      ).blocks;
+      expect(buttons?.kind === 'buttons' && buttons.items).toStrictEqual(['Agreed', 'No', '👩\u200d🚀']);
       expect(problemsOf(frame({ kind: 'text', text: '\u0000 ' }))).toStrictEqual([
         'blocks[0].text: must not be empty',
       ]);
@@ -219,7 +236,7 @@ export default async () => {
 
   await describe('a fragment as text', async () => {
     await it('says everything the widgets show', async () => {
-      expect(fragmentText(read(frame(TEXT, FIGURES, TABLE, PROGRESS)))).toBe(
+      expect(fragmentText(read(frame(TEXT, FIGURES, TABLE, PROGRESS, BUTTONS)))).toBe(
         [
           '**Harbour trip**',
           '',
@@ -236,6 +253,9 @@ export default async () => {
           '',
           '- Booked: 3 / 5',
           '- Paid: 40 %',
+          '',
+          '- ▸ Look for a cheaper room',
+          '- ▸ Plan it like this',
         ].join('\n'),
       );
     });

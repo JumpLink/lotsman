@@ -28,6 +28,7 @@ import {
   fmt,
   lineScale,
   placedLabels,
+  shownValue,
   type ChartBlock,
 } from '@lotsman/core';
 
@@ -209,7 +210,7 @@ class ChartPlot extends Gtk.Widget {
 
   #planBars(width: number): Plan {
     const { labels, series } = this.#chart;
-    const names = labels.map((label) => this.#text(label));
+    const names = labels.map((label) => this.#text(shownValue(label)));
     const amounts = series.map(({ values }) => values.map((value) => this.#text(chartNumber(value))));
     const widest = Math.max(...names.map((name) => name.width));
     const beside = widest <= width * BESIDE_PART;
@@ -309,7 +310,7 @@ class ChartPlot extends Gtk.Widget {
     // Clear of the lowest number of the scale, so that the first label may stand under it.
     const under = top + high + top + 2;
     const names = labels.map((label) => {
-      const name = this.#text(label);
+      const name = this.#text(shownValue(label));
       const most = Math.floor(across * 0.45);
       if (name.width <= most) return name;
       name.layout.set_width(most * Pango.SCALE);

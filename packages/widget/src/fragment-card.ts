@@ -7,7 +7,7 @@
  *
  * **Nothing here moves by itself or changes.** A fragment is the state at one moment; a new state is a new
  * fragment. That is why there is no `update`, and why the bars are drawn once. Only the person changes how it
- * looks: a chart can be read as a table.
+ * looks: a chart can be read as a table, and a button is answered (`fragment-buttons.ts`).
  */
 
 import GObject from '@girs/gobject-2.0';
@@ -21,6 +21,8 @@ import {
   escapeMarkup,
   figureColumns,
   progressValue,
+  shownValue,
+  type ButtonsBlock,
   type Figure,
   type Fragment,
   type FragmentBlock,
@@ -48,8 +50,15 @@ const FIGURE_MIN_CHARS = 9;
 /** An amount up to this length stays on one line, and the label beside it breaks instead. */
 const VALUE_WHOLE_CHARS = 16;
 
-/** `copied`: what the button in the title's line copies. It is there, since the caption above can be missing. */
-export function buildFragmentCard({ title, summary, blocks }: Fragment, copied: string): Gtk.Widget {
+/**
+ * `copied`: what the button in the title's line copies. It is there, since the caption above can be missing.
+ * `answer`: builds what the person answers with, for whoever keeps its state.
+ */
+export function buildFragmentCard(
+  { title, summary, blocks }: Fragment,
+  copied: string,
+  answer: (block: ButtonsBlock) => Gtk.Widget,
+): Gtk.Widget {
   const card = column(14, ['card', CSS.mdCard, CSS.fragment]);
   // A table's header would paint over the round corners.
   card.overflow = Gtk.Overflow.HIDDEN;
@@ -65,11 +74,11 @@ export function buildFragmentCard({ title, summary, blocks }: Fragment, copied: 
   head.append(top);
   head.append(text(summary, [CSS.fragmentSummary]));
   card.append(head);
-  for (const block of blocks) card.append(buildBlock(block));
+  for (const block of blocks) card.append(block.kind === 'buttons' ? answer(block) : buildBlock(block));
   return card;
 }
 
-function buildBlock(block: FragmentBlock): Gtk.Widget {
+function buildBlock(block: Exclude<FragmentBlock, ButtonsBlock>): Gtk.Widget {
   switch (block.kind) {
     case 'text': {
       const view = new MarkdownView(noGuard);
@@ -91,7 +100,7 @@ function buildBlock(block: FragmentBlock): Gtk.Widget {
 /** The grid of an answer's table over the whole width of the card, whose frame is also the table's. */
 function buildTable({ columns, align, rows }: Of<'table'>): Gtk.Widget {
   const cells = (row: readonly (string | number)[]): string[] =>
-    row.map((cell) => escapeMarkup(String(cell)));
+    row.map((cell) => escapeMarkup(shownValue(cell)));
   const { widget } = new MarkdownTable(
     { kind: 'table', align: [...align], header: cells(columns), rows: rows.map(cells) },
     noGuard,
@@ -115,7 +124,7 @@ function buildFigures({ items }: Of<'figures'>): Gtk.Widget {
 function buildFigure({ label, value, note }: Figure): Gtk.Widget {
   const figure = column(0, [], Gtk.AccessibleRole.LIST_ITEM);
   figure.append(text(label, [CSS.dim, 'caption']));
-  figure.append(text(value, [CSS.fragmentValue, 'numeric']));
+  figure.append(text(shownValue(value), [CSS.fragmentValue, 'numeric']));
   if (note !== undefined) figure.append(text(note, [CSS.dim, 'caption']));
   return figure;
 }
@@ -131,7 +140,7 @@ function buildBar(item: ProgressItem): Gtk.Widget {
   const label = text(item.label, []);
   label.hexpand = true;
   words.append(label);
-  const amount = progressValue(item);
+  const amount = progressValue(item, shownValue);
   const value = text(amount, [CSS.dim, 'numeric']);
   value.wrap = amount.length > VALUE_WHOLE_CHARS;
   value.xalign = 1;

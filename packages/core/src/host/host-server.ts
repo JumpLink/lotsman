@@ -59,6 +59,7 @@ import { folderAnswer, wantedBranch, type HostFolderOffer } from './worktree-off
 import { OwnFolderError } from '../failure.ts';
 import type { OwnFolderProblem } from '../disk/own-folder.ts';
 import { originLine } from '../origin-line.ts';
+import { readAnswer } from '../fragment/answer.ts';
 import { Buffer } from 'node:buffer';
 import { IMAGE_MAX_COUNT, PNG_MAX_BYTES, PREVIEW_MAX_EDGE, type PromptImage } from '../prompt-images.ts';
 
@@ -829,6 +830,9 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       // Its message would go into a turn someone else started, unasked; it waits for the turn like a prompt.
       if (method === 'steer' && principal.kind === 'agent')
         throw new Error('an agent on another device may not add to a running turn');
+      // An agent answers nothing in the person's name. Said here, since the prompt itself is not awaited.
+      const answers = principal.kind === 'agent' ? null : readAnswer(list[method === 'prompt' ? 5 : 4]);
+      if (method === 'prompt') viewer.hosted.controller.checkAnswer(answers, list[0]);
       if (method === 'prompt' && viewer.hosted.controller.turnRunning)
         throw new Error('a turn is running; cancel it or wait');
       if (viewer.hosted.controller.snapshot.rewinding) throw new RewindInProgressError();
@@ -842,7 +846,9 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       // `again` is a claim (its messages are in the record already); the session checks it against its own.
       const again = Array.isArray(list[3]) ? list[3].filter((one) => typeof one === 'string') : [];
       const rest =
-        method === 'prompt' ? [null, again, earlier] : [null, typeof list[3] === 'string' ? list[3] : null];
+        method === 'prompt'
+          ? [null, again, earlier, answers]
+          : [null, typeof list[3] === 'string' ? list[3] : null, answers];
       if (method === 'steer') {
         value = await fn(list[0], images, ...rest);
         link.send({ sub: viewer.sub, event: 'state', data: stateOf(viewer.view) });

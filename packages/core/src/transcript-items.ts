@@ -66,6 +66,7 @@ import {
   type DeliveryMarks,
   type Undelivered,
 } from './delivery.ts';
+import { answeredIn, type FragmentAnswers } from './fragment/answer.ts';
 import { readFragment, type Fragment } from './fragment/fragment.ts';
 import { parseOrigin, type MessageOrigin } from './origin-line.ts';
 import { _n, fmt } from './i18n.ts';
@@ -302,13 +303,22 @@ export class TranscriptProjection {
 
   /** The person's messages that can go out again (`undeliveredIn`); `index` is the item's. */
   undelivered(atRest: boolean): Undelivered[] {
+    return undeliveredIn(this.#lines, this.#marks, atRest);
+  }
+
+  /** The fragments the person has answered, by id, with what they chose. Not part of the items, like the above. */
+  get answered(): FragmentAnswers {
+    return answeredIn(this.#lines, this.#marks);
+  }
+
+  get #lines(): TranscriptEntry[] {
+    return this.#runs.map((run) => run.entry);
+  }
+
+  get #marks(): DeliveryMarks {
     const marks = new Map() as DeliveryMarks;
     for (const { delivery } of this.#deliveries) foldDelivery(marks, delivery);
-    return undeliveredIn(
-      this.#runs.map((run) => run.entry),
-      marks,
-      atRest,
-    );
+    return marks;
   }
 
   /**
