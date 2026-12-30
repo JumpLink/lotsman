@@ -1,6 +1,6 @@
 /**
  * `@lotsman/page`: one HTML page somebody else wrote, in a process of its own (ADR 0066). No `gi://` here, so a host
- * may import it anywhere.
+ * may import it anywhere; the part with GTK and WebKit is the program behind `@lotsman/page/viewer`.
  */
 
 export {
@@ -43,3 +43,4 @@ export {
   type PageScope,
 } from './box.ts';
 export { madeByText, pageEndText, pageProblemText, type PageEnd, type PageProblem } from './outcome.ts';
+export { openPage, PageProcess, type PageOptions, type PageReport } from './page-process.ts';

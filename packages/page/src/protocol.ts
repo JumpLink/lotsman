@@ -57,7 +57,7 @@ export type FromViewer =
   | { readonly event: 'pong'; readonly who: 'viewer' | 'page' }
   /** The page said something: any JSON. */
   | { readonly event: 'message'; readonly data: unknown }
-  /** A link was pressed. Nothing was opened. */
+  /** A link was pressed. Nothing was opened. Looked at with `linkAddress` on both ends. */
   | { readonly event: 'link'; readonly address: string }
   | { readonly event: 'refused'; readonly what: Refusal; readonly address?: string }
   /** WebKit's process of the page is gone, and with it the page. */
@@ -129,8 +129,10 @@ export function parseFromViewer(line: string): FromViewer | null {
       return said['who'] === 'viewer' || said['who'] === 'page' ? { event: 'pong', who: said['who'] } : null;
     case 'message':
       return 'data' in said ? { event: 'message', data: said['data'] } : null;
-    case 'link':
-      return text(said['address'], ADDRESS_MAX_CHARS) ? { event: 'link', address: said['address'] } : null;
+    case 'link': {
+      const address = typeof said['address'] === 'string' ? linkAddress(said['address']) : null;
+      return address === null ? null : { event: 'link', address };
+    }
     case 'refused': {
       const what = REFUSALS.find((one) => one === said['what']);
       if (!what) return null;

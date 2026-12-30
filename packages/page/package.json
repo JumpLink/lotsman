@@ -4,7 +4,7 @@
   "license": "LGPL-3.0-or-later",
   "private": true,
   "type": "module",
-  "description": "What goes between an app and a page somebody else wrote, in a process of its own (ADR 0066): the JSON lines and their check, the command line of the box around it, the policy inside, the limits, and a sentence for each reason there is no page. Knows nothing of a chat.",
+  "description": "One HTML page somebody else wrote, in a process of its own: a viewer program with WebKitGTK, shut in by bubblewrap and a memory limit, and the caller's side that starts it, talks to it in checked JSON lines and says why it ended. Knows nothing of a chat.",
   "keywords": [
     "gjs",
     "gjsify",
@@ -21,10 +21,14 @@
     "directory": "packages/page"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./viewer": "./src/viewer/main.ts"
   },
   "scripts": {
     "check": "gjsify tsc --noEmit --project tsconfig.json",
+    "build": "gjsify build src/viewer/main.ts --app gjs --outfile dist/lotsman-page-viewer.gjs.mjs",
+    "build:tests": "gjsify build tests/programs/open-view.ts --app gjs --outfile dist/tests/open-view.gjs.mjs && gjsify build tests/programs/caller.ts --app gjs --outfile dist/tests/caller.gjs.mjs",
+    "test:box": "gjsify run build && gjsify run build:tests && gjsify test",
     "lint": "gjsify lint .",
     "format:check": "gjsify format --check ."
   },
@@ -38,8 +42,26 @@
     "@lotsman/core": "^0.11.1"
   },
   "devDependencies": {
+    "@girs/adw-1": "5.5.0",
+    "@girs/gdkwayland-4.0": "5.5.0",
+    "@girs/gio-2.0": "5.5.0",
+    "@girs/giounix-2.0": "5.5.0",
+    "@girs/glib-2.0": "5.5.0",
+    "@girs/gtk-4.0": "5.5.0",
+    "@girs/webkit-6.0": "5.5.0",
     "@gjsify/cli": "0.66.5",
+    "@gjsify/unit": "0.66.5",
     "@types/node": "^26.6.5",
     "typescript": "^6.0.3"
+  },
+  "gjsify": {
+    "test": {
+      "entry": "tests/box.mts",
+      "outdir": "dist/box",
+      "runtimes": [
+        "gjs",
+        "node"
+      ]
+    }
   }
 }

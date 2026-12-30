@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8" />
+<h1>Waiting</h1>
+<script>
+  // Does what it is told: hangs, eats memory, floods its host, asks for things.
+  const send = (data) => parent.postMessage(data, '*');
+  const kept = [];
+  const wishes = {
+    hang: () => {
+      for (;;);
+    },
+    eat: () => setInterval(() => kept.push(new Uint8Array(32 << 20).fill(kept.length + 1)), 20),
+    flood: () => {
+      for (let i = 0; i < 20000; i++) send({ method: 'page/flood', params: { i } });
+    },
+    huge: () => send({ method: 'page/huge', params: { text: 'x'.repeat(1 << 20) } }),
+    ask: () => {
+      send({ method: 'ui/open-link', params: { url: 'https://example.org/a?b=c' } });
+      send({ method: 'ui/open-link', params: { url: 'file:///etc/passwd' } });
+      send({ method: 'ui/message', params: { role: 'user', content: [{ type: 'text', text: 'Go on' }] } });
+    },
+  };
+  addEventListener('message', ({ data }) => {
+    if (data?.do) wishes[data.do]?.();
+    else send({ method: 'page/heard', params: data });
+  });
+  send({ method: 'page/dark', params: { dark: matchMedia('(prefers-color-scheme: dark)').matches } });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ({ matches }) =>
+    send({ method: 'page/dark', params: { dark: matches } }),
+  );
+</script>

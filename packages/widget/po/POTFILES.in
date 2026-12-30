@@ -274,7 +274,11 @@ packages/page/src/index.ts
 packages/page/src/limits.ts
 packages/page/src/lines.ts
 packages/page/src/outcome.ts
+packages/page/src/page-process.ts
 packages/page/src/protocol.ts
+packages/page/src/types/webkit-optional.d.ts
+packages/page/src/viewer/html-view.ts
+packages/page/src/viewer/main.ts
 packages/widget/src/adapter-dialog.ts
 packages/widget/src/agent-message.ts
 packages/widget/src/ask-card.ts

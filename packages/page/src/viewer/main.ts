@@ -1,0 +1,110 @@
+/**
+ * The viewer: a program that shows one page in one window and ends with it (ADR 0066).
+ *
+ * It takes no argument and reads no file. The page comes as a line on stdin, what happens goes out as lines on stdout
+ * (`protocol.ts`), and the end of stdin is its end. `box.ts` is the wall around it: this file has no part in that, and
+ * nothing in here is a reason to start it without one.
+ *
+ * No Node module in here, so that the bundle stays small: it is read anew for every page.
+ */
+
+import Adw from '@girs/adw-1';
+import GdkWayland from '@girs/gdkwayland-4.0';
+import Gio from '@girs/gio-2.0';
+import GioUnix from '@girs/giounix-2.0';
+import GLib from '@girs/glib-2.0';
+import WebKit from 'gi://WebKit?version=6.0&optional';
+
+import { barText } from '../limits.ts';
+import { parseToViewer, type FromViewer, type OpenRequest, type Theme } from '../protocol.ts';
+import { htmlView, type HtmlView } from './html-view.ts';
+
+const stdout = new GioUnix.OutputStream({ fd: 1, closeFd: false });
+const stdin = new Gio.DataInputStream({ baseStream: new GioUnix.InputStream({ fd: 0, closeFd: false }) });
+const loop = new GLib.MainLoop(null, false);
+let view: HtmlView | null = null;
+
+function say(event: FromViewer): void {
+  try {
+    stdout.write_all(new TextEncoder().encode(`${JSON.stringify(event)}\n`), null);
+  } catch {
+    // Nobody is there any more.
+    loop.quit();
+  }
+}
+
+function setTheme(theme: Theme): void {
+  const { FORCE_DARK, FORCE_LIGHT } = Adw.ColorScheme;
+  Adw.StyleManager.get_default().colorScheme = theme === 'dark' ? FORCE_DARK : FORCE_LIGHT;
+}
+
+function open(request: OpenRequest): void {
+  if (!WebKit || view) return;
+  if (request.appId) GLib.set_prgname(request.appId);
+  Adw.init();
+  setTheme(request.theme);
+  view = htmlView(WebKit, request.html, say);
+  const title = barText(request.title);
+  // Ours, outside the page and always there: what is below it can look like anything.
+  const bar = new Adw.HeaderBar({
+    titleWidget: new Adw.WindowTitle({ title, subtitle: barText(request.madeBy) }),
+  });
+  const content = new Adw.ToolbarView({ content: view.widget, topBarStyle: Adw.ToolbarStyle.RAISED });
+  content.add_top_bar(bar);
+  const window = new Adw.Window({
+    title,
+    content,
+    defaultWidth: 720,
+    defaultHeight: 640,
+    widthRequest: 300,
+    heightRequest: 200,
+  });
+  window.connect('close-request', () => {
+    say({ event: 'closed' });
+    loop.quit();
+    return false;
+  });
+  const { parent } = request;
+  // The compositor takes it only before the window is shown.
+  if (parent)
+    window.connect('realize', () => {
+      const surface = window.get_surface();
+      if (surface instanceof GdkWayland.WaylandToplevel) surface.set_transient_for_exported(parent);
+    });
+  window.connect('map', () => say({ event: 'shown' }));
+  window.present();
+}
+
+function hear(line: string): void {
+  const said = parseToViewer(line);
+  if (!said) return;
+  if ('open' in said) open(said.open);
+  else if ('theme' in said) setTheme(said.theme);
+  else if ('message' in said) view?.receive(said.message);
+  else if (said.ping === 'page') view?.ping();
+  else say({ event: 'pong', who: 'viewer' });
+}
+
+function readNext(): void {
+  stdin.read_line_async(GLib.PRIORITY_DEFAULT, null, (_stream, result) => {
+    let line: string | null = null;
+    try {
+      [line] = stdin.read_line_finish_utf8(result);
+    } catch {
+      // Not UTF-8, or a broken pipe: either way there is nobody to talk to.
+    }
+    if (line === null) {
+      loop.quit();
+      return;
+    }
+    hear(line);
+    readNext();
+  });
+}
+
+if (WebKit) {
+  say({ event: 'ready' });
+  readNext();
+  // Not `run()`: behind an optional import this is inside a promise, and no other one would ever go on.
+  await loop.runAsync();
+} else say({ event: 'unavailable', what: 'webkit' });

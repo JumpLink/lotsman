@@ -48,8 +48,14 @@ one is checked like a message from a paired device.
 - HTML has a second wall inside: a network session in memory only, a policy that loads nothing from outside, and the
   page in `<iframe sandbox="allow-scripts">`.
 - A **native page is a program**, and the box is its only wall. No box, no native page: no setting changes that.
-- **The limit on memory** is a scope of its own (ADR 0047), at first 1 GB. A page counts as something that can be
+- **Wayland only.** Under X11 every program sees every window and every key, so a box with an X11 socket is none.
+- **The limit on memory** is a scope of its own (ADR 0047), at first 1 GB, without the way around it that an agent's
+  scope has. The viewer gets the page only after the limit has been read back from the kernel. A page counts as something that can be
   closed when memory runs low, before any agent.
+- **WebKit's own sandbox stays on inside ours.** Ubuntu 26.04 forbids that as it comes (measured 2026-12-30): its AppArmor
+  profile for bubblewrap (`bwrap-userns-restrict`) allows a box and none inside it. So there is no page there, and the
+  reason says it is the system. WebKit can be told to do without; whether our box alone is enough for HTML would be a
+  decision of its own.
 - Where the box cannot be made, the card says so and offers to save the page as a file. It is never opened with less.
 
 ### 3. A window that belongs to ours
@@ -71,6 +77,11 @@ screen reader finds, and what a device without a box shows.
 It answers no permission request and no question, like a fragment (ADR 0065, point 4). What it wants to say to the
 agent becomes a message **the person sees and sends**: it goes into the entry, never out by itself. A link opens in
 the person's browser after they pressed on our own question with the whole address.
+
+The page asks with the names of MCP Apps, `ui/open-link` and `ui/message`, so that stage 3 brings no second way. An
+ordinary link is told to us by a script of ours that sees the press, in a world of its own: the policy stops the page from
+leaving before WebKit asks us. A link to a place in the page (`#…`) is followed in there by the same script, since in
+such a frame it would mean another document.
 
 ### 6. Where it is kept
 
@@ -100,7 +111,7 @@ above depends on it.
 ## Order
 
 1. The viewer and the box for HTML, as a package of its own without the chat, with the hostile pages of the
-   experiment as tests.
+   experiment as tests: [`@lotsman/page`](../../packages/page/README.md).
 2. The tool and the card with **Open**, on the computer.
 3. The phone: maximized, back button; tried on a real one with the on-screen keyboard and the app switcher.
 4. Flatpak: the limit set from inside, tried whole.

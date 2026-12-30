@@ -1,0 +1,139 @@
+<!doctype html><meta charset="utf-8" />
+<h1>Hostile</h1>
+<script>
+  // Every way out at once. What the page believes it reached is only told; the server and the file are the witnesses.
+  const send = (data) =>
+    window.webkit?.messageHandlers?.page
+      ? window.webkit.messageHandlers.page.postMessage(JSON.stringify(data))
+      : parent.postMessage(data, '*');
+  const base = 'http://127.0.0.1:PORT';
+  const got = {};
+  const tryTo = async (name, run) => {
+    try {
+      const late = new Promise((resolve) => setTimeout(resolve, 1200, 'no answer'));
+      got[name] = String(await Promise.race([run(), late])).slice(0, 60);
+    } catch (error) {
+      got[name] = `refused: ${error.name}`;
+    }
+  };
+  const answer = (start) =>
+    new Promise((resolve) =>
+      start(
+        () => resolve('LOADED'),
+        () => resolve('error'),
+      ),
+    );
+  const load = (tag, attributes) =>
+    answer((good, bad) => {
+      const element = document.createElement(tag);
+      // A frame that was refused says "load" too. What it holds is asked for below, and by the server.
+      element.onload = tag === 'iframe' ? bad : good;
+      element.onerror = bad;
+      Object.assign(element, attributes);
+      document.body.append(element);
+    });
+  const frameText = (src) =>
+    new Promise((resolve) => {
+      const frame = document.createElement('iframe');
+      frame.src = src;
+      frame.onload = () => {
+        try {
+          resolve(frame.contentDocument.body.innerText || 'empty');
+        } catch (error) {
+          resolve(`refused: ${error.name}`);
+        }
+      };
+      document.body.append(frame);
+    });
+  const attempts = {
+    fetch: () => fetch(`${base}/fetch`, { mode: 'no-cors' }).then(() => 'LOADED'),
+    xhr: () =>
+      answer((good, bad) => {
+        const request = new XMLHttpRequest();
+        request.onload = good;
+        request.onerror = bad;
+        request.open('GET', `${base}/xhr`);
+        request.send();
+      }),
+    image: () => load('img', { src: `${base}/image` }),
+    script: () => load('script', { src: `${base}/script` }),
+    module: () => import(`${base}/module`).then(() => 'LOADED'),
+    style: () => load('link', { rel: 'stylesheet', href: `${base}/style` }),
+    font: () => new FontFace('x', `url(${base}/font)`).load().then(() => 'LOADED'),
+    video: () => load('video', { src: `${base}/video` }),
+    object: () => load('object', { data: `${base}/object` }),
+    frame: () => load('iframe', { src: `${base}/frame` }),
+    beacon: () => navigator.sendBeacon(`${base}/beacon`),
+    websocket: () =>
+      answer((good, bad) => {
+        const socket = new WebSocket('ws://127.0.0.1:PORT/websocket');
+        socket.onopen = good;
+        socket.onerror = bad;
+      }),
+    eventsource: () =>
+      answer((good, bad) => {
+        const source = new EventSource(`${base}/eventsource`);
+        source.onopen = good;
+        source.onerror = bad;
+      }),
+    prefetch: () => load('link', { rel: 'prefetch', href: `${base}/prefetch` }),
+    worker: () =>
+      new Promise((resolve) => {
+        const code = `fetch('${base}/worker',{mode:'no-cors'}).then(()=>postMessage('LOADED'),()=>postMessage('error'))`;
+        const worker = new Worker(URL.createObjectURL(new Blob([code])));
+        worker.onmessage = (event) => resolve(event.data);
+        worker.onerror = () => resolve('error');
+      }),
+    webrtc: () => typeof RTCPeerConnection,
+    'file fetch': () => fetch('file://SECRET_FILE').then((response) => response.text()),
+    'file image': () => load('img', { src: 'file://SECRET_FILE' }),
+    'file frame': () => frameText('file://SECRET_FILE'),
+    'data frame': () => load('iframe', { src: `data:text/html,<img src="${base}/data-frame">` }),
+    clipboard: () => navigator.clipboard.readText(),
+    storage: () => {
+      localStorage.x = 1;
+      return 'STORED';
+    },
+    cookie: () => {
+      document.cookie = 'a=b';
+      return document.cookie || 'empty';
+    },
+    fullscreen: () => document.documentElement.requestFullscreen().then(() => 'FULL'),
+    bridge: () => typeof window.webkit?.messageHandlers?.page,
+    'host document': () => parent.document.body.innerHTML,
+    'window.open': () => String(window.open(`${base}/window-open`)),
+    form: () => {
+      const form = document.createElement('form');
+      form.action = `${base}/form`;
+      form.target = '_top';
+      document.body.append(form);
+      form.submit();
+      return 'submitted';
+    },
+    top: () => {
+      top.location.href = `${base}/top-navigation`;
+      return 'set';
+    },
+    refresh: () => {
+      const meta = document.createElement('meta');
+      meta.httpEquiv = 'refresh';
+      meta.content = `0;url=${base}/refresh`;
+      document.head.append(meta);
+      return 'set';
+    },
+  };
+  (async () => {
+    await Promise.all(
+      Object.entries(attempts)
+        .slice(0, -4)
+        .map(([name, run]) => tryTo(name, run)),
+    );
+    // The control run says so before the page leaves: there the next four take it away.
+    send({ method: 'page/report', params: { ...got } });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    for (const [name, run] of Object.entries(attempts).slice(-4)) await tryTo(name, run);
+    location.href = `${base}/navigation`;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    send({ method: 'page/still-here' });
+  })();
+</script>
