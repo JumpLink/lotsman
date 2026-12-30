@@ -24,13 +24,14 @@ const card = (fragment = 'c1', session = 'ses_fixture_a'): CardPage => ({
   agent: 'claude',
 });
 
-function stage({ why = null as string | null, html = '<p>x' as string | null } = {}) {
+function stage({ why = null as string | null, html = '<p>x' as string | null, isAlone = false } = {}) {
   const opened: { page: CardPage; calls: PageCalls; end: (note: string | null) => void; closed: boolean }[] =
     [];
   let changes = 0;
   const desk = new PageDesk({
     why: () => why,
     read: () => html,
+    isAlone: () => isAlone,
     open: (page, _html, calls) => {
       let end: (note: string | null) => void = () => undefined;
       const ended = new Promise<string | null>((resolve) => (end = resolve));
@@ -69,6 +70,17 @@ export default async () => {
       s.opened[1]!.end(null);
       await settled();
       expect(s.desk.state(card())).toStrictEqual({ kind: 'closed', note: null });
+    });
+
+    await it('on a small screen a page takes the place of the one before it', async () => {
+      const s = stage({ isAlone: true });
+      s.desk.open(card('c1'), GONE);
+      s.desk.open(card('c1'), GONE);
+      s.desk.open(card('c2', 'ses_fixture_b'), GONE);
+      await settled();
+      expect(s.opened.map(({ closed }) => closed)).toStrictEqual([true, false]);
+      expect(s.desk.state(card('c1'))).toStrictEqual({ kind: 'closed', note: null });
+      expect([s.desk.state(card('c2', 'ses_fixture_b')).kind, s.desk.size]).toStrictEqual(['open', 1]);
     });
 
     await it('starts nothing where it cannot, and says why', async () => {

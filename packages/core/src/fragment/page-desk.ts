@@ -42,6 +42,8 @@ export interface PagePorts {
   readonly why: () => string | null;
   /** A kept page (`SessionStore.page`), or `null` when it is not here. */
   readonly read: (session: SessionId, name: string) => string | null;
+  /** Whether a page takes the place of the one before it, as on a small screen. Absent: they stand beside each other. */
+  readonly isAlone?: () => boolean;
   /** Open it, after the person asked for it. Must not throw: what goes wrong is in `ended`. */
   readonly open: (page: CardPage, html: string, calls: PageCalls) => OpenedPage;
 }
@@ -97,6 +99,7 @@ export class PageDesk {
     this.#notes.delete(key);
     const html = this.read(card);
     if (html === null) return this.#note(key, gone);
+    if (this.#ports.isAlone?.()) this.close();
     const listener = (): PageListener | undefined =>
       [...this.#listeners].find((one) => one.shows(card.session));
     // Its card stands for this one opening: the next one of the same page has another object.
