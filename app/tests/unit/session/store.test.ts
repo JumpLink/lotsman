@@ -802,6 +802,92 @@ export default async () => {
     });
   });
 
+  await describe('createSessionStore — a page beside the transcript (ADR 0066)', async () => {
+    const [one, two] = ['1', '2'].map((digit) => digit.repeat(32)) as [string, string];
+    const shown = (text: string, page?: string): TranscriptEntry => ({
+      kind: 'agent',
+      text,
+      at: AT,
+      fragment: { id: text, data: {}, ...(page ? { page } : {}) },
+    });
+    const pages = (dir: string) =>
+      readdirSync(join(dir, 'sessions.d')).filter((name) => name.endsWith('.html'));
+    const seeded = (dir: string, ids = ['a']) => {
+      const store = createSessionStore(join(dir, 'sessions.json'));
+      for (const id of ids) store.create(newSession({ id, agent: 'opencode', cwd: '/tmp', at: AT }));
+      return store;
+    };
+
+    await it('is a file of the person’s alone, and no session', async () => {
+      await withTempDir(async (dir) => {
+        const store = seeded(dir);
+        store.keepPage('a', one, '<p>ä');
+        store.keepPage('a', one, '<p>ä');
+        expect(pages(dir)).toStrictEqual([`a.page.${one}.html`]);
+        expect(statSync(join(dir, 'sessions.d', pages(dir)[0]!)).mode & 0o777).toBe(0o600);
+        expect(createSessionStore(join(dir, 'sessions.json')).page('a', one)).toBe('<p>ä');
+        expect([store.page('a', two), store.page('b', one)]).toStrictEqual([null, null]);
+        expect(store.heads().length).toBe(1);
+      });
+    });
+
+    await it('takes no other name, and none for a session that is not there', async () => {
+      await withTempDir(async (dir) => {
+        const store = seeded(dir);
+        for (const name of ['../a', 'x', '', 'A'.repeat(32), `${one}/`]) {
+          expect(() => store.keepPage('a', name, 'x')).toThrow(/no name/);
+          expect(store.page('a', name)).toBe(null);
+        }
+        expect(() => store.keepPage('b', one, 'x')).toThrow(/no session/);
+        store.append('a', [shown('kept', one)]);
+        expect(store.get('a')?.turns[0]?.fragment?.page).toBe(one);
+      });
+    });
+
+    await it('goes with its session and with no other, also from the copies', async () => {
+      await withTempDir(async (dir) => {
+        // `a.page.x` is an id like any other, and its files do not begin like those of `a`.
+        const store = seeded(dir, ['a', 'a.page.x', 'ab']);
+        for (const id of ['a', 'a.page.x', 'ab']) store.keepPage(id, one, id);
+        const aside = join(dir, 'sessions.d.before-1');
+        mkdirSync(aside);
+        for (const name of [`a.page.${one}.html`, `ab.page.${one}.html`])
+          writeFileSync(join(aside, name), 'x');
+        store.removeFromCopies(store.remove('a'));
+        expect(['a', 'a.page.x', 'ab'].map((id) => store.page(id, one))).toStrictEqual([
+          null,
+          'a.page.x',
+          'ab',
+        ]);
+        expect(readdirSync(aside)).toStrictEqual([`ab.page.${one}.html`]);
+      });
+    });
+
+    await it('goes with a subagent’s session, which goes with its parent', async () => {
+      await withTempDir(async (dir) => {
+        const store = seeded(dir);
+        const child = newSession({ id: 'c', agent: 'opencode', cwd: '/tmp', at: AT });
+        store.create({ ...child, parent: 'a', agentChild: true });
+        store.keepPage('c', one, 'x');
+        store.remove('a');
+        expect(pages(dir)).toStrictEqual([]);
+      });
+    });
+
+    await it('goes with a cut that takes its last line, and stays with one that does not', async () => {
+      await withTempDir(async (dir) => {
+        const store = seeded(dir);
+        store.keepPage('a', one, 'x');
+        store.keepPage('a', two, 'y');
+        store.append('a', [shown('1', one), shown('2', two), shown('3', one)]);
+        store.truncate('a', { keep: 1, first: { text: '2', at: AT }, at: '2026-10-01T00:00:00.000Z' });
+        expect(pages(dir)).toStrictEqual([`a.page.${one}.html`]);
+        store.truncate('a', { keep: 0, first: { text: '1', at: AT }, at: '2026-10-01T00:00:00.000Z' });
+        expect(pages(dir)).toStrictEqual([]);
+      });
+    });
+  });
+
   await describe('createSessionStore — cutting a transcript (ADR 0044)', async () => {
     const line = (text: string): TranscriptEntry => ({ kind: 'agent', text, at: AT });
     const later = '2026-10-01T00:00:00.000Z';

@@ -6,7 +6,7 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import {
-  BLOCK_KIND_NAMES,
+  blockKinds,
   checkFragment,
   FRAGMENT_BYTES_MAX,
   escapeMarkup,
@@ -67,7 +67,7 @@ export default async () => {
       const fragment = read(frame(TEXT, FIGURES, TABLE, PROGRESS, CHART, BUTTONS));
       expect(fragment.v).toBe(1);
       const form = read(frame(FORM, SLIDERS)).blocks;
-      expect([...fragment.blocks, ...form].map((block) => block.kind)).toStrictEqual([...BLOCK_KIND_NAMES]);
+      expect([...fragment.blocks, ...form].map((block) => block.kind)).toStrictEqual([...blockKinds(false)]);
       const [, , table, progress] = fragment.blocks;
       expect(table?.kind === 'table' && table.align).toStrictEqual(['start', 'end']);
       expect(progress?.kind === 'progress' && progress.items[1]).toStrictEqual({
@@ -79,7 +79,7 @@ export default async () => {
 
     await it('takes what its own description shows', async () => {
       const examples = fragmentFormat().match(/^- (\{.*\})(?: \(|$)/gm) ?? [];
-      expect(examples.length).toBe(BLOCK_KIND_NAMES.length);
+      expect(examples.length).toBe(blockKinds(false).length);
       for (const line of examples) {
         const block = JSON.parse(line.replace(/^- /, '').replace(/ \($/, '')) as unknown;
         expect(problemsOf(frame(block))).toStrictEqual([]);
@@ -103,7 +103,7 @@ export default async () => {
         'title: must not be empty',
         'summary: must be text',
         'blocks[0].items[0].value: must be text',
-        `blocks[1].kind: must be one of ${BLOCK_KIND_NAMES.join(', ')}`,
+        `blocks[1].kind: must be one of ${blockKinds(false).join(', ')}`,
         'blocks[2].rows[0]: has 1 cells for 2 columns',
         'blocks[3].items[0].value: must be from 0 to 5',
       ]);
@@ -216,7 +216,7 @@ export default async () => {
       const fragment = read(frame(TABLE));
       expect(readFragment(JSON.parse(JSON.stringify(fragment)))).toStrictEqual(fragment);
       expect(readFragment({ ...fragment, v: 2 })).toBe(null);
-      expect(readFragment({ ...fragment, blocks: [{ kind: 'page' }] })).toBe(null);
+      expect(readFragment({ ...fragment, blocks: [{ kind: 'map' }] })).toBe(null);
       expect(readFragment(frame(TABLE))).toBe(null);
       expect(readFragment('text')).toBe(null);
     });

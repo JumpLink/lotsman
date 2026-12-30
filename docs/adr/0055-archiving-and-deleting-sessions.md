@@ -68,7 +68,7 @@ sessions out unless it is asked for them.
 
 | Goes | |
 |---|---|
-| record, transcript, lines a rewind dropped, the agent's subagents with theirs | `sessions.d/` |
+| record, transcript, lines a rewind dropped, pages the agent showed ([0066](0066-a-page-in-a-process-of-its-own.md)), the agent's subagents with theirs | `sessions.d/` |
 | the same session in copies from the move to one file per session | `sessions.v1-backup*.json`, `sessions.d.before-*` |
 | unsent words, the turn to be continued, last open, the main session's pin | `unsent.json`, `interrupted.json`, `hosted-turns.json`, `restart-resume.json`, `last-open.json`, `main-session.json` |
 | questions it asked, with their answers | `questions.json` |

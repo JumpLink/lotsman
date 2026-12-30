@@ -1,9 +1,11 @@
 /** What a page may cost. Pure: the numbers of ADR 0066 and the checks that need nothing else. */
 
+import { PAGE_MAX_BYTES } from '@lotsman/core';
+
 const MIB = 1024 ** 2;
 
-/** The page as a file, in bytes of UTF-8. */
-export const PAGE_MAX_BYTES = 2 * MIB;
+/** The page as a file, in bytes of UTF-8. An agent hears the same number (`@lotsman/core`). */
+export { PAGE_MAX_BYTES };
 
 /** Everything of the page together: the viewer, WebKit's processes and bubblewrap. No swap on top. */
 export const PAGE_MEMORY_MAX = 1024 * MIB;

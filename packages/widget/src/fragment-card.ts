@@ -96,6 +96,9 @@ function buildBlock(block: Exclude<FragmentBlock, LiveBlock>): Gtk.Widget {
       return buildProgress(block);
     case 'chart':
       return buildChart(block, () => buildTable(chartTable(block)));
+    case 'page':
+      // No host opens one yet (ADR 0066): only the fact is said.
+      return text(_('HTML page'), [CSS.dim, CSS.fragmentInset]);
   }
 }
 

@@ -51,6 +51,8 @@ export interface AgentHandle {
    * kept: one that was only opened to ask something has none. Absent when the agent has no such folder.
    */
   readonly keepTmpFor?: SessionTmpFolder['keepFor'];
+  /** That folder. */
+  readonly tmpFolder?: string;
   /**
    * The host's servers as this agent gets them in a session call, when the host's limits hold. One that took
    * them when it started gets none. Absent without limits.
@@ -192,7 +194,7 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
       logLines,
       agentInfo: info ? `${info.name} ${info.version}` : 'an unnamed agent',
       agentGroup: group.id,
-      ...(tmp ? { keepTmpFor: tmp.keepFor } : {}),
+      ...(tmp ? { keepTmpFor: tmp.keepFor, tmpFolder: tmp.path } : {}),
       ...(held ? { wire: held.wire, toolsListed: () => held.relay.listed() } : {}),
       close: closeAndWait,
     };

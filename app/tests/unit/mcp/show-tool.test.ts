@@ -1,6 +1,8 @@
 /** The tool that shows a fragment (ADR 0065 point 1): what it costs, what it answers, and who has it. */
 
 import { describe, expect, it } from '@gjsify/unit';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { AcpClient } from '@lotsman/acp/client';
@@ -10,6 +12,7 @@ import {
   checkFragment,
   createToolServer,
   figureColumns,
+  pageFolders,
   sessionMeta,
   showTool,
 } from '@lotsman/core';
@@ -59,7 +62,10 @@ async function openedWith(command: string, supervised = false): Promise<unknown>
 export default async () => {
   await describe('the tool that shows a fragment', async () => {
     await it('costs a session under 1,600 characters, and a sentence under 300', async () => {
-      const { name, description, inputSchema } = showTool('lotsman_show', { ask: 'lotsman_ask_person' });
+      const { name, description, inputSchema } = showTool('lotsman_show', {
+        ask: 'lotsman_ask_person',
+        pages: pageFolders,
+      });
       expect(JSON.stringify({ name, description, inputSchema }).length).toBeLessThan(1600);
       expect(SHOW_RULE.length).toBeLessThan(300);
       expect(SHOW_RULE).toContain(TOOL_SHOW);
@@ -75,16 +81,55 @@ export default async () => {
     });
 
     await it('gives the format of every kind on "help", and each example in it is right', async () => {
-      const help = await said(showTool('show'), { help: true });
+      const help = await said(showTool('show', { pages: () => null }), { help: true });
       const examples = [...help.matchAll(/^- (\{"kind".*?\})(?= \(|$)/gm)].map(([, json]) =>
         JSON.parse(json!),
       );
       expect(examples.map(({ kind }) => kind)).toStrictEqual([...BLOCK_KIND_NAMES]);
       for (const example of examples) {
-        const check = checkFragment({ ...GOOD, blocks: [example] });
+        const check = checkFragment({ ...GOOD, blocks: [example] }, { pages: true });
         expect(check.ok ? [] : check.problems).toStrictEqual([]);
       }
       expect(await said(showTool('show'), { ...GOOD, help: true })).toContain('ERROR');
+    });
+
+    await it('says a word about pages only where the host opens them', async () => {
+      const told = async (tool: ReturnType<typeof showTool>) =>
+        JSON.stringify([
+          tool.description,
+          tool.inputSchema,
+          await said(tool, { help: true }),
+          await said(tool, {}),
+        ]);
+      expect((await told(showTool('show'))).toLowerCase().includes('page')).toBe(false);
+      const withPages = await told(showTool('show', { pages: () => null }));
+      for (const word of ['HTML page of yours', '"page"', 'ui/message']) expect(withPages).toContain(word);
+    });
+
+    await it('looks at the file of a page and says what is wrong, never what is in it', async () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'lotsman-show-')));
+      try {
+        const file = join(root, 'a.html');
+        const page = { ...GOOD, blocks: [{ kind: 'page', file }] };
+        const tool = showTool('show', { pages: () => [root] });
+        expect(await said(tool, page)).toContain('there is no such file');
+        writeFileSync(file, '<p>The words in it');
+        const answer = await said(tool, page);
+        expect(answer).toContain('Accepted');
+        expect(answer.includes('words')).toBe(false);
+        const elsewhere = await said(showTool('show', { pages: () => [join(root, 'other')] }), page);
+        expect(elsewhere).toContain('ERROR');
+        expect(elsewhere).toContain('must lie in');
+        expect(elsewhere.includes('words')).toBe(false);
+        expect(await said(showTool('show', { pages: () => null }), page)).toContain('Accepted');
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    await it('knows the folders only with the one Lotsman gave the session', async () => {
+      expect(pageFolders({ LOTSMAN_TMPDIR: '/tmp/s' }, '/work')).toStrictEqual(['/work', '/tmp/s']);
+      expect(pageFolders({ TMPDIR: '/tmp/mine' }, '/work')).toBe(null);
     });
 
     await it('takes a good one, does not claim that anybody saw it, and says what is wrong with a bad one', async () => {
