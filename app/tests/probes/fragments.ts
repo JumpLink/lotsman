@@ -6,6 +6,8 @@
  * - `PROBE_DARK=1`: the dark style. High contrast: `ADW_DEBUG_HIGH_CONTRAST=1`.
  * - `LOTSMAN_PROBE_SHOT=<file.png>`: a picture of the first case, with `LOTSMAN_PROBE_SHOW=charts` of the charts,
  *   with `tables` of the same as tables, with `buttons` of the answers.
+ * - `LOTSMAN_PROBE_LOCALE=<dir>`: only the numbers, in the language of the system, with the catalogues in this folder
+ *   (`dev/i18n.sh compile` puts them in `app/dist/locale`; German: `LANGUAGE=de LC_ALL=de_DE.UTF-8`).
  *
  * Cases: every kind but charts is drawn and in its place between two answers; a call's row becomes what it showed; the
  * window never gets wider; roles and names for a screen reader; a hostile text stays text; one of a newer
@@ -22,11 +24,12 @@ import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { checkFragment, fragmentText } from '@lotsman/core';
+import { checkFragment, fragmentText, shownValue } from '@lotsman/core';
 import type { FragmentAnswer, TranscriptEntry } from '@lotsman/session';
 
 // Reached past the barrel on purpose: the probe measures the view itself.
 import { installWidgetCss } from '../../../packages/widget/src/css.ts';
+import { initWidgetI18n } from '../../../packages/widget/src/i18n.ts';
 import { TranscriptView } from '../../../packages/widget/src/transcript-view.ts';
 
 Adw.init();
@@ -39,6 +42,8 @@ settings.gtkXftDpi = Math.round(96 * 1024 * Number(GLib.getenv('LOTSMAN_PROBE_TE
 const WIDTH = Number(GLib.getenv('LOTSMAN_PROBE_WIDTH') ?? '360');
 const HEIGHT = Number(GLib.getenv('LOTSMAN_PROBE_HEIGHT') ?? '1500');
 const SHOT = GLib.getenv('LOTSMAN_PROBE_SHOT');
+const LOCALE = GLib.getenv('LOTSMAN_PROBE_LOCALE');
+if (LOCALE) initWidgetI18n(LOCALE);
 const AT = '2026-12-01T10:00:00.000Z';
 const loop = new GLib.MainLoop(null, false);
 
@@ -197,6 +202,18 @@ const HOSTILE = {
       labels: ['W'.repeat(80), '<b>b</b>', '&amp;'],
       series: ['W'.repeat(40), '<i>', '&'].map((name, i) => ({ name, values: [-1e15, 0, 1e15 / (i + 1)] })),
     })),
+  ],
+};
+
+/** Every place a number is written in. */
+const NUMBERS = {
+  title: 'What a night costs',
+  summary: 'The ferry is the smallest part.',
+  blocks: [
+    { kind: 'figures', items: [{ label: 'Ferry, in €', value: 18.5 }] },
+    { kind: 'table', columns: ['Part', 'Price'], rows: [['Ferry', 18.5]] },
+    { kind: 'progress', items: [{ label: 'Paid, in €', value: 2.5, max: 7.5 }] },
+    { kind: 'chart', type: 'bar', labels: [0.5, 1], series: [{ name: 'Cost', values: [18.5, 12345.5] }] },
   ],
 };
 
@@ -362,7 +379,26 @@ function shoot(window: Gtk.Window, file: string): void {
   if (node && renderer) renderer.render_texture(node, null).save_to_png(file);
 }
 
+/** Numbers have the decimal sign of the catalogue. What the chart paints is only in the picture. */
+async function numbers(): Promise<void> {
+  const { view, window } = await stage([ask('What does it cost?'), show('n1', NUMBERS)]);
+  if (SHOT) shoot(window, SHOT);
+  const words = [...descendants(view.widget)].flatMap((each) =>
+    each instanceof Gtk.Label ? [each.get_text()] : [],
+  );
+  const sign = shownValue(0.5)[1]!;
+  const found = words.filter((each) => /\d[.,]\d/.test(each)).map((each) => each.replace(/\s+/g, ' '));
+  check(
+    'numbers have the sign of the language',
+    ['18.5', '2.5 / 7.5'].every((each) => found.includes(each.replaceAll('.', sign))) &&
+      found.every((each) => !each.includes(sign === '.' ? ',' : '.')),
+    found.join(' · '),
+  );
+  window.destroy();
+}
+
 async function main(): Promise<void> {
+  if (LOCALE) return numbers();
   await answers();
   {
     const { view, window } = await stage([

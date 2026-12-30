@@ -1571,6 +1571,7 @@ export {
   lineScale,
   placedLabels,
   chartPortion,
+  shownValue,
   type ChartType,
   type ChartScale,
 } from './fragment/chart.ts';

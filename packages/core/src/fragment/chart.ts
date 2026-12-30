@@ -3,6 +3,8 @@
  * written, and the colours. The widget only draws what this says, so it can be tested without a window.
  */
 
+import { _p } from '../i18n.ts';
+
 export type ChartType = 'bar' | 'line';
 
 /**
@@ -63,12 +65,21 @@ export function lineScale(values: readonly number[], most: number): ChartScale {
 export const chartPortion = (value: number, { min, max }: Pick<ChartScale, 'min' | 'max'>): number =>
   (value - min) / (max - min);
 
+/** Between the whole part of a number and the rest, in the language of the interface and not of the system. */
+const decimalSign = (): string =>
+  // TRANSLATORS: The decimal sign of numbers in your language, as in 18.5
+  _p('decimal sign', '.');
+
+/** What an agent gave, for a screen: a number has the decimal sign of the language, words stay as they are. */
+export const shownValue = (value: string | number): string =>
+  typeof value === 'number' ? String(value).replace('.', decimalSign()) : value;
+
 /** A number at a bar or on a scale: six digits that count, and long ones in groups of three. */
 export function chartNumber(value: number): string {
   const [whole = '', rest] = String(Number(value.toPrecision(6))).split('.');
   // Tiny ones are written as 1e-9, and there is nothing to group.
   const grouped = /^-?\d{5,}$/.test(whole) ? whole.replace(/\B(?=(\d{3})+$)/g, '\u202f') : whole;
-  return rest === undefined ? grouped : `${grouped}.${rest}`;
+  return rest === undefined ? grouped : `${grouped}${decimalSign()}${rest}`;
 }
 
 export interface PlacedLabel {

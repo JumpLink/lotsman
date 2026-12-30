@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 11:39+0100\n"
+"POT-Creation-Date: 2026-12-30 11:40+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -2419,6 +2419,12 @@ msgstr ""
 msgid "This was answered already, so nothing was sent."
 msgstr "Das wurde schon beantwortet, deshalb wurde nichts gesendet."
 
+#. TRANSLATORS: The decimal sign of numbers in your language, as in 18.5
+#: packages/core/src/fragment/chart.ts:71
+msgctxt "decimal sign"
+msgid "."
+msgstr ","
+
 #: packages/core/src/free-models.ts:76
 msgid ""
 "Free model: providers of free models may store what you send and train on "
@@ -4176,7 +4182,7 @@ msgid "Copy"
 msgstr "Kopieren"
 
 #: packages/widget/src/agent-message.ts:88
-#: packages/widget/src/fragment-card.ts:70
+#: packages/widget/src/fragment-card.ts:71
 msgid "Copy answer"
 msgstr "Antwort kopieren"
 
@@ -4206,23 +4212,23 @@ msgstr "Antwort: {answer}"
 msgid "Answered on {device}"
 msgstr "Beantwortet auf {device}"
 
-#: packages/widget/src/chart-view.ts:180
+#: packages/widget/src/chart-view.ts:181
 msgid "Bar chart: {names}"
 msgstr "Balkendiagramm: {names}"
 
-#: packages/widget/src/chart-view.ts:180
+#: packages/widget/src/chart-view.ts:181
 msgid "Line chart: {names}"
 msgstr "Liniendiagramm: {names}"
 
-#: packages/widget/src/chart-view.ts:477
+#: packages/widget/src/chart-view.ts:478
 msgid "in {unit}"
 msgstr "in {unit}"
 
-#: packages/widget/src/chart-view.ts:505
+#: packages/widget/src/chart-view.ts:506
 msgid "Show as table"
 msgstr "Als Tabelle zeigen"
 
-#: packages/widget/src/chart-view.ts:505
+#: packages/widget/src/chart-view.ts:506
 msgid "Show as chart"
 msgstr "Als Diagramm zeigen"
 

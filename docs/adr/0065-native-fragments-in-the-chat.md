@@ -234,7 +234,9 @@ A form can also be answered by voice: whatever the person says is a message, as 
    With high contrast, the lines of a scale and the frames take the text colour.
 5. **One caption for what belongs together.** A card right under words of the same agent has no "Agent · time" of its
    own. The copy button is in the title's line, so it is there either way.
-6. **Nothing moves** ([surface rules](../surface-rules.md#motion-costs-a-whole-frame)). No growing bars, no counting
+6. **Numbers have the decimal sign of the interface language** on the card. The stored text keeps the point, so that
+   every reader and every agent finds the same one. Words are shown as the agent wrote them.
+7. **Nothing moves** ([surface rules](../surface-rules.md#motion-costs-a-whole-frame)). No growing bars, no counting
    numbers, no moving progress. A slider redraws its own results, once per frame, while a finger is on it.
 
 ### 7. Host apps

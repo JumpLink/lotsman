@@ -38,7 +38,8 @@ export interface TextBlock {
 
 export interface Figure {
   readonly label: string;
-  readonly value: string;
+  /** A number stays one, so that it is shown with the decimal sign of the language. */
+  readonly value: string | number;
   readonly note?: string;
 }
 
@@ -78,7 +79,7 @@ export interface ChartBlock {
   readonly kind: 'chart';
   readonly type: ChartType;
   readonly unit?: string;
-  readonly labels: readonly string[];
+  readonly labels: readonly (string | number)[];
   readonly series: readonly ChartSeries[];
 }
 
@@ -122,9 +123,14 @@ const row = (cells: readonly string[]): string =>
 
 const DELIMITER: Readonly<Record<CellAlign, string>> = { start: ':--', center: ':-:', end: '--:' };
 
-/** `value` of a bar as a person reads it: a percentage when the whole is 100, else "3 / 5". */
-export const progressValue = ({ value, max }: ProgressItem): string =>
-  max === 100 ? `${value} %` : `${value} / ${max}`;
+/**
+ * `value` of a bar as a person reads it: a percentage when the whole is 100, else "3 / 5". `write` is `shownValue`
+ * on a screen; the stored text has the numbers as the agent gave them.
+ */
+export const progressValue = (
+  { value, max }: ProgressItem,
+  write: (value: number) => string = String,
+): string => (max === 100 ? `${write(value)} %` : `${write(value)} / ${write(max)}`);
 
 /** A chart as the table that says the same, for its text and for "Show as table". */
 export function chartTable({ unit, labels, series }: ChartBlock): TableBlock {
@@ -167,7 +173,10 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
         const amount = figure['value'];
         return {
           label: checker.line(figure['label'], `${at}.label`, LABEL_MAX),
-          value: checker.line(typeof amount === 'number' ? String(amount) : amount, `${at}.value`, VALUE_MAX),
+          value:
+            typeof amount === 'number'
+              ? checker.number(amount, `${at}.value`)
+              : checker.line(amount, `${at}.value`, VALUE_MAX),
           ...(figure['note'] !== undefined
             ? { note: checker.line(figure['note'], `${at}.note`, NOTE_MAX) }
             : {}),
@@ -178,7 +187,7 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
       items
         .map(
           ({ label, value, note }) =>
-            `- ${literalMarkdown(label)}: **${inline(value)}**${note ? ` (${inline(note)})` : ''}`,
+            `- ${literalMarkdown(label)}: **${inline(String(value))}**${note ? ` (${inline(note)})` : ''}`,
         )
         .join('\n'),
   },
@@ -258,7 +267,7 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
       if (given !== type) checker.problem(`${path}.type`, 'must be "bar" or "line"');
       const most = CHART_MAX[type];
       const labels = checker.list(value['labels'], `${path}.labels`, most.labels, (item, at) =>
-        checker.line(typeof item === 'number' ? String(item) : item, at, LABEL_MAX),
+        typeof item === 'number' ? checker.number(item, at) : checker.line(item, at, LABEL_MAX),
       );
       if (type === 'line' && labels.length === 1)
         checker.problem(`${path}.labels`, 'a line needs at least 2; one value is a figure');

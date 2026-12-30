@@ -21,6 +21,7 @@ import {
   escapeMarkup,
   figureColumns,
   progressValue,
+  shownValue,
   type ButtonsBlock,
   type Figure,
   type Fragment,
@@ -99,7 +100,7 @@ function buildBlock(block: Exclude<FragmentBlock, ButtonsBlock>): Gtk.Widget {
 /** The grid of an answer's table over the whole width of the card, whose frame is also the table's. */
 function buildTable({ columns, align, rows }: Of<'table'>): Gtk.Widget {
   const cells = (row: readonly (string | number)[]): string[] =>
-    row.map((cell) => escapeMarkup(String(cell)));
+    row.map((cell) => escapeMarkup(shownValue(cell)));
   const { widget } = new MarkdownTable(
     { kind: 'table', align: [...align], header: cells(columns), rows: rows.map(cells) },
     noGuard,
@@ -123,7 +124,7 @@ function buildFigures({ items }: Of<'figures'>): Gtk.Widget {
 function buildFigure({ label, value, note }: Figure): Gtk.Widget {
   const figure = column(0, [], Gtk.AccessibleRole.LIST_ITEM);
   figure.append(text(label, [CSS.dim, 'caption']));
-  figure.append(text(value, [CSS.fragmentValue, 'numeric']));
+  figure.append(text(shownValue(value), [CSS.fragmentValue, 'numeric']));
   if (note !== undefined) figure.append(text(note, [CSS.dim, 'caption']));
   return figure;
 }
@@ -139,7 +140,7 @@ function buildBar(item: ProgressItem): Gtk.Widget {
   const label = text(item.label, []);
   label.hexpand = true;
   words.append(label);
-  const amount = progressValue(item);
+  const amount = progressValue(item, shownValue);
   const value = text(amount, [CSS.dim, 'numeric']);
   value.wrap = amount.length > VALUE_WHOLE_CHARS;
   value.xalign = 1;

@@ -12,7 +12,11 @@ import {
   fragmentText,
   lineScale,
   markdownBlocks,
+  libraryTranslator,
   placedLabels,
+  progressValue,
+  setLibraryTranslator,
+  shownValue,
 } from '@lotsman/core';
 
 const frame = (block: unknown) => ({ title: 'Costs', summary: 'Mostly the room.', blocks: [block] });
@@ -138,6 +142,42 @@ export default async () => {
         '1 000 000 000 000 000',
         '1e-9',
       ]);
+    });
+
+    await it('is shown with the decimal sign of the language, and stored as it came', async () => {
+      const before = libraryTranslator();
+      const context = (about: string, msgid: string) => (about === 'decimal sign' ? ',' : msgid);
+      setLibraryTranslator(Object.assign((msgid: string) => msgid, { plural: before.plural, context }));
+      try {
+        expect([18.5, 12345.5, 240].map(chartNumber)).toStrictEqual(['18,5', '12\u202f345,5', '240']);
+        // Words are the agent's own: a version is no number.
+        expect([18.5, '18.5', 'v1.2.3', 2026].map(shownValue)).toStrictEqual([
+          '18,5',
+          '18.5',
+          'v1.2.3',
+          '2026',
+        ]);
+        const half = { label: 'Tests', value: 2.5, max: 7.5 };
+        expect(progressValue(half, shownValue)).toBe('2,5 / 7,5');
+
+        const check = checkFragment({
+          title: 'Numbers',
+          summary: 'All kinds.',
+          blocks: [
+            { kind: 'figures', items: [{ label: 'Total', value: 18.5 }] },
+            { kind: 'table', columns: ['Price'], rows: [[18.5]] },
+            { kind: 'progress', items: [half] },
+            chart({ labels: [0.5, 1], series: [{ name: 'Cost', values: [18.5, 2] }] }),
+          ],
+        });
+        if (!check.ok) throw new Error(check.problems.join('; '));
+        const text = fragmentText(check.fragment);
+        expect(text.includes(',5')).toBe(false);
+        for (const each of ['**18.5**', '| 18.5 |', '2.5 / 7.5', '| 0.5 | 18.5 |'])
+          expect(text).toContain(each);
+      } finally {
+        setLibraryTranslator(before);
+      }
     });
   });
 
