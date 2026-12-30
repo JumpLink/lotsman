@@ -33,7 +33,13 @@ import GLib from '@girs/glib-2.0';
 import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { agentStatus, agentTasksView, type AgentTask, type UsageView } from '@lotsman/core';
+import {
+  TASK_LINE_STAYS_MS,
+  agentStatus,
+  agentTasksView,
+  type AgentTask,
+  type UsageView,
+} from '@lotsman/core';
 import type { TranscriptEntry } from '@lotsman/session';
 // Reached past the barrel on purpose: the probe measures the widgets themselves.
 import { Composer } from '../../../packages/widget/src/composer.ts';
@@ -194,7 +200,8 @@ async function measure(phase: Phase): Promise<string> {
   usageView = phase.usage ? SHOWN_USAGE : HIDDEN_USAGE;
   usage.setView(usageView);
   // Long enough for the overlay scrollbar to fade out after the open: that is a settle, not a cost.
-  await pause(SETTLE_MS * 2);
+  // And for the task line of the phase before, which stays for a moment after its last task.
+  await pause(SETTLE_MS * 2 + TASK_LINE_STAYS_MS);
   let frames = 0;
   const clock = window.get_frame_clock();
   // `paint`, not `after-paint`: that one also comes for the empty cycle GDK adds after a drawn one.

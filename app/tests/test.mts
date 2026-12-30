@@ -157,6 +157,7 @@ import hostTurns from './unit/core/host-turns.test.ts';
 import listenMcp from './unit/core/listen-mcp.test.ts';
 import sessionHost from './unit/core/session-host.test.ts';
 import agentTasks from './unit/core/agent-tasks.test.ts';
+import taskStripPace from './unit/core/task-strip-pace.test.ts';
 import childSessions from './unit/core/child-sessions.test.ts';
 import cwd from './unit/core/cwd.test.ts';
 import devtoolsDeny from './unit/core/devtools-deny.test.ts';
@@ -410,6 +411,7 @@ run({
   listenMcp,
   sessionHost,
   agentTasks,
+  taskStripPace,
   childSessions,
   subagentSessions,
   subagentWriting,

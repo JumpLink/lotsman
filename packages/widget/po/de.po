@@ -3873,6 +3873,10 @@ msgstr "Aufgabe „{id}“ hat keinen Parameter „{name}“"
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr "Aufgabe „{id}“ braucht den Parameter „{name}“"
 
+#: packages/core/src/task-strip-pace.ts:66
+msgid "Ended: {title}"
+msgstr "Beendet: {title}"
+
 #: packages/core/src/transcript-items.ts:643
 msgid "Thought"
 msgid_plural "{n} thoughts"
@@ -5176,11 +5180,11 @@ msgid_plural "{count} more questions wait"
 msgstr[0] "{count} weitere Frage wartet"
 msgstr[1] "{count} weitere Fragen warten"
 
-#: packages/widget/src/task-strip.ts:94
+#: packages/widget/src/task-strip.ts:97
 msgid "Stop {title}"
 msgstr "{title} beenden"
 
-#: packages/widget/src/task-strip.ts:110
+#: packages/widget/src/task-strip.ts:113
 msgid "{title}: {state}"
 msgstr "{title}: {state}"
 
