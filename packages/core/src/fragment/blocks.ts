@@ -7,6 +7,7 @@
 import { openFence, type CellAlign } from '../markdown.ts';
 import type { ChartType } from './chart.ts';
 import type { Checker } from './checker.ts';
+import { FORM_FORMAT, formText, readForm, type FormBlock } from './form.ts';
 
 export const BLOCKS_MAX = 12;
 const TEXT_MAX = 2_000;
@@ -90,7 +91,14 @@ export interface ButtonsBlock {
   readonly items: readonly string[];
 }
 
-export type FragmentBlock = TextBlock | FiguresBlock | TableBlock | ProgressBlock | ChartBlock | ButtonsBlock;
+export type FragmentBlock =
+  | TextBlock
+  | FiguresBlock
+  | TableBlock
+  | ProgressBlock
+  | ChartBlock
+  | ButtonsBlock
+  | FormBlock;
 export type BlockKind = FragmentBlock['kind'];
 type Of<K extends BlockKind> = Extract<FragmentBlock, { kind: K }>;
 
@@ -311,10 +319,19 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
     },
     text: ({ items }) => items.map((item) => `- ▸ ${inline(item)}`).join('\n'),
   },
+
+  form: {
+    format: FORM_FORMAT,
+    fields: ['fields'],
+    read: readForm,
+    text: (form) => formText(form, inline),
+  },
 };
 
 /** The kinds the person answers with. A fragment has one of them at most, so it is clear what was answered. */
-export const isAnswerable = (block: FragmentBlock): block is ButtonsBlock => block.kind === 'buttons';
+export type AnswerableBlock = ButtonsBlock | FormBlock;
+export const isAnswerable = (block: FragmentBlock): block is AnswerableBlock =>
+  block.kind === 'buttons' || block.kind === 'form';
 
 export const BLOCK_KIND_NAMES = Object.keys(BLOCK_KINDS) as readonly BlockKind[];
 

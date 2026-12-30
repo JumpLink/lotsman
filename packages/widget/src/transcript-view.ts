@@ -90,6 +90,7 @@ import {
   type TranscriptItem,
   answerText,
   type AgentItem,
+  type FormBlock,
   type FragmentAnswers,
   steeredCaption,
   deliveryLabel,
@@ -105,6 +106,7 @@ import { buildConfirmationCard } from './confirmation-card.ts';
 import { buildCodeCard } from './code-view.ts';
 import { CSS } from './css.ts';
 import { FragmentButtons, type AnswerState } from './fragment-buttons.ts';
+import { FragmentForm, startDraft, type FormDraft } from './fragment-form.ts';
 import { previewTexture } from './image-attachment.ts';
 import { fixedPicture, thumbSize } from './image-strip.ts';
 import { buildMediaStrip } from './media-preview.ts';
@@ -221,6 +223,9 @@ function dropRow(row: Gtk.Widget): void {
 
 const monotonicMs = (): number => GLib.get_monotonic_time() / 1000;
 
+/** Between a field that needs the person and the edge of the view. */
+const REVEAL_GAP_PX = 12;
+
 /** Every selectable label at or below `widget`. */
 function selectableLabels(widget: Gtk.Widget, into: Gtk.Label[] = []): Gtk.Label[] {
   if (widget instanceof Gtk.Label && widget.selectable) into.push(widget);
@@ -304,7 +309,15 @@ export class TranscriptView {
   /** The answers among `#rows`, by their row: a grown one is updated in place, not built again. */
   readonly #answers = new WeakMap<Gtk.Widget, AgentMessage>();
   /** What the person answers a fragment with, by its row (`#answerState`). */
-  readonly #buttons = new WeakMap<Gtk.Widget, { readonly id: string; readonly buttons: FragmentButtons }>();
+  readonly #answering = new WeakMap<
+    Gtk.Widget,
+    { readonly id: string; readonly block: FragmentButtons | FragmentForm }
+  >();
+  /**
+   * What is typed in forms and not sent, since rows far from the view are dropped. By time and id: a session's own
+   * ids may come again in another one, and this view shows them all.
+   */
+  readonly #drafts = new Map<string, FormDraft>();
   /** The answers on record, those in the queue and the one that is being sent: by the fragment's id. */
   #answered: FragmentAnswers = new Map();
   #waitingAnswers: FragmentAnswers = new Map();
@@ -1024,17 +1037,52 @@ export class TranscriptView {
     { id, data }: NonNullable<AgentItem['fragment']>,
     follows: boolean,
   ): Gtk.Widget {
-    const made: FragmentButtons[] = [];
-    const row = buildFragmentMessage(item, data, this.#agentName, follows, (block) => {
-      const buttons = new FragmentButtons(block, data.title, (value) =>
-        this.#onAnswer?.({ fragment: id, values: [value] }, answerText(data, [value])),
-      );
-      buttons.update(this.#answerState(id));
-      made.push(buttons);
-      return buttons.widget;
+    const made: (FragmentButtons | FragmentForm)[] = [];
+    const answer = (values: readonly string[]): void =>
+      this.#onAnswer?.({ fragment: id, values }, answerText(data, values));
+    const row = buildFragmentMessage(item, data, this.#agentName, follows, (one) => {
+      const block =
+        one.kind === 'form'
+          ? new FragmentForm(one, data.title, this.#draftOf(`${item.at} ${id}`, one), answer, (field) =>
+              this.#reveal(field),
+            )
+          : new FragmentButtons(one, data.title, answer);
+      block.update(this.#answerState(id));
+      made.push(block);
+      return block.widget;
     });
-    for (const buttons of made) this.#buttons.set(row, { id, buttons });
+    for (const block of made) this.#answering.set(row, { id, block });
     return row;
+  }
+
+  /** Scroll as far as it takes to see `widget`, once what changed with it has its place. */
+  #reveal(widget: Gtk.Widget): void {
+    this.#following = false;
+    this.#followPending = false;
+    GLib.idle_add(GLib.PRIORITY_LOW, () => {
+      const adjustment = this.#scroller.get_vadjustment();
+      const [known, area] = widget.compute_bounds(this.#column);
+      if (!adjustment || !known || !widget.get_mapped()) return GLib.SOURCE_REMOVE;
+      const [top, bottom] = [area.get_y() - REVEAL_GAP_PX, area.get_y() + area.get_height() + REVEAL_GAP_PX];
+      const value = adjustment.get_value();
+      const page = adjustment.get_page_size();
+      adjustment.set_value(Math.min(top, Math.max(value, bottom - page)));
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  /** Whether the person fills in a form. What the agent goes on to say must not push the field away then. */
+  #fillingIn(): boolean {
+    let at = this.#column.get_root()?.get_focus() ?? null;
+    if (!at?.is_ancestor(this.#column)) return false;
+    while (at && at !== this.#column && !at.has_css_class(CSS.formField)) at = at.get_parent();
+    return at !== null && at !== this.#column && at.is_sensitive();
+  }
+
+  #draftOf(key: string, form: FormBlock): FormDraft {
+    const draft = this.#drafts.get(key) ?? startDraft(form);
+    this.#drafts.set(key, draft);
+    return draft;
   }
 
   /** An answer on record outranks one that waits: another device may have been faster. */
@@ -1050,8 +1098,8 @@ export class TranscriptView {
 
   #renderAnswers(): void {
     for (const row of this.#rows) {
-      const one = this.#buttons.get(row);
-      one?.buttons.update(this.#answerState(one.id));
+      const one = this.#answering.get(row);
+      one?.block.update(this.#answerState(one.id));
     }
   }
 
@@ -1361,6 +1409,10 @@ export class TranscriptView {
    */
   #tryFollow(): void {
     if (!this.#followPending) return;
+    if (this.#fillingIn()) {
+      this.#followPending = false;
+      return;
+    }
     const adjustment = this.#scroller.get_vadjustment();
     const end = adjustment ? followTarget(adjustment.get_upper(), adjustment.get_page_size()) : null;
     if (adjustment === null || end === null) {

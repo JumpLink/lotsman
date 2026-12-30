@@ -5,7 +5,8 @@
  * - `LOTSMAN_PROBE_TEXT` (1): the text size, 1.5 for large text.
  * - `PROBE_DARK=1`: the dark style. High contrast: `ADW_DEBUG_HIGH_CONTRAST=1`.
  * - `LOTSMAN_PROBE_SHOT=<file.png>`: a picture of the first case, with `LOTSMAN_PROBE_SHOW=charts` of the charts,
- *   with `tables` of the same as tables, with `buttons` of the answers.
+ *   with `tables` of the same as tables, with `buttons` of the answers,
+ *   with `form` of a form, empty and sent.
  * - `LOTSMAN_PROBE_LOCALE=<dir>`: only the numbers, in the language of the system, with the catalogues in this folder
  *   (`dev/i18n.sh compile` puts them in `app/dist/locale`; German: `LANGUAGE=de LC_ALL=de_DE.UTF-8`).
  *
@@ -239,6 +240,44 @@ const ROOM = {
     { kind: 'buttons', items: ['Harbour view', 'Attic', 'Look for a cheaper one'] },
   ],
 };
+const BOOKING = {
+  title: 'What I need for the booking',
+  summary: 'With this I can write to the house. Nothing is booked yet.',
+  blocks: [
+    {
+      kind: 'form',
+      fields: [
+        { type: 'text', label: 'Name', note: 'As it stands on the door, so that they find you' },
+        {
+          type: 'choice',
+          label: 'Room',
+          options: ['Attic', 'Harbour view, with a small balcony'],
+          value: 'Attic',
+        },
+        { type: 'number', label: 'Nights', min: 1, max: 14, value: 3 },
+        { type: 'date', label: 'From', min: '2026-07-01', max: '2026-08-31' },
+        { type: 'switch', label: 'With breakfast', note: '9 € for each person' },
+        { type: 'text', label: 'Anything else', optional: true },
+      ],
+    },
+  ],
+};
+const LONG_FORM = {
+  title: 'W'.repeat(100),
+  summary: 'Long words.',
+  blocks: [
+    {
+      kind: 'form',
+      fields: [
+        { type: 'text', label: 'W'.repeat(80), note: 'W'.repeat(120), value: 'W'.repeat(400) },
+        { type: 'choice', label: '<b>a</b>', options: ['W'.repeat(80), '&amp;'], optional: true },
+        { type: 'number', label: 'W'.repeat(79), max: 1e9, step: 0.0001, value: 999999999.1234 },
+        { type: 'date', label: 'b', optional: true, value: '2026-09-30' },
+        { type: 'switch', label: 'W'.repeat(78) },
+      ],
+    },
+  ],
+};
 const choice = (title: string, ...items: string[]) => ({
   title,
   summary: 'It takes a minute either way.',
@@ -251,6 +290,159 @@ const LONG = choice(
   'Stay one night more',
   'Nothing yet',
 );
+
+/** A form: what stands in it stays, what is wrong is said, and it is sent once. */
+async function form(): Promise<void> {
+  const given: [FragmentAnswer, string][] = [];
+  const { view, window } = await stage([ask('Book it, please.'), show('f1', BOOKING)], false, {
+    onAnswer: (answer, text) => void given.push([answer, text]),
+  });
+  const card = (): Gtk.Widget => withClass(view.widget, 'lotsman-fragment')[0]!;
+  const all = <T extends Gtk.Widget>(type: new (...args: never[]) => T): T[] =>
+    [...descendants(card())].filter((each): each is T => each instanceof type);
+  const send = (): Gtk.Button => (withClass(card(), 'lotsman-fragment-button') as Gtk.Button[]).at(-1)!;
+  const said = (): string =>
+    (withClass(card(), 'lotsman-form-problem') as Gtk.Label[])
+      .flatMap((each) => (each.visible ? [each.label] : []))
+      .join('|');
+  const type = (index: number, text: string): void => void (all(Gtk.Entry)[index]!.text = text);
+  if (SHOT && GLib.getenv('LOTSMAN_PROBE_SHOW') === 'form') shoot(window, SHOT);
+
+  const targets = [...all(Gtk.Entry), ...all(Gtk.CheckButton), ...all(Gtk.Button)];
+  const small = targets.filter((each) => {
+    const [, area] = each.compute_bounds(view.widget);
+    return area.get_width() < 44 || area.get_height() < 44;
+  });
+  check('a field is 44 px to press', small.length === 0, `${small.join()} of ${targets.length}`);
+  check('no field takes the focus', !window.focusWidget?.is_ancestor(card()), String(window.focusWidget));
+
+  type(1, '99');
+  send().emit('clicked');
+  check(
+    'what is wrong is said, and nothing is sent',
+    said() === 'Fill this in|From 1 to 14|Choose a day' && given.length === 0,
+    said(),
+  );
+  const at = window.focusWidget;
+  check('the first of them has the focus', !!at?.is_ancestor(all(Gtk.Entry)[0]!), String(at));
+  await pause(300);
+  if (SHOT) shoot(window, SHOT.replace('.png', '-problems.png'));
+
+  type(0, 'A. Example');
+  all(Gtk.Entry)[0]!.emit('activate');
+  type(1, '4');
+  (withClass(card(), 'lotsman-form-step') as Gtk.Button[])[1]!.emit('clicked');
+  all(Gtk.CheckButton)[1]!.active = true;
+  all(Gtk.Switch)[0]!.active = true;
+  all(Gtk.ToggleButton)[0]!.active = true;
+  await pause(100);
+  const calendar = all(Gtk.Calendar)[0]!;
+  if (SHOT) shoot(window, SHOT.replace('.png', '-calendar.png'));
+  const wheels = [...Array(calendar.observe_controllers().get_n_items()).keys()].filter((index) => {
+    const one = calendar.observe_controllers().get_item(index);
+    return one instanceof Gtk.EventControllerScroll && one.propagationPhase !== Gtk.PropagationPhase.NONE;
+  });
+  check('the wheel does not turn the calendar', wheels.length === 0, wheels.length);
+  const marked = calendar.get_date().format('%Y-%m-%d')!;
+  const face = [...descendants(all(Gtk.ToggleButton)[0]!)].flatMap((each) =>
+    each instanceof Gtk.Label ? [each.label] : [],
+  );
+  check(
+    'the marked day is one it takes, and the chosen one',
+    marked >= '2026-07-01' && marked <= '2026-08-31' && face[0]!.startsWith(`${calendar.day} `),
+    `${marked}, ${face.join()}`,
+  );
+  calendar.set_date(GLib.DateTime.new_local(2026, 8, 1, 12, 0, 0)!);
+  view.appendEntries([say('There is no hurry.')]);
+  await pause(300);
+  check(
+    'what is typed stays when more comes',
+    all(Gtk.Entry)[0]!.text === 'A. Example',
+    all(Gtk.Entry)[0]!.text,
+  );
+  view.setEntries([]);
+  view.setEntries([ask('Book it, please.'), show('f1', BOOKING)]);
+  await pause(300);
+  check('and when the row is built again', all(Gtk.Entry)[0]!.text === 'A. Example', all(Gtk.Entry)[0]!.text);
+
+  send().grab_focus();
+  send().emit('clicked');
+  const values = ['A. Example', 'Harbour view, with a small balcony', '5', '2026-08-01', '✓', ''];
+  check(
+    'it gives every value',
+    JSON.stringify(given[0]?.[0].values) === JSON.stringify(values),
+    given[0]?.[1],
+  );
+  const [answer, text] = given[0]!;
+  const line: TranscriptEntry = { ...ask(text), at: '2026-12-01T10:01:00.000Z', answers: answer };
+  view.sendingAnswer(answer);
+  view.appendEntries([line]);
+  view.answerSettled(answer);
+  send().emit('clicked');
+  const off = all(Gtk.Entry).every((each) => !each.is_sensitive());
+  check('it is sent once, and can be read', off && given.length === 1, given.length);
+  check('"Send" keeps the focus', send() === window.focusWidget, String(window.focusWidget));
+  await pause(300);
+  if (SHOT) shoot(window, SHOT.replace('.png', '-sent.png'));
+  check('nothing is drawn while a sent form rests', ...(await rests(window)));
+  view.cutAt(line.at);
+  await pause(50);
+  check(
+    'a reset opens it with what was sent',
+    all(Gtk.Entry)[1]!.is_sensitive() && all(Gtk.Entry)[1]!.text === '5',
+    all(Gtk.Entry)[1]!.text,
+  );
+  check('the window keeps its width with a form', window.get_width() === WIDTH, `${window.get_width()}px`);
+  window.destroy();
+
+  // Low enough that the form does not fit: what matters is where the field is.
+  const low = await stage(
+    [ask('Book it.'), show('f1', BOOKING), say('Take your time.')],
+    true,
+    { onAnswer: () => undefined },
+    420,
+  );
+  const inView = (widget: Gtk.Widget): boolean => {
+    const [, area] = widget.compute_bounds(low.view.widget);
+    return area.get_y() >= 0 && area.get_y() + area.get_height() <= low.view.widget.get_height();
+  };
+  const fields = withClass(low.view.widget, 'lotsman-form-field');
+  low.view.followEnd();
+  await pause(200);
+  const before = inView(fields[0]!);
+  (withClass(low.view.widget, 'lotsman-fragment-button') as Gtk.Button[]).at(-1)!.emit('clicked');
+  await pause(300);
+  check(
+    'a field that needs the person comes into view',
+    !before && inView(fields[0]!),
+    `${before}, then ${inView(fields[0]!)}`,
+  );
+  fields.at(-1)!.get_last_child()!.get_prev_sibling()!.grab_focus();
+  low.view.followEnd();
+  await pause(300);
+  const seen = inView(fields.at(-1)!);
+  for (let i = 0; i < 8; i++) {
+    low.view.appendEntries([
+      say(` And one more thing, number ${i}, which is long enough for a line of its own.\n\n`),
+    ]);
+    await pause(120);
+  }
+  check(
+    'it stays there while the agent goes on',
+    seen && inView(fields.at(-1)!),
+    `${seen}, then ${inView(fields.at(-1)!)}`,
+  );
+  low.window.destroy();
+
+  const elsewhere = await stage([ask('Book it.'), show('f1', BOOKING), line], false, {
+    onAnswer: () => undefined,
+  });
+  const shown = [...descendants(elsewhere.view.widget)].flatMap((each) =>
+    each instanceof Gtk.Entry ? [each.text] : [],
+  );
+  check('one answered on another device shows its values', shown.join() === 'A. Example,5,', shown.join());
+  elsewhere.window.destroy();
+}
 
 /** The answers, in every state there is. */
 async function answers(): Promise<void> {
@@ -344,10 +536,11 @@ async function stage(
   entries: readonly TranscriptEntry[],
   streaming = false,
   options: ConstructorParameters<typeof TranscriptView>[0] = {},
+  height = HEIGHT,
 ) {
   const view = new TranscriptView(options);
   view.setAgentName('Agent');
-  const window = new Adw.Window({ defaultWidth: WIDTH, defaultHeight: HEIGHT, content: view.widget });
+  const window = new Adw.Window({ defaultWidth: WIDTH, defaultHeight: height, content: view.widget });
   window.present();
   view.setEntries([]);
   view.setStreaming(streaming);
@@ -400,6 +593,7 @@ async function numbers(): Promise<void> {
 async function main(): Promise<void> {
   if (LOCALE) return numbers();
   await answers();
+  await form();
   {
     const { view, window } = await stage([
       ask('What would three nights by the sea cost? And where is the release?'),
@@ -530,7 +724,10 @@ async function main(): Promise<void> {
   for (const text of [1, 1.5]) {
     const dpi = settings.gtkXftDpi;
     settings.gtkXftDpi = Math.round(96 * 1024 * text);
-    const { view, window } = await stage([ask('Show it'), show('c1', HOSTILE)]);
+    const { view, window } = await stage([ask('Show it'), show('c1', HOSTILE), show('c2', LONG_FORM)]);
+    for (const each of descendants(view.widget)) if (each instanceof Gtk.ToggleButton) each.active = true;
+    const calendars = [...descendants(view.widget)].filter((each) => each instanceof Gtk.Calendar).length;
+    check('a calendar is open among them', calendars === 1, calendars);
     const least = view.scroller.measure(Gtk.Orientation.HORIZONTAL, -1)[0];
     check(`the longest words fit 360px at ${text}× text`, least <= 360, `needs ${least}px`);
     const words = [...descendants(view.widget)].flatMap((each) =>

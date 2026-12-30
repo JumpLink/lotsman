@@ -235,6 +235,29 @@ button.lotsman-tool-row-opens {
   min-height: 34px;
   font-weight: normal;
 }
+/* A form: 44 px to press or to type in, the options of a choice close together. */
+.lotsman-form-entry {
+  min-height: 44px;
+}
+.lotsman-form-step {
+  min-width: 34px;
+  min-height: 34px;
+}
+.lotsman-form-option {
+  min-height: 38px;
+  border-spacing: 8px;
+}
+/* Seven columns have to fit into 360 px with large text too. */
+.lotsman-form-calendar {
+  font-size: 0.9em;
+}
+.lotsman-form-problem {
+  color: var(--error-color);
+}
+/* Sent, it is there to be read: off, but not as pale as what cannot be used. */
+.lotsman-form-sent {
+  --disabled-opacity: 0.85;
+}
 .lotsman-fragment-value {
   font-size: 1.4em;
   font-weight: 700;
@@ -586,6 +609,14 @@ export const CSS = {
   fragmentHead: 'lotsman-fragment-head',
   fragmentFollows: 'lotsman-fragment-follows',
   fragmentButton: 'lotsman-fragment-button',
+  /** One field with its label. While the focus is in it, the transcript stays where it is. */
+  formField: 'lotsman-form-field',
+  formEntry: 'lotsman-form-entry',
+  formStep: 'lotsman-form-step',
+  formOption: 'lotsman-form-option',
+  formProblem: 'lotsman-form-problem',
+  formCalendar: 'lotsman-form-calendar',
+  formSent: 'lotsman-form-sent',
   chart: 'lotsman-chart',
   chartSwitch: 'lotsman-chart-switch',
   fragmentTable: 'lotsman-fragment-table',

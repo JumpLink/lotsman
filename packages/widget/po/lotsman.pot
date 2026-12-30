@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 11:40+0100\n"
+"POT-Creation-Date: 2026-12-30 12:01+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1189,6 +1189,11 @@ msgctxt "date"
 msgid "{day} {month}"
 msgstr ""
 
+#: packages/core/src/day.ts:34
+msgctxt "date"
+msgid "{day} {year}"
+msgstr ""
+
 #: packages/core/src/delivery.ts:182 packages/widget/src/ask-card.ts:98
 msgid "Not answered"
 msgstr ""
@@ -2155,7 +2160,7 @@ msgid ""
 "free models."
 msgstr ""
 
-#: packages/core/src/fragment/answer.ts:28
+#: packages/core/src/fragment/answer.ts:29
 msgid "This was answered already, so nothing was sent."
 msgstr ""
 
@@ -2163,6 +2168,58 @@ msgstr ""
 #: packages/core/src/fragment/chart.ts:71
 msgctxt "decimal sign"
 msgid "."
+msgstr ""
+
+#: packages/core/src/fragment/form.ts:235
+msgid "Write a number like {example}"
+msgstr ""
+
+#: packages/core/src/fragment/form.ts:244
+msgid "Choose one"
+msgstr ""
+
+#: packages/core/src/fragment/form.ts:245
+#: packages/widget/src/fragment-form.ts:297
+msgid "Choose a day"
+msgstr ""
+
+#: packages/core/src/fragment/form.ts:245
+msgid "Fill this in"
+msgstr ""
+
+#: packages/core/src/fragment/form.ts:248
+#: packages/core/src/fragment/form.ts:258
+msgid "This does not fit here"
+msgstr ""
+
+#: packages/core/src/fragment/form.ts:254
+msgid "Only whole numbers"
+msgstr ""
+
+#: packages/core/src/fragment/form.ts:255
+msgid "At most {count} decimal"
+msgid_plural "At most {count} decimals"
+msgstr[0] ""
+msgstr[1] ""
+
+#: packages/core/src/fragment/form.ts:281
+msgid "From {least} to {most}"
+msgstr ""
+
+#: packages/core/src/fragment/form.ts:283
+msgid "Not before {day}"
+msgstr ""
+
+#: packages/core/src/fragment/form.ts:284
+msgid "Not after {day}"
+msgstr ""
+
+#: packages/core/src/fragment/form.ts:286
+msgid "At least {least}"
+msgstr ""
+
+#: packages/core/src/fragment/form.ts:287
+msgid "At most {most}"
 msgstr ""
 
 #: packages/core/src/free-models.ts:76
@@ -3261,8 +3318,8 @@ msgid ""
 msgstr ""
 
 #: packages/core/src/steering.ts:80 packages/widget/src/talk-view.ts:315
-#: packages/widget/src/transcript-view.ts:337
-#: packages/widget/src/transcript-view.ts:1163
+#: packages/widget/src/transcript-view.ts:347
+#: packages/widget/src/transcript-view.ts:1182
 msgid "Send again"
 msgstr ""
 
@@ -3793,7 +3850,7 @@ msgid "Copy"
 msgstr ""
 
 #: packages/widget/src/agent-message.ts:88
-#: packages/widget/src/fragment-card.ts:71
+#: packages/widget/src/fragment-card.ts:72
 msgid "Copy answer"
 msgstr ""
 
@@ -3811,7 +3868,7 @@ msgstr ""
 
 #: packages/widget/src/ask-card.ts:74 packages/widget/src/composer.ts:117
 #: packages/widget/src/composer.ts:668 packages/widget/src/composer.ts:672
-#: packages/widget/src/talk-view.ts:168
+#: packages/widget/src/fragment-form.ts:73 packages/widget/src/talk-view.ts:168
 msgid "Send"
 msgstr ""
 
@@ -4210,12 +4267,33 @@ msgstr ""
 msgid "Not Available in This App"
 msgstr ""
 
-#: packages/widget/src/fragment-buttons.ts:102
+#: packages/widget/src/fragment-buttons.ts:109
 msgid "Answered"
 msgstr ""
 
-#: packages/widget/src/fragment-buttons.ts:104
+#: packages/widget/src/fragment-buttons.ts:111
 msgid "Waiting to be sent"
+msgstr ""
+
+#: packages/widget/src/fragment-form.ts:136
+msgid "{label} (optional)"
+msgstr ""
+
+#: packages/widget/src/fragment-form.ts:235
+msgid "Less"
+msgstr ""
+
+#: packages/widget/src/fragment-form.ts:236
+msgid "More"
+msgstr ""
+
+#: packages/widget/src/fragment-form.ts:248
+msgid "No answer"
+msgstr ""
+
+#: packages/widget/src/fragment-form.ts:287
+#: packages/widget/src/fragment-form.ts:290
+msgid "Leave empty"
 msgstr ""
 
 #: packages/widget/src/image-strip.ts:24
@@ -4279,7 +4357,7 @@ msgstr ""
 #: packages/widget/src/login-dialog.ts:206
 #: packages/widget/src/login-dialog.ts:347
 #: packages/widget/src/login-dialog.ts:391
-#: packages/widget/src/transcript-view.ts:1163
+#: packages/widget/src/transcript-view.ts:1182
 msgid "Continue"
 msgstr ""
 
@@ -4817,50 +4895,50 @@ msgstr ""
 msgid "Cut off"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:474
+#: packages/widget/src/transcript-view.ts:484
 msgid "Show earlier messages"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1047
+#: packages/widget/src/transcript-view.ts:1066
 msgid "You can only read along here."
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1441
+#: packages/widget/src/transcript-view.ts:1460
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1524
+#: packages/widget/src/transcript-view.ts:1543
 msgid "From {session} on {device}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1577
+#: packages/widget/src/transcript-view.ts:1596
 msgid "Image in your message"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1693
+#: packages/widget/src/transcript-view.ts:1712
 msgid "Tool call"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1733
+#: packages/widget/src/transcript-view.ts:1752
 msgid "Read more on {site}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1738
+#: packages/widget/src/transcript-view.ts:1757
 msgid "Explanation from the agent"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1753
+#: packages/widget/src/transcript-view.ts:1772
 msgid ""
 "This chat ran on {before}. Now it runs on {model}. You can change it below."
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1754
+#: packages/widget/src/transcript-view.ts:1773
 msgid ""
 "The effort of this chat was {before}. Now it is {effort}. You can change it "
 "below."
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1763
+#: packages/widget/src/transcript-view.ts:1782
 msgid "Now running on {model}"
 msgstr ""
 

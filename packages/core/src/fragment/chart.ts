@@ -66,7 +66,7 @@ export const chartPortion = (value: number, { min, max }: Pick<ChartScale, 'min'
   (value - min) / (max - min);
 
 /** Between the whole part of a number and the rest, in the language of the interface and not of the system. */
-const decimalSign = (): string =>
+export const decimalSign = (): string =>
   // TRANSLATORS: The decimal sign of numbers in your language, as in 18.5
   _p('decimal sign', '.');
 

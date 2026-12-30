@@ -71,8 +71,10 @@ export default async () => {
         JSON.parse(json!),
       );
       expect(examples.map(({ kind }) => kind)).toStrictEqual([...BLOCK_KIND_NAMES]);
-      const check = checkFragment({ ...GOOD, blocks: examples });
-      expect(check.ok ? [] : check.problems).toStrictEqual([]);
+      for (const example of examples) {
+        const check = checkFragment({ ...GOOD, blocks: [example] });
+        expect(check.ok ? [] : check.problems).toStrictEqual([]);
+      }
       expect(await said(showTool('show', 'ask'), { ...GOOD, help: true })).toContain('ERROR');
     });
 

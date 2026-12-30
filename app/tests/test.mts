@@ -191,6 +191,7 @@ import showTool from './unit/mcp/show-tool.test.ts';
 import fragmentCalls from './unit/core/fragment-calls.test.ts';
 import fragmentAnswer from './unit/core/fragment-answer.test.ts';
 import fragmentChart from './unit/core/fragment-chart.test.ts';
+import fragmentForm from './unit/core/fragment-form.test.ts';
 import lockNotice from './unit/core/lock-notice.test.ts';
 
 import users from './unit/listen/users.test.ts';
@@ -456,6 +457,7 @@ run({
   fragmentCalls,
   fragmentAnswer,
   fragmentChart,
+  fragmentForm,
   showTool,
   lockNotice,
   users,
