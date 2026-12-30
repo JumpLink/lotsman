@@ -4,13 +4,16 @@
  * viewer.
  *
  *   gjsify workspace lotsman-cli build && gjsify workspace lotsman-cli build:app:dev
- *   <werkstatt>/scripts/headless-run --size 900x800 -- node scripts/probes/open-page.mjs window|listen|device [listen]
+ *   <werkstatt>/scripts/headless-run --size 900x800 -- node scripts/probes/open-page.mjs window|listen|device|flatpak [listen]
  *
  * In `listen` a `lotsman listen` of this run's own has the session and keeps the page, and the window reads it.
  * In `device` another device has it, a process of its own (`app/tests/probes/standin-device.ts`), and the window fetches
  * the page over the channel between them. Nothing of it may be written here, and once that device is gone the card has to
  * say so. With `listen` behind it the channel is held by a `lotsman listen` here. This runs in a network of its own, or the beacon of the probe would reach the person's devices. Before:
  *   gjsify build app/tests/probes/standin-device.ts --app node --outfile app/dist/standin-device.mjs
+ *
+ * In `flatpak` it is the installed Flatpak, `flatpak --user install eu.jumplink.Lotsman.flatpak` with a `FLATPAK_USER_DIR` of
+ * its own, which has to be set here too. Nothing has to be built then.
  *
  * The stand-in shows a page of 100 KB from a file of the working folder. The probe presses "Open Page", looks at the
  * viewer's process and its limit, reads what the page wrote into the entry, says no to its link, and closes the
@@ -32,6 +35,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,8 +44,13 @@ import { fileURLToPath } from 'node:url';
 
 const how = process.argv[2];
 const LIB = process.env.HEADLESS_RUN_LIB;
-if (!['window', 'listen', 'device'].includes(how) || !LIB) {
-  console.error('usage, under headless-run: open-page.mjs window|listen|device [listen]');
+const isFlatpak = how === 'flatpak';
+if (
+  !['window', 'listen', 'device', 'flatpak'].includes(how) ||
+  !LIB ||
+  (isFlatpak && !process.env.FLATPAK_USER_DIR)
+) {
+  console.error('usage, under headless-run: open-page.mjs window|listen|device|flatpak [listen]');
   process.exit(2);
 }
 const isRemote = how === 'device';
@@ -59,13 +68,17 @@ if (isRemote && !process.env.PROBE_NETWORK) {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const home = mkdtempSync(join(tmpdir(), 'lotsman-page-'));
 const at = (...parts) => join(home, ...parts);
-for (const dir of ['bin', 'run', 'work', 'config/lotsman-devel', 'data', 'state', 'cache', 'tmp'])
+const APP = 'eu.jumplink.Lotsman';
+/** Where the app has its folders: a Flatpak has its own names for them, and is no development copy. */
+const inApp = (name) => (isFlatpak ? join('.var/app', APP, name === 'state' ? '.local/state' : name) : name);
+const CONFIG = join(inApp('config'), isFlatpak ? 'lotsman' : 'lotsman-devel');
+for (const dir of ['bin', 'run', 'work', CONFIG, inApp('data'), inApp('state'), 'cache', 'tmp'])
   mkdirSync(at(dir), { recursive: true, mode: 0o700 });
 for (const [file, value] of [
   ['users.json', { version: 1, users: [{ id: 'me', addresses: [] }] }],
   ['profiles.json', { version: 1, profiles: [{ id: 'public', data: 'public' }] }],
 ])
-  writeFileSync(at('config/lotsman-devel', file), JSON.stringify(value), { mode: 0o600 });
+  writeFileSync(at(CONFIG, file), JSON.stringify(value), { mode: 0o600 });
 // `systemd-run` finds the user manager here; everything else in this folder is the probe's own.
 symlinkSync(join(process.env.XDG_RUNTIME_DIR, 'systemd'), at('run/systemd'));
 
@@ -88,13 +101,20 @@ const fragment = {
   summary: 'The first takes three days, the second takes two.',
   blocks: [{ kind: 'page', file: at('work/plans.html') }],
 };
+// An agent on this computer cannot start the tools at `/app/bin/lotsman`, so in a Flatpak only the shipped one has them.
+// The stand-in is told a way that works from here.
+const [own, reachable] = [
+  '"command":"/app/bin/lotsman","args":["mcp"',
+  `"command":"flatpak","args":["--user","run","--command=lotsman","${APP}","mcp"`,
+];
+const toolsOnHost = isFlatpak ? `sed -u '${`s|${own}|${reachable}|`.replaceAll('[', '\\[')}' | ` : '';
 writeFileSync(
   at('bin/opencode'),
   `#!/bin/sh
 [ "$1" = acp ] || exit 1
 export LOTSMAN_STANDIN_DELAY_MS=0 LOTSMAN_STANDIN_CHUNKS=1
 export LOTSMAN_STANDIN_CALLS='${JSON.stringify([['lotsman', 'lotsman_show', fragment]])}'
-exec node "${ROOT}/scripts/stand-in-agent.mjs"
+${toolsOnHost}exec node "${ROOT}/scripts/stand-in-agent.mjs"
 `,
   { mode: 0o755 },
 );
@@ -133,9 +153,37 @@ async function until(what, look, ms = 25_000) {
   throw new Error(`waited ${ms / 1000} s in vain: ${what}`);
 }
 const children = [];
+if (isFlatpak) {
+  // The agent runs on this computer, in the environment of whoever answers `flatpak-spawn --host`.
+  const handed = ['HOME', 'SHELL', 'PATH', 'XDG_RUNTIME_DIR', 'WAYLAND_DISPLAY', 'FLATPAK_USER_DIR'];
+  spawnSync('dbus-update-activation-environment', handed, { env, stdio: 'inherit' });
+}
 /** The device that keeps the page, in `device`. */
 let other = null;
 function launch(bundle, args, extra) {
+  if (isFlatpak) {
+    const set = Object.entries({
+      ...extra,
+      GSK_RENDERER: 'cairo',
+      // `C.UTF-8` would ignore `LANGUAGE`.
+      LANG: 'en_US.UTF-8',
+      LANGUAGE: env.LANGUAGE,
+      LOTSMAN_DEVICES: '0',
+    });
+    const run = [
+      'flatpak',
+      '--user',
+      'run',
+      ...set.map(([name, value]) => `--env=${name}=${value}`),
+      APP,
+      ...args,
+    ];
+    const log = at(`${bundle}.log`);
+    children.push(
+      spawn('sh', ['-c', 'exec "$@" >>"$0" 2>&1', log, ...run], { env, stdio: 'ignore', detached: true }),
+    );
+    return;
+  }
   const child = spawn(
     'sh',
     [
@@ -161,6 +209,14 @@ const read = (path) => {
 /** The processes of viewers this window started: the scope's name has its process id. */
 const viewers = () =>
   readdirSync('/proc').filter((pid) => {
+    if (isFlatpak) {
+      // Its scope has the number of an instance, and those of this run are in our own runtime folder.
+      const id = /app-flatpak-.*-(\d+)\.scope$/m.exec(
+        /^\d+$/.test(pid) ? read(`/proc/${pid}/cgroup`) : '',
+      )?.[1];
+      if (!id || !existsSync(at('run/.flatpak', id))) return false;
+      return /^\/usr\/bin\/gjs\0-m\0.*page-viewer/.test(read(`/proc/${pid}/cmdline`));
+    }
     const unit = /lotsman-page-(\d+)-/.exec(/^\d+$/.test(pid) ? read(`/proc/${pid}/cgroup`) : '');
     return unit !== null && read(`/proc/${unit[1]}/environ`).includes(`HOME=${home}\0`);
   });
@@ -182,7 +238,7 @@ const shot = (name) => {
     spawnSync('gjs', ['-m', join(LIB, 'window-shot.js'), 'capture', `${process.env.PROBE_SHOT}-${name}.png`]);
 };
 const files = () => {
-  const dir = at('data');
+  const dir = at(inApp('data'));
   return readdirSync(dir, { recursive: true }).map((name) => join(dir, name));
 };
 
@@ -242,11 +298,14 @@ try {
   check(viewers().length === 0, 'nothing runs before the person presses');
   click('PROBE_OPEN', small ? (isRemote ? '74,299' : '74,260') : '333,305');
   await until('a viewer runs', () => viewers().length > 0);
-  owner = /lotsman-page-(\d+)-/.exec(read(`/proc/${viewers()[0]}/cgroup`))[1];
+  if (!isFlatpak) owner = /lotsman-page-(\d+)-/.exec(read(`/proc/${viewers()[0]}/cgroup`))[1];
+  if (isFlatpak) await until('its limit is set', () => limit(viewers()[0]) !== 'max', 3000);
   check(limit(viewers()[0]) === String(allowed), 'the viewer runs under its memory limit');
   await sleep(4000);
   shot('question');
-  click('PROBE_NO', small ? '92,470' : '360,510');
+  // The runtime has other fonts than this computer, and the question is less high.
+  if (isFlatpak) click('PROBE_NO', small ? '105,412' : '367,453');
+  else click('PROBE_NO', small ? '92,470' : '360,510');
   await sleep(800);
   shot('open');
   if (isRemote) {
@@ -260,7 +319,9 @@ try {
   await until('no viewer is left', () => viewers().length === 0, 8000);
   await sleep(1000);
   shot('after');
-  const isThere = read(`/proc/${owner}/environ`).includes(`HOME=${home}\0`);
+  const isThere = isFlatpak
+    ? children.at(-1).exitCode === null && children.at(-1).signalCode === null
+    : read(`/proc/${owner}/environ`).includes(`HOME=${home}\0`);
   check(
     isThere === small,
     small ? 'back ends the page, and the window stays' : 'the page ends with the window',
@@ -283,7 +344,7 @@ try {
   // The entry of a chat on another device is kept in memory only: there the picture shows it.
   if (!isRemote) {
     const unsent = files().concat(
-      readdirSync(at('state'), { recursive: true }).map((name) => at('state', name)),
+      readdirSync(at(inApp('state')), { recursive: true }).map((name) => at(inApp('state'), name)),
     );
     check(
       unsent.some(
@@ -315,6 +376,9 @@ try {
     }
   }
   await sleep(1500);
+  // Mounted by the document portal of this run's bus, which ends after us.
+  if (isFlatpak) spawnSync('fusermount3', ['-uz', at('run/doc')], { stdio: 'ignore' });
+  if (existsSync(at('run/systemd'))) unlinkSync(at('run/systemd'));
   rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 process.exit(failed === 0 ? 0 : 1);
