@@ -4,7 +4,9 @@ Notable changes to Lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
-## Unreleased
+## 0.12.0 — 2026-12-31
+
+Agents can show cards, charts, forms and pages of their own in the chat.
 
 ### Added
 

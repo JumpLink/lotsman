@@ -8,8 +8,8 @@ Two things ship from one tag `vX.Y.Z`, both from [release.yml](../.github/workfl
   to npm by the `npm` job. All four share one version, and the job refuses a tag that disagrees with
   it.
 
-`@lotsman/page` is not published yet (`private`): nothing uses it before the chat has a card that opens a page. Then
-its name needs a [first publish](#first-publish-of-a-new-name-once-per-package) by hand, and it goes into the lists of
+`@lotsman/page` is not published yet (`private`): the app has it in its bundles, and an embedding app can open pages in a way of
+its own. When a host wants it, its name needs a [first publish](#first-publish-of-a-new-name-once-per-package) by hand, and it goes into the lists of
 `release.yml` and `scripts/check-embed-host`.
 
 ## Cutting a release
