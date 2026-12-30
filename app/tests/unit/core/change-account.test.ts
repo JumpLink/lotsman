@@ -12,6 +12,7 @@ import {
   composerSettings,
   conversationRecord,
   emptyConfigRow,
+  endTasksQuestion,
   limitNotice,
   noticeOnRecord,
   NO_MCP_TOGGLES,
@@ -331,6 +332,48 @@ export default async () => {
       expect(h.log).toStrictEqual(['open first']);
       h.agents.first.releaseTurn();
       await turn;
+    });
+
+    await it('while a script runs in the background, unless the person lets it end', async () => {
+      const h = chat();
+      await h.session.prompt('start it');
+      const script = { sessionUpdate: 'async_task_spawned', asyncTaskId: 's', taskType: 'shell' };
+      h.agents.first.pushUpdate(ID, { ...script, name: 'long tests' });
+      while (!h.session.tasksRunning) await new Promise((r) => setTimeout(r, 1));
+      expect(await refusal(h.session.changeAccount('work'))).toContain('background');
+      expect(h.session.tasksRunning).toBe(true);
+      expect(h.log).toStrictEqual(['open first']);
+
+      await h.session.changeAccount('work', true);
+      expect(h.record().agentAccount).toBe('work');
+      expect(h.session.tasksRunning).toBe(false);
+      await h.session.prompt('and now');
+      await h.session.prompt('and then');
+      const [first, second] = h.agents.work.prompts.map((prompt) => JSON.stringify(prompt));
+      expect(first).toContain('long tests');
+      expect(first).toContain('and now');
+      expect(second).not.toContain('long tests');
+    });
+
+    await it('a move that fails after that keeps the account, and the agent still hears of the script', async () => {
+      const h = chat();
+      await h.session.prompt('start it');
+      const script = { sessionUpdate: 'async_task_spawned', asyncTaskId: 's', taskType: 'shell' };
+      h.agents.first.pushUpdate(ID, { ...script, name: 'long tests' });
+      while (!h.session.tasksRunning) await new Promise((r) => setTimeout(r, 1));
+      h.fail.move = new Error('disk full');
+      expect(await refusal(h.session.changeAccount('work', true))).toContain('disk full');
+      expect('agentAccount' in h.record()).toBe(false);
+      await h.session.prompt('and now');
+      expect(JSON.stringify(h.agents.first.prompts.at(-1))).toContain('long tests');
+    });
+
+    await it('the question names three of what runs and counts the rest', () => {
+      const { body } = endTasksQuestion(['a', 'b', 'c', 'd', 'e']);
+      expect(body).toContain('“c”');
+      expect(body).not.toContain('“d”');
+      expect(body).toContain('and 2 more');
+      expect(endTasksQuestion(['a']).body).not.toContain('more');
     });
 
     await it('without its folder, and where no account can be changed', async () => {

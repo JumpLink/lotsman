@@ -187,7 +187,7 @@ import {
 import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
 import { questionLine } from './questions/question-line.ts';
-import { accountEntry, onAccountRef, type AccountMove } from './change-account.ts';
+import { accountEntry, endedTasksNote, onAccountRef, type AccountMove } from './change-account.ts';
 import type { LostFolderView } from './disk/lost-folder.ts';
 import { NotRestoredError } from './disk/saved-folder.ts';
 import {
@@ -992,6 +992,8 @@ export class AgentSession {
   readonly #returned = new Map<SessionId, ReturnedFolder>();
   /** What a session's agent still has to hear about its folder; newer than a record read before it. */
   readonly #folderNews = new Map<SessionId, FolderNews | null>();
+  /** What a change of the account ended in the background, until the agent has heard of it. */
+  readonly #endedTasks = new Map<SessionId, readonly string[]>();
   /** The session is being loaded in another folder or on another account: a message waits for how that ends. */
   #movingSession: Promise<void> | null = null;
   /** It goes to another account: its agent ends and starts anew, and nothing else may start one. */
@@ -3371,12 +3373,12 @@ export class AgentSession {
    * Go on with another account of the session's agent, with the whole conversation (ADR 0056); `null` is the
    * agent's own login. Sends nothing.
    *
-   * **Nothing is interrupted**: refused while a turn, a script in the background or a question is open. The
-   * agent ends first, because it writes to the session's file until it has, and two agents never hold one
+   * **Nothing is interrupted**: refused while a turn or a question is open, and while something runs in the
+   * background, unless `endTasks` says that the person agreed to end that. The agent ends first, because it writes to the session's file until it has, and two agents never hold one
    * session. The record changes only once the agent has loaded the session on the new account; until then
    * every failure, a crash included, leaves it on the old one.
    */
-  async changeAccount(account: string | null): Promise<void> {
+  async changeAccount(account: string | null, endTasks = false): Promise<void> {
     const session = this.#session;
     const move = this.#toAccount;
     if (!session || session.agentChild || !move)
@@ -3385,13 +3387,15 @@ export class AgentSession {
       this.#turn ||
       this.#rewinding ||
       this.#movingSession ||
-      this.tasksRunning ||
+      this.#toSubagents > 0 ||
       this.permissionWaiting ||
       this.confirmations.pending().length > 0
     )
       throw new Error(
         _('The agent is still working or waits for your answer. Change the account when it has finished.'),
       );
+    if (this.tasksRunning && !endTasks)
+      throw new Error(_('Work still runs in the background. Change the account when it has ended.'));
     if (this.#folderGone(session.cwd)) throw new MissingFolderError(session.cwd);
     const agent: AgentRef = session.agent ?? {
       id: this.#command.id,
@@ -3419,6 +3423,10 @@ export class AgentSession {
     account: string | null,
     move: NonNullable<AgentSessionOptions['toAccount']>,
   ): Promise<void> {
+    // Kept apart from the move: it ends with the agent, also when the chat then stays on its account.
+    const ending = this.tasks.running.map(({ title }) => title);
+    if (ending.length > 0)
+      this.#endedTasks.set(session.id, [...(this.#endedTasks.get(session.id) ?? []), ...ending]);
     await this.#retireAfterPrevious();
     this.#setAttachment({ status: 'none' });
     const stop = new AbortController();
@@ -3511,7 +3519,11 @@ export class AgentSession {
     if (body.startsWith('/')) return body;
     const news = this.#folderNews.get(session.id) ?? null;
     const folder = news === null ? null : folderNote(session.cwd, news);
-    const context = [this.#turnContext?.(), folder, this.#turnNote].filter((part) => part).join('\n\n');
+    const ended = this.#endedTasks.get(session.id);
+    const tasks = ended === undefined ? null : endedTasksNote(ended);
+    const context = [this.#turnContext?.(), folder, tasks, this.#turnNote]
+      .filter((part) => part)
+      .join('\n\n');
     return context ? `${context}\n\n${body}` : body;
   }
 
@@ -3873,10 +3885,13 @@ export class AgentSession {
     const sent = this.#withTurnContext(body, session);
     // Told once the agent answers it: one that dies or refuses before has not heard it, and hears it next time.
     const news = this.#folderNews.get(session.id);
-    let telling = sent !== body && Boolean(news);
+    const ended = this.#endedTasks.get(session.id);
+    let telling = sent !== body && Boolean(news ?? ended);
     const told = (): void => {
       if (!telling) return;
       telling = false;
+      if (this.#endedTasks.get(session.id) === ended) this.#endedTasks.delete(session.id);
+      if (!news) return;
       // Something newer came up meanwhile: the setup is over, and the agent has not heard that.
       if (this.#folderNews.get(session.id) !== news) return;
       this.#folderNews.set(session.id, null);

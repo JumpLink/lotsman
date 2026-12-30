@@ -131,6 +131,7 @@ import {
   accountToGoOnWith,
   continueAfterLimit,
   continueAfterMemory,
+  endTasksQuestion,
   goOnWithLabel,
   type AccountChoice,
   sendAgainHint,
@@ -3204,8 +3205,17 @@ export class LotsmanChat extends Adw.Bin {
   async changeAccount(account: string | null): Promise<boolean> {
     const session = this.openSessionId;
     if (session === null) return false;
+    // Only where a person can see it: a host that moves chats out of sight hears why this one stays.
+    const asks =
+      this.get_mapped() &&
+      this.#agent.tasksRunning &&
+      !this.turnRunning &&
+      !this.#agent.permissionWaiting &&
+      this.#runningTasks.length > 0;
+    if (asks && !(await this.#mayEndTasks())) return false;
+    if (this.openSessionId !== session) return false;
     try {
-      await this.moveToAccount(account);
+      await this.#agent.changeAccount(account, asks);
       return true;
     } catch (error) {
       const body = error instanceof Error ? error.message : String(error);
@@ -3218,6 +3228,19 @@ export class LotsmanChat extends Adw.Bin {
       dialog.present(this);
       return false;
     }
+  }
+
+  /** Whether the person lets what runs in the background end for the change. Cancel is what Escape means. */
+  #mayEndTasks(): Promise<boolean> {
+    const { heading, body, confirm } = endTasksQuestion(this.#runningTasks);
+    const dialog = new Adw.AlertDialog({ heading, body, defaultResponse: 'cancel', closeResponse: 'cancel' });
+    dialog.add_response('cancel', _('Cancel'));
+    dialog.add_response('end', confirm);
+    dialog.set_response_appearance('end', Adw.ResponseAppearance.DESTRUCTIVE);
+    return new Promise((resolve) => {
+      dialog.connect('response', (_dialog, response) => resolve(response === 'end'));
+      dialog.present(this);
+    });
   }
 
   /** The move alone, for a host: throws why the chat stayed where it was. */
