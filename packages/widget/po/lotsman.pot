@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 09:28+0100\n"
+"POT-Creation-Date: 2026-12-30 10:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3501,6 +3501,10 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
+#: packages/core/src/task-strip-pace.ts:66
+msgid "Ended: {title}"
+msgstr ""
+
 #: packages/core/src/transcript-items.ts:643
 msgid "Thought"
 msgid_plural "{n} thoughts"
@@ -4754,11 +4758,11 @@ msgid_plural "{count} more questions wait"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/task-strip.ts:94
+#: packages/widget/src/task-strip.ts:97
 msgid "Stop {title}"
 msgstr ""
 
-#: packages/widget/src/task-strip.ts:110
+#: packages/widget/src/task-strip.ts:113
 msgid "{title}: {state}"
 msgstr ""
 

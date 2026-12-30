@@ -93,6 +93,9 @@ packages/core/src/escape.ts
 packages/core/src/failure.ts
 packages/core/src/files.ts
 packages/core/src/first-run.ts
+packages/core/src/fragment/blocks.ts
+packages/core/src/fragment/checker.ts
+packages/core/src/fragment/fragment.ts
 packages/core/src/free-models.ts
 packages/core/src/hands-free.ts
 packages/core/src/hands-free-view.ts
@@ -231,6 +234,7 @@ packages/core/src/task/request.ts
 packages/core/src/task/run.ts
 packages/core/src/task/session.ts
 packages/core/src/task/skill.ts
+packages/core/src/task-strip-pace.ts
 packages/core/src/task/task.ts
 packages/core/src/throttle.ts
 packages/core/src/time.ts

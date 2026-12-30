@@ -1434,7 +1434,7 @@ export class LotsmanChat extends Adw.Bin {
         onTasks: (view) => {
           this.#runningTasks = view.running.map((task) => task.title);
           this.#runningSubagents = view.running.flatMap((task) => task.childSessionId ?? []);
-          this.#composer?.setTasks(view);
+          this.#composer?.setTasks(view, this.#agent?.snapshot?.sessionId ?? null);
           this.#renderAdapterNotice();
           this.#hostActivity?.();
         },

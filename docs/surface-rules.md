@@ -199,6 +199,8 @@ entire point of the `packages/acp` ↔ `app` split.
   second on the timer of its clock, with no transition between the steps. A turn runs most of the time
   the app is in use, so it may cost no more than a still window plus two frames a second; the probe
   fails above 3 frames a second.
+- What comes and goes above the composer moves the conversation, so it may not follow every event: the task strip
+  shows a task once it has run for five seconds and stays for a moment after the last one (`task-strip-pace.ts`).
 - Every built row costs every changed frame, on screen or not, so the transcript builds a window: the
   newest 150 items on open (40 in the first frame, the rest a few per frame, never while the view moves:
   `fillStep`), 50 older ones per step when the reader rests near the top or presses "Show

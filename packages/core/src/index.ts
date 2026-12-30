@@ -1454,6 +1454,12 @@ export {
   type AgentTasksView,
   type TaskOwner,
 } from './agent-tasks.ts';
+export {
+  TASK_LINE_STAYS_MS,
+  TASK_SHOWN_AFTER_MS,
+  TaskStripPace,
+  type PacedTasks,
+} from './task-strip-pace.ts';
 export type { HostRecord, McpCall, ToolCallRecord } from '@lotsman/session';
 export {
   toTranscriptItems,
