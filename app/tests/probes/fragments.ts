@@ -6,7 +6,8 @@
  * - `PROBE_DARK=1`: the dark style. High contrast: `ADW_DEBUG_HIGH_CONTRAST=1`.
  * - `LOTSMAN_PROBE_SHOT=<file.png>`: a picture of the first case, with `LOTSMAN_PROBE_SHOW=charts` of the charts,
  *   with `tables` of the same as tables, with `buttons` of the answers,
- *   with `form` of a form, empty and sent.
+ *   with `form` of a form, empty and sent, with
+ *   `sliders` of sliders.
  * - `LOTSMAN_PROBE_LOCALE=<dir>`: only the numbers, in the language of the system, with the catalogues in this folder
  *   (`dev/i18n.sh compile` puts them in `app/dist/locale`; German: `LANGUAGE=de LC_ALL=de_DE.UTF-8`).
  *
@@ -262,6 +263,51 @@ const BOOKING = {
     },
   ],
 };
+const PRICE = {
+  title: 'What the trip costs',
+  summary: 'For two people. Move the sliders to see what changes it most.',
+  blocks: [
+    {
+      kind: 'sliders',
+      items: [
+        { name: 'nights', label: 'Nights', min: 1, max: 14, value: 3 },
+        { name: 'room', label: 'Room per night', min: 60, max: 150, step: 5, value: 80, unit: '€' },
+        {
+          name: 'food',
+          label: 'Food for each of you, per day',
+          min: 0,
+          max: 60,
+          step: 2.5,
+          value: 12.5,
+          unit: '€',
+        },
+      ],
+      results: [
+        { name: 'total', label: 'Total', formula: 'nights * (room + 2 * food) + 98', unit: '€' },
+        { label: 'Per person and night', formula: 'total / 2 / nights', unit: '€' },
+      ],
+      send: true,
+    },
+  ],
+};
+const TRY = {
+  title: 'Only to try out',
+  summary: 'Nothing is sent here.',
+  blocks: [
+    {
+      kind: 'sliders',
+      items: [
+        { name: 'a', label: 'W'.repeat(80), min: -1e9, max: 1e9, step: 1e8, value: 0, unit: 'W'.repeat(12) },
+      ],
+      results: [{ label: 'W'.repeat(79), formula: '1 / a', unit: 'W'.repeat(12) }],
+    },
+    {
+      kind: 'sliders',
+      items: [{ name: 'b', label: 'Share', min: 0, max: 1, step: 0.1, value: 0.5 }],
+      results: [{ label: 'Double', formula: 'b * 2' }],
+    },
+  ],
+};
 const LONG_FORM = {
   title: 'W'.repeat(100),
   summary: 'Long words.',
@@ -444,6 +490,106 @@ async function form(): Promise<void> {
   elsewhere.window.destroy();
 }
 
+/** Sliders: the results follow, the wheel does nothing, and they are sent once with what came out. */
+async function sliders(): Promise<void> {
+  const given: [FragmentAnswer, string][] = [];
+  const { view, window } = await stage(
+    [ask('What would it cost?'), show('s1', PRICE), show('s2', TRY)],
+    false,
+    {
+      onAnswer: (answer, text) => void given.push([answer, text]),
+    },
+  );
+  const cards = (): Gtk.Widget[] => withClass(view.widget, 'lotsman-fragment');
+  const scales = (card = 0): Gtk.Scale[] => withClass(cards()[card]!, 'lotsman-slider') as Gtk.Scale[];
+  const results = (card = 0): string =>
+    (withClass(cards()[card]!, 'lotsman-fragment-value') as Gtk.Label[]).map((each) => each.label).join('|');
+  const send = (): Gtk.Button => withClass(cards()[0]!, 'lotsman-fragment-button')[0] as Gtk.Button;
+  if (SHOT && GLib.getenv('LOTSMAN_PROBE_SHOW') === 'sliders') shoot(window, SHOT);
+
+  const heights = scales().map((each) => each.compute_bounds(view.widget)[1].get_height());
+  check(
+    'a slider is 44 px to take hold of',
+    heights.every((each) => each >= 44),
+    heights.join(),
+  );
+  check('the results of the start', results() === '413 €|68.83 €', results());
+  const wheels = scales().flatMap((scale) => {
+    const all = scale.observe_controllers();
+    return [...Array(all.get_n_items()).keys()].filter((index) => {
+      const one = all.get_item(index);
+      return one instanceof Gtk.EventControllerScroll && one.propagationPhase !== Gtk.PropagationPhase.NONE;
+    });
+  });
+  check('the wheel moves none', wheels.length === 0, wheels.length);
+
+  scales()[0]!.set_value(5.4);
+  scales()[1]!.set_value(151);
+  check(
+    'it stands on a step, and the results follow',
+    scales()[0]!.get_value() === 5 && results() === '973 €|97.3 €',
+    `${scales()[0]!.get_value()}: ${results()}`,
+  );
+  scales()[0]!.emit('move-slider', Gtk.ScrollType.STEP_RIGHT);
+  check('an arrow key is one step', scales()[0]!.get_value() === 6, scales()[0]!.get_value());
+  check('one that gives no number says so', results(1) === '–|1', results(1));
+  scales(1)[1]!.set_value(0.7);
+  check('two in one fragment go by themselves', results(1) === '–|1.4', results(1));
+  check(
+    'one without "send" has no button',
+    withClass(cards()[1]!, 'lotsman-fragment-button').length === 0,
+    'none',
+  );
+
+  view.setClosed('This session continues on Desk.');
+  scales()[0]!.set_value(5);
+  send().emit('clicked');
+  check(
+    'where nothing can be written it still calculates',
+    scales()[0]!.is_sensitive() && results() === '973 €|97.3 €' && given.length === 0,
+    results(),
+  );
+  view.setClosed(undefined);
+  await pause(300);
+  if (SHOT) shoot(window, SHOT.replace('.png', '-moved.png'));
+
+  send().grab_focus();
+  send().emit('clicked');
+  const text = given[0]?.[1] ?? '';
+  check(
+    'it gives the values and what came out',
+    text.endsWith('- Total: 973 €\n- Per person and night: 97.3 €'),
+    text,
+  );
+  const [answer] = given[0]!;
+  const line: TranscriptEntry = { ...ask(text), at: '2026-12-01T10:01:00.000Z', answers: answer };
+  view.sendingAnswer(answer);
+  view.appendEntries([line]);
+  view.answerSettled(answer);
+  send().emit('clicked');
+  check(
+    'it is sent once, and stays as it was sent',
+    given.length === 1 &&
+      !scales()[0]!.is_sensitive() &&
+      scales(1)[0]!.is_sensitive() &&
+      send() === window.focusWidget,
+    results(),
+  );
+  await pause(300);
+  if (SHOT) shoot(window, SHOT.replace('.png', '-sent.png'));
+  check('nothing is drawn while sliders rest', ...(await rests(window)));
+  view.setEntries([]);
+  view.setEntries([ask('What would it cost?'), show('s1', PRICE), show('s2', TRY)]);
+  await pause(300);
+  check(
+    'what is set stays when the row is built again',
+    results() + results(1) === '973 €|97.3 €–|1.4',
+    results(1),
+  );
+  check('the window keeps its width with sliders', window.get_width() === WIDTH, `${window.get_width()}px`);
+  window.destroy();
+}
+
 /** The answers, in every state there is. */
 async function answers(): Promise<void> {
   const given: [FragmentAnswer, string][] = [];
@@ -594,6 +740,7 @@ async function main(): Promise<void> {
   if (LOCALE) return numbers();
   await answers();
   await form();
+  await sliders();
   {
     const { view, window } = await stage([
       ask('What would three nights by the sea cost? And where is the release?'),
@@ -724,7 +871,12 @@ async function main(): Promise<void> {
   for (const text of [1, 1.5]) {
     const dpi = settings.gtkXftDpi;
     settings.gtkXftDpi = Math.round(96 * 1024 * text);
-    const { view, window } = await stage([ask('Show it'), show('c1', HOSTILE), show('c2', LONG_FORM)]);
+    const { view, window } = await stage([
+      ask('Show it'),
+      show('c1', HOSTILE),
+      show('c2', LONG_FORM),
+      show('c3', TRY),
+    ]);
     for (const each of descendants(view.widget)) if (each instanceof Gtk.ToggleButton) each.active = true;
     const calendars = [...descendants(view.widget)].filter((each) => each instanceof Gtk.Calendar).length;
     check('a calendar is open among them', calendars === 1, calendars);

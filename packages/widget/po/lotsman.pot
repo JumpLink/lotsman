@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 12:01+0100\n"
+"POT-Creation-Date: 2026-12-30 12:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2160,7 +2160,7 @@ msgid ""
 "free models."
 msgstr ""
 
-#: packages/core/src/fragment/answer.ts:29
+#: packages/core/src/fragment/answer.ts:30
 msgid "This was answered already, so nothing was sent."
 msgstr ""
 
@@ -2179,7 +2179,7 @@ msgid "Choose one"
 msgstr ""
 
 #: packages/core/src/fragment/form.ts:245
-#: packages/widget/src/fragment-form.ts:297
+#: packages/widget/src/fragment-form.ts:308
 msgid "Choose a day"
 msgstr ""
 
@@ -3318,8 +3318,8 @@ msgid ""
 msgstr ""
 
 #: packages/core/src/steering.ts:80 packages/widget/src/talk-view.ts:315
-#: packages/widget/src/transcript-view.ts:347
-#: packages/widget/src/transcript-view.ts:1182
+#: packages/widget/src/transcript-view.ts:354
+#: packages/widget/src/transcript-view.ts:1213
 msgid "Send again"
 msgstr ""
 
@@ -3868,7 +3868,9 @@ msgstr ""
 
 #: packages/widget/src/ask-card.ts:74 packages/widget/src/composer.ts:117
 #: packages/widget/src/composer.ts:668 packages/widget/src/composer.ts:672
-#: packages/widget/src/fragment-form.ts:73 packages/widget/src/talk-view.ts:168
+#: packages/widget/src/fragment-form.ts:73
+#: packages/widget/src/fragment-sliders.ts:47
+#: packages/widget/src/talk-view.ts:168
 msgid "Send"
 msgstr ""
 
@@ -4275,24 +4277,24 @@ msgstr ""
 msgid "Waiting to be sent"
 msgstr ""
 
-#: packages/widget/src/fragment-form.ts:136
+#: packages/widget/src/fragment-form.ts:147
 msgid "{label} (optional)"
 msgstr ""
 
-#: packages/widget/src/fragment-form.ts:235
+#: packages/widget/src/fragment-form.ts:246
 msgid "Less"
 msgstr ""
 
-#: packages/widget/src/fragment-form.ts:236
+#: packages/widget/src/fragment-form.ts:247
 msgid "More"
 msgstr ""
 
-#: packages/widget/src/fragment-form.ts:248
+#: packages/widget/src/fragment-form.ts:259
 msgid "No answer"
 msgstr ""
 
-#: packages/widget/src/fragment-form.ts:287
-#: packages/widget/src/fragment-form.ts:290
+#: packages/widget/src/fragment-form.ts:298
+#: packages/widget/src/fragment-form.ts:301
 msgid "Leave empty"
 msgstr ""
 
@@ -4357,7 +4359,7 @@ msgstr ""
 #: packages/widget/src/login-dialog.ts:206
 #: packages/widget/src/login-dialog.ts:347
 #: packages/widget/src/login-dialog.ts:391
-#: packages/widget/src/transcript-view.ts:1182
+#: packages/widget/src/transcript-view.ts:1213
 msgid "Continue"
 msgstr ""
 
@@ -4895,50 +4897,50 @@ msgstr ""
 msgid "Cut off"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:484
+#: packages/widget/src/transcript-view.ts:491
 msgid "Show earlier messages"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1066
+#: packages/widget/src/transcript-view.ts:1097
 msgid "You can only read along here."
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1460
+#: packages/widget/src/transcript-view.ts:1495
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1543
+#: packages/widget/src/transcript-view.ts:1578
 msgid "From {session} on {device}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1596
+#: packages/widget/src/transcript-view.ts:1631
 msgid "Image in your message"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1712
+#: packages/widget/src/transcript-view.ts:1747
 msgid "Tool call"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1752
+#: packages/widget/src/transcript-view.ts:1787
 msgid "Read more on {site}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1757
+#: packages/widget/src/transcript-view.ts:1792
 msgid "Explanation from the agent"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1772
+#: packages/widget/src/transcript-view.ts:1807
 msgid ""
 "This chat ran on {before}. Now it runs on {model}. You can change it below."
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1773
+#: packages/widget/src/transcript-view.ts:1808
 msgid ""
 "The effort of this chat was {before}. Now it is {effort}. You can change it "
 "below."
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1782
+#: packages/widget/src/transcript-view.ts:1817
 msgid "Now running on {model}"
 msgstr ""
 

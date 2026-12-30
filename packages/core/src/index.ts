@@ -1588,14 +1588,25 @@ export {
   type FormBlock,
   type FormField,
 } from './fragment/form.ts';
+export { calculate, readFormula, type Expression } from './fragment/expression.ts';
+export {
+  nearestStep,
+  shownAmount,
+  shownSlider,
+  sliderResults,
+  startOf,
+  touchIntent,
+  type Slider,
+  type SlidersBlock,
+} from './fragment/sliders.ts';
 export {
   BLOCK_KIND_NAMES,
   chartTable,
-  isAnswerable,
+  isLive,
   isBlockKind,
   progressValue,
   type BlockKind,
-  type AnswerableBlock,
+  type LiveBlock,
   type ButtonsBlock,
   type ChartBlock,
   type Figure,

@@ -16,6 +16,8 @@ and also records changes that are not a release of their own.
   ordinary message, once, also from a phone. While the agent works it waits in the queue. It never allows anything.
 - Or a form: text, a choice, a switch, a number and a day. "Send" puts all of it into one message. What is missing or
   beyond a limit is said at its field, and nothing is sent. What is typed stays while the agent goes on.
+- Or sliders that calculate: the results follow while one is moved, without the agent. Where the agent wants to know,
+  "Send" gives it the values and the results.
 - Code has colours: in the code blocks of an answer and in what an agent ran, for 18 languages and in a light and a dark
   window. A language Lotsman does not know stays plain (highlight.js, in `@lotsman/core` as `highlightMarkup`).
 
