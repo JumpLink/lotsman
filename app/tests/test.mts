@@ -23,6 +23,10 @@ import turnWriter from './unit/session/turn-writer.test.ts';
 import sessionShelf from './unit/host/session-shelf.test.ts';
 import sessionLeftovers from './unit/core/session-leftovers.test.ts';
 
+import pageBox from './unit/page/box.test.ts';
+import pageHtml from './unit/page/html.test.ts';
+import pageProtocol from './unit/page/protocol.test.ts';
+
 import auth from './unit/core/auth.test.ts';
 import naming from './unit/core/naming.test.ts';
 import sessionNaming from './unit/core/session-naming.test.ts';
@@ -345,6 +349,9 @@ run({
   cliClaude,
   sandbox,
   scope,
+  pageBox,
+  pageHtml,
+  pageProtocol,
   memoryCause,
   leftOvers,
   memoryAgent,

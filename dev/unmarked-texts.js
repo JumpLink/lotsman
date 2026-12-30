@@ -201,7 +201,7 @@ function inBlueprint(file, source) {
 }
 
 const GUI = ['packages/widget/src/', 'app/src/frontends/gui/'];
-const CORE = ['packages/core/src/', 'app/src/core/'];
+const CORE = ['packages/core/src/', 'packages/page/src/', 'app/src/core/'];
 
 /** `files`: sources of the app and its packages, relative to `root`. */
 export function unmarkedTexts(root, files) {

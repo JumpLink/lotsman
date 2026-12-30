@@ -13,7 +13,8 @@ Direction: [docs/vision.md](docs/vision.md).
 ## Package layout — and the one rule that holds it together
 
 `@lotsman/acp` is pure and knows no subprocesses; `@lotsman/session` has no `gi://`; `@lotsman/core` has
-no `gi://`, yargs or widget; `@lotsman/widget` is the chat surface and has no app logic; `lotsman-cli`
+no `gi://`, yargs or widget; `@lotsman/widget` is the chat surface and has no app logic; `@lotsman/page` opens a page in a
+process of its own and knows no chat; `lotsman-cli`
 (`app/`) is the shell around them. Import packages by their barrel `src/index.ts`, never by file.
 Details: [docs/architecture/package-layout.md](docs/architecture/package-layout.md).
 

@@ -7,7 +7,7 @@
 # Two domains, because lotsman is an app AND a library — docs/adr/0005-two-gettext-domains.md:
 #
 #   eu.jumplink.Lotsman   app/po/              ← app/src (the window, the CLI, the notifications)
-#   lotsman               packages/widget/po/  ← packages/core/src + packages/widget/src
+#   lotsman               packages/widget/po/  ← packages/{core,page,widget}/src
 #
 # ONE xgettext invocation per domain covers TypeScript and Blueprint, which is not obvious: xgettext
 # has no Blueprint parser at all (0.26 rejects `--language=Blueprint` outright), but Blueprint's
@@ -76,7 +76,7 @@ compile() {
 case "${1:-}" in
 extract)
     extract "$APP_DOMAIN" app/po app/src
-    extract "$LIB_DOMAIN" packages/widget/po packages/core/src packages/widget/src
+    extract "$LIB_DOMAIN" packages/widget/po packages/core/src packages/page/src packages/widget/src
     extract "$DEVICE_DOMAIN" packages/device-mcp/po packages/device-mcp/src
     ;;
 compile)

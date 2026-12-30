@@ -24,7 +24,11 @@ const ROOT = new URL('..', import.meta.url).pathname;
 /** The two domains, their catalogue directory and the source trees they collect from. */
 const DOMAINS = [
   { domain: 'eu.jumplink.Lotsman', po: 'app/po', sources: ['app/src'] },
-  { domain: 'lotsman', po: 'packages/widget/po', sources: ['packages/core/src', 'packages/widget/src'] },
+  {
+    domain: 'lotsman',
+    po: 'packages/widget/po',
+    sources: ['packages/core/src', 'packages/page/src', 'packages/widget/src'],
+  },
   { domain: 'lotsman-device-mcp', po: 'packages/device-mcp/po', sources: ['packages/device-mcp/src'] },
 ];
 

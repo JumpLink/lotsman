@@ -369,13 +369,17 @@ export {
 } from './agents/sandbox.ts';
 export {
   nextAgentScope,
+  outOfMemoryIn,
+  ownUnit,
   parseScopeEnd,
   scopedCommand,
   scopeOrPlain,
   scopesWork,
   setSessionScopes,
+  strictScopeArgv,
   userUnitFrom,
   type AgentScope,
+  type LimitedScope,
   type ScopeSettings,
 } from './agents/scope.ts';
 export {
