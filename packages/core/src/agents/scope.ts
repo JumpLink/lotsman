@@ -12,7 +12,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-import type { SessionLimits } from './session-limits.ts';
+import type { GroupLimit, SessionLimits } from './session-limits.ts';
 import type { AgentCommand } from './stdio.ts';
 
 /** Where the scopes of this process go. Set once by the app; a host that sets nothing gets no scopes. */
@@ -50,7 +50,8 @@ export function nextAgentScope(from: ScopeSettings | null = settings): AgentScop
   return { ...from, unit, owner: ownUnit() };
 }
 
-function ownUnit(): string | null {
+/** The user unit this process runs in, or `null`: what a scope can be bound to. */
+export function ownUnit(): string | null {
   try {
     return userUnitFrom(readFileSync('/proc/self/cgroup', 'utf8'));
   } catch {
@@ -87,15 +88,25 @@ export function scopeOrPlain(flags: readonly string[], unit?: string): string {
   return `if ${run} -- true </dev/null >/dev/null 2>&1; then exec ${named} -- "$@"; fi; exec "$@"`;
 }
 
-function scopeFlags(scope: AgentScope): string[] {
-  const { session } = scope.limits;
+/** One group with limits, and what it ends with. */
+export interface LimitedScope {
+  readonly unit: string;
+  readonly description: string;
+  readonly limit: GroupLimit & { readonly memoryHigh?: number };
+  /** Absent: where the user manager puts a scope by itself. */
+  readonly slice?: string;
+  readonly owner: string | null;
+}
+
+function scopeFlags(scope: Omit<LimitedScope, 'unit'>): string[] {
+  const { limit } = scope;
   // systemd unescapes a dependency's name once, and a desktop app's unit is full of `\x2d`.
   const owner = scope.owner?.replaceAll('\\', '\\\\');
   const properties = [
-    `MemoryHigh=${session.memoryHigh}`,
-    `MemoryMax=${session.memoryMax}`,
-    `MemorySwapMax=${session.swapMax}`,
-    `TasksMax=${session.tasksMax}`,
+    ...(limit.memoryHigh === undefined ? [] : [`MemoryHigh=${limit.memoryHigh}`]),
+    `MemoryMax=${limit.memoryMax}`,
+    `MemorySwapMax=${limit.swapMax}`,
+    `TasksMax=${limit.tasksMax}`,
     // The whole group at once: the kernel would otherwise take the largest process, often the agent, and
     // leave what it started running. It is also what makes systemd keep the reason (`Result=oom-kill`).
     'OOMPolicy=kill',
@@ -105,12 +116,21 @@ function scopeFlags(scope: AgentScope): string[] {
     ...(owner ? [`BindsTo=${owner}`, `StopPropagatedFrom=${owner}`] : []),
   ];
   return [
-    `--slice=${scope.slice}`,
-    '--description=Lotsman agent',
+    ...(scope.slice === undefined ? [] : [`--slice=${scope.slice}`]),
+    `--description=${scope.description}`,
     // Otherwise a `$` in the agent's own arguments is replaced (measured on 262). Needs systemd 254.
     '--expand-environment=no',
     ...properties.map((property) => `--property=${property}`),
   ];
+}
+
+/**
+ * `argv` in `scope`, or not at all: without a user manager `systemd-run` fails and nothing has started. For what must
+ * not run without its limit (a page, ADR 0066); an agent goes through `scopedCommand`, which falls back.
+ */
+export function strictScopeArgv(argv: readonly string[], scope: LimitedScope): string[] {
+  const flags = [...scopeFlags(scope), `--unit=${scope.unit}`];
+  return ['systemd-run', '--user', '--scope', '--quiet', ...flags, '--', ...argv];
 }
 
 /** `command`, started in `scope`. The same directory and environment; only the program line changes. */
@@ -125,7 +145,8 @@ export function scopedCommand(command: AgentCommand, scope: AgentScope): AgentCo
     `CPUWeight=${AGENTS_CPU_WEIGHT}`,
     '</dev/null >/dev/null 2>&1',
   ].join(' ');
-  const script = `${slice}; ${scopeOrPlain(scopeFlags(scope), scope.unit)}`;
+  const flags = scopeFlags({ ...scope, description: 'Lotsman agent', limit: scope.limits.session });
+  const script = `${slice}; ${scopeOrPlain(flags, scope.unit)}`;
   return { ...command, program: 'sh', args: ['-c', script, 'sh', command.program, ...command.args] };
 }
 
