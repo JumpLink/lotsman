@@ -17,7 +17,10 @@ Licence: **LGPL-3.0-or-later** (`LICENSE`, `COPYING` in this directory). Not on 
 | `html.ts` | The second wall inside: the policy, the frame, where a page may go |
 | `limits.ts`, `lines.ts` | 2 MB for a page, 1 GB of memory, 64 KB for a message, and how many |
 | `page-process.ts` | `openPage`: start a viewer, hand it the page, hear it, know why it ended |
-| `viewer/` | The program with GTK 4, libadwaita and WebKitGTK. The only part with `gi://` |
+| `window/` | `openPageOver`: a page over a GTK window of yours, with our question before a link is opened. No WebKit |
+| `link-turns.ts` | How often a page may bring up that question |
+| `foreign.ts` | Windows of two programs that belong together |
+| `viewer/` | The program with GTK 4, libadwaita and WebKitGTK |
 | `outcome.ts` | Why there is no page or why it is gone, in the person's words |
 
 ## The two walls
@@ -35,7 +38,29 @@ Licence: **LGPL-3.0-or-later** (`LICENSE`, `COPYING` in this directory). Not on 
 `params.url`, and `ui/message` with `params.content`. A link the person presses is the first of them. **A wish is only told to the app.** Nothing is opened or sent: the
 app shows it to the person, and they decide.
 
-## Opening a page
+## Opening a page from a GTK app
+
+```ts
+import { madeByText, missingHere, pageEndText } from '@lotsman/page';
+import { openPageOver } from '@lotsman/page/window';
+
+if (missingHere(viewer) === null) {
+  const page = openPageOver(window, {
+    viewer,
+    page: { html, title, madeBy: madeByText('Claude Code'), appId: 'org.example.App' },
+    onSay: (text) => {}, // offer it to the person
+    mayAsk: () => true, // whether a question about a link fits now; without it links do nothing
+  });
+  const why = pageEndText(await page.ended);
+}
+```
+
+- The page's window belongs to yours and follows light and dark.
+- A link comes up as a question in a window over the page, with the whole address. After a yes it opens in the person's
+  browser, or where `openAddress` says. After three noes in a row the page may not ask for a minute.
+- `missingHere` starts nothing. It cannot see whether user namespaces and WebKitGTK work: only `ended` says that.
+
+## Opening a page without a window
 
 ```ts
 import { madeByText, openPage, pageEndText } from '@lotsman/page';

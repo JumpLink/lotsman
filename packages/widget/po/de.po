@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 16:41+0100\n"
+"POT-Creation-Date: 2026-12-30 16:53+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -84,6 +84,7 @@ msgstr ""
 
 #: packages/core/src/agents/adapter-setup.ts:118
 #: packages/core/src/agents/program-view.ts:167
+#: packages/page/src/window/link-question.ts:69
 #: packages/widget/src/adapter-dialog.ts:191
 #: packages/widget/src/chat-reset.ts:157 packages/widget/src/chat.ts:3311
 #: packages/widget/src/login-dialog.ts:213
@@ -4306,6 +4307,18 @@ msgstr "Die Seite wurde geschlossen, weil sie zu viel gesendet hat."
 #: packages/page/src/outcome.ts:70
 msgid "The page ended unexpectedly."
 msgstr "Die Seite wurde unerwartet beendet."
+
+#: packages/page/src/window/link-question.ts:36
+msgid "Open this address in your browser?"
+msgstr "Diese Adresse im Browser öffnen?"
+
+#: packages/page/src/window/link-question.ts:44
+msgid "The page asks for this. Look where it leads."
+msgstr "Die Seite bittet darum. Sieh nach, wohin es geht."
+
+#: packages/page/src/window/link-question.ts:70
+msgid "Open"
+msgstr "Öffnen"
 
 #: packages/widget/src/adapter-dialog.ts:93
 msgid "Installing the adapter…"

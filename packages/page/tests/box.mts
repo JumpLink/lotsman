@@ -3,5 +3,6 @@
 import { run } from '@gjsify/unit';
 
 import box from './box/box.test.ts';
+import overWindow from './box/over-window.test.ts';
 
-run({ box }, { timeout: 120_000, testTimeout: 40_000 });
+run({ box, overWindow }, { timeout: 120_000, testTimeout: 40_000 });

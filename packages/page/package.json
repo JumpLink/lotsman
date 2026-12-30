@@ -22,12 +22,13 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./viewer": "./src/viewer/main.ts"
+    "./viewer": "./src/viewer/main.ts",
+    "./window": "./src/window/index.ts"
   },
   "scripts": {
     "check": "gjsify tsc --noEmit --project tsconfig.json",
     "build": "gjsify build src/viewer/main.ts --app gjs --outfile dist/lotsman-page-viewer.gjs.mjs",
-    "build:tests": "gjsify build tests/programs/open-view.ts --app gjs --outfile dist/tests/open-view.gjs.mjs && gjsify build tests/programs/caller.ts --app gjs --outfile dist/tests/caller.gjs.mjs",
+    "build:tests": "gjsify build tests/programs/open-view.ts --app gjs --outfile dist/tests/open-view.gjs.mjs && gjsify build tests/programs/caller.ts --app gjs --outfile dist/tests/caller.gjs.mjs && gjsify build tests/programs/over-window.ts --app gjs --outfile dist/tests/over-window.gjs.mjs",
     "test:box": "gjsify run build && gjsify run build:tests && gjsify test",
     "lint": "gjsify lint .",
     "format:check": "gjsify format --check ."
@@ -48,6 +49,7 @@
     "@girs/giounix-2.0": "5.5.0",
     "@girs/glib-2.0": "5.5.0",
     "@girs/gtk-4.0": "5.5.0",
+    "@girs/pango-1.0": "5.5.0",
     "@girs/webkit-6.0": "5.5.0",
     "@gjsify/cli": "0.66.5",
     "@gjsify/unit": "0.66.5",

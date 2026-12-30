@@ -9,12 +9,12 @@
  */
 
 import Adw from '@girs/adw-1';
-import GdkWayland from '@girs/gdkwayland-4.0';
 import Gio from '@girs/gio-2.0';
 import GioUnix from '@girs/giounix-2.0';
 import GLib from '@girs/glib-2.0';
 import WebKit from 'gi://WebKit?version=6.0&optional';
 
+import { exportHandle, setParentHandle } from '../foreign.ts';
 import { barText } from '../limits.ts';
 import { parseToViewer, type FromViewer, type OpenRequest, type Theme } from '../protocol.ts';
 import { htmlView, type HtmlView } from './html-view.ts';
@@ -65,13 +65,14 @@ function open(request: OpenRequest): void {
     return false;
   });
   const { parent } = request;
-  // The compositor takes it only before the window is shown.
-  if (parent)
-    window.connect('realize', () => {
-      const surface = window.get_surface();
-      if (surface instanceof GdkWayland.WaylandToplevel) surface.set_transient_for_exported(parent);
+  if (parent) setParentHandle(window, parent);
+  // Its name first: from `shown` on the page may ask, and our question has to know what it stands over.
+  window.connect('map', () => {
+    void exportHandle(window).then((handle) => {
+      if (handle !== null) say({ event: 'window', handle });
+      say({ event: 'shown' });
     });
-  window.connect('map', () => say({ event: 'shown' }));
+  });
   window.present();
 }
 
