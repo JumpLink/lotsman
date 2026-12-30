@@ -16,6 +16,7 @@ import { foldDelivery, type DeliveryMarks } from '../delivery.ts';
 import { _ } from '../i18n.ts';
 import { isAnswerable } from './blocks.ts';
 import { fillsForm, formAnswer } from './form.ts';
+import { fitsSliders, slidersAnswer } from './sliders.ts';
 import { readFragment, type Fragment } from './fragment.ts';
 
 export type FragmentAnswers = ReadonlyMap<string, readonly string[]>;
@@ -33,22 +34,24 @@ export class FragmentAnsweredError extends Error {
 
 /**
  * The message for `values`. The title is quoted first, so it cannot begin with a slash command or a line that says
- * who wrote the message. Of a form each field has a line, also one that was left empty.
+ * who wrote the message. Of a form each field has a line, also one that was left empty, and
+ * of sliders each value and each result.
  */
 export function answerText(
   { title, blocks }: Pick<Fragment, 'title' | 'blocks'>,
   values: readonly string[],
 ): string {
   const block = blocks.find(isAnswerable);
-  return block?.kind === 'form'
-    ? `"${title}":\n${formAnswer(block, values)}`
-    : `"${title}": ${values.join(', ')}`;
+  if (block?.kind === 'form') return `"${title}":\n${formAnswer(block, values)}`;
+  if (block?.kind === 'sliders') return `"${title}":\n${slidersAnswer(block, values)}`;
+  return `"${title}": ${values.join(', ')}`;
 }
 
 /** Whether `values` is something the person can answer `fragment` with. */
 function answers(fragment: Fragment, values: readonly string[]): boolean {
   const block = fragment.blocks.find(isAnswerable);
   if (block?.kind === 'form') return fillsForm(block, values);
+  if (block?.kind === 'sliders') return fitsSliders(block, values);
   return block !== undefined && values.length === 1 && block.items.includes(values[0]!);
 }
 

@@ -148,7 +148,7 @@ A flat list of blocks, without nesting: nothing to lay out, and one column at ev
 | `progress` | label, value, maximum | 8 bars |
 | `chart` | `bar` (3 series, 24 labels) or `line` (4 series, 60 points), unit | 1 chart per block |
 | `form` | fields: text, choice, switch, number, date; a note, a start value, limits | 12 fields, 12 choices each |
-| `sliders` | label, minimum, maximum, step, start, unit, and results | 6 sliders, 6 results |
+| `sliders` | name, label, minimum, maximum, step, start, unit; results; with or without "Send" | 6 sliders of 1,000 steps, 6 results |
 | `buttons` | short answers | 4, of 60 characters |
 
 - A fragment has at most 12 blocks and 16 KiB of JSON (UTF-8), a title of 100 and a summary of 500 characters. The
@@ -162,10 +162,13 @@ A flat list of blocks, without nesting: nothing to lay out, and one column at ev
 
 **Results of sliders** come from a small language of our own, for example `room * nights + 98`: numbers, names of
 sliders and of earlier results, `+ - * /`, parentheses, `min`, `max`, `round`. At most 200 characters and 50 parts. It
-is read into a tree and walked, never handed to `eval` or `Function`. There are no loops and no other calls, and a
-name can only point backwards, so it always ends. A result that is not a finite number is shown as a dash. The agent
-hears of an unknown name when it calls the tool. Rejected: sliders without results, which are number fields that take
-more room; and formulas as nested JSON, which are longer and which nobody can read in a transcript.
+is read into a tree and walked, never handed to `eval` or `Function`. There are no loops and no other calls, and a name
+can only point backwards, so it always ends. A result that is not a finite number is shown as a dash. The agent hears
+of an unknown name when it calls the tool. A result is shown with at most two decimals. The message has the results
+too, and each side works them out itself, so nobody can send one that the formula does not give. Without "Send" sliders
+are only there to try out, and can stand beside something to answer. Rejected: sliders without results, which are
+number fields that take more room; and formulas as nested JSON, which are longer and which nobody can read in a
+transcript.
 
 ### 4. An answer is a message of the person
 
@@ -231,7 +234,9 @@ A form can also be answered by voice: whatever the person says is a message, as 
    at 360 px. Priel only where the app already uses it, since it may be
    missing.
 2. **360 px first.** One column, targets of 44 px, long labels wrap. Figures stand two in a row and use more width
-   where there is some. A drag that starts on a slider and goes up or down scrolls the chat.
+   where there is some. A drag that starts on a slider and goes up or down scrolls the chat: `Gtk.Scale` would take
+   every touch, so its own gestures are off and ours waits for the direction. While a slider is moved, the chat does not
+   follow new messages.
 3. **Charts are our own widget on `Gtk.Snapshot`**, as `talk-disc.ts` is, with `Gsk.Path` for lines and Pango for
    text. Bars lie on their side, because labels are long and phones are narrow. A chart always starts bars at zero,
    names its unit and writes the value at each bar. **Show as table** is under every chart: a finger cannot hover, and

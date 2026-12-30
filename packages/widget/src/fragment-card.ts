@@ -7,7 +7,8 @@
  *
  * **Nothing here moves by itself or changes.** A fragment is the state at one moment; a new state is a new
  * fragment. That is why there is no `update`, and why the bars are drawn once. Only the person changes how it
- * looks: a chart can be read as a table, and buttons and a form are answered (`fragment-buttons.ts`, `fragment-form.ts`).
+ * looks: a chart can be read as a table, and buttons, forms and sliders have files of their own
+ * (`fragment-buttons.ts`, `fragment-form.ts`, `fragment-sliders.ts`).
  */
 
 import GObject from '@girs/gobject-2.0';
@@ -22,8 +23,8 @@ import {
   figureColumns,
   progressValue,
   shownValue,
-  isAnswerable,
-  type AnswerableBlock,
+  isLive,
+  type LiveBlock,
   type Figure,
   type Fragment,
   type FragmentBlock,
@@ -58,7 +59,7 @@ const VALUE_WHOLE_CHARS = 16;
 export function buildFragmentCard(
   { title, summary, blocks }: Fragment,
   copied: string,
-  answer: (block: AnswerableBlock) => Gtk.Widget,
+  answer: (block: LiveBlock) => Gtk.Widget,
 ): Gtk.Widget {
   const card = column(14, ['card', CSS.mdCard, CSS.fragment]);
   // A table's header would paint over the round corners.
@@ -75,11 +76,11 @@ export function buildFragmentCard(
   head.append(top);
   head.append(text(summary, [CSS.fragmentSummary]));
   card.append(head);
-  for (const block of blocks) card.append(isAnswerable(block) ? answer(block) : buildBlock(block));
+  for (const block of blocks) card.append(isLive(block) ? answer(block) : buildBlock(block));
   return card;
 }
 
-function buildBlock(block: Exclude<FragmentBlock, AnswerableBlock>): Gtk.Widget {
+function buildBlock(block: Exclude<FragmentBlock, LiveBlock>): Gtk.Widget {
   switch (block.kind) {
     case 'text': {
       const view = new MarkdownView(noGuard);
@@ -111,23 +112,28 @@ function buildTable({ columns, align, rows }: Of<'table'>): Gtk.Widget {
   return widget;
 }
 
+/** For figures of one width, as many in a row as fit. */
+export const figuresBox = (): Gtk.Box =>
+  new Gtk.Box({ layoutManager: new FiguresLayout(), accessibleRole: Gtk.AccessibleRole.LIST });
+
 function buildFigures({ items }: Of<'figures'>): Gtk.Widget {
-  const box = new Gtk.Box({
-    layoutManager: new FiguresLayout(),
-    accessibleRole: Gtk.AccessibleRole.LIST,
-    cssClasses: [CSS.fragmentInset],
-  });
-  for (const item of items) box.append(buildFigure(item));
+  const box = figuresBox();
+  box.add_css_class(CSS.fragmentInset);
+  for (const item of items) box.append(buildFigure(item).widget);
   return box;
 }
 
 /** What it is, then how much: the order in which it is read aloud, and the eye goes to the large one anyway. */
-function buildFigure({ label, value, note }: Figure): Gtk.Widget {
-  const figure = column(0, [], Gtk.AccessibleRole.LIST_ITEM);
-  figure.append(text(label, [CSS.dim, 'caption']));
-  figure.append(text(shownValue(value), [CSS.fragmentValue, 'numeric']));
-  if (note !== undefined) figure.append(text(note, [CSS.dim, 'caption']));
-  return figure;
+export function buildFigure({ label, value, note }: Figure): {
+  readonly widget: Gtk.Widget;
+  readonly value: Gtk.Label;
+} {
+  const widget = column(0, [], Gtk.AccessibleRole.LIST_ITEM);
+  widget.append(text(label, [CSS.dim, 'caption']));
+  const amount = text(shownValue(value), [CSS.fragmentValue, 'numeric']);
+  widget.append(amount);
+  if (note !== undefined) widget.append(text(note, [CSS.dim, 'caption']));
+  return { widget, value: amount };
 }
 
 function buildProgress({ items }: Of<'progress'>): Gtk.Widget {

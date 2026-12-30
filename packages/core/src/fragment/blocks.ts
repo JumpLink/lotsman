@@ -7,6 +7,7 @@
 import { openFence, type CellAlign } from '../markdown.ts';
 import type { ChartType } from './chart.ts';
 import type { Checker } from './checker.ts';
+import { SLIDERS_FORMAT, readSliders, slidersText, type SlidersBlock } from './sliders.ts';
 import { FORM_FORMAT, formText, readForm, type FormBlock } from './form.ts';
 
 export const BLOCKS_MAX = 12;
@@ -98,7 +99,8 @@ export type FragmentBlock =
   | ProgressBlock
   | ChartBlock
   | ButtonsBlock
-  | FormBlock;
+  | FormBlock
+  | SlidersBlock;
 export type BlockKind = FragmentBlock['kind'];
 type Of<K extends BlockKind> = Extract<FragmentBlock, { kind: K }>;
 
@@ -326,12 +328,23 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
     read: readForm,
     text: (form) => formText(form, inline),
   },
+
+  sliders: {
+    format: SLIDERS_FORMAT,
+    fields: ['items', 'results', 'send'],
+    read: readSliders,
+    text: (sliders) => slidersText(sliders, inline),
+  },
 };
 
-/** The kinds the person answers with. A fragment has one of them at most, so it is clear what was answered. */
-export type AnswerableBlock = ButtonsBlock | FormBlock;
-export const isAnswerable = (block: FragmentBlock): block is AnswerableBlock =>
-  block.kind === 'buttons' || block.kind === 'form';
+/** The blocks the person can change, so that somebody has to keep what they did. */
+export type LiveBlock = ButtonsBlock | FormBlock | SlidersBlock;
+export const isLive = (block: FragmentBlock): block is LiveBlock =>
+  block.kind === 'buttons' || block.kind === 'form' || block.kind === 'sliders';
+
+/** Those the person answers with. A fragment has one of them at most, so it is clear what was answered. */
+export const isAnswerable = (block: FragmentBlock): block is LiveBlock =>
+  isLive(block) && (block.kind !== 'sliders' || block.send === true);
 
 export const BLOCK_KIND_NAMES = Object.keys(BLOCK_KINDS) as readonly BlockKind[];
 

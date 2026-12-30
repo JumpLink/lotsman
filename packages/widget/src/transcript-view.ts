@@ -90,7 +90,8 @@ import {
   type TranscriptItem,
   answerText,
   type AgentItem,
-  type FormBlock,
+  startOf,
+  type LiveBlock,
   type FragmentAnswers,
   steeredCaption,
   deliveryLabel,
@@ -106,7 +107,8 @@ import { buildConfirmationCard } from './confirmation-card.ts';
 import { buildCodeCard } from './code-view.ts';
 import { CSS } from './css.ts';
 import { FragmentButtons, type AnswerState } from './fragment-buttons.ts';
-import { FragmentForm, startDraft, type FormDraft } from './fragment-form.ts';
+import { FragmentForm, startDraft } from './fragment-form.ts';
+import { FragmentSliders } from './fragment-sliders.ts';
 import { previewTexture } from './image-attachment.ts';
 import { fixedPicture, thumbSize } from './image-strip.ts';
 import { buildMediaStrip } from './media-preview.ts';
@@ -311,13 +313,15 @@ export class TranscriptView {
   /** What the person answers a fragment with, by its row (`#answerState`). */
   readonly #answering = new WeakMap<
     Gtk.Widget,
-    { readonly id: string; readonly block: FragmentButtons | FragmentForm }
+    { readonly id: string; readonly blocks: readonly { update(state: AnswerState): void }[] }
   >();
   /**
-   * What is typed in forms and not sent, since rows far from the view are dropped. By time and id: a session's own
-   * ids may come again in another one, and this view shows them all.
+   * What is typed in forms or set on sliders, and not sent, since rows far from the view are dropped. By time and
+   * id: a session's own ids may come again in another one, and this view shows them all.
    */
-  readonly #drafts = new Map<string, FormDraft>();
+  readonly #drafts = new Map<string, string[]>();
+  /** A slider is being moved: the chat stays where it is. */
+  #held = false;
   /** The answers on record, those in the queue and the one that is being sent: by the fragment's id. */
   #answered: FragmentAnswers = new Map();
   #waitingAnswers: FragmentAnswers = new Map();
@@ -1037,22 +1041,26 @@ export class TranscriptView {
     { id, data }: NonNullable<AgentItem['fragment']>,
     follows: boolean,
   ): Gtk.Widget {
-    const made: (FragmentButtons | FragmentForm)[] = [];
+    const blocks: { update(state: AnswerState): void }[] = [];
     const answer = (values: readonly string[]): void =>
       this.#onAnswer?.({ fragment: id, values }, answerText(data, values));
-    const row = buildFragmentMessage(item, data, this.#agentName, follows, (one) => {
-      const block =
-        one.kind === 'form'
-          ? new FragmentForm(one, data.title, this.#draftOf(`${item.at} ${id}`, one), answer, (field) =>
-              this.#reveal(field),
-            )
-          : new FragmentButtons(one, data.title, answer);
-      block.update(this.#answerState(id));
-      made.push(block);
-      return block.widget;
+    const row = buildFragmentMessage(item, data, this.#agentName, follows, (block) => {
+      const live = this.#buildLive(block, data.title, `${item.at} ${id} ${blocks.length}`, answer);
+      live.update(this.#answerState(id));
+      blocks.push(live);
+      return live.widget;
     });
-    for (const block of made) this.#answering.set(row, { id, block });
+    if (blocks.length > 0) this.#answering.set(row, { id, blocks });
     return row;
+  }
+
+  #buildLive(block: LiveBlock, title: string, key: string, answer: (values: readonly string[]) => void) {
+    if (block.kind === 'buttons') return new FragmentButtons(block, title, answer);
+    const draft = this.#drafts.get(key) ?? (block.kind === 'form' ? startDraft(block) : startOf(block));
+    this.#drafts.set(key, draft);
+    if (block.kind === 'form')
+      return new FragmentForm(block, title, draft, answer, (field) => this.#reveal(field));
+    return new FragmentSliders(block, title, draft, answer, (moving) => void (this.#held = moving));
   }
 
   /** Scroll as far as it takes to see `widget`, once what changed with it has its place. */
@@ -1079,12 +1087,6 @@ export class TranscriptView {
     return at !== null && at !== this.#column && at.is_sensitive();
   }
 
-  #draftOf(key: string, form: FormBlock): FormDraft {
-    const draft = this.#drafts.get(key) ?? startDraft(form);
-    this.#drafts.set(key, draft);
-    return draft;
-  }
-
   /** An answer on record outranks one that waits: another device may have been faster. */
   #answerState(id: string): AnswerState {
     const answered = this.#answered.get(id);
@@ -1099,7 +1101,7 @@ export class TranscriptView {
   #renderAnswers(): void {
     for (const row of this.#rows) {
       const one = this.#answering.get(row);
-      one?.block.update(this.#answerState(one.id));
+      for (const block of one?.blocks ?? []) block.update(this.#answerState(one!.id));
     }
   }
 
@@ -1409,7 +1411,7 @@ export class TranscriptView {
    */
   #tryFollow(): void {
     if (!this.#followPending) return;
-    if (this.#fillingIn()) {
+    if (this.#held || this.#fillingIn()) {
       this.#followPending = false;
       return;
     }

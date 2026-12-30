@@ -254,6 +254,11 @@ button.lotsman-tool-row-opens {
 .lotsman-form-problem {
   color: var(--error-color);
 }
+/* 44 px to take hold of, and the knob ends where the text does. */
+.lotsman-slider {
+  min-height: 20px;
+  padding: 12px 0;
+}
 /* Sent, it is there to be read: off, but not as pale as what cannot be used. */
 .lotsman-form-sent {
   --disabled-opacity: 0.85;
@@ -617,6 +622,7 @@ export const CSS = {
   formProblem: 'lotsman-form-problem',
   formCalendar: 'lotsman-form-calendar',
   formSent: 'lotsman-form-sent',
+  slider: 'lotsman-slider',
   chart: 'lotsman-chart',
   chartSwitch: 'lotsman-chart-switch',
   fragmentTable: 'lotsman-fragment-table',

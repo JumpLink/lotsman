@@ -323,7 +323,7 @@ function dateControl(field: Of<'date'>, typed: string, change: (typed: string) =
   input.connect('toggled', () => {
     if (calendar === null) {
       calendar = new Gtk.Calendar({ halign: Gtk.Align.START, cssClasses: ['view', CSS.formCalendar] });
-      stillForWheel(calendar);
+      withoutWheel(calendar);
       calendar.connect('notify::date', choose);
       box.append(calendar);
     }
@@ -348,15 +348,23 @@ function dateControl(field: Of<'date'>, typed: string, change: (typed: string) =
 }
 
 /** The wheel scrolls the chat, also when the pointer comes over this on the way. */
-function stillForWheel(widget: Gtk.Widget): void {
+export function withoutWheel(widget: Gtk.Widget): void {
+  switchOff(widget, Gtk.EventControllerScroll);
+}
+
+/** Switch off what `widget` itself does with one kind of input. */
+export function switchOff(
+  widget: Gtk.Widget,
+  kind: typeof Gtk.EventControllerScroll | typeof Gtk.Gesture,
+): void {
   const controllers = widget.observe_controllers();
   for (let index = 0; index < controllers.get_n_items(); index++) {
     const one = controllers.get_item(index);
-    if (one instanceof Gtk.EventControllerScroll) one.propagationPhase = Gtk.PropagationPhase.NONE;
+    if (one instanceof kind) (one as Gtk.EventController).propagationPhase = Gtk.PropagationPhase.NONE;
   }
 }
 
-const words = (label: string, ...cssClasses: string[]): Gtk.Label =>
+export const words = (label: string, ...cssClasses: string[]): Gtk.Label =>
   new Gtk.Label({
     label,
     useMarkup: false,

@@ -23,15 +23,14 @@ export function showTool(name: string, ask: string, now: () => number = Date.now
   return {
     name,
     description:
-      'Show the person data in this chat, drawn with native widgets: key figures, a table, progress bars, a ' +
-      'bar or line chart, buttons with short answers, a form, and Markdown text between them. Use it when numbers, a ' +
-      'comparison or a state read better drawn than written; a plain answer stays text. A button or form sends ' +
-      'its answer as the next message of the person: end your turn and do not wait. What you need to know within the turn, ask ' +
-      `with ${ask}. ` +
-      'First call it with only {"help": true}: it answers with the format of the ' +
-      'blocks. A mistake shows nothing and tells you what to correct. What is shown stays as it is: a new state ' +
-      `is a new call, at most ${SHOWN_MAX} a minute. Do not repeat its content in your answer, and put no ` +
-      'secrets in it.',
+      'Show the person data in this chat, drawn with native widgets: key figures, a table, progress bars, a bar or ' +
+      'line chart, buttons with short answers, a form, sliders that calculate, and Markdown text between them. Use it ' +
+      'when numbers, a comparison or a state read better drawn than written; a plain answer stays text. What the ' +
+      'person answers with it is their next message: end your turn and do not wait. What you need to know within the ' +
+      `turn, ask with ${ask}. ` +
+      'First call it with only {"help": true}: it answers with the format of the blocks. A mistake shows nothing and ' +
+      'tells you what to correct. What is shown stays as it is: a new state is a new call, at most ' +
+      `${SHOWN_MAX} a minute. Do not repeat its content in your answer, and put no secrets in it.`,
     inputSchema: {
       type: 'object',
       properties: {

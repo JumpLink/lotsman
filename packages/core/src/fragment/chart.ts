@@ -76,7 +76,12 @@ export const shownValue = (value: string | number): string =>
 
 /** A number at a bar or on a scale: six digits that count, and long ones in groups of three. */
 export function chartNumber(value: number): string {
-  const [whole = '', rest] = String(Number(value.toPrecision(6))).split('.');
+  return groupedNumber(Number(value.toPrecision(6)));
+}
+
+/** `value` as the language writes it, a long one in groups of three. */
+export function groupedNumber(value: number): string {
+  const [whole = '', rest] = String(value).split('.');
   // Tiny ones are written as 1e-9, and there is nothing to group.
   const grouped = /^-?\d{5,}$/.test(whole) ? whole.replace(/\B(?=(\d{3})+$)/g, '\u202f') : whole;
   return rest === undefined ? grouped : `${grouped}${decimalSign()}${rest}`;
