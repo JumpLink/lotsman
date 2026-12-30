@@ -67,9 +67,17 @@ function labels(widget: Gtk.Widget, text: string): number {
   return count;
 }
 
-/** The line under the title. */
-const subtitle = (page: Gtk.Widget): string =>
-  (page.get_first_child()?.get_first_child()?.get_next_sibling() as Gtk.Label | null)?.label ?? '';
+/** What the page tells the window's header bar. */
+const heading = new Adw.WindowTitle();
+
+/** The line over the chat, there only while the chat does not go on. */
+const lostLine = (page: Gtk.Widget): string => {
+  const head = page.get_first_child();
+  return head?.visible ? ((head.get_first_child() as Gtk.Label | null)?.label ?? '') : '';
+};
+
+const isLive = (page: Gtk.Widget): boolean =>
+  heading.subtitle === 'Session on Synthetic desk' && lostLine(page) === '';
 
 const picture = (): PromptImage => ({
   mimeType: 'image/png',
@@ -216,6 +224,10 @@ async function run(window: Adw.ApplicationWindow): Promise<void> {
       },
     },
     show: () => undefined,
+    onHeading: (title, subtitle) => {
+      heading.title = title;
+      heading.subtitle = subtitle;
+    },
     chat: (backend) => {
       const chat = new LotsmanChat({
         backend,
@@ -228,10 +240,12 @@ async function run(window: Adw.ApplicationWindow): Promise<void> {
     },
     log: (line) => print(line),
   });
-  window.content = pane.page;
+  const view = new Adw.ToolbarView({ content: pane.page });
+  view.add_top_bar(new Adw.HeaderBar({ titleWidget: heading }));
+  window.content = view;
   await pane.tick();
   await pane.open(nodes.deskId, SESSION);
-  check('the chat is live', await until(() => labels(pane.page, 'Session on Synthetic desk') === 1));
+  check('the chat is live', await until(() => isLive(pane.page)));
   chats[0]!.restoreDraft('Not sent yet', [picture()]);
   await pause(600);
   shoot(window, 'before');
@@ -257,7 +271,7 @@ async function run(window: Adw.ApplicationWindow): Promise<void> {
   const broken = Date.now();
   flood(80);
   check('the chat opens anew by itself', await until(() => chats.length === 2 && served.length === 2));
-  check('it is live again', await until(() => labels(pane.page, 'Session on Synthetic desk') === 1));
+  check('it is live again', await until(() => isLive(pane.page)));
   print(`${Date.now() - broken} ms from the break to the live chat`);
   await pause(800);
   shoot(window, 'after');
@@ -292,15 +306,13 @@ async function run(window: Adw.ApplicationWindow): Promise<void> {
       chats.length === count && chat.unsent.includes('!'),
     );
     check(`${name}: at most ${most} tries`, tunnels - before <= most, String(tunnels - before));
-    check(`${name}: it says why`, labels(pane.page, says) === 1, subtitle(pane.page));
+    check(`${name}: it says why`, labels(pane.page, says) === 1, lostLine(pane.page));
     shoot(window, name.replaceAll(' ', '-'));
   };
   const back = async (name: string): Promise<void> => {
     const count = chats.length;
-    const isBack = await until(
-      () => labels(pane.page, 'Session on Synthetic desk') === 1 && chats.length > count,
-    );
-    check(`${name}: then it goes on`, isBack && chats.length === count + 1, subtitle(pane.page));
+    const isBack = await until(() => isLive(pane.page) && chats.length > count);
+    check(`${name}: then it goes on`, isBack && chats.length === count + 1, lostLine(pane.page));
     await pause(500);
   };
   answer = 'nobody';
@@ -319,7 +331,7 @@ async function run(window: Adw.ApplicationWindow): Promise<void> {
     throw Object.assign(new Error('forbidden'), { code: 'forbidden' });
   };
   await pane.tick();
-  check('no rights: it says so', labels(pane.page, 'no longer shows') === 1, subtitle(pane.page));
+  check('no rights: it says so', labels(pane.page, 'no longer shows') === 1, lostLine(pane.page));
   clearInterval(ticks);
   pane.dispose();
   await nodes.phone.stop();

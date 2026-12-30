@@ -1207,6 +1207,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           this.#showPage('remote');
           this._split.showContent = true;
         },
+        onHeading: (title, subtitle) => this.#nameHeader(title, subtitle),
         log: (line) => console.log(`lotsman: ${line}`),
         // One list for every device (ADR 0034 amendment §8): the rows stand among this device's own.
         onDevices: (devices) => {
@@ -4090,11 +4091,19 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   #nameContent(record: SessionRecord): void {
-    this._contentPage.title = labelOf(record);
-    this._contentTitle.title = labelOf(record);
-    this._contentTitle.subtitle = isAgentChild(record)
-      ? fmt(_('Subagent of {parent}'), { parent: this.#parentLabel(record) })
-      : folderTitle(record.cwd, GLib.get_home_dir(), this.#options.ownFolder?.root() ?? null);
+    this.#nameHeader(
+      labelOf(record),
+      isAgentChild(record)
+        ? fmt(_('Subagent of {parent}'), { parent: this.#parentLabel(record) })
+        : folderTitle(record.cwd, GLib.get_home_dir(), this.#options.ownFolder?.root() ?? null),
+    );
+  }
+
+  /** What the content pane shows, in its header bar: a session of this device or of another one. */
+  #nameHeader(title: string, subtitle: string): void {
+    this._contentPage.title = title;
+    this._contentTitle.title = title;
+    this._contentTitle.subtitle = subtitle;
     this._contentHeader.showTitle = true;
   }
 
