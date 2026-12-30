@@ -72,6 +72,10 @@ The agent gives a title, a summary and the page. In the chat stands a card like 
 Nothing opens by itself, takes the focus or starts a process before that. The summary is what is read aloud, what a
 screen reader finds, and what a device without a box shows.
 
+**The page is one more block of `lotsman_show`**, `{"kind":"page"}`, and no tool of its own. A second tool would say title,
+summary and the rules of ADR 0065 again in every session; the block costs about 70 characters there, and its format comes
+with `help`. It also lets figures or buttons stand on the same card. A host that opens no pages does not offer the kind.
+
 ### 5. A page has no rights
 
 It answers no permission request and no question, like a fragment (ADR 0065, point 4). What it wants to say to the
@@ -88,6 +92,20 @@ such a frame it would mean another document.
 With the session, as a file beside the transcript, `0600`, at most 2 MB, and gone when the session is deleted (ADR
 0055). The transcript has the title, the summary and the name of the file. A paired device gets the page when the
 person opens it there, over the same link, and shows it in its own box.
+
+- **From the call or from a file.** Up to 64 KB can stand in the call itself; an agent tells each call several times with all
+  of its input. A larger page is a file the call names. Measured with all three agents: both arrive whole
+  (`scripts/probes/acp-show.mjs`).
+- **The file is read once, by the process that has the session, when the call has ended.** It is an ordinary `.html` file of at
+  most 2 MB in the session's working folder or its temporary folder; links are followed first, and what they lead to has
+  to lie there too. The agent can read more than that, but what it names here is copied and kept. The tool looks at the
+  file as well, without reading it, so the agent hears of a mistake while it can correct it. The answer never says what
+  is in the file.
+- **The name is the start of the page's SHA-256** (`<session>.page.<name>.html`), so a call that is told twice keeps one file, and
+  a name from another device cannot lead to another file. The page is written before its line. If it cannot be read or
+  kept, the line has no name and the card says so.
+- **It goes** with the session, with the session of a subagent, and with a rewind that cuts the last line that has it. Archiving is a
+  mark on the record and moves nothing.
 
 ### 7. HTML first
 

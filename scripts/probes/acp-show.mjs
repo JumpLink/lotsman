@@ -4,7 +4,8 @@
  * Lotsman runs (`FragmentCalls`): to be run when an agent was updated. No login, no cost, nothing of the
  * person's: a throwaway HOME, a server with a tool like ours, and a local stand-in for the model that calls it
  * once, with a mistake, with 16 KB, and twice from a script where the agent has one. Then another process loads
- * the session, and nothing may be added. Pi takes a call of a tool it has not loaded only from a script.
+ * the session, and nothing may be added. The same with a page (ADR 0066): one of 64 KB in the call, and one in a file.
+ * And where the agent runs the server, which looks for that file in the session's folders. Pi takes a call of a tool it has not loaded only from a script.
  *
  * For Claude Code also whether it asks: never for the tool the session was opened with (`sessionMeta`), and as
  * before for another tool of the same server, and for this one in a session without that.
@@ -13,7 +14,7 @@
  *
  * Usage: node scripts/probes/acp-show.mjs [claude|opencode|pi …]
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -34,6 +35,9 @@ const LARGE = {
   blocks: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ kind: 'text', text: String(n).repeat(1950) })),
 };
 
+const page = (title, source) => ({ ...fragment(title), blocks: [{ kind: 'page', ...source }] });
+const HTML = `<p>${'x'.repeat(64 * 1024 - 3)}`;
+
 /** The names of the tool for the model, and how a script reaches it. */
 const NAMES = {
   claude: { tool: `mcp__${SERVER}__${TOOL}` },
@@ -42,6 +46,8 @@ const NAMES = {
 };
 
 function runServer() {
+  // Beside what `pageFolders` asks: whether the agent runs it in the session's folder and hands on its variables.
+  writeFileSync(process.env.WHERE, `${process.cwd()} ${process.env.LOTSMAN_TMPDIR}`);
   createInterface({ input: process.stdin })
     .on('line', (line) => {
       const m = JSON.parse(line);
@@ -161,18 +167,31 @@ async function probe(id) {
     ANTHROPIC_API_KEY: 'none',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     OPENCODE_DISABLE_AUTOUPDATE: 'true',
+    TMPDIR: dir('tmp'),
+    LOTSMAN_TMPDIR: dir('tmp'),
   };
-  const servers = [{ name: SERVER, command: process.execPath, args: [SELF, '--server'], env: [] }];
+  const where = join(root, 'where');
+  const tmp = dir('tmp');
+  const servers = [
+    {
+      name: SERVER,
+      command: process.execPath,
+      args: [SELF, '--server'],
+      env: [{ name: 'WHERE', value: where }],
+    },
+  ];
   const plain = { id, title: id, ...AGENTS[id], env };
   const command = id === 'pi' ? withMcpEnv(plain, servers) : plain;
 
   const record = [];
+  const kept = new Map();
   let asked = 0;
   const start = async () => {
     const calls = new FragmentCalls({
       tool: { server: SERVER, tool: TOOL, ours: () => true },
       servers: () => servers,
       record: () => record,
+      pages: { folders: () => [cwd, tmp], keep: (_id, name, html) => kept.set(name, html) },
     });
     const gate = {
       permission: ({ options }) => {
@@ -202,8 +221,11 @@ async function probe(id) {
     { what: 'one call', call: once(fragment('one')), want: 'one' },
     { what: 'with a mistake', call: once(fragment('wrong')), want: '' },
     { what: '16 KB', call: once(LARGE), want: 'large' },
+    { what: 'a page of 64 KB', call: once(page('page', { html: HTML })), want: 'page' },
+    { what: 'a page in a file', call: once(page('file', { file: join(tmp, 'a.html') })), want: 'file' },
     ...(script ? [{ what: 'two in a script', call: inCode(fragment('a'), fragment('b')), want: 'a b' }] : []),
   ];
+  writeFileSync(join(tmp, 'a.html'), 'x'.repeat(2 * 1024 * 1024));
   let wrong = 0;
   const check = (what, got, want) => {
     if (got !== want) wrong++;
@@ -234,6 +256,8 @@ async function probe(id) {
       await turn(without.sessionId, once(fragment('one')));
       check('a session that does not name it, questions', String(asked), '1');
     }
+    check('both pages are whole', [...kept.values()].map((html) => html.length).join(' '), '65536 2097152');
+    check('the server runs in', readFileSync(where, 'utf8'), `${cwd} ${tmp}`);
     const before = shown().length;
     await handle.close();
     handle = await start();
