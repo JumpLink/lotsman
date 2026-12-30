@@ -22,9 +22,11 @@ and also records changes that are not a release of their own.
   of its own, without network, files or your environment and with at most 1 GB of memory, less on a small device; nothing opens by
   itself. "Save as File…" keeps it. What the page wants to say goes into your message and is not sent, and a link asks first. Needs
   Wayland, bubblewrap, systemd and WebKitGTK 6.0; where one is missing the card says which. Not in the Flatpak, on
-  Ubuntu as it comes, on macOS, Windows or paired devices yet (ADR 0066).
+  Ubuntu as it comes, on macOS or Windows yet (ADR 0066).
 - On a phone's screen a page fills it and has a back button, one page is open at a time, and the field you write in stays
   above the on-screen keyboard. The question about a link fits there, also in large text and with the phone on its side.
+- A page in a chat of a paired device opens and can be saved on the device you hold, for instance on your phone. It is sent when
+  you press, checked, and not kept there. Both devices need this version; the card says so when one is older.
 - An app that embeds the chat can have these cards too: `showTool()` of `@lotsman/core` goes into its MCP server, and the
   chat's option `showTool` names it ([embedding](docs/embedding.md#data-as-cards-showtool)). Off when left out.
 - Code has colours: in the code blocks of an answer and in what an agent ran, for 18 languages and in a light and a dark
