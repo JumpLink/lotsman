@@ -9,9 +9,9 @@
  * record. No `gi://` import, so Node can test both, and the host presenter's fallback with them.
  */
 
-import { _, type PermissionView, type ToolCallView } from '@lotsman/core';
+import { _, CUT_OFF, type PermissionView, type ToolCallView } from '@lotsman/core';
 
-export type ToolStatus = 'running' | 'done' | 'failed';
+export type ToolStatus = 'running' | 'done' | 'failed' | 'cut-off';
 
 export interface ToolLine {
   /**
@@ -30,6 +30,7 @@ const statuses = (): Record<string, { label: string; tone: ToolStatus }> => ({
   in_progress: { label: _('Running'), tone: 'running' },
   completed: { label: _('Done'), tone: 'done' },
   failed: { label: _('Failed'), tone: 'failed' },
+  [CUT_OFF]: { label: _('Cut off'), tone: 'cut-off' },
 });
 
 export function parseToolLine(summary: string): ToolLine {

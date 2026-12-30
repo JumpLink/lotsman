@@ -280,6 +280,8 @@ export class TranscriptProjection {
   readonly #runs: Run[] = [];
   readonly #calls = new Map<string, ToolCallView>();
   readonly #rowOf = new Map<string, number>();
+  /** The rows of calls that still run. */
+  readonly #open = new Set<number>();
   readonly #items: TranscriptItem[] = [];
   /** What was said about messages, and after how many rows: a cut takes the later ones back. */
   #deliveries: { readonly after: number; readonly delivery: Delivery }[] = [];
@@ -317,6 +319,7 @@ export class TranscriptProjection {
     this.#runs.length = Math.min(this.#runs.length, index);
     this.#items.length = this.#runs.length;
     for (const [key, row] of this.#rowOf) if (row >= index) this.#rowOf.delete(key);
+    for (const row of this.#open) if (row >= index) this.#open.delete(row);
     this.#deliveries = this.#deliveries.filter(({ after }) => after <= index);
     this.#sealed = false;
   }
@@ -331,6 +334,7 @@ export class TranscriptProjection {
     for (const entry of entries) {
       if (entry.delivery) this.#deliveries.push({ after: runs.length, delivery: entry.delivery });
       if (marksOnly(entry)) continue;
+      if (startsTurn(entry) || entry.failure !== undefined) this.#cutOffCalls(dirty);
       // Folded before the blank test, so a line with nothing to read still contributes its state to
       // the next one that has.
       const call = entry.kind === 'tool' ? foldCall(this.#calls, entry) : null;
@@ -388,6 +392,7 @@ export class TranscriptProjection {
       if (first?.entry.fragment !== undefined && call !== null && isTheSameCall(first, entry)) continue;
       if (seen !== undefined && first && first.entry.fragment === undefined) {
         runs[seen] = { kind: 'tool', at: first.at, chunks: [chunk], entry, call };
+        this.#follow(seen);
         dirty.add(seen);
         continue;
       }
@@ -400,6 +405,7 @@ export class TranscriptProjection {
         entry,
         call,
       });
+      this.#follow(runs.length - 1);
     }
     const changed = [...dirty].sort((a, b) => a - b);
     for (const index of changed) {
@@ -419,8 +425,28 @@ export class TranscriptProjection {
     const row = index === undefined ? undefined : this.#runs[index];
     if (index === undefined || row?.kind !== 'tool') return false;
     this.#runs[index] = { kind: 'agent', at: row.at, chunks: [chunk], entry, call: row.call };
+    this.#follow(index);
     dirty.add(index);
     return true;
+  }
+
+  #follow(index: number): void {
+    const run = this.#runs[index];
+    if (run?.kind === 'tool' && RUNNING.has(run.call?.status ?? '')) this.#open.add(index);
+    else this.#open.delete(index);
+  }
+
+  /**
+   * The turn is over, so its calls are too. An agent that was stopped or ended with Lotsman never says so, and
+   * the row read "Pending" for good. Only the row: what the agent does say later still counts.
+   */
+  #cutOffCalls(dirty: Set<number>): void {
+    for (const index of this.#open) {
+      const run = this.#runs[index];
+      if (run?.call) this.#runs[index] = { ...run, call: { ...run.call, status: CUT_OFF } };
+      dirty.add(index);
+    }
+    this.#open.clear();
   }
 
   /**
@@ -485,6 +511,10 @@ const callKey = ({ sessionId }: TranscriptEntry, call: string): string => `${ses
 function isTheSameCall(row: Run, { tool }: TranscriptEntry): boolean {
   return tool?.status !== 'failed' && (tool?.title === undefined || tool.title === row.call?.title);
 }
+
+/** The status of a call whose turn ended before it did. Lotsman's own word, never recorded. */
+export const CUT_OFF = 'cut-off';
+const RUNNING: ReadonlySet<string> = new Set(['pending', 'in_progress']);
 
 /** How far a call has got. A status not listed here is an agent's own and is taken as it comes. */
 const STATUS_RANK: Readonly<Record<string, number>> = { pending: 0, in_progress: 1, completed: 2, failed: 2 };
