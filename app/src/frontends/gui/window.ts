@@ -315,6 +315,7 @@ import type { ProgramUpdates } from './program-updates.ts';
 import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
 import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.ts';
+import { RemotePages } from '../../core/remote-pages.ts';
 import { isRemoteKey, RemoteRows, remoteKey, type RemoteOrigin } from '../../core/remote-rows.ts';
 import { NEW_CHAT, UnsentDrafts } from '../../core/unsent-store.ts';
 import { remoteRowActionsOf } from './row-actions.ts';
@@ -1195,14 +1196,17 @@ export class MainWindow extends Adw.ApplicationWindow {
       });
     }
     if (options.remoteSessions) {
+      const pages = this.#pages && new RemotePages(this.#pages, options.remoteSessions.fetcher);
       const pane = new RemoteSessionsPane({
         host: options.remoteSessions,
         ...(options.deviceLooks ? { looks: options.deviceLooks } : {}),
         // The same chat as a local one, on the tunnel's backend; nothing is written to this device's
         // store — the session's record stays at its origin.
-        chat: (backend) =>
+        chat: (backend, device) =>
           new LotsmanChat({
             backend,
+            // Fetched from there when the person asks for one, and opened here.
+            ...(pages ? { pages: pages.on(device) } : {}),
             agent: this.#options.agent,
             newChat: null,
             allowCustomProviders: false,
@@ -1220,6 +1224,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         log: (line) => console.log(`lotsman: ${line}`),
         // One list for every device (ADR 0034 amendment §8): the rows stand among this device's own.
         onDevices: (devices) => {
+          pages?.update(devices);
           this.#sessions.setRemote(RemoteRows.from(devices, null));
           this.#syncShelfActions();
           for (const chat of this.#pool.all) chat.refreshNewChatDevices();
