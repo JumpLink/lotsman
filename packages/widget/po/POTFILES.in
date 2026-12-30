@@ -95,6 +95,7 @@ packages/core/src/files.ts
 packages/core/src/first-run.ts
 packages/core/src/fragment/blocks.ts
 packages/core/src/fragment/calls.ts
+packages/core/src/fragment/chart.ts
 packages/core/src/fragment/checker.ts
 packages/core/src/fragment/figures-grid.ts
 packages/core/src/fragment/fragment.ts
@@ -265,6 +266,7 @@ packages/core/src/wanted-options.ts
 packages/widget/src/adapter-dialog.ts
 packages/widget/src/agent-message.ts
 packages/widget/src/ask-card.ts
+packages/widget/src/chart-view.ts
 packages/widget/src/chat-background.ts
 packages/widget/src/chat.blp
 packages/widget/src/chat-pattern.ts

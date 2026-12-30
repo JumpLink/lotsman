@@ -4,11 +4,13 @@
  * - `LOTSMAN_PROBE_WIDTH` (360) and `LOTSMAN_PROBE_HEIGHT` (1500): the window.
  * - `LOTSMAN_PROBE_TEXT` (1): the text size, 1.5 for large text.
  * - `PROBE_DARK=1`: the dark style. High contrast: `ADW_DEBUG_HIGH_CONTRAST=1`.
- * - `LOTSMAN_PROBE_SHOT=<file.png>`: a picture of the first case.
+ * - `LOTSMAN_PROBE_SHOT=<file.png>`: a picture of the first case, with `LOTSMAN_PROBE_SHOW=charts` of the charts,
+ *   with `tables` of the same as tables.
  *
- * Cases: every kind is drawn and in its place between two answers; a call's row becomes what it showed; the
+ * Cases: every kind but charts is drawn and in its place between two answers; a call's row becomes what it showed; the
  * window never gets wider; roles and names for a screen reader; a hostile text stays text; one of a newer
- * version is its text; nothing is drawn while it rests. Exits 1 when a case fails.
+ * version is its text; nothing is drawn while it rests; a chart becomes its table and
+ * comes back; a card under the same agent's words has no caption. Exits 1 when a case fails.
  *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/fragments.ts --app gjs --outfile /tmp/fr.gjs.mjs
@@ -122,6 +124,58 @@ const RELEASE = {
     },
   ],
 };
+const COSTS = {
+  title: 'Where the money goes',
+  summary: 'The room is by far the largest part, and by train you save half of the way.',
+  blocks: [
+    {
+      kind: 'chart',
+      type: 'bar',
+      unit: '€',
+      labels: ['Room', 'Train', 'Food', 'Ferry'],
+      series: [{ name: 'Cost', values: [240, 98, 72, 18.5] }],
+    },
+    {
+      kind: 'chart',
+      type: 'bar',
+      unit: 'min',
+      labels: ['To the harbour, with two changes', 'From the harbour to the island'],
+      series: [
+        { name: 'By train', values: [200, 45] },
+        { name: 'By car', values: [260, 45] },
+      ],
+    },
+  ],
+};
+const COURSE = {
+  title: 'How the tests grew',
+  summary: 'They doubled since spring; the time they take grew more slowly.',
+  blocks: [
+    {
+      kind: 'chart',
+      type: 'line',
+      labels: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August'],
+      series: [
+        { name: 'Core', values: [820, 900, 1100, 1180, 1500, 1900, 2150, 2400] },
+        { name: 'Widget', values: [300, 340, 420, 640, 700, 910, 980, 1010] },
+        { name: 'App', values: [610, 600, 640, 700, 690, 720, 800, 860] },
+        { name: 'Devices', values: [40, 60, 90, 140, 150, 210, 320, 330] },
+      ],
+    },
+    {
+      kind: 'chart',
+      type: 'line',
+      unit: '°C',
+      labels: Array.from({ length: 48 }, (_, i) => `${String(i % 24).padStart(2, '0')}:00`),
+      series: [
+        {
+          name: 'Outside',
+          values: Array.from({ length: 48 }, (_, i) => Math.round(80 * Math.sin(i / 7.6 - 2)) / 10),
+        },
+      ],
+    },
+  ],
+};
 const HOSTILE = {
   title: '<b>not bold</b> & "quoted"',
   summary: `<span size="xx-large">large</span> ${'W'.repeat(300)}`,
@@ -135,8 +189,23 @@ const HOSTILE = {
     },
     { kind: 'table', columns: ['W'.repeat(80), '<u>b</u>'], rows: [['&amp;', 'y'.repeat(200)]] },
     { kind: 'progress', items: [{ label: 'W'.repeat(80), value: 123456789.25, max: 987654321.5 }] },
+    ...['bar', 'line'].map((type) => ({
+      kind: 'chart',
+      type,
+      unit: 'W'.repeat(12),
+      labels: ['W'.repeat(80), '<b>b</b>', '&amp;'],
+      series: ['W'.repeat(40), '<i>', '&'].map((name, i) => ({ name, values: [-1e15, 0, 1e15 / (i + 1)] })),
+    })),
   ],
 };
+
+/** What a picture of its own is taken of (`LOTSMAN_PROBE_SHOW=charts`). */
+const CHARTS: TranscriptEntry[] = [
+  ask('And how did it go?'),
+  say('I added up the bills and looked at the last months.'),
+  show('c1', COSTS),
+  show('c2', COURSE),
+];
 
 async function stage(entries: readonly TranscriptEntry[], streaming = false) {
   const view = new TranscriptView({});
@@ -168,7 +237,7 @@ async function main(): Promise<void> {
       show('c2', RELEASE),
       say('Shall I book the first one?'),
     ]);
-    if (SHOT) shoot(window, SHOT);
+    if (SHOT && !GLib.getenv('LOTSMAN_PROBE_SHOW')) shoot(window, SHOT);
     const cards = withClass(view.widget, 'lotsman-fragment');
     check('both are drawn', cards.length === 2, `${cards.length} cards`);
     check('the window keeps its width', window.get_width() === WIDTH, `${window.get_width()}px`);
@@ -186,6 +255,70 @@ async function main(): Promise<void> {
     window.get_frame_clock()?.connect('after-paint', () => void frames++);
     await pause(1500);
     check('nothing is drawn while it rests', frames === 0, `${frames} frames in 1.5 s`);
+    window.destroy();
+  }
+
+  {
+    const { view, window } = await stage(CHARTS);
+    if (SHOT && GLib.getenv('LOTSMAN_PROBE_SHOW') === 'charts') shoot(window, SHOT);
+    const heads = withClass(view.widget, 'lotsman-answer-head').length;
+    check('a card under the same agent’s words has no caption of its own', heads === 1, `${heads} captions`);
+    const copies = withClass(view.widget, 'lotsman-fragment').flatMap((card) =>
+      withClass(card, 'lotsman-md-copy'),
+    );
+    const small = copies.filter((each) => each.get_width() < 44 || each.get_height() < 44);
+    const hit = copies.filter((each) => {
+      const [, area] = each.compute_bounds(view.widget);
+      const picked = view.widget.pick(
+        area.get_x() + area.get_width() / 2,
+        area.get_y() + area.get_height() / 2,
+        Gtk.PickFlags.DEFAULT,
+      );
+      return picked === each || picked?.is_ancestor(each);
+    });
+    check(
+      'each card has a copy button of 44 px',
+      copies.length === 2 && small.length === 0 && hit.length === 2,
+      copies.length,
+    );
+    const all = [...descendants(view.widget)];
+    const plots = all.filter(
+      (each) => each.accessibleRole === Gtk.AccessibleRole.IMG && each.has_css_class('lotsman-chart'),
+    );
+    check('every chart is there', plots.length === 4, plots.length);
+    check('the window keeps its width with charts', window.get_width() === WIDTH, `${window.get_width()}px`);
+    const buttons = withClass(view.widget, 'lotsman-chart-switch') as Gtk.Button[];
+    const button = buttons[0]!;
+    const face = button.child as Adw.ButtonContent;
+    const tables = (): number =>
+      withClass(view.widget, 'lotsman-fragment-table').filter((each) => each.get_mapped()).length;
+    const before = [tables(), face.label, button.get_height()];
+    button.emit('clicked');
+    await pause(300);
+    const during = [tables(), plots[0]!.get_mapped(), face.label];
+    button.emit('clicked');
+    await pause(300);
+    const after = [tables(), plots[0]!.get_mapped(), face.label];
+    check(
+      'a chart is a table and a chart again',
+      JSON.stringify([before, during, after]) ===
+        JSON.stringify([
+          [0, 'Show as table', 44],
+          [1, false, 'Show as chart'],
+          [0, true, 'Show as table'],
+        ]),
+      JSON.stringify([before, during, after]),
+    );
+    if (SHOT && GLib.getenv('LOTSMAN_PROBE_SHOW') === 'tables') {
+      for (const each of buttons) each.emit('clicked');
+      await pause(300);
+      shoot(window, SHOT);
+    }
+    await pause(3000);
+    let frames = 0;
+    window.get_frame_clock()?.connect('after-paint', () => void frames++);
+    await pause(1500);
+    check('no chart is drawn while it rests', frames === 0, `${frames} frames in 1.5 s`);
     window.destroy();
   }
 

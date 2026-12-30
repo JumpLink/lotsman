@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 10:29+0100\n"
+"POT-Creation-Date: 2026-12-30 11:24+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3252,7 +3252,7 @@ msgstr ""
 
 #: packages/core/src/steering.ts:80 packages/widget/src/talk-view.ts:315
 #: packages/widget/src/transcript-view.ts:318
-#: packages/widget/src/transcript-view.ts:1063
+#: packages/widget/src/transcript-view.ts:1068
 msgid "Send again"
 msgstr ""
 
@@ -3782,7 +3782,8 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: packages/widget/src/agent-message.ts:81
+#: packages/widget/src/agent-message.ts:87
+#: packages/widget/src/fragment-card.ts:62
 msgid "Copy answer"
 msgstr ""
 
@@ -3810,6 +3811,26 @@ msgstr ""
 
 #: packages/widget/src/ask-card.ts:96
 msgid "Answered on {device}"
+msgstr ""
+
+#: packages/widget/src/chart-view.ts:180
+msgid "Bar chart: {names}"
+msgstr ""
+
+#: packages/widget/src/chart-view.ts:180
+msgid "Line chart: {names}"
+msgstr ""
+
+#: packages/widget/src/chart-view.ts:477
+msgid "in {unit}"
+msgstr ""
+
+#: packages/widget/src/chart-view.ts:505
+msgid "Show as table"
+msgstr ""
+
+#: packages/widget/src/chart-view.ts:505
+msgid "Show as chart"
 msgstr ""
 
 #: packages/widget/src/chat.blp:68
@@ -4240,7 +4261,7 @@ msgstr ""
 #: packages/widget/src/login-dialog.ts:206
 #: packages/widget/src/login-dialog.ts:347
 #: packages/widget/src/login-dialog.ts:391
-#: packages/widget/src/transcript-view.ts:1063
+#: packages/widget/src/transcript-view.ts:1068
 msgid "Continue"
 msgstr ""
 
@@ -4782,42 +4803,42 @@ msgstr ""
 msgid "Show earlier messages"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1338
+#: packages/widget/src/transcript-view.ts:1346
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1421
+#: packages/widget/src/transcript-view.ts:1429
 msgid "From {session} on {device}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1474
+#: packages/widget/src/transcript-view.ts:1482
 msgid "Image in your message"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1590
+#: packages/widget/src/transcript-view.ts:1598
 msgid "Tool call"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1630
+#: packages/widget/src/transcript-view.ts:1638
 msgid "Read more on {site}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1635
+#: packages/widget/src/transcript-view.ts:1643
 msgid "Explanation from the agent"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1650
+#: packages/widget/src/transcript-view.ts:1658
 msgid ""
 "This chat ran on {before}. Now it runs on {model}. You can change it below."
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1651
+#: packages/widget/src/transcript-view.ts:1659
 msgid ""
 "The effort of this chat was {before}. Now it is {effort}. You can change it "
 "below."
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1660
+#: packages/widget/src/transcript-view.ts:1668
 msgid "Now running on {model}"
 msgstr ""
 

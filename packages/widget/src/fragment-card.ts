@@ -5,8 +5,9 @@
  * **All of an agent's words go in as text** (`escapeMarkup`, or a label without markup), and as Markdown only
  * where the format says so: in a `text` block, through the reader of answers.
  *
- * **Nothing here moves or changes.** A fragment is the state at one moment; a new state is a new fragment. That
- * is why there is no `update`, and why the bars are drawn once.
+ * **Nothing here moves by itself or changes.** A fragment is the state at one moment; a new state is a new
+ * fragment. That is why there is no `update`, and why the bars are drawn once. Only the person changes how it
+ * looks: a chart can be read as a table.
  */
 
 import GObject from '@girs/gobject-2.0';
@@ -15,6 +16,8 @@ import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 
 import {
+  _,
+  chartTable,
   escapeMarkup,
   figureColumns,
   progressValue,
@@ -24,6 +27,8 @@ import {
   type ProgressItem,
 } from '@lotsman/core';
 
+import { buildChart } from './chart-view.ts';
+import { copyButton } from './code-view.ts';
 import { CSS } from './css.ts';
 import { MarkdownTable } from './markdown-table.ts';
 import { MarkdownView } from './markdown-view.ts';
@@ -43,14 +48,21 @@ const FIGURE_MIN_CHARS = 9;
 /** An amount up to this length stays on one line, and the label beside it breaks instead. */
 const VALUE_WHOLE_CHARS = 16;
 
-export function buildFragmentCard({ title, summary, blocks }: Fragment): Gtk.Widget {
+/** `copied`: what the button in the title's line copies. It is there, since the caption above can be missing. */
+export function buildFragmentCard({ title, summary, blocks }: Fragment, copied: string): Gtk.Widget {
   const card = column(14, ['card', CSS.mdCard, CSS.fragment]);
   // A table's header would paint over the round corners.
   card.overflow = Gtk.Overflow.HIDDEN;
   const head = column(4, [CSS.fragmentInset]);
+  const top = new Gtk.Box({ cssClasses: [CSS.fragmentHead] });
   const heading = text(title, ['heading'], Gtk.AccessibleRole.HEADING);
   heading.update_property([Gtk.AccessibleProperty.LEVEL], [3]);
-  head.append(heading);
+  heading.hexpand = true;
+  top.append(heading);
+  const copy = copyButton(_('Copy answer'), () => copied);
+  copy.valign = Gtk.Align.START;
+  top.append(copy);
+  head.append(top);
   head.append(text(summary, [CSS.fragmentSummary]));
   card.append(head);
   for (const block of blocks) card.append(buildBlock(block));
@@ -71,6 +83,8 @@ function buildBlock(block: FragmentBlock): Gtk.Widget {
       return buildTable(block);
     case 'progress':
       return buildProgress(block);
+    case 'chart':
+      return buildChart(block, () => buildTable(chartTable(block)));
   }
 }
 

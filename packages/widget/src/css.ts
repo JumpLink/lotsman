@@ -210,6 +210,26 @@ button.lotsman-tool-row-opens {
 .lotsman-fragment-summary {
   line-height: 1.4;
 }
+/* Close to the words of the same agent above it, whose caption is this one's too. */
+.lotsman-gap.lotsman-fragment-follows {
+  margin-top: 10px;
+}
+/* The copy button is a 44 px target on the title's line: the margins take the difference back. */
+.lotsman-fragment-head button {
+  margin: -12px -12px -12px 0;
+}
+/* The colour of a chart's own series; its text has the colour of the card (\`chart-view.ts\`). */
+.lotsman-chart {
+  color: var(--accent-bg-color);
+  font-size: 0.9em;
+}
+/* 44 px to press, and only its words to see, at the edge where the text of the card starts. */
+.lotsman-chart-switch {
+  min-height: 44px;
+  margin: 0 4px -12px 4px;
+  padding: 8px;
+  background-clip: content-box;
+}
 .lotsman-fragment-value {
   font-size: 1.4em;
   font-weight: 700;
@@ -558,6 +578,10 @@ export const CSS = {
   fragmentInset: 'lotsman-fragment-inset',
   fragmentSummary: 'lotsman-fragment-summary',
   fragmentValue: 'lotsman-fragment-value',
+  fragmentHead: 'lotsman-fragment-head',
+  fragmentFollows: 'lotsman-fragment-follows',
+  chart: 'lotsman-chart',
+  chartSwitch: 'lotsman-chart-switch',
   fragmentTable: 'lotsman-fragment-table',
   mdCodeHead: 'lotsman-md-code-head',
   mdCode: 'lotsman-md-code',

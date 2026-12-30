@@ -55,19 +55,25 @@ export class AgentMessage {
   }
 }
 
-/** A fragment under the same caption (ADR 0065). It came whole, so nothing of it changes later. */
+/**
+ * A fragment (ADR 0065). It came whole, so nothing of it changes later. `follows`: right above is something of
+ * the same agent, whose caption is this one's too.
+ */
 export function buildFragmentMessage(
   { at, text }: AgentItem,
   fragment: Fragment,
   agentName: string,
+  follows: boolean,
 ): Gtk.Widget {
   const message = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4 });
-  message.append(answerHead(at, agentName, () => text));
-  message.append(buildFragmentCard(fragment));
+  if (follows) message.add_css_class(CSS.fragmentFollows);
+  else message.append(answerHead(at, agentName));
+  message.append(buildFragmentCard(fragment, text));
   return message;
 }
 
-function answerHead(at: string, agentName: string, text: () => string): Gtk.Widget {
+/** Without `text` there is no copy button: a fragment has its own. */
+function answerHead(at: string, agentName: string, text?: () => string): Gtk.Widget {
   const time = GLib.DateTime.new_from_iso8601(at, null)?.to_local()?.format('%R') ?? null;
   const head = new Gtk.Box({ cssClasses: [CSS.answerHead] });
   head.append(
@@ -78,6 +84,6 @@ function answerHead(at: string, agentName: string, text: () => string): Gtk.Widg
       cssClasses: [CSS.dim, 'caption'],
     }),
   );
-  head.append(copyButton(_('Copy answer'), text));
+  if (text) head.append(copyButton(_('Copy answer'), text));
   return head;
 }

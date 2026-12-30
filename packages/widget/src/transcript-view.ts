@@ -977,7 +977,7 @@ export class TranscriptView {
   #buildRow(index: number, item: TranscriptItem): Gtk.Widget {
     let row: Gtk.Widget;
     if (item.kind === 'agent' && item.fragment) {
-      row = buildFragmentMessage(item, item.fragment.data, this.#agentName);
+      row = buildFragmentMessage(item, item.fragment.data, this.#agentName, this.#followsAgent(index));
     } else if (item.kind === 'agent') {
       const answer = new AgentMessage(item.at, this.#agentName, (label) => this.#textGuard?.(label));
       answer.update(item.text, this.#growing(index));
@@ -991,6 +991,11 @@ export class TranscriptView {
     }
     this.#spaceRow(index, row);
     return row;
+  }
+
+  /** Whether right above `items[index]` is something the agent said or showed, so that no caption is needed. */
+  #followsAgent(index: number): boolean {
+    return this.#items[index - 1]?.kind === 'agent';
   }
 
   #growing(index: number): boolean {
@@ -1140,6 +1145,9 @@ export class TranscriptView {
     this.#guardText(row);
     // A tool's row can become what the tool showed.
     this.#spaceRow(index + 1, this.#rows[local + 1]);
+    const below = this.#items[index + 1];
+    const showed = item.kind === 'agent' && item.fragment !== undefined;
+    if (showed && below?.kind === 'agent' && below.fragment) this.#replaceRow(index + 1);
   }
 
   /** On a touch host a drag over a word scrolls; a long press selects. See `TextGuard`. */

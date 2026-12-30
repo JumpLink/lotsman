@@ -5,6 +5,7 @@
  */
 
 import { openFence, type CellAlign } from '../markdown.ts';
+import type { ChartType } from './chart.ts';
 import type { Checker } from './checker.ts';
 
 export const BLOCKS_MAX = 12;
@@ -17,6 +18,15 @@ const LABEL_MAX = 80;
 const VALUE_MAX = 40;
 const NOTE_MAX = 120;
 const CELL_MAX = 200;
+const SERIES_NAME_MAX = 40;
+const UNIT_MAX = 12;
+/** Beyond it a scale has no exact steps any more. */
+const NUMBER_MAX = 1e15;
+/** Bars get a line of their own each; what lines need is room beside each other. */
+const CHART_MAX: Readonly<Record<ChartType, { readonly series: number; readonly labels: number }>> = {
+  bar: { series: 3, labels: 24 },
+  line: { series: 4, labels: 60 },
+};
 
 export interface TextBlock {
   readonly kind: 'text';
@@ -56,7 +66,21 @@ export interface ProgressBlock {
   readonly items: readonly ProgressItem[];
 }
 
-export type FragmentBlock = TextBlock | FiguresBlock | TableBlock | ProgressBlock;
+export interface ChartSeries {
+  readonly name: string;
+  /** One for each label. */
+  readonly values: readonly number[];
+}
+
+export interface ChartBlock {
+  readonly kind: 'chart';
+  readonly type: ChartType;
+  readonly unit?: string;
+  readonly labels: readonly string[];
+  readonly series: readonly ChartSeries[];
+}
+
+export type FragmentBlock = TextBlock | FiguresBlock | TableBlock | ProgressBlock | ChartBlock;
 export type BlockKind = FragmentBlock['kind'];
 type Of<K extends BlockKind> = Extract<FragmentBlock, { kind: K }>;
 
@@ -92,6 +116,23 @@ const DELIMITER: Readonly<Record<CellAlign, string>> = { start: ':--', center: '
 /** `value` of a bar as a person reads it: a percentage when the whole is 100, else "3 / 5". */
 export const progressValue = ({ value, max }: ProgressItem): string =>
   max === 100 ? `${value} %` : `${value} / ${max}`;
+
+/** A chart as the table that says the same, for its text and for "Show as table". */
+export function chartTable({ unit, labels, series }: ChartBlock): TableBlock {
+  return {
+    kind: 'table',
+    columns: ['', ...series.map(({ name }) => (unit === undefined ? name : `${name} (${unit})`))],
+    align: ['start', ...series.map((): CellAlign => 'end')],
+    rows: labels.map((label, index) => [label, ...series.map(({ values }) => values[index] ?? '')]),
+  };
+}
+
+const tableText = ({ columns, align, rows }: Omit<TableBlock, 'kind'>): string =>
+  [
+    row(columns),
+    `| ${align.map((each) => DELIMITER[each]).join(' | ')} |`,
+    ...rows.map((cells) => row(cells.map(String))),
+  ].join('\n');
 
 const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
   text: {
@@ -171,12 +212,7 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
         checker.problem(`${path}.align`, `has ${align.length} entries for ${columns.length} columns`);
       return { columns, rows, align };
     },
-    text: ({ columns, align, rows }) =>
-      [
-        row(columns),
-        `| ${align.map((each) => DELIMITER[each]).join(' | ')} |`,
-        ...rows.map((cells) => row(cells.map(String))),
-      ].join('\n'),
+    text: tableText,
   },
 
   progress: {
@@ -198,6 +234,45 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
     }),
     text: ({ items }) =>
       items.map((item) => `- ${literalMarkdown(item.label)}: ${progressValue(item)}`).join('\n'),
+  },
+
+  chart: {
+    format:
+      '{"kind":"chart","type":"bar","unit":"€","labels":["Room","Food"],"series":[{"name":"Cost","values":[240,72]}]} ' +
+      `(type "bar" to compare: up to ${CHART_MAX.bar.series} series and ${CHART_MAX.bar.labels} labels; "line" for a ` +
+      `course: up to ${CHART_MAX.line.series} series and ${CHART_MAX.line.labels} labels, at least 2; each series has a ` +
+      'number for each label; unit is optional and the same for all, so other units are another chart)',
+    fields: ['type', 'unit', 'labels', 'series'],
+    read: (checker, value, path) => {
+      const given = value['type'];
+      const type: ChartType = given === 'line' ? 'line' : 'bar';
+      if (given !== type) checker.problem(`${path}.type`, 'must be "bar" or "line"');
+      const most = CHART_MAX[type];
+      const labels = checker.list(value['labels'], `${path}.labels`, most.labels, (item, at) =>
+        checker.line(typeof item === 'number' ? String(item) : item, at, LABEL_MAX),
+      );
+      if (type === 'line' && labels.length === 1)
+        checker.problem(`${path}.labels`, 'a line needs at least 2; one value is a figure');
+      const series = checker.list(value['series'], `${path}.series`, most.series, (item, at) => {
+        const one = checker.fields(item, at, ['name', 'values']) ?? {};
+        const values = checker.list(one['values'], `${at}.values`, most.labels, (number, numberAt) => {
+          const read = checker.number(number, numberAt);
+          if (Math.abs(read) > NUMBER_MAX) checker.problem(numberAt, 'is too large to draw');
+          return read;
+        });
+        if (values.length > 0 && labels.length > 0 && values.length !== labels.length)
+          checker.problem(`${at}.values`, `has ${values.length} numbers for ${labels.length} labels`);
+        return { name: checker.line(one['name'], `${at}.name`, SERIES_NAME_MAX), values };
+      });
+      const unit = value['unit'];
+      return {
+        type,
+        ...(unit !== undefined ? { unit: checker.line(unit, `${path}.unit`, UNIT_MAX) } : {}),
+        labels,
+        series,
+      };
+    },
+    text: (chart) => tableText(chartTable(chart)),
   },
 };
 
