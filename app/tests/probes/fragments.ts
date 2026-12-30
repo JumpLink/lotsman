@@ -5,12 +5,13 @@
  * - `LOTSMAN_PROBE_TEXT` (1): the text size, 1.5 for large text.
  * - `PROBE_DARK=1`: the dark style. High contrast: `ADW_DEBUG_HIGH_CONTRAST=1`.
  * - `LOTSMAN_PROBE_SHOT=<file.png>`: a picture of the first case, with `LOTSMAN_PROBE_SHOW=charts` of the charts,
- *   with `tables` of the same as tables.
+ *   with `tables` of the same as tables, with `buttons` of the answers.
  *
  * Cases: every kind but charts is drawn and in its place between two answers; a call's row becomes what it showed; the
  * window never gets wider; roles and names for a screen reader; a hostile text stays text; one of a newer
  * version is its text; nothing is drawn while it rests; a chart becomes its table and
- * comes back; a card under the same agent's words has no caption. Exits 1 when a case fails.
+ * comes back; a card under the same agent's words has no caption; an answer is open, waiting, given or off, and is
+ * given once. Exits 1 when a case fails.
  *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/fragments.ts --app gjs --outfile /tmp/fr.gjs.mjs
@@ -22,7 +23,7 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import { checkFragment, fragmentText } from '@lotsman/core';
-import type { TranscriptEntry } from '@lotsman/session';
+import type { FragmentAnswer, TranscriptEntry } from '@lotsman/session';
 
 // Reached past the barrel on purpose: the probe measures the view itself.
 import { installWidgetCss } from '../../../packages/widget/src/css.ts';
@@ -207,8 +208,127 @@ const CHARTS: TranscriptEntry[] = [
   show('c2', COURSE),
 ];
 
-async function stage(entries: readonly TranscriptEntry[], streaming = false) {
-  const view = new TranscriptView({});
+const ROOM = {
+  title: 'Which room?',
+  summary: 'The attic is the cheapest, and the only one without a view of the sea.',
+  blocks: [
+    {
+      kind: 'figures',
+      items: [
+        { label: 'Harbour view', value: '240 €' },
+        { label: 'Attic', value: '195 €' },
+      ],
+    },
+    { kind: 'buttons', items: ['Harbour view', 'Attic', 'Look for a cheaper one'] },
+  ],
+};
+const choice = (title: string, ...items: string[]) => ({
+  title,
+  summary: 'It takes a minute either way.',
+  blocks: [{ kind: 'buttons', items }],
+});
+const TRAVEL = choice('And how do we get there?', 'By train', 'By car');
+const LONG = choice(
+  'What about the way back?',
+  'Take the last ferry and the night train, with one change',
+  'Stay one night more',
+  'Nothing yet',
+);
+
+/** The answers, in every state there is. */
+async function answers(): Promise<void> {
+  const given: [FragmentAnswer, string][] = [];
+  const { view, window } = await stage([ask('Plan three nights by the sea.'), show('b1', ROOM)], false, {
+    onAnswer: (answer, text) => void given.push([answer, text]),
+  });
+  const buttons = (): Gtk.Button[] => withClass(view.widget, 'lotsman-fragment-button') as Gtk.Button[];
+  const state = (): string =>
+    buttons()
+      .map((each) => {
+        const mark = each.child!.get_first_child()!;
+        return mark.visible ? 'x' : each.sensitive ? 'o' : '-';
+      })
+      .join('');
+  const small = buttons().filter((each) => {
+    const [, area] = each.compute_bounds(view.widget);
+    return area.get_width() < 44 || area.get_height() < 44;
+  });
+  check('a button is 44 px to press', small.length === 0 && buttons().length === 3, buttons().length);
+  const loud = buttons().filter((each) => /suggested|destructive|accent/.test(each.cssClasses.join()));
+  check(
+    'none has an accent or is a default',
+    loud.length === 0 && window.defaultWidget === null,
+    loud.length,
+  );
+  check(
+    'none takes the focus',
+    !buttons().some((each) => each === window.focusWidget),
+    String(window.focusWidget),
+  );
+
+  buttons()[1]!.grab_focus();
+  buttons()[1]!.emit('clicked');
+  const [first] = given;
+  check(
+    'a tap gives the answer and its message',
+    given.length === 1 &&
+      JSON.stringify(first) === '[{"fragment":"b1","values":["Attic"]},"\\"Which room?\\": Attic"]',
+    JSON.stringify(given),
+  );
+  view.setWaitingAnswers([first![0]]);
+  const waits = state();
+  view.setWaitingAnswers([]);
+  const back = state();
+  view.sendingAnswer(first![0]);
+  buttons()[1]!.emit('clicked');
+  const sending = state();
+  const line: TranscriptEntry = { ...ask(first![1]), at: '2026-12-01T10:01:00.000Z', answers: first![0] };
+  view.appendEntries([line]);
+  view.answerSettled(first![0]);
+  buttons()[0]!.emit('clicked');
+  check(
+    'it waits, is open when taken out, and is given once',
+    [waits, back, sending, state(), given.length].join() === '-x-,ooo,-x-,-x-,1',
+    [waits, back, sending, state(), given.length].join(),
+  );
+  check('the pressed one keeps the focus', buttons()[1] === window.focusWidget, 'as pressed');
+  view.cutAt(line.at);
+  await pause(50);
+  check('a reset opens it again', state() === 'ooo', state());
+  view.setClosed('This session continues on Desk.');
+  const off = state();
+  view.setClosed(undefined);
+  check('it is off where nothing can be written', off === '---' && state() === 'ooo', `${off} ${state()}`);
+
+  view.appendEntries([
+    line,
+    say('The attic then.'),
+    show('b2', TRAVEL),
+    say('One more thing:'),
+    show('b3', LONG),
+  ]);
+  view.setWaitingAnswers([{ fragment: 'b3', values: [LONG.blocks[0]!.items[0]!] }]);
+  await pause(600);
+  if (SHOT && GLib.getenv('LOTSMAN_PROBE_SHOW') === 'buttons') shoot(window, SHOT);
+  check('the window keeps its width with buttons', window.get_width() === WIDTH, `${window.get_width()}px`);
+  window.destroy();
+
+  const reader = await stage([show('b1', TRAVEL)]);
+  const only = withClass(reader.view.widget, 'lotsman-fragment-button');
+  const says = [...descendants(reader.view.widget)].some(
+    (each) =>
+      each instanceof Gtk.Label && each.label === 'You can only read along here.' && each.get_mapped(),
+  );
+  check('a page that only shows says so', says && only.every((each) => !each.sensitive), only.length);
+  reader.window.destroy();
+}
+
+async function stage(
+  entries: readonly TranscriptEntry[],
+  streaming = false,
+  options: ConstructorParameters<typeof TranscriptView>[0] = {},
+) {
+  const view = new TranscriptView(options);
   view.setAgentName('Agent');
   const window = new Adw.Window({ defaultWidth: WIDTH, defaultHeight: HEIGHT, content: view.widget });
   window.present();
@@ -217,6 +337,21 @@ async function stage(entries: readonly TranscriptEntry[], streaming = false) {
   view.appendEntries(entries);
   await pause(600);
   return { view, window };
+}
+
+/**
+ * Whether it comes to rest: 1.5 s without a frame. The scroll bar of any chat that is longer than its window fades
+ * out first, on a busy computer later, so it is given up to 12 s.
+ */
+async function rests(window: Gtk.Window): Promise<[boolean, string]> {
+  let frames = 0;
+  window.get_frame_clock()?.connect('after-paint', () => void frames++);
+  for (let round = 1; round <= 8; round++) {
+    frames = 0;
+    await pause(1500);
+    if (frames === 0) return [true, `after ${(round - 1) * 1.5} s`];
+  }
+  return [false, `${frames} frames in the last 1.5 s of 12`];
 }
 
 function shoot(window: Gtk.Window, file: string): void {
@@ -228,6 +363,7 @@ function shoot(window: Gtk.Window, file: string): void {
 }
 
 async function main(): Promise<void> {
+  await answers();
   {
     const { view, window } = await stage([
       ask('What would three nights by the sea cost? And where is the release?'),
@@ -249,12 +385,21 @@ async function main(): Promise<void> {
       ([, role]) => !roles.has(role),
     );
     check('roles', missing.length === 0, `missing: ${missing.map(([name]) => name).join() || 'none'}`);
-    // The scroll bar of any chat that is longer than its window takes 2.5 s to fade out.
-    await pause(3000);
-    let frames = 0;
-    window.get_frame_clock()?.connect('after-paint', () => void frames++);
-    await pause(1500);
-    check('nothing is drawn while it rests', frames === 0, `${frames} frames in 1.5 s`);
+    check('nothing is drawn while it rests', ...(await rests(window)));
+    window.destroy();
+  }
+
+  {
+    const { view, window } = await stage([ask('And how did it go?'), show('c1', COSTS)], true);
+    const button = withClass(view.widget, 'lotsman-chart-switch')[0] as Gtk.Button;
+    button.emit('clicked');
+    // What comes later does not touch a card: the end of the turn, a new line.
+    view.setStreaming(false);
+    await pause(200);
+    view.appendEntries([ask('Thanks.')]);
+    await pause(200);
+    const kept = [(button.child as Adw.ButtonContent).label, button.get_root() !== null];
+    check('a table asked for stays when more comes', kept.join() === 'Show as chart,true', kept.join());
     window.destroy();
   }
 
@@ -314,11 +459,7 @@ async function main(): Promise<void> {
       await pause(300);
       shoot(window, SHOT);
     }
-    await pause(3000);
-    let frames = 0;
-    window.get_frame_clock()?.connect('after-paint', () => void frames++);
-    await pause(1500);
-    check('no chart is drawn while it rests', frames === 0, `${frames} frames in 1.5 s`);
+    check('no chart is drawn while it rests', ...(await rests(window)));
     window.destroy();
   }
 

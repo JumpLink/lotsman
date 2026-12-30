@@ -96,7 +96,7 @@ export const LIST_RULE =
  */
 export const SHOW_RULE =
   'When numbers, a comparison or a state read better drawn than written, show them to the person with the ' +
-  'MCP tool lotsman_show ({"help": true} gives the format): figures, tables, charts and progress bars in the chat. ' +
+  'MCP tool lotsman_show ({"help": true} gives the format): figures, tables, charts, progress bars and answer buttons in the chat. ' +
   'A plain answer stays text.';
 
 /** The tools a supervised session has (`TOOLS_SCOPE_ENV=read`, ADR 0053): those that change and ask nothing. */
@@ -315,7 +315,7 @@ export function lotsmanTools(
       ? [
           askPersonTool(control, mainToken, wait),
           mcpRequestTool(control, mainToken, wait),
-          showTool(TOOL_SHOW),
+          showTool(TOOL_SHOW, TOOL_ASK_PERSON),
         ]
       : []),
     ...(control && mainToken && !askOnly ? sessionTools(control, mainToken, wait) : []),
@@ -416,7 +416,8 @@ export function askPersonTool(
       'for the same question (it is not asked twice), and repeat until you get the answer. Give short ' +
       'choices when the answer is one of a few; the person may always type their own answer instead. ' +
       'If the result is "not answered", do not guess an answer. Ask one question at a time, and only ' +
-      'what you cannot find out yourself.',
+      'what you cannot find out yourself. When your turn can end with the question, offer the answers as ' +
+      `buttons with ${TOOL_SHOW} instead: nobody has to answer then.`,
     inputSchema: {
       type: 'object',
       properties: {

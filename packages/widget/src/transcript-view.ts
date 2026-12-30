@@ -52,7 +52,13 @@ import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 import System from 'system';
 
-import { endsInFailure, type EntryNotice, type TranscriptEntry, type TurnFailure } from '@lotsman/session';
+import {
+  endsInFailure,
+  type EntryNotice,
+  type FragmentAnswer,
+  type TranscriptEntry,
+  type TurnFailure,
+} from '@lotsman/session';
 
 import {
   CONFIRMATION_HOST_TYPE,
@@ -82,6 +88,9 @@ import {
   type Throttle,
   type ToolItem,
   type TranscriptItem,
+  answerText,
+  type AgentItem,
+  type FragmentAnswers,
   steeredCaption,
   deliveryLabel,
   sendAgainLabel,
@@ -95,6 +104,7 @@ import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 import { buildConfirmationCard } from './confirmation-card.ts';
 import { buildCodeCard } from './code-view.ts';
 import { CSS } from './css.ts';
+import { FragmentButtons, type AnswerState } from './fragment-buttons.ts';
 import { previewTexture } from './image-attachment.ts';
 import { fixedPicture, thumbSize } from './image-strip.ts';
 import { buildMediaStrip } from './media-preview.ts';
@@ -293,6 +303,15 @@ export class TranscriptView {
   readonly #stale = new Set<number>();
   /** The answers among `#rows`, by their row: a grown one is updated in place, not built again. */
   readonly #answers = new WeakMap<Gtk.Widget, AgentMessage>();
+  /** What the person answers a fragment with, by its row (`#answerState`). */
+  readonly #buttons = new WeakMap<Gtk.Widget, { readonly id: string; readonly buttons: FragmentButtons }>();
+  /** The answers on record, those in the queue and the one that is being sent: by the fragment's id. */
+  #answered: FragmentAnswers = new Map();
+  #waitingAnswers: FragmentAnswers = new Map();
+  #sendingAnswer: FragmentAnswer | null = null;
+  /** Why the person cannot write here, or `undefined`. */
+  #closed: string | undefined;
+  readonly #onAnswer: ((answer: FragmentAnswer, text: string) => void) | undefined;
   /** A turn is running, so the newest item, if it is an answer, may still grow (`setStreaming`). */
   #streaming = false;
   /** Whether the next redraw owes a follow to the end — sampled when the chunks arrived. */
@@ -429,10 +448,13 @@ export class TranscriptView {
       readonly onSendAgain?: (goOn: boolean) => void;
       /** Send a message that never reached the agent, by the `at` of its line. Absent: it is only marked. */
       readonly onSendEarlier?: (at: string) => void;
+      /** Answer a fragment: `text` is the message. Absent: it can only be read. */
+      readonly onAnswer?: (answer: FragmentAnswer, text: string) => void;
     } = {},
   ) {
     this.#canSendAgain = options.onSendAgain !== undefined;
     this.#onSendEarlier = options.onSendEarlier;
+    this.#onAnswer = options.onAnswer;
     this.#again.connect('clicked', () => options.onSendAgain?.(stoppedForMemory(this.#items)));
     this.#textGuard = options.textGuard;
     this.#toolPresenter = options.toolPresenter;
@@ -766,6 +788,7 @@ export class TranscriptView {
     this.#rows = [];
     this.#items = this.#projection.items;
     this.#marks = this.#marksNow();
+    this.#answered = this.#projection.answered;
     // The newest rows now and the rest of the window over the next frames (`#fill`); what is older than
     // the window is built a page at a time when the reader scrolls up.
     this.#first = openWindowStart(this.#items.length, TRANSCRIPT_FIRST_ROWS);
@@ -837,7 +860,11 @@ export class TranscriptView {
     const previous = this.#first + this.#rows.length;
     const changed = this.#projection.push(entries);
     if (entries.some((entry) => entry.kind === 'user')) this.#atRest = false;
-    if (entries.some((entry) => entry.kind === 'user' || entry.delivery !== undefined)) this.#renderMarks();
+    if (entries.some((entry) => entry.kind === 'user' || entry.delivery !== undefined)) {
+      this.#renderMarks();
+      this.#answered = this.#projection.answered;
+      this.#renderAnswers();
+    }
     if (changed.length === 0) return;
     // A changed row that already exists is redrawn on the throttle: usually the streaming bubble, or the
     // row of a tool call an update finished. A new row is appended now, so the column's order and
@@ -847,8 +874,7 @@ export class TranscriptView {
     const added = this.#items.length > previous;
     if (added) {
       // Whatever an answer still held back for its next chunk is final once something follows it.
-      if (previous > this.#first && this.#items[previous - 1]?.kind === 'agent')
-        this.#stale.add(previous - 1);
+      if (previous > this.#first && this.#isAnswer(previous - 1)) this.#stale.add(previous - 1);
       // The row before a new one is finished: draw it before the new row lands under it.
       this.#redraw.flush();
       this.#drawStale();
@@ -967,7 +993,7 @@ export class TranscriptView {
     this.#atRest = !streaming;
     this.#renderMarks();
     const last = this.#items.length - 1;
-    if (last < this.#first || this.#items[last]?.kind !== 'agent') return;
+    if (last < this.#first || !this.#isAnswer(last)) return;
     this.#stale.add(last);
     if (followOnAppend({ following: this.#following, atBottom: this.#atBottom() })) this.#followOwed = true;
     this.#redraw.request();
@@ -977,7 +1003,7 @@ export class TranscriptView {
   #buildRow(index: number, item: TranscriptItem): Gtk.Widget {
     let row: Gtk.Widget;
     if (item.kind === 'agent' && item.fragment) {
-      row = buildFragmentMessage(item, item.fragment.data, this.#agentName, this.#followsAgent(index));
+      row = this.#buildFragment(item, item.fragment, this.#followsAgent(index));
     } else if (item.kind === 'agent') {
       const answer = new AgentMessage(item.at, this.#agentName, (label) => this.#textGuard?.(label));
       answer.update(item.text, this.#growing(index));
@@ -993,9 +1019,78 @@ export class TranscriptView {
     return row;
   }
 
+  #buildFragment(
+    item: AgentItem,
+    { id, data }: NonNullable<AgentItem['fragment']>,
+    follows: boolean,
+  ): Gtk.Widget {
+    const made: FragmentButtons[] = [];
+    const row = buildFragmentMessage(item, data, this.#agentName, follows, (block) => {
+      const buttons = new FragmentButtons(block, data.title, (value) =>
+        this.#onAnswer?.({ fragment: id, values: [value] }, answerText(data, [value])),
+      );
+      buttons.update(this.#answerState(id));
+      made.push(buttons);
+      return buttons.widget;
+    });
+    for (const buttons of made) this.#buttons.set(row, { id, buttons });
+    return row;
+  }
+
+  /** An answer on record outranks one that waits: another device may have been faster. */
+  #answerState(id: string): AnswerState {
+    const answered = this.#answered.get(id);
+    if (answered) return { kind: 'answered', values: answered };
+    const waiting = this.#waitingAnswers.get(id);
+    if (waiting) return { kind: 'waiting', values: waiting };
+    if (this.#sendingAnswer?.fragment === id) return { kind: 'answered', values: this.#sendingAnswer.values };
+    if (!this.#onAnswer) return { kind: 'closed', reason: _('You can only read along here.') };
+    return this.#closed === undefined ? { kind: 'open' } : { kind: 'closed', reason: this.#closed };
+  }
+
+  #renderAnswers(): void {
+    for (const row of this.#rows) {
+      const one = this.#buttons.get(row);
+      one?.buttons.update(this.#answerState(one.id));
+    }
+  }
+
+  /** The answers that wait in the queue. */
+  setWaitingAnswers(answers: readonly FragmentAnswer[]): void {
+    if (answers.length === 0 && this.#waitingAnswers.size === 0) return;
+    this.#waitingAnswers = new Map(answers.map(({ fragment, values }) => [fragment, values]));
+    this.#renderAnswers();
+  }
+
+  /** An answer goes out, and its line comes in a moment. */
+  sendingAnswer(answer: FragmentAnswer): void {
+    this.#sendingAnswer = answer;
+    this.#renderAnswers();
+  }
+
+  /** That is over, whatever came of it. The next one may be on its way by now. */
+  answerSettled(answer: FragmentAnswer): void {
+    if (this.#sendingAnswer !== answer) return;
+    this.#sendingAnswer = null;
+    this.#renderAnswers();
+  }
+
+  /** Why nothing can be written here, for what the person answers with; `undefined`: it can. */
+  setClosed(reason: string | undefined): void {
+    if (this.#closed === reason) return;
+    this.#closed = reason;
+    this.#renderAnswers();
+  }
+
   /** Whether right above `items[index]` is something the agent said or showed, so that no caption is needed. */
   #followsAgent(index: number): boolean {
     return this.#items[index - 1]?.kind === 'agent';
+  }
+
+  /** An answer may have held back its end. A fragment came whole: built again it would lose the focus. */
+  #isAnswer(index: number): boolean {
+    const item = this.#items[index];
+    return item?.kind === 'agent' && item.fragment === undefined;
   }
 
   #growing(index: number): boolean {

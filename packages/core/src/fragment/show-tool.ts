@@ -17,14 +17,18 @@ import { checkFragment, fragmentFormat, fragmentProblems } from './fragment.ts';
 const SHOWN_MAX = 6;
 const WINDOW_MS = 60_000;
 
-export function showTool(name: string, now: () => number = Date.now): ToolDefinition {
+/** `ask`: the host's tool for a question that has to be answered within the turn. */
+export function showTool(name: string, ask: string, now: () => number = Date.now): ToolDefinition {
   let shown: number[] = [];
   return {
     name,
     description:
       'Show the person data in this chat, drawn with native widgets: key figures, a table, progress bars, a ' +
-      'bar or line chart, and Markdown text between them. Use it when numbers, a comparison or a state read better drawn than written; ' +
-      'a plain answer stays text. First call it with only {"help": true}: it answers with the format of the ' +
+      'bar or line chart, buttons with short answers, and Markdown text between them. Use it when numbers, a ' +
+      'comparison or a state read better drawn than written; a plain answer stays text. A button sends its words ' +
+      'as the next message of the person: end your turn and do not wait. What you need to know within the turn, ask ' +
+      `with ${ask}. ` +
+      'First call it with only {"help": true}: it answers with the format of the ' +
       'blocks. A mistake shows nothing and tells you what to correct. What is shown stays as it is: a new state ' +
       `is a new call, at most ${SHOWN_MAX} a minute. Do not repeat its content in your answer, and put no ` +
       'secrets in it.',

@@ -48,6 +48,7 @@ import {
   isAgentChild,
   type AgentRef,
   type AgentSource,
+  type FragmentAnswer,
   type SessionRecord,
   type TranscriptEntry,
 } from '@lotsman/session';
@@ -55,6 +56,7 @@ import {
 import {
   COMPOSER_PAGES,
   composerView,
+  type ComposerView,
   WINDOW_SCOPE,
   _,
   staleAdapterNotice,
@@ -81,6 +83,7 @@ import {
   freeModelWarningDue,
   endsInFailure,
   endsUnanswered,
+  FragmentAnsweredError,
   goesAlong,
   IMAGE_MAX_COUNT,
   isCommandText,
@@ -942,7 +945,7 @@ export class LotsmanChat extends Adw.Bin {
   #told = 0;
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
   readonly #queue: SendQueue = sendQueue({
-    send: (text, queued, images, dictated, again, person) =>
+    send: (text, queued, images, dictated, again, person, answers) =>
       this.#startTurn(
         text,
         queued,
@@ -951,9 +954,11 @@ export class LotsmanChat extends Adw.Bin {
         again,
         // Only an act of the person's takes along what they wrote before.
         person ? this.#transcript.undelivered.filter(goesAlong) : [],
+        answers,
       ),
     onChange: (items) => {
       this.#composer?.setQueue(items, this.#spoken.graceEnds);
+      this.#transcript?.setWaitingAnswers(items.flatMap((item) => (item.answers ? [item.answers] : [])));
       this.#talk?.render();
       this.#sendNow.queueChanged();
       this.#hostActivity?.();
@@ -992,6 +997,7 @@ export class LotsmanChat extends Adw.Bin {
           message.images ?? [],
           this.#dictatedNote(message.dictated === true),
           this.#steerId(message),
+          message.answers ?? null,
         ),
       taken: (message) => {
         this.#steered.push(message);
@@ -1303,8 +1309,10 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.textGuard ? { textGuard: options.textGuard } : {}),
       onSendAgain: (goOn) => (goOn ? this.#goOn() : this.#sendAgain()),
       onSendEarlier: (at) => this.#sendEarlier(at),
+      onAnswer: (answer, text) => this.#onAnswer(answer, text),
     });
     this.#transcript.setCanSendAgain(this.#unavailable === undefined);
+    this.#transcript.setClosed(this.#unavailable);
     // **Named now rather than at `open()`.** A first prompt creates its session inside the
     // controller, so that path never calls `open()` — and a caption only `open()` filled would leave
     // the *first* answer of a new chat with a bare timestamp and no speaker. `open()` still overrides
@@ -2782,6 +2790,7 @@ export class LotsmanChat extends Adw.Bin {
     dictated = false,
     again: readonly string[] = [],
     along: readonly Undelivered[] = [],
+    answers: FragmentAnswer | null = null,
   ): void {
     // Whatever reached the queue by another road (a spoken line, a message queued before the lock): a
     // read-only chat starts no turn.
@@ -2805,13 +2814,23 @@ export class LotsmanChat extends Adw.Bin {
         ? { ats: [], images: [] }
         : this.#withPictures(along, images.length);
     const all = [...earlier.images, ...images];
-    this.#agent
-      .prompt(text, all, this.#dictatedNote(dictated), again, earlier.ats)
+    if (answers) this.#transcript.sendingAnswer(answers);
+    const sent = this.#agent.prompt(text, all, this.#dictatedNote(dictated), again, earlier.ats, answers);
+    sent
       .catch((error: unknown) => {
+        if (answers && (error as { code?: unknown } | null)?.code === 'answered') {
+          // Another window or device was faster. No turn began here, so nothing else sends what waits behind it.
+          this.#briefHint(new FragmentAnsweredError().message);
+          this.#queue.unblocked(this.#agent.snapshot.state);
+          return;
+        }
         // Reset from another window in the same moment: the message was not taken, so it is not lost here.
         if ((error as { code?: unknown } | null)?.code !== 'rewinding') throw error;
         this.#insert(text);
         this.#restoreImages(images);
+      })
+      .finally(() => {
+        if (answers) this.#transcript.answerSettled(answers);
       });
   }
 
@@ -2951,6 +2970,13 @@ export class LotsmanChat extends Adw.Bin {
     this.#submitOwn(continueAfterMemory());
   }
 
+  /** The person tapped an answer in a fragment (ADR 0065): a message of theirs, sent or queued like a typed one. */
+  #onAnswer(answer: FragmentAnswer, text: string): void {
+    if (this.#unavailable !== undefined) return;
+    this.#transcript.followEnd();
+    this.#queue.submit(text, this.#agent.snapshot.state, [], false, 'person', answer);
+  }
+
   /** A message of Lotsman's own words in the person's name, after they pressed for it. */
   #submitOwn(text: string): void {
     this.#transcript.followEnd();
@@ -3024,6 +3050,7 @@ export class LotsmanChat extends Adw.Bin {
     const input = composerInput(snapshot, this.#unavailable);
     this.#composer.setInput(input);
     this.#transcript.setCanSendAgain(this.#unavailable === undefined);
+    this.#transcript.setClosed(this.#unavailable ?? notSendable(composerView(input)));
     this._writeToParent.visible =
       this.#isSubagent && this.#onWriteToParent !== undefined && composerView(input).writeToParent === true;
     // What waits is held from the first moment of a reset, the stopped turn's end included.
@@ -4651,6 +4678,11 @@ export class LotsmanChat extends Adw.Bin {
     this.#transcript.release();
     releaseWidgets(this);
   }
+}
+
+/** Why the composer's button would not send now, or `undefined`. */
+function notSendable({ action, buttonEnabled, reason }: ComposerView): string | undefined {
+  return action === 'send' && !buttonEnabled ? reason : undefined;
 }
 
 /**

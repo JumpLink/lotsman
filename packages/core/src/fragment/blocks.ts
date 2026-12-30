@@ -20,6 +20,8 @@ const NOTE_MAX = 120;
 const CELL_MAX = 200;
 const SERIES_NAME_MAX = 40;
 const UNIT_MAX = 12;
+const BUTTONS_MAX = 4;
+const BUTTON_MAX = 60;
 /** Beyond it a scale has no exact steps any more. */
 const NUMBER_MAX = 1e15;
 /** Bars get a line of their own each; what lines need is room beside each other. */
@@ -80,7 +82,14 @@ export interface ChartBlock {
   readonly series: readonly ChartSeries[];
 }
 
-export type FragmentBlock = TextBlock | FiguresBlock | TableBlock | ProgressBlock | ChartBlock;
+/** Short answers. The words are all there is: what a button sends, the person has read on it. */
+export interface ButtonsBlock {
+  readonly kind: 'buttons';
+  /** Each one once. */
+  readonly items: readonly string[];
+}
+
+export type FragmentBlock = TextBlock | FiguresBlock | TableBlock | ProgressBlock | ChartBlock | ButtonsBlock;
 export type BlockKind = FragmentBlock['kind'];
 type Of<K extends BlockKind> = Extract<FragmentBlock, { kind: K }>;
 
@@ -274,7 +283,29 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
     },
     text: (chart) => tableText(chartTable(chart)),
   },
+
+  buttons: {
+    format:
+      '{"kind":"buttons","items":["Look for a cheaper room","Plan it like this"]} ' +
+      `(1 to ${BUTTONS_MAX} short answers, at most ${BUTTON_MAX} characters each, once in a fragment; a tap sends the ` +
+      'title and these words as the next message of the person, in a turn of its own; it is no permission)',
+    fields: ['items'],
+    read: (checker, value, path) => {
+      const items = checker.list(value['items'], `${path}.items`, BUTTONS_MAX, (item, at) =>
+        checker.line(item, at, BUTTON_MAX),
+      );
+      items.forEach((item, index) => {
+        if (item !== '' && items.indexOf(item) < index)
+          checker.problem(`${path}.items[${index}]`, 'is there twice');
+      });
+      return { items };
+    },
+    text: ({ items }) => items.map((item) => `- ▸ ${inline(item)}`).join('\n'),
+  },
 };
+
+/** The kinds the person answers with. A fragment has one of them at most, so it is clear what was answered. */
+export const isAnswerable = (block: FragmentBlock): block is ButtonsBlock => block.kind === 'buttons';
 
 export const BLOCK_KIND_NAMES = Object.keys(BLOCK_KINDS) as readonly BlockKind[];
 

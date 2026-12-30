@@ -18,7 +18,7 @@
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { _, type AgentItem, type Fragment } from '@lotsman/core';
+import { _, type AgentItem, type ButtonsBlock, type Fragment } from '@lotsman/core';
 
 import { CSS } from './css.ts';
 import { copyButton } from './code-view.ts';
@@ -56,19 +56,20 @@ export class AgentMessage {
 }
 
 /**
- * A fragment (ADR 0065). It came whole, so nothing of it changes later. `follows`: right above is something of
- * the same agent, whose caption is this one's too.
+ * A fragment (ADR 0065). It came whole, so nothing of it changes later but its answer, which `answer` builds.
+ * `follows`: right above is something of the same agent, whose caption is this one's too.
  */
 export function buildFragmentMessage(
   { at, text }: AgentItem,
   fragment: Fragment,
   agentName: string,
   follows: boolean,
+  answer: (block: ButtonsBlock) => Gtk.Widget,
 ): Gtk.Widget {
   const message = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4 });
   if (follows) message.add_css_class(CSS.fragmentFollows);
   else message.append(answerHead(at, agentName));
-  message.append(buildFragmentCard(fragment, text));
+  message.append(buildFragmentCard(fragment, text, answer));
   return message;
 }
 

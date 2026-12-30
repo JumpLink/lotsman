@@ -971,10 +971,20 @@ function sanitizeEntry(entry: TranscriptEntry): void {
   if ('notice' in entry && !isEntryNotice(entry.notice)) delete entry.notice;
   if ('delivery' in entry && !isDelivery(entry.delivery)) delete entry.delivery;
   if ('fragment' in entry && !isEntryFragment(entry.fragment)) delete entry.fragment;
+  if ('answers' in entry && !isFragmentAnswer(entry.answers)) delete entry.answers;
 }
 
 function isEntryFragment(value: unknown): boolean {
   return isObject(value) && typeof value.id === 'string' && isObject(value.data);
+}
+
+function isFragmentAnswer(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    typeof value.fragment === 'string' &&
+    Array.isArray(value.values) &&
+    value.values.every((one) => typeof one === 'string')
+  );
 }
 
 function isDelivery(value: unknown): boolean {

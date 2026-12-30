@@ -75,6 +75,7 @@ import {
   type AgentRef,
   type AgentSource,
   type FolderNews,
+  type FragmentAnswer,
   type HostRecord,
   type SessionRecord,
   type TaskNote,
@@ -209,6 +210,7 @@ import {
   rateLimitOf,
   rateLimitSentence,
 } from './failure.ts';
+import { checkedAnswer, FragmentAnsweredError } from './fragment/answer.ts';
 import { FragmentCalls, hasShowTool, type ShowTool } from './fragment/calls.ts';
 import {
   agentReason,
@@ -556,6 +558,9 @@ export interface SubagentSession extends BoundSession {
   readonly canWrite: boolean;
 }
 
+const answerKey = (sessionId: SessionId, { fragment }: FragmentAnswer): string =>
+  `${sessionId}\u0000${fragment}`;
+
 /** What goes with a message to a subagent (`AgentSession.promptSubagent`). */
 export interface SubagentPrompt {
   /** It goes into work that runs. */
@@ -564,6 +569,8 @@ export interface SubagentPrompt {
   readonly onSent?: () => void;
   /** Read once, right before it goes out: whether the person took it back. */
   readonly cancelled?: () => boolean;
+  /** It answers this fragment of the subagent's. As for `AgentSession.prompt`. */
+  readonly answers?: FragmentAnswer | null;
 }
 
 /** A subagent whose session this controller writes. Kept after its end: the same one can run again. */
@@ -953,6 +960,8 @@ export class AgentSession {
   readonly #history: TranscriptHistory | undefined;
   readonly #showTool: ShowTool | undefined;
   readonly #fragments: FragmentCalls | null;
+  /** Answers to fragments that are on their way into the running turn (`answerKey`). */
+  readonly #answering = new Set<string>();
   /** A rewind is in progress: no prompt is taken until it has ended. */
   #rewinding = false;
   /** The prompt just sent: what the first line of its turn records about it (`PromptRef`). */
@@ -1444,6 +1453,20 @@ export class AgentSession {
     const tool = this.#callFacts.get(session)?.get(wait.call)?.title ?? '';
     if (this.#moving?.shown && this.#moving.call === wait.call) return { for: 'background', tool, unread };
     return { for: 'tool', tool, unread, ...(wait.sure ? {} : { maybe: true as const }) };
+  }
+
+  /**
+   * What the record may say about `text` as an answer to a fragment (`checkedAnswer`). Throws
+   * `FragmentAnsweredError` when it is answered, or such an answer is on its way into the running turn.
+   */
+  checkAnswer(
+    answers: FragmentAnswer | null,
+    text: string,
+    sessionId = this.#session?.id,
+  ): FragmentAnswer | null {
+    if (answers === null || sessionId === undefined) return null;
+    if (this.#answering.has(answerKey(sessionId, answers))) throw new FragmentAnsweredError();
+    return checkedAnswer(this.#history?.read(sessionId) ?? [], answers, text.trim());
   }
 
   /** What a prompt with `own` may take along of `ats`. See `prompt`. */
@@ -2609,6 +2632,9 @@ export class AgentSession {
    * out in front of this one as one turn (`delivery.ts`). `text` may be empty then. Their words come from the
    * record, never from the caller, and only undelivered ones are taken. `images` has their pictures first; with
    * fewer than they had, none of them is taken.
+   *
+   * `answers`: `text` answers this fragment (ADR 0065), and its line says so. Rejects with `FragmentAnsweredError`
+   * when that one is answered: nothing was recorded or sent. Any other claim that is not true is left out.
    */
   async prompt(
     text: string,
@@ -2616,6 +2642,7 @@ export class AgentSession {
     note: string | null = null,
     again: readonly string[] = [],
     earlier: readonly string[] = [],
+    answers: FragmentAnswer | null = null,
   ): Promise<void> {
     if (this.#movingSession) await this.#movingSession;
     // Refused, not kept for later: it was written for the conversation that is going, and by the time the
@@ -2628,6 +2655,10 @@ export class AgentSession {
     // Exclusive by construction (`bind` clears the one, `startConversation` the other).
     const target = this.#session ?? this.#pending;
     const own = text.trim();
+    const answer =
+      target && !('pending' in target) && again.length === 0
+        ? this.checkAnswer(answers, own, target.id)
+        : null;
     const taken = target && !('pending' in target) ? this.#earlier(target.id, earlier, own, images) : [];
     const earlierImages = taken.reduce((sum, one) => sum + one.pictures, 0);
     const ownImages = images.slice(earlierImages);
@@ -2671,7 +2702,15 @@ export class AgentSession {
       else {
         this.#turnLines = [...before, at];
         this.#record(target.id, [
-          { kind: 'user', text: own, at, sessionId: target.id, prompt: true, ...previews },
+          {
+            kind: 'user',
+            text: own,
+            at,
+            sessionId: target.id,
+            prompt: true,
+            ...previews,
+            ...(answer ? { answers: answer } : {}),
+          },
         ]);
       }
     } else {
@@ -2748,12 +2787,41 @@ export class AgentSession {
    * recorded when the agent has taken it, not before.
    *
    * `id` is the surface's own name for the message: `steerWait` and a later `prompt(…, again)` use it.
+   *
+   * `answers` as for `prompt`, but an answered one is `promptRequired`: sent as a prompt it is refused with its reason.
    */
   async steer(
     text: string,
     images: readonly PromptImage[] = [],
     note: string | null = null,
     id: string | null = null,
+    answers: FragmentAnswer | null = null,
+  ): Promise<SteerOutcome> {
+    const sessionId = this.#turnSession;
+    if (answers === null || sessionId === null) return this.#addToTurn(text, images, note, id, null);
+    let answer: FragmentAnswer | null;
+    try {
+      answer = this.checkAnswer(answers, text, sessionId);
+    } catch {
+      return 'promptRequired';
+    }
+    if (answer === null) return this.#addToTurn(text, images, note, id, null);
+    // Its line comes when the agent has taken it, and a second one must not pass meanwhile.
+    const key = answerKey(sessionId, answer);
+    this.#answering.add(key);
+    try {
+      return await this.#addToTurn(text, images, note, id, answer);
+    } finally {
+      this.#answering.delete(key);
+    }
+  }
+
+  async #addToTurn(
+    text: string,
+    images: readonly PromptImage[],
+    note: string | null,
+    id: string | null,
+    answers: FragmentAnswer | null,
   ): Promise<SteerOutcome> {
     const body = text.trim();
     const handle = this.#handle;
@@ -2814,6 +2882,7 @@ export class AgentSession {
         prompt: true,
         steered: true,
         ...(images.length > 0 ? { images: previewsOf(images) } : {}),
+        ...(answers ? { answers } : {}),
       },
     ]);
     if (turn !== null && this.#turn === turn) {
@@ -4354,6 +4423,7 @@ export class AgentSession {
     const session = this.#subagents.get(child.id) ?? this.#adoptSubagent(child);
     if (!session?.canWrite || this.#isSupervised(parent.id)) throw new Error(subagentReadOnly());
     if (session.mine !== null) throw new Error('a message to it is being answered; wait or stop it');
+    const answer = this.checkAnswer(options.answers ?? null, body, child.id);
     // One that ended with nobody reading it lost its page, and the message may come from a new one.
     if (session.running === null) session.page = this.#openSubagent!(session.bound) ?? session.page;
     const mine: NonNullable<Subagent['mine']> = { body, ended: null };
@@ -4362,7 +4432,15 @@ export class AgentSession {
     this.#toSubagents += 1;
     const steered = options.steered ? { steered: true as const } : {};
     this.#tellSubagent(child.id, session, [
-      { kind: 'user', text: body, at: this.#now(), sessionId: child.id, prompt: true, ...steered },
+      {
+        kind: 'user',
+        text: body,
+        at: this.#now(),
+        sessionId: child.id,
+        prompt: true,
+        ...steered,
+        ...(answer ? { answers: answer } : {}),
+      },
     ]);
     const joined = session.running !== null;
     let ended: 'completed' | 'failed' | 'stopped' | null = joined ? null : 'stopped';

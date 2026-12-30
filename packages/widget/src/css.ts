@@ -230,6 +230,11 @@ button.lotsman-tool-row-opens {
   padding: 8px;
   background-clip: content-box;
 }
+/* An answer: 44 px to press, and as wide as its words. */
+.lotsman-fragment-button {
+  min-height: 34px;
+  font-weight: normal;
+}
 .lotsman-fragment-value {
   font-size: 1.4em;
   font-weight: 700;
@@ -580,6 +585,7 @@ export const CSS = {
   fragmentValue: 'lotsman-fragment-value',
   fragmentHead: 'lotsman-fragment-head',
   fragmentFollows: 'lotsman-fragment-follows',
+  fragmentButton: 'lotsman-fragment-button',
   chart: 'lotsman-chart',
   chartSwitch: 'lotsman-chart-switch',
   fragmentTable: 'lotsman-fragment-table',

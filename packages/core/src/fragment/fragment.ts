@@ -17,6 +17,7 @@ import {
   BLOCKS_MAX,
   blockFormat,
   blockText,
+  isAnswerable,
   literalMarkdown,
   readBlock,
 } from './blocks.ts';
@@ -76,6 +77,8 @@ export function checkFragment(value: unknown): FragmentCheck {
     if (kind !== null && checker.problems.length > before) wrong.add(kind);
     return block;
   });
+  if (blocks.filter((block) => block !== null && isAnswerable(block)).length > 1)
+    checker.problem('blocks', 'only one block to answer with is possible: ask one thing at a time');
   if (checker.problems.length > 0) return { ok: false, problems: checker.problems, kinds: [...wrong] };
   return {
     ok: true,
