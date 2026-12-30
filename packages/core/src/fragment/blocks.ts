@@ -70,9 +70,22 @@ interface KindEntry<K extends BlockKind> {
   text(block: Of<K>): string;
 }
 
+/**
+ * Plain words as Markdown that reads as the same words: `2*3*4` has no italic 3. Only what would be a marker is
+ * escaped, since a terminal shows the text as it is: not the `_` in `my_app`, nor the `~` in `~5`.
+ */
+const inline = (words: string): string =>
+  words.replace(/[\\*`[]|~(?=~)|(?<=~)~|(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/g, '\\$&');
+
+/** The same where a line or an item of a list begins, which could be a list, a heading, a quote or a rule. */
+export const literalMarkdown = (words: string): string =>
+  inline(words)
+    .replace(/^(?:>|#{1,6}(?=\s|$)|[-+](?=[-\s]|$))/, '\\$&')
+    .replace(/^(\d{1,9})([.)])(?=\s|$)/, '$1\\$2');
+
 /** A table row of Markdown. A pipe in a cell would divide it. */
 const row = (cells: readonly string[]): string =>
-  `| ${cells.map((cell) => cell.replace(/[\\|]/g, '\\$&')).join(' | ')} |`;
+  `| ${cells.map((cell) => inline(cell).replace(/\|/g, '\\|')).join(' | ')} |`;
 
 const DELIMITER: Readonly<Record<CellAlign, string>> = { start: ':--', center: ':-:', end: '--:' };
 
@@ -112,7 +125,12 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
       }),
     }),
     text: ({ items }) =>
-      items.map(({ label, value, note }) => `- ${label}: **${value}**${note ? ` (${note})` : ''}`).join('\n'),
+      items
+        .map(
+          ({ label, value, note }) =>
+            `- ${literalMarkdown(label)}: **${inline(value)}**${note ? ` (${inline(note)})` : ''}`,
+        )
+        .join('\n'),
   },
 
   table: {
@@ -178,7 +196,8 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
         return { label, value: now, max };
       }),
     }),
-    text: ({ items }) => items.map((item) => `- ${item.label}: ${progressValue(item)}`).join('\n'),
+    text: ({ items }) =>
+      items.map((item) => `- ${literalMarkdown(item.label)}: ${progressValue(item)}`).join('\n'),
   },
 };
 

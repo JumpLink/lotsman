@@ -12,7 +12,14 @@
  * What `checkFragment` says about a mistake is for a model, in English and not translated.
  */
 
-import { BLOCK_KIND_NAMES, BLOCKS_MAX, blockFormat, blockText, readBlock } from './blocks.ts';
+import {
+  BLOCK_KIND_NAMES,
+  BLOCKS_MAX,
+  blockFormat,
+  blockText,
+  literalMarkdown,
+  readBlock,
+} from './blocks.ts';
 import type { BlockKind, FragmentBlock } from './blocks.ts';
 import { Checker } from './checker.ts';
 
@@ -87,7 +94,7 @@ export function readFragment(value: unknown): Fragment | null {
 
 /** The whole fragment as Markdown. */
 export function fragmentText({ title, summary, blocks }: Fragment): string {
-  return [`**${title}**`, summary, ...blocks.map(blockText)].join('\n\n');
+  return [`**${literalMarkdown(title)}**`, literalMarkdown(summary), ...blocks.map(blockText)].join('\n\n');
 }
 
 /** How a fragment is written, for the agent: the frame, and the blocks of `kinds`. */

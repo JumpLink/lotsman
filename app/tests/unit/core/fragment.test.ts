@@ -9,6 +9,7 @@ import {
   BLOCK_KIND_NAMES,
   checkFragment,
   FRAGMENT_BYTES_MAX,
+  escapeMarkup,
   fragmentFormat,
   fragmentProblems,
   fragmentText,
@@ -242,6 +243,71 @@ export default async () => {
       const text = fragmentText(read(frame({ kind: 'table', columns: ['x', 'y'], rows })));
       const table = markdownBlocks(text).find((block) => block.kind === 'table');
       expect(table?.kind === 'table' && table.rows).toStrictEqual(rows);
+    });
+
+    await it('reads as the same words wherever they stand, whatever they look like in Markdown', async () => {
+      const plain = [
+        '2*3*4',
+        '*a*',
+        '**a**',
+        '***',
+        '_a_',
+        '__a__',
+        'my_app',
+        '`a`',
+        '``',
+        'a\\*b*',
+        'ends in \\',
+        '~~a~~',
+        '~~~',
+        '~5 or ~6',
+        '[a](https://example.org)',
+        '[x] a',
+        '# a',
+        '#1',
+        '> a',
+        '- a',
+        '-5',
+        '+ a',
+        '---',
+        '- - -',
+        '1. a',
+        '2) a',
+        '3.5',
+        'a | b',
+        '\\|',
+        'ä_b_ä',
+      ];
+      // Pango markup without its tags would hide an italic 3, so a tag is a mistake here.
+      for (const words of plain) {
+        const text = fragmentText(
+          read({
+            title: words,
+            summary: words,
+            blocks: [
+              { kind: 'figures', items: [{ label: words, value: words, note: words }] },
+              { kind: 'table', columns: [words], rows: [[words]] },
+              { kind: 'progress', items: [{ label: words, value: 1 }] },
+            ],
+          }),
+        );
+        const shown = escapeMarkup(words);
+        const [head, figures, table, progress, ...rest] = markdownBlocks(text);
+        expect(rest.length).toBe(0);
+        expect(head?.kind === 'text' && head.markup).toBe(`<b>${shown}</b>\n\n${shown}`);
+        expect(figures?.kind === 'list' && figures.items.map(({ markup }) => markup)).toStrictEqual([
+          `${shown}: <b>${shown}</b> (${shown})`,
+        ]);
+        expect(table?.kind === 'table' && [table.header, ...table.rows]).toStrictEqual([[shown], [shown]]);
+        expect(progress?.kind === 'list' && progress.items.map(({ markup }) => markup)).toStrictEqual([
+          `${shown}: 1 %`,
+        ]);
+      }
+    });
+
+    await it('leaves alone what is no marker, for a terminal that shows the text as it is', async () => {
+      const words = 'my_app: ~5 of 3.5 - #1 (a) & 4 > 3';
+      expect(fragmentText(read({ ...frame(TEXT), summary: words })).split('\n')[2]).toBe(words);
     });
 
     await it('escapes what an agent wrote on the way to the screen', async () => {
