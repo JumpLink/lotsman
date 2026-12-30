@@ -4,9 +4,14 @@
  * viewer.
  *
  *   gjsify workspace lotsman-cli build && gjsify workspace lotsman-cli build:app:dev
- *   <werkstatt>/scripts/headless-run --size 900x800 -- node scripts/probes/open-page.mjs window|listen
+ *   <werkstatt>/scripts/headless-run --size 900x800 -- node scripts/probes/open-page.mjs window|listen|device [listen]
  *
  * In `listen` a `lotsman listen` of this run's own has the session and keeps the page, and the window reads it.
+ * In `device` another device has it, a process of its own (`app/tests/probes/standin-device.ts`), and the window fetches
+ * the page over the channel between them. Nothing of it may be written here, and once that device is gone the card has to
+ * say so. With `listen` behind it the channel is held by a `lotsman listen` here. This runs in a network of its own, or the beacon of the probe would reach the person's devices. Before:
+ *   gjsify build app/tests/probes/standin-device.ts --app node --outfile app/dist/standin-device.mjs
+ *
  * The stand-in shows a page of 100 KB from a file of the working folder. The probe presses "Open Page", looks at the
  * viewer's process and its limit, reads what the page wrote into the entry, says no to its link, and closes the
  * window: then no viewer may be left. It never says yes, which would start a browser.
@@ -15,7 +20,7 @@
  * the window stays.
  *
  * `PROBE_SHOT=<prefix>` saves pictures (each takes a few seconds), `PROBE_LANGUAGE=de` runs it in German. Where it
- * clicks: `PROBE_OPEN`, `PROBE_NO`, `PROBE_CLOSE`, `PROBE_BACK` (`X,Y`). Exits 1 on a failed check.
+ * clicks: `PROBE_OPEN`, `PROBE_NO`, `PROBE_CLOSE`, `PROBE_BACK`, `PROBE_AGAIN` (`X,Y`). Exits 1 on a failed check.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -35,14 +40,26 @@ import { fileURLToPath } from 'node:url';
 
 const how = process.argv[2];
 const LIB = process.env.HEADLESS_RUN_LIB;
-if (!['window', 'listen'].includes(how) || !LIB) {
-  console.error('usage, under headless-run: open-page.mjs window|listen');
+if (!['window', 'listen', 'device'].includes(how) || !LIB) {
+  console.error('usage, under headless-run: open-page.mjs window|listen|device [listen]');
   process.exit(2);
+}
+const isRemote = how === 'device';
+const hasListen = how === 'listen' || process.argv[3] === 'listen';
+if (isRemote && !process.env.PROBE_NETWORK) {
+  // bubblewrap refuses to start with capabilities, so they go again once the network is up.
+  const setUp = 'ip link set lo up && exec setpriv --ambient-caps=-all --inh-caps=-all "$@"';
+  const own = ['--map-current-user', '--keep-caps', '--net', 'sh', '-c', setUp, 'sh'];
+  const { status } = spawnSync('unshare', [...own, process.execPath, ...process.argv.slice(1)], {
+    stdio: 'inherit',
+    env: { ...process.env, PROBE_NETWORK: 'own' },
+  });
+  process.exit(status ?? 1);
 }
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const home = mkdtempSync(join(tmpdir(), 'lotsman-page-'));
 const at = (...parts) => join(home, ...parts);
-for (const dir of ['bin', 'run', 'work', 'config/lotsman-devel', 'data', 'state', 'cache'])
+for (const dir of ['bin', 'run', 'work', 'config/lotsman-devel', 'data', 'state', 'cache', 'tmp'])
   mkdirSync(at(dir), { recursive: true, mode: 0o700 });
 for (const [file, value] of [
   ['users.json', { version: 1, users: [{ id: 'me', addresses: [] }] }],
@@ -94,11 +111,12 @@ const env = {
   XDG_DATA_HOME: at('data'),
   XDG_STATE_HOME: at('state'),
   XDG_CACHE_HOME: at('cache'),
+  TMPDIR: at('tmp'),
   WAYLAND_DISPLAY: join(process.env.XDG_RUNTIME_DIR, process.env.WAYLAND_DISPLAY),
   LANGUAGE: process.env.PROBE_LANGUAGE ?? 'en',
   GSK_RENDERER: 'cairo',
   GIO_USE_VFS: 'local',
-  LOTSMAN_DEVICES: '0',
+  ...(isRemote ? {} : { LOTSMAN_DEVICES: '0' }),
 };
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -115,6 +133,8 @@ async function until(what, look, ms = 25_000) {
   throw new Error(`waited ${ms / 1000} s in vain: ${what}`);
 }
 const children = [];
+/** The device that keeps the page, in `device`. */
+let other = null;
 function launch(bundle, args, extra) {
   const child = spawn(
     'sh',
@@ -167,7 +187,26 @@ const files = () => {
 };
 
 try {
-  if (how === 'listen') {
+  if (isRemote) {
+    other = spawn(
+      'sh',
+      [
+        '-c',
+        'exec "$0" "$1" >"$2" 2>&1',
+        process.execPath,
+        join(ROOT, 'app/dist/standin-device.mjs'),
+        at('other.log'),
+      ],
+      {
+        env: { ...env, LOTSMAN_STATE_DIR: at('state/lotsman-devel'), STANDIN_PAGE: at('work/plans.html') },
+        stdio: 'ignore',
+        detached: true,
+      },
+    );
+    children.push(other);
+    await until('the other device is there', () => read(at('other.log')).includes('listening on'));
+  }
+  if (hasListen) {
     launch('lotsman.gjs.mjs', ['listen'], { LOTSMAN_PROFILE: 'development' });
     const dir = at('run/lotsman');
     await until(
@@ -178,21 +217,30 @@ try {
   launch('lotsman-app-dev.gjs.mjs', [], {
     LOTSMAN_APP_AGENT: 'opencode',
     LOTSMAN_APP_CWD: at('work'),
-    LOTSMAN_APP_THINKING: '1',
-    LOTSMAN_APP_PROMPT: 'Which plans are there?',
+    // The other device's session is opened through its question, as its notice would.
+    ...(isRemote
+      ? { LOTSMAN_APP_REMOTE_CARD: 'open' }
+      : { LOTSMAN_APP_THINKING: '1', LOTSMAN_APP_PROMPT: 'Which plans are there?' }),
   });
-  const kept = await until('the page is kept', () =>
-    files().find((name) => /\.page\.[0-9a-f]{32}\.html$/.test(name)),
-  );
-  check((statSync(kept).mode & 0o777) === 0o600, 'the page is kept, for the person alone');
-  check(
-    readFileSync(kept).equals(readFileSync(at('work/plans.html'))),
-    'it is the file of the working folder',
-  );
+  if (isRemote) {
+    await until('the session is opened', () =>
+      read(at('lotsman-app-dev.gjs.mjs.log')).includes('showing W1'),
+    );
+    await sleep(2000);
+  } else {
+    const kept = await until('the page is kept', () =>
+      files().find((name) => /\.page\.[0-9a-f]{32}\.html$/.test(name)),
+    );
+    check((statSync(kept).mode & 0o777) === 0o600, 'the page is kept, for the person alone');
+    check(
+      readFileSync(kept).equals(readFileSync(at('work/plans.html'))),
+      'it is the file of the working folder',
+    );
+  }
   await sleep(2500);
   shot('card');
   check(viewers().length === 0, 'nothing runs before the person presses');
-  click('PROBE_OPEN', small ? '74,260' : '333,305');
+  click('PROBE_OPEN', small ? (isRemote ? '74,299' : '74,260') : '333,305');
   await until('a viewer runs', () => viewers().length > 0);
   owner = /lotsman-page-(\d+)-/.exec(read(`/proc/${viewers()[0]}/cgroup`))[1];
   check(limit(viewers()[0]) === String(allowed), 'the viewer runs under its memory limit');
@@ -201,6 +249,12 @@ try {
   click('PROBE_NO', small ? '92,470' : '360,510');
   await sleep(800);
   shot('open');
+  if (isRemote) {
+    const written = ['config', 'data', 'state', 'cache', 'tmp']
+      .flatMap((dir) => readdirSync(at(dir), { recursive: true }).map((name) => at(dir, name)))
+      .filter((name) => statSync(name).isFile() && read(name).includes('Three days, one person'));
+    check(written.length === 0, `the page is in no file here ${written.join(' ')}`);
+  }
   if (small) click('PROBE_BACK', '26,28');
   else click('PROBE_CLOSE', '877,123');
   await until('no viewer is left', () => viewers().length === 0, 8000);
@@ -211,23 +265,37 @@ try {
     isThere === small,
     small ? 'back ends the page, and the window stays' : 'the page ends with the window',
   );
+  if (isRemote && small) {
+    process.kill(-other.pid, 'SIGTERM');
+    await sleep(2500);
+    click('PROBE_AGAIN', '74,299');
+    await sleep(3000);
+    shot('away');
+    check(viewers().length === 0, 'no page opens once the other device is gone');
+  }
   const transcripts = files().filter((name) => /\.jsonl$/.test(name));
   const text = transcripts.map(read).join('');
   check(
-    transcripts.length > 0 && !text.includes('Three days, one person'),
+    (isRemote || transcripts.length > 0) && !text.includes('Three days, one person'),
     'the transcript has not the page',
   );
   check(!text.includes(SAID), 'what the page said was not sent');
-  const unsent = files().concat(
-    readdirSync(at('state'), { recursive: true }).map((name) => at('state', name)),
-  );
-  check(
-    unsent.some(
-      (name) =>
-        !name.includes('.page.') && existsSync(name) && statSync(name).isFile() && read(name).includes(SAID),
-    ),
-    'it waits in the entry, kept as an unsent message',
-  );
+  // The entry of a chat on another device is kept in memory only: there the picture shows it.
+  if (!isRemote) {
+    const unsent = files().concat(
+      readdirSync(at('state'), { recursive: true }).map((name) => at('state', name)),
+    );
+    check(
+      unsent.some(
+        (name) =>
+          !name.includes('.page.') &&
+          existsSync(name) &&
+          statSync(name).isFile() &&
+          read(name).includes(SAID),
+      ),
+      'it waits in the entry, kept as an unsent message',
+    );
+  }
 } catch (error) {
   check(false, error.message);
   shot('failed');

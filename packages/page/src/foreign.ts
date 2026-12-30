@@ -11,8 +11,11 @@ import GdkWayland from 'gi://GdkWayland?version=4.0&optional';
 import GLib from '@girs/glib-2.0';
 import type Gtk from '@girs/gtk-4.0';
 
-/** A compositor answers at once. One that does not must not hold up the page. */
-const NAME_MS = 500;
+/**
+ * A compositor that knows this answers, on a busy or slow device late: 500 ms were too few there, and a page without a
+ * parent ends up behind the chat after a question. One that never answers must not hold up the page for good.
+ */
+const NAME_MS = 3_000;
 
 /** Name the window of `window`, or `null`. Give the name back with `dropHandle`. */
 export function exportHandle(window: Gtk.Window): Promise<string | null> {

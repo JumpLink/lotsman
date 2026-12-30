@@ -115,7 +115,7 @@ such a frame it would mean another document.
 
 With the session, as a file beside the transcript, `0600`, at most 2 MB, and gone when the session is deleted (ADR
 0055). The transcript has the title, the summary and the name of the file. A paired device gets the page when the
-person opens it there, over the same link, and shows it in its own box.
+person asks for it there, over the same link, and shows it in its own box ([below](#7-on-a-paired-device)).
 
 - **From the call or from a file.** Up to 64 KB can stand in the call itself; an agent tells each call several times with all
   of its input. A larger page is a file the call names. Measured with all three agents: both arrive whole
@@ -131,7 +131,31 @@ person opens it there, over the same link, and shows it in its own box.
 - **It goes** with the session, with the session of a subagent, and with a rewind that cuts the last line that has it. Archiving is a
   mark on the record and moves nothing.
 
-### 7. HTML first
+### 7. On a paired device
+
+The card of another device's session has the same two buttons. A press fetches the page from the device that keeps it, and
+it opens in the box of the device the person holds. Its words go into the entry there, and its link asks there.
+
+- **Never ahead.** Nothing of a page is sent before somebody presses "Open Page" or "Save as File…", and saving fetches it
+  again. The pressed button says "Loading…" until it is there.
+- **`s.page {id, page, at}` → `{size, at, data}`** on the device channel, beside `s.read` (ADR 0034) and with the same right,
+  `view`, looked at for every piece. It names a session and a page of one of its lines; a name is 32 hex digits and never
+  a path. A page of another session, or one whose line is gone, is not there.
+- **In pieces of 128 KB.** A message on the channel holds 1 MB, and a chat shares the channel: over a slow relay its events wait
+  for one piece and not for a page.
+- **Checked on arrival**: the size with the first piece, 2 MB at most, and the whole against the SHA-256 it is named after. What
+  does not match is not opened and not saved.
+- **In memory only.** The one copy is the open page. No file is written on that device but the one the person saves. So the page is
+  closed there when its session is deleted, when the other device takes `view` away or is not paired any more. One that is
+  only away keeps its page open.
+- **Through `listen`** where that holds the link: `devices.page` passes single pieces on and keeps none.
+- **When it does not come, the card says why** and can be pressed again: the connection broke, the other device does not let this
+  one look, the page is gone, or Lotsman there, or the background service here, is older than this. An older Lotsman that looks
+  at a newer one has its old card without buttons. There is no going on in the middle after a break. Only when both
+  devices had dialled, and one of the two channels was closed, the lost piece is asked for again on the other.
+- **Who went to another chat meanwhile gets no window over it**, and no dialog for saving.
+
+### 8. HTML first
 
 It covers more, agents write it well, and it has two walls. Native pages come after it, on Linux only. macOS and
 Windows have no box yet; until they do, a page can be saved there and not opened.
@@ -190,6 +214,5 @@ above depends on it.
    a small screen. **To be tried on a real one**, with touch, its keyboard and the app switcher:
    [a check for the phone](../../packages/page/README.md#can-this-device-open-a-page).
 4. Flatpak: the limit set from inside, tried whole. Until then the card there says that pages cannot be opened, and saves.
-5. On paired devices. Until then the card there has title, summary and the reason. Saving needs the page's bytes too, so it
-   comes with this.
+5. On paired devices, open and save. Done before 4, since a phone mostly shows the chats of a computer.
 6. Native pages.

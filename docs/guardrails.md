@@ -213,3 +213,5 @@ names only, so it is scope and no grant; `cleanMcp` drops anything else.
   answers no permission request, no question of an agent and no form.
 - **The page is session text**: `0600` beside the transcript, gone with the session or with the line that has it. The
   transcript and the log never have its contents.
+- **A paired device gets it when the person there presses**, with the right `view`, by session and name, never ahead. It checks
+  size and SHA-256, opens it in its own box and keeps no file of it.

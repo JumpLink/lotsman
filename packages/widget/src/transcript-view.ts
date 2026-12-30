@@ -100,7 +100,7 @@ import {
   failureText,
   linksIn,
   takesFullWidth,
-  type PageDesk,
+  type ChatPages,
 } from '@lotsman/core';
 import { AgentMessage, buildFragmentMessage } from './agent-message.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
@@ -319,7 +319,7 @@ export class TranscriptView {
   >();
   /** The page of a fragment, by its row. Its state is the desk's. */
   readonly #paged = new WeakMap<Gtk.Widget, FragmentPage>();
-  readonly #pages: { readonly desk: PageDesk; readonly session: () => string | null } | undefined;
+  readonly #pages: { readonly desk: ChatPages; readonly session: () => string | null } | undefined;
   readonly #leavePages: () => void;
   /**
    * What is typed in forms or set on sliders, and not sent, since rows far from the view are dropped. By time and
@@ -474,7 +474,7 @@ export class TranscriptView {
       /** Answer a fragment: `text` is the message. Absent: it can only be read. */
       readonly onAnswer?: (answer: FragmentAnswer, text: string) => void;
       /** Where a fragment's page is opened, and the session shown. Absent: its card says that it cannot be here. */
-      readonly pages?: { readonly desk: PageDesk; readonly session: () => string | null };
+      readonly pages?: { readonly desk: ChatPages; readonly session: () => string | null };
     } = {},
   ) {
     this.#canSendAgain = options.onSendAgain !== undefined;
