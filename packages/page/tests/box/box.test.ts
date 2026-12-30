@@ -221,6 +221,14 @@ export default async () => {
       await opened.page.ended;
     });
 
+    await it('may be called anything, and is shown all the same', async () => {
+      const [title, madeBy] = ['Long '.repeat(2000), 'Made by\na test'];
+      const opened = open('', { page: { html: '<p>Hello', title, madeBy, theme: 'dark', parent: 'nobody' } });
+      expect(await opened.until((one) => one.kind === 'shown')).toBeTruthy();
+      opened.page.close();
+      await opened.page.ended;
+    });
+
     await it('follows light and dark', async () => {
       const opened = open(page('misbehave'));
       expect((await opened.said('page/dark'))?.params).toStrictEqual({ dark: false });

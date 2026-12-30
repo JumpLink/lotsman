@@ -24,7 +24,7 @@ import {
   type Box,
   type PageScope,
 } from './box.ts';
-import { LINE_MAX_CHARS, PAGE_MEMORY_MAX, sizeProblem } from './limits.ts';
+import { barText, LINE_MAX_CHARS, PAGE_MEMORY_MAX, sizeProblem } from './limits.ts';
 import { Allowance, LineReader } from './lines.ts';
 import type { PageEnd, PageProblem } from './outcome.ts';
 import {
@@ -59,7 +59,7 @@ export interface PageOptions {
   readonly onReport?: (report: PageReport) => void;
 }
 
-/** A viewer that has not said a word by then never will. A cold start on a slow phone is a few seconds. */
+/** A page that has not loaded by then never will. A cold start on a slow phone is a few seconds. */
 const START_MS = 30_000;
 
 /** How long the last line may take after the process has gone. */
@@ -70,6 +70,9 @@ const LINES_AT_ONCE = 1000;
 const LINES_PER_SECOND = 200;
 const CHARS_AT_ONCE = 32 * 1024 ** 2;
 const CHARS_PER_SECOND = 4 * 1024 ** 2;
+
+/** Waiting for a viewer that does not read. A page is at most a third of it, however it is written. */
+const UNREAD_MAX_BYTES = 40 * 1024 ** 2;
 
 let count = 0;
 
@@ -173,6 +176,7 @@ export class PageProcess {
     const allowedLines = new Allowance(LINES_AT_ONCE, LINES_PER_SECOND);
     const allowedChars = new Allowance(CHARS_AT_ONCE, CHARS_PER_SECOND);
     let isReady = false;
+    let isLoaded = false;
     let isWebKitMissing = false;
     const late = setTimeout(() => this.#stop({ why: 'no-page', problem: 'viewer' }), START_MS);
 
@@ -185,10 +189,14 @@ export class PageProcess {
         const said = parseFromViewer(line);
         if (!said) continue;
         if (said.event === 'unavailable') isWebKitMissing = true;
-        else if (said.event !== 'ready') this.#hear(said);
-        else if (!isReady) {
+        else if (said.event !== 'ready') {
+          if (said.event === 'loaded') {
+            isLoaded = true;
+            clearTimeout(late);
+          }
+          this.#hear(said);
+        } else if (!isReady) {
           isReady = true;
-          clearTimeout(late);
           this.#handOver(scope);
         }
         if (this.#because) return;
@@ -203,7 +211,7 @@ export class PageProcess {
       if (isOver) return;
       isOver = true;
       clearTimeout(late);
-      void this.#reason(box, scope, isReady, isWebKitMissing).then((end) => this.#finish(end));
+      void this.#reason(box, scope, { isReady, isLoaded, isWebKitMissing }).then((end) => this.#finish(end));
     };
     // Its last line says why it ended, and on GJS the exit can overtake it. So both have to be there; the pipe closes
     // with the last process in the box, and if it does not, it is not waited for long.
@@ -228,7 +236,10 @@ export class PageProcess {
     const limit = limitOf(this.pid, scope.unit);
     if (limit === null || limit > PAGE_MEMORY_MAX) return this.#stop({ why: 'no-page', problem: 'scope' });
     this.#opened = true;
-    this.#write(`${JSON.stringify({ open: this.#options.page })}\n`);
+    // Cut here, not refused there: a viewer drops a line that is not in order, without a word.
+    const { page } = this.#options;
+    const open: OpenRequest = { ...page, title: barText(page.title), madeBy: barText(page.madeBy) };
+    this.#write(`${JSON.stringify({ open })}\n`);
     for (const line of this.#waiting.splice(0)) this.#write(line);
   }
 
@@ -263,6 +274,7 @@ export class PageProcess {
   #write(line: string): boolean {
     if (this.#end || this.#because || !this.#child) return false;
     if (!this.#opened) this.#waiting.push(line);
+    else if (this.#child.stdin.writableLength > UNREAD_MAX_BYTES) return false;
     else this.#child.stdin.write(line);
     return true;
   }
@@ -274,12 +286,19 @@ export class PageProcess {
   }
 
   /** Why the process is gone. What was missing is looked for only now: a page that opens pays nothing for it. */
-  async #reason(box: Box, scope: PageScope, isReady: boolean, isWebKitMissing: boolean): Promise<PageEnd> {
+  async #reason(
+    box: Box,
+    scope: PageScope,
+    seen: { readonly isReady: boolean; readonly isLoaded: boolean; readonly isWebKitMissing: boolean },
+  ): Promise<PageEnd> {
+    const { isReady, isLoaded, isWebKitMissing } = seen;
     if (this.#because) return this.#because;
     if (isWebKitMissing) return { why: 'no-page', problem: 'webkit' };
-    if (!isReady)
-      return { why: 'no-page', problem: await startProblem(box, scope, this.#options.env ?? process.env) };
-    return (await outOfMemoryIn(scope.unit)) ? { why: 'memory' } : { why: 'crashed' };
+    if (await outOfMemoryIn(scope.unit)) return { why: 'memory' };
+    const problem = isLoaded
+      ? null
+      : await startProblem(box, scope, this.#options.env ?? process.env, isReady);
+    return problem ? { why: 'no-page', problem } : { why: 'crashed' };
   }
 
   #finish(end: PageEnd): void {
@@ -321,18 +340,27 @@ function works(argv: readonly string[], env: Record<string, string>): Promise<bo
   });
 }
 
-/** Which part of the box did not work: the same command lines around a program that does nothing. */
+/**
+ * Which part of the box did not work: the same command lines around a program that does nothing. `null`: all of it
+ * works and the viewer had started, so it was the page.
+ */
 async function startProblem(
   box: Box,
   scope: PageScope,
   env: Readonly<Record<string, string | undefined>>,
-): Promise<PageProblem> {
+  isReady: boolean,
+): Promise<PageProblem | null> {
   const nothing = ['/usr/bin/true'];
-  const named = (end: string): PageScope => ({
-    ...scope,
-    unit: scope.unit.replace(/\.scope$/, `-${end}.scope`),
-  });
-  if (!(await works(pageScopeArgv(nothing, named('scope')), outerEnv(env)))) return 'scope';
-  const boxed = pageScopeArgv(bwrapArgv(box, nothing), named('box'));
-  return (await works(boxed, outerEnv(env))) ? 'viewer' : 'box';
+  const around = (argv: readonly string[], end: string): Promise<boolean> =>
+    works(
+      pageScopeArgv(argv, { ...scope, unit: scope.unit.replace(/\.scope$/, `-${end}.scope`) }),
+      outerEnv(env),
+    );
+  if (!(await around(nothing, 'scope'))) return 'scope';
+  if (!(await around(bwrapArgv(box, nothing), 'box'))) return 'box';
+  if (!isReady) return 'viewer';
+  // WebKit shuts its own processes in once more, and ends when it cannot. Ubuntu's AppArmor profile for bubblewrap
+  // allows a box but none inside it. WebKit has a switch for that; a page without this wall is what we do not open.
+  const inner = ['/usr/bin/bwrap', '--unshare-all', '--ro-bind', '/', '/', ...nothing];
+  return (await around(bwrapArgv(box, inner), 'inner')) ? null : 'box';
 }

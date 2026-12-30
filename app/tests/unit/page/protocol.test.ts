@@ -35,6 +35,7 @@ export default async () => {
         expect(parseFromViewer(line)).toBe(null);
       expect(from({ event: 'message' })).toBe(null);
       expect(from({ event: 'link', address: 7 })).toBe(null);
+      expect(from({ event: 'link', address: 'file:///etc/passwd' })).toBe(null);
       expect(from({ event: 'link', address: 'x'.repeat(ADDRESS_MAX_CHARS + 1) })).toBe(null);
       expect(from({ event: 'refused', what: 'everything' })).toBe(null);
       expect(from({ event: 'page-ended', why: 'bored' })).toBe(null);
