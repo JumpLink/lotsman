@@ -698,17 +698,21 @@ type TurnFailureKind = (typeof TURN_FAILURE_KINDS)[number];
  * The failed turn a session ended in, or `null`. The agent stays attached, so only the record says so; and one
  * that never came up is gone with its chat.
  */
-function turnFailureOf(
-  turns: readonly TranscriptEntry[],
-): { readonly kind: FailureKind | TurnFailureKind | 'unknown'; readonly until: string | null } | null {
+function turnFailureOf(turns: readonly TranscriptEntry[]): {
+  readonly kind: FailureKind | TurnFailureKind | 'unknown';
+  readonly until: string | null;
+  /** The agent's own sentence. The session's text: for `lotsman_session_read` alone, never for a notice. */
+  readonly reason: string | null;
+} | null {
   const failure = failureAtEnd(turns);
   if (failure === null) {
     const lost = lostAtEnd(turns);
-    return lost?.state === 'missed' ? { kind: lost.why ?? 'unknown', until: null } : null;
+    return lost?.state === 'missed' ? { kind: lost.why ?? 'unknown', until: null, reason: null } : null;
   }
   return {
     kind: TURN_FAILURE_KINDS.find((kind) => kind === failure.kind) ?? 'unknown',
     until: failure.until ?? null,
+    reason: failure.reason ?? null,
   };
 }
 
@@ -2488,7 +2492,7 @@ export class SessionDesk {
     const failed = turnFailureOf(record.turns);
     const status = this.#status(id, () => failed);
     const failure = status === 'failed' ? failed : null;
-    // The kind and the end of a limit, never the provider's words: those are the session's text.
+    // The kind and the end of a limit. The provider's words are the session's text: `reason`, further down.
     const why = failure
       ? { failure: failure.kind, ...(failure.until !== null ? { until: failure.until } : {}) }
       : {};
@@ -2545,19 +2549,22 @@ export class SessionDesk {
       };
     }
     const answer = capTail(latestAnswer(record), READ_CAP_BYTES);
+    const reason = failure?.reason ?? null;
+    const said = reason === null ? head : `${head} The agent's reason: "${reason}"`;
     return {
       ok: true,
       text:
         lost !== null
-          ? head
+          ? said
           : answer.text === ''
-            ? `${head} No answer yet.`
-            : `${head} Latest answer:\n${answer.text}`,
+            ? `${said} No answer yet.`
+            : `${said} Latest answer:\n${answer.text}`,
       data: {
         id,
         title,
         status,
         ...why,
+        ...(reason === null ? {} : { reason }),
         ...undelivered,
         held: this.#held.get(id) === caller.key,
         answer: answer.text,

@@ -1562,8 +1562,35 @@ export default async () => {
       const status = await limited.call('session_read', { id: 'ses_beta_1' });
       expect(status.data?.['failure']).toBe('usage-limit');
       expect(typeof status.data?.['until']).toBe('string');
+      // The words of the provider are the session's text: whoever may read it gets them, a notice never.
+      expect(status.data?.['reason']).toBe('Synthetic words of the provider.');
+      expect(status.text).toContain('reason: "Synthetic words of the provider."');
       const list = await limited.call('sessions_list');
       expect(list.text).toContain('failed');
+    });
+
+    await it('passes on why a model was refused with its link, and withholds it with the text', async () => {
+      const link = 'https://provider.example/settings/privacy';
+      const promptError = {
+        code: -32_603,
+        message: `Internal error: Every provider of this model trains on requests. Turn it on at ${link}.`,
+        data: { service: 'session', errorName: 'provider.invalid-request', status: 400 },
+      };
+      const read = async (mainModel: string) => {
+        const r = rig({ mainModel, fixture: { promptError } });
+        await r.call('session_start', START);
+        await r.host.settle('ses_beta_1');
+        expect(r.desk.takeNotices()).not.toContain(link);
+        return r.call('session_read', { id: 'ses_beta_1' });
+      };
+      const paid = await read('paid-model');
+      expect(paid.data?.['reason']).toBe(
+        `Every provider of this model trains on requests. Turn it on at ${link}.`,
+      );
+      expect(paid.text).toContain(link);
+      const free = await read('opencode/some-free');
+      expect(free.data?.['withheld']).toBe(true);
+      expect(JSON.stringify(free)).not.toContain(link);
     });
 
     await it("a child's notice goes to its parent, not to the main session", async () => {
