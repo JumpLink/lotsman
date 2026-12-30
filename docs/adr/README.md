@@ -73,3 +73,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0062](0062-a-hosts-limits-for-every-agent.md) | A host's limits hold for every agent, and one helper for hosts | Accepted |
 | [0063](0063-when-the-processor-is-overloaded.md) | When the processor is overloaded | Accepted |
 | [0065](0065-native-fragments-in-the-chat.md) | Native fragments in the chat | Accepted |
+| [0066](0066-a-page-in-a-process-of-its-own.md) | A page in a process of its own | Accepted |
