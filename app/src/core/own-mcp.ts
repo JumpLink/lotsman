@@ -18,7 +18,7 @@ import type { McpServer } from '@lotsman/acp';
 import { runProfile } from './build-profile.ts';
 import { TOOLS_SCOPE_ENV } from './control-inbox.ts';
 import { listenPaths } from './paths.ts';
-import { envKnob } from '@lotsman/core';
+import { envKnob, type ShowTool } from '@lotsman/core';
 
 import { readSettings, type Settings } from './settings.ts';
 
@@ -53,10 +53,12 @@ function cliEntry(entry: string, exists: (path: string) => boolean): string | nu
   const name = basename(entry);
   const sibling = join(dirname(entry), name.replace(/^lotsman-app(?:-dev)?(?=[.]|$)/, 'lotsman'));
   for (const candidate of [entry, sibling]) {
-    if (/^lotsman([.]|$)/.test(basename(candidate)) && exists(candidate)) return candidate;
+    if (isLotsman(candidate) && exists(candidate)) return candidate;
   }
   return null;
 }
+
+const isLotsman = (path: string): boolean => /^lotsman([.]|$)/.test(basename(path));
 
 /**
  * How to start the CLI with this binary, before any subcommand: the command and its leading arguments,
@@ -99,6 +101,20 @@ export function withOwnMcp(servers: readonly McpServer[], own: McpServer | null)
   if (!own || servers.some((server) => server.name === own.name)) return [...servers];
   return [...servers, own];
 }
+
+/**
+ * Whether `server` starts Lotsman's own tools. By what it starts and not by its name alone, because a person's
+ * server called `lotsman` wins over ours; one that starts `lotsman mcp` is ours whoever wrote it down. Not by
+ * the exact path: a host that runs on through an update was started from another one than the window.
+ */
+export function isOwnMcp(server: McpServer): boolean {
+  if (server.name !== OWN_MCP_NAME || server.type === 'http' || server.type === 'sse') return false;
+  const words = [server.command, ...server.args];
+  return words.at(-1) === 'mcp' && isLotsman(words.at(-2) ?? '');
+}
+
+/** The tool an agent shows a fragment with (ADR 0065). */
+export const SHOW_TOOL: ShowTool = { server: OWN_MCP_NAME, tool: 'lotsman_show', ours: isOwnMcp };
 
 /** What `start`, `resume`, the window and chat requests add to their `mcpServers`: one entry or none. */
 export function liveOwnMcp(settingsFile: string): McpServer | null {

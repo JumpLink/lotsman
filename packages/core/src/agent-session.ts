@@ -209,6 +209,7 @@ import {
   rateLimitOf,
   rateLimitSentence,
 } from './failure.ts';
+import { FragmentCalls, type ShowTool } from './fragment/calls.ts';
 import {
   agentReason,
   foldLastMessage,
@@ -854,6 +855,8 @@ export interface AgentSessionOptions {
   readonly mcpServers?: readonly McpServer[];
   /** What a supervised session gets instead of `mcpServers`. Absent: no server at all. */
   readonly supervisedMcpServers?: readonly McpServer[];
+  /** The tool of the host's own server that shows a fragment (ADR 0065). Absent: its calls are ordinary rows. */
+  readonly showTool?: ShowTool;
   /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
   readonly mcpDefaults?: readonly string[];
   /**
@@ -948,6 +951,7 @@ export class AgentSession {
   /** The agent is started and attached for such a message. A turn waits for it, or both would load the session. */
   #attaching: Promise<unknown> | null = null;
   readonly #history: TranscriptHistory | undefined;
+  readonly #fragments: FragmentCalls | null;
   /** A rewind is in progress: no prompt is taken until it has ended. */
   #rewinding = false;
   /** The prompt just sent: what the first line of its turn records about it (`PromptRef`). */
@@ -1316,6 +1320,14 @@ export class AgentSession {
     this.#saveReported = options.saveReported ?? (() => {});
     this.#openSubagent = options.subagents;
     this.#history = options.history;
+    this.#fragments = options.showTool
+      ? new FragmentCalls({
+          tool: options.showTool,
+          // A subagent runs with the servers of its chat.
+          servers: (id) => this.#activeMcp(this.#parents.get(id)?.parent ?? id),
+          record: (id) => this.#history?.read(id) ?? [],
+        })
+      : null;
     this.#source = options.source ?? 'host';
     this.#resolveAgent = options.resolveAgent;
     this.#contextLimit = options.contextLimit;
@@ -3936,12 +3948,7 @@ export class AgentSession {
     return this.#cancelRequested || this.#rewinding ? this.#cancelKind() : 'agent';
   }
 
-  #onUpdate(
-    notification: Parameters<typeof toTranscript>[0],
-    body: string,
-    sent: string,
-    sessionId: SessionId,
-  ): void {
+  #onUpdate(notification: SessionNotification, body: string, sent: string, sessionId: SessionId): void {
     // **The config row moves on its own notification, before the transcript filter below.** A
     // `config_option_update` is the agent saying what its options now are, and it is the *only* way
     // the row learns about a change it did not ask for: opencode pushes one when the model changes and
@@ -3962,7 +3969,7 @@ export class AgentSession {
       this.#takeUsage(sessionId, notification.update);
       this.#takeCompaction(notification.update);
     }
-    const entries = toTranscript(notification, this.#now()).filter((entry) => {
+    const entries = this.#toEntries(notification).filter((entry) => {
       // Not ours: an update for another session is another conversation (opencode announces child
       // sessions), and filing it in this record would make the file disagree with the agent.
       if (notification.sessionId !== sessionId) return false;
@@ -3979,6 +3986,13 @@ export class AgentSession {
     this.#record(sessionId, this.#withPromptRef(sessionId, entries));
     // The step that just ended may have been the one a line waited for.
     if (notification.sessionId === sessionId && !this.#midAnswer(sessionId)) this.#flushNotes(sessionId);
+  }
+
+  #toEntries(notification: SessionNotification): TranscriptEntry[] {
+    const at = this.#now();
+    const entries = toTranscript(notification, at);
+    const { sessionId, update } = notification;
+    return this.#fragments?.take(sessionId, update, at, entries) ?? entries;
   }
 
   /** The first line after the agent announced the prompt's cursor carries it (`PromptRef`), once. */
@@ -4492,7 +4506,7 @@ export class AgentSession {
       this.#tellSubagent(
         sessionId,
         session,
-        toTranscript({ sessionId, update }, this.#now()).filter(
+        this.#toEntries({ sessionId, update }).filter(
           (entry) => entry.kind !== 'user' || body === undefined || !isEchoOf(entry.text, body),
         ),
       );

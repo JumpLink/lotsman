@@ -50,14 +50,18 @@ The definitions of today's 19 tools (name, description, schema) are 20,807 chara
 
 1. **One tool in `lotsman mcp`.** It checks its input and answers "accepted", or says what is wrong. It does nothing
    else: no request to the window, no file, no waiting.
-2. **The controller (`AgentSession`) takes the fragment out of the ACP stream**: the input of a completed call whose
-   name ends in the tool's, in the three forms measured above. It runs the same check again, because a stream is not a
-   proof. So it works wherever the transcript is written: in the window, under `lotsman listen` without a window, and
-   on a subagent's own page. Asking the window, as `lotsman_ask_person` does, works in none of the last two: the inbox
-   is served by a window, and the token names the chat, not its subagent.
+2. **The controller (`AgentSession`) takes the fragment out of the ACP stream**: the input of a completed call of our
+   tool. The whole name counts, server included, in the three forms measured above, and the server of that name in the
+   session's list has to be ours by what it starts; another server's tool of the same name stays an ordinary row. The
+   same check runs again, because a stream is not a proof. A call that is told twice (a replay, a script's list of
+   calls) gives one fragment, by its id and what is on record. So it works wherever the transcript is written: in the
+   window, under `lotsman listen` without a window, and on a subagent's own page. Asking the window, as
+   `lotsman_ask_person` does, works in none of the last two: the inbox is served by a window, and the token names the
+   chat, not its subagent.
 3. **What is stored is one more line of the agent**: `kind: 'agent'`, `text` with the whole fragment as Markdown
-   (point 5), and beside it `fragment` with an id and the checked data. The row of the tool call is not drawn when its
-   fragment is, and its input is not stored a second time. A failed call stays an ordinary row.
+   (point 5), and beside it `fragment` with an id and the checked data. The fragment is drawn in the row of its call,
+   and the input is not stored a second time. A failed call stays an ordinary row, and so does a script that did
+   something else as well.
 4. **Who does not know the field shows the text.** An older Lotsman, `lotsman sessions` and a search read the line as
    an answer, tables included. The text begins and ends with a blank line, because older versions join neighbouring
    lines.

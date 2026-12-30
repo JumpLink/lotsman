@@ -16,6 +16,7 @@
 import { deviceForm } from './device-form.ts';
 import { ownServersOf, resolveContext } from './agent-accounts.ts';
 import { accountMover, forgetSetAside, otherAccountsWith } from './account-state.ts';
+import { SHOW_TOOL } from './own-mcp.ts';
 import { ownSessions } from './own-sessions.ts';
 import { mcpSwitches } from './mcp-switches.ts';
 import { FileInbox } from './file-inbox.ts';
@@ -354,6 +355,7 @@ export function hostSessionOptions(
       mcpKnown: () => mcpSwitches(paths.settingsFile).known,
       ownMcpServers: ownServersOf(paths.settingsFile),
       canHoldOwnMcp,
+      showTool: SHOW_TOOL,
       inlinePermissions: true,
       configCache,
       limitMemory,
