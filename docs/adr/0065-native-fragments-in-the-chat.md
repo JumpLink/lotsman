@@ -39,6 +39,7 @@ pi-acp 0.0.36.
 | Called from the agent's code mode | not applicable | in `rawOutput.metadata.toolCalls`, with input | as a call of its own, with input |
 | Without limits, the tool is in the model's list from the start | no | no, behind `execute` | no, behind `codemode` |
 | Asks the person first in Manual, with nothing allowed | **yes, also for a tool marked `readOnlyHint`** | not measured | not measured |
+| The same with this one tool in the session's `allowedTools` | no, and it still asks for another tool of the server | not applicable | not applicable |
 
 A Pi without limits refuses a direct call of a tool it has not loaded. The call is `failed` and the tool does not run.
 
@@ -73,10 +74,11 @@ The definitions of today's 19 tools (name, description, schema) are 20,807 chara
    `instructions` get one sentence that names it, and so does the Pi extension.
 7. **Where it is listed**: in every chat that has a token, also with the session tools off, as `lotsman_ask_person`
    is. Not in a supervised session, and not without a token, since then nobody draws.
-8. **Claude Code would ask "May I show this?"** each time in Manual. Recommended **(P)**: Lotsman names this one tool
-   in the `allowedTools` of the session options it already sends to Claude Code, only when the server in the list is
-   our own. That is not an answer to a permission request and nothing is stored: a tool that only checks its input is
-   not worth a question. That the adapter honours it is to be measured first. If it does not, the question stays.
+8. **Claude Code would ask "May I show this?"** each time in Manual. **(P)**: Lotsman names this one tool in
+   the `allowedTools` of the session options it already sends to Claude Code, only when the server in the list is our
+   own, and never in a supervised session. That is not an answer to a permission request and nothing is stored: a tool
+   that only checks its input is not worth a question. Measured before it was built: the adapter honours it, for this
+   tool alone, also together with the options that keep other servers off. If one stops doing so, the question is back.
 
 **The limit of this way:** the tool cannot know whether the chat drew anything. Its answer says so and does not claim
 that the person has seen it. An agent that does not report a call's input shows an ordinary tool row and no fragment.
@@ -265,7 +267,7 @@ Small pull requests, each useful or harmless alone.
    brings its kind whole: check, text and widget.
 2. **On record**: from the stream into the transcript, the projection, the wire, `acp-show.mjs`. Drawn as its text.
 3. **Text, figures, table, progress** as widgets, with `fragments.ts` as the probe, and **the tool**, which lists only
-   the kinds that are built. First the measurement for point 1.8. From here on agents can use it.
+   the kinds that are built, with the measurement for point 1.8. From here on agents can use it.
 4. **Charts.**
 5. **Buttons**: the answer as a message, `answers`, queue, read-only chats, other devices.
 6. **Form.**
@@ -289,7 +291,7 @@ Small pull requests, each useful or harmless alone.
 Answered on 2026-12-30:
 
 1. **(P)** May Claude Code use this one tool without asking (point 1.8)? Yes, if the measurement shows that the
-   adapter honours it.
+   adapter honours it. It does.
 2. **(P)** Is one answer per fragment right, or should a form be sendable again with other values? Once; a
    correction is a message.
 

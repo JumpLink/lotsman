@@ -209,7 +209,7 @@ import {
   rateLimitOf,
   rateLimitSentence,
 } from './failure.ts';
-import { FragmentCalls, type ShowTool } from './fragment/calls.ts';
+import { FragmentCalls, hasShowTool, type ShowTool } from './fragment/calls.ts';
 import {
   agentReason,
   foldLastMessage,
@@ -951,6 +951,7 @@ export class AgentSession {
   /** The agent is started and attached for such a message. A turn waits for it, or both would load the session. */
   #attaching: Promise<unknown> | null = null;
   readonly #history: TranscriptHistory | undefined;
+  readonly #showTool: ShowTool | undefined;
   readonly #fragments: FragmentCalls | null;
   /** A rewind is in progress: no prompt is taken until it has ended. */
   #rewinding = false;
@@ -1322,6 +1323,7 @@ export class AgentSession {
     this.#saveReported = options.saveReported ?? (() => {});
     this.#openSubagent = options.subagents;
     this.#history = options.history;
+    this.#showTool = options.showTool;
     this.#fragments = options.showTool
       ? new FragmentCalls({
           tool: options.showTool,
@@ -3639,9 +3641,12 @@ export class AgentSession {
   /** What every call that opens a conversation tells the agent beside its servers. */
   #sessionMeta(sessionId: SessionId | null, agentId: string): SessionMeta {
     const command = { ...(this.#handleCommand ?? this.#command), id: agentId };
+    const supervised = this.#isSupervised(sessionId);
+    const show = supervised ? undefined : this.#showTool;
     return sessionMeta(agentId, {
       hold: this.#mcpHold(sessionId, command),
-      supervised: this.#isSupervised(sessionId),
+      show: show && hasShowTool(this.#activeMcp(sessionId), show) ? show : undefined,
+      supervised,
       limited: this.#limits ? mcpServerNames(this.#activeMcp(sessionId)) : undefined,
     });
   }

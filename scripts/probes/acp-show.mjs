@@ -6,6 +6,9 @@
  * once, with a mistake, with 16 KB, and twice from a script where the agent has one. Then another process loads
  * the session, and nothing may be added. Pi takes a call of a tool it has not loaded only from a script.
  *
+ * For Claude Code also whether it asks: never for the tool the session was opened with (`sessionMeta`), and as
+ * before for another tool of the same server, and for this one in a session without that.
+ *
  * Exits with 1 when a count is wrong. `RAW=1` prints what the agent said about each call.
  *
  * Usage: node scripts/probes/acp-show.mjs [claude|opencode|pi …]
@@ -22,6 +25,7 @@ import { AGENTS, onlyLocal, openCodeConfig } from './mcp-bench.mjs';
 const SELF = fileURLToPath(import.meta.url);
 const SERVER = 'my-app';
 const TOOL = 'show_it';
+const OTHER = 'other';
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const fragment = (title, text = 'x') => ({ title, summary: 'A test.', blocks: [{ kind: 'text', text }] });
@@ -49,7 +53,9 @@ function runServer() {
           capabilities: { tools: {} },
           serverInfo: { name: SERVER, version: '0' },
         },
-        'tools/list': { tools: [{ name: TOOL, description: 'show', inputSchema: { type: 'object' } }] },
+        'tools/list': {
+          tools: [TOOL, OTHER].map((name) => ({ name, description: name, inputSchema: { type: 'object' } })),
+        },
         'tools/call': { content: [{ type: 'text', text: 'x' }], ...(wrong ? { isError: true } : {}) },
       };
       process.stdout.write(
@@ -106,6 +112,7 @@ async function probe(id) {
   const { openAgent } = await import('../../packages/core/src/run.ts');
   const { withMcpEnv } = await import('../../packages/core/src/agents/pi.ts');
   const { FragmentCalls } = await import('../../packages/core/src/fragment/calls.ts');
+  const { sessionMeta } = await import('../../packages/core/src/session-meta.ts');
   const { toTranscript } = await import('../../packages/core/src/transcript.ts');
 
   const root = mkdtempSync(join(tmpdir(), 'lotsman-show-'));
@@ -160,6 +167,7 @@ async function probe(id) {
   const command = id === 'pi' ? withMcpEnv(plain, servers) : plain;
 
   const record = [];
+  let asked = 0;
   const start = async () => {
     const calls = new FragmentCalls({
       tool: { server: SERVER, tool: TOOL, ours: () => true },
@@ -167,7 +175,10 @@ async function probe(id) {
       record: () => record,
     });
     const gate = {
-      permission: ({ options }) => options.find(({ kind }) => kind === 'allow_once')?.optionId ?? null,
+      permission: ({ options }) => {
+        asked++;
+        return options.find(({ kind }) => kind === 'allow_once')?.optionId ?? null;
+      },
     };
     const handle = await openAgent({ command, gate });
     handle.client.onSessionUpdate((notification) => {
@@ -200,15 +211,28 @@ async function probe(id) {
   };
   let handle = await start();
   try {
-    const about = { cwd, mcpServers: servers };
-    const { sessionId } = await handle.client.newSession(about);
-    for (const { what, call, want } of steps) {
-      const before = shown().length;
+    const plainly = { cwd, mcpServers: servers };
+    const about = { ...plainly, ...sessionMeta(id, { show: { server: SERVER, tool: TOOL } }) };
+    const turn = async (sessionId, call) => {
+      asked = 0;
       plan.push(call);
       await handle.toolsListed?.();
       await handle.client.prompt({ sessionId, prompt: [{ type: 'text', text: 'Say ok.' }] });
       await pause(200);
+    };
+    const { sessionId } = await handle.client.newSession(about);
+    for (const { what, call, want } of steps) {
+      const before = shown().length;
+      await turn(sessionId, call);
       check(what, shown().slice(before).join(' '), want);
+      if (id === 'claude') check(`${what}, questions`, String(asked), '0');
+    }
+    if (id === 'claude') {
+      await turn(sessionId, { name: `mcp__${SERVER}__${OTHER}`, input: {} });
+      check('another tool of the server, questions', String(asked), '1');
+      const without = await handle.client.newSession(plainly);
+      await turn(without.sessionId, once(fragment('one')));
+      check('a session that does not name it, questions', String(asked), '1');
     }
     const before = shown().length;
     await handle.close();

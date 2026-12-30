@@ -50,16 +50,24 @@ const LIST_RULE =
   'the titles, status filters, limit and skip go on, and agent="…" lists every model of one agent (with ' +
   'word: those with it in their name). A model you know by name needs no look: just start with it.';
 
+/** The same words as `SHOW_RULE` in `app/src/frontends/cli/tools.ts`, held to them by a test. */
+const SHOW_RULE =
+  'When numbers, a comparison or a state read better drawn than written, show them to the person with the ' +
+  'MCP tool lotsman_show ({"help": true} gives the format): figures, tables and progress bars in the chat. ' +
+  'A plain answer stays text.';
+
 /** The same words as `SESSION_TMP_RULE` in `packages/core/src/agents/session-tmp.ts`, held to them by a test. */
 const SESSION_TMP_RULE =
   "$TMPDIR is this session's own folder: use it instead of /tmp. It is removed a day after the session has " +
   'ended, so keep what matters somewhere else.';
 
-/** Whether lotsman's own server holds the session tools: a token, and not the ask-only scope. */
-function holdsSessionTools(config: Record<string, unknown>): boolean {
+/** What lotsman's own server holds: with a token the tools of a chat, and the session tools unless it may only ask. */
+function heldBy(config: Record<string, unknown>): { readonly chat: boolean; readonly sessions: boolean } {
   const env = (config['env'] ?? {}) as Record<string, unknown>;
   const token = env['LOTSMAN_SESSION_TOKEN'] ?? env['LOTSMAN_MAIN_TOKEN'];
-  return typeof token === 'string' && token !== '' && env['LOTSMAN_TOOLS_SCOPE'] !== 'ask';
+  const scope = env['LOTSMAN_TOOLS_SCOPE'];
+  const chat = typeof token === 'string' && token !== '' && scope !== 'read';
+  return { chat, sessions: chat && scope !== 'ask' };
 }
 
 const VARIABLE = 'LOTSMAN_MCP_SERVERS';
@@ -203,14 +211,14 @@ function registerServers(pi: PiMcpApi, raw: string): void {
     return;
   }
   if (!Array.isArray(servers)) return;
-  let sessionTools = false;
+  let held = { chat: false, sessions: false };
   for (const server of servers) {
     if (typeof server?.name !== 'string' || typeof server.config !== 'object' || server.config === null)
       continue;
     try {
       // Lotsman's own server: a few known tools, declared directly so a host without codemode can call them.
       const config = server.name === 'lotsman' ? { exposure: 'direct', ...server.config } : server.config;
-      if (server.name === 'lotsman' && holdsSessionTools(server.config)) sessionTools = true;
+      if (server.name === 'lotsman') held = heldBy(server.config);
       pi.registerMcpServer(server.name, config);
     } catch (error) {
       console.error(`lotsman: MCP server ${server.name} not registered: ${String(error)}`);
@@ -218,7 +226,8 @@ function registerServers(pi: PiMcpApi, raw: string): void {
   }
   const { TMPDIR, LOTSMAN_TMPDIR } = process.env;
   const rules = [
-    ...(sessionTools ? [SUBAGENT_RULE, WORKTREE_RULE, LIST_RULE] : []),
+    ...(held.sessions ? [SUBAGENT_RULE, WORKTREE_RULE, LIST_RULE] : []),
+    ...(held.chat ? [SHOW_RULE] : []),
     ...(TMPDIR && TMPDIR === LOTSMAN_TMPDIR ? [SESSION_TMP_RULE] : []),
   ];
   if (rules.length > 0)

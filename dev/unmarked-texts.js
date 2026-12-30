@@ -36,6 +36,7 @@ const FOR_OTHERS = new Set([
   'packages/core/src/fragment/blocks.ts',
   'packages/core/src/fragment/checker.ts',
   'packages/core/src/fragment/fragment.ts',
+  'packages/core/src/fragment/show-tool.ts',
   'packages/core/src/limits/relay.ts',
   'packages/core/src/naming.ts',
   'packages/core/src/questions/person-ask.ts',

@@ -8,6 +8,9 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- An agent can show data in the chat: key figures, a table and progress bars on one card, drawn with native widgets
+  (`lotsman_show`, ADR 0065). It is on record as text as well, so an older Lotsman, a copy and a terminal show that, and
+  only its title and summary are read aloud. Claude Code does not ask before this one tool.
 - Code has colours: in the code blocks of an answer and in what an agent ran, for 18 languages and in a light and a dark
   window. A language Lotsman does not know stays plain (highlight.js, in `@lotsman/core` as `highlightMarkup`).
 

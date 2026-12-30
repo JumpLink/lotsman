@@ -152,6 +152,7 @@ import {
   type SendNow,
   type SendQueue,
   SPOKEN_KIND,
+  spokenEntry,
   DICTATED_TURN_CONTEXT,
   dictationDraft,
   type DictationDraft,
@@ -3444,7 +3445,7 @@ export class LotsmanChat extends Adw.Bin {
       for (const entry of entries) {
         if (entry.kind !== SPOKEN_KIND) continue;
         this.#answerText = GLib.get_monotonic_time();
-        this.#readAloud?.feed(entry.text);
+        this.#readAloud?.feed(spokenEntry(entry));
       }
     this.#talk?.render();
     // Neither the person's own lines nor the host's: `streamed` counts what the *agent* said.

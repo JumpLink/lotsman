@@ -115,6 +115,25 @@ export default async function run(): Promise<void> {
       expect([answered.heard, answered.said, answered.news].join('|')).toBe('What is on?|Two things.|said');
     });
 
+    await it('of what an agent showed: the title and what to take from it', async () => {
+      const data = {
+        v: 1 as const,
+        title: 'Trip',
+        summary: 'It costs about 410 €.',
+        blocks: [{ kind: 'text' as const, text: 'Not said.' }],
+      };
+      const shown: TranscriptItem = {
+        kind: 'agent',
+        text: 'all of it',
+        at: AT,
+        fragment: { id: 'c1', data },
+      };
+      const { said } = words([user('What does it cost?'), shown]);
+      expect(said).toContain('Trip');
+      expect(said).toContain('410 €');
+      expect(said).not.toContain('Not said');
+    });
+
     await it('what is being said now stands alone', async () => {
       const view = words([user('a'), agent('b')], { pending: ' Start the ' });
       expect([view.heard, view.said, view.news].join('|')).toBe('Start the||heard');

@@ -69,6 +69,7 @@ import {
   TOOL_SESSION_RESET,
   TOOL_SESSION_SEND,
   TOOL_SESSION_START,
+  TOOL_SHOW,
   TOOL_SESSION_STOP,
   TOOL_SESSIONS_LIST,
 } from '../../../src/frontends/cli/tools.ts';
@@ -290,6 +291,7 @@ export default async () => {
         expect(main.filter((name) => !plain.includes(name))).toStrictEqual([
           TOOL_ASK_PERSON,
           TOOL_MCP_REQUEST,
+          TOOL_SHOW,
           TOOL_SESSION_START,
           TOOL_SESSION_SEND,
           TOOL_SESSION_ASK,
@@ -300,11 +302,12 @@ export default async () => {
           TOOL_SESSION_RESET,
         ]);
         for (const name of main) expect(SELF_APPROVAL.test(name)).toBe(false);
-        // A chat without the session tools still asks the person (ADR 0032, ADR 0052), and has nothing else.
+        // A chat without the session tools still asks the person (ADR 0032, ADR 0052) and shows data (ADR 0065).
         const askOnly = lotsmanTools(listen(dir), undefined, control, {}, TOKEN, undefined, true);
         expect(askOnly.map((tool) => tool.name).filter((name) => !plain.includes(name))).toStrictEqual([
           TOOL_ASK_PERSON,
           TOOL_MCP_REQUEST,
+          TOOL_SHOW,
         ]);
         expect(lotsmanTools(listen(dir), undefined, undefined, {}, TOKEN).map((t) => t.name)).toStrictEqual(
           lotsmanTools(listen(dir)).map((t) => t.name),

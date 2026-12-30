@@ -165,8 +165,13 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    ([ADR 0052](adr/0052-which-mcp-servers-a-session-starts-with.md) point 8): lotsman writes there which MCP
    servers of Claude Code's own files stay off. One function builds it, also for a supervised session
    (`packages/core/src/session-meta.ts`); only that one gets `settingSources`, so in every other session the
-   person's rules, hooks and skills load as ever. It only ever takes away, sets no permission, and nothing the agent answers there is read. An adapter that ignores it shows
+   person's rules, hooks and skills load as ever. It only ever takes away, and nothing the agent answers there is read. An adapter that ignores it shows
    in `scripts/probes/acp-mcp-own-files.mjs`, which counts the servers that start.
+   **One exception ([ADR 0065](adr/0065-native-fragments-in-the-chat.md) point 1.8):** `allowedTools` there names
+   exactly one tool, `lotsman_show`, so that Claude Code does not ask before an agent shows something. The tool only
+   checks its input. It is named only where the server in the list is our own, never in a supervised session, and it
+   is an option of that session, not a stored grant. `scripts/probes/acp-show.mjs` measures that every other tool of
+   the server is asked for as before. Add no second one.
    Session cursors (`cursor_update`, `session_rewound`,
    [ADR 0044](adr/0044-rewind-the-transcript.md)) are read the same way.
    **Amendment ([ADR 0037](adr/0037-steer-a-running-turn.md)):** `_meta.steering.supported` on the

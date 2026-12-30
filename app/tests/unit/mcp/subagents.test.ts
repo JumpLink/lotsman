@@ -14,6 +14,7 @@ import { createToolServer, SESSION_TMP_RULE } from '@lotsman/core';
 import lotsmanPi from '../../../../pi-extension/extension.ts';
 import {
   LIST_RULE,
+  SHOW_RULE,
   lotsmanInstructions,
   lotsmanTools,
   WORKTREE_RULE,
@@ -56,9 +57,11 @@ export default async () => {
       expect(lotsmanInstructions('synthetic-token', false)!).toContain(WORKTREE_RULE);
       expect(lotsmanInstructions('synthetic-token', false)!).toContain(LIST_RULE);
       expect(lotsmanInstructions(null, false)).toBeNull();
-      expect(lotsmanInstructions('synthetic-token', true)).toBeNull();
+      // Showing data needs no session tools, only a chat.
+      expect(lotsmanInstructions('synthetic-token', true)).toBe(SHOW_RULE);
+      expect(lotsmanInstructions('synthetic-token', false)!).toContain(SHOW_RULE);
       // What TMPDIR is, wherever Lotsman gave the agent one.
-      expect(lotsmanInstructions('synthetic-token', true, true)).toBe(SESSION_TMP_RULE);
+      expect(lotsmanInstructions(null, true, true)).toBe(SESSION_TMP_RULE);
       expect(lotsmanInstructions('synthetic-token', false, true)!.endsWith(SESSION_TMP_RULE)).toBe(true);
       const server = createToolServer({
         name: 'lotsman',
@@ -102,7 +105,10 @@ export default async () => {
       mentionsTheRule(told!.systemPrompt);
       expect(told!.systemPrompt).toContain(WORKTREE_RULE);
       expect(told!.systemPrompt).toContain(LIST_RULE);
-      expect(await run({ LOTSMAN_SESSION_TOKEN: 'synthetic', LOTSMAN_TOOLS_SCOPE: 'ask' })).toBeUndefined();
+      expect(told!.systemPrompt).toContain(SHOW_RULE);
+      const asking = await run({ LOTSMAN_SESSION_TOKEN: 'synthetic', LOTSMAN_TOOLS_SCOPE: 'ask' });
+      expect(asking!.systemPrompt).toBe(`BASE\n\n${SHOW_RULE}`);
+      expect(await run({ LOTSMAN_SESSION_TOKEN: 'synthetic', LOTSMAN_TOOLS_SCOPE: 'read' })).toBeUndefined();
       expect(await run({})).toBeUndefined();
       process.env['TMPDIR'] = process.env['LOTSMAN_TMPDIR'] = '/synthetic/tmp';
       expect((await run({}))!.systemPrompt).toBe(`BASE\n\n${SESSION_TMP_RULE}`);
