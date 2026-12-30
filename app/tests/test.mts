@@ -25,6 +25,7 @@ import sessionLeftovers from './unit/core/session-leftovers.test.ts';
 
 import pageBox from './unit/page/box.test.ts';
 import pageHtml from './unit/page/html.test.ts';
+import pageHere from './unit/page/here.test.ts';
 import pageProtocol from './unit/page/protocol.test.ts';
 
 import auth from './unit/core/auth.test.ts';
@@ -353,6 +354,7 @@ run({
   scope,
   pageBox,
   pageHtml,
+  pageHere,
   pageProtocol,
   memoryCause,
   leftOvers,

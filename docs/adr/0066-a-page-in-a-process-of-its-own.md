@@ -89,6 +89,11 @@ It answers no permission request and no question, like a fragment (ADR 0065, poi
 agent becomes a message **the person sees and sends**: it goes into the entry, never out by itself. A link opens in
 the person's browser after they pressed on our own question with the whole address.
 
+That question is a window of ours **over the page's window**. In the chat it would lie hidden behind the page. The viewer
+tells us what the compositor calls its window, and only then may its page ask. "Cancel" has the focus, and "Open" wakes
+up 0.6 s later, so that a click meant for the page does not land on it. A page can ask without a press: so there is one
+question at a time, and after three noes in a row none for a minute.
+
 Both only while the chat is in sight. In the entry the words of a page stand behind the person's own, which are never
 changed; said again, they take the place of what the page said before, as long as nobody touched that. At most 8,000
 characters, since nobody reads more than that before they send it.

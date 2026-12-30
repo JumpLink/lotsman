@@ -28,6 +28,9 @@ export default async () => {
         address: 'https://example.org/',
       });
       expect(from({ event: 'pong', who: 'page' })).toStrictEqual({ event: 'pong', who: 'page' });
+      expect(from({ event: 'window', handle: 'a-1' })).toStrictEqual({ event: 'window', handle: 'a-1' });
+      for (const handle of ['', 'a b', 'a\n', 7, 'x'.repeat(1025)])
+        expect(from({ event: 'window', handle })).toBe(null);
     });
 
     await it('is dropped when it is no line of ours', () => {

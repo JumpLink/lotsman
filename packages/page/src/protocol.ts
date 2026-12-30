@@ -50,6 +50,8 @@ export type FromViewer =
   | { readonly event: 'unavailable'; readonly what: 'webkit' }
   /** The window is there. */
   | { readonly event: 'shown' }
+  /** What `xdg-foreign` calls it, so that a window of the host can stand over it. Not every compositor has one. */
+  | { readonly event: 'window'; readonly handle: string }
   /** WebKit has finished loading the page. */
   | { readonly event: 'loaded' }
   /** The person closed the window. */
@@ -82,6 +84,9 @@ const isTheme = (value: unknown): value is Theme => value === 'light' || value =
 /** A reverse-DNS name, as desktop files have it. */
 const APP_ID = /^[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*)+$/;
 
+/** A name for a window, from the compositor. Whoever says it: it does nothing but say which window is below. */
+const isHandle = (value: unknown): value is string => text(value, 1024) && /^[\x21-\x7e]+$/.test(value);
+
 export const isAppId = (value: unknown): value is string => text(value, 255) && APP_ID.test(value);
 
 function openRequest(value: unknown): OpenRequest | null {
@@ -95,7 +100,7 @@ function openRequest(value: unknown): OpenRequest | null {
     madeBy,
     theme,
     ...(isAppId(appId) ? { appId } : {}),
-    ...(text(parent, 1024) && parent !== '' ? { parent } : {}),
+    ...(isHandle(parent) ? { parent } : {}),
   };
 }
 
@@ -123,6 +128,8 @@ export function parseFromViewer(line: string): FromViewer | null {
     case 'loaded':
     case 'closed':
       return { event: said['event'] };
+    case 'window':
+      return isHandle(said['handle']) ? { event: 'window', handle: said['handle'] } : null;
     case 'unavailable':
       return said['what'] === 'webkit' ? { event: 'unavailable', what: 'webkit' } : null;
     case 'pong':

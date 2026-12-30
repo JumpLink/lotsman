@@ -42,6 +42,8 @@ import {
 export type PageReport =
   | { readonly kind: 'shown' }
   | { readonly kind: 'loaded' }
+  /** What the compositor calls the page's window: a parent for a window of the host's own. */
+  | { readonly kind: 'window'; readonly handle: string }
   | PageWish
   /** Anything else the page said, as it is. */
   | { readonly kind: 'data'; readonly data: unknown }
@@ -81,11 +83,19 @@ export function openPage(options: PageOptions): PageProcess {
   return new PageProcess(options);
 }
 
-/** What can be seen to be missing without starting anything, or the box to start. */
-function boxOrProblem(options: PageOptions): Box | PageProblem {
-  const env = options.env ?? process.env;
-  const size = sizeProblem(options.page.html);
-  if (size) return size;
+/**
+ * What can be seen to be missing here without starting anything, or `null`. Cheap: a few looks at files. `null` is no
+ * promise: whether user namespaces, the scope and WebKitGTK work shows only when a page is opened.
+ */
+export function missingHere(
+  viewer: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): PageProblem | null {
+  const box = boxOrProblem(viewer, env);
+  return typeof box === 'string' ? box : null;
+}
+
+function boxOrProblem(viewer: string, env: Readonly<Record<string, string | undefined>>): Box | PageProblem {
   if (process.platform !== 'linux' || isSandboxed(currentSandboxFacts())) return 'system';
   const display = displaySocket(env);
   const runtimeDir = env['XDG_RUNTIME_DIR'];
@@ -93,8 +103,8 @@ function boxOrProblem(options: PageOptions): Box | PageProblem {
   const bwrap = which('bwrap', { PATH: env['PATH'] });
   if (!bwrap) return 'bubblewrap';
   if (!which('systemd-run', { PATH: env['PATH'] })) return 'scope';
-  if (!existsSync(options.viewer)) return 'viewer';
-  return { bwrap, display, runtimeDir, viewer: realpathSync(options.viewer), env };
+  if (!existsSync(viewer)) return 'viewer';
+  return { bwrap, display, runtimeDir, viewer: realpathSync(viewer), env };
 }
 
 export class PageProcess {
@@ -115,7 +125,7 @@ export class PageProcess {
   constructor(options: PageOptions) {
     this.#options = options;
     this.ended = new Promise((resolve) => (this.#settle = resolve));
-    const box = boxOrProblem(options);
+    const box = sizeProblem(options.page.html) ?? boxOrProblem(options.viewer, options.env ?? process.env);
     if (typeof box === 'string') {
       this.unit = null;
       this.#finish({ why: 'no-page', problem: box });
@@ -249,6 +259,8 @@ export class PageProcess {
       case 'shown':
       case 'loaded':
         return report({ kind: said.event });
+      case 'window':
+        return report({ kind: 'window', handle: said.handle });
       case 'closed':
         // It ends by itself; if it does not, it is ended.
         return this.#stop({ why: 'closed' });
