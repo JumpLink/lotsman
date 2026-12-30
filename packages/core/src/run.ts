@@ -25,7 +25,8 @@ import { classifyAuthMethods } from '@lotsman/acp/gate';
 
 import { trackAgent } from './agents/agent-group.ts';
 import { withMcpHold, type McpHold } from './agents/own-mcp.ts';
-import { currentSandboxFacts, isSandboxed } from './agents/sandbox.ts';
+import { serversFor } from './agents/flatpak-self.ts';
+import { currentSandboxFacts, runsOnHost } from './agents/sandbox.ts';
 import { nextAgentScope } from './agents/scope.ts';
 import { sessionTmpFolder, withSessionTmp, type SessionTmpFolder } from './agents/session-tmp.ts';
 import { StdioChannel, type AgentCommand } from './agents/stdio.ts';
@@ -141,7 +142,7 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
   const command =
     held?.command ?? (options.mcpHold ? withMcpHold(options.command, options.mcpHold) : options.command);
   const tmp = sessionTmpFolder(command, { session: options.session ?? null, scope: scope?.unit ?? null });
-  const onHost = isSandboxed(currentSandboxFacts()) && command.bundled !== true;
+  const onHost = runsOnHost(command, currentSandboxFacts());
   const channel = new StdioChannel({
     command: tmp ? withSessionTmp(command, tmp.path, onHost) : command,
     scope,
@@ -157,6 +158,8 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
   const client = new AcpClient({
     transport,
     gate: options.gate,
+    // Every session call passes here, whoever makes it.
+    serversForAgent: (servers) => serversFor(command, servers),
     ...(options.concurrentPermissions ? { concurrentPermissions: true } : {}),
     ...(options.airExtensions ? { airExtensions: true } : {}),
   });

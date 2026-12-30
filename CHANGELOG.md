@@ -47,6 +47,10 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- In the Flatpak, your own Claude Code, opencode or Pi has Lotsman's tools, as the opencode that comes with it always had:
+  cards, pages, questions to you, other sessions. It was told to start a program that is only inside the Flatpak.
+- In the Flatpak, what an agent gets as environment is no longer on a command line, where other accounts of the computer could
+  read it. For Pi that was its MCP servers with their keys, and the token of its session.
 - A command that a restart or a stop cut off has a small grey cross. It said "Pending" for good.
 - The account of a chat can be changed while a script runs in the background. Lotsman names the script and asks whether it
   may end, and tells the agent. It refused before and spoke of an agent at work, also when a used-up limit had stopped it.

@@ -58,6 +58,7 @@ import optionsProbe from './unit/core/options-probe.test.ts';
 import configRow from './unit/core/config-row.test.ts';
 import mcpToggles from './unit/core/mcp-toggles.test.ts';
 import sessionInfo from './unit/core/session-info.test.ts';
+import flatpakSelf from './unit/core/flatpak-self.test.ts';
 import piMcp from './unit/core/pi-mcp.test.ts';
 import sessionList from './unit/mcp/session-list.test.ts';
 import subagents from './unit/mcp/subagents.test.ts';
@@ -440,6 +441,7 @@ run({
   twinUpdates,
   mcpToggles,
   sessionInfo,
+  flatpakSelf,
   piMcp,
   sessionList,
   subagents,

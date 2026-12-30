@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 import type { GroupMemory } from '../memory/stages.ts';
 import type { WatchedGroup } from '../memory/watchdog.ts';
-import { currentSandboxFacts, FLATPAK_SPAWN, isSandboxed } from './sandbox.ts';
+import { currentSandboxFacts, FLATPAK_SPAWN, runsOnHost } from './sandbox.ts';
 import type { StdioChannel } from './stdio.ts';
 
 /** Set on every agent, and so on all it starts. It names a group and grants nothing. */
@@ -57,7 +57,7 @@ export function trackAgent(channel: StdioChannel): AgentGroup {
     id: channel.groupId,
     name: channel.command.id,
     cgroup: () => scopeDirectory(channel.pid, channel.scopeUnit),
-    onHost: isSandboxed(currentSandboxFacts()) && channel.command.bundled !== true,
+    onHost: runsOnHost(channel.command, currentSandboxFacts()),
     stopForMemory: async (bytes) => {
       channel.endedForMemory(bytes);
       if (!killCgroup(group.cgroup())) await runProcScript(KILL_SCRIPT, [group.id], group.onHost);

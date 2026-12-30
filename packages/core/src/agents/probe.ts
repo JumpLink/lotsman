@@ -36,6 +36,7 @@ function readVersion(launcher: AgentCommand, program: string): string | null {
   // agent itself goes through; outside one `toHostCommand` returns the command unchanged.
   const command = toHostCommand({ ...launcher, program, args: ['--version'] }, currentSandboxFacts());
   const result = spawnSync(command.program, command.args, {
+    env: { ...process.env, ...command.env },
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
     timeout: VERSION_TIMEOUT_MS,

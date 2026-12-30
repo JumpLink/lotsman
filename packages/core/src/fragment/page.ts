@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative } from 'node:path';
 
+import { currentSandboxFacts, isSandboxed } from '../agents/sandbox.ts';
 import type { Checker } from './checker.ts';
 
 /** The most a page may have, in bytes of UTF-8. */
@@ -123,7 +124,13 @@ function look(
   try {
     real = realpathSync(file);
   } catch {
-    return { problem: 'there is no such file' };
+    // The agent may be outside the Flatpak, and `/tmp` there is another one than in here.
+    const isHidden = file.startsWith('/tmp/') && isSandboxed(currentSandboxFacts());
+    return {
+      problem: isHidden
+        ? 'this app cannot see /tmp; put the file in the working folder, or give the page as html'
+        : 'there is no such file',
+    };
   }
   // Before anything else is said about it: what lies outside is not described.
   if (folders !== null && !realFolders(folders).some((folder) => isIn(real, folder)))

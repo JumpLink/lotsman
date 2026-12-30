@@ -39,7 +39,7 @@ export function agentVersion(
       const child = execFile(
         run.program,
         [...run.args],
-        { encoding: 'utf8', timeout: VERSION_TIMEOUT_MS },
+        { encoding: 'utf8', timeout: VERSION_TIMEOUT_MS, env: { ...process.env, ...run.env } },
         (error, stdout) => resolve(error ? null : parseVersionOutput(String(stdout))),
       );
       child.stdin?.end();
