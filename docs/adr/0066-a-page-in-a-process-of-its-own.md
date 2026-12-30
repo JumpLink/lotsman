@@ -49,8 +49,9 @@ one is checked like a message from a paired device.
   page in `<iframe sandbox="allow-scripts">`.
 - A **native page is a program**, and the box is its only wall. No box, no native page: no setting changes that.
 - **Wayland only.** Under X11 every program sees every window and every key, so a box with an X11 socket is none.
-- **The limit on memory** is a scope of its own (ADR 0047), at first 1 GB, without the way around it that an agent's
-  scope has. The viewer gets the page only after the limit has been read back from the kernel. When memory
+- **The limit on memory** is a scope of its own (ADR 0047), without the way around it that an agent's scope has: an
+  eighth of the memory, at least 640 MB and at most 1 GB. The viewer gets the page only after the limit has been read back
+  from the kernel. What a small device needs is measured [below](#on-a-device-with-little-memory). When memory
   runs low, pages are closed before any agent is ended: on the second look at very little memory in a row, 2 s apart,
   where the watchdog of ADR 0050 waits for ten seconds. So the order holds without an agreement, also when `lotsman
   listen` has the agents.
@@ -62,8 +63,15 @@ one is checked like a message from a paired device.
 
 ### 3. A window that belongs to ours
 
-- **On a computer** it is a window of its own with ours as its parent. **On a phone** it is maximized and has a back
-  button, so that it feels like a page of the app.
+- **On a computer** it is a window of its own with ours as its parent. **On a small screen** it is maximized and has a back
+  button of 44 px instead of the window buttons, so that it feels like a page of the app. Small is a monitor whose shorter
+  side is below 600 px, as the compositor says: no name of a device, and a phone on its side stays one. The app decides
+  that and hands the word for "Back" over, since the viewer has no catalogue in its box.
+- **On a small screen one page is open at a time.** Two windows that fill the screen lie on top of each other, and each costs memory.
+  The next one takes the place of the one before it.
+- **The field the person writes in stays in sight** over the on-screen keyboard. A shell makes the window shorter for it,
+  and WebKit leaves the page as it was: a field at the lower edge was below it (measured). A script of ours, in a world of
+  its own, brings the focused field back when it was in sight before; one the person scrolled away from stays where it is.
 - **The header bar is ours**, always there, and says which agent made the page. The page can draw what it likes below
   it, so it can also draw something that looks like us; the bar is how the person tells.
 - It is not embedded in the chat. Casilda is worth another look when it has touch and text input.
@@ -140,6 +148,32 @@ Windows have no box yet; until they do, a page can be saved there and not opened
 - A page in the box has no accessibility bus and is silent for a screen reader. The summary has to do until there is
   a way. That is a real gap, and it is said to agents in the format of the tool: what matters goes into the summary.
 
+## On a device with little memory
+
+Measured 2026-12-30 on a computer, on a screen of 1080 × 2220 at 2.5, with the limit set as named. MB of the page's scope:
+
+| Page | MB | at 1024 | at 704 | at 512 |
+|---|---|---|---|---|
+| A form | 152 | opens | opens | opens |
+| A table of 1 MB | 343 | opens | opens | opens |
+| A table of 2 MB, the largest page | 532 | opens | opens | **ends** |
+| 12 drawings | 244 | opens | opens | opens |
+
+So 640 MB is enough for each of them, and more is only room for a page that runs away. A real one that does, on a made-up
+device whose free memory is a number less what the page holds (`app/tests/probes/page-memory.ts`):
+
+| Device, free before | The page takes | It ends by | after | Free at least |
+|---|---|---|---|---|
+| 6 GB, 900 MB | all at once | its limit, 768 MB | 0.6 s | 135 MB |
+| 6 GB, 900 MB | 100 MB a second | our look at the memory | 2.9 s | 397 MB |
+| 6 GB, 900 MB | 30 MB a second | our look at the memory | 2.6 s | 576 MB |
+| 8 GB, 1200 MB | all at once | its limit, 1 GB | 0.5 s | 176 MB |
+| 8 GB, 1200 MB | 100 MB a second | our look at the memory | 3.5 s | 349 MB |
+
+"After" counts from very little memory (ADR 0050). In none of them the watchdog would have ended an agent. With 1 GB on
+6 GB the first page would have taken all 900 MB before anybody looked. While there is very little memory no page is opened,
+and its card says so.
+
 ## Not decided here
 
 Publishing a page to a server of the person's (#76). It needs an account and a decision for each page, and nothing
@@ -152,7 +186,9 @@ above depends on it.
 2. The tool and the card with **Open**, on the computer. Done, see
    [guardrails](../guardrails.md#a-page-an-agent-made) for what holds and `scripts/probes/open-page.mjs` for the whole way in
    the real window.
-3. The phone: maximized, back button; tried on a real one with the on-screen keyboard and the app switcher.
+3. The phone: maximized, back button, the on-screen keyboard, one page at a time and the limit above. Done on a computer with
+   a small screen. **To be tried on a real one**, with touch, its keyboard and the app switcher:
+   [a check for the phone](../../packages/page/README.md#can-this-device-open-a-page).
 4. Flatpak: the limit set from inside, tried whole. Until then the card there says that pages cannot be opened, and saves.
 5. On paired devices. Until then the card there has title, summary and the reason. Saving needs the page's bytes too, so it
    comes with this.

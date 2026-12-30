@@ -19,6 +19,11 @@ export interface OpenRequest {
   readonly theme: Theme;
   /** The Wayland app id, so that the shell groups the window with the host's. */
   readonly appId?: string;
+  /**
+   * For a small screen (`isSmallScreen`): the word on a back button. With it the window fills the screen and has that
+   * button in place of the window's own, so that it feels like a page of the app.
+   */
+  readonly back?: string;
   /** The host's window, as `xdg-foreign` names it: the page's window belongs to it. */
   readonly parent?: string;
 }
@@ -91,7 +96,7 @@ export const isAppId = (value: unknown): value is string => text(value, 255) && 
 
 function openRequest(value: unknown): OpenRequest | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { html, title, madeBy, theme, appId, parent } = value as Fields;
+  const { html, title, madeBy, theme, appId, back, parent } = value as Fields;
   if (typeof html !== 'string' || sizeProblem(html) !== null) return null;
   if (!text(title, 4096) || !text(madeBy, 4096) || !isTheme(theme)) return null;
   return {
@@ -100,6 +105,7 @@ function openRequest(value: unknown): OpenRequest | null {
     madeBy,
     theme,
     ...(isAppId(appId) ? { appId } : {}),
+    ...(text(back, 256) && back.trim() !== '' ? { back } : {}),
     ...(isHandle(parent) ? { parent } : {}),
   };
 }

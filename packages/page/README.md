@@ -15,7 +15,8 @@ Licence: **LGPL-3.0-or-later** (`LICENSE`, `COPYING` in this directory). Not on 
 | `protocol.ts` | The JSON lines between an app and a viewer. Both ends check each one |
 | `box.ts` | The command line that shuts a viewer in |
 | `html.ts` | The second wall inside: the policy, the frame, where a page may go |
-| `limits.ts`, `lines.ts` | 2 MB for a page, 1 GB of memory, 64 KB for a message, and how many |
+| `limits.ts`, `lines.ts` | 2 MB for a page, 640 MB to 1 GB of memory (an eighth of the device's), 64 KB for a message, and how many |
+| `screen.ts` | Which screens are too small for a window beside others |
 | `page-process.ts` | `openPage`: start a viewer, hand it the page, hear it, know why it ended |
 | `window/` | `openPageOver`: a page over a GTK window of yours, with our question before a link is opened. No WebKit |
 | `link-turns.ts` | How often a page may bring up that question |
@@ -58,6 +59,9 @@ if (missingHere(viewer) === null) {
 - The page's window belongs to yours and follows light and dark.
 - A link comes up as a question in a window over the page, with the whole address. After a yes it opens in the person's
   browser, or where `openAddress` says. After three noes in a row the page may not ask for a minute.
+- On a small screen (`isSmallScreen(screenOf(window))`) it fills the screen and has a back button instead of the window
+  buttons. The question fits 360 px, also with large text and on a phone on its side. Whether a second page may be
+  open there is your decision.
 - `missingHere` starts nothing. It cannot see whether user namespaces and WebKitGTK work: only `ended` says that.
 
 ## Opening a page without a window
@@ -80,6 +84,7 @@ const why = pageEndText(end); // a sentence for the person, or null when the pag
 - **The viewer is a program you build and ship beside yours**, one per page:
   `gjsify build node_modules/@lotsman/page/src/viewer/main.ts --app gjs --outfile dist/lotsman-page-viewer.gjs.mjs`.
   It needs GJS, GTK 4 and libadwaita under `/usr`, and WebKitGTK 6.0, which is optional: without it `end` says so.
+- `back`, the word for a back button, makes the page fill the screen, for a phone. `memoryMax` can only lower the limit.
 - `parent` is your window as `xdg-foreign` names it (`GdkWayland.WaylandToplevel.export_handle`).
 - The header bar is the viewer's, with your `madeBy` in it, and it is always there. `title` is the agent's.
 - `page.send(json)`, `page.setTheme(…)`, `page.answers('page', ms)`, `page.close()`. None of them waits for the page.
@@ -96,6 +101,20 @@ The pure half is tested with the app (`app/tests/unit/page`), on Node and GJS. T
 `tests/pages/hostile.html` tries every way out it knows, `tests/programs/hostile-program.js` does the same as a program.
 A server on this computer and a file with a made-up secret are the witnesses. Control runs without the box show that the
 witnesses notice. **These tests cannot be skipped**: where a part of the box is missing, they fail and name it.
+
+## Can this device open a page?
+
+A check for a phone, or anywhere. It takes about 30 s, needs no agent, no login and no network, and starts nothing that
+stays. It prints numbers and yes or no, never a path, a name or the text of an error.
+
+```sh
+gjsify workspace @lotsman/page build && gjsify workspace @lotsman/page build:check
+# copy both files into one folder of the device, then there:
+gjs -m lotsman-page-check.gjs.mjs         # what is there, how fast a page opens, how much memory it takes
+gjs -m lotsman-page-check.gjs.mjs hand    # a page to try with the finger and the on-screen keyboard, for at most 90 s
+```
+
+Both files are in `packages/page/dist/`. Over ssh it finds the Wayland screen itself. In `hand`, scroll with the finger, type into the field at the end and go back with the button.
 
 ## What is left
 

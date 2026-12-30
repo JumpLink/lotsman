@@ -1,6 +1,7 @@
 /**
  * `@lotsman/page/window`: a page over a window of the host. What `openPage` leaves to its caller and every GTK host
- * needs: the page's window belongs to ours, follows light and dark, and a link is opened only after our own question.
+ * needs: the page's window belongs to ours, follows light and dark and fills a small screen, and a link is opened only
+ * after our own question.
  *
  * Has GTK and no WebKit: that stays in the viewer.
  */
@@ -8,15 +9,21 @@
 import Adw from '@girs/adw-1';
 import Gtk from '@girs/gtk-4.0';
 
+import { _ } from '@lotsman/core';
+
 import type { PageEnd } from '../outcome.ts';
 import { openPage, type PageOptions, type PageProcess } from '../page-process.ts';
 import type { OpenRequest, Theme } from '../protocol.ts';
 import { dropHandle, exportHandle } from '../foreign.ts';
-import { askAboutLink, type LinkQuestion } from './link-question.ts';
+import { isSmallScreen } from '../screen.ts';
 import { LinkTurns } from '../link-turns.ts';
+import { askAboutLink, type LinkQuestion } from './link-question.ts';
+import { screenOf } from './screen.ts';
+
+export { screenOf };
 
 export interface PageOverOptions extends Pick<PageOptions, 'viewer' | 'slice' | 'memoryMax' | 'env'> {
-  readonly page: Omit<OpenRequest, 'theme' | 'parent'>;
+  readonly page: Omit<OpenRequest, 'theme' | 'parent' | 'back'>;
   /** The page wants to say this. Offer it to the person; never send it by itself. */
   readonly onSay?: (text: string) => void;
   /** Whether a question about a link fits now. Without it the page's links do nothing. */
@@ -73,6 +80,7 @@ async function showPage(
     question = askAboutLink({
       address,
       over,
+      screen: screenOf(parent),
       fallback: parent,
       answered: (isYes) => {
         question = null;
@@ -81,9 +89,16 @@ async function showPage(
       },
     });
   };
+  const screen = screenOf(parent);
   const page = openPage({
     ...start,
-    page: { ...request, theme: theme(), ...(handle === null ? {} : { parent: handle }) },
+    page: {
+      ...request,
+      theme: theme(),
+      // Beside our window there is no room: the page takes its place, and has a way back.
+      ...(screen && isSmallScreen(screen) ? { back: _('Back') } : {}),
+      ...(handle === null ? {} : { parent: handle }),
+    },
     onReport: (report) => {
       if (report.kind === 'window') over = report.handle;
       else if (report.kind === 'shown') isShown = true;

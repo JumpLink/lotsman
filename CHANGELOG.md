@@ -19,10 +19,12 @@ and also records changes that are not a release of their own.
 - Or sliders that calculate: the results follow while one is moved, without the agent. Where the agent wants to know,
   "Send" gives it the values and the results.
 - Or a page: one HTML file the agent wrote, for what the cards cannot show. "Open Page" shows it in a window and a process
-  of its own, without network, files or your environment and with at most 1 GB of memory; nothing opens by itself. "Save
-  as File…" keeps it. What the page wants to say goes into your message and is not sent, and a link asks first. Needs
+  of its own, without network, files or your environment and with at most 1 GB of memory, less on a small device; nothing opens by
+  itself. "Save as File…" keeps it. What the page wants to say goes into your message and is not sent, and a link asks first. Needs
   Wayland, bubblewrap, systemd and WebKitGTK 6.0; where one is missing the card says which. Not in the Flatpak, on
   Ubuntu as it comes, on macOS, Windows or paired devices yet (ADR 0066).
+- On a phone's screen a page fills it and has a back button, one page is open at a time, and the field you write in stays
+  above the on-screen keyboard. The question about a link fits there, also in large text and with the phone on its side.
 - An app that embeds the chat can have these cards too: `showTool()` of `@lotsman/core` goes into its MCP server, and the
   chat's option `showTool` names it ([embedding](docs/embedding.md#data-as-cards-showtool)). Off when left out.
 - Code has colours: in the code blocks of an answer and in what an agent ran, for 18 languages and in a light and a dark

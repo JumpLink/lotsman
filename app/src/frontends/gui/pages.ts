@@ -9,9 +9,24 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { memoryMarks, PageDesk, PagesFirst, PAGES_LOOK_MS, type MemoryReading } from '@lotsman/core';
-import { madeByText, missingHere, pageEndText, pageProblemText } from '@lotsman/page';
-import { openPageOver } from '@lotsman/page/window';
+import {
+  memoryMarks,
+  PageDesk,
+  PagesFirst,
+  PAGES_LOOK_MS,
+  STAGE,
+  stageOf,
+  type MemoryReading,
+} from '@lotsman/core';
+import {
+  isSmallScreen,
+  madeByText,
+  missingHere,
+  pageEndText,
+  pageMemoryMax,
+  pageProblemText,
+} from '@lotsman/page';
+import { openPageOver, screenOf } from '@lotsman/page/window';
 import type { SessionStore } from '@lotsman/session';
 
 import { readMemory } from '../../core/memory-watch.ts';
@@ -47,11 +62,23 @@ export function windowPages(options: WindowPagesOptions): PageDesk {
       return problem === null ? null : pageProblemText(problem);
     },
     read: (session, name) => store.page(session, name),
+    isAlone: () => {
+      const screen = screenOf(window);
+      return screen !== null && isSmallScreen(screen);
+    },
     open: ({ title, agent }, html, { say, mayAsk }) => {
+      const now = reading();
+      // It would be closed again two seconds later.
+      if (now && stageOf(now, memoryMarks(now.total)) >= STAGE.veryTight)
+        return {
+          close: () => undefined,
+          ended: Promise.resolve(_('There is too little memory to open the page now.')),
+        };
       const page = openPageOver(window, {
         viewer,
         page: { html, title, madeBy: madeByText(agent), appId },
         ...(slice === undefined ? {} : { slice }),
+        ...(now ? { memoryMax: pageMemoryMax(now.total) } : {}),
         onSay: say,
         mayAsk,
       });

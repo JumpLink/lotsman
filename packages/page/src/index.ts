@@ -11,6 +11,8 @@ export {
   MESSAGE_MAX_CHARS,
   PAGE_MAX_BYTES,
   PAGE_MEMORY_MAX,
+  PAGE_MEMORY_MIN,
+  pageMemoryMax,
   PAGE_TASKS_MAX,
   sizeProblem,
   type SizeProblem,
@@ -44,5 +46,6 @@ export {
   type Box,
   type PageScope,
 } from './box.ts';
+export { isSmallScreen, SMALL_SCREEN_PX, type Screen } from './screen.ts';
 export { madeByText, pageEndText, pageProblemText, type PageEnd, type PageProblem } from './outcome.ts';
 export { missingHere, openPage, PageProcess, type PageOptions, type PageReport } from './page-process.ts';

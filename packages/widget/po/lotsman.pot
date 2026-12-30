@@ -84,7 +84,7 @@ msgstr ""
 
 #: packages/core/src/agents/adapter-setup.ts:118
 #: packages/core/src/agents/program-view.ts:167
-#: packages/page/src/window/link-question.ts:73
+#: packages/page/src/window/link-question.ts:82
 #: packages/widget/src/adapter-dialog.ts:191
 #: packages/widget/src/chat-reset.ts:157 packages/widget/src/chat.ts:3311
 #: packages/widget/src/login-dialog.ts:213
@@ -3913,15 +3913,21 @@ msgstr ""
 msgid "The page ended unexpectedly."
 msgstr ""
 
-#: packages/page/src/window/link-question.ts:36
+#: packages/page/src/window/index.ts:99 packages/widget/src/login-dialog.ts:165
+#: packages/widget/src/login-dialog.ts:352
+#: packages/widget/src/login-dialog.ts:396
+msgid "Back"
+msgstr ""
+
+#: packages/page/src/window/link-question.ts:52
 msgid "Open this address in your browser?"
 msgstr ""
 
-#: packages/page/src/window/link-question.ts:44
+#: packages/page/src/window/link-question.ts:60
 msgid "The page asks for this. Look where it leads."
 msgstr ""
 
-#: packages/page/src/window/link-question.ts:74
+#: packages/page/src/window/link-question.ts:83
 msgid "Open"
 msgstr ""
 
@@ -4484,12 +4490,6 @@ msgstr ""
 
 #: packages/widget/src/login-dialog.ts:156
 msgid "Log in in the browser"
-msgstr ""
-
-#: packages/widget/src/login-dialog.ts:165
-#: packages/widget/src/login-dialog.ts:352
-#: packages/widget/src/login-dialog.ts:396
-msgid "Back"
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:176

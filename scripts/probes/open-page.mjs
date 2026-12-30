@@ -11,8 +11,11 @@
  * viewer's process and its limit, reads what the page wrote into the entry, says no to its link, and closes the
  * window: then no viewer may be left. It never says yes, which would start a browser.
  *
+ * On a small screen (`--size 360x740`) the page has to fill it, and its back button is pressed instead: the page ends and
+ * the window stays.
+ *
  * `PROBE_SHOT=<prefix>` saves pictures (each takes a few seconds), `PROBE_LANGUAGE=de` runs it in German. Where it
- * clicks: `PROBE_OPEN`, `PROBE_NO`, `PROBE_CLOSE` (`X,Y`). Exits 1 on a failed check.
+ * clicks: `PROBE_OPEN`, `PROBE_NO`, `PROBE_CLOSE`, `PROBE_BACK` (`X,Y`). Exits 1 on a failed check.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -145,6 +148,12 @@ const limit = (pid) => {
   const group = /^0::(.*)$/m.exec(read(`/proc/${pid}/cgroup`))?.[1];
   return read(`/sys/fs/cgroup${group}/memory.max`).trim();
 };
+const small = Math.min(...(process.env.HEADLESS_RUN_SIZE ?? '900x800').split('x').map(Number)) < 600;
+/** An eighth of the memory, at least 640 MB and at most 1 GB. */
+const total = Number(/^MemTotal:\s+(\d+)/m.exec(read('/proc/meminfo'))[1]) * 1024;
+const allowed = Math.min(1024, Math.max(640, Math.floor(total / 8 / 1024 ** 2))) * 1024 ** 2;
+/** The window's process, from the name of a page's scope. */
+let owner = null;
 const spot = (name, fallback) => (process.env[name] ?? fallback).split(',');
 const click = (name, fallback) =>
   spawnSync('gjs', ['-m', join(LIB, 'headless-input.js'), 'click', ...spot(name, fallback)]);
@@ -183,17 +192,25 @@ try {
   await sleep(2500);
   shot('card');
   check(viewers().length === 0, 'nothing runs before the person presses');
-  click('PROBE_OPEN', '333,305');
+  click('PROBE_OPEN', small ? '74,260' : '333,305');
   await until('a viewer runs', () => viewers().length > 0);
-  check(limit(viewers()[0]) === String(1024 ** 3), 'the viewer runs under its memory limit');
+  owner = /lotsman-page-(\d+)-/.exec(read(`/proc/${viewers()[0]}/cgroup`))[1];
+  check(limit(viewers()[0]) === String(allowed), 'the viewer runs under its memory limit');
   await sleep(4000);
   shot('question');
-  click('PROBE_NO', '360,510');
+  click('PROBE_NO', small ? '92,470' : '360,510');
   await sleep(800);
   shot('open');
-  click('PROBE_CLOSE', '877,123');
+  if (small) click('PROBE_BACK', '26,28');
+  else click('PROBE_CLOSE', '877,123');
   await until('no viewer is left', () => viewers().length === 0, 8000);
-  check(true, 'the page ends with the window');
+  await sleep(1000);
+  shot('after');
+  const isThere = read(`/proc/${owner}/environ`).includes(`HOME=${home}\0`);
+  check(
+    isThere === small,
+    small ? 'back ends the page, and the window stays' : 'the page ends with the window',
+  );
   const transcripts = files().filter((name) => /\.jsonl$/.test(name));
   const text = transcripts.map(read).join('');
   check(

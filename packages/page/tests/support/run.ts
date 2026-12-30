@@ -20,6 +20,7 @@ export const VIEWER = `${root}/dist/lotsman-page-viewer.gjs.mjs`;
 export const OPEN_VIEW = `${root}/dist/tests/open-view.gjs.mjs`;
 export const CALLER = `${root}/dist/tests/caller.gjs.mjs`;
 export const OVER_WINDOW = `${root}/dist/tests/over-window.gjs.mjs`;
+export const SHRINK_VIEW = `${root}/dist/tests/shrink-view.gjs.mjs`;
 export const HOSTILE_PROGRAM = `${root}/tests/programs/hostile-program.js`;
 
 export const page = (name: string): string => readFileSync(`${root}/tests/pages/${name}.html`, 'utf8');

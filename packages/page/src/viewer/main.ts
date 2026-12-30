@@ -12,6 +12,7 @@ import Adw from '@girs/adw-1';
 import Gio from '@girs/gio-2.0';
 import GioUnix from '@girs/giounix-2.0';
 import GLib from '@girs/glib-2.0';
+import Gtk from '@girs/gtk-4.0';
 import WebKit from 'gi://WebKit?version=6.0&optional';
 
 import { exportHandle, setParentHandle } from '../foreign.ts';
@@ -38,6 +39,36 @@ function setTheme(theme: Theme): void {
   Adw.StyleManager.get_default().colorScheme = theme === 'dark' ? FORCE_DARK : FORCE_LIGHT;
 }
 
+/** 44 px both ways: a finger is no pointer. */
+const BACK_PX = 44;
+
+function backButton(word: string): Gtk.Widget {
+  const button = new Gtk.Button({
+    iconName: 'go-previous-symbolic',
+    tooltipText: word,
+    actionName: 'window.close',
+    widthRequest: BACK_PX,
+    heightRequest: BACK_PX,
+  });
+  button.update_property([Gtk.AccessibleProperty.LABEL], [word]);
+  return button;
+}
+
+/** The back key a phone's shell may send. */
+function backKey(back: () => void): Gtk.EventController {
+  const keys = new Gtk.ShortcutController({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
+  keys.add_shortcut(
+    new Gtk.Shortcut({
+      trigger: Gtk.ShortcutTrigger.parse_string('Back'),
+      action: Gtk.CallbackAction.new(() => {
+        back();
+        return true;
+      }),
+    }),
+  );
+  return keys;
+}
+
 function open(request: OpenRequest): void {
   if (!WebKit || view) return;
   if (request.appId) GLib.set_prgname(request.appId);
@@ -49,6 +80,11 @@ function open(request: OpenRequest): void {
   const bar = new Adw.HeaderBar({
     titleWidget: new Adw.WindowTitle({ title, subtitle: barText(request.madeBy) }),
   });
+  if (request.back) {
+    bar.showStartTitleButtons = false;
+    bar.showEndTitleButtons = false;
+    bar.pack_start(backButton(barText(request.back)));
+  }
   const content = new Adw.ToolbarView({ content: view.widget, topBarStyle: Adw.ToolbarStyle.RAISED });
   content.add_top_bar(bar);
   const window = new Adw.Window({
@@ -59,6 +95,10 @@ function open(request: OpenRequest): void {
     widthRequest: 300,
     heightRequest: 200,
   });
+  if (request.back) {
+    window.maximize();
+    window.add_controller(backKey(() => window.close()));
+  }
   window.connect('close-request', () => {
     say({ event: 'closed' });
     loop.quit();

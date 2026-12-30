@@ -203,6 +203,8 @@ names only, so it is scope and no grant; `cleanMcp` drops anything else.
 - **In its box or not at all.** Bubblewrap, the scope with the memory limit, Wayland and WebKitGTK all have to be there.
   Never add a way to open one with less, not as a setting and not for a test. Saving is what is left, and a saved file
   is never opened from here: a browser has none of our walls.
+- **The limit is an eighth of the memory**, at least 640 MB and at most 1 GB, and pages go before any agent when memory
+  runs low. Raise neither without measuring: `app/tests/probes/page-memory.ts`.
 - **Nothing starts before the person presses "Open Page"**, and no agent can press it.
 - **The file an agent names is read once**, in the session's working folder or its temporary folder, links followed first.
   The answer of the tool says what is wrong with it and never what is in it.

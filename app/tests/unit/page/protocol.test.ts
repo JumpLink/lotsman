@@ -61,6 +61,7 @@ export default async () => {
       const more = { ...OPEN, appId: 'org.example.App', parent: 'handle' };
       expect(to({ open: { ...more, webkit: 'open' } })).toStrictEqual({ open: more });
       expect(to({ open: { ...OPEN, appId: '../x' } })).toStrictEqual({ open: OPEN });
+      expect(to({ open: { ...OPEN, back: 'Back' } })).toStrictEqual({ open: { ...OPEN, back: 'Back' } });
       for (const missing of ['html', 'title', 'madeBy', 'theme'])
         expect(to({ open: { ...OPEN, [missing]: undefined } })).toBe(null);
       expect(to({ open: { ...OPEN, html: 'x'.repeat(PAGE_MAX_BYTES + 1) } })).toBe(null);
