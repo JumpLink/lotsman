@@ -499,7 +499,10 @@ export interface LotsmanChatOptions {
   readonly mcpServers?: readonly McpServer[];
   /** What a supervised chat gets instead; see `AgentSessionOptions`. */
   readonly supervisedMcpServers?: readonly McpServer[];
-  /** The tool in one of them that shows a fragment (ADR 0065). */
+  /**
+   * The tool in one of them that shows data as a card: `showTool()` of `@lotsman/core`, in your server
+   * (ADR 0065). Absent: its calls are ordinary rows.
+   */
   readonly showTool?: AgentSessionOptions['showTool'];
   /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
   readonly mcpDefaults?: readonly string[];

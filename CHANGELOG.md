@@ -18,6 +18,8 @@ and also records changes that are not a release of their own.
   beyond a limit is said at its field, and nothing is sent. What is typed stays while the agent goes on.
 - Or sliders that calculate: the results follow while one is moved, without the agent. Where the agent wants to know,
   "Send" gives it the values and the results.
+- An app that embeds the chat can have these cards too: `showTool()` of `@lotsman/core` goes into its MCP server, and the
+  chat's option `showTool` names it ([embedding](docs/embedding.md#data-as-cards-showtool)). Off when left out.
 - Code has colours: in the code blocks of an answer and in what an agent ran, for 18 languages and in a light and a dark
   window. A language Lotsman does not know stays plain (highlight.js, in `@lotsman/core` as `highlightMarkup`).
 

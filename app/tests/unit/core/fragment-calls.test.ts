@@ -262,6 +262,18 @@ export default async () => {
       expect(await nothing(script('c1', [input('Trip')]), [theirs])).toBe(0);
     });
 
+    await it('a host that names every server itself needs no more than the name', async () => {
+      const tool: ShowTool = { server: 'my-app', tool: 'show' };
+      const s = stage({ tool, servers: [{ ...OWN, command: '/anywhere/my-app' }] });
+      s.tell(told('shop: show'));
+      expect(s.fragments().length).toBe(0);
+      s.tell(told('my-app: show'));
+      expect(s.fragments().length).toBe(1);
+      const without = stage({ tool, servers: [{ ...OWN, name: 'shop' }] });
+      without.tell(told('my-app: show'));
+      expect(without.fragments().length).toBe(0);
+    });
+
     await it('what names a tool and not a title counts more', async () => {
       expect(await nothing(told('Showing the trip', {}, { name: 'my-app_show' }))).toBe(1);
       expect(await nothing(told('my-app: show', {}, { name: 'shop_show' }))).toBe(0);
