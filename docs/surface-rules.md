@@ -78,6 +78,11 @@ another model (`LimitMemory.settled`, the window's). Its button then loads the s
 A turn is **silent** (`isSilentTurn`) only if it brought no text, thought, tool call, plan or compaction, was
 not stopped, has no background work running, and was not a slash command, which may have nothing to say.
 
+**Why a provider refused is passed on, not guessed** (#598). opencode sends the sentence of a 400 or 404 whole, link
+included; of a 401 or 403 only `-32000` and no reason, whether the login is missing or the account may not use the model. So the
+row and `lotsman_session_read` (`reason`) say what came, the links (`linksIn`) are buttons, and the banner names every cause.
+`reason` is the session's text: it is withheld with the answer, and a notice carries the kind only.
+
 **A model that declines, and a model the agent moves to** ([ADR 0043](adr/0043-session-notices.md)).
 `stopReason: 'refusal'` is a failed turn with a banner that offers another model. Its explanation is told by
 `messageId`, not by its words, and sits behind a disclosure with its ids. "Now running on X" is written when a

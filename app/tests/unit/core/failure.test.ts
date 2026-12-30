@@ -198,7 +198,10 @@ export default async function failure(): Promise<void> {
       // headline.
       const notice = failureNotice('model');
       expect(notice).not.toBe(null);
-      expect(notice?.heading).toContain('model');
+      // Not "the model refused": without a login the model was never asked (issue #598).
+      expect(notice?.heading).toContain('provider');
+      expect(notice?.heading).not.toContain('model');
+      expect(notice?.body).toContain('account');
       expect(notice?.body).toContain('region');
       expect(notice?.body).toContain('rate');
       expect(notice?.body).toContain('login');

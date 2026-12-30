@@ -726,7 +726,8 @@ async function runTurn(id, sessionId, prompt) {
       return replyError(
         id,
         -32_603,
-        'Internal error: No endpoints of this model match the privacy settings of the account.',
+        // Measured against opencode 2.7.0 with a local provider: a 400 or 404 arrives like this, link included.
+        'Internal error: No endpoints of this model match the privacy settings of the account. Change them at https://provider.example/settings/privacy.',
         { service: 'session', errorName: 'provider.invalid-request', status: 400 },
       );
     }
