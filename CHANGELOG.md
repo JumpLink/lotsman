@@ -21,8 +21,8 @@ and also records changes that are not a release of their own.
 - Or a page: one HTML file the agent wrote, for what the cards cannot show. "Open Page" shows it in a window and a process
   of its own, without network, files or your environment and with at most 1 GB of memory, less on a small device; nothing opens by
   itself. "Save as File…" keeps it. What the page wants to say goes into your message and is not sent, and a link asks first. Needs
-  Wayland, bubblewrap, systemd and WebKitGTK 6.0; where one is missing the card says which. Not in the Flatpak, on
-  Ubuntu as it comes, on macOS or Windows yet (ADR 0066).
+  Wayland, bubblewrap, systemd and WebKitGTK 6.0; where one is missing the card says which. The Flatpak has all it needs but
+  systemd. Not on Ubuntu as it comes (there the Flatpak can), on macOS or Windows yet (ADR 0066).
 - On a phone's screen a page fills it and has a back button, one page is open at a time, and the field you write in stays
   above the on-screen keyboard. The question about a link fits there, also in large text and with the phone on its side.
 - A page in a chat of a paired device opens and can be saved on the device you hold, for instance on your phone. It is sent when

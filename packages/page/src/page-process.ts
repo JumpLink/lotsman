@@ -10,20 +10,10 @@
  */
 
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 
-import { currentSandboxFacts, isSandboxed, memTotalFrom, outOfMemoryIn, ownUnit, which } from '@lotsman/core';
+import { memTotalFrom } from '@lotsman/core';
 
-import {
-  bwrapArgv,
-  displaySocket,
-  memoryLimitFrom,
-  outerEnv,
-  pageScopeArgv,
-  viewerArgv,
-  type Box,
-  type PageScope,
-} from './box.ts';
 import { barText, LINE_MAX_CHARS, pageMemoryMax, sizeProblem } from './limits.ts';
 import { Allowance, LineReader } from './lines.ts';
 import type { PageEnd, PageProblem } from './outcome.ts';
@@ -37,6 +27,7 @@ import {
   type Refusal,
   type Theme,
 } from './protocol.ts';
+import { wallOrProblem, type Wall } from './walls.ts';
 
 /** What happens while a page is open. A wish is a report: nothing has been done about it. */
 export type PageReport =
@@ -53,7 +44,7 @@ export interface PageOptions {
   /** The built viewer: the bundle of `@lotsman/page/viewer`. */
   readonly viewer: string;
   readonly page: OpenRequest;
-  /** Where the limits of all pages and agents together are, for example `app-lotsman.slice`. */
+  /** Where the limits of all pages and agents together are, for example `app-lotsman.slice`. Not in a Flatpak. */
   readonly slice?: string;
   /** Less memory than `pageMemoryMax` allows here, in bytes. */
   readonly memoryMax?: number;
@@ -91,27 +82,14 @@ export function missingHere(
   viewer: string,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): PageProblem | null {
-  const box = boxOrProblem(viewer, env);
-  return typeof box === 'string' ? box : null;
-}
-
-function boxOrProblem(viewer: string, env: Readonly<Record<string, string | undefined>>): Box | PageProblem {
-  if (process.platform !== 'linux' || isSandboxed(currentSandboxFacts())) return 'system';
-  const display = displaySocket(env);
-  const runtimeDir = env['XDG_RUNTIME_DIR'];
-  if (!display || !runtimeDir || !existsSync(display)) return 'display';
-  const bwrap = which('bwrap', { PATH: env['PATH'] });
-  if (!bwrap) return 'bubblewrap';
-  if (!which('systemd-run', { PATH: env['PATH'] })) return 'scope';
-  if (!existsSync(viewer)) return 'viewer';
-  return { bwrap, display, runtimeDir, viewer: realpathSync(viewer), env };
+  const wall = wallOrProblem(viewer, env);
+  return typeof wall === 'string' ? wall : null;
 }
 
 export class PageProcess {
   /** Settles once, when nothing of the page is left. */
   readonly ended: Promise<PageEnd>;
-  /** The scope everything of the page is in, or `null` when nothing was started. */
-  readonly unit: string | null;
+  #wall: Wall | null = null;
   #child: ChildProcessWithoutNullStreams | null = null;
   #end: PageEnd | null = null;
   /** Decided before the process was gone: this is the reason, whatever its exit looks like. */
@@ -125,20 +103,26 @@ export class PageProcess {
   constructor(options: PageOptions) {
     this.#options = options;
     this.ended = new Promise((resolve) => (this.#settle = resolve));
-    const box = sizeProblem(options.page.html) ?? boxOrProblem(options.viewer, options.env ?? process.env);
-    if (typeof box === 'string') {
-      this.unit = null;
-      this.#finish({ why: 'no-page', problem: box });
+    const wall = sizeProblem(options.page.html) ?? wallOrProblem(options.viewer, options.env ?? process.env);
+    if (typeof wall === 'string') {
+      this.#finish({ why: 'no-page', problem: wall });
       return;
     }
     count += 1;
-    this.unit = `lotsman-page-${process.pid}-${Date.now().toString(36)}-${count}.scope`;
-    this.#start(box, {
-      unit: this.unit,
-      owner: ownUnit(),
-      ...(options.slice === undefined ? {} : { slice: options.slice }),
-      memoryMax: Math.min(options.memoryMax ?? Infinity, memoryMaxHere()),
-    });
+    const name = `${process.pid}-${Date.now().toString(36)}-${count}`;
+    this.#wall = wall(
+      {
+        ...(options.slice === undefined ? {} : { slice: options.slice }),
+        memoryMax: Math.min(options.memoryMax ?? Infinity, memoryMaxHere()),
+      },
+      (what) => `lotsman-${what === 'page' ? 'page' : 'page-guard'}-${name}.scope`,
+    );
+    this.#start(this.#wall);
+  }
+
+  /** The scope everything of the page is in. `null` when nothing was started; in a Flatpak also until the page is handed over. */
+  get unit(): string | null {
+    return this.#wall?.unit ?? null;
   }
 
   get pid(): number | undefined {
@@ -177,10 +161,9 @@ export class PageProcess {
     this.#stop({ why: 'stopped' });
   }
 
-  #start(box: Box, scope: LimitedScope): void {
-    const env = this.#options.env ?? process.env;
-    const [program, ...args] = viewerArgv(box, scope);
-    const child = spawn(program!, args, { stdio: ['pipe', 'pipe', 'pipe'], env: outerEnv(env) });
+  #start(wall: Wall): void {
+    const [program, ...args] = wall.argv;
+    const child = spawn(program!, args, { stdio: ['pipe', 'pipe', 'pipe'], env: wall.env });
     this.#child = child;
     const lines = new LineReader(LINE_MAX_CHARS);
     const allowedLines = new Allowance(LINES_AT_ONCE, LINES_PER_SECOND);
@@ -207,7 +190,7 @@ export class PageProcess {
           this.#hear(said);
         } else if (!isReady) {
           isReady = true;
-          this.#handOver(scope);
+          void this.#handOver(wall, said.instance);
         }
         if (this.#because) return;
       }
@@ -221,7 +204,7 @@ export class PageProcess {
       if (isOver) return;
       isOver = true;
       clearTimeout(late);
-      void this.#reason(box, scope, { isReady, isLoaded, isWebKitMissing }).then((end) => this.#finish(end));
+      void this.#reason(wall, { isReady, isLoaded, isWebKitMissing }).then((end) => this.#finish(end));
     };
     // Its last line says why it ended, and on GJS the exit can overtake it. So both have to be there; the pipe closes
     // with the last process in the box, and if it does not, it is not waited for long.
@@ -242,9 +225,9 @@ export class PageProcess {
   }
 
   /** The viewer runs. Is it under the limit it was started with? Then it gets the page. */
-  #handOver(scope: LimitedScope): void {
-    const limit = limitOf(this.pid, scope.unit);
-    if (limit === null || limit > scope.memoryMax) return this.#stop({ why: 'no-page', problem: 'scope' });
+  async #handOver(wall: Wall, instance: string | undefined): Promise<void> {
+    if (!(await wall.holds(this.pid, instance))) return this.#stop({ why: 'no-page', problem: 'scope' });
+    if (this.#because || this.#end) return;
     this.#opened = true;
     // Cut here, not refused there: a viewer drops a line that is not in order, without a word.
     const { page } = this.#options;
@@ -299,17 +282,16 @@ export class PageProcess {
 
   /** Why the process is gone. What was missing is looked for only now: a page that opens pays nothing for it. */
   async #reason(
-    box: Box,
-    scope: PageScope,
+    wall: Wall,
     seen: { readonly isReady: boolean; readonly isLoaded: boolean; readonly isWebKitMissing: boolean },
   ): Promise<PageEnd> {
     const { isReady, isLoaded, isWebKitMissing } = seen;
-    if (this.#because) return this.#because;
+    await wall.over();
+    // "It crashed" is what WebKit says when the kernel ended the page's process for its memory.
+    if (this.#because && this.#because.why !== 'crashed') return this.#because;
     if (isWebKitMissing) return { why: 'no-page', problem: 'webkit' };
-    if (await outOfMemoryIn(scope.unit)) return { why: 'memory' };
-    const problem = isLoaded
-      ? null
-      : await startProblem(box, scope, this.#options.env ?? process.env, isReady);
+    if (await wall.ranOutOfMemory()) return { why: 'memory' };
+    const problem = isLoaded || this.#because ? null : await wall.missing(isReady);
     return problem ? { why: 'no-page', problem } : { why: 'crashed' };
   }
 
@@ -320,8 +302,6 @@ export class PageProcess {
   }
 }
 
-type LimitedScope = PageScope & { readonly memoryMax: number };
-
 /** What one page may use on this device. Where the kernel does not say what it has, the least. */
 function memoryMaxHere(): number {
   let total: number | null = null;
@@ -331,61 +311,4 @@ function memoryMaxHere(): number {
     // Not Linux, where no page opens anyway.
   }
   return pageMemoryMax(total ?? 0);
-}
-
-/** The memory limit of the scope `pid` runs in, as the kernel has it; `null` when it is not `unit`, or has none. */
-function limitOf(pid: number | undefined, unit: string): number | null {
-  try {
-    const group = /^0::(.*)$/m.exec(readFileSync(`/proc/${pid}/cgroup`, 'utf8'))?.[1] ?? '';
-    if (!group.endsWith(`/${unit}`)) return null;
-    return memoryLimitFrom(readFileSync(`/sys/fs/cgroup${group}/memory.max`, 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
-/** How long one look for what is missing may take. */
-const LOOK_MS = 5000;
-
-/** Whether a command line does its work. Awaited: the host has a window to draw meanwhile. */
-function works(argv: readonly string[], env: Record<string, string>): Promise<boolean> {
-  return new Promise((resolve) => {
-    const [program, ...args] = argv;
-    const child = spawn(program!, args, { env, stdio: 'ignore' });
-    const timer = setTimeout(() => {
-      child.kill('SIGKILL');
-      resolve(false);
-    }, LOOK_MS);
-    const done = (answer: boolean): void => {
-      clearTimeout(timer);
-      resolve(answer);
-    };
-    child.on('error', () => done(false));
-    child.on('exit', (code) => done(code === 0));
-  });
-}
-
-/**
- * Which part of the box did not work: the same command lines around a program that does nothing. `null`: all of it
- * works and the viewer had started, so it was the page.
- */
-async function startProblem(
-  box: Box,
-  scope: PageScope,
-  env: Readonly<Record<string, string | undefined>>,
-  isReady: boolean,
-): Promise<PageProblem | null> {
-  const nothing = ['/usr/bin/true'];
-  const around = (argv: readonly string[], end: string): Promise<boolean> =>
-    works(
-      pageScopeArgv(argv, { ...scope, unit: scope.unit.replace(/\.scope$/, `-${end}.scope`) }),
-      outerEnv(env),
-    );
-  if (!(await around(nothing, 'scope'))) return 'scope';
-  if (!(await around(bwrapArgv(box, nothing), 'box'))) return 'box';
-  if (!isReady) return 'viewer';
-  // WebKit shuts its own processes in once more, and ends when it cannot. Ubuntu's AppArmor profile for bubblewrap
-  // allows a box but none inside it. WebKit has a switch for that; a page without this wall is what we do not open.
-  const inner = ['/usr/bin/bwrap', '--unshare-all', '--ro-bind', '/', '/', ...nothing];
-  return (await around(bwrapArgv(box, inner), 'inner')) ? null : 'box';
 }

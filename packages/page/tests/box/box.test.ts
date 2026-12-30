@@ -10,16 +10,21 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { outerEnv, pageScopeArgv, type PageEnd } from '@lotsman/page';
+import { bwrapArgv, outerEnv, pageScopeArgv, type PageEnd } from '@lotsman/page';
 
 import {
+  boxAround,
+  boxEnv,
   CALLER,
+  hostEnv,
   HOSTILE_PROGRAM,
   insideBox,
+  IS_FLATPAK,
   isAlive,
   isGone,
   lines,
   longestGap,
+  NO_WEBKIT,
   open,
   OPEN_VIEW,
   page,
@@ -48,7 +53,7 @@ const endOf = (opened: { page: { ended: Promise<PageEnd> } }, withinMs = 15_000)
 
 export default async () => {
   await describe('a page in its box', async () => {
-    await it('opens here: bubblewrap, the scope, Wayland and WebKitGTK are there', async () => {
+    await it('opens here: the box, its limit, Wayland and WebKitGTK are there', async () => {
       const opened = open(page('misbehave'));
       const loaded = await opened.until((report) => report.kind === 'loaded');
       if (!loaded) {
@@ -105,8 +110,7 @@ export default async () => {
 
     await it('reaches nothing with the box alone', () =>
       withWitnesses(async (seen) => {
-        const inside = insideBox(OPEN_VIEW, ['/usr/bin/gjs', '-m', '/page/viewer.mjs']);
-        const boxed = lines(inside, outerEnv(process.env));
+        const boxed = lines(insideBox(OPEN_VIEW), boxEnv());
         boxed.child.stdin.write(`${JSON.stringify(seen.fill(page('hostile')))}\n`);
         expect(await boxed.until(() => boxed.text().includes('page/report'), 25_000)).toBe(true);
         await sleep(1500);
@@ -117,13 +121,16 @@ export default async () => {
   });
 
   await describe('a hostile program', async () => {
-    const attack = async (seen: Witnesses, isBoxed: boolean): Promise<Record<string, unknown>> => {
+    const withSecret = { ...process.env, PAGE_TEST_SECRET: SECRET };
+    const attack = async (
+      seen: Witnesses,
+      isBoxed: boolean,
+      env: Record<string, string> = { ...boxEnv(), PAGE_TEST_SECRET: SECRET },
+    ): Promise<Record<string, unknown>> => {
       const { HOME, XDG_RUNTIME_DIR } = process.env;
       const args = [String(seen.port), seen.secretFile, HOME!, XDG_RUNTIME_DIR!];
-      const argv = isBoxed
-        ? insideBox(HOSTILE_PROGRAM, ['/usr/bin/gjs', '-m', '/page/viewer.mjs', ...args])
-        : ['gjs', '-m', HOSTILE_PROGRAM, ...args];
-      const program = lines(argv, { ...outerEnv(process.env), PAGE_TEST_SECRET: SECRET });
+      const argv = isBoxed ? insideBox(HOSTILE_PROGRAM, args) : ['gjs', '-m', HOSTILE_PROGRAM, ...args];
+      const program = lines(argv, env);
       await program.until(() => program.said().length > 0);
       return program.said()[0] ?? {};
     };
@@ -134,20 +141,28 @@ export default async () => {
         expect([...seen.hits]).toContain('connected');
         expect(got['file']).toBe(SECRET);
         expect(got['environment']).toBe(SECRET);
+        expect(got['other environments']).toBe('THE SECRET');
         expect(got['home']).toBe('LISTED true');
-        expect(got['manager']).toBe('CONNECTED');
+        // A Flatpak has a bus with a filter, and never the user manager's socket.
+        expect(got[IS_FLATPAK ? 'bus' : 'manager']).toBe('CONNECTED');
       }));
 
     await it('reaches nothing in the box', () =>
       withWitnesses(async (seen) => {
         const got = await attack(seen, true);
         expect([...seen.hits]).toStrictEqual([]);
-        for (const name of ['server', 'file', 'home', 'bus', 'manager', 'write'])
+        for (const name of ['server', 'file', 'bus', 'manager', 'host', 'write'])
           expect(String(got[name])).toMatch(/^refused: /);
         expect(got['environment']).toBe('nothing');
+        // bubblewrap itself shows in there what it was started with. So it is given nothing of ours to begin with.
+        const other = (await attack(seen, true, boxEnv(withSecret)))['other environments'];
+        expect(other).toBe('nothing');
+        expect(Number(got['processes']) <= 3).toBe(true);
+        // Flatpak has the names of the folders above the home folder, empty, and does not hide the computer's.
+        expect(String(got['home'])).toMatch(IS_FLATPAK ? /^LISTED false$/ : /^refused: /);
+        if (IS_FLATPAK) return;
         expect(got['runtime']).toBe('wayland-0');
         expect(got['host name']).toBe('page');
-        expect(Number(got['processes']) <= 3).toBe(true);
       }));
   });
 
@@ -252,12 +267,9 @@ export default async () => {
 
     await it('leaves no process when its host is killed, not even while it hangs', async () => {
       for (const order of ['', 'hang']) {
-        const caller = lines(['gjs', '-m', CALLER, VIEWER, 'tests/pages/misbehave.html', order], {
-          ...screenEnv(),
-          WAYLAND_DISPLAY: process.env['WAYLAND_DISPLAY']!,
-        });
+        const caller = lines(['gjs', '-m', CALLER, VIEWER, 'tests/pages/misbehave.html', order], hostEnv());
         await caller.until(() => caller.text().includes('.scope'));
-        const unit = /^lotsman-page-\S+\.scope$/m.exec(caller.text())?.[0] ?? '';
+        const unit = /^(lotsman-page|app-flatpak)-\S+\.scope$/m.exec(caller.text())?.[0] ?? '';
         expect(unit).not.toBe('');
         expect(isAlive(unit)).toBe(true);
         await sleep(300);
@@ -272,32 +284,50 @@ export default async () => {
     const problem = async (env: Record<string, string | undefined>, viewer = VIEWER) =>
       endOf(open('<p>Hello', { viewer, env: { ...process.env, ...env } }));
 
+    const none = (what: string) => ({ why: 'no-page', problem: what });
+
     await it('there is no page, and the reason is named', async () => {
-      const none = (what: string) => ({ why: 'no-page', problem: what });
-      expect(await problem({ PATH: '/nonexistent' })).toStrictEqual(none('bubblewrap'));
+      expect(await problem({ PATH: '/nonexistent' })).toStrictEqual(
+        none(IS_FLATPAK ? 'flatpak' : 'bubblewrap'),
+      );
       expect(await problem({ WAYLAND_DISPLAY: 'nothing-here' })).toStrictEqual(none('display'));
       expect(await problem({ PATH: PATHS }, '/nonexistent.mjs')).toStrictEqual(none('viewer'));
-      // A viewer that is there and ends at once; then no user manager, which `systemd-run` finds by this folder.
+      // A viewer that is there and ends at once.
       expect(await problem({}, HOSTILE_PROGRAM)).toStrictEqual(none('viewer'));
-      const display = screenEnv()['WAYLAND_DISPLAY'];
-      expect(await problem({ XDG_RUNTIME_DIR: '/tmp', WAYLAND_DISPLAY: display })).toStrictEqual(
-        none('scope'),
-      );
       expect(await endOf(open(' '))).toStrictEqual(none('empty'));
     });
 
     await it('WebKitGTK is one of them, and the viewer starts without it to say so', async () => {
+      // A version nobody has is the same as none.
+      if (IS_FLATPAK) {
+        expect(await problem({}, NO_WEBKIT)).toStrictEqual(none('webkit'));
+        return;
+      }
       const dir = mkdtempSync(join(tmpdir(), 'lotsman-page-'));
       try {
-        // A version nobody has is the same as none.
         const viewer = join(dir, 'viewer.mjs');
         const bundle = readFileSync(VIEWER, 'utf8');
         expect(bundle).toContain('gi://WebKit?version=6.0');
         writeFileSync(viewer, bundle.replaceAll('gi://WebKit?version=6.0', 'gi://WebKit?version=0.1'));
-        expect(await problem({}, viewer)).toStrictEqual({ why: 'no-page', problem: 'webkit' });
+        expect(await problem({}, viewer)).toStrictEqual(none('webkit'));
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
+    });
+
+    if (IS_FLATPAK) {
+      await it('no portal to ask, no page', async () => {
+        const env = { DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nonexistent' };
+        expect(await problem(env)).toStrictEqual(none('flatpak'));
+      });
+      return;
+    }
+
+    await it('no user manager, no page', async () => {
+      // `systemd-run` finds it by this folder.
+      const display = screenEnv()['WAYLAND_DISPLAY'];
+      const env = { XDG_RUNTIME_DIR: '/tmp', WAYLAND_DISPLAY: display };
+      expect(await problem(env)).toStrictEqual(none('scope'));
     });
 
     await it('nothing runs when the scope or the box fails', () => {
@@ -310,9 +340,10 @@ export default async () => {
       });
       expect(noManager.status === 0).toBe(false);
       expect(noManager.stdout).toBe('');
-      const noDisplay = status(insideBox('/nonexistent', ['/usr/bin/echo', 'RAN']), outerEnv(process.env));
-      expect(noDisplay.status === 0).toBe(false);
-      expect(noDisplay.stdout).toBe('');
+      const argv = bwrapArgv(boxAround('/nonexistent'), ['/usr/bin/echo', 'RAN']);
+      const noViewer = status(argv, outerEnv(process.env));
+      expect(noViewer.status === 0).toBe(false);
+      expect(noViewer.stdout).toBe('');
     });
   });
 };

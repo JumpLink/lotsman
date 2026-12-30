@@ -24,6 +24,7 @@ import sessionShelf from './unit/host/session-shelf.test.ts';
 import sessionLeftovers from './unit/core/session-leftovers.test.ts';
 
 import pageBox from './unit/page/box.test.ts';
+import pageFlatpak from './unit/page/flatpak.test.ts';
 import pageHtml from './unit/page/html.test.ts';
 import pageHere from './unit/page/here.test.ts';
 import pageProtocol from './unit/page/protocol.test.ts';
@@ -354,6 +355,7 @@ run({
   sandbox,
   scope,
   pageBox,
+  pageFlatpak,
   pageHtml,
   pageHere,
   pageProtocol,

@@ -200,7 +200,8 @@ names only, so it is scope and no grant; `cleanMcp` drops anything else.
 
 [ADR 0066](adr/0066-a-page-in-a-process-of-its-own.md). A page is code somebody else wrote. What holds:
 
-- **In its box or not at all.** Bubblewrap, the scope with the memory limit, Wayland and WebKitGTK all have to be there.
+- **In its box or not at all.** Bubblewrap (in a Flatpak: Flatpak's own box), the scope with the memory limit, Wayland and
+  WebKitGTK all have to be there.
   Never add a way to open one with less, not as a setting and not for a test. Saving is what is left, and a saved file
   is never opened from here: a browser has none of our walls.
 - **The limit is an eighth of the memory**, at least 640 MB and at most 1 GB, and pages go before any agent when memory

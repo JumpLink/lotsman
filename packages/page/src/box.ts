@@ -1,6 +1,6 @@
 /**
  * The command line that shuts a viewer in: a scope with a memory limit around bubblewrap around GJS. Pure: whoever
- * starts it looks up the paths.
+ * starts it looks up the paths. Inside a Flatpak there is another one (`flatpak.ts`).
  *
  * **There is no weaker form of it.** Each part fails when it cannot do its work, and then nothing after it starts: no
  * `--unshare-…-try` for what counts, no fallback without the scope, no setting.
@@ -13,7 +13,7 @@ import { PAGE_MEMORY_MAX, PAGE_TASKS_MAX } from './limits.ts';
 /** Where the viewer's file is inside. The only file in there that is not the system's. */
 const VIEWER_INSIDE = '/page/viewer.mjs';
 
-const GJS = '/usr/bin/gjs';
+export const GJS = '/usr/bin/gjs';
 
 export interface Box {
   /** bubblewrap, as a full path. */
@@ -36,6 +36,24 @@ export function localeVariables(env: Readonly<Record<string, string | undefined>
     if (value !== undefined && /^[\w.@:-]{1,64}$/.test(value)) kept[name] = value;
   }
   return kept;
+}
+
+/** The environment of a viewer, whatever box it is in, but for the two names of the display. */
+export function insideVariables(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
+  return {
+    PATH: '/usr/bin',
+    HOME: '/tmp',
+    LANG: 'C.UTF-8',
+    ...localeVariables(env),
+    GDK_BACKEND: 'wayland',
+    // Drawn by the processor: the graphics card would need /dev/dri and /sys, and starts more slowly (ADR 0066).
+    GSK_RENDERER: 'cairo',
+    // What is not in here, GTK would look for and wait for: accessibility, dconf, gvfs, the settings portal.
+    GTK_A11Y: 'none',
+    GSETTINGS_BACKEND: 'memory',
+    GIO_USE_VFS: 'local',
+    GDK_DEBUG: 'no-portals',
+  };
 }
 
 /**
@@ -66,20 +84,9 @@ export function bwrapArgv(box: Box, inside: readonly string[]): string[] {
   argv.push('--ro-bind', box.viewer, VIEWER_INSIDE);
   argv.push('--ro-bind', box.display, `${box.runtimeDir}/wayland-0`);
   const set = {
-    PATH: '/usr/bin',
-    HOME: '/tmp',
     XDG_RUNTIME_DIR: box.runtimeDir,
     WAYLAND_DISPLAY: 'wayland-0',
-    LANG: 'C.UTF-8',
-    ...localeVariables(box.env ?? {}),
-    GDK_BACKEND: 'wayland',
-    // Drawn by the processor: the graphics card would need /dev/dri and /sys, and starts more slowly (ADR 0066).
-    GSK_RENDERER: 'cairo',
-    // What is not in here, GTK would look for and wait for: accessibility, dconf, gvfs, the settings portal.
-    GTK_A11Y: 'none',
-    GSETTINGS_BACKEND: 'memory',
-    GIO_USE_VFS: 'local',
-    GDK_DEBUG: 'no-portals',
+    ...insideVariables(box.env ?? {}),
   };
   for (const [name, value] of Object.entries(set)) argv.push('--setenv', name, value);
   return [...argv, '--chdir', '/tmp', '--', ...inside];

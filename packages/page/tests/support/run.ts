@@ -1,11 +1,13 @@
 /** Programs around the test, and what is left of them. */
 
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 import {
   bwrapArgv,
   displaySocket,
+  flatpakBoxArgv,
+  flatpakEnv,
   openPage,
   outerEnv,
   type Box,
@@ -21,10 +23,19 @@ export const OPEN_VIEW = `${root}/dist/tests/open-view.gjs.mjs`;
 export const CALLER = `${root}/dist/tests/caller.gjs.mjs`;
 export const OVER_WINDOW = `${root}/dist/tests/over-window.gjs.mjs`;
 export const SHRINK_VIEW = `${root}/dist/tests/shrink-view.gjs.mjs`;
+/** The viewer that asks for a WebKitGTK nobody has. Made by `scripts/test-flatpak.sh`; elsewhere the test makes it. */
+export const NO_WEBKIT = `${root}/dist/tests/no-webkit.gjs.mjs`;
 export const HOSTILE_PROGRAM = `${root}/tests/programs/hostile-program.js`;
 
 export const page = (name: string): string => readFileSync(`${root}/tests/pages/${name}.html`, 'utf8');
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The same tests run in an installed Flatpak: `scripts/test-flatpak.sh`. */
+export const IS_FLATPAK = existsSync('/.flatpak-info');
+
+/** What a program that opens a box needs of the environment. */
+export const boxEnv = (env = process.env): Record<string, string> =>
+  (IS_FLATPAK ? flatpakEnv : outerEnv)(env);
 
 /** The box as it is for a page, around `file`. */
 export function boxAround(file: string): Box {
@@ -35,8 +46,12 @@ export function boxAround(file: string): Box {
     viewer: file,
   };
 }
-export const insideBox = (file: string, argv: readonly string[]): string[] =>
-  bwrapArgv(boxAround(file), argv);
+
+/** A script of ours in the box of a page, without its limit. */
+export const insideBox = (file: string, args: readonly string[] = []): string[] =>
+  IS_FLATPAK
+    ? flatpakBoxArgv(['/usr/bin/gjs', '-m', file, ...args], process.env)
+    : bwrapArgv(boxAround(file), ['/usr/bin/gjs', '-m', '/page/viewer.mjs', ...args]);
 
 export interface Opened {
   readonly page: PageProcess;
@@ -116,9 +131,13 @@ export function lines(argv: readonly string[], env: Record<string, string>) {
   };
 }
 
-/** What a program needs to be on the test's screen and nothing else. */
+/**
+ * What a program needs to be on the test's screen and nothing else. In a Flatpak without the bus: with it WebKit asks the
+ * portal for boxes of its own, and here it is the page without any that counts.
+ */
 export const screenEnv = (): Record<string, string> => ({
   ...outerEnv(process.env),
+  ...(IS_FLATPAK ? { DBUS_SESSION_BUS_ADDRESS: 'disabled:' } : {}),
   HOME: process.env['HOME'] ?? '/tmp',
   WAYLAND_DISPLAY: displaySocket(process.env)!,
   GDK_BACKEND: 'wayland',
@@ -129,12 +148,20 @@ export const screenEnv = (): Record<string, string> => ({
   GDK_DEBUG: 'no-portals',
 });
 
+/** The same for a program of the test's that opens a page. */
+export const hostEnv = (): Record<string, string> => ({
+  ...screenEnv(),
+  ...boxEnv(),
+  WAYLAND_DISPLAY: process.env['WAYLAND_DISPLAY']!,
+});
+
 /** Whether the scope is still there with somebody in it. */
 export function isAlive(unit: string): boolean {
-  const shown = spawnSync('systemctl', ['--user', 'show', unit, '--property=ActiveState'], {
-    encoding: 'utf8',
-    env: outerEnv(process.env),
-  });
+  const look = ['systemctl', '--user', 'show', unit, '--property=ActiveState'];
+  const [program, ...args] = IS_FLATPAK ? ['flatpak-spawn', '--host', '--directory=/', ...look] : look;
+  const shown = spawnSync(program!, args, { encoding: 'utf8', env: boxEnv() });
+  // Nothing said is no answer: a page that nobody can look for must not pass for one that is gone.
+  if (shown.status !== 0) throw new Error(`systemctl does not say how ${unit} is`);
   return /=(active|activating|deactivating)$/m.test(shown.stdout ?? '');
 }
 
