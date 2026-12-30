@@ -161,7 +161,13 @@ export interface EntryFragment {
   /** The same for the same call, so one that is told twice is on record once. */
   readonly id: string;
   readonly data: unknown;
+  /** The page that belongs to it (ADR 0066), by the name `SessionStore.keepPage` was given. Not in `data`. */
+  readonly page?: string;
 }
+
+/** What a kept page is called: the start of its SHA-256, so the same page is one file, and a name reaches no other. */
+export const isPageName = (value: unknown): value is string =>
+  typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);
 
 export interface FragmentAnswer {
   /** The `EntryFragment.id`. */

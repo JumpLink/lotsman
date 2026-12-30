@@ -52,6 +52,7 @@ import {
   byRecency,
   holdsPrompt,
   isAgentChild,
+  isPageName,
   labelFromStart,
   localParentOf,
   withoutArchived,
@@ -99,8 +100,18 @@ export interface SessionStore {
    */
   appendMany(batches: ReadonlyMap<string, readonly TranscriptEntry[]>): AppendResult;
   /**
+   * Keep a page beside the transcript of `id` (ADR 0066), for a line whose `fragment.page` is `name`
+   * (`isPageName`). It goes with the session, and with the last line that has it. Throws when there is no such
+   * session. Kept before the line is written: a crash in between leaves a file nobody names, never a line
+   * without its page.
+   */
+  keepPage(id: string, name: string, html: string): void;
+  /** A kept page, `null` when it is not here. */
+  page(id: string, name: string): string | null;
+  /**
    * Drop the end of a transcript (a rewind, ADR 0044). The dropped lines are kept in `<id>.rewound.jsonl`
-   * until the session is removed. Throws, changing nothing, when the first line to drop is not `first`.
+   * until the session is removed; pages only they had are deleted. Throws, changing nothing, when the first line
+   * to drop is not `first`.
    */
   truncate(id: string, cut: TranscriptCut): SessionRecord;
   /**
@@ -438,6 +449,10 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
   const turnsPath = (id: string): string => join(dir, `${fileKey(id)}.jsonl`);
   /** The lines rewinds dropped. No session's own file: `fileKey` encodes every `.` of an id. */
   const rewoundPath = (id: string): string => join(dir, `${fileKey(id)}.rewound.jsonl`);
+
+  /** Before the name of each kept page. No other session's file begins like this, for the same reason. */
+  const pageStart = (id: string): string => `${fileKey(id)}.page.`;
+  const pagePath = (id: string, name: string): string => join(dir, `${pageStart(id)}${name}.html`);
 
   /** `sessions.json` as it is: missing, the old store holding every session, or the marker. */
   const readTop = (): { kind: 'none' } | { kind: 'v1'; state: StoreFile } | { kind: 'split' } => {
@@ -867,9 +882,39 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
       else delete next.lastTurnFailed;
       writeAtomic(turnsPath(id), transcriptText(next.turns));
       writeHead(next);
+      const kept = new Set(next.turns.map(({ fragment }) => fragment?.page));
+      for (const { fragment } of current.turns.slice(cut.keep))
+        if (isPageName(fragment?.page) && !kept.has(fragment.page))
+          rmSync(pagePath(id, fragment.page), { force: true });
       fsyncDir(dir);
       return next;
     });
+
+  const keepPage = (id: string, name: string, html: string): void =>
+    locked(() => {
+      prepareWrite();
+      if (!isPageName(name)) throw new Error('this is no name of a page');
+      if (!readHead(id)) throw new Error(`no session with id ${id}`);
+      if (existsSync(pagePath(id, name))) return;
+      writeAtomic(pagePath(id, name), html);
+      fsyncDir(dir);
+    });
+
+  const page = (id: string, name: string): string | null => {
+    if (!isPageName(name)) return null;
+    try {
+      return readFileSync(pagePath(id, name), 'utf8');
+    } catch {
+      return null;
+    }
+  };
+
+  /** Delete the files of `where` that hold a page of one of `ids`. */
+  const dropPages = (where: string, ids: readonly string[]): void => {
+    const starts = ids.map(pageStart);
+    for (const name of readdirSync(where))
+      if (starts.some((start) => name.startsWith(start))) rmSync(join(where, name), { force: true });
+  };
 
   const remove = (id: string): readonly string[] =>
     locked(() => {
@@ -887,6 +932,7 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
         rmSync(turnsPath(one), { force: true });
         rmSync(rewoundPath(one), { force: true });
       }
+      dropPages(dir, gone);
       return gone;
     });
 
@@ -914,6 +960,7 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
             for (const id of ids)
               for (const end of ['json', 'jsonl', 'rewound.jsonl'])
                 rmSync(join(path, `${fileKey(id)}.${end}`), { force: true });
+            dropPages(path, ids);
           }
         } catch {
           left.push(path);
@@ -933,6 +980,8 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     update,
     append,
     appendMany,
+    keepPage,
+    page,
     truncate,
     remove,
     removeFromCopies,
@@ -975,7 +1024,8 @@ function sanitizeEntry(entry: TranscriptEntry): void {
 }
 
 function isEntryFragment(value: unknown): boolean {
-  return isObject(value) && typeof value.id === 'string' && isObject(value.data);
+  if (!isObject(value) || typeof value.id !== 'string' || !isObject(value.data)) return false;
+  return value.page === undefined || isPageName(value.page);
 }
 
 function isFragmentAnswer(value: unknown): boolean {
