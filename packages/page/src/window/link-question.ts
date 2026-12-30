@@ -14,9 +14,23 @@ import Pango from '@girs/pango-1.0';
 import { _ } from '@lotsman/core';
 
 import { setParentHandle } from '../foreign.ts';
+import type { Screen } from '../screen.ts';
 
 /** Longer than a double click, shorter than reading the address. */
 const WAKE_MS = 600;
+
+const WIDTH_PX = 360;
+/** On a screen with little height the buttons stand beside each other also with large text, for the address's sake. */
+const FLAT_WIDTH_PX = 560;
+const FLAT_HEIGHT_PX = 480;
+/** Left free beside it on a small screen. */
+const EDGE_PX = 12;
+/** The heading, the address and what is said about it. Longer than that, or than the screen, they scroll. */
+const WORDS_MAX_PX = 420;
+const WORDS_MIN_PX = 120;
+/** The bar above them and the buttons with large text below: two rows of them, or one where the question is wide. */
+const AROUND_WORDS_PX = 230;
+const AROUND_FLAT_WORDS_PX = 160;
 
 export interface LinkQuestion {
   /** Take it away without an answer. */
@@ -27,12 +41,14 @@ export function askAboutLink(options: {
   readonly address: string;
   /** The page's window, as `xdg-foreign` names it. */
   readonly over: string | null;
+  /** Where it will be: it is never larger. */
+  readonly screen: Screen | null;
   /** Ours, where the page's has no name. */
   readonly fallback: Gtk.Window;
   /** Called once. A window that is closed is a no. */
   readonly answered: (isYes: boolean) => void;
 }): LinkQuestion {
-  const { address, over, fallback, answered } = options;
+  const { address, over, screen, fallback, answered } = options;
   const asks = _('Open this address in your browser?');
   const heading = new Gtk.Label({
     label: asks,
@@ -63,34 +79,52 @@ export function askAboutLink(options: {
     marginEnd: 12,
     cssClasses: ['monospace'],
   });
-  const scroller = new Gtk.ScrolledWindow({
-    child: shown,
-    hscrollbarPolicy: Gtk.PolicyType.NEVER,
-    propagateNaturalHeight: true,
-    maxContentHeight: 200,
-    cssClasses: ['card'],
-  });
   const cancel = new Gtk.Button({ label: _('Cancel'), cssClasses: ['pill'] });
   const open = new Gtk.Button({ label: _('Open'), cssClasses: ['pill'], sensitive: false });
   open.update_property([Gtk.AccessibleProperty.DESCRIPTION], [address]);
-  const buttons = new Gtk.Box({ spacing: 12, homogeneous: true });
-  buttons.append(cancel);
-  buttons.append(open);
-  const box = new Gtk.Box({
-    orientation: Gtk.Orientation.VERTICAL,
-    spacing: 18,
-    marginBottom: 24,
+  // Beside each other, and with long words or large text above each other.
+  const buttons = new Adw.WrapBox({
+    childSpacing: 12,
+    lineSpacing: 12,
+    justify: Adw.JustifyMode.FILL,
+    justifyLastLine: true,
+    marginTop: 12,
+    marginBottom: 18,
     marginStart: 18,
     marginEnd: 18,
   });
-  for (const child of [heading, about, scroller, buttons]) box.append(child);
-  const content = new Adw.ToolbarView({ content: box });
+  buttons.append(cancel);
+  buttons.append(open);
+  const card = new Adw.Bin({ child: shown, cssClasses: ['card'], valign: Gtk.Align.START });
+  const words = new Gtk.Box({
+    orientation: Gtk.Orientation.VERTICAL,
+    spacing: 18,
+    marginStart: 18,
+    marginEnd: 18,
+    marginBottom: 6,
+  });
+  for (const child of [heading, card, about]) words.append(child);
+  const isFlat = screen !== null && screen.height < FLAT_HEIGHT_PX;
+  const around = isFlat ? AROUND_FLAT_WORDS_PX : AROUND_WORDS_PX;
+  const most = screen ? Math.min(WORDS_MAX_PX, screen.height - around) : WORDS_MAX_PX;
+  const content = new Adw.ToolbarView({
+    content: new Gtk.ScrolledWindow({
+      child: words,
+      hscrollbarPolicy: Gtk.PolicyType.NEVER,
+      propagateNaturalHeight: true,
+      maxContentHeight: Math.max(WORDS_MIN_PX, most),
+    }),
+  });
   content.add_top_bar(new Adw.HeaderBar({ showTitle: false }));
+  // Not among the words: however long the address is, both answers are there without scrolling.
+  content.add_bottom_bar(buttons);
+  const wish = isFlat ? FLAT_WIDTH_PX : WIDTH_PX;
+  const width = screen ? Math.min(wish, screen.width - 2 * EDGE_PX) : wish;
   const window = new Adw.Window({
     title: asks,
     content,
-    defaultWidth: 360,
-    widthRequest: 300,
+    defaultWidth: width,
+    widthRequest: Math.min(300, width),
     resizable: false,
     modal: true,
     // Cancel, for Enter and for the focus.

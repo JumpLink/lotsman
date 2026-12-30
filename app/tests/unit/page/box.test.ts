@@ -8,6 +8,7 @@ import {
   localeVariables,
   memoryLimitFrom,
   outerEnv,
+  isSmallScreen,
   PAGE_MEMORY_MAX,
   PAGE_MEMORY_MIN,
   pageMemoryMax,
@@ -120,6 +121,23 @@ export default async () => {
       for (const total of [0, 2, 4]) expect(pageMemoryMax(total * GIB)).toBe(PAGE_MEMORY_MIN);
       // What the kernel names is a little less than what was sold, and a limit is a whole number of MB.
       expect(pageMemoryMax(5.6 * GIB) % 1024 ** 2).toBe(0);
+    });
+  });
+
+  await describe('a small screen', async () => {
+    await it('is a phone, also on its side, and no tablet', () => {
+      for (const [width, height] of [
+        [360, 740],
+        [740, 360],
+        [480, 1000],
+      ] as const)
+        expect(isSmallScreen({ width, height })).toBe(true);
+      for (const [width, height] of [
+        [600, 1024],
+        [1280, 800],
+        [1920, 1080],
+      ] as const)
+        expect(isSmallScreen({ width, height })).toBe(false);
     });
   });
 };
