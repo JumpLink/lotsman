@@ -495,6 +495,8 @@ export interface LotsmanChatOptions {
   readonly mcpServers?: readonly McpServer[];
   /** What a supervised chat gets instead; see `AgentSessionOptions`. */
   readonly supervisedMcpServers?: readonly McpServer[];
+  /** The tool in one of them that shows a fragment (ADR 0065). */
+  readonly showTool?: AgentSessionOptions['showTool'];
   /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
   readonly mcpDefaults?: readonly string[];
   /** Lets the person keep the new-chat card's switches as those names. Absent: the card does not offer it. */
@@ -1370,6 +1372,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.mcpServers || options.profile
         ? { mcpServers: options.mcpServers ?? options.profile?.mcpServers ?? [] }
         : {}),
+      ...(options.showTool ? { showTool: options.showTool } : {}),
       ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults } : {}),
       ...(options.mcpKnown ? { mcpKnown: options.mcpKnown } : {}),
       ...(options.ownMcpServers ? { ownMcpServers: options.ownMcpServers } : {}),

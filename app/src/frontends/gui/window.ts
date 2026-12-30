@@ -284,6 +284,7 @@ import {
   withSessionToken,
   writeMainPin,
 } from '../../core/main-session.ts';
+import { SHOW_TOOL } from '../../core/own-mcp.ts';
 import {
   carryOverContext,
   resetConfirmation,
@@ -1522,6 +1523,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         options.onPermissionMode?.(mode);
       },
       ...(mcpServers ? { mcpServers } : {}),
+      showTool: SHOW_TOOL,
       ...(options.supervisedMcpServers ? { supervisedMcpServers: options.supervisedMcpServers() } : {}),
       ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults() } : {}),
       ...(options.mcpDefaultsKeeper ? { mcpDefaultsKeeper: options.mcpDefaultsKeeper } : {}),

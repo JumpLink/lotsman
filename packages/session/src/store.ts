@@ -970,6 +970,11 @@ function sanitizeEntry(entry: TranscriptEntry): void {
   if ('picturesLeft' in entry && typeof entry.picturesLeft !== 'number') delete entry.picturesLeft;
   if ('notice' in entry && !isEntryNotice(entry.notice)) delete entry.notice;
   if ('delivery' in entry && !isDelivery(entry.delivery)) delete entry.delivery;
+  if ('fragment' in entry && !isEntryFragment(entry.fragment)) delete entry.fragment;
+}
+
+function isEntryFragment(value: unknown): boolean {
+  return isObject(value) && typeof value.id === 'string' && isObject(value.data);
 }
 
 function isDelivery(value: unknown): boolean {

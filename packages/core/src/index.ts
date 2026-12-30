@@ -1552,6 +1552,7 @@ export {
   type Fragment,
   type FragmentCheck,
 } from './fragment/fragment.ts';
+export { FragmentCalls, type FragmentCallsOptions, type ShowTool } from './fragment/calls.ts';
 export {
   BLOCK_KIND_NAMES,
   isBlockKind,

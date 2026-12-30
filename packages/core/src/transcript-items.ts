@@ -66,6 +66,7 @@ import {
   type DeliveryMarks,
   type Undelivered,
 } from './delivery.ts';
+import { readFragment, type Fragment } from './fragment/fragment.ts';
 import { parseOrigin, type MessageOrigin } from './origin-line.ts';
 import { _n, fmt } from './i18n.ts';
 import { IMAGES_REFUSED_PREFIX } from './prompt-images.ts';
@@ -123,8 +124,11 @@ export interface UserItem {
 /** The agent's answer. Merged across chunks, so one of these is one answer however it streamed. */
 export interface AgentItem {
   readonly kind: 'agent';
+  /** Of a fragment too: whoever cannot draw one has all of it here. */
   readonly text: string;
   readonly at: string;
+  /** Data the agent showed (ADR 0065), checked. Always an item of its own. */
+  readonly fragment?: { readonly id: string; readonly data: Fragment };
 }
 
 /**
@@ -373,17 +377,16 @@ export class TranscriptProjection {
         continue;
       }
       if (this.#absorb(entry, dirty)) continue;
+      if (entry.fragment !== undefined && this.#takeRow(entry, chunk, dirty)) continue;
       // **One call is one row.** `tool_call` and each `tool_call_update` are recorded as lines of
       // their own; drawn one by one, the "pending" line of a finished call stays on screen beside its
       // "completed" one, and a call whose update never came looks like a finished one. The row keeps
       // the call's first position and shows its newest state.
-      const key =
-        call !== null && entry.toolCallId !== undefined
-          ? `${entry.sessionId ?? ''}\u0000${entry.toolCallId}`
-          : null;
+      const key = call !== null && entry.toolCallId !== undefined ? callKey(entry, entry.toolCallId) : null;
       const seen = key === null ? undefined : this.#rowOf.get(key);
       const first = seen === undefined ? undefined : runs[seen];
-      if (seen !== undefined && first) {
+      if (first?.entry.fragment !== undefined && call !== null && isTheSameCall(first, entry)) continue;
+      if (seen !== undefined && first && first.entry.fragment === undefined) {
         runs[seen] = { kind: 'tool', at: first.at, chunks: [chunk], entry, call };
         dirty.add(seen);
         continue;
@@ -404,6 +407,20 @@ export class TranscriptProjection {
       if (run) this.#items[index] = toItem(run);
     }
     return changed;
+  }
+
+  /**
+   * Put a fragment in the row of the call that showed it: the two say the same thing, and a row that went away
+   * would move all behind it. `false` when it needs a row of its own.
+   */
+  #takeRow(entry: TranscriptEntry, chunk: string, dirty: Set<number>): boolean {
+    if (entry.toolCallId === undefined) return false;
+    const index = this.#rowOf.get(callKey(entry, entry.toolCallId));
+    const row = index === undefined ? undefined : this.#runs[index];
+    if (index === undefined || row?.kind !== 'tool') return false;
+    this.#runs[index] = { kind: 'agent', at: row.at, chunks: [chunk], entry, call: row.call };
+    dirty.add(index);
+    return true;
   }
 
   /**
@@ -449,9 +466,24 @@ export class TranscriptProjection {
   }
 }
 
-/** A line that says one thing of its own and is never joined with the notes around it. */
+/** A line that says one thing of its own and is never joined with those around it. */
 function standsAlone(entry: TranscriptEntry): boolean {
-  return entry.failure !== undefined || entry.notice !== undefined || entry.delivery !== undefined;
+  return (
+    entry.failure !== undefined ||
+    entry.notice !== undefined ||
+    entry.delivery !== undefined ||
+    entry.fragment !== undefined
+  );
+}
+
+const callKey = ({ sessionId }: TranscriptEntry, call: string): string => `${sessionId ?? ''}\u0000${call}`;
+
+/**
+ * Whether a tool line is more about the call whose row a fragment took: a replay, or a sign of progress that
+ * came late. Another tool under the same id (`call_0` of some providers), or a failure, gets a row.
+ */
+function isTheSameCall(row: Run, { tool }: TranscriptEntry): boolean {
+  return tool?.status !== 'failed' && (tool?.title === undefined || tool.title === row.call?.title);
 }
 
 /** How far a call has got. A status not listed here is an agent's own and is taken as it comes. */
@@ -510,7 +542,7 @@ function isUsageLine(chunk: string): boolean {
 function foldCall(calls: Map<string, ToolCallView>, entry: TranscriptEntry): ToolCallView | null {
   const record = entry.tool;
   if (!record) return null;
-  const key = entry.toolCallId === undefined ? null : `${entry.sessionId ?? ''}\u0000${entry.toolCallId}`;
+  const key = entry.toolCallId === undefined ? null : callKey(entry, entry.toolCallId);
   const before = key === null ? undefined : calls.get(key);
   const next: { -readonly [K in keyof ToolCallView]: ToolCallView[K] } = {
     toolCallId: entry.toolCallId ?? null,
@@ -574,8 +606,13 @@ function toItem(run: Run): TranscriptItem {
         ? { kind: 'user', ...said, at: run.at, images: run.entry.images, ...steered }
         : { kind: 'user', ...said, at: run.at, ...steered };
     }
-    case 'agent':
-      return { kind: 'agent', text, at: run.at };
+    case 'agent': {
+      const { id, data } = run.entry.fragment ?? {};
+      const read = id === undefined ? null : readFragment(data);
+      return id === undefined || read === null
+        ? { kind: 'agent', text, at: run.at }
+        : { kind: 'agent', text, at: run.at, fragment: { id, data: read } };
+    }
     case 'system':
       return {
         kind: 'system',

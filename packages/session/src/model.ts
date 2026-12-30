@@ -147,6 +147,18 @@ export interface TranscriptEntry {
   notice?: EntryNotice;
   /** What became of earlier messages of the person; on a `system` line. The transcript is only appended to. */
   delivery?: Delivery;
+  /**
+   * What the agent showed, for a surface that can draw it (ADR 0065); on an `agent` line whose `text` says all
+   * of it as Markdown. With a `toolCallId`, the line stands for that call and takes its row.
+   */
+  fragment?: EntryFragment;
+}
+
+/** `data` is `@lotsman/core`'s to read (`readFragment`), which checks it each time: here it is only kept. */
+export interface EntryFragment {
+  /** The same for the same call, so one that is told twice is on record once. */
+  readonly id: string;
+  readonly data: unknown;
 }
 
 /** Whether messages reached the agent, on a line after them. The newest line about a message counts. */

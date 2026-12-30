@@ -987,12 +987,23 @@ export class TranscriptView {
       if (mark && item.kind === 'user')
         row = withDeliveryMark(row, mark, () => this.#onSendEarlier?.(item.at));
     }
-    if (!(isMachinery(item) && isMachinery(this.#items[index - 1]))) row.add_css_class(CSS.gap);
+    this.#spaceRow(index, row);
     return row;
   }
 
   #growing(index: number): boolean {
-    return this.#streaming && index === this.#items.length - 1;
+    const item = this.#items[index];
+    // A fragment came whole: nothing is held back for a next chunk.
+    const whole = item?.kind === 'agent' && item.fragment !== undefined;
+    return this.#streaming && index === this.#items.length - 1 && !whole;
+  }
+
+  /** Rows of machinery stand close together; all others keep a distance to the one above. */
+  #spaceRow(index: number, row: Gtk.Widget | undefined): void {
+    const [item, above] = [this.#items[index], this.#items[index - 1]];
+    if (!item || !row) return;
+    if (isMachinery(item) && isMachinery(above)) row.remove_css_class(CSS.gap);
+    else row.add_css_class(CSS.gap);
   }
 
   /** Add one item as a new row at the end of the column. */
@@ -1128,6 +1139,8 @@ export class TranscriptView {
     dropRow(previous);
     this.#rows[local] = row;
     this.#guardText(row);
+    // A tool's row can become what the tool showed.
+    this.#spaceRow(index + 1, this.#rows[local + 1]);
   }
 
   /** On a touch host a drag over a word scrolls; a long press selects. See `TextGuard`. */

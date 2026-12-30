@@ -187,6 +187,7 @@ import unwatchedCards from './unit/core/unwatched-cards.test.ts';
 import deskHost from './unit/core/desk-host.test.ts';
 import personAsk from './unit/core/person-ask.test.ts';
 import fragment from './unit/core/fragment.test.ts';
+import fragmentCalls from './unit/core/fragment-calls.test.ts';
 import lockNotice from './unit/core/lock-notice.test.ts';
 
 import users from './unit/listen/users.test.ts';
@@ -449,6 +450,7 @@ run({
   deskHost,
   personAsk,
   fragment,
+  fragmentCalls,
   lockNotice,
   users,
   listenQuestions,

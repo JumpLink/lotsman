@@ -24,6 +24,7 @@ import {
   isAgentChild,
   type Delivery,
   type EntryKind,
+  type EntryFragment,
   type EntryNotice,
   type ListedSession,
   type TranscriptEntry,
@@ -31,6 +32,7 @@ import {
   type TurnFailure,
 } from '@lotsman/session';
 
+import { readFragment } from '../fragment/fragment.ts';
 import { isAvatarGlyph } from '../naming.ts';
 
 export const METHOD_SESSIONS = 's.list';
@@ -44,6 +46,7 @@ const LIST_MAX = 500;
 const REASON_MAX = TEXT_MAX;
 /** How many messages one line may speak of. */
 const DELIVERY_MAX = 100;
+const FRAGMENT_ID_MAX = 300;
 
 export type RemoteActivity = 'waiting' | 'running';
 
@@ -92,6 +95,8 @@ export interface WireEntry {
   readonly failure?: TurnFailure;
   readonly notice?: EntryNotice;
   readonly delivery?: Delivery;
+  /** What the agent showed (ADR 0065). `data` is checked by whoever draws it (`readFragment`). */
+  readonly fragment?: EntryFragment;
 }
 
 export interface WireTranscript {
@@ -177,7 +182,7 @@ export function wireListed(
 
 /** One line of a record as it may cross: the line's own text and a tool line's head, nothing else. */
 export function toWireEntry(entry: TranscriptEntry): WireEntry {
-  const { tool, failure, notice, delivery } = entry;
+  const { tool, failure, notice, delivery, fragment } = entry;
   const pictures = entry.images?.length ?? entry.picturesLeft ?? 0;
   return {
     kind: entry.kind,
@@ -219,6 +224,8 @@ export function toWireEntry(entry: TranscriptEntry): WireEntry {
     ...(delivery
       ? { delivery: { of: delivery.of.slice(0, DELIVERY_MAX), state: cap(delivery.state, 40) } }
       : {}),
+    // Shown to the person, so it is no tool input that stays here.
+    ...(fragment ? { fragment: { id: fragment.id, data: fragment.data } } : {}),
   };
 }
 
@@ -255,6 +262,7 @@ export function transcriptEntryOf(entry: WireEntry): TranscriptEntry {
     ...(entry.failure ? { failure: { ...entry.failure } } : {}),
     ...(entry.notice ? { notice: { ...entry.notice } } : {}),
     ...(entry.delivery ? { delivery: { ...entry.delivery } } : {}),
+    ...(entry.fragment ? { fragment: { ...entry.fragment } } : {}),
   };
 }
 
@@ -275,12 +283,14 @@ function wireMovedTo(value: unknown): { movedTo?: WireSession['movedTo'] } {
 /** A line's extras from a peer, each one whole or dropped: the line itself is still worth showing. */
 function wireExtras(
   e: Record<string, unknown>,
-): Pick<WireEntry, 'prompt' | 'pictures' | 'failure' | 'notice' | 'delivery'> {
+): Pick<WireEntry, 'prompt' | 'pictures' | 'failure' | 'notice' | 'delivery' | 'fragment'> {
   const { prompt, pictures } = e;
   const failure = e['failure'] as Record<string, unknown> | null | undefined;
   const notice = e['notice'] as Record<string, unknown> | null | undefined;
   const delivery = e['delivery'] as Record<string, unknown> | null | undefined;
   const of = delivery?.['of'];
+  const fragment = e['fragment'] as Record<string, unknown> | null | undefined;
+  const shown = e['kind'] === 'agent' ? readFragment(fragment?.['data']) : null;
   const count = Number.isInteger(pictures) && (pictures as number) > 0 ? (pictures as number) : 0;
   return {
     ...(e['kind'] === 'user' && prompt === true ? { prompt: true as const } : {}),
@@ -311,6 +321,10 @@ function wireExtras(
     of.length <= DELIVERY_MAX &&
     of.every(isDate)
       ? { delivery: { of, state: delivery['state'] } }
+      : {}),
+    // One this version cannot read is its text. The data is what the check built, not what was sent.
+    ...(shown && isText(fragment?.['id'], FRAGMENT_ID_MAX)
+      ? { fragment: { id: fragment['id'], data: shown } }
       : {}),
   };
 }

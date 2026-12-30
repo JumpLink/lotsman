@@ -907,6 +907,20 @@ export default async () => {
         expect(turns[5]?.promptRef).toStrictEqual({ cursor: 'c', model: 'm' });
       });
     });
+
+    await it('drops a fragment that is not one, and keeps the line', async () => {
+      await withTempDir(async (dir) => {
+        const store = seeded(dir);
+        const fragment = { id: 'c1', data: { v: 9, of: 'a newer version' } };
+        store.append('a', [{ ...line('5'), fragment: { id: 'c1', data: 'x' } } as TranscriptEntry]);
+        store.append('a', [{ ...line('6'), fragment }]);
+        const turns = store.get('a')!.turns;
+        expect('fragment' in turns[4]!).toBe(false);
+        expect(turns[4]?.text).toBe(line('5').text);
+        // What it holds is not the store's to judge: a newer version may read it.
+        expect(turns[5]?.fragment).toStrictEqual(fragment);
+      });
+    });
   });
 
   await describe('createSessionStore — the archive (ADR 0055)', async () => {
