@@ -237,17 +237,25 @@ export function shellPathArgv(): string[] {
   return ['-c', HOST_OUTER, SHELL_PATH];
 }
 
-/** `--env=K=V` tokens for `flatpak-spawn`. One argv entry each; no shell ever sees these. */
 /** The inner script of a host question about the directory: what `pwd` says in the host's login shell. */
 const HOST_CWD = 'exec 0<&3 1>&4 3<&- 4>&-\npwd';
 
-function envArgs(env: Record<string, string> | undefined): string[] {
-  if (!env) return [];
-  return Object.entries(env).map(([key, value]) => `--env=${key}=${value}`);
-}
+/** Entry `n` of the environment a host process gets, as `NAME=value`. */
+const HOST_ENV = 'LOTSMAN_HOST_ENV_';
 
 /**
- * The outer wrapper every host call shares: `--host`, the optional directory and environment, then
+ * Starts `flatpak-spawn` with the environment of the host process on a descriptor of its own. **Never as `--env=`**: a
+ * command line can be read by everybody on the computer, and a variable may hold an API key or a session's token. bash,
+ * because every runtime has it and its `exec` leaves no shell between Lotsman and the carrier, which has to get the
+ * signals. `$0` is the number of entries.
+ */
+const WITH_HOST_ENV = [
+  `exec 3< <(i=0; while [ $i -lt "$0" ]; do v="${HOST_ENV}$i"; printf '%s\\0' "\${!v}"; i=$((i+1)); done)`,
+  `exec ${FLATPAK_SPAWN} --host --env-fd=3 "$@"`,
+].join('\n');
+
+/**
+ * The outer wrapper every host call shares: `--host`, the optional directory, then
  * `/bin/sh -c <outer> <inner> <argv…>`.
  *
  * `<inner>` lands as the outer shell's `$0`, which is how a POSIX `sh -c 'script' name args…` passes
@@ -257,7 +265,6 @@ function hostArgv(inner: string, argv: readonly string[], command?: AgentCommand
   return [
     '--host',
     ...(command?.cwd ? [`--directory=${command.cwd}`] : []),
-    ...envArgs(command?.env),
     '/bin/sh',
     '-c',
     HOST_OUTER,
@@ -274,10 +281,11 @@ function hostArgv(inner: string, argv: readonly string[], command?: AgentCommand
  * exactly as it did before this file existed, and the only way to be sure of that is to return the
  * very same object it was handed.
  *
- * `cwd` and `env` move *into* the argv (`--directory=`, `--env=`) and are dropped from the returned
- * command, because they are now properties of the HOST process: the sandbox-side `flatpak-spawn` has
- * no business being placed in the agent's working directory, and passing them to `spawn` as well
- * would do exactly that and fail with ENOENT on a path that only exists on the host. The sandbox's
+ * `cwd` moves *into* the argv (`--directory=`) and is dropped from the returned command, because it is now a
+ * property of the HOST process: the sandbox-side `flatpak-spawn` has no business being placed in the
+ * agent's working directory, and passing it to `spawn` as well would fail with ENOENT on a path that only
+ * exists on the host. `env` stays an environment, under names that mean nothing to the carrier, and the
+ * wrapper hands it on (`WITH_HOST_ENV`); so **every caller has to give `env` to its `spawn`**. The sandbox's
  * own environment is deliberately not forwarded either — it is full of sandbox-only variables, and
  * the host supplies the environment the person expects.
  *
@@ -308,14 +316,27 @@ function hostArgv(inner: string, argv: readonly string[], command?: AgentCommand
  * the reason `killGraceMs` defaults to a real 2 s rather than 0.
  */
 export function toHostCommand(command: AgentCommand, facts: SandboxFacts): AgentCommand {
-  // A bundled agent lives in `/app/extra`, which the host cannot see, and runs where lotsman runs.
-  if (!isSandboxed(facts) || command.bundled) return command;
+  if (!runsOnHost(command, facts)) return command;
+  const { id, title } = command;
+  const args = hostArgv(HOST_EXEC, [command.program, ...command.args], command);
+  const env = Object.entries(command.env ?? {});
+  if (env.length === 0) return { id, title, program: FLATPAK_SPAWN, args };
   return {
-    id: command.id,
-    title: command.title,
-    program: FLATPAK_SPAWN,
-    args: hostArgv(HOST_EXEC, [command.program, ...command.args], command),
+    id,
+    title,
+    program: 'bash',
+    // `--host` is in the script.
+    args: ['-c', WITH_HOST_ENV, String(env.length), ...args.slice(1)],
+    env: Object.fromEntries(env.map(([name, value], index) => [`${HOST_ENV}${index}`, `${name}=${value}`])),
   };
+}
+
+/**
+ * Whether `command` is started on the host, outside this app's Flatpak. What the app ships, a bundled agent or anything
+ * else below `/app`, runs where Lotsman runs: the host does not have it.
+ */
+export function runsOnHost(command: Pick<AgentCommand, 'program' | 'bundled'>, facts: SandboxFacts): boolean {
+  return isSandboxed(facts) && command.bundled !== true && !command.program.startsWith('/app/');
 }
 
 /**

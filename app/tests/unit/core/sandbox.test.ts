@@ -253,19 +253,20 @@ export default async () => {
       expect(args.some((a) => a.startsWith('--directory='))).toBe(false);
     });
 
-    await it('folds env into --env=K=V and drops it from the returned command', async () => {
+    await it('keeps env off the argv, where everybody could read it', async () => {
       const rewritten = toHostCommand({ ...OPENCODE, env: { A: '1', B: 'two words' } }, SANDBOXED);
-      expect(rewritten.args).toContain('--env=A=1');
-      // A value with a space stays ONE argv entry, which is why this needs no quoting.
-      expect(rewritten.args).toContain('--env=B=two words');
-      expect(rewritten.env).toBe(undefined);
+      expect(rewritten.program).toBe('bash');
+      expect(rewritten.args.some((arg) => arg.includes('two words') || arg.startsWith('--env='))).toBe(false);
+      expect(Object.values(rewritten.env ?? {})).toStrictEqual(['A=1', 'B=two words']);
+      // How many there are, and then the same call as without any.
+      expect(rewritten.args[2]).toBe('2');
+      expect(rewritten.args.slice(3)).toStrictEqual(toHostCommand(OPENCODE, SANDBOXED).args.slice(1));
     });
 
-    await it('puts cwd and env before /bin/sh, so the wrapper runs with them already set', async () => {
+    await it('puts cwd before /bin/sh, so the wrapper runs in it', async () => {
       const args = toHostCommand({ ...OPENCODE, cwd: '/tmp', env: { A: '1' } }, SANDBOXED).args;
       const sh = args.indexOf('/bin/sh');
       expect(args.indexOf('--directory=/tmp')).toBeLessThan(sh);
-      expect(args.indexOf('--env=A=1')).toBeLessThan(sh);
     });
   });
 
@@ -767,7 +768,7 @@ export default async () => {
      * looks right either way. `flatpak-spawn` exists only inside a Flatpak, so the spawn cannot be
      * made to succeed on a build host; what is asserted is the command that WOULD be spawned.
      */
-    await it('takes cwd and env off the rewritten command, so the carrier gets no host-only cwd', async () => {
+    await it('takes cwd and env off the rewritten command, so the carrier gets neither as its own', async () => {
       const withHostPaths: AgentCommand = {
         ...OPENCODE,
         // A path that exists nowhere near this machine: on a real host it is the project dir.
@@ -775,12 +776,12 @@ export default async () => {
         env: { OPENCODE_API_KEY: 'x' },
       };
       const actual = resolveSpawnCommand(withHostPaths, SANDBOXED);
-      // In the argv, because they are the host's business…
+      // In the argv, because it is the host's business, and NOT on the command: the carrier runs in the sandbox.
       expect(actual.args).toContain('--directory=/home/somebody/their-project');
-      expect(actual.args).toContain('--env=OPENCODE_API_KEY=x');
-      // …and NOT on the command, because the carrier runs in the sandbox.
       expect(actual.cwd).toBe(undefined);
-      expect(actual.env).toBe(undefined);
+      // Under a name that means nothing to the carrier, which hands it on.
+      expect(actual.env?.['OPENCODE_API_KEY']).toBe(undefined);
+      expect(Object.values(actual.env ?? {})).toStrictEqual(['OPENCODE_API_KEY=x']);
     });
 
     await it('leaves program, args, cwd and env alone when not sandboxed', async () => {
