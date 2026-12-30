@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 14:16+0100\n"
+"POT-Creation-Date: 2026-12-30 14:17+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -4239,6 +4239,69 @@ msgstr "Ich bin noch dran."
 #: packages/core/src/wanted-options.ts:127
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
+
+#: packages/page/src/outcome.ts:30
+msgid "Made by {agent}"
+msgstr "Erstellt von {agent}"
+
+#: packages/page/src/outcome.ts:36
+msgid "The page is empty."
+msgstr "Die Seite ist leer."
+
+#: packages/page/src/outcome.ts:38
+msgid "The page is larger than 2 MB."
+msgstr "Die Seite ist größer als 2 MB."
+
+#: packages/page/src/outcome.ts:40
+msgid "Pages cannot be opened on this system yet."
+msgstr "Seiten lassen sich auf diesem System noch nicht öffnen."
+
+#: packages/page/src/outcome.ts:42
+msgid "Pages can only be opened under Wayland."
+msgstr "Seiten lassen sich nur unter Wayland öffnen."
+
+#: packages/page/src/outcome.ts:45
+msgid ""
+"Pages are only opened isolated from your files. The program that does this "
+"is missing: Bubblewrap."
+msgstr ""
+"Seiten werden nur abgeschottet von deinen Dateien geöffnet. Das Programm "
+"dafür fehlt: Bubblewrap."
+
+#: packages/page/src/outcome.ts:49
+msgid ""
+"Pages are only opened isolated from your files, and this system does not let "
+"Bubblewrap do that."
+msgstr ""
+"Seiten werden nur abgeschottet von deinen Dateien geöffnet, und dieses "
+"System erlaubt Bubblewrap das nicht."
+
+#: packages/page/src/outcome.ts:52
+msgid ""
+"Pages are only opened with a memory limit, and systemd cannot set one here."
+msgstr ""
+"Seiten werden nur mit einer Speichergrenze geöffnet, und systemd kann hier "
+"keine setzen."
+
+#: packages/page/src/outcome.ts:54
+msgid "WebKitGTK 6.0 is missing, which shows the pages."
+msgstr "WebKitGTK 6.0 fehlt, das die Seiten anzeigt."
+
+#: packages/page/src/outcome.ts:56
+msgid "The program that shows pages did not start."
+msgstr "Das Programm, das Seiten anzeigt, ist nicht gestartet."
+
+#: packages/page/src/outcome.ts:66
+msgid "The page was closed because it used too much memory."
+msgstr "Die Seite wurde geschlossen, weil sie zu viel Speicher verbraucht hat."
+
+#: packages/page/src/outcome.ts:68
+msgid "The page was closed because it sent too much."
+msgstr "Die Seite wurde geschlossen, weil sie zu viel gesendet hat."
+
+#: packages/page/src/outcome.ts:70
+msgid "The page ended unexpectedly."
+msgstr "Die Seite wurde unerwartet beendet."
 
 #: packages/widget/src/adapter-dialog.ts:93
 msgid "Installing the adapter…"

@@ -8,9 +8,13 @@ Two things ship from one tag `vX.Y.Z`, both from [release.yml](../.github/workfl
   to npm by the `npm` job. All four share one version, and the job refuses a tag that disagrees with
   it.
 
+`@lotsman/page` is not published yet (`private`): nothing uses it before the chat has a card that opens a page. Then
+its name needs a [first publish](#first-publish-of-a-new-name-once-per-package) by hand, and it goes into the lists of
+`release.yml` and `scripts/check-embed-host`.
+
 ## Cutting a release
 
-1. Bump `version` in `packages/{acp,session,core,widget,device-mcp}/package.json` and in
+1. Bump `version` in `packages/{acp,session,core,widget,page,device-mcp}/package.json` and in
    `package.json` and `app/package.json`, plus the `@lotsman/*` ranges (`^X.Y.Z`) in every one of them that has some and in
    `examples/embed/package.json`. Add the release to `CHANGELOG.md` and to `gjsify.flatpak.releases` in
    `package.json`, and set the `lotsman` module's `tag` there to `vX.Y.Z` — then regenerate the

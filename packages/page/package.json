@@ -1,0 +1,45 @@
+{
+  "name": "@lotsman/page",
+  "version": "0.11.1",
+  "license": "LGPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "description": "What goes between an app and a page somebody else wrote, in a process of its own (ADR 0066): the JSON lines and their check, the command line of the box around it, the policy inside, the limits, and a sentence for each reason there is no page. Knows nothing of a chat.",
+  "keywords": [
+    "gjs",
+    "gjsify",
+    "sandbox",
+    "webkitgtk"
+  ],
+  "homepage": "https://github.com/JumpLink/lotsman/tree/main/packages/page#readme",
+  "bugs": {
+    "url": "https://github.com/JumpLink/lotsman/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JumpLink/lotsman.git",
+    "directory": "packages/page"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "gjsify tsc --noEmit --project tsconfig.json",
+    "lint": "gjsify lint .",
+    "format:check": "gjsify format --check ."
+  },
+  "files": [
+    "src",
+    "COPYING",
+    "LICENSE",
+    "README.md"
+  ],
+  "dependencies": {
+    "@lotsman/core": "^0.11.1"
+  },
+  "devDependencies": {
+    "@gjsify/cli": "0.66.5",
+    "@types/node": "^26.6.5",
+    "typescript": "^6.0.3"
+  }
+}
