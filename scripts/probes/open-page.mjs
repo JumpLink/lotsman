@@ -15,6 +15,9 @@
  * In `flatpak` it is the installed Flatpak, `flatpak --user install eu.jumplink.Lotsman.flatpak` with a `FLATPAK_USER_DIR` of
  * its own, which has to be set here too. Nothing has to be built then.
  *
+ * The agent is on this computer then and the app is not: it has to get Lotsman's tools all the same, each with the token of
+ * its session, on no command line, and they have to end with it. It asks for the status and shows a card first.
+ *
  * The stand-in shows a page of 100 KB from a file of the working folder. The probe presses "Open Page", looks at the
  * viewer's process and its limit, reads what the page wrote into the entry, says no to its link, and closes the
  * window: then no viewer may be left. It never says yes, which would start a browser.
@@ -101,20 +104,28 @@ const fragment = {
   summary: 'The first takes three days, the second takes two.',
   blocks: [{ kind: 'page', file: at('work/plans.html') }],
 };
-// An agent on this computer cannot start the tools at `/app/bin/lotsman`, so in a Flatpak only the shipped one has them.
-// The stand-in is told a way that works from here.
-const [own, reachable] = [
-  '"command":"/app/bin/lotsman","args":["mcp"',
-  `"command":"flatpak","args":["--user","run","--command=lotsman","${APP}","mcp"`,
+// In a Flatpak the stand-in runs on this computer and starts the tools as it is told: through `flatpak run`.
+const card = {
+  title: 'Figures',
+  summary: 'Two plans and four people.',
+  blocks: [{ kind: 'text', text: 'A card from outside.' }],
+};
+const calls = [
+  ...(isFlatpak
+    ? [
+        ['lotsman', 'lotsman_status', {}],
+        ['lotsman', 'lotsman_show', card],
+      ]
+    : []),
+  ['lotsman', 'lotsman_show', fragment],
 ];
-const toolsOnHost = isFlatpak ? `sed -u '${`s|${own}|${reachable}|`.replaceAll('[', '\\[')}' | ` : '';
 writeFileSync(
   at('bin/opencode'),
   `#!/bin/sh
 [ "$1" = acp ] || exit 1
 export LOTSMAN_STANDIN_DELAY_MS=0 LOTSMAN_STANDIN_CHUNKS=1
-export LOTSMAN_STANDIN_CALLS='${JSON.stringify([['lotsman', 'lotsman_show', fragment]])}'
-${toolsOnHost}exec node "${ROOT}/scripts/stand-in-agent.mjs"
+export LOTSMAN_STANDIN_CALLS='${JSON.stringify(calls)}'
+exec node "${ROOT}/scripts/stand-in-agent.mjs"
 `,
   { mode: 0o755 },
 );
@@ -224,6 +235,33 @@ const limit = (pid) => {
   const group = /^0::(.*)$/m.exec(read(`/proc/${pid}/cgroup`))?.[1];
   return read(`/sys/fs/cgroup${group}/memory.max`).trim();
 };
+/** Lotsman's tools for the agent on this computer: an instance of the Flatpak of their own. */
+const toolServers = () =>
+  readdirSync('/proc').filter((pid) => {
+    const id = /app-flatpak-.*-(\d+)\.scope$/m.exec(
+      /^\d+$/.test(pid) ? read(`/proc/${pid}/cgroup`) : '',
+    )?.[1];
+    if (!id || !existsSync(at('run/.flatpak', id))) return false;
+    return /^\/usr\/bin\/gjs\0-m\0\/app\/bin\/lotsman\0mcp\0$/.test(read(`/proc/${pid}/cmdline`));
+  });
+function toolsOutside() {
+  const [server, ...more] = toolServers();
+  check(server !== undefined && more.length === 0, 'the agent has the tools, once');
+  const token = /(?:^|\0)LOTSMAN_SESSION_TOKEN=([^\0]+)/.exec(read(`/proc/${server}/environ`))?.[1];
+  check(token !== undefined, 'they have the token of the session');
+  const told = readdirSync('/proc').filter(
+    (pid) => /^\d+$/.test(pid) && token && read(`/proc/${pid}/cmdline`).includes(token),
+  );
+  check(told.length === 0, `it is on no command line ${told.join(' ')}`);
+  const said = files()
+    .filter((name) => name.endsWith('.jsonl'))
+    .map(read)
+    .join('');
+  check(said.includes('Nothing is running') || said.includes('Processor'), 'lotsman_status answers');
+  check(/"title":"Figures"/.test(said), 'its card is in the chat');
+  const pss = Number(/^Pss:\s+(\d+)/m.exec(read(`/proc/${server}/smaps_rollup`))?.[1] ?? 0);
+  console.log(`     the tools use ${Math.round(pss / 1024)} MB`);
+}
 const small = Math.min(...(process.env.HEADLESS_RUN_SIZE ?? '900x800').split('x').map(Number)) < 600;
 /** An eighth of the memory, at least 640 MB and at most 1 GB. */
 const total = Number(/^MemTotal:\s+(\d+)/m.exec(read('/proc/meminfo'))[1]) * 1024;
@@ -296,9 +334,10 @@ try {
   await sleep(2500);
   shot('card');
   check(viewers().length === 0, 'nothing runs before the person presses');
-  click('PROBE_OPEN', small ? (isRemote ? '74,299' : '74,260') : '333,305');
+  click('PROBE_OPEN', small ? (isRemote ? '74,299' : isFlatpak ? '74,338' : '74,260') : '333,305');
   await until('a viewer runs', () => viewers().length > 0);
   if (!isFlatpak) owner = /lotsman-page-(\d+)-/.exec(read(`/proc/${viewers()[0]}/cgroup`))[1];
+  if (isFlatpak) toolsOutside();
   if (isFlatpak) await until('its limit is set', () => limit(viewers()[0]) !== 'max', 3000);
   check(limit(viewers()[0]) === String(allowed), 'the viewer runs under its memory limit');
   await sleep(4000);
@@ -334,6 +373,8 @@ try {
     shot('away');
     check(viewers().length === 0, 'no page opens once the other device is gone');
   }
+  if (isFlatpak && !small)
+    await until('the tools end with the agent', () => toolServers().length === 0, 8000);
   const transcripts = files().filter((name) => /\.jsonl$/.test(name));
   const text = transcripts.map(read).join('');
   check(

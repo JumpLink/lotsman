@@ -4,7 +4,7 @@
 #   scripts/check-flatpak.sh eu.jumplink.Lotsman.flatpak
 #
 # Installs into a throwaway place and runs in a throwaway home: nothing of the person's is read or changed. The
-# runtime comes from the system, or from Flathub. Sends no message to a model. Needs flatpak, dbus-run-session, xvfb-run.
+# runtime comes from the system, or from Flathub. Sends no message to a model. Needs flatpak, dbus-run-session, xvfb-run, node.
 set -euo pipefail
 file=$(realpath "$1"); here=$(dirname "$(realpath "$0")"); app=eu.jumplink.Lotsman
 place=$(mktemp -d /var/tmp/lotsman-flatpak-check.XXXXXX)
@@ -36,6 +36,15 @@ echo "ok   it speaks German"
 
 out=$(run 90 lotsman agents --check opencode:bundled) || fail "the shipped opencode does not start" "$out"
 echo "ok   the shipped opencode starts and opens a session"
+
+# An agent of this computer, outside the sandbox, starts Lotsman's tools by itself and has to be told how.
+mkdir -p "$HOME/bin"
+printf '#!/bin/sh\n[ "$1" = acp ] || exit 1\nexport LOTSMAN_STANDIN_DELAY_MS=0 LOTSMAN_STANDIN_CALLS=%s\nexec "%s" "%s"\n' \
+  "'[[\"lotsman\",\"lotsman_status\",{}]]'" "$(command -v node)" "$here/stand-in-agent.mjs" >"$HOME/bin/opencode"
+chmod +x "$HOME/bin/opencode"
+out=$(SHELL=/bin/sh PATH=$HOME/bin:$PATH run 60 lotsman start hello --agent opencode) || fail "an agent outside does not start" "$out"
+grep -q '^lotsman_status: Nothing is running' <<<"$out" || fail "an agent outside does not get Lotsman's tools" "$out"
+echo "ok   an agent outside has Lotsman's tools"
 
 # The program that shows pages, in the box it gets (ADR 0066). A container has no user manager for the limit, so no page
 # opens here; that is tested by packages/page/scripts/test-flatpak.sh.
