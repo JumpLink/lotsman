@@ -46,6 +46,16 @@ export {
   type Box,
   type PageScope,
 } from './box.ts';
+export {
+  flatpakBoxArgv,
+  flatpakEnv,
+  guardArgv,
+  isInFlatpak,
+  parseGuardLine,
+  type FlatpakLimit,
+  type GuardLine,
+} from './flatpak.ts';
+export { instanceFrom } from './flatpak-info.ts';
 export { isSmallScreen, SMALL_SCREEN_PX, type Screen } from './screen.ts';
 export { madeByText, pageEndText, pageProblemText, type PageEnd, type PageProblem } from './outcome.ts';
 export { missingHere, openPage, PageProcess, type PageOptions, type PageReport } from './page-process.ts';

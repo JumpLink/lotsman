@@ -101,6 +101,7 @@ export default async () => {
         'display',
         'bubblewrap',
         'box',
+        'flatpak',
         'scope',
         'webkit',
         'viewer',

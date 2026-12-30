@@ -1,7 +1,7 @@
 /**
  * The viewer: a program that shows one page in one window and ends with it (ADR 0066).
  *
- * It takes no argument and reads no file. The page comes as a line on stdin, what happens goes out as lines on stdout
+ * It takes no argument and reads no file but Flatpak's note on where it is. The page comes as a line on stdin, what happens goes out as lines on stdout
  * (`protocol.ts`), and the end of stdin is its end. `box.ts` is the wall around it: this file has no part in that, and
  * nothing in here is a reason to start it without one.
  *
@@ -15,6 +15,7 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import WebKit from 'gi://WebKit?version=6.0&optional';
 
+import { instanceFrom } from '../flatpak-info.ts';
 import { exportHandle, setParentHandle } from '../foreign.ts';
 import { barText } from '../limits.ts';
 import { parseToViewer, type FromViewer, type OpenRequest, type Theme } from '../protocol.ts';
@@ -143,8 +144,18 @@ function readNext(): void {
   });
 }
 
+/** Which instance of a Flatpak this is, for the limit on its memory. */
+function instance(): string | null {
+  try {
+    return instanceFrom(new TextDecoder().decode(GLib.file_get_contents('/.flatpak-info')[1]));
+  } catch {
+    return null;
+  }
+}
+
 if (WebKit) {
-  say({ event: 'ready' });
+  const here = instance();
+  say({ event: 'ready', ...(here === null ? {} : { instance: here }) });
   readNext();
   // Not `run()`: behind an optional import this is inside a promise, and no other one would ever go on.
   await loop.runAsync();

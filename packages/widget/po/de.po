@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 18:17+0100\n"
+"POT-Creation-Date: 2026-12-30 19:32+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -3126,40 +3126,40 @@ msgstr "keine Antwort rechtzeitig, die Aufgabe lief ohne dich weiter"
 msgid "the run ended before an answer"
 msgstr "der Lauf endete vor einer Antwort"
 
-#: packages/core/src/questions/device-node.ts:661
+#: packages/core/src/questions/device-node.ts:664
 msgid "{device} may not answer this {kind} question"
 msgstr "{device} darf diese Frage (Art: {kind}) nicht beantworten"
 
-#: packages/core/src/questions/device-node.ts:684
+#: packages/core/src/questions/device-node.ts:687
 msgid "the answer was taken; the session is continuing"
 msgstr "Die Antwort wurde angenommen; die Sitzung läuft weiter"
 
-#: packages/core/src/questions/device-node.ts:712
+#: packages/core/src/questions/device-node.ts:715
 msgid "{device} does not show its sessions to you"
 msgstr "{device} zeigt dir seine Sitzungen nicht"
 
-#: packages/core/src/questions/device-node.ts:901
+#: packages/core/src/questions/device-node.ts:925
 msgid "{device} is not connected; the question stays open"
 msgstr "{device} ist nicht verbunden; die Frage bleibt offen"
 
-#: packages/core/src/questions/device-node.ts:922
+#: packages/core/src/questions/device-node.ts:946
 msgid "{id} was answered on {device}"
 msgstr "{id} wurde auf {device} beantwortet"
 
-#: packages/core/src/questions/device-node.ts:1106
+#: packages/core/src/questions/device-node.ts:1130
 #: packages/core/src/questions/remote-view.ts:77
 msgid "answered on {device}"
 msgstr "beantwortet auf {device}"
 
-#: packages/core/src/questions/device-node.ts:1108
+#: packages/core/src/questions/device-node.ts:1132
 msgid "expired on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgelaufen"
 
-#: packages/core/src/questions/device-node.ts:1109
+#: packages/core/src/questions/device-node.ts:1133
 msgid "cancelled on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgebrochen"
 
-#: packages/core/src/questions/device-node.ts:1129
+#: packages/core/src/questions/device-node.ts:1153
 msgid "the device that asked it is revoked"
 msgstr "das Gerät, das sie gestellt hat, wurde widerrufen"
 
@@ -4277,27 +4277,27 @@ msgstr "Ich bin noch dran."
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
-#: packages/page/src/outcome.ts:30
+#: packages/page/src/outcome.ts:34
 msgid "Made by {agent}"
 msgstr "Erstellt von {agent}"
 
-#: packages/page/src/outcome.ts:36
+#: packages/page/src/outcome.ts:40
 msgid "The page is empty."
 msgstr "Die Seite ist leer."
 
-#: packages/page/src/outcome.ts:38
+#: packages/page/src/outcome.ts:42
 msgid "The page is larger than 2 MB."
 msgstr "Die Seite ist größer als 2 MB."
 
-#: packages/page/src/outcome.ts:40
+#: packages/page/src/outcome.ts:44
 msgid "Pages cannot be opened on this system yet."
 msgstr "Seiten lassen sich auf diesem System noch nicht öffnen."
 
-#: packages/page/src/outcome.ts:42
+#: packages/page/src/outcome.ts:46
 msgid "Pages can only be opened under Wayland."
 msgstr "Seiten lassen sich nur unter Wayland öffnen."
 
-#: packages/page/src/outcome.ts:45
+#: packages/page/src/outcome.ts:49
 msgid ""
 "Pages are only opened isolated from your files. The program that does this "
 "is missing: Bubblewrap."
@@ -4305,7 +4305,7 @@ msgstr ""
 "Seiten werden nur abgeschottet von deinen Dateien geöffnet. Das Programm "
 "dafür fehlt: Bubblewrap."
 
-#: packages/page/src/outcome.ts:49
+#: packages/page/src/outcome.ts:53
 msgid ""
 "Pages are only opened isolated from your files, and this system does not let "
 "Bubblewrap do that."
@@ -4313,30 +4313,38 @@ msgstr ""
 "Seiten werden nur abgeschottet von deinen Dateien geöffnet, und dieses "
 "System erlaubt Bubblewrap das nicht."
 
-#: packages/page/src/outcome.ts:52
+#: packages/page/src/outcome.ts:56
+msgid ""
+"Pages are only opened isolated from your files, and Flatpak cannot do that "
+"here."
+msgstr ""
+"Seiten werden nur abgeschottet von deinen Dateien geöffnet, und Flatpak kann "
+"das hier nicht."
+
+#: packages/page/src/outcome.ts:58
 msgid ""
 "Pages are only opened with a memory limit, and systemd cannot set one here."
 msgstr ""
 "Seiten werden nur mit einer Speichergrenze geöffnet, und systemd kann hier "
 "keine setzen."
 
-#: packages/page/src/outcome.ts:54
+#: packages/page/src/outcome.ts:60
 msgid "WebKitGTK 6.0 is missing, which shows the pages."
 msgstr "WebKitGTK 6.0 fehlt, das die Seiten anzeigt."
 
-#: packages/page/src/outcome.ts:56
+#: packages/page/src/outcome.ts:62
 msgid "The program that shows pages did not start."
 msgstr "Das Programm, das Seiten anzeigt, ist nicht gestartet."
 
-#: packages/page/src/outcome.ts:66
+#: packages/page/src/outcome.ts:72
 msgid "The page was closed because it used too much memory."
 msgstr "Die Seite wurde geschlossen, weil sie zu viel Speicher verbraucht hat."
 
-#: packages/page/src/outcome.ts:68
+#: packages/page/src/outcome.ts:74
 msgid "The page was closed because it sent too much."
 msgstr "Die Seite wurde geschlossen, weil sie zu viel gesendet hat."
 
-#: packages/page/src/outcome.ts:70
+#: packages/page/src/outcome.ts:76
 msgid "The page ended unexpectedly."
 msgstr "Die Seite wurde unerwartet beendet."
 

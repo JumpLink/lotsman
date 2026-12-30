@@ -49,8 +49,8 @@ export const REFUSALS = [
 export type Refusal = (typeof REFUSALS)[number];
 
 export type FromViewer =
-  /** The viewer runs and waits for its page. */
-  | { readonly event: 'ready' }
+  /** The viewer runs and waits for its page. In a Flatpak it says which instance it is, so that one can be limited. */
+  | { readonly event: 'ready'; readonly instance?: string }
   /** It cannot show any page here. Nothing follows. */
   | { readonly event: 'unavailable'; readonly what: 'webkit' }
   /** The window is there. */
@@ -129,7 +129,10 @@ export function parseFromViewer(line: string): FromViewer | null {
   const said = parsed(line);
   if (!said) return null;
   switch (said['event']) {
-    case 'ready':
+    case 'ready': {
+      const instance = said['instance'];
+      return { event: 'ready', ...(text(instance, 20) && /^\d+$/.test(instance) ? { instance } : {}) };
+    }
     case 'shown':
     case 'loaded':
     case 'closed':

@@ -273,6 +273,8 @@ packages/core/src/voice-setup.ts
 packages/core/src/waiting-phrases.ts
 packages/core/src/wanted-options.ts
 packages/page/src/box.ts
+packages/page/src/flatpak-info.ts
+packages/page/src/flatpak.ts
 packages/page/src/foreign.ts
 packages/page/src/html.ts
 packages/page/src/index.ts
@@ -287,6 +289,7 @@ packages/page/src/types/gdkwayland-optional.d.ts
 packages/page/src/types/webkit-optional.d.ts
 packages/page/src/viewer/html-view.ts
 packages/page/src/viewer/main.ts
+packages/page/src/walls.ts
 packages/page/src/window/index.ts
 packages/page/src/window/link-question.ts
 packages/page/src/window/screen.ts

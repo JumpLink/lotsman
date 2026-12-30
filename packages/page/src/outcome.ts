@@ -4,13 +4,17 @@ import { _, fmt } from '@lotsman/core';
 
 import type { SizeProblem } from './limits.ts';
 
-/** Why there is no page. `box`: bubblewrap is there and cannot shut anything in, for lack of user namespaces. */
+/**
+ * Why there is no page. `box`: bubblewrap is there and cannot shut anything in, for lack of user namespaces. `flatpak`:
+ * the app is a Flatpak, and its portal makes no box for the page.
+ */
 export type PageProblem =
   | SizeProblem
   | 'system'
   | 'display'
   | 'bubblewrap'
   | 'box'
+  | 'flatpak'
   | 'scope'
   | 'webkit'
   | 'viewer';
@@ -48,6 +52,8 @@ export function pageProblemText(problem: PageProblem): string {
       return _(
         'Pages are only opened isolated from your files, and this system does not let Bubblewrap do that.',
       );
+    case 'flatpak':
+      return _('Pages are only opened isolated from your files, and Flatpak cannot do that here.');
     case 'scope':
       return _('Pages are only opened with a memory limit, and systemd cannot set one here.');
     case 'webkit':
