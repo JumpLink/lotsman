@@ -140,6 +140,7 @@ import {
   type SkillTask,
   type AgentSessionOptions,
   type HostedSession,
+  type PageDesk,
   type SessionService,
   type ChatBackendFactory,
   type LiveEntry,
@@ -464,6 +465,8 @@ export interface MainWindowOptions {
    * session there, so it can outlive the chat. Absent: each chat owns its controller, as before.
    */
   readonly sessionService?: SessionService;
+  /** Opens the pages agents show in this window (ADR 0066). */
+  readonly pages?: (window: Gtk.Window) => PageDesk;
   /** What each paired device last said it is. */
   readonly deviceLooks?: DeviceLooks;
   /**
@@ -991,6 +994,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #diedAtWork = new DiedAtWork<LotsmanChat>();
   readonly #graceSources = new Set<number>();
   readonly #screenLock: ScreenLock = watchScreenLock();
+  /** The open pages of this window's own chats, or `null` where it opens none. */
+  readonly #pages: PageDesk | null;
   #selfControlSource: number | null = null;
   /** "Restart now" after an adapter install; set once self-control is served, else the dialog has no button. */
   #restartApp: (() => void) | null = null;
@@ -1082,6 +1087,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           start: (spec, prompt) => this.#startMemorySearch(spec, prompt),
         })
       : null;
+    this.#pages = options.pages?.(this) ?? null;
     this.#readAloud = options.readAloud;
     this.#textOnly = options.textOnly;
     this.#mainFace = options.mainFace ?? 'talk';
@@ -1527,6 +1533,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       },
       ...(mcpServers ? { mcpServers } : {}),
       showTool: SHOW_TOOL,
+      ...(this.#pages ? { pages: this.#pages } : {}),
       ...(options.supervisedMcpServers ? { supervisedMcpServers: options.supervisedMcpServers() } : {}),
       ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults() } : {}),
       ...(options.mcpDefaultsKeeper ? { mcpDefaultsKeeper: options.mcpDefaultsKeeper } : {}),
@@ -3531,6 +3538,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (id === this.#mainPin) this.#unpinMain();
     }
     this.#drafts.forget(ids);
+    this.#pages?.close(({ session }) => ids.has(session));
     this.#desk.forget(ids);
     this.#continue?.deleted(ids);
     this.#options.selfControl?.journal.forget(ids);
@@ -4512,6 +4520,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #watchCloseRequest(): void {
     this.connect('close-request', () => {
       if (this.#closing) return false;
+      // Also when it only goes to the background: a page is a window of this one.
+      this.#pages?.close();
       // A restart must end the process; hiding it would keep the old copy alive (see `SelfControlSurface.quit`).
       if (!this.#quitting && this.#keepInBackground()) return true;
       // **A dialog is a reason to run the close path, even with nothing running.** It is modal, so it

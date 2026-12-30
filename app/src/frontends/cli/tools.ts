@@ -32,7 +32,7 @@ import { LIST_STATUSES, MAX_SESSIONS_LISTED, SESSIONS_LISTED } from '../../core/
 import { SHOW_TOOL } from '../../core/own-mcp.ts';
 import { readSkill } from '../../core/skills.ts';
 import { runAction, statusView, tasksView } from './task-commands.ts';
-import { parseParamPairs, SESSION_TMP_RULE, showTool } from '@lotsman/core';
+import { pageFolders, parseParamPairs, SESSION_TMP_RULE, showTool } from '@lotsman/core';
 
 const NO_ARGUMENTS = { type: 'object', properties: {}, additionalProperties: false } as const;
 
@@ -315,7 +315,7 @@ export function lotsmanTools(
       ? [
           askPersonTool(control, mainToken, wait),
           mcpRequestTool(control, mainToken, wait),
-          showTool(TOOL_SHOW, { ask: TOOL_ASK_PERSON }),
+          showTool(TOOL_SHOW, { ask: TOOL_ASK_PERSON, pages: pageFolders }),
         ]
       : []),
     ...(control && mainToken && !askOnly ? sessionTools(control, mainToken, wait) : []),

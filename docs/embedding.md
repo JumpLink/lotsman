@@ -129,6 +129,10 @@ showTool: { server: 'notes', tool: 'show' },
 - **What the person answers is a message of theirs**, sent once, and never an approval. For a decision that your app has
   to be sure of, use a tool and [`confirmTool`](#tools-you-confirm-yourself).
 - **On disk** a card is a line of the conversation, with its data and as Markdown text. The agent had that data already.
+- **Pages** ([ADR 0066](adr/0066-a-page-in-a-process-of-its-own.md)) are off unless you switch on three things:
+  `showTool('show', { pages: () => [folder] })` in the server (the folders a page's file may come from),
+  `showTool: { …, pages: true }` in the chat, and `pages`, a `PageDesk` with your way to open one. `@lotsman/page` is such a way
+  for Linux; it is not on npm yet. Without a desk the card has the title, the summary and a reason.
 - **Can people add servers in your app?** Then one could have the name of yours. Give `showTool` an `ours(server)` as well
   that says by the command whether it is yours.
 

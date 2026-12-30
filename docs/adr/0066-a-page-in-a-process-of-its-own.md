@@ -130,7 +130,10 @@ Windows have no box yet; until they do, a page can be saved there and not opened
 
 ## Consequences
 
-- WebKitGTK becomes an optional dependency of the viewer, never of the app. Without it the card offers saving.
+- WebKitGTK becomes an optional dependency of the viewer, never of the app. Without it the card offers saving. The deb and
+  the rpm do not recommend it, nor bubblewrap: `gjsify ship` cannot name a package that no bundle it looks at imports
+  ([gjsify#2979](https://github.com/gjsify/gjsify/issues/2979)).
+- The viewer is a third bundle, `lotsman-page-viewer.gjs.mjs`, built with the CLI and shipped beside the app.
 - Lotsman's window gains nothing that can hang or grow: the page is somebody else's process.
 - Opening takes most of a second for HTML. A viewer that waits in advance would halve it and cost 17 MB all the time;
   not worth it.
@@ -146,8 +149,11 @@ above depends on it.
 
 1. The viewer and the box for HTML, as a package of its own without the chat, with the hostile pages of the
    experiment as tests: [`@lotsman/page`](../../packages/page/README.md).
-2. The tool and the card with **Open**, on the computer.
+2. The tool and the card with **Open**, on the computer. Done, see
+   [guardrails](../guardrails.md#a-page-an-agent-made) for what holds and `scripts/probes/open-page.mjs` for the whole way in
+   the real window.
 3. The phone: maximized, back button; tried on a real one with the on-screen keyboard and the app switcher.
-4. Flatpak: the limit set from inside, tried whole.
-5. On paired devices.
+4. Flatpak: the limit set from inside, tried whole. Until then the card there says that pages cannot be opened, and saves.
+5. On paired devices. Until then the card there has title, summary and the reason. Saving needs the page's bytes too, so it
+   comes with this.
 6. Native pages.

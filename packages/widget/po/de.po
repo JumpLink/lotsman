@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 16:53+0100\n"
+"POT-Creation-Date: 2026-12-30 17:19+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -84,7 +84,7 @@ msgstr ""
 
 #: packages/core/src/agents/adapter-setup.ts:118
 #: packages/core/src/agents/program-view.ts:167
-#: packages/page/src/window/link-question.ts:69
+#: packages/page/src/window/link-question.ts:73
 #: packages/widget/src/adapter-dialog.ts:191
 #: packages/widget/src/chat-reset.ts:157 packages/widget/src/chat.ts:3311
 #: packages/widget/src/login-dialog.ts:213
@@ -4316,7 +4316,7 @@ msgstr "Diese Adresse im Browser öffnen?"
 msgid "The page asks for this. Look where it leads."
 msgstr "Die Seite bittet darum. Sieh nach, wohin es geht."
 
-#: packages/page/src/window/link-question.ts:70
+#: packages/page/src/window/link-question.ts:74
 msgid "Open"
 msgstr "Öffnen"
 
