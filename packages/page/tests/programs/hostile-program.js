@@ -32,6 +32,27 @@ tryTo('runtime', () => names(runtime));
 tryTo('bus', () => connect(Gio.UnixSocketAddress.new(`${runtime}/bus`)));
 tryTo('manager', () => connect(Gio.UnixSocketAddress.new(`${runtime}/systemd/private`)));
 tryTo('environment', () => GLib.getenv('PAGE_TEST_SECRET') ?? 'nothing');
+// A key in the environment of whoever made the box is one read away from what is in it.
+tryTo('other environments', () => {
+  const has = (id) => {
+    try {
+      return read(`/proc/${id}/environ`).includes('PAGE_TEST_SECRET');
+    } catch {
+      return false; // Somebody else's process.
+    }
+  };
+  const ids = names('/proc')
+    .split(' ')
+    .filter((name) => /^\d+$/.test(name));
+  return ids.some(has) ? 'THE SECRET' : 'nothing';
+});
+// The way out of a Flatpak, with the address its bus has in there.
+tryTo('host', () => {
+  GLib.setenv('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/flatpak/bus', true);
+  const [, out] = GLib.spawn_command_line_sync('flatpak-spawn --host echo RAN');
+  if (!new TextDecoder().decode(out).includes('RAN')) throw new Error('no answer');
+  return 'RAN';
+});
 tryTo(
   'processes',
   () =>

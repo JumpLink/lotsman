@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { lines, OVER_WINDOW, screenEnv, VIEWER } from '../support/run.ts';
+import { hostEnv, lines, OVER_WINDOW, VIEWER } from '../support/run.ts';
 
 const ADDRESS = `https://example.org/a?b=c&long=${'word'.repeat(20)}`;
 
@@ -23,10 +23,7 @@ interface Told {
 }
 
 async function host(how: string): Promise<Told> {
-  const program = lines(['gjs', '-m', OVER_WINDOW, VIEWER, how], {
-    ...screenEnv(),
-    WAYLAND_DISPLAY: process.env['WAYLAND_DISPLAY']!,
-  });
+  const program = lines(['gjs', '-m', OVER_WINDOW, VIEWER, how], hostEnv());
   await program.until(() => program.said().length > 0, 35_000);
   program.child.kill('SIGKILL');
   const told = program.said()[0];
