@@ -1782,11 +1782,21 @@ function buildFailure(failure: TurnFailure): Gtk.Widget {
     why.justify = Gtk.Justification.CENTER;
     box.append(why);
   }
+  // A provider's sentence often ends in the page where the setting is that it wants changed.
+  for (const { url, site } of linksIn(failure.reason ?? '')) {
+    const label = fmt(_('Read more on {site}'), { site });
+    box.append(
+      new Gtk.LinkButton({
+        uri: url,
+        label,
+        tooltipText: url,
+        halign: Gtk.Align.CENTER,
+        // What a finger hits.
+        heightRequest: 44,
+      }),
+    );
+  }
   if (failure.kind === 'refusal' && failure.reason) {
-    for (const { url, site } of linksIn(failure.reason)) {
-      const label = fmt(_('Read more on {site}'), { site });
-      box.append(new Gtk.LinkButton({ uri: url, label, tooltipText: url, halign: Gtk.Align.CENTER }));
-    }
     box.append(
       buildDisclosure(
         { icon: 'dialog-information-symbolic', title: _('Explanation from the agent') },

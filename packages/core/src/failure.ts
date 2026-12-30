@@ -577,16 +577,18 @@ export function failureNotice(kind: FailureKind, agent?: { readonly id: string }
       };
     case 'model':
       return {
-        heading: _('The model refused the request'),
-        // **Both remedies, in provider-neutral words, and neither of them asserted.** Three causes are
-        // indistinguishable on this path — a region block, a rate limit and a login that expired
-        // mid-turn all arrive as the same `-32000` — so the sentence names all three and does not pick
-        // one. The advice to log in that used to stand alone here was *wrong* for the case it was
-        // written for (issue #2), and dropping it entirely would be wrong for the case that remains; so
-        // it stays, as one half of a sentence, and the button is the half lotsman can actually perform.
+        heading: _('The provider refused the request'),
+        // **Both remedies, in provider-neutral words, and neither of them asserted.** The causes are
+        // indistinguishable on this path: a provider without a login, a login that expired, a region block
+        // and a model the account does not allow all arrive as the same `-32000` with an empty `data`
+        // (measured with opencode 2.7.0, issue #598: every 401 and 403), so the sentence names them and does
+        // not pick one. "The model refused" stood here and read like a fault of the model. The advice to log
+        // in that used to stand alone here was *wrong* for the case it was written for (issue #2), and
+        // dropping it entirely would be wrong for the case that remains; so it stays, as one half of a
+        // sentence, and the button is the half lotsman can actually perform.
         body: _(
-          'The provider turned this request down. It may be limited by region or rate, or it may need ' +
-            'a new login. Choose another model, or log in again.',
+          'It may need a new login, not offer this model to your account or region, or limit the rate of ' +
+            'requests. Choose another model, or log in again.',
         ),
         // `null`, not a command: see `FailureNotice.command`. This dialog's remedy is a button.
         command: null,
