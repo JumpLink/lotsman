@@ -408,6 +408,7 @@ input.on('line', (line) => {
   const { id, method, params = {} } = message;
   if (Array.isArray(params.mcpServers)) {
     servers = params.mcpServers;
+    if (typeof params.cwd === 'string' && existsSync(params.cwd)) folder = params.cwd;
     if (CALLS.length > 0) connectServers();
   }
   switch (method) {
@@ -551,6 +552,8 @@ async function rewindTo(id, params) {
 /** One prompt turn, streamed with a pause between notifications. */
 /** The servers of the last session call, as the client sent them. */
 let servers = [];
+/** Where the session works. Claude, opencode and Pi start its servers there, measured. */
+let folder;
 let toolCalled = false;
 
 /** `LOTSMAN_STANDIN_TOOL`: what the session has, and once what the tool answered, as the agent's words. */
@@ -576,6 +579,7 @@ function connectServers() {
     if (links.has(name)) continue;
     const given = Object.fromEntries(env.map((entry) => [entry.name, entry.value]));
     const child = spawn(command, args, {
+      cwd: folder,
       env: { ...process.env, ...given },
       stdio: ['pipe', 'pipe', 'ignore'],
     });
@@ -642,6 +646,7 @@ async function callTool(name, args) {
   if (!own) return 'There is no lotsman server in this session.';
   const env = Object.fromEntries((own.env ?? []).map((entry) => [entry.name, entry.value]));
   const child = spawn(own.command, own.args ?? [], {
+    cwd: folder,
     env: { ...process.env, ...env },
     stdio: ['pipe', 'pipe', 'ignore'],
   });
