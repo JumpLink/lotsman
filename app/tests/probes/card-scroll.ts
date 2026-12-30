@@ -117,7 +117,7 @@ async function main(): Promise<void> {
       bottom !== null && bottom <= height,
       `yes bottom ${bottom}, viewport ${height}`,
     );
-    const adj = (view.widget as Gtk.ScrolledWindow).get_vadjustment();
+    const adj = (view.scroller as Gtk.ScrolledWindow).get_vadjustment();
     const before = adj.get_value();
     book.answer(book.pending()[0]!.id, true);
     await pause(SETTLE_MS);
@@ -133,7 +133,7 @@ async function main(): Promise<void> {
   {
     const { view, book, window } = build();
     await pause(SETTLE_MS);
-    const adj = (view.widget as Gtk.ScrolledWindow).get_vadjustment();
+    const adj = (view.scroller as Gtk.ScrolledWindow).get_vadjustment();
     adj.set_value(0);
     await pause(200);
     await propose(view, book, 1);
