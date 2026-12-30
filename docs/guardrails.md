@@ -196,3 +196,18 @@ never reads past `type`, so the project stays standalone-publishable and gets su
 free). A session record names the servers it has on ([ADR 0052](adr/0052-which-mcp-servers-a-session-starts-with.md)):
 names only, so it is scope and no grant; `cleanMcp` drops anything else.
 
+## A page an agent made
+
+[ADR 0066](adr/0066-a-page-in-a-process-of-its-own.md). A page is code somebody else wrote. What holds:
+
+- **In its box or not at all.** Bubblewrap, the scope with the memory limit, Wayland and WebKitGTK all have to be there.
+  Never add a way to open one with less, not as a setting and not for a test. Saving is what is left, and a saved file
+  is never opened from here: a browser has none of our walls.
+- **Nothing starts before the person presses "Open Page"**, and no agent can press it.
+- **The file an agent names is read once**, in the session's working folder or its temporary folder, links followed first.
+  The answer of the tool says what is wrong with it and never what is in it.
+- **What a page says is data.** Text goes into the entry behind the person's words, and only they send it. A link is a
+  question of ours with the whole address, and "Open" is theirs to press. Both only while that chat is in sight. A page
+  answers no permission request, no question of an agent and no form.
+- **The page is session text**: `0600` beside the transcript, gone with the session or with the line that has it. The
+  transcript and the log never have its contents.
