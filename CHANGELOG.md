@@ -64,6 +64,8 @@ Agents can show cards, charts, forms and pages of their own in the chat.
   one stood under it. Now the bar names the session and its device, and the chat has that room.
 - An agent that wants to interrupt a session it did not start is told that a plain message works. The refusal read as if it
   could not write there at all.
+- Hands-free no longer takes a working microphone for a silent one when the computer stands still twice while the speech
+  model loads. It opened the microphone again for nothing, and what was said at that moment was lost.
 
 ## 0.11.1 — 2026-12-29
 

@@ -443,6 +443,49 @@ export default async function run(): Promise<void> {
       hf.stop('tap');
     });
 
+    await it('nor one that was heard, and then the computer stood still again', async () => {
+      const { engine, log } = engineOf(['late']);
+      const open = engine.openSource.bind(engine);
+      engine.openSource = () => {
+        const source = open();
+        let reads = 0;
+        return {
+          ...source,
+          read: async () => {
+            const first = reads++ === 0;
+            const chunk = await source.read();
+            // Longer than a capture may be silent, right after its first chunk and within the grace.
+            if (first)
+              setTimeout(() => {
+                const until = Date.now() + 3 * DEAF_TEST_MS;
+                while (Date.now() < until);
+              }, 5);
+            return chunk;
+          },
+        };
+      };
+      const hf = handsFree({
+        engine: {
+          ...engine,
+          openRecognizer: async (options) => {
+            await pause(20);
+            const until = Date.now() + 3 * DEAF_TEST_MS;
+            while (Date.now() < until);
+            return engine.openRecognizer(options);
+          },
+        },
+        voice: null,
+        silenceSeconds: 0,
+        deafMs: DEAF_TEST_MS,
+        onSend: () => {},
+      });
+      void hf.start();
+      await pause(700);
+      expect(log.opens).toBe(1);
+      expect(log.accepted > 0).toBe(true);
+      hf.stop('tap');
+    });
+
     await it('nor one that came due with the end of the grace period', async () => {
       const { engine, log } = engineOf(['late']);
       const open = engine.openSource.bind(engine);
