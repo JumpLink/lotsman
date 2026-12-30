@@ -352,6 +352,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       peers: () => remotePeers(deviceManager.list().devices, peer.node.presence()),
       listSessions: (device) => peer.node.listSessions(device),
       readSession: (device, id, after) => peer.node.readSession(device, id, after),
+      readPagePiece: (device, id, page, at) => peer.node.readPagePiece(device, id, page, at),
       openTunnel: (device) => peer.node.openTunnel(device),
       takeOverCall: (device, method, params) => peer.node.takeOverCall(device, method, params),
       offers: peer.node.offers,

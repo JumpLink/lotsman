@@ -184,6 +184,10 @@ export function windowDevices(options: {
         running
           ? running.readSession(device, id, after)
           : Promise.reject(new Error('no node in this window')),
+      readPagePiece: (device, id, page, at) =>
+        running
+          ? running.readPagePiece(device, id, page, at)
+          : Promise.reject(new Error('no node in this window')),
     },
     sendFile: (device, bytes, offer) =>
       running ? running.sendFile(device, bytes, offer) : Promise.reject(new Error('no node in this window')),

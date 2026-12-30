@@ -71,6 +71,7 @@ app/src/core/question-state.ts
 app/src/core/quota-probe.ts
 app/src/core/quota.ts
 app/src/core/remote-pace.ts
+app/src/core/remote-pages.ts
 app/src/core/remote-peers.ts
 app/src/core/remote-rows.ts
 app/src/core/remote-source.ts

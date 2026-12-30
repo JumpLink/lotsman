@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 17:30+0100\n"
+"POT-Creation-Date: 2026-12-30 18:17+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1548,7 +1548,7 @@ msgid ""
 "port for other paired devices to reach this one (default: any free port)"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:292 app/src/frontends/cli/listen.ts:361
+#: app/src/frontends/cli/listen.ts:292 app/src/frontends/cli/listen.ts:362
 msgid "listen is still starting"
 msgstr ""
 
@@ -1556,7 +1556,7 @@ msgstr ""
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:308 app/src/frontends/gui/main.ts:620
+#: app/src/frontends/cli/listen.ts:308 app/src/frontends/gui/main.ts:621
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
@@ -1570,30 +1570,30 @@ msgid ""
 "{dir}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:374
+#: app/src/frontends/cli/listen.ts:375
 msgid ""
 "  devices: {kind} (pid {pid}) already runs the device node of this profile; "
 "not starting a second"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:384
+#: app/src/frontends/cli/listen.ts:385
 msgid "  devices: listening on port {port} for paired devices"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:393
+#: app/src/frontends/cli/listen.ts:394
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:404 app/src/frontends/cli/listen.ts:413
-#: app/src/frontends/cli/listen.ts:415
+#: app/src/frontends/cli/listen.ts:405 app/src/frontends/cli/listen.ts:414
+#: app/src/frontends/cli/listen.ts:416
 msgid "  memory: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:412
+#: app/src/frontends/cli/listen.ts:413
 msgid "Memory is fine again."
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:478
+#: app/src/frontends/cli/listen.ts:479
 #: app/src/frontends/gui/continue-strip.ts:194
 #: app/src/frontends/gui/continue-strip.ts:201
 msgid "{count} session stands still"
@@ -1601,49 +1601,49 @@ msgid_plural "{count} sessions stand still"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/cli/listen.ts:481 app/src/frontends/cli/listen.ts:487
-#: app/src/frontends/cli/listen.ts:493 app/src/frontends/cli/listen.ts:528
-#: app/src/frontends/cli/listen.ts:535 app/src/frontends/cli/listen.ts:537
-#: app/src/frontends/cli/listen.ts:564 app/src/frontends/cli/listen.ts:572
-#: app/src/frontends/cli/listen.ts:619
+#: app/src/frontends/cli/listen.ts:482 app/src/frontends/cli/listen.ts:488
+#: app/src/frontends/cli/listen.ts:494 app/src/frontends/cli/listen.ts:529
+#: app/src/frontends/cli/listen.ts:536 app/src/frontends/cli/listen.ts:538
+#: app/src/frontends/cli/listen.ts:565 app/src/frontends/cli/listen.ts:573
+#: app/src/frontends/cli/listen.ts:620
 msgid "  sessions: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:482
+#: app/src/frontends/cli/listen.ts:483
 msgid "Lotsman ended while they worked. Open Lotsman to go on with them."
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:566
+#: app/src/frontends/cli/listen.ts:567
 msgid "  sessions: a window opened now runs its chats here"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:580
+#: app/src/frontends/cli/listen.ts:581
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:587
+#: app/src/frontends/cli/listen.ts:588
 msgid "  sessions: not hosted ({reason})"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:607
+#: app/src/frontends/cli/listen.ts:608
 msgid "Agent update"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:610
+#: app/src/frontends/cli/listen.ts:611
 msgid "  agent updates: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:631
+#: app/src/frontends/cli/listen.ts:632
 msgid "  stopping: {why}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:640
+#: app/src/frontends/cli/listen.ts:641
 msgid "  window answer: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:643
+#: app/src/frontends/cli/listen.ts:644
 msgid "  window answer: {reason}"
 msgstr ""
 
@@ -3000,12 +3000,12 @@ msgstr ""
 msgid "Can be switched only with Lotsman’s Pi extension"
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:619
+#: app/src/frontends/gui/main.ts:620
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:1123
+#: app/src/frontends/gui/main.ts:1124
 msgid ""
 "Lotsman is an AI assistant for your computer that works with different "
 "providers. It answers questions, works on your files and takes care of tasks "
@@ -3813,11 +3813,11 @@ msgstr ""
 msgid "All chats"
 msgstr ""
 
-#: app/src/frontends/gui/pages.ts:68
+#: app/src/frontends/gui/pages.ts:75
 msgid "There is too little memory to open the page now."
 msgstr ""
 
-#: app/src/frontends/gui/pages.ts:93
+#: app/src/frontends/gui/pages.ts:100
 msgid "The page was closed because memory is running low."
 msgstr ""
 

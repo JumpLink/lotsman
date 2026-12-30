@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 17:30+0100\n"
+"POT-Creation-Date: 2026-12-30 18:17+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1726,7 +1726,7 @@ msgstr ""
 "Port, über den andere gekoppelte Geräte dieses erreichen (Standard: ein "
 "freier Port)"
 
-#: app/src/frontends/cli/listen.ts:292 app/src/frontends/cli/listen.ts:361
+#: app/src/frontends/cli/listen.ts:292 app/src/frontends/cli/listen.ts:362
 msgid "listen is still starting"
 msgstr "listen startet noch"
 
@@ -1734,7 +1734,7 @@ msgstr "listen startet noch"
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:308 app/src/frontends/gui/main.ts:620
+#: app/src/frontends/cli/listen.ts:308 app/src/frontends/gui/main.ts:621
 msgid "This device is still starting. Try again in a moment."
 msgstr "Dieses Gerät startet noch. Versuche es gleich noch einmal."
 
@@ -1750,7 +1750,7 @@ msgid ""
 msgstr ""
 "lotsman listen — hört auf Antworten, Fragen über {channel}, Zustand in {dir}"
 
-#: app/src/frontends/cli/listen.ts:374
+#: app/src/frontends/cli/listen.ts:375
 msgid ""
 "  devices: {kind} (pid {pid}) already runs the device node of this profile; "
 "not starting a second"
@@ -1758,24 +1758,24 @@ msgstr ""
 "  Geräte: {kind} (pid {pid}) betreibt bereits den Geräteknoten dieses "
 "Profils; ein zweiter wird nicht gestartet"
 
-#: app/src/frontends/cli/listen.ts:384
+#: app/src/frontends/cli/listen.ts:385
 msgid "  devices: listening on port {port} for paired devices"
 msgstr "  Geräte: lauscht auf Port {port} für gekoppelte Geräte"
 
-#: app/src/frontends/cli/listen.ts:393
+#: app/src/frontends/cli/listen.ts:394
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr "  Geräte: nicht gestartet ({reason}); Fragen bleiben auf diesem Gerät"
 
-#: app/src/frontends/cli/listen.ts:404 app/src/frontends/cli/listen.ts:413
-#: app/src/frontends/cli/listen.ts:415
+#: app/src/frontends/cli/listen.ts:405 app/src/frontends/cli/listen.ts:414
+#: app/src/frontends/cli/listen.ts:416
 msgid "  memory: {line}"
 msgstr "  Arbeitsspeicher: {line}"
 
-#: app/src/frontends/cli/listen.ts:412
+#: app/src/frontends/cli/listen.ts:413
 msgid "Memory is fine again."
 msgstr "Es ist wieder genug Arbeitsspeicher frei."
 
-#: app/src/frontends/cli/listen.ts:478
+#: app/src/frontends/cli/listen.ts:479
 #: app/src/frontends/gui/continue-strip.ts:194
 #: app/src/frontends/gui/continue-strip.ts:201
 msgid "{count} session stands still"
@@ -1783,25 +1783,25 @@ msgid_plural "{count} sessions stand still"
 msgstr[0] "{count} Sitzung steht still"
 msgstr[1] "{count} Sitzungen stehen still"
 
-#: app/src/frontends/cli/listen.ts:481 app/src/frontends/cli/listen.ts:487
-#: app/src/frontends/cli/listen.ts:493 app/src/frontends/cli/listen.ts:528
-#: app/src/frontends/cli/listen.ts:535 app/src/frontends/cli/listen.ts:537
-#: app/src/frontends/cli/listen.ts:564 app/src/frontends/cli/listen.ts:572
-#: app/src/frontends/cli/listen.ts:619
+#: app/src/frontends/cli/listen.ts:482 app/src/frontends/cli/listen.ts:488
+#: app/src/frontends/cli/listen.ts:494 app/src/frontends/cli/listen.ts:529
+#: app/src/frontends/cli/listen.ts:536 app/src/frontends/cli/listen.ts:538
+#: app/src/frontends/cli/listen.ts:565 app/src/frontends/cli/listen.ts:573
+#: app/src/frontends/cli/listen.ts:620
 msgid "  sessions: {line}"
 msgstr "  Sitzungen: {line}"
 
-#: app/src/frontends/cli/listen.ts:482
+#: app/src/frontends/cli/listen.ts:483
 msgid "Lotsman ended while they worked. Open Lotsman to go on with them."
 msgstr ""
 "Lotsman wurde beendet, während sie gearbeitet haben. Öffne Lotsman, um sie "
 "fortzusetzen."
 
-#: app/src/frontends/cli/listen.ts:566
+#: app/src/frontends/cli/listen.ts:567
 msgid "  sessions: a window opened now runs its chats here"
 msgstr "  Sitzungen: ein jetzt geöffnetes Fenster führt seine Chats hier aus"
 
-#: app/src/frontends/cli/listen.ts:580
+#: app/src/frontends/cli/listen.ts:581
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
@@ -1809,27 +1809,27 @@ msgstr ""
 "  Sitzungen: {kind} (PID {pid}) führt die Sitzungen dieses Profils aus; hier "
 "nicht"
 
-#: app/src/frontends/cli/listen.ts:587
+#: app/src/frontends/cli/listen.ts:588
 msgid "  sessions: not hosted ({reason})"
 msgstr "  Sitzungen: nicht hier ausgeführt ({reason})"
 
-#: app/src/frontends/cli/listen.ts:607
+#: app/src/frontends/cli/listen.ts:608
 msgid "Agent update"
 msgstr "Agent-Aktualisierung"
 
-#: app/src/frontends/cli/listen.ts:610
+#: app/src/frontends/cli/listen.ts:611
 msgid "  agent updates: {line}"
 msgstr "  Agent-Aktualisierung: {line}"
 
-#: app/src/frontends/cli/listen.ts:631
+#: app/src/frontends/cli/listen.ts:632
 msgid "  stopping: {why}"
 msgstr "  wird beendet: {why}"
 
-#: app/src/frontends/cli/listen.ts:640
+#: app/src/frontends/cli/listen.ts:641
 msgid "  window answer: {message}"
 msgstr "  Antwort aus dem Fenster: {message}"
 
-#: app/src/frontends/cli/listen.ts:643
+#: app/src/frontends/cli/listen.ts:644
 msgid "  window answer: {reason}"
 msgstr "  Antwort aus dem Fenster: {reason}"
 
@@ -3296,13 +3296,13 @@ msgstr "{at} von {all} wird entfernt …"
 msgid "Can be switched only with Lotsman’s Pi extension"
 msgstr "Nur mit Lotsmans Pi-Erweiterung schaltbar"
 
-#: app/src/frontends/gui/main.ts:619
+#: app/src/frontends/gui/main.ts:620
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 "Die Sitzungen dieses Geräts laufen in lotsman listen; übernimm sie dort."
 
-#: app/src/frontends/gui/main.ts:1123
+#: app/src/frontends/gui/main.ts:1124
 msgid ""
 "Lotsman is an AI assistant for your computer that works with different "
 "providers. It answers questions, works on your files and takes care of tasks "
@@ -4164,11 +4164,11 @@ msgstr "Eines installiert?"
 msgid "All chats"
 msgstr "Alle Chats"
 
-#: app/src/frontends/gui/pages.ts:68
+#: app/src/frontends/gui/pages.ts:75
 msgid "There is too little memory to open the page now."
 msgstr "Zum Öffnen der Seite ist gerade zu wenig Arbeitsspeicher frei."
 
-#: app/src/frontends/gui/pages.ts:93
+#: app/src/frontends/gui/pages.ts:100
 msgid "The page was closed because memory is running low."
 msgstr "Die Seite wurde geschlossen, weil der Arbeitsspeicher knapp wird."
 

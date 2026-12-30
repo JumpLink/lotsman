@@ -9,7 +9,10 @@ export function tailOf(record: SessionRecord, window: TailWindow) {
   return { head, total: turns.length, from, entries: turns.slice(from) };
 }
 
-export function sourceOf(records: () => readonly SessionRecord[]): OwnSessions {
+export function sourceOf(
+  records: () => readonly SessionRecord[],
+  page: OwnSessions['page'] = () => null,
+): OwnSessions {
   const find = (id: string) => records().find((record) => record.id === id);
   return {
     heads: () => records().map(listedOf),
@@ -21,6 +24,7 @@ export function sourceOf(records: () => readonly SessionRecord[]): OwnSessions {
       const record = find(id);
       return record && tailOf(record, window);
     },
+    page: (id, name) => (find(id) ? page(id, name) : null),
     ending: (id) => find(id)?.turns ?? [],
   };
 }

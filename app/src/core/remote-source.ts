@@ -92,6 +92,11 @@ export function remoteSource(
         (via()?.fetcher ?? own.fetcher).listSessions(device),
       readSession: (device: string, id: string, after?: number): Promise<WireTranscript> =>
         (via()?.fetcher ?? own.fetcher).readSession(device, id, after),
+      readPagePiece: async (device, id, page, at) => {
+        const fetcher = via()?.fetcher ?? own.fetcher;
+        if (!fetcher.readPagePiece) throw new Error('no page comes this way');
+        return fetcher.readPagePiece(device, id, page, at);
+      },
     },
     upload: (device, bytes, offer) => {
       const link = via();
