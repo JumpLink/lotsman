@@ -54,6 +54,7 @@ import {
 } from '@lotsman/session';
 
 import {
+  type ChatPages,
   COMPOSER_PAGES,
   composerView,
   type ComposerView,
@@ -246,7 +247,6 @@ import {
   type TurnState,
   PAGE_SAY_MAX,
   withPageWords,
-  type PageDesk,
 } from '@lotsman/core';
 
 import { ChatReset } from './chat-reset.ts';
@@ -513,7 +513,7 @@ export interface LotsmanChatOptions {
    * Opens the pages an agent shows with it (ADR 0066), for all chats of a window; goes with `showTool.pages`. Absent:
    * a card with a page says that it can only be opened where the chat runs, as for a paired device's.
    */
-  readonly pages?: PageDesk;
+  readonly pages?: ChatPages;
   /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
   readonly mcpDefaults?: readonly string[];
   /** Lets the person keep the new-chat card's switches as those names. Absent: the card does not offer it. */
@@ -1030,7 +1030,7 @@ export class LotsmanChat extends Adw.Bin {
    * (`onDraftEmptied`), so a sentence typed afterwards is the person's own.
    */
   readonly #draftDictations: DictationDraft = dictationDraft();
-  readonly #pages: PageDesk | undefined;
+  readonly #pages: ChatPages | undefined;
   readonly #leavePages: () => void;
   /** What a page last put into the entry. */
   #fromPage = '';

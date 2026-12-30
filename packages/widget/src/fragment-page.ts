@@ -5,6 +5,8 @@
  * open the button says so and opens no second one; it keeps the focus, like an answer that was given
  * (`fragment-buttons.ts`). Where no page can be opened, the reason stands there instead of the button.
  *
+ * **A page of another device is fetched first.** Then the pressed button says that it loads, and a press on it does nothing.
+ *
  * **A saved page is the person's file.** They can open it in a browser, where nothing of our box holds; that is why it
  * is saved where they say, and never opened from here.
  */
@@ -14,7 +16,7 @@ import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { _, fmt, pageFileName, type CardPage, type PageDesk } from '@lotsman/core';
+import { _, fmt, pageFileName, type CardPage, type ChatPages } from '@lotsman/core';
 
 import { CSS } from './css.ts';
 import { answerNote } from './fragment-buttons.ts';
@@ -28,16 +30,18 @@ export class FragmentPage {
     cssClasses: [CSS.fragmentInset],
   });
   readonly #page: CardPage | null;
-  readonly #desk: PageDesk | undefined;
+  readonly #desk: ChatPages | undefined;
   readonly #open: Gtk.Button;
   readonly #openWords = new Gtk.Label({ useMarkup: false });
   readonly #save: Gtk.Button;
+  readonly #saveWords = new Gtk.Label({ useMarkup: false });
+  #isFetching = false;
   readonly #note = answerNote();
   readonly #row: Gtk.Widget;
   /** What came of saving; it stands until the page itself has something to say. */
   #saved = '';
 
-  constructor(title: string, page: CardPage | null, desk: PageDesk | undefined) {
+  constructor(title: string, page: CardPage | null, desk: ChatPages | undefined) {
     this.#page = page;
     this.#desk = desk;
     this.widget.update_property([Gtk.AccessibleProperty.LABEL], [title]);
@@ -46,9 +50,9 @@ export class FragmentPage {
       this.#saved = '';
       if (page && desk) desk.open(page, _('The page is not on this device.'));
     });
-    this.#save = new Gtk.Button({ label: _('Save as File…'), cssClasses: ['flat', CSS.fragmentButton] });
+    this.#save = new Gtk.Button({ child: this.#saveWords, cssClasses: ['flat', CSS.fragmentButton] });
     this.#save.update_property([Gtk.AccessibleProperty.DESCRIPTION], [title]);
-    this.#save.connect('clicked', () => this.#saveAs());
+    this.#save.connect('clicked', () => void this.#saveAs());
     const row = new Adw.WrapBox({ childSpacing: 8, lineSpacing: 8 });
     row.append(this.#open);
     row.append(this.#save);
@@ -66,15 +70,24 @@ export class FragmentPage {
     if (!this.#desk) return this.#say(_('The page can only be opened on the device this chat runs on.'));
     const state = this.#desk.state(this.#page);
     const isOpen = state.kind === 'open';
+    const isLoading = state.kind === 'loading';
     const cannot = state.kind === 'none';
     this.#open.visible = !cannot;
     // Alone it is the way to the page, and the reason why it is the only one is read first.
     if (cannot) this.#save.remove_css_class('flat');
     else this.#save.add_css_class('flat');
     this.widget.reorder_child_after(cannot ? this.#row : this.#note, cannot ? this.#note : this.#row);
-    this.#openWords.label = isOpen ? _('Page Is Open') : _('Open Page');
+    this.#openWords.label = isOpen ? _('Page Is Open') : isLoading ? _('Loading…') : _('Open Page');
+    this.#saveWords.label = this.#isFetching ? _('Loading…') : _('Save as File…');
     // Not insensitive: that would take the focus from whoever pressed it with the keyboard.
-    this.#open.update_state([Gtk.AccessibleState.DISABLED], [isOpen]);
+    this.#open.update_state(
+      [Gtk.AccessibleState.DISABLED, Gtk.AccessibleState.BUSY],
+      [isOpen || isLoading, isLoading],
+    );
+    this.#save.update_state(
+      [Gtk.AccessibleState.DISABLED, Gtk.AccessibleState.BUSY],
+      [this.#isFetching, this.#isFetching],
+    );
     this.#open.update_property([Gtk.AccessibleProperty.DESCRIPTION], [this.#page.title]);
     const told = cannot ? state.why : state.kind === 'closed' ? state.note : null;
     this.#say([told ?? '', this.#saved].filter((line) => line !== '').join('\n'));
@@ -90,9 +103,28 @@ export class FragmentPage {
     this.update();
   }
 
-  #saveAs(): void {
-    const html = this.#page && this.#desk?.read(this.#page);
-    if (!html) return this.#tellSaved(_('The page is not on this device.'));
+  async #saveAs(): Promise<void> {
+    if (!this.#page || !this.#desk || this.#isFetching) return;
+    let html = this.#desk.read(this.#page);
+    if (html instanceof Promise) {
+      this.#isFetching = true;
+      this.#tellSaved('');
+      try {
+        html = await html;
+      } catch (error) {
+        this.#isFetching = false;
+        return this.#tellSaved(error instanceof Error ? error.message : String(error));
+      }
+      this.#isFetching = false;
+      this.update();
+      // The person went elsewhere meanwhile: no dialog over what they do now.
+      if (!this.widget.get_mapped()) return;
+    }
+    if (html === null) return this.#tellSaved(_('The page is not on this device.'));
+    this.#ask(html);
+  }
+
+  #ask(html: string): void {
     const dialog = new Gtk.FileDialog({
       title: _('Save Page'),
       initialName: pageFileName(this.#page!.title),
