@@ -59,10 +59,24 @@ owned() {
 }`;
 
 /**
+ * `own_tree`: git's folder `$dir` of the worktree at `$path` names it, where git would go by somebody else's
+ * `core.worktree`. With `extensions.worktreeConfig` on, one in the shared settings (every submodule has it) counts
+ * for each worktree: git then looks at the wrong folder and takes every file for deleted, and `git add -A` commits
+ * that. `g` is git in the repository `$common`.
+ */
+export const OWN_TREE = `
+own_tree() {
+  [ "$(g config --type=bool extensions.worktreeConfig 2>/dev/null)" = true ] || return 0
+  g config --file "$common/config" core.worktree >/dev/null 2>&1 || return 0
+  g config --file "$dir/config.worktree" core.worktree "$path"
+}`;
+
+/**
  * Files as git has them, those named in `$s/same`, with the person's filters; then what of `same`, `raw` and `new` is
  * not there, and git's own note of where the worktree is. `f`: git in the worktree `$new`, whose git folder is `$dir`.
  */
-export const CHECK_OUT_AND_NAME = `
+export const CHECK_OUT_AND_NAME = `${OWN_TREE}
+own_tree || stop failed
 # The unchanged ones last: their line ends and filters go by the .gitattributes that is there now, as they did before.
 if ! f checkout-index -q -u -z --stdin <"$s/same" >/dev/null 2>&1; then
   # A filter that fails ends it all. So the files with a filter one by one, and the others without them.

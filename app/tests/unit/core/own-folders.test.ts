@@ -619,5 +619,21 @@ export default async () => {
         expect(folders.ids()).toStrictEqual([]);
       });
     });
+
+    await it('is a tree of its own where the shared settings of a submodule name another one', async () => {
+      await bench(`git init -q -b main hub; git -C hub -c protocol.file.allow=always submodule --quiet add "$ROOT/origin.git" parts/part
+        commit hub hub; git -C hub/parts/part config extensions.worktreeConfig true`, async ({
+        root,
+        folders,
+      }) => {
+        const part = join(root, 'hub', 'parts', 'part');
+        const made = await folders.make(part, { branch: null }, never);
+        const look = 'git rev-parse --show-toplevel; git status --porcelain';
+        expect(await sh(root, `cd "${made.cwd}"; ${look}`)).toBe(`${made.cwd}\n`);
+        expect(await sh(root, `cd "${part}"; ${look}`)).toBe(`${part}\n`);
+        await made.discard();
+        expect(folders.ids()).toStrictEqual([]);
+      });
+    });
   });
 };

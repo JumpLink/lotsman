@@ -20,6 +20,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- A session's own worktree in a submodule whose settings are split per worktree (`extensions.worktreeConfig`) belongs to
+  itself. Git looked at the repository's folder there, took every file for deleted, and `git add -A` would have committed that.
 - A session of another device has one title. The header bar kept the title of the chat that was open before, and the right
   one stood under it. Now the bar names the session and its device, and the chat has that room.
 - An agent that wants to interrupt a session it did not start is told that a plain message works. The refusal read as if it

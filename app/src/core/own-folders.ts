@@ -24,6 +24,7 @@ import {
   OWN_FOLDER_LOCK,
   ownBranchName,
   OwnFolderError,
+  OWN_TREE,
   ownFolderMade,
   ownFolderName,
   ownFolderNoteFrom,
@@ -183,7 +184,7 @@ echo end`;
 export const MAKE_SCRIPT = `
 IFS= read -r common; IFS= read -r path; IFS= read -r branch; IFS= read -r start; IFS= read -r mark; IFS= read -r lock
 IFS= read -r fetched
-${QUIET_GIT}
+${QUIET_GIT}${OWN_TREE}
 ${TAKEN}
 git check-ref-format --branch "$branch" >/dev/null 2>&1 || { echo 'why name'; exit 1; }
 ! taken "$branch" || { echo 'why taken'; exit 1; }
@@ -191,7 +192,7 @@ out=$(g branch --no-track -- "$branch" "$start" 2>&1) || { said "$out"; exit 1; 
 echo branched
 unset GIT_NO_LAZY_FETCH
 out=$(g worktree add -q --lock --reason "$lock" -- "$path" "$branch" 2>&1) || { said "$out"; exit 1; }
-dir=$(git -C "$path" rev-parse --absolute-git-dir) && printf '%s\\n' "$mark" >"$dir/lotsman" || exit 1
+dir=$(git -C "$path" rev-parse --absolute-git-dir) && printf '%s\\n' "$mark" >"$dir/lotsman" && own_tree || exit 1
 # What a fetch in this worktree would have left, and where LOOK_SCRIPT reads when it was.
 [ -z "$fetched" ] || printf '%s\\tnot-for-merge\\tbranch %s\\n' "$start" "$fetched" >"$dir/FETCH_HEAD"
 echo made`;
