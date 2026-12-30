@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 17:19+0100\n"
+"POT-Creation-Date: 2026-12-30 17:30+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -4164,7 +4164,11 @@ msgstr "Eines installiert?"
 msgid "All chats"
 msgstr "Alle Chats"
 
-#: app/src/frontends/gui/pages.ts:73
+#: app/src/frontends/gui/pages.ts:68
+msgid "There is too little memory to open the page now."
+msgstr "Zum Öffnen der Seite ist gerade zu wenig Arbeitsspeicher frei."
+
+#: app/src/frontends/gui/pages.ts:93
 msgid "The page was closed because memory is running low."
 msgstr "Die Seite wurde geschlossen, weil der Arbeitsspeicher knapp wird."
 
