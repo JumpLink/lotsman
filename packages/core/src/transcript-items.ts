@@ -129,7 +129,12 @@ export interface AgentItem {
   readonly text: string;
   readonly at: string;
   /** Data the agent showed (ADR 0065), checked. Always an item of its own. */
-  readonly fragment?: { readonly id: string; readonly data: Fragment };
+  readonly fragment?: {
+    readonly id: string;
+    readonly data: Fragment;
+    /** The page of a `page` block (ADR 0066), by the name it is kept under. Absent: it could not be kept. */
+    readonly page?: string;
+  };
 }
 
 /**
@@ -647,11 +652,16 @@ function toItem(run: Run): TranscriptItem {
         : { kind: 'user', ...said, at: run.at, ...steered };
     }
     case 'agent': {
-      const { id, data } = run.entry.fragment ?? {};
+      const { id, data, page } = run.entry.fragment ?? {};
       const read = id === undefined ? null : readFragment(data);
       return id === undefined || read === null
         ? { kind: 'agent', text, at: run.at }
-        : { kind: 'agent', text, at: run.at, fragment: { id, data: read } };
+        : {
+            kind: 'agent',
+            text,
+            at: run.at,
+            fragment: { id, data: read, ...(page === undefined ? {} : { page }) },
+          };
     }
     case 'system':
       return {

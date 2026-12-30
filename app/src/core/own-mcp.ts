@@ -114,7 +114,11 @@ export function isOwnMcp(server: McpServer): boolean {
 }
 
 /** The tool an agent shows a fragment with (ADR 0065). */
-export const SHOW_TOOL: Required<ShowTool> = { server: OWN_MCP_NAME, tool: 'lotsman_show', ours: isOwnMcp };
+export const SHOW_TOOL = {
+  server: OWN_MCP_NAME,
+  tool: 'lotsman_show',
+  ours: isOwnMcp,
+} satisfies ShowTool;
 
 /** What `start`, `resume`, the window and chat requests add to their `mcpServers`: one entry or none. */
 export function liveOwnMcp(settingsFile: string): McpServer | null {

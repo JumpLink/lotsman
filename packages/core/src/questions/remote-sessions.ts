@@ -22,6 +22,7 @@ import {
   archivedIds,
   byRecency,
   isAgentChild,
+  isPageName,
   type Delivery,
   type EntryKind,
   type EntryFragment,
@@ -229,7 +230,7 @@ export function toWireEntry(entry: TranscriptEntry): WireEntry {
       ? { delivery: { of: delivery.of.slice(0, DELIVERY_MAX), state: cap(delivery.state, 40) } }
       : {}),
     // Shown to the person, so it is no tool input that stays here.
-    ...(fragment ? { fragment: { id: fragment.id, data: fragment.data } } : {}),
+    ...(fragment ? { fragment: { ...fragment } } : {}),
     ...(answers ? { answers: { fragment: answers.fragment, values: [...answers.values] } } : {}),
   };
 }
@@ -331,7 +332,13 @@ function wireExtras(
       : {}),
     // One this version cannot read is its text. The data is what the check built, not what was sent.
     ...(shown && isText(fragment?.['id'], FRAGMENT_ID_MAX)
-      ? { fragment: { id: fragment['id'], data: shown } }
+      ? {
+          fragment: {
+            id: fragment['id'],
+            data: shown,
+            ...(isPageName(fragment['page']) ? { page: fragment['page'] } : {}),
+          },
+        }
       : {}),
     ...(answers ? { answers } : {}),
   };

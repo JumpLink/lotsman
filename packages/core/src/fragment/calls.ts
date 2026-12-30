@@ -15,6 +15,9 @@
  * **One call, one fragment.** Agents tell a call more than once: a load replays it, and a script's calls are
  * listed again with each update of the script. The id comes from the call, and the record is asked before a
  * fragment is added, so a restart in between changes nothing.
+ *
+ * **A page** (ADR 0066) is taken out of the call, or read from the file it names, and kept beside the transcript before
+ * the line is made. The line has its name. When that fails, the line says so by having none.
  */
 
 import type { SessionId, SessionUpdate, ToolCall, ToolCallUpdate } from '@lotsman/acp/types';
@@ -23,6 +26,7 @@ import type { EntryFragment, TranscriptEntry } from '@lotsman/session';
 
 import { reportedCalls } from '../transcript.ts';
 import { checkFragment, fragmentText } from './fragment.ts';
+import { pageName, readPageFile, type PageSource } from './page.ts';
 
 /** The tool an agent shows a fragment with, as the host has it. */
 export interface ShowTool {
@@ -34,6 +38,16 @@ export interface ShowTool {
    * server itself, so its name is enough. A host whose person can add servers has to say it.
    */
   readonly ours?: (server: McpServer) => boolean;
+  /** The host's surface can open a page (ADR 0066). Goes with `ShowToolOptions.pages`. */
+  readonly pages?: boolean;
+}
+
+/** Where pages come from and go to. */
+export interface FragmentPages {
+  /** The session's own folders: a page's file lies in one of them. */
+  readonly folders: (sessionId: SessionId) => readonly string[];
+  /** Keep a page under `name`. Throws when it cannot. */
+  readonly keep: (sessionId: SessionId, name: string, html: string) => void;
 }
 
 export interface FragmentCallsOptions {
@@ -42,6 +56,8 @@ export interface FragmentCallsOptions {
   readonly servers: (sessionId: SessionId) => readonly McpServer[];
   /** What is on record for a session. */
   readonly record: (sessionId: SessionId) => readonly TranscriptEntry[];
+  /** Absent: a call with a page is an ordinary row. */
+  readonly pages?: FragmentPages;
 }
 
 /** Whether `tool` is in a session with `servers`: the server of its name is there, and it is ours. */
@@ -176,10 +192,13 @@ export class FragmentCalls {
     const known = what.shown.length > 0 ? this.#known(sessionId) : [];
     let row = what.row;
     for (const { id, input } of what.shown) {
-      const check = checkFragment(input);
+      const check = checkFragment(input, { pages: this.#options.pages !== undefined });
       if (!check.ok) continue;
-      const fragment = added(known, id, check.fragment);
-      if (fragment === null) continue;
+      const html = check.page === null ? null : this.#read(sessionId, check.page);
+      const lost = check.page !== null && html === null;
+      const found = added(known, id, check.fragment, html === null ? undefined : pageName(html), lost);
+      if (found === null) continue;
+      const fragment = html === null ? found : this.#kept(sessionId, found, html);
       known.push(fragment);
       lines.push({
         kind: 'agent',
@@ -195,6 +214,21 @@ export class FragmentCalls {
     return lines;
   }
 
+  #read(sessionId: SessionId, page: PageSource): string | null {
+    if ('html' in page) return page.html;
+    return readPageFile(page.file, this.#options.pages?.folders(sessionId) ?? []);
+  }
+
+  #kept(sessionId: SessionId, fragment: EntryFragment, html: string): EntryFragment {
+    try {
+      this.#options.pages!.keep(sessionId, fragment.page!, html);
+      return fragment;
+    } catch {
+      const { page: _page, ...rest } = fragment;
+      return rest;
+    }
+  }
+
   #known(sessionId: SessionId): EntryFragment[] {
     return this.#options.record(sessionId).flatMap((entry) => (entry.fragment ? [entry.fragment] : []));
   }
@@ -208,13 +242,24 @@ interface Shown {
 
 /**
  * The fragment for the call `id`, or `null` when it is there already. Some providers begin their ids anew
- * with each answer (`call_0`): the same id with other data is another call, and gets a number.
+ * with each answer (`call_0`): the same id with other data or another `page` is another call, and gets a number.
+ * `lost`: it had a page that cannot be read, which is what a call told again looks like once its file is gone.
  */
-function added(known: readonly EntryFragment[], id: string, data: unknown): EntryFragment | null {
+function added(
+  known: readonly EntryFragment[],
+  id: string,
+  data: unknown,
+  page: string | undefined,
+  lost: boolean,
+): EntryFragment | null {
   const json = JSON.stringify(data);
   const same = known.filter((one) => one.id === id || one.id.startsWith(`${id}~`));
-  if (same.some((one) => JSON.stringify(one.data) === json)) return null;
-  return { id: same.length === 0 ? id : `${id}~${same.length + 1}`, data };
+  if (same.some((one) => JSON.stringify(one.data) === json && (lost || one.page === page))) return null;
+  return {
+    id: same.length === 0 ? id : `${id}~${same.length + 1}`,
+    data,
+    ...(page === undefined ? {} : { page }),
+  };
 }
 
 /** The fragment's line has the data; a failed call showed nothing and needs none. */

@@ -194,6 +194,7 @@ import personAsk from './unit/core/person-ask.test.ts';
 import fragment from './unit/core/fragment.test.ts';
 import showTool from './unit/mcp/show-tool.test.ts';
 import fragmentCalls from './unit/core/fragment-calls.test.ts';
+import fragmentPage from './unit/core/fragment-page.test.ts';
 import fragmentAnswer from './unit/core/fragment-answer.test.ts';
 import fragmentChart from './unit/core/fragment-chart.test.ts';
 import fragmentForm from './unit/core/fragment-form.test.ts';
@@ -465,6 +466,7 @@ run({
   personAsk,
   fragment,
   fragmentCalls,
+  fragmentPage,
   fragmentAnswer,
   fragmentChart,
   fragmentForm,

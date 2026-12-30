@@ -9,6 +9,8 @@ import type { ChartType } from './chart.ts';
 import type { Checker } from './checker.ts';
 import { SLIDERS_FORMAT, readSliders, slidersText, type SlidersBlock } from './sliders.ts';
 import { FORM_FORMAT, formText, readForm, type FormBlock } from './form.ts';
+import { _ } from '../i18n.ts';
+import { PAGE_FORMAT } from './page.ts';
 
 export const BLOCKS_MAX = 12;
 const TEXT_MAX = 2_000;
@@ -92,6 +94,11 @@ export interface ButtonsBlock {
   readonly items: readonly string[];
 }
 
+/** Where the page stands in the fragment. What it is, a file beside the transcript, is not in the data (`page.ts`). */
+export interface PageBlock {
+  readonly kind: 'page';
+}
+
 export type FragmentBlock =
   | TextBlock
   | FiguresBlock
@@ -100,7 +107,8 @@ export type FragmentBlock =
   | ChartBlock
   | ButtonsBlock
   | FormBlock
-  | SlidersBlock;
+  | SlidersBlock
+  | PageBlock;
 export type BlockKind = FragmentBlock['kind'];
 type Of<K extends BlockKind> = Extract<FragmentBlock, { kind: K }>;
 
@@ -335,6 +343,13 @@ const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
     read: readSliders,
     text: (sliders) => slidersText(sliders, inline),
   },
+
+  page: {
+    format: PAGE_FORMAT,
+    fields: [],
+    read: () => ({}),
+    text: () => `- ▸ ${inline(_('HTML page'))}`,
+  },
 };
 
 /** The blocks the person can change, so that somebody has to keep what they did. */
@@ -348,6 +363,10 @@ export const isAnswerable = (block: FragmentBlock): block is LiveBlock =>
 
 export const BLOCK_KIND_NAMES = Object.keys(BLOCK_KINDS) as readonly BlockKind[];
 
+/** The kinds a host has: without `pages` it cannot open one, and nobody is told of that kind. */
+export const blockKinds = (pages: boolean): readonly BlockKind[] =>
+  pages ? BLOCK_KIND_NAMES : BLOCK_KIND_NAMES.filter((kind) => kind !== 'page');
+
 export const isBlockKind = (value: unknown): value is BlockKind =>
   typeof value === 'string' && Object.hasOwn(BLOCK_KINDS, value);
 
@@ -358,10 +377,11 @@ export function readBlock(
   checker: Checker,
   value: unknown,
   path: string,
+  kinds: readonly BlockKind[],
 ): { readonly kind: BlockKind | null; readonly block: FragmentBlock | null } {
   const kind = (value as { readonly kind?: unknown } | null | undefined)?.kind;
-  if (!isBlockKind(kind)) {
-    checker.problem(`${path}.kind`, `must be one of ${BLOCK_KIND_NAMES.join(', ')}`);
+  if (!isBlockKind(kind) || !kinds.includes(kind)) {
+    checker.problem(`${path}.kind`, `must be one of ${kinds.join(', ')}`);
     return { kind: null, block: null };
   }
   const { fields, read } = BLOCK_KINDS[kind];

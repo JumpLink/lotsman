@@ -918,6 +918,7 @@ interface AgentClientHandle {
   readonly client: AcpClient;
   readonly agentGroup?: string;
   readonly keepTmpFor?: AgentHandle['keepTmpFor'];
+  readonly tmpFolder?: AgentHandle['tmpFolder'];
   readonly wire?: AgentHandle['wire'];
   readonly toolsListed?: AgentHandle['toolsListed'];
   close(): void | Promise<void>;
@@ -1339,6 +1340,14 @@ export class AgentSession {
           // A subagent runs with the servers of its chat.
           servers: (id) => this.#activeMcp(this.#parents.get(id)?.parent ?? id),
           record: (id) => this.#history?.read(id) ?? [],
+          ...(options.showTool.pages && options.history?.keepPage
+            ? {
+                pages: {
+                  folders: (id) => this.#foldersOf(id),
+                  keep: (id, name, html) => this.#history!.keepPage!(id, name, html),
+                },
+              }
+            : {}),
         })
       : null;
     this.#source = options.source ?? 'host';
@@ -4075,6 +4084,15 @@ export class AgentSession {
     this.#record(sessionId, this.#withPromptRef(sessionId, entries));
     // The step that just ended may have been the one a line waited for.
     if (notification.sessionId === sessionId && !this.#midAnswer(sessionId)) this.#flushNotes(sessionId);
+  }
+
+  /** What belongs to the session alone: where it works, and the temporary folder of its agent. */
+  #foldersOf(sessionId: SessionId): string[] {
+    const parent = this.#parents.get(sessionId)?.parent;
+    const cwdOf = (id: SessionId) =>
+      this.#session?.id === id ? this.#session.cwd : this.#sessionCwd.get(id);
+    const folders = [cwdOf(parent ?? sessionId), this.#handle?.tmpFolder];
+    return folders.filter((folder) => folder !== undefined);
   }
 
   #toEntries(notification: SessionNotification): TranscriptEntry[] {

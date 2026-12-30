@@ -1582,7 +1582,20 @@ export {
   readAnswer,
   type FragmentAnswers,
 } from './fragment/answer.ts';
-export { FragmentCalls, type FragmentCallsOptions, type ShowTool } from './fragment/calls.ts';
+export {
+  FragmentCalls,
+  type FragmentCallsOptions,
+  type FragmentPages,
+  type ShowTool,
+} from './fragment/calls.ts';
+export {
+  PAGE_INLINE_BYTES,
+  PAGE_MAX_BYTES,
+  pageFileProblem,
+  pageName,
+  readPageFile,
+  type PageSource,
+} from './fragment/page.ts';
 export { figureColumns } from './fragment/figures-grid.ts';
 export {
   barRange,
@@ -1596,7 +1609,7 @@ export {
   type ChartType,
   type ChartScale,
 } from './fragment/chart.ts';
-export { showTool, type ShowToolOptions } from './fragment/show-tool.ts';
+export { pageFolders, showTool, type ShowToolOptions } from './fragment/show-tool.ts';
 export {
   firstDay,
   FORM_TEXT_MAX,
@@ -1622,6 +1635,7 @@ export {
 } from './fragment/sliders.ts';
 export {
   BLOCK_KIND_NAMES,
+  blockKinds,
   chartTable,
   isLive,
   isBlockKind,
@@ -1632,6 +1646,7 @@ export {
   type ChartBlock,
   type Figure,
   type FragmentBlock,
+  type PageBlock,
   type ProgressItem,
 } from './fragment/blocks.ts';
 export {

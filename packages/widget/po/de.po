@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 14:17+0100\n"
+"POT-Creation-Date: 2026-12-30 16:19+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -205,23 +205,23 @@ msgstr ""
 "In dieser Sitzung muss der Agent vor jeder Handlung fragen, und er ließ sich "
 "nicht darauf einstellen. Es wurde nichts gesendet."
 
-#: packages/core/src/agent-session.ts:2330 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:2339 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr "Der Chat wird gerade schon zurückgesetzt."
 
-#: packages/core/src/agent-session.ts:2332
+#: packages/core/src/agent-session.ts:2341
 msgid "The chat is on its way to another account."
 msgstr "Der Chat zieht gerade zu einem anderen Konto um."
 
-#: packages/core/src/agent-session.ts:2349
+#: packages/core/src/agent-session.ts:2358
 msgid "The message is still being sent. Try again in a moment."
 msgstr "Die Nachricht wird noch gesendet. Versuch es gleich noch einmal."
 
-#: packages/core/src/agent-session.ts:2354
+#: packages/core/src/agent-session.ts:2363
 msgid "The agent cannot go back to this message."
 msgstr "Der Agent kann nicht zu dieser Nachricht zurück."
 
-#: packages/core/src/agent-session.ts:2369
+#: packages/core/src/agent-session.ts:2378
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
@@ -229,7 +229,7 @@ msgstr ""
 "Der Agent ist zurückgegangen, aber der gespeicherte Verlauf ließ sich nicht "
 "kürzen: {reason}"
 
-#: packages/core/src/agent-session.ts:2436
+#: packages/core/src/agent-session.ts:2445
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
@@ -237,40 +237,40 @@ msgstr ""
 "Der Agent kann nicht zurück, solange er arbeitet. Stoppe die Arbeit oder "
 "warte sie ab und versuch es dann noch einmal."
 
-#: packages/core/src/agent-session.ts:2437
+#: packages/core/src/agent-session.ts:2446
 msgid "The agent did not go back: {reason}"
 msgstr "Der Agent ist nicht zurückgegangen: {reason}"
 
-#: packages/core/src/agent-session.ts:2442
+#: packages/core/src/agent-session.ts:2451
 msgid "Still running: {names}"
 msgstr "Es läuft noch: {names}"
 
-#: packages/core/src/agent-session.ts:3306
+#: packages/core/src/agent-session.ts:3315
 msgid "Its folder cannot be changed now."
 msgstr "Der Ordner lässt sich gerade nicht ändern."
 
-#: packages/core/src/agent-session.ts:3331
-#: packages/core/src/agent-session.ts:3399
+#: packages/core/src/agent-session.ts:3340
+#: packages/core/src/agent-session.ts:3408
 msgid "The folder cannot be created here."
 msgstr "Der Ordner lässt sich hier nicht anlegen."
 
-#: packages/core/src/agent-session.ts:3336
+#: packages/core/src/agent-session.ts:3345
 msgid "The folder could not be created: {reason}"
 msgstr "Der Ordner konnte nicht angelegt werden: {reason}"
 
-#: packages/core/src/agent-session.ts:3342
+#: packages/core/src/agent-session.ts:3351
 msgid "This agent cannot go on with a chat in another folder."
 msgstr "Dieser Agent kann einen Chat nicht in einem anderen Ordner fortsetzen."
 
-#: packages/core/src/agent-session.ts:3360
+#: packages/core/src/agent-session.ts:3369
 msgid "The chat could not be opened in {folder}: {reason}"
 msgstr "Der Chat ließ sich in {folder} nicht öffnen: {reason}"
 
-#: packages/core/src/agent-session.ts:3456
+#: packages/core/src/agent-session.ts:3465
 msgid "This chat cannot go on with another account."
 msgstr "Dieser Chat kann nicht mit einem anderen Konto weitergehen."
 
-#: packages/core/src/agent-session.ts:3466
+#: packages/core/src/agent-session.ts:3475
 msgid ""
 "The agent is still working or waits for your answer. Change the account when "
 "it has finished."
@@ -278,22 +278,22 @@ msgstr ""
 "Der Agent arbeitet noch oder wartet auf deine Antwort. Wechsle das Konto, "
 "wenn er fertig ist."
 
-#: packages/core/src/agent-session.ts:3469
+#: packages/core/src/agent-session.ts:3478
 msgid ""
 "Work still runs in the background. Change the account when it has ended."
 msgstr ""
 "Im Hintergrund läuft noch etwas. Wechsle das Konto, wenn es fertig ist."
 
-#: packages/core/src/agent-session.ts:3507
-#: packages/core/src/agent-session.ts:3525
+#: packages/core/src/agent-session.ts:3516
+#: packages/core/src/agent-session.ts:3534
 msgid "Another chat was opened meanwhile."
 msgstr "Inzwischen wurde ein anderer Chat geöffnet."
 
-#: packages/core/src/agent-session.ts:3508
+#: packages/core/src/agent-session.ts:3517
 msgid "The chat was closed meanwhile."
 msgstr "Inzwischen wurde der Chat geschlossen."
 
-#: packages/core/src/agent-session.ts:3534
+#: packages/core/src/agent-session.ts:3543
 msgid ""
 "The chat could not be opened with {account}, so it stays where it was: "
 "{reason}"
@@ -301,7 +301,7 @@ msgstr ""
 "Der Chat ließ sich mit {account} nicht öffnen und bleibt deshalb, wo er war: "
 "{reason}"
 
-#: packages/core/src/agent-session.ts:4477
+#: packages/core/src/agent-session.ts:4495
 #: packages/core/src/host/child-chat.ts:256
 msgid "The message did not go through: {reason}"
 msgstr "Die Nachricht ist nicht angekommen: {reason}"
@@ -2424,6 +2424,11 @@ msgstr ""
 msgid "This was answered already, so nothing was sent."
 msgstr "Das wurde schon beantwortet, deshalb wurde nichts gesendet."
 
+#: packages/core/src/fragment/blocks.ts:351
+#: packages/widget/src/fragment-card.ts:101
+msgid "HTML page"
+msgstr "HTML-Seite"
+
 #. TRANSLATORS: The decimal sign of numbers in your language, as in 18.5
 #: packages/core/src/fragment/chart.ts:71
 msgctxt "decimal sign"
@@ -3554,7 +3559,7 @@ msgstr ""
 "Dieser Chat geht in {folder} weiter. Sein früherer Ordner {from} ist nicht "
 "mehr da."
 
-#: packages/core/src/rewind.ts:199
+#: packages/core/src/rewind.ts:206
 msgid ""
 "The chat is being reset, so this message was not sent. Send it again in a "
 "moment."
@@ -3980,7 +3985,7 @@ msgstr "Aufgabe „{id}“ braucht den Parameter „{name}“"
 msgid "Ended: {title}"
 msgstr "Beendet: {title}"
 
-#: packages/core/src/transcript-items.ts:720
+#: packages/core/src/transcript-items.ts:730
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
