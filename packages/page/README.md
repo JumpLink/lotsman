@@ -16,6 +16,8 @@ Licence: **LGPL-3.0-or-later** (`LICENSE`, `COPYING` in this directory). Not on 
 | `box.ts` | The command line that shuts a viewer in |
 | `html.ts` | The second wall inside: the policy, the frame, where a page may go |
 | `limits.ts`, `lines.ts` | 2 MB for a page, 1 GB of memory, 64 KB for a message, and how many |
+| `page-process.ts` | `openPage`: start a viewer, hand it the page, hear it, know why it ended |
+| `viewer/` | The program with GTK 4, libadwaita and WebKitGTK. The only part with `gi://` |
 | `outcome.ts` | Why there is no page or why it is gone, in the person's words |
 
 ## The two walls
@@ -30,5 +32,49 @@ Licence: **LGPL-3.0-or-later** (`LICENSE`, `COPYING` in this directory). Not on 
 ## What a page may say
 
 `parent.postMessage(…)`, any JSON up to 64 KB. Two messages are wishes, with the names of MCP Apps: `ui/open-link` with
-`params.url`, and `ui/message` with `params.content`. **A wish is only told to the app.** Nothing is opened or sent: the
+`params.url`, and `ui/message` with `params.content`. A link the person presses is the first of them. **A wish is only told to the app.** Nothing is opened or sent: the
 app shows it to the person, and they decide.
+
+## Opening a page
+
+```ts
+import { madeByText, openPage, pageEndText } from '@lotsman/page';
+
+const page = openPage({
+  viewer: '/usr/share/my-app/lotsman-page-viewer.gjs.mjs',
+  page: { html, title, madeBy: madeByText('Claude Code'), theme: 'dark', appId: 'org.example.App', parent },
+  slice: 'app-my-app.slice',
+  onReport: (report) => {
+    // `shown`, `loaded`, `refused`, `data`, and the two wishes: `link` and `say`.
+  },
+});
+const end = await page.ended; // never rejects
+const why = pageEndText(end); // a sentence for the person, or null when the page was closed on purpose
+```
+
+- **The viewer is a program you build and ship beside yours**, one per page:
+  `gjsify build node_modules/@lotsman/page/src/viewer/main.ts --app gjs --outfile dist/lotsman-page-viewer.gjs.mjs`.
+  It needs GJS, GTK 4 and libadwaita under `/usr`, and WebKitGTK 6.0, which is optional: without it `end` says so.
+- `parent` is your window as `xdg-foreign` names it (`GdkWayland.WaylandToplevel.export_handle`).
+- The header bar is the viewer's, with your `madeBy` in it, and it is always there. `title` is the agent's.
+- `page.send(json)`, `page.setTheme(…)`, `page.answers('page', ms)`, `page.close()`. None of them waits for the page.
+- When your program ends, however it ends, the page ends with it.
+
+## Tests
+
+The pure half is tested with the app (`app/tests/unit/page`), on Node and GJS. The box itself:
+
+```sh
+<headless compositor> gjsify workspace @lotsman/page test:box     # needs $WAYLAND_DISPLAY, about 25 s per runtime
+```
+
+`tests/pages/hostile.html` tries every way out it knows, `tests/programs/hostile-program.js` does the same as a program.
+A server on this computer and a file with a made-up secret are the witnesses. Control runs without the box show that the
+witnesses notice. **These tests cannot be skipped**: where a part of the box is missing, they fail and name it.
+
+## What is left
+
+- A page can draw anything below the header bar, also something that looks like your app. The bar is how a person tells.
+- A page has no accessibility bus: a screen reader finds nothing in it. Say what matters outside.
+- The viewer speaks to the person's compositor. A bug in WebKit that a page can use gets it that far, and no further than
+  what a Wayland window may do.
