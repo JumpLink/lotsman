@@ -61,15 +61,24 @@
   <rect x="40" y="46" width="16" height="24" rx="4" fill="url(#glass)"/>
   <path d="M44 70 L51 46 H55 L48 70 Z" fill="#ffffff" opacity="0.35"/>
 
-  <!-- front window: the pilot, looking ahead -->
+  <!-- front window: the pilot, a captain with a braid over her shoulder, a hand on the wheel -->
   <g clip-path="url(#window-clip)">
     <rect x="60" y="44" width="36" height="28" fill="url(#glass)"/>
-    <path d="M60 76 C60 67 66 66 74 66 C82 66 86 68 86 76 Z" fill="#1a5fb4"/>
-    <circle cx="74" cy="60" r="8" fill="#ffbe6f"/>
-    <circle cx="82" cy="61" r="2" fill="#ffbe6f"/>
-    <path d="M66 58 H70 C70 63 74 64 81 64 C80 70 68 70 66 61 Z" fill="#63452c"/>
-    <path d="M65 55 C61 48 70 47 74 47 C80 47 86 49 83 55 Z" fill="#ffffff"/>
-    <path d="M65 54 H83 L88 57.5 A1 1 0 0 1 87.5 59 H80 L78 58 H65 Z" fill="#241f31"/>
+    <path d="M70 58 H75.5 V68 H70 Z" fill="#ffa348"/>
+    <path d="M67 51 H79.5 V56.5 L81.3 59.4 L79.7 60 C79.7 63 78 64.5 75.5 64.5 C70 64.5 67 62 67 57 Z" fill="#ffbe6f"/>
+    <circle cx="77.6" cy="58" r="0.9" fill="#241f31"/>
+    <path d="M61 76 C61 69 64 67 69.5 66 C71 68 74.5 68 76 66 C81 67 83 70 83 76 Z" fill="#1a5fb4"/>
+    <path d="M65 53.5 H75 C74.5 56.5 73 57.5 72 58.5 C71.5 61 70 62.5 68 62.5 C65.5 60.5 64.5 57 65 53.5 Z" fill="#c64600"/>
+    <circle cx="66.5" cy="61.5" r="3" fill="#c64600"/>
+    <circle cx="65.5" cy="65.3" r="2.8" fill="#c64600"/>
+    <circle cx="66.5" cy="69" r="2.5" fill="#c64600"/>
+    <path d="M64 63.6 L68 63.2 M63.8 67.3 L68.2 67" stroke="#63452c" stroke-width="0.9"/>
+    <path d="M65.5 52.5 C61.5 47 68 46.5 73 46.5 C78 46.5 83 47.5 80.5 52.5 Z" fill="#ffffff"/>
+    <path d="M65 51.7 H80.5 L85.6 54.4 A0.8 0.8 0 0 1 85.2 55.8 H79 L77.5 55 H65 Z" fill="#241f31"/>
+    <path d="M90.5 70.5 V60.5 M90.5 70.5 L82.5 64.5" stroke="#63452c" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="90.5" cy="70.5" r="7" fill="none" stroke="#865e3c" stroke-width="2.5"/>
+    <path d="M73 71 L81.5 68" stroke="#1a5fb4" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="84" cy="66.6" r="2.5" fill="#ffbe6f"/>
   </g>
 
   <!-- hull, from the rail down: light on the fender's edge, rubber fender, side, line, bottom paint -->
