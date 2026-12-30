@@ -209,6 +209,7 @@ packages/core/src/questions/question-card.ts
 packages/core/src/questions/question-line.ts
 packages/core/src/questions/question-target.ts
 packages/core/src/questions/question.ts
+packages/core/src/questions/remote-page.ts
 packages/core/src/questions/remote-sessions.ts
 packages/core/src/questions/remote-view.ts
 packages/core/src/questions/strings.ts

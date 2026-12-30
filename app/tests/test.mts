@@ -253,6 +253,7 @@ import handsFreeTest from './unit/core/hands-free.test.ts';
 import spokenQuestionTest from './unit/core/spoken-question.test.ts';
 import spokenNoticesTest from './unit/core/spoken-notices.test.ts';
 import pageSessionsTest from './unit/core/page-sessions.test.ts';
+import remotePageTest from './unit/core/remote-page.test.ts';
 import spokenStartTest from './unit/core/spoken-start.test.ts';
 import voiceNoticesTest from './unit/core/voice-notices.test.ts';
 import voiceCommandsTest from './unit/core/voice-commands.test.ts';
@@ -525,6 +526,7 @@ run({
   spokenQuestionTest,
   spokenNoticesTest,
   pageSessionsTest,
+  remotePageTest,
   spokenStartTest,
   voiceNoticesTest,
   voiceCommandsTest,

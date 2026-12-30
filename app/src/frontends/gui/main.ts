@@ -606,6 +606,7 @@ const windowNode = windowDevices({
   sessions: {
     heads: () => mySessions.heads(),
     tail: (id, window) => mySessions.tail(id, window),
+    page: (id, name) => mySessions.page(id, name),
     running: (id) => sessionService.status(id) === 'running',
     agentRuns: (id) => sessionService.runsAgent(id),
   },

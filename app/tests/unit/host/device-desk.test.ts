@@ -22,6 +22,8 @@ import {
   SessionService,
   allowRights,
   denyRights,
+  fetchPage,
+  pageName,
   connectLink,
   linkedDevices,
   listenLink,
@@ -107,6 +109,8 @@ function record(id: string, turns: TranscriptEntry[]): SessionRecord {
   });
   return { ...base, turns };
 }
+
+const PAGE = `<!doctype html><p>${'synthetic page '.repeat(20_000)}`;
 
 const VIEW = {
   tool: 'synthetic_tool',
@@ -228,7 +232,13 @@ export default async () => {
           answered.push(`${id}:${text}`);
           return { mode: 'allowed', message: 'ok', question: null, run: null };
         },
-        sessions: { ...sourceOf(() => records), running: () => false },
+        sessions: {
+          ...sourceOf(
+            () => records,
+            (id, name) => (id === 'ses_a' && name === pageName(PAGE) ? PAGE : null),
+          ),
+          running: () => false,
+        },
         takeOver: {
           describe: (id) => (id === 'ses_a' ? { agent: 'pi', cwd: '/synthetic/home/project-x' } : null),
           blocker: () => null,
@@ -270,6 +280,7 @@ export default async () => {
         peers: () => remotePeers([{ id: desktop.id, name: 'Test Desktop' }], listenNode.presence()),
         listSessions: (device) => listenNode.listSessions(device),
         readSession: (device, id, after) => listenNode.readSession(device, id, after),
+        readPagePiece: (device, id, page, at) => listenNode.readPagePiece(device, id, page, at),
         answer: async (id, text) => {
           const mirror = bookB.read().find((q) => q.id === id);
           if (!mirror) return 'no such question';
@@ -327,6 +338,20 @@ export default async () => {
           .call('devices.read', { device: desktop.id, id: 'ses_a', after: -1 })
           .catch((error: Error) => void (bad = error.message));
         expect(bad).toBe('bad position');
+
+        // A page (ADR 0066), piece by piece through `listen`, which only passes them on.
+        const piece = (id: string, at: number) =>
+          source.fetcher.readPagePiece!(desktop.id, id, pageName(PAGE), at);
+        const page = await fetchPage(pageName(PAGE), (at) => piece('ses_a', at));
+        expect(page === PAGE).toBe(true);
+        const codeOf = (work: Promise<unknown>) =>
+          work.then(
+            () => 'served',
+            (error: { code?: string; message: string }) => error.code ?? error.message,
+          );
+        expect(await codeOf(piece('ses_b', 0))).toBe('unknown-page');
+        expect(await codeOf(piece('ses_a', PAGE.length))).toBe('unknown-page');
+        expect(await codeOf(piece('ses_a', -1))).toBe('bad position');
 
         await until(() => bookB.read().length === 1, 'the mirror');
         // An unchanged list stays the same array for the window, and only its tag crosses the link.
@@ -390,6 +415,7 @@ export default async () => {
           .listSessions(desktop.id)
           .catch((error: unknown) => void (code = (error as { code?: unknown }).code));
         expect(code).toBe('forbidden');
+        expect(await codeOf(piece('ses_a', 0))).toBe('forbidden');
         expect(await remote.refresh(desktop.id, 'Test Desktop', true)).toBe(true);
         expect(remote.has(desktop.id, 'ses_a')).toBe(false);
       } finally {

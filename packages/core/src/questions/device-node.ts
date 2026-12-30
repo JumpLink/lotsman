@@ -44,6 +44,7 @@ import {
 import {
   archivedIds,
   isAgentChild,
+  isPageName,
   type ListedSession,
   type TailWindow,
   type TranscriptTail,
@@ -90,6 +91,7 @@ import {
   type WireSession,
   type WireTranscript,
 } from './remote-sessions.ts';
+import { METHOD_PAGE, toWirePagePiece } from './remote-page.ts';
 import { WINDOW_ID_PREFIX, WINDOW_USER } from './window-publish.ts';
 import {
   METHOD_ROUND,
@@ -284,6 +286,9 @@ export interface DeviceNodeOptions {
   };
 }
 
+/** For the channel that stays when two were dialled: it was there 4 to 8 ms later. Who waits sees "Loading…". */
+const OTHER_CHANNEL_MS = 1_000;
+
 /**
  * Where the node reads the sessions it serves, on every call. **Other devices ask every two seconds, for as
  * long as their window is open**, so neither answer may cost a pass over the transcripts.
@@ -293,6 +298,8 @@ export interface SessionSource {
   heads(): readonly ListedSession[];
   /** The end of one session's transcript for `s.read`; `undefined` for a session that is not served. */
   tail(sessionId: string, window: TailWindow): TranscriptTail | undefined;
+  /** A page of a line of this session (ADR 0066); `null` for one that is not served or not kept. Absent: none is. */
+  page?(sessionId: string, name: string): string | null;
   /** Whether a turn runs in this session now; absent: never said. */
   running?(sessionId: string): boolean;
   /** Whether an agent of its own runs for this session, working or not; absent: never said. */
@@ -620,7 +627,8 @@ export class DeviceNode {
   // ─── in: what a device asks of us ─────────────────────────────────────────────────────────────
 
   async #handle(method: string, params: unknown, who: Device): Promise<unknown> {
-    if (method === METHOD_SESSIONS || method === METHOD_READ) return this.#serveSessions(method, params, who);
+    if (method === METHOD_SESSIONS || method === METHOD_READ || method === METHOD_PAGE)
+      return this.#serveSessions(method, params, who);
     if (TakeOverServer.serves(method)) return this.#takes.handle(method, params, who);
     if (method === METHOD_OFFER) {
       try {
@@ -692,8 +700,9 @@ export class DeviceNode {
   }
 
   /**
-   * `s.list` and `s.read` (ADR 0034 §4): the list is read now, not at connect, so a `view` taken away
-   * applies to the next call. Only lines of the records cross, never tool input or images.
+   * `s.list`, `s.read` (ADR 0034 §4) and `s.page` (ADR 0066): the list is read now, not at connect, so a `view` taken away
+   * applies to the next call. Only lines of the records cross, never tool input or images; a page only when it is
+   * asked for by the name on its line.
    */
   #serveSessions(method: string, params: unknown, who: Device): unknown {
     const device = this.#options.devices.get(who.id);
@@ -733,6 +742,7 @@ export class DeviceNode {
     const id = p['id'];
     const after = p['after'];
     if (!isString(id, 200)) throw new RpcError('malformed', 'id is required');
+    if (method === METHOD_PAGE) return this.#servePage(id, p);
     if (after !== undefined && !(Number.isInteger(after) && (after as number) >= 0))
       throw new RpcError('malformed', 'after is an index');
     const tail = this.#options.sessions?.tail(id, {
@@ -741,6 +751,15 @@ export class DeviceNode {
     });
     if (!tail) throw new RpcError('unknown-session', `there is no session ${id}`);
     return toWireTranscript(tail);
+  }
+
+  #servePage(id: string, { page: name, at }: Readonly<Record<string, unknown>>): unknown {
+    if (!isPageName(name) || !Number.isSafeInteger(at) || (at as number) < 0)
+      throw new RpcError('malformed', 'page is a name and at a position');
+    const html = this.#options.sessions?.page?.(id, name) ?? null;
+    const piece = html === null ? null : toWirePagePiece(html, at as number);
+    if (!piece) throw new RpcError('unknown-page', 'there is no such page');
+    return piece;
   }
 
   /**
@@ -761,6 +780,42 @@ export class DeviceNode {
     const transcript = parseWireTranscript(reply);
     if (!transcript || transcript.id !== id) throw new Error('a malformed transcript');
     return transcript;
+  }
+
+  /**
+   * The piece of a page there from byte `at` on (`s.page`), as it came: `fetchPage` checks it. When both
+   * sides dialled at once, one of the two channels is closed as a duplicate with what was asked on it, a moment after the
+   * device was there and sometimes some ms before the other one is. The piece is asked for once more on that one: reading
+   * it twice changes nothing.
+   */
+  async readPagePiece(deviceId: string, id: string, page: string, at: number): Promise<unknown> {
+    const ask = async (): Promise<unknown> => {
+      await this.#otherChannel(deviceId);
+      return this.#request(deviceId, METHOD_PAGE, { id, page, at });
+    };
+    try {
+      return await ask();
+    } catch (error) {
+      if ((error as { code?: unknown }).code !== 'closed') throw error;
+      return ask();
+    }
+  }
+
+  /** Resolves when there is a channel to the device, or after `OTHER_CHANNEL_MS` without one. */
+  #otherChannel(deviceId: string): Promise<void> {
+    if (this.connected(deviceId)) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = (): void => {
+        clearTimeout(timer);
+        this.#endpoint.off('channel', look);
+        resolve();
+      };
+      const look = (): void => {
+        if (this.connected(deviceId)) done();
+      };
+      const timer = setTimeout(done, OTHER_CHANNEL_MS);
+      this.#endpoint.on('channel', look);
+    });
   }
 
   async #request(deviceId: string, method: string, params: unknown, timeoutMs?: number): Promise<unknown> {

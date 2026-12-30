@@ -48,9 +48,10 @@ export interface PagePorts {
   readonly open: (page: CardPage, html: string, calls: PageCalls) => OpenedPage;
 }
 
-/** `note`: why it is not open any more, or could not be. */
+/** `note`: why it is not open any more, or could not be. `loading`: it is on its way from another device. */
 export type PageState =
   | { readonly kind: 'closed'; readonly note: string | null }
+  | { readonly kind: 'loading' }
   | { readonly kind: 'open' }
   | { readonly kind: 'none'; readonly why: string };
 
@@ -64,8 +65,31 @@ export interface PageListener {
 type Card = Pick<CardPage, 'session' | 'fragment'>;
 const keyOf = ({ session, fragment }: Card): string => `${session}\u0000${fragment}`;
 
-export class PageDesk {
+/** What a chat has of the desk: the pages of its own sessions, wherever those are kept. */
+export interface ChatPages {
+  state(card: Card): PageState;
+  /** The page itself, to save it; `null` when it is not there. One from another device is fetched, and rejects with a sentence. */
+  read(card: Pick<CardPage, 'session' | 'name'>): string | null | Promise<string | null>;
+  /** The person pressed. `gone`: the sentence when it is not on this device. */
+  open(card: CardPage, gone: string): void;
+  close(which?: (card: Card) => boolean, note?: string | null): number;
+  listen(listener: PageListener): () => void;
+  subscribe(changed: () => void): () => void;
+}
+
+/**
+ * Fetches a page from another device: `null` when `isWanted` said that nobody waits for it any more. Rejects with a
+ * sentence for the person.
+ */
+export type PageLoader = (
+  session: SessionId,
+  name: string,
+  isWanted: () => boolean,
+) => Promise<string | null>;
+
+export class PageDesk implements ChatPages {
   readonly #ports: PagePorts;
+  readonly #loading = new Map<string, Card>();
   readonly #open = new Map<string, { readonly card: Card; readonly page: OpenedPage }>();
   readonly #notes = new Map<string, string>();
   readonly #listeners = new Set<PageListener>();
@@ -82,6 +106,7 @@ export class PageDesk {
 
   state(card: Card): PageState {
     if (this.#open.has(keyOf(card))) return { kind: 'open' };
+    if (this.#loading.has(keyOf(card))) return { kind: 'loading' };
     const why = this.#ports.why();
     return why === null
       ? { kind: 'closed', note: this.#notes.get(keyOf(card)) ?? null }
@@ -99,9 +124,72 @@ export class PageDesk {
     this.#notes.delete(key);
     const html = this.read(card);
     if (html === null) return this.#note(key, gone);
+    this.#show(card, html);
+  }
+
+  /**
+   * The pages of another device, `place`: the same desk, with a way to fetch them. Its sessions are kept apart from those
+   * here, which may have the same ids after one moved over.
+   */
+  from(place: string, load: PageLoader): ChatPages {
+    const start = `${place}\u0001`;
+    const there = <T extends { readonly session: SessionId }>(card: T): T => ({
+      ...card,
+      session: start + card.session,
+    });
+    const ownId = (session: SessionId): SessionId | null =>
+      session.startsWith(start) ? session.slice(start.length) : null;
+    return {
+      state: (card) => this.state(there(card)),
+      read: ({ session, name }) => load(session, name, () => true),
+      open: (card) => void this.#fetch(there(card), (isWanted) => load(card.session, card.name, isWanted)),
+      close: (which = () => true, note = null) =>
+        this.close(({ session, fragment }) => {
+          const id = ownId(session);
+          return id !== null && which({ session: id, fragment });
+        }, note),
+      listen: ({ shows, say }) =>
+        this.listen({
+          shows: (session) => {
+            const id = ownId(session);
+            return id !== null && shows(id);
+          },
+          say,
+        }),
+      subscribe: (changed) => this.subscribe(changed),
+    };
+  }
+
+  async #fetch(card: CardPage, load: (isWanted: () => boolean) => Promise<string | null>): Promise<void> {
+    const key = keyOf(card);
+    if (this.state(card).kind !== 'closed') return;
+    this.#notes.delete(key);
+    this.#loading.set(key, card);
+    this.#tell();
+    // Closed meanwhile, or closed and pressed again: then this one is over.
+    const isWanted = (): boolean => this.#loading.get(key) === card;
+    let html: string | null = null;
+    let note: string | null = null;
+    try {
+      html = await load(isWanted);
+    } catch (error) {
+      note = error instanceof Error ? error.message : String(error);
+    }
+    if (!isWanted()) return;
+    this.#loading.delete(key);
+    // Who went to another chat meanwhile does not get a window over it.
+    if (html === null || !this.#listener(card.session)) return this.#note(key, note);
+    this.#show(card, html);
+  }
+
+  #listener(session: SessionId): PageListener | undefined {
+    return [...this.#listeners].find((one) => one.shows(session));
+  }
+
+  #show(card: CardPage, html: string): void {
+    const key = keyOf(card);
     if (this.#ports.isAlone?.()) this.close();
-    const listener = (): PageListener | undefined =>
-      [...this.#listeners].find((one) => one.shows(card.session));
+    const listener = (): PageListener | undefined => this.#listener(card.session);
     // Its card stands for this one opening: the next one of the same page has another object.
     const mine = { ...card };
     const isOpen = (): boolean => this.#open.get(key)?.card === mine;
@@ -120,15 +208,20 @@ export class PageDesk {
     this.#tell();
   }
 
-  /** Close those `which` names, all without it. Their cards say `note`. */
+  /** Close those `which` names, all without it, and stop fetching them. Their cards say `note`. */
   close(which: (card: Card) => boolean = () => true, note: string | null = null): number {
+    const coming = [...this.#loading].filter(([, card]) => which(card));
+    for (const [key] of coming) {
+      this.#loading.delete(key);
+      if (note !== null) this.#notes.set(key, note);
+    }
     const going = [...this.#open].filter(([, { card }]) => which(card));
     for (const [key, { page }] of going) {
       this.#open.delete(key);
       if (note !== null) this.#notes.set(key, note);
       page.close();
     }
-    if (going.length > 0) this.#tell();
+    if (going.length + coming.length > 0) this.#tell();
     return going.length;
   }
 

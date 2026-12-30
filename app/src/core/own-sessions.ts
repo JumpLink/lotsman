@@ -20,6 +20,7 @@ import {
 } from '@lotsman/session';
 
 export interface OwnSessions extends Pick<SessionSource, 'heads' | 'tail'> {
+  page(id: string, name: string): string | null;
   head(id: string): ListedSession | undefined;
   /** The last lines of one session: how its last turn ended. */
   ending(id: string): readonly TranscriptEntry[];
@@ -27,7 +28,7 @@ export interface OwnSessions extends Pick<SessionSource, 'heads' | 'tail'> {
 
 /** `flush`: write what this process holds back first (`TurnWriter`), so that a reader sees what was said. */
 export function ownSessions(
-  store: Pick<SessionStore, 'heads' | 'head' | 'tail'>,
+  store: Pick<SessionStore, 'heads' | 'head' | 'tail' | 'page'>,
   flush: () => void = () => undefined,
 ): OwnSessions {
   const isOwn = (head: Pick<SessionRecord, 'principal'>): boolean => head.principal === LOCAL_PRINCIPAL;
@@ -47,6 +48,10 @@ export function ownSessions(
       return head && isOwn(head) ? head : undefined;
     },
     tail,
+    page: (id, name) => {
+      const head = store.head(id);
+      return head && isOwn(head) ? store.page(id, name) : null;
+    },
     ending: (id) => tail(id, { max: READ_WINDOW })?.entries ?? [],
   };
 }
