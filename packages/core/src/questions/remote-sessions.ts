@@ -479,6 +479,8 @@ export interface SessionFetcher {
   /** The same array as last time when nothing changed there (`KnownLists`); not to be written to. */
   listSessions(device: string): Promise<WireSession[]>;
   readSession(device: string, id: string, after?: number): Promise<WireTranscript>;
+  /** One piece of a page there, unchecked (`fetchPage`). Absent: no page comes this way. */
+  readPagePiece?(device: string, id: string, page: string, at: number): Promise<unknown>;
 }
 
 /** One device's sessions as the viewer last heard them. */

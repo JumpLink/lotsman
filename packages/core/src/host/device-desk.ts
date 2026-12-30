@@ -11,6 +11,8 @@
  * - `devices.peers`: the paired devices the node knows, `{id, name, online}`.
  * - `devices.list {device, have?}` / `devices.read {device, id, after?}`: what `s.list`/`s.read` answered, with
  *   the same short answer to a window that has the list already (`listAnswer`).
+ * - `devices.page {device, id, page, at}`: one piece of a page (`s.page`, ADR 0066), passed on as it came. This process
+ *   keeps nothing of it; the window checks the whole.
  * - `devices.answer {id, text}`: answer a mirror (`R…`) as `lotsman answer` would; the result's message.
  * - `devices.take-over {device, method, params}`: one step of a take-over the window drives (ADR 0040), only
  *   `s.take` … `s.release`. The answer is `{value}`, or `{refused: {code, message}}` for the device's no:
@@ -40,6 +42,7 @@ import {
   type OfferSource,
   type SessionOffer,
 } from '../questions/offer-link.ts';
+import { OLD_HOST } from '../questions/remote-page.ts';
 import {
   KnownLists,
   listAnswer,
@@ -112,6 +115,7 @@ export const DEVICE_OPS = [
   'devices.peers',
   'devices.list',
   'devices.read',
+  'devices.page',
   'devices.answer',
   'devices.take-over',
   'devices.offer-prepare',
@@ -176,6 +180,17 @@ export async function callDevices(
         text(args['device'], 'device'),
         text(args['id'], 'session id'),
         after as number | undefined,
+      );
+    }
+    case 'devices.page': {
+      const at = args['at'];
+      if (!Number.isSafeInteger(at) || (at as number) < 0) throw new Error('bad position');
+      if (!desk.readPagePiece) throw new Error('no page comes through this host');
+      return desk.readPagePiece(
+        text(args['device'], 'device'),
+        text(args['id'], 'session id'),
+        text(args['page'], 'page'),
+        at as number,
       );
     }
     case 'devices.answer': {
@@ -291,6 +306,16 @@ export function linkedDevices(caller: LinkCaller): LinkedDevices {
         const transcript = parseWireTranscript(reply);
         if (!transcript || transcript.id !== id) throw new Error('a malformed transcript');
         return transcript;
+      },
+      readPagePiece: async (device, id, page, at) => {
+        try {
+          return await caller.call('devices.page', { device, id, page, at });
+        } catch (error) {
+          // A host from before the call says exactly this, without a code: it runs since before an update.
+          if (error instanceof Error && error.message === 'unknown call devices.page')
+            throw Object.assign(new Error(error.message), { code: OLD_HOST });
+          throw error;
+        }
       },
     },
     answer: async (id, text) => {

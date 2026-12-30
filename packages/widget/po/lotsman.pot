@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 17:19+0100\n"
+"POT-Creation-Date: 2026-12-30 18:17+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2813,40 +2813,40 @@ msgstr ""
 msgid "the run ended before an answer"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:656
+#: packages/core/src/questions/device-node.ts:661
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:679
+#: packages/core/src/questions/device-node.ts:684
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:706
+#: packages/core/src/questions/device-node.ts:712
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:870
+#: packages/core/src/questions/device-node.ts:901
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:891
+#: packages/core/src/questions/device-node.ts:922
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1075
+#: packages/core/src/questions/device-node.ts:1106
 #: packages/core/src/questions/remote-view.ts:77
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1077
+#: packages/core/src/questions/device-node.ts:1108
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1078
+#: packages/core/src/questions/device-node.ts:1109
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1098
+#: packages/core/src/questions/device-node.ts:1129
 msgid "the device that asked it is revoked"
 msgstr ""
 
@@ -2926,6 +2926,33 @@ msgstr ""
 
 #: packages/core/src/questions/offer-link.ts:355
 msgid "The Lotsman window on {device} did not answer."
+msgstr ""
+
+#: packages/core/src/questions/remote-page.ts:137
+msgid "{device} does not show its sessions to this device."
+msgstr ""
+
+#: packages/core/src/questions/remote-page.ts:138
+msgid "The page is not on {device} any more."
+msgstr ""
+
+#: packages/core/src/questions/remote-page.ts:139
+msgid "Lotsman on {device} is too old to send pages. Update it there."
+msgstr ""
+
+#: packages/core/src/questions/remote-page.ts:140
+msgid ""
+"The background service of Lotsman on this device is older than this window. "
+"Restart it."
+msgstr ""
+
+#: packages/core/src/questions/remote-page.ts:141
+msgid "What {device} sent is not this page."
+msgstr ""
+
+#: packages/core/src/questions/remote-page.ts:142
+msgid ""
+"The page did not arrive from {device}. Check the connection and try again."
 msgstr ""
 
 #: packages/core/src/questions/remote-view.ts:78

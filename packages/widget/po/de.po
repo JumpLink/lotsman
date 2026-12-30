@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 17:19+0100\n"
+"POT-Creation-Date: 2026-12-30 18:17+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -3126,40 +3126,40 @@ msgstr "keine Antwort rechtzeitig, die Aufgabe lief ohne dich weiter"
 msgid "the run ended before an answer"
 msgstr "der Lauf endete vor einer Antwort"
 
-#: packages/core/src/questions/device-node.ts:656
+#: packages/core/src/questions/device-node.ts:661
 msgid "{device} may not answer this {kind} question"
 msgstr "{device} darf diese Frage (Art: {kind}) nicht beantworten"
 
-#: packages/core/src/questions/device-node.ts:679
+#: packages/core/src/questions/device-node.ts:684
 msgid "the answer was taken; the session is continuing"
 msgstr "Die Antwort wurde angenommen; die Sitzung läuft weiter"
 
-#: packages/core/src/questions/device-node.ts:706
+#: packages/core/src/questions/device-node.ts:712
 msgid "{device} does not show its sessions to you"
 msgstr "{device} zeigt dir seine Sitzungen nicht"
 
-#: packages/core/src/questions/device-node.ts:870
+#: packages/core/src/questions/device-node.ts:901
 msgid "{device} is not connected; the question stays open"
 msgstr "{device} ist nicht verbunden; die Frage bleibt offen"
 
-#: packages/core/src/questions/device-node.ts:891
+#: packages/core/src/questions/device-node.ts:922
 msgid "{id} was answered on {device}"
 msgstr "{id} wurde auf {device} beantwortet"
 
-#: packages/core/src/questions/device-node.ts:1075
+#: packages/core/src/questions/device-node.ts:1106
 #: packages/core/src/questions/remote-view.ts:77
 msgid "answered on {device}"
 msgstr "beantwortet auf {device}"
 
-#: packages/core/src/questions/device-node.ts:1077
+#: packages/core/src/questions/device-node.ts:1108
 msgid "expired on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgelaufen"
 
-#: packages/core/src/questions/device-node.ts:1078
+#: packages/core/src/questions/device-node.ts:1109
 msgid "cancelled on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgebrochen"
 
-#: packages/core/src/questions/device-node.ts:1098
+#: packages/core/src/questions/device-node.ts:1129
 msgid "the device that asked it is revoked"
 msgstr "das Gerät, das sie gestellt hat, wurde widerrufen"
 
@@ -3253,6 +3253,38 @@ msgstr ""
 #: packages/core/src/questions/offer-link.ts:355
 msgid "The Lotsman window on {device} did not answer."
 msgstr "Das Lotsman-Fenster auf {device} hat nicht geantwortet."
+
+#: packages/core/src/questions/remote-page.ts:137
+msgid "{device} does not show its sessions to this device."
+msgstr "{device} zeigt diesem Gerät seine Sitzungen nicht."
+
+#: packages/core/src/questions/remote-page.ts:138
+msgid "The page is not on {device} any more."
+msgstr "Die Seite ist nicht mehr auf {device}."
+
+#: packages/core/src/questions/remote-page.ts:139
+msgid "Lotsman on {device} is too old to send pages. Update it there."
+msgstr ""
+"Lotsman auf {device} ist zu alt, um Seiten zu schicken. Aktualisiere es dort."
+
+#: packages/core/src/questions/remote-page.ts:140
+msgid ""
+"The background service of Lotsman on this device is older than this window. "
+"Restart it."
+msgstr ""
+"Der Hintergrunddienst von Lotsman auf diesem Gerät ist älter als dieses "
+"Fenster. Starte ihn neu."
+
+#: packages/core/src/questions/remote-page.ts:141
+msgid "What {device} sent is not this page."
+msgstr "Was {device} geschickt hat, ist nicht diese Seite."
+
+#: packages/core/src/questions/remote-page.ts:142
+msgid ""
+"The page did not arrive from {device}. Check the connection and try again."
+msgstr ""
+"Die Seite von {device} ist nicht angekommen. Prüfe die Verbindung und "
+"versuche es noch einmal."
 
 #: packages/core/src/questions/remote-view.ts:78
 msgid "expired"
@@ -5541,6 +5573,9 @@ msgstr "Verbrauch: {description}"
 #: packages/widget/src/usage-indicator.ts:238
 msgid "Usage"
 msgstr "Verbrauch"
+
+#~ msgid "Loading…"
+#~ msgstr "Wird geladen …"
 
 #~ msgid "The page wanted to add too much text to your message."
 #~ msgstr "Die Seite wollte zu viel Text in deine Nachricht schreiben."

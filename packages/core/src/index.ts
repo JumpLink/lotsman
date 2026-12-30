@@ -1613,6 +1613,7 @@ export {
 export {
   PAGE_SAY_MAX,
   PageDesk,
+  type ChatPages,
   pageFileName,
   withPageWords,
   type CardPage,
@@ -1943,6 +1944,17 @@ export {
 } from './task/gate.ts';
 export type { QuestionChannel, QuestionMessage } from './questions/channel.ts';
 export { CHANNEL_NAMES, type ChannelName } from './questions/channel.ts';
+export {
+  fetchPage,
+  METHOD_PAGE,
+  OLD_HOST,
+  PAGE_PIECE_BYTES,
+  RemotePageError,
+  remotePageText,
+  toWirePagePiece,
+  type PageProblemThere,
+  type WirePagePiece,
+} from './questions/remote-page.ts';
 export {
   DEVICE_LISTEN_HOST,
   DeviceNode,
