@@ -10,6 +10,21 @@ export { PAGE_MAX_BYTES };
 /** Everything of the page together: the viewer, WebKit's processes and bubblewrap. No swap on top. */
 export const PAGE_MEMORY_MAX = 1024 * MIB;
 
+/**
+ * No less, whatever the device has. A page of 2 MB, a long table, needs 530 MB on a phone's screen and ends at 512; a
+ * small form needs 150 (measured 2026-12-30).
+ */
+export const PAGE_MEMORY_MIN = 640 * MIB;
+
+/**
+ * What one page may use on a device with `totalBytes`: an eighth. A page that runs away is at its limit in a second,
+ * before anybody looks at the memory, so on 6 GB it must not be able to take what is usually free there.
+ */
+export function pageMemoryMax(totalBytes: number): number {
+  const share = Math.floor(totalBytes / 8 / MIB) * MIB;
+  return Math.min(PAGE_MEMORY_MAX, Math.max(PAGE_MEMORY_MIN, share));
+}
+
 /** Processes and threads. A page in WebKit has about 80; a fork loop ends here. */
 export const PAGE_TASKS_MAX = 256;
 

@@ -11,6 +11,8 @@ export {
   MESSAGE_MAX_CHARS,
   PAGE_MAX_BYTES,
   PAGE_MEMORY_MAX,
+  PAGE_MEMORY_MIN,
+  pageMemoryMax,
   PAGE_TASKS_MAX,
   sizeProblem,
   type SizeProblem,

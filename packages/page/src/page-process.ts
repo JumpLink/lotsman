@@ -12,7 +12,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 
-import { currentSandboxFacts, isSandboxed, outOfMemoryIn, ownUnit, which } from '@lotsman/core';
+import { currentSandboxFacts, isSandboxed, memTotalFrom, outOfMemoryIn, ownUnit, which } from '@lotsman/core';
 
 import {
   bwrapArgv,
@@ -24,7 +24,7 @@ import {
   type Box,
   type PageScope,
 } from './box.ts';
-import { barText, LINE_MAX_CHARS, PAGE_MEMORY_MAX, sizeProblem } from './limits.ts';
+import { barText, LINE_MAX_CHARS, pageMemoryMax, sizeProblem } from './limits.ts';
 import { Allowance, LineReader } from './lines.ts';
 import type { PageEnd, PageProblem } from './outcome.ts';
 import {
@@ -55,7 +55,7 @@ export interface PageOptions {
   readonly page: OpenRequest;
   /** Where the limits of all pages and agents together are, for example `app-lotsman.slice`. */
   readonly slice?: string;
-  /** Less memory than `PAGE_MEMORY_MAX`, in bytes. */
+  /** Less memory than `pageMemoryMax` allows here, in bytes. */
   readonly memoryMax?: number;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly onReport?: (report: PageReport) => void;
@@ -137,7 +137,7 @@ export class PageProcess {
       unit: this.unit,
       owner: ownUnit(),
       ...(options.slice === undefined ? {} : { slice: options.slice }),
-      ...(options.memoryMax === undefined ? {} : { memoryMax: options.memoryMax }),
+      memoryMax: Math.min(options.memoryMax ?? Infinity, memoryMaxHere()),
     });
   }
 
@@ -177,7 +177,7 @@ export class PageProcess {
     this.#stop({ why: 'stopped' });
   }
 
-  #start(box: Box, scope: PageScope): void {
+  #start(box: Box, scope: LimitedScope): void {
     const env = this.#options.env ?? process.env;
     const [program, ...args] = viewerArgv(box, scope);
     const child = spawn(program!, args, { stdio: ['pipe', 'pipe', 'pipe'], env: outerEnv(env) });
@@ -242,9 +242,9 @@ export class PageProcess {
   }
 
   /** The viewer runs. Is it under the limit it was started with? Then it gets the page. */
-  #handOver(scope: PageScope): void {
+  #handOver(scope: LimitedScope): void {
     const limit = limitOf(this.pid, scope.unit);
-    if (limit === null || limit > PAGE_MEMORY_MAX) return this.#stop({ why: 'no-page', problem: 'scope' });
+    if (limit === null || limit > scope.memoryMax) return this.#stop({ why: 'no-page', problem: 'scope' });
     this.#opened = true;
     // Cut here, not refused there: a viewer drops a line that is not in order, without a word.
     const { page } = this.#options;
@@ -318,6 +318,19 @@ export class PageProcess {
     this.#end = end;
     this.#settle(end);
   }
+}
+
+type LimitedScope = PageScope & { readonly memoryMax: number };
+
+/** What one page may use on this device. Where the kernel does not say what it has, the least. */
+function memoryMaxHere(): number {
+  let total: number | null = null;
+  try {
+    total = memTotalFrom(readFileSync('/proc/meminfo', 'utf8'));
+  } catch {
+    // Not Linux, where no page opens anyway.
+  }
+  return pageMemoryMax(total ?? 0);
 }
 
 /** The memory limit of the scope `pid` runs in, as the kernel has it; `null` when it is not `unit`, or has none. */
