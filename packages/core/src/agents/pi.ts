@@ -13,6 +13,7 @@
 
 import { _ } from '../i18n.ts';
 import type { McpServer } from '@lotsman/acp';
+import { serversFor } from './flatpak-self.ts';
 import type { AgentCommand } from './stdio.ts';
 
 export const PI_COMMAND: AgentCommand = {
@@ -66,7 +67,10 @@ export function takesMcpFromEnv(command: AgentCommand): boolean {
 /** `command` with the servers in its environment, when it is a launcher that needs them that way. */
 export function withMcpEnv(command: AgentCommand, servers: readonly McpServer[]): AgentCommand {
   if (!takesMcpFromEnv(command) || servers.length === 0) return command;
-  return { ...command, env: { ...command.env, [MCP_SERVERS_ENV]: JSON.stringify(piMcpServers(servers)) } };
+  return {
+    ...command,
+    env: { ...command.env, [MCP_SERVERS_ENV]: JSON.stringify(piMcpServers(serversFor(command, servers))) },
+  };
 }
 
 /** Where to get Pi and its adapter. Shown when `pi-acp` is not on PATH; `pi-acp` needs `pi` on PATH too. */

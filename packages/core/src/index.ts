@@ -362,11 +362,13 @@ export {
   hostCwdArgv,
   hostProbeArgv,
   isSandboxed,
+  runsOnHost,
   shellPathArgv,
   shellRunArgv,
   toHostCommand,
   type SandboxFacts,
 } from './agents/sandbox.ts';
+export { flatpakApp, insideForm, outsideForm, serversFor, type FlatpakApp } from './agents/flatpak-self.ts';
 export {
   nextAgentScope,
   outOfMemoryIn,
