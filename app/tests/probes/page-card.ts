@@ -8,7 +8,8 @@
  * - `LOTSMAN_PROBE_LOCALE=<dir>`: with the catalogues in this folder (German: `LANGUAGE=de LC_ALL=de_DE.UTF-8`).
  *
  * Cases: nothing opens by itself; one press opens one page and the button keeps the focus; how it ended stands on the
- * card; what a page says lands in the entry of its chat, behind the person's words, and is never sent; without a box, on another device and without the page there is a reason and no button that does nothing; names
+ * card; what a page says lands in the entry of its chat, behind the person's words, and is never sent; a page of another device is fetched first, and the
+ * pressed button says so; without a box, without a way to the other device and without the page there is a reason and no button that does nothing; names
  * for a screen reader; 44 px to press; the window never gets wider; nothing is drawn while it rests. Exits 1 when a
  * case fails.
  *
@@ -27,9 +28,12 @@ import {
   PageDesk,
   standInCommand,
   type CardPage,
+  type ChatPages,
   type PageCalls,
 } from '@lotsman/core';
 import { newSession, type TranscriptEntry } from '@lotsman/session';
+
+import { RemotePages } from '../../src/core/remote-pages.ts';
 
 // Reached past the barrel on purpose: the probe measures the view itself.
 import { LotsmanChat } from '../../../packages/widget/src/chat.ts';
@@ -101,7 +105,7 @@ function desk(why: string | null = null) {
   return { pages, opened };
 }
 
-async function stage(entries: readonly TranscriptEntry[], pages?: PageDesk) {
+async function stage(entries: readonly TranscriptEntry[], pages?: ChatPages) {
   const view = new TranscriptView(pages ? { pages: { desk: pages, session: () => 'ses_fixture' } } : {});
   view.setAgentName('Agent');
   const window = new Adw.Window({ defaultWidth: WIDTH, defaultHeight: HEIGHT, content: view.widget });
@@ -257,6 +261,69 @@ async function talking(): Promise<void> {
   pages.close();
 }
 
+/** A chat of another device: the way to it is pretended, and answers when the case says so. */
+async function elsewhere(): Promise<void> {
+  const { pages, opened } = desk();
+  const asked: { answer: (piece: unknown) => void; fail: (code: string) => void }[] = [];
+  const remote = new RemotePages(pages, {
+    readPagePiece: () =>
+      new Promise((answer, reject) => {
+        asked.push({ answer, fail: (code) => reject(Object.assign(new Error('no'), { code })) });
+      }),
+  });
+  remote.update([{ id: 'd1', name: 'Test Desktop', sessions: [{ id: 'ses_fixture' }] }]);
+  const there = remote.on('d1');
+  there.listen({ shows: () => true, say: () => undefined });
+  const { view, window, buttons, words, says } = await stage(
+    [
+      show('p1', 'The rooms side by side'),
+      show('p2', 'The way there, hour by hour'),
+      show('p3', 'What to pack'),
+    ],
+    there,
+  );
+  const [open, save, second, , third] = buttons();
+  const [toOpen, toSave] = [words(open!), words(save!)];
+  check('nothing is fetched before the person presses', asked.length === 0, asked.length);
+  open!.grab_focus();
+  open!.emit('clicked');
+  open!.emit('clicked');
+  save!.emit('clicked');
+  save!.emit('clicked');
+  await pause(200);
+  check('one press fetches once, and saving once', asked.length === 2, asked.length);
+  check(
+    'the pressed buttons say so and the first keeps the focus',
+    words(open!) !== toOpen && words(save!) !== toSave && window.focusWidget === open,
+    `${words(open!)} · ${words(save!)}`,
+  );
+  check('loading draws nothing', await rests(window), 'still');
+  second!.emit('clicked');
+  third!.emit('clicked');
+  asked[2]!.fail('unknown-method');
+  asked[3]!.fail('closed');
+  await pause(100);
+  check(
+    'an old version and a break each have their sentence',
+    says('Test Desktop') === 2,
+    says('Test Desktop'),
+  );
+  shoot(window, 'from-there');
+  check('the window keeps its width with them', window.get_width() === WIDTH, `${window.get_width()} px`);
+  const html = '<p>x';
+  asked[0]!.answer({ size: 4, at: 0, data: GLib.base64_encode(new TextEncoder().encode(html)) });
+  asked[1]!.fail('forbidden');
+  await pause(100);
+  // Not the page the card is named after: it is not opened, and the card says so.
+  check('what is not that page is not opened', opened.length === 0, opened.length);
+  check('both can be pressed again', words(open!) === toOpen && words(save!) === toSave, words(open!));
+  check('each has its sentence', says('Test Desktop') === 3, says('Test Desktop'));
+  check('the window still keeps its width', window.get_width() === WIDTH, `${window.get_width()} px`);
+  shoot(window, 'from-there-refused');
+  window.destroy();
+  view.release();
+}
+
 async function cannot(): Promise<void> {
   const why = 'Pages cannot be opened on this system yet.';
   const box = await stage([say('Here:'), show('p1', 'The rooms side by side')], desk(why).pages);
@@ -268,7 +335,11 @@ async function cannot(): Promise<void> {
   shoot(box.window, 'no-box');
   box.window.destroy();
   const away = await stage([say('Here:'), show('p1', 'The rooms side by side')]);
-  check('on another device: a reason and no button', away.buttons().length === 0, away.buttons().length);
+  check(
+    'without a way to the other device: a reason and no button',
+    away.buttons().length === 0,
+    away.buttons().length,
+  );
   shoot(away.window, 'other-device');
   away.window.destroy();
   const lost = await stage([say('Here:'), show('p1', 'W'.repeat(100), [], false)], desk().pages);
@@ -283,6 +354,7 @@ async function cannot(): Promise<void> {
 
 opening()
   .then(talking)
+  .then(elsewhere)
   .then(cannot)
   .catch((error: unknown) => check('the probe ran', false, error instanceof Error ? error.stack : error))
   .finally(() => loop.quit());

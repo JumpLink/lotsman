@@ -10,9 +10,13 @@
  * LOTSMAN_STATE_DIR=/tmp/smoke/state node /tmp/standin-device.mjs   # before `listen` starts
  * ```
  *
+ * `STANDIN_PAGE=<file>`: the agent of that session showed this HTML file as a page (ADR 0066), served when it is asked for.
+ *
  * Synthetic only: a throwaway identity in memory, a made-up session, no agent. Never point
  * `LOTSMAN_STATE_DIR` at a real profile: the stand-in adds itself there as a paired device.
  */
+
+import { readFileSync } from 'node:fs';
 
 import { DeviceList, PairingSession, PeerEndpoint, generateIdentity, parsePairingUri } from '@gjsify/peer';
 import {
@@ -23,7 +27,10 @@ import {
   SessionService,
   LinkCaller,
   allowRights,
+  checkFragment,
   denyRights,
+  fragmentText,
+  pageName,
   parseHostInfo,
   serveHostLink,
   type AgentSessionOptions,
@@ -31,7 +38,7 @@ import {
   type Question,
   type QuestionBook,
 } from '@lotsman/core';
-import { newSession, type SessionRecord } from '@lotsman/session';
+import { newSession, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
 import { AcpClient } from '@lotsman/acp/client';
 
 import { FixtureAgent } from '../support/fixture-agent.ts';
@@ -80,6 +87,26 @@ const profileHere = self.list.list()[0]!;
 // The profile may see this device's sessions and decide its cards.
 allowRights(self.list, profileHere.id, ['view', 'grant', 'reply', 'start']);
 
+const html = process.env['STANDIN_PAGE'] ? readFileSync(process.env['STANDIN_PAGE'], 'utf8') : null;
+function shown(page: string): TranscriptEntry {
+  const checked = checkFragment(
+    {
+      title: 'Two plans',
+      summary: 'The first takes three days, the second takes two.',
+      blocks: [{ kind: 'page', html: '<p>kept apart' }],
+    },
+    { pages: true },
+  );
+  if (!checked.ok) throw new Error(checked.problems.join('\n'));
+  return {
+    kind: 'agent',
+    text: `\n\n${fragmentText(checked.fragment)}\n\n`,
+    at: at(3),
+    toolCallId: 'show-1',
+    fragment: { id: 'show-1', data: checked.fragment, page: pageName(page) },
+  };
+}
+
 const at = (s: number): string => new Date(Date.now() - 60_000 + s * 1000).toISOString();
 const session: SessionRecord = {
   ...newSession({
@@ -92,6 +119,7 @@ const session: SessionRecord = {
   turns: [
     { kind: 'user', text: 'Tidy up the synthetic module, please.', at: at(1) },
     { kind: 'agent', text: 'I will run the synthetic formatter first.', at: at(2) },
+    ...(html === null ? [] : [shown(html)]),
   ],
 };
 const VIEW = {
@@ -159,7 +187,13 @@ const node: DeviceNode = new DeviceNode({
     );
     return { mode: 'allowed', message: `${id} allowed`, question: null, run: null };
   },
-  sessions: { ...sourceOf(() => [session]), running: (id) => service.status(id) === 'running' },
+  sessions: {
+    ...sourceOf(
+      () => [session],
+      (_id, name) => (html !== null && name === pageName(html) ? html : null),
+    ),
+    running: (id) => service.status(id) === 'running',
+  },
   // The profile writes to the session (plan 4.8): a host on a fixture agent, the profile as principal.
   tunnels: (deviceId, link) =>
     serveHostLink(link, {
