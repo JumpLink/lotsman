@@ -102,6 +102,7 @@ packages/core/src/fragment/expression.ts
 packages/core/src/fragment/figures-grid.ts
 packages/core/src/fragment/form.ts
 packages/core/src/fragment/fragment.ts
+packages/core/src/fragment/page-desk.ts
 packages/core/src/fragment/page.ts
 packages/core/src/fragment/show-tool.ts
 packages/core/src/fragment/sliders.ts
@@ -154,6 +155,7 @@ packages/core/src/mcp-toggles.ts
 packages/core/src/memory/cause.ts
 packages/core/src/memory/leftovers.ts
 packages/core/src/memory/look.ts
+packages/core/src/memory/pages-first.ts
 packages/core/src/memory/stages.ts
 packages/core/src/memory/watchdog.ts
 packages/core/src/mic-view.ts
@@ -303,6 +305,7 @@ packages/widget/src/first-run.ts
 packages/widget/src/fragment-buttons.ts
 packages/widget/src/fragment-card.ts
 packages/widget/src/fragment-form.ts
+packages/widget/src/fragment-page.ts
 packages/widget/src/fragment-sliders.ts
 packages/widget/src/i18n.ts
 packages/widget/src/image-attachment.ts
