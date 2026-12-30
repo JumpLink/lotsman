@@ -28,7 +28,7 @@
   "scripts": {
     "check": "gjsify tsc --noEmit --project tsconfig.json",
     "build": "gjsify build src/viewer/main.ts --app gjs --outfile dist/lotsman-page-viewer.gjs.mjs",
-    "build:tests": "gjsify build tests/programs/open-view.ts --app gjs --outfile dist/tests/open-view.gjs.mjs && gjsify build tests/programs/caller.ts --app gjs --outfile dist/tests/caller.gjs.mjs && gjsify build tests/programs/over-window.ts --app gjs --outfile dist/tests/over-window.gjs.mjs",
+    "build:tests": "gjsify build tests/programs/open-view.ts --app gjs --outfile dist/tests/open-view.gjs.mjs && gjsify build tests/programs/caller.ts --app gjs --outfile dist/tests/caller.gjs.mjs && gjsify build tests/programs/over-window.ts --app gjs --outfile dist/tests/over-window.gjs.mjs && gjsify build tests/programs/shrink-view.ts --app gjs --outfile dist/tests/shrink-view.gjs.mjs",
     "test:box": "gjsify run build && gjsify run build:tests && gjsify test",
     "lint": "gjsify lint .",
     "format:check": "gjsify format --check ."

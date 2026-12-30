@@ -53,6 +53,25 @@ addEventListener('click', (event) => {
   });
 }, true);`;
 
+/**
+ * An on-screen keyboard makes the window shorter, and WebKit leaves the page where it is: the field somebody types into
+ * lies below the edge (measured). So a field that was in sight before stays in sight. One the person had scrolled away
+ * from stays away, and one taller than the page is left alone: there is no right place for it.
+ */
+const KEEP_FIELD = `
+let height = innerHeight;
+addEventListener('resize', () => {
+  const before = height;
+  height = innerHeight;
+  if (height >= before) return;
+  let field = document.activeElement;
+  while (field?.shadowRoot?.activeElement) field = field.shadowRoot.activeElement;
+  if (!field?.matches(':read-write')) return;
+  const { top, bottom } = field.getBoundingClientRect();
+  if (top < before && bottom > 0 && bottom - top <= height)
+    field.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+});`;
+
 /** A page may say a hundred things at once and twenty a second after that; the rest is dropped. */
 const MESSAGES_AT_ONCE = 100;
 const MESSAGES_PER_SECOND = 20;
@@ -146,7 +165,8 @@ export function htmlView(WebKit: typeof WebKitNs, html: string, say: (event: Fro
   const { START } = WebKit.UserScriptInjectionTime;
   for (const handler of [HANDLER, LINK_HANDLER]) content.register_script_message_handler(handler, WORLD);
   content.add_script(WebKit.UserScript.new_for_world(CHANNEL, TOP_FRAME, START, WORLD, null, null));
-  content.add_script(WebKit.UserScript.new_for_world(LINKS, ALL_FRAMES, START, WORLD, null, null));
+  for (const script of [LINKS, KEEP_FIELD])
+    content.add_script(WebKit.UserScript.new_for_world(script, ALL_FRAMES, START, WORLD, null, null));
 
   const session = noNetwork(WebKit);
   session.connect('download-started', (_session, download) => {
