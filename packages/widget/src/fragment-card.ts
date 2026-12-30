@@ -25,6 +25,7 @@ import {
   shownValue,
   isLive,
   type LiveBlock,
+  type PageBlock,
   type Figure,
   type Fragment,
   type FragmentBlock,
@@ -54,12 +55,12 @@ const VALUE_WHOLE_CHARS = 16;
 
 /**
  * `copied`: what the button in the title's line copies. It is there, since the caption above can be missing.
- * `answer`: builds what the person answers with, for whoever keeps its state.
+ * `answer`: builds what the person answers with, and the page they can open, for whoever keeps its state.
  */
 export function buildFragmentCard(
   { title, summary, blocks }: Fragment,
   copied: string,
-  answer: (block: LiveBlock) => Gtk.Widget,
+  answer: (block: LiveBlock | PageBlock) => Gtk.Widget,
 ): Gtk.Widget {
   const card = column(14, ['card', CSS.mdCard, CSS.fragment]);
   // A table's header would paint over the round corners.
@@ -76,11 +77,12 @@ export function buildFragmentCard(
   head.append(top);
   head.append(text(summary, [CSS.fragmentSummary]));
   card.append(head);
-  for (const block of blocks) card.append(isLive(block) ? answer(block) : buildBlock(block));
+  for (const block of blocks)
+    card.append(isLive(block) || block.kind === 'page' ? answer(block) : buildBlock(block));
   return card;
 }
 
-function buildBlock(block: Exclude<FragmentBlock, LiveBlock>): Gtk.Widget {
+function buildBlock(block: Exclude<FragmentBlock, LiveBlock | PageBlock>): Gtk.Widget {
   switch (block.kind) {
     case 'text': {
       const view = new MarkdownView(noGuard);
@@ -96,9 +98,6 @@ function buildBlock(block: Exclude<FragmentBlock, LiveBlock>): Gtk.Widget {
       return buildProgress(block);
     case 'chart':
       return buildChart(block, () => buildTable(chartTable(block)));
-    case 'page':
-      // No host opens one yet (ADR 0066): only the fact is said.
-      return text(_('HTML page'), [CSS.dim, CSS.fragmentInset]);
   }
 }
 

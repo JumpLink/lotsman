@@ -244,6 +244,9 @@ import {
   silenceNote,
   subagentReadOnly,
   type TurnState,
+  PAGE_SAY_MAX,
+  withPageWords,
+  type PageDesk,
 } from '@lotsman/core';
 
 import { ChatReset } from './chat-reset.ts';
@@ -506,6 +509,11 @@ export interface LotsmanChatOptions {
    * (ADR 0065). Absent: its calls are ordinary rows.
    */
   readonly showTool?: AgentSessionOptions['showTool'];
+  /**
+   * Opens the pages an agent shows with it (ADR 0066), for all chats of a window; goes with `showTool.pages`. Absent:
+   * a card with a page says that it can only be opened where the chat runs, as for a paired device's.
+   */
+  readonly pages?: PageDesk;
   /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
   readonly mcpDefaults?: readonly string[];
   /** Lets the person keep the new-chat card's switches as those names. Absent: the card does not offer it. */
@@ -1022,6 +1030,22 @@ export class LotsmanChat extends Adw.Bin {
    * (`onDraftEmptied`), so a sentence typed afterwards is the person's own.
    */
   readonly #draftDictations: DictationDraft = dictationDraft();
+  readonly #pages: PageDesk | undefined;
+  readonly #leavePages: () => void;
+  /** What a page last put into the entry. */
+  #fromPage = '';
+  /** A page wants to say something to the agent (ADR 0066 point 5): it is the person's to send, change or delete. */
+  #takeFromPage(words: string): void {
+    if (words.length > PAGE_SAY_MAX) {
+      this.#briefHint(_('The page’s text is too long to add.'));
+      return;
+    }
+    // Only the entry shows what is in it before it goes out.
+    this.#talk?.show('text', false);
+    this.#composer.startDraft(withPageWords(this.#composer.text(), this.#fromPage, words));
+    this.#fromPage = words;
+    this.#briefHint(_('Added by the page, not sent yet.'));
+  }
   /** Words for the person to look at before they go: into the entry they have in front of them. */
   #insert(text: string): void {
     if (this.#talk?.shown === 'talk') this.#talk.view.putBack(text);
@@ -1315,7 +1339,14 @@ export class LotsmanChat extends Adw.Bin {
       onSendAgain: (goOn) => (goOn ? this.#goOn() : this.#sendAgain()),
       onSendEarlier: (at) => this.#sendEarlier(at),
       onAnswer: (answer, text) => this.#onAnswer(answer, text),
+      ...(options.pages ? { pages: { desk: options.pages, session: () => this.openSessionId } } : {}),
     });
+    this.#pages = options.pages;
+    this.#leavePages =
+      options.pages?.listen({
+        shows: (session) => session === this.openSessionId && !this.#unavailable && this.get_mapped(),
+        say: (text) => this.#takeFromPage(text),
+      }) ?? (() => undefined);
     this.#transcript.setCanSendAgain(this.#unavailable === undefined);
     this.#transcript.setClosed(this.#unavailable);
     // **Named now rather than at `open()`.** A first prompt creates its session inside the
@@ -3026,6 +3057,9 @@ export class LotsmanChat extends Adw.Bin {
     this.#asks.close('the chat was reset to an earlier message');
     this.#transcript.cutAt(result.point.at);
     const { items } = this.#transcript;
+    // Their files went with the lines.
+    const shown = new Set(items.map((item) => (item.kind === 'agent' ? item.fragment?.id : undefined)));
+    this.#pages?.close((card) => card.session === sessionId && !shown.has(card.fragment));
     this.#turnFailed =
       endsInFailure(items) ||
       this.#transcript.undelivered.some((one) => one.state === 'missed' && one.index === items.length - 1);
@@ -4656,6 +4690,7 @@ export class LotsmanChat extends Adw.Bin {
    * `StdioChannel.terminate` are both idempotent, so a second call costs nothing.
    */
   async shutdown(): Promise<void> {
+    this.#leavePages();
     // First, and not awaited: a voice outlives the widget that started it — the engine is the
     // host's — so a chat torn down mid-sentence would otherwise keep talking with nothing on screen.
     this.#readAloud?.stop();

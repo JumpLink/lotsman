@@ -100,6 +100,7 @@ import {
   failureText,
   linksIn,
   takesFullWidth,
+  type PageDesk,
 } from '@lotsman/core';
 import { AgentMessage, buildFragmentMessage } from './agent-message.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
@@ -108,6 +109,7 @@ import { buildCodeCard } from './code-view.ts';
 import { CSS } from './css.ts';
 import { FragmentButtons, type AnswerState } from './fragment-buttons.ts';
 import { FragmentForm, startDraft } from './fragment-form.ts';
+import { FragmentPage } from './fragment-page.ts';
 import { FragmentSliders } from './fragment-sliders.ts';
 import { previewTexture } from './image-attachment.ts';
 import { fixedPicture, thumbSize } from './image-strip.ts';
@@ -315,6 +317,10 @@ export class TranscriptView {
     Gtk.Widget,
     { readonly id: string; readonly blocks: readonly { update(state: AnswerState): void }[] }
   >();
+  /** The page of a fragment, by its row. Its state is the desk's. */
+  readonly #paged = new WeakMap<Gtk.Widget, FragmentPage>();
+  readonly #pages: { readonly desk: PageDesk; readonly session: () => string | null } | undefined;
+  readonly #leavePages: () => void;
   /**
    * What is typed in forms or set on sliders, and not sent, since rows far from the view are dropped. By time and
    * id: a session's own ids may come again in another one, and this view shows them all.
@@ -467,11 +473,18 @@ export class TranscriptView {
       readonly onSendEarlier?: (at: string) => void;
       /** Answer a fragment: `text` is the message. Absent: it can only be read. */
       readonly onAnswer?: (answer: FragmentAnswer, text: string) => void;
+      /** Where a fragment's page is opened, and the session shown. Absent: its card says that it cannot be here. */
+      readonly pages?: { readonly desk: PageDesk; readonly session: () => string | null };
     } = {},
   ) {
     this.#canSendAgain = options.onSendAgain !== undefined;
     this.#onSendEarlier = options.onSendEarlier;
     this.#onAnswer = options.onAnswer;
+    this.#pages = options.pages;
+    this.#leavePages =
+      options.pages?.desk.subscribe(() => {
+        for (const row of this.#rows) this.#paged.get(row)?.update();
+      }) ?? (() => undefined);
     this.#again.connect('clicked', () => options.onSendAgain?.(stoppedForMemory(this.#items)));
     this.#textGuard = options.textGuard;
     this.#toolPresenter = options.toolPresenter;
@@ -573,6 +586,7 @@ export class TranscriptView {
   /** The chat is over: no timer and no handler of this view may come back to widgets that are let go. */
   release(): void {
     this.#leaveScroller();
+    this.#leavePages();
     this.#redraw.cancel();
     this.#stopFill();
     this.#unsubscribe?.();
@@ -1038,19 +1052,27 @@ export class TranscriptView {
 
   #buildFragment(
     item: AgentItem,
-    { id, data }: NonNullable<AgentItem['fragment']>,
+    { id, data, page: name }: NonNullable<AgentItem['fragment']>,
     follows: boolean,
   ): Gtk.Widget {
     const blocks: { update(state: AnswerState): void }[] = [];
     const answer = (values: readonly string[]): void =>
       this.#onAnswer?.({ fragment: id, values }, answerText(data, values));
+    let page: FragmentPage | null = null;
     const row = buildFragmentMessage(item, data, this.#agentName, follows, (block) => {
+      if (block.kind === 'page') {
+        const session = this.#pages?.session() ?? null;
+        const card = { session: session ?? '', fragment: id, title: data.title, agent: this.#agentName };
+        page = new FragmentPage(data.title, name === undefined ? null : { ...card, name }, this.#pages?.desk);
+        return page.widget;
+      }
       const live = this.#buildLive(block, data.title, `${item.at} ${id} ${blocks.length}`, answer);
       live.update(this.#answerState(id));
       blocks.push(live);
       return live.widget;
     });
     if (blocks.length > 0) this.#answering.set(row, { id, blocks });
+    if (page) this.#paged.set(row, page);
     return row;
   }
 

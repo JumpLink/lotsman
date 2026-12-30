@@ -50,8 +50,10 @@ one is checked like a message from a paired device.
 - A **native page is a program**, and the box is its only wall. No box, no native page: no setting changes that.
 - **Wayland only.** Under X11 every program sees every window and every key, so a box with an X11 socket is none.
 - **The limit on memory** is a scope of its own (ADR 0047), at first 1 GB, without the way around it that an agent's
-  scope has. The viewer gets the page only after the limit has been read back from the kernel. A page counts as something that can be
-  closed when memory runs low, before any agent.
+  scope has. The viewer gets the page only after the limit has been read back from the kernel. When memory
+  runs low, pages are closed before any agent is ended: on the second look at very little memory in a row, 2 s apart,
+  where the watchdog of ADR 0050 waits for ten seconds. So the order holds without an agreement, also when `lotsman
+  listen` has the agents.
 - **WebKit's own sandbox stays on inside ours.** Ubuntu 26.04 forbids that as it comes (measured 2026-12-30): its AppArmor
   profile for bubblewrap (`bwrap-userns-restrict`) allows a box and none inside it. So there is no page there, and the
   reason says it is the system. WebKit can be told to do without; whether our box alone is enough for HTML would be a
@@ -76,11 +78,20 @@ screen reader finds, and what a device without a box shows.
 summary and the rules of ADR 0065 again in every session; the block costs about 70 characters there, and its format comes
 with `help`. It also lets figures or buttons stand on the same card. A host that opens no pages does not offer the kind.
 
+**Open pages belong to the window, not to a chat** (`PageDesk` in `@lotsman/core`). A chat nobody looks at is ended after a
+while (ADR 0015), and a page somebody reads must not go with it. A page is closed with the window, with its session, and
+when a rewind takes its line. One card opens one page; while it is open the button says so.
+`@lotsman/widget` does not know `@lotsman/page`: the host gives the desk its way to open one.
+
 ### 5. A page has no rights
 
 It answers no permission request and no question, like a fragment (ADR 0065, point 4). What it wants to say to the
 agent becomes a message **the person sees and sends**: it goes into the entry, never out by itself. A link opens in
 the person's browser after they pressed on our own question with the whole address.
+
+Both only while the chat is in sight. In the entry the words of a page stand behind the person's own, which are never
+changed; said again, they take the place of what the page said before, as long as nobody touched that. At most 8,000
+characters, since nobody reads more than that before they send it.
 
 The page asks with the names of MCP Apps, `ui/open-link` and `ui/message`, so that stage 3 brings no second way. An
 ordinary link is told to us by a script of ours that sees the press, in a world of its own: the policy stops the page from
