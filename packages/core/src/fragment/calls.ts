@@ -41,6 +41,12 @@ export interface FragmentCallsOptions {
   readonly record: (sessionId: SessionId) => readonly TranscriptEntry[];
 }
 
+/** Whether `tool` is in a session with `servers`: the server of its name is there, and it is ours. */
+export function hasShowTool(servers: readonly McpServer[], tool: ShowTool): boolean {
+  const named = servers.filter(({ name }) => name === tool.server);
+  return named.length > 0 && named.every((server) => tool.ours(server));
+}
+
 /** What a running call has said so far. */
 interface Open {
   mine: boolean;
@@ -126,14 +132,9 @@ export class FragmentCalls {
     const said = typeof name === 'string' && name !== '' ? name : update.title;
     if (said === undefined || !prefixes(server).some((prefix) => said === `${prefix}${tool}`)) return false;
     const servers = this.#options.servers(sessionId);
-    if (!this.#hasOurs(servers)) return false;
+    if (!hasShowTool(servers, this.#options.tool)) return false;
     // `a_b` with `c` and `a` with `b_c` are one name.
     return !servers.some((other) => other.name !== server && namesToolOf(other.name, said));
-  }
-
-  #hasOurs(servers: readonly McpServer[]): boolean {
-    const named = servers.filter(({ name }) => name === this.#options.tool.server);
-    return named.length > 0 && named.every((server) => this.#options.tool.ours(server));
   }
 
   /** The calls opencode reports for a script once it is over; there the server has a field of its own. */
@@ -142,7 +143,8 @@ export class FragmentCalls {
     const { server, tool } = this.#options.tool;
     const calls = reportedCalls(update.rawOutput);
     const isOurs = (call: { server: string; tool: string }) => call.server === server && call.tool === tool;
-    if (!calls.some(isOurs) || !this.#hasOurs(this.#options.servers(sessionId))) return null;
+    if (!calls.some(isOurs) || !hasShowTool(this.#options.servers(sessionId), this.#options.tool))
+      return null;
     const shown = calls.flatMap((call, index) =>
       isOurs(call) && call.status === 'completed'
         ? [{ id: `${update.toolCallId}#${index}`, input: call.input }]

@@ -1553,12 +1553,16 @@ export {
   type FragmentCheck,
 } from './fragment/fragment.ts';
 export { FragmentCalls, type FragmentCallsOptions, type ShowTool } from './fragment/calls.ts';
+export { figureColumns } from './fragment/figures-grid.ts';
+export { showTool } from './fragment/show-tool.ts';
 export {
   BLOCK_KIND_NAMES,
   isBlockKind,
   progressValue,
   type BlockKind,
+  type Figure,
   type FragmentBlock,
+  type ProgressItem,
 } from './fragment/blocks.ts';
 export {
   escapeMarkup,
@@ -2174,6 +2178,7 @@ export {
 } from './escape.ts';
 export {
   SPOKEN_KIND,
+  spokenEntry,
   SPOKEN_REPLY_OPTIONS,
   spokenText,
   speakableSentences,

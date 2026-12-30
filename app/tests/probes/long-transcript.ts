@@ -6,6 +6,8 @@
  * block and a long paragraph of markdown. It is opened in a phone-sized window with a text view under it
  * where the composer sits, and measured:
  *
+ * With `LOTSMAN_PROBE_FRAGMENTS=1` each answer is followed by what the agent showed (ADR 0065).
+ *
  * - `open`: `setEntries` in JS, and from the call to the first painted frame;
  * - `rows`/`widgets`/`rss`: what the open left built, and resident memory after it;
  * - `frame`: one forced redraw of the window, before-paint to after-paint (the renderer's walk);
@@ -25,6 +27,7 @@ import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
+import { checkFragment, fragmentText } from '@lotsman/core';
 import type { TranscriptEntry } from '@lotsman/session';
 // Reached past the barrel on purpose: the probe measures the view itself.
 import { TranscriptView } from '../../../packages/widget/src/transcript-view.ts';
@@ -33,6 +36,7 @@ Adw.init();
 const loop = new GLib.MainLoop(null, false);
 
 const ENTRIES = Number(GLib.getenv('LOTSMAN_PROBE_ENTRIES') ?? '2000');
+const FRAGMENTS = GLib.getenv('LOTSMAN_PROBE_FRAGMENTS') === '1';
 const REPEAT = 7;
 const AT = '2026-09-30T10:00:00.000Z';
 const PARAGRAPH =
@@ -72,6 +76,23 @@ function tool(id: string, status: 'pending' | 'completed'): TranscriptEntry {
   };
 }
 
+function shown(turn: number): TranscriptEntry[] {
+  const checked = checkFragment({
+    title: `Result ${turn}`,
+    summary: 'A synthetic summary of what the turn found.',
+    blocks: [
+      { kind: 'figures', items: ['Files', 'Lines', 'Tests'].map((label) => ({ label, value: '1,240' })) },
+      { kind: 'table', columns: ['Part', 'Lines'], rows: ['a', 'b', 'c', 'd'].map((part) => [part, turn]) },
+      { kind: 'progress', items: [{ label: 'Done', value: 40 }] },
+    ],
+  });
+  if (!checked.ok) throw new Error(checked.problems.join());
+  const { fragment } = checked;
+  const id = `f${turn}`;
+  const text = `\n\n${fragmentText(fragment)}\n\n`;
+  return [{ kind: 'agent', text, at: AT, toolCallId: id, fragment: { id, data: fragment } }];
+}
+
 const history: TranscriptEntry[] = [];
 for (let turn = 0; history.length < ENTRIES; turn++) {
   const lines: TranscriptEntry[] = [
@@ -82,6 +103,7 @@ for (let turn = 0; history.length < ENTRIES; turn++) {
     lines.push(tool(`t${turn}-${call}`, 'pending'), tool(`t${turn}-${call}`, 'completed'));
   lines.push({ kind: 'agent', text: `## Result ${turn}\n\n${PARAGRAPH.repeat(3)}\n\n`, at: AT });
   lines.push({ kind: 'agent', text: `${CODE}\n- one point\n- another point\n\n${PARAGRAPH}`, at: AT });
+  if (FRAGMENTS) lines.push(...shown(turn));
   for (const line of lines) if (history.length < ENTRIES) history.push(line);
 }
 

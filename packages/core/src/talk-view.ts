@@ -12,6 +12,7 @@ import { downloadingLine } from './model-download.ts';
 import type { HandsFreeState } from './hands-free.ts';
 import type { PushToTalkState } from './push-to-talk.ts';
 import { speakableText } from './speakable.ts';
+import { spokenFragment } from './spoken-reply.ts';
 import { formatBytes, type RecognitionAvailability } from './transcribe.ts';
 import type { TranscriptItem } from './transcript-items.ts';
 import { failureText } from './turn-failure.ts';
@@ -266,7 +267,8 @@ export function talkWords({ items, pending, greeting, busy, person }: TalkWordsI
       said = [title, detail].filter(Boolean).join('\n');
       failed = true;
     }
-    if (item.kind === 'agent' && said === '') said = plain(item.text);
+    if (item.kind === 'agent' && said === '')
+      said = plain(item.fragment ? spokenFragment(item.fragment.data) : item.text);
     if (item.kind !== 'user') continue;
     if (item.from !== undefined || person?.(item.text) === false) {
       if (said === '') continue;

@@ -90,7 +90,7 @@ import {
   linksIn,
   takesFullWidth,
 } from '@lotsman/core';
-import { AgentMessage } from './agent-message.ts';
+import { AgentMessage, buildFragmentMessage } from './agent-message.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 import { buildConfirmationCard } from './confirmation-card.ts';
 import { buildCodeCard } from './code-view.ts';
@@ -976,7 +976,9 @@ export class TranscriptView {
   /** Build the row for `items[index]`, with the gap its neighbour above earns it. */
   #buildRow(index: number, item: TranscriptItem): Gtk.Widget {
     let row: Gtk.Widget;
-    if (item.kind === 'agent') {
+    if (item.kind === 'agent' && item.fragment) {
+      row = buildFragmentMessage(item, item.fragment.data, this.#agentName);
+    } else if (item.kind === 'agent') {
       const answer = new AgentMessage(item.at, this.#agentName, (label) => this.#textGuard?.(label));
       answer.update(item.text, this.#growing(index));
       row = answer.widget;
@@ -992,10 +994,7 @@ export class TranscriptView {
   }
 
   #growing(index: number): boolean {
-    const item = this.#items[index];
-    // A fragment came whole: nothing is held back for a next chunk.
-    const whole = item?.kind === 'agent' && item.fragment !== undefined;
-    return this.#streaming && index === this.#items.length - 1 && !whole;
+    return this.#streaming && index === this.#items.length - 1;
   }
 
   /** Rows of machinery stand close together; all others keep a distance to the one above. */
@@ -1129,7 +1128,7 @@ export class TranscriptView {
     this.#stale.delete(index);
     if (!previous || !item) return;
     const answer = this.#answers.get(previous);
-    if (answer && item.kind === 'agent') {
+    if (answer && item.kind === 'agent' && !item.fragment) {
       answer.update(item.text, this.#growing(index));
       return;
     }

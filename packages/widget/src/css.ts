@@ -197,6 +197,40 @@ button.lotsman-tool-row-opens {
   border-top: 1px solid alpha(@window_fg_color, 0.1);
 }
 
+/* What an agent showed (\`fragment-card.ts\`): the card of a table or a piece of code, with more in it. Its
+   text keeps the distance a cell of a table has, so that all of it starts at one edge. The frame is
+   libadwaita's, which gets darker with high contrast. */
+.lotsman-fragment {
+  padding: 12px 0;
+  border-color: var(--border-color);
+}
+.lotsman-fragment-inset {
+  margin: 0 12px;
+}
+.lotsman-fragment-summary {
+  line-height: 1.4;
+}
+.lotsman-fragment-value {
+  font-size: 1.4em;
+  font-weight: 700;
+}
+/* A table inside goes from edge to edge: a frame in a frame would be a form. */
+.lotsman-fragment-table {
+  background: none;
+  border: none;
+  border-radius: 0;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+.lotsman-fragment-table .lotsman-md-table-row,
+.lotsman-fragment-table .lotsman-md-table-entry:not(:first-child) {
+  border-top-color: var(--border-color);
+}
+.lotsman-fragment-table:last-child {
+  margin-bottom: -12px;
+  border-bottom: none;
+}
+
 /* A centred system note — a plan, a mode change, an update this client does not know. Quieter than
    a bubble because it is neither speaker: the conversation's own bookkeeping should not be the most
    prominent thing on screen. \`opacity\` rather than a lighter colour, so it composites over whatever
@@ -520,6 +554,11 @@ export const CSS = {
   mdRule: 'lotsman-md-rule',
   mdTask: 'lotsman-md-task',
   mdCard: 'lotsman-md-card',
+  fragment: 'lotsman-fragment',
+  fragmentInset: 'lotsman-fragment-inset',
+  fragmentSummary: 'lotsman-fragment-summary',
+  fragmentValue: 'lotsman-fragment-value',
+  fragmentTable: 'lotsman-fragment-table',
   mdCodeHead: 'lotsman-md-code-head',
   mdCode: 'lotsman-md-code',
   mdCell: 'lotsman-md-cell',

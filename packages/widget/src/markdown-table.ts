@@ -25,7 +25,8 @@ import { _, _n, fitColumns, fmt, type CellAlign, type ColumnNeed, type MarkdownB
 
 import { CSS } from './css.ts';
 
-export type TableBlock = Extract<MarkdownBlock, { kind: 'table' }>;
+/** Its place in a text does not matter here: a fragment has tables too (`fragment-card.ts`). */
+export type TableBlock = Omit<Extract<MarkdownBlock, { kind: 'table' }>, 'start' | 'source'>;
 
 /** A cell's side padding, both sides together (`.lotsman-md-cell`). */
 const CELL_PADDING_PX = 24;
