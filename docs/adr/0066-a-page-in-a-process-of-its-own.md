@@ -75,8 +75,8 @@ agent becomes a message **the person sees and sends**: it goes into the entry, n
 the person's browser after they pressed on our own question with the whole address.
 
 The page asks with the names of MCP Apps, `ui/open-link` and `ui/message`, so that stage 3 brings no second way. An
-ordinary link is told to us by a script of ours that sees the press, in a world of its own: WebKit stops the page from
-leaving before it asks anybody. A link to a place in the page (`#…`) is followed in there by the same script, since in
+ordinary link is told to us by a script of ours that sees the press, in a world of its own: the policy stops the page from
+leaving before WebKit asks us. A link to a place in the page (`#…`) is followed in there by the same script, since in
 such a frame it would mean another document.
 
 ### 6. Where it is kept
