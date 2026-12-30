@@ -1535,6 +1535,23 @@ export {
   type ContextLimitChoice,
 } from './context-limit.ts';
 export {
+  checkFragment,
+  FRAGMENT_BYTES_MAX,
+  fragmentFormat,
+  fragmentProblems,
+  fragmentText,
+  readFragment,
+  type Fragment,
+  type FragmentCheck,
+} from './fragment/fragment.ts';
+export {
+  BLOCK_KIND_NAMES,
+  isBlockKind,
+  progressValue,
+  type BlockKind,
+  type FragmentBlock,
+} from './fragment/blocks.ts';
+export {
   escapeMarkup,
   fitColumns,
   inlineMarkup,

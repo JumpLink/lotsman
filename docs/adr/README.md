@@ -72,3 +72,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0061](0061-the-main-session-as-voice-assistant.md) | The main session as a voice assistant | Proposed |
 | [0062](0062-a-hosts-limits-for-every-agent.md) | A host's limits hold for every agent, and one helper for hosts | Accepted |
 | [0063](0063-when-the-processor-is-overloaded.md) | When the processor is overloaded | Accepted |
+| [0065](0065-native-fragments-in-the-chat.md) | Native fragments in the chat | Accepted |
