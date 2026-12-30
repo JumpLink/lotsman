@@ -588,6 +588,7 @@ export {
   MOST_SAVED_BYTES,
   NotRestoredError,
   notRestoredText,
+  OWN_TREE,
   RESTORE_SCRIPT,
   restoredFrom,
   SAVE_SCRIPT,
