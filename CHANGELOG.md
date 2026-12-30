@@ -23,6 +23,7 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- A command that a restart or a stop cut off has a small grey cross. It said "Pending" for good.
 - The account of a chat can be changed while a script runs in the background. Lotsman names the script and asks whether it
   may end, and tells the agent. It refused before and spoke of an agent at work, also when a used-up limit had stopped it.
 - The line that says which script runs no longer comes and goes with every short one. It shows what has run for five

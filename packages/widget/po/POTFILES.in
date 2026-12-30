@@ -94,8 +94,11 @@ packages/core/src/failure.ts
 packages/core/src/files.ts
 packages/core/src/first-run.ts
 packages/core/src/fragment/blocks.ts
+packages/core/src/fragment/calls.ts
 packages/core/src/fragment/checker.ts
+packages/core/src/fragment/figures-grid.ts
 packages/core/src/fragment/fragment.ts
+packages/core/src/fragment/show-tool.ts
 packages/core/src/free-models.ts
 packages/core/src/hands-free.ts
 packages/core/src/hands-free-view.ts
@@ -278,6 +281,7 @@ packages/widget/src/embedded-chat.ts
 packages/widget/src/failure-dialog.ts
 packages/widget/src/first-run-page.ts
 packages/widget/src/first-run.ts
+packages/widget/src/fragment-card.ts
 packages/widget/src/i18n.ts
 packages/widget/src/image-attachment.ts
 packages/widget/src/image-strip.ts

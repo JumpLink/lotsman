@@ -1462,6 +1462,7 @@ export {
 } from './task-strip-pace.ts';
 export type { HostRecord, McpCall, ToolCallRecord } from '@lotsman/session';
 export {
+  CUT_OFF,
   toTranscriptItems,
   TranscriptProjection,
   type AgentItem,

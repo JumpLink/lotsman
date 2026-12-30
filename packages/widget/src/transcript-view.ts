@@ -1523,7 +1523,13 @@ function buildToolRow(line: ToolRow, item: ToolItem): Gtk.Widget {
   );
 }
 
-/** A status as a small mark: a check, an error sign, or the word while the call is running. */
+const STATUS_ICONS = {
+  done: 'object-select-symbolic',
+  failed: 'dialog-error-symbolic',
+  'cut-off': 'process-stop-symbolic',
+} as const;
+
+/** A status as a small mark: a check, an error or a stop sign, or the word while the call is running. */
 function buildStatusMark(status: NonNullable<ToolLine['status']>): Gtk.Widget {
   if (status.tone === 'running') {
     return new Gtk.Label({
@@ -1533,12 +1539,11 @@ function buildStatusMark(status: NonNullable<ToolLine['status']>): Gtk.Widget {
       cssClasses: [CSS.dim, 'caption'],
     });
   }
-  const done = status.tone === 'done';
   const mark = new Gtk.Image({
-    iconName: done ? 'object-select-symbolic' : 'dialog-error-symbolic',
+    iconName: STATUS_ICONS[status.tone],
     pixelSize: 14,
     tooltipText: status.label,
-    cssClasses: [done ? CSS.dim : 'error'],
+    cssClasses: [status.tone === 'failed' ? 'error' : CSS.dim],
   });
   mark.update_property([Gtk.AccessibleProperty.LABEL], [status.label]);
   return mark;
