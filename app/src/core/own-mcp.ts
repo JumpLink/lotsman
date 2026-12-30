@@ -118,6 +118,7 @@ export const SHOW_TOOL = {
   server: OWN_MCP_NAME,
   tool: 'lotsman_show',
   ours: isOwnMcp,
+  pages: true,
 } satisfies ShowTool;
 
 /** What `start`, `resume`, the window and chat requests add to their `mcpServers`: one entry or none. */

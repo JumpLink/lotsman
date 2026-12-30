@@ -297,6 +297,7 @@ import { listenForCallback, openInBrowser } from './mcp-login.ts';
 import { mcpRequestHost } from './mcp-requests.ts';
 import { runRequestHost } from './run-requests.ts';
 import { APP_ID, APP_NAME, APP_VERSION } from './constants.ts';
+import { windowPages } from './pages.ts';
 import { selfControlHost } from './self-control-host.ts';
 
 // Pin GTK 4 before libadwaita pulls it in; keep the import referenced. Without this the import looks
@@ -1133,6 +1134,7 @@ const status = await runAdwaitaApp({
         chatFolders.end(id, mySessions.head(id)?.cwd ?? null);
       },
       deviceLooks,
+      pages: (window) => windowPages({ window, store: sessionStore, appId: APP_ID }),
       // The sessions the host runs: `listen`'s over the link, else this process's own service.
       ...(remoteHost
         ? {
