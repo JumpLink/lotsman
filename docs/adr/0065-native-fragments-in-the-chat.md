@@ -1,6 +1,6 @@
 # 65. Native fragments in the chat
 
-- Status: **Proposed**
+- Status: **Accepted** (both points marked (P) as recommended, 2026-12-30)
 - Date: 2026-12-30
 - Deciders: Pascal Garber
 - Related: [ADR 0001](0001-lotsman-as-an-embeddable-widget.md) and [0062](0062-a-hosts-limits-for-every-agent.md)
@@ -20,7 +20,7 @@ There are three stages. This record is about the first only:
 2. A full page or local HTML in a process of its own. A separate experiment.
 3. MCP Apps (`ui://` resources of MCP servers).
 
-"The tool" below is `lotsman_show`. The app will be renamed and the tool with it, so nothing stored may depend on that
+"The tool" below is `lotsman_show`. The app may be renamed and the tool with it, so nothing stored may depend on that
 name.
 
 Points marked **(P)** are the person's choice; the text gives the recommendation.
@@ -257,7 +257,8 @@ it. The format, the check and the text are in core, the widgets in `@lotsman/wid
 
 Small pull requests, each useful or harmless alone.
 
-1. **Format in core**: types, check, limits, the text. Used by nothing yet.
+1. **Format in core**: types, check, limits, the text, for the kinds of slice 3. Used by nothing yet. Each later slice
+   brings its kind whole: check, text and widget.
 2. **On record**: from the stream into the transcript, the projection, the wire, `acp-show.mjs`. Drawn as its text.
 3. **Text, figures, table, progress** as widgets, with `fragments.ts` as the probe, and **the tool**, which lists only
    the kinds that are built. First the measurement for point 1.8. From here on agents can use it.
@@ -279,9 +280,13 @@ Small pull requests, each useful or harmless alone.
 - #75 is answered for the chat. Its messenger half has no place while there is no messenger (ADR 0041), and #76
   belongs to stage 2.
 
-## Open questions
+## Questions
 
-1. **(P)** May Claude Code use this one tool without asking (point 1.8)? Recommended: yes.
-2. **(P)** Is one answer per fragment right, or should a form be sendable again with other values? Recommended: once;
-   a correction is a message.
-3. The tool's name, once the app has its new one.
+Answered on 2026-12-30:
+
+1. **(P)** May Claude Code use this one tool without asking (point 1.8)? Yes, if the measurement shows that the
+   adapter honours it.
+2. **(P)** Is one answer per fragment right, or should a form be sendable again with other values? Once; a
+   correction is a message.
+
+Open: the tool's name, if the app gets another one.

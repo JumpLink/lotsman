@@ -288,6 +288,19 @@ function startsBlock(lines: readonly string[], index: number): boolean {
   );
 }
 
+/** The marks of the code block that `lines` end in, or `null` when they do not end in one. */
+function fenceLeftOpen(lines: readonly string[]): string | null {
+  let fence: string | null = null;
+  for (const line of lines) {
+    if (fence === null) fence = FENCE.exec(line)?.[2] ?? null;
+    else if (closesFence(line, fence)) fence = null;
+  }
+  return fence;
+}
+
+/** What closes the code block `text` ends in, or `null` when there is none: for text that something follows. */
+export const openFence = (text: string): string | null => fenceLeftOpen(normalise(text).split('\n'));
+
 /** A last line (trimmed) that is only a marker so far: the next characters tell what it starts. */
 const UNDECIDED = /^(?:[-*+_]{1,3}|\d{1,9}[.)]?|#{1,6}|`+|~+|[-*+]\s+\[[ xX]?\]?|[\s|:-]*)$/;
 
@@ -296,11 +309,7 @@ const UNDECIDED = /^(?:[-*+_]{1,3}|\d{1,9}[.)]?|#{1,6}|`+|~+|[-*+]\s+\[[ xX]?\]?
  * before it is then complete.
  */
 function dropUndecided(lines: string[]): boolean {
-  let fence: string | null = null;
-  for (const line of lines) {
-    if (fence === null) fence = FENCE.exec(line)?.[2] ?? null;
-    else if (closesFence(line, fence)) fence = null;
-  }
+  const fence = fenceLeftOpen(lines);
   const last = (lines[lines.length - 1] ?? '').trim();
   // In code only a closing fence still being written matters.
   if (!(fence === null ? UNDECIDED : /^(?:`+|~+)$/).test(last)) return false;

@@ -1,0 +1,211 @@
+/**
+ * The kinds of blocks a fragment can hold (ADR 0065). Everything one kind needs apart from its widget is
+ * in one entry of `BLOCK_KINDS`: how it is described to the agent, how it is checked, and how it reads as
+ * text. A new kind is a new entry here and a new case in the widget.
+ */
+
+import { openFence, type CellAlign } from '../markdown.ts';
+import type { Checker } from './checker.ts';
+
+export const BLOCKS_MAX = 12;
+const TEXT_MAX = 2_000;
+const FIGURES_MAX = 8;
+const COLUMNS_MAX = 6;
+const ROWS_MAX = 50;
+const BARS_MAX = 8;
+const LABEL_MAX = 80;
+const VALUE_MAX = 40;
+const NOTE_MAX = 120;
+const CELL_MAX = 200;
+
+export interface TextBlock {
+  readonly kind: 'text';
+  /** Markdown, as in an answer. */
+  readonly text: string;
+}
+
+export interface Figure {
+  readonly label: string;
+  readonly value: string;
+  readonly note?: string;
+}
+
+export interface FiguresBlock {
+  readonly kind: 'figures';
+  readonly items: readonly Figure[];
+}
+
+export interface TableBlock {
+  readonly kind: 'table';
+  readonly columns: readonly string[];
+  /** One for each column. */
+  readonly align: readonly CellAlign[];
+  /** Each row has a cell for each column. */
+  readonly rows: readonly (readonly (string | number)[])[];
+}
+
+export interface ProgressItem {
+  readonly label: string;
+  /** From 0 to `max`. */
+  readonly value: number;
+  readonly max: number;
+}
+
+export interface ProgressBlock {
+  readonly kind: 'progress';
+  readonly items: readonly ProgressItem[];
+}
+
+export type FragmentBlock = TextBlock | FiguresBlock | TableBlock | ProgressBlock;
+export type BlockKind = FragmentBlock['kind'];
+type Of<K extends BlockKind> = Extract<FragmentBlock, { kind: K }>;
+
+interface KindEntry<K extends BlockKind> {
+  /** For the agent: the fields with their limits, and an example. */
+  readonly format: string;
+  readonly fields: readonly string[];
+  /** Reads the block; what is wrong goes to `checker`, and then the result is not used. */
+  read(checker: Checker, value: Readonly<Record<string, unknown>>, path: string): Omit<Of<K>, 'kind'>;
+  /** The block as Markdown. */
+  text(block: Of<K>): string;
+}
+
+/** A table row of Markdown. A pipe in a cell would divide it. */
+const row = (cells: readonly string[]): string =>
+  `| ${cells.map((cell) => cell.replace(/[\\|]/g, '\\$&')).join(' | ')} |`;
+
+const DELIMITER: Readonly<Record<CellAlign, string>> = { start: ':--', center: ':-:', end: '--:' };
+
+/** `value` of a bar as a person reads it: a percentage when the whole is 100, else "3 / 5". */
+export const progressValue = ({ value, max }: ProgressItem): string =>
+  max === 100 ? `${value} %` : `${value} / ${max}`;
+
+const BLOCK_KINDS: { readonly [K in BlockKind]: KindEntry<K> } = {
+  text: {
+    format: `{"kind":"text","text":"Markdown, at most ${TEXT_MAX} characters"}`,
+    fields: ['text'],
+    read: (checker, value, path) => ({ text: checker.text(value['text'], `${path}.text`, TEXT_MAX) }),
+    text: ({ text }) => {
+      // Code that is not closed would take in every block after it.
+      const fence = openFence(text);
+      return fence === null ? text : `${text}\n${fence}`;
+    },
+  },
+
+  figures: {
+    format:
+      '{"kind":"figures","items":[{"label":"Total","value":"410 €","note":"two people"}]} ' +
+      `(1 to ${FIGURES_MAX} items; value is short text with its unit, at most ${VALUE_MAX} characters; ` +
+      'note is optional)',
+    fields: ['items'],
+    read: (checker, value, path) => ({
+      items: checker.list(value['items'], `${path}.items`, FIGURES_MAX, (item, at) => {
+        const figure = checker.fields(item, at, ['label', 'value', 'note']) ?? {};
+        const amount = figure['value'];
+        return {
+          label: checker.line(figure['label'], `${at}.label`, LABEL_MAX),
+          value: checker.line(typeof amount === 'number' ? String(amount) : amount, `${at}.value`, VALUE_MAX),
+          ...(figure['note'] !== undefined
+            ? { note: checker.line(figure['note'], `${at}.note`, NOTE_MAX) }
+            : {}),
+        };
+      }),
+    }),
+    text: ({ items }) =>
+      items.map(({ label, value, note }) => `- ${label}: **${value}**${note ? ` (${note})` : ''}`).join('\n'),
+  },
+
+  table: {
+    format:
+      '{"kind":"table","columns":["Room","Price"],"rows":[["North",80],["South",95]],"align":["start","end"]} ' +
+      `(1 to ${COLUMNS_MAX} columns, 1 to ${ROWS_MAX} rows, a cell is text without Markdown or a number; align is ` +
+      'optional: start, center or end for each column, else numbers stand at the end)',
+    fields: ['columns', 'rows', 'align'],
+    read: (checker, value, path) => {
+      const columns = checker.list(value['columns'], `${path}.columns`, COLUMNS_MAX, (item, at) =>
+        checker.line(item, at, LABEL_MAX),
+      );
+      const rows = checker.list(value['rows'], `${path}.rows`, ROWS_MAX, (item, at) => {
+        const cells = checker.list(item, at, COLUMNS_MAX, (cell, cellAt) => {
+          if (typeof cell === 'number') return checker.number(cell, cellAt);
+          // An empty cell is a fact in a table, not a mistake.
+          return cell === '' ? '' : checker.line(cell, cellAt, CELL_MAX);
+        });
+        if (cells.length > 0 && columns.length > 0 && cells.length !== columns.length)
+          checker.problem(at, `has ${cells.length} cells for ${columns.length} columns`);
+        return cells;
+      });
+      const wanted = value['align'];
+      if (wanted === undefined)
+        return {
+          columns,
+          rows,
+          align: columns.map((_column, index) =>
+            rows.every((cells) => typeof cells[index] === 'number') ? 'end' : 'start',
+          ),
+        };
+      const align = checker.list(wanted, `${path}.align`, COLUMNS_MAX, (item, at): CellAlign => {
+        if (item === 'start' || item === 'center' || item === 'end') return item;
+        checker.problem(at, 'must be "start", "center" or "end"');
+        return 'start';
+      });
+      if (align.length > 0 && columns.length > 0 && align.length !== columns.length)
+        checker.problem(`${path}.align`, `has ${align.length} entries for ${columns.length} columns`);
+      return { columns, rows, align };
+    },
+    text: ({ columns, align, rows }) =>
+      [
+        row(columns),
+        `| ${align.map((each) => DELIMITER[each]).join(' | ')} |`,
+        ...rows.map((cells) => row(cells.map(String))),
+      ].join('\n'),
+  },
+
+  progress: {
+    format:
+      '{"kind":"progress","items":[{"label":"Tests","value":3,"max":5}]} ' +
+      `(1 to ${BARS_MAX} items; value from 0 to max; max is optional, 100 then means percent; ` +
+      'the state as it is now, it does not move)',
+    fields: ['items'],
+    read: (checker, value, path) => ({
+      items: checker.list(value['items'], `${path}.items`, BARS_MAX, (item, at) => {
+        const bar = checker.fields(item, at, ['label', 'value', 'max']) ?? {};
+        const label = checker.line(bar['label'], `${at}.label`, LABEL_MAX);
+        const now = checker.number(bar['value'], `${at}.value`);
+        const max = bar['max'] === undefined ? 100 : checker.number(bar['max'], `${at}.max`);
+        if (max <= 0) checker.problem(`${at}.max`, 'must be more than 0');
+        else if (now < 0 || now > max) checker.problem(`${at}.value`, `must be from 0 to ${max}`);
+        return { label, value: now, max };
+      }),
+    }),
+    text: ({ items }) => items.map((item) => `- ${item.label}: ${progressValue(item)}`).join('\n'),
+  },
+};
+
+export const BLOCK_KIND_NAMES = Object.keys(BLOCK_KINDS) as readonly BlockKind[];
+
+export const isBlockKind = (value: unknown): value is BlockKind =>
+  typeof value === 'string' && Object.hasOwn(BLOCK_KINDS, value);
+
+export const blockFormat = (kind: BlockKind): string => BLOCK_KINDS[kind].format;
+
+/** Reads one block. `kind`: what it says it is, `null` when that is no kind there is. */
+export function readBlock(
+  checker: Checker,
+  value: unknown,
+  path: string,
+): { readonly kind: BlockKind | null; readonly block: FragmentBlock | null } {
+  const kind = (value as { readonly kind?: unknown } | null | undefined)?.kind;
+  if (!isBlockKind(kind)) {
+    checker.problem(`${path}.kind`, `must be one of ${BLOCK_KIND_NAMES.join(', ')}`);
+    return { kind: null, block: null };
+  }
+  const { fields, read } = BLOCK_KINDS[kind];
+  const found = checker.fields(value, path, ['kind', ...fields]) ?? {};
+  return { kind, block: { kind, ...read(checker, found, path) } as FragmentBlock };
+}
+
+export function blockText(block: FragmentBlock): string {
+  const entry = BLOCK_KINDS[block.kind] as KindEntry<BlockKind>;
+  return entry.text(block);
+}
