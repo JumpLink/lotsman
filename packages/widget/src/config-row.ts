@@ -85,6 +85,8 @@ const optionsLabel = () => _('Chat options');
 const MENU_WIDTH_PX = 340;
 /** The tallest a list gets before it scrolls. */
 const LIST_MAX_HEIGHT_PX = 360;
+/** The space around what a page holds, on each side. */
+const PAGE_MARGIN_PX = 12;
 const CHEVRON_ICON = 'go-next-symbolic';
 
 export interface ConfigRowOptions {
@@ -565,8 +567,10 @@ export class ConfigRow {
     const body = column();
     body.append(
       control.category === MODEL_CATEGORY && control.searchable
-        ? modelListView(modelList(control, this.#recentModels()), (index) =>
-            this.#pick(control, index, close),
+        ? modelListView(
+            modelList(control, this.#recentModels()),
+            (index) => this.#pick(control, index, close),
+            LIST_MAX_HEIGHT_PX - 2 * PAGE_MARGIN_PX,
           )
         : this.#choiceList(control, close, control.searchable),
     );
@@ -690,10 +694,10 @@ function scrolled(
   scroller?: ScrollAreaFactory,
   maxContentHeight = LIST_MAX_HEIGHT_PX,
 ): Gtk.Widget {
-  body.set_margin_top(12);
-  body.set_margin_bottom(12);
-  body.set_margin_start(12);
-  body.set_margin_end(12);
+  body.set_margin_top(PAGE_MARGIN_PX);
+  body.set_margin_bottom(PAGE_MARGIN_PX);
+  body.set_margin_start(PAGE_MARGIN_PX);
+  body.set_margin_end(PAGE_MARGIN_PX);
   return scrollArea(scroller, body, { propagateNaturalHeight: true, maxContentHeight });
 }
 

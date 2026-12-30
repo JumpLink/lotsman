@@ -4,7 +4,7 @@
  * It measures the longest time the main loop was held, by a timer that should run every millisecond, while
  * the list opens, the largest group unfolds and a search finds all 450, beside what one go over all rows
  * costs (the flat list until then). And it checks: every group and model can be reached, rows and the search
- * are 44 px high, nothing is wider than the window, the arrow keys walk from the search through the groups,
+ * are 44 px high, the search field stays where it is however few are found, nothing is wider than the window, the arrow keys walk from the search through the groups,
  * Enter in the search picks nothing, a press on a row picks that model. Exits 1 on a failure.
  *
  * ```sh
@@ -234,6 +234,19 @@ void (async () => {
     () => query('-'),
   );
   await query('');
+
+  // From the lower edge, on which the sheet and the popover stand: a popover's own top moves with its height.
+  const fromBelow = (): number => {
+    const surface = search().get_native() as unknown as Gtk.Widget;
+    return Math.round(surface.get_height() - search().compute_bounds(surface)[1].origin.y);
+  };
+  const places = [fromBelow()];
+  for (const text of ['-', 'lantern lynx', 'nothing like it', 'lantern lynx', '']) {
+    await query(text);
+    places.push(fromBelow());
+  }
+  printerr(`     the search field, px from the lower edge: ${places.join(', ')}`);
+  check('the search field stays where it is: many, three, none', new Set(places).size === 1, places);
 
   const large = groups.find(({ title }) => title === 'Harbour')!;
   const unfolding = await heldMs(() => void (large.expanded = true), 700);

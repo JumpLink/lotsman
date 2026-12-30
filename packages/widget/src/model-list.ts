@@ -86,8 +86,15 @@ class Slices {
   }
 }
 
-/** The list with its search field. `pick` gets the index of a value of the control the list was made of. */
-export function modelListView(list: ModelList, pick: (index: number) => void): Gtk.Widget {
+/**
+ * The list with its search field. `pick` gets the index of a value of the control the list was made of.
+ * `pageHeight` is how much of it the page shows before it scrolls.
+ */
+export function modelListView(
+  list: ModelList,
+  pick: (index: number) => void,
+  pageHeight: number,
+): Gtk.Widget {
   const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 12 });
   const slices = new Slices(box);
   const entry = new Gtk.SearchEntry({ placeholderText: _('Search'), heightRequest: TOUCH_PX });
@@ -127,6 +134,10 @@ export function modelListView(list: ModelList, pick: (index: number) => void): G
   entry.connect('search-changed', () => {
     clear();
     const rows = searchModels(list, entry.text);
+    // The page stands on its lower edge: with fewer hits it got lower, and the field moved down under the
+    // person's fingers. So it stays as high as it was when the search began.
+    if (rows === null) box.heightRequest = -1;
+    else if (groups.visible) box.heightRequest = Math.min(box.get_height(), pageHeight);
     groups.visible = rows === null;
     found.visible = rows !== null && rows.length > 0;
     none.visible = rows?.length === 0;
