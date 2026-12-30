@@ -4,7 +4,7 @@
  * this probe's (`change-account.ts` has them). At the end the usage sheet with what is left on each account.
  * Exits 1 on a failure.
  *
- * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{banner,moved,menu,failed,usage}.png`; `PROBE_WIDTH` as in
+ * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{banner,moved,menu,ends,failed,usage}.png`; `PROBE_WIDTH` as in
  * `mcp-page.ts`, and run the same way.
  */
 import Adw from '@girs/adw-1';
@@ -104,6 +104,8 @@ void (async () => {
   const command = standInCommand(join(GLib.get_current_dir(), 'scripts', 'stand-in-agent.mjs'));
   // What the stand-in sends then has a limit and a cost, so the usage line is there.
   GLib.setenv('LOTSMAN_STANDIN_RICH', '1', true);
+  // Its first turn leaves a script and a watcher behind.
+  GLib.setenv('LOTSMAN_STANDIN_TASKS', '600000', true);
   const refusal = quotaFromRefusal(STAND_IN_AGENT_ID, null, 3 * 24 * 3600, start);
   let views = quotaView([refusal], Date.now());
   const chat = new LotsmanChat({
@@ -164,11 +166,38 @@ void (async () => {
   check('both are listed', rows.filter((title) => title.startsWith('Claude Code')).length >= 2, true);
   // On a wide window it is a surface of its own.
   await shoot(all(window, Gtk.Popover)[0] ?? window, 'menu');
+  const choose = async (account: string): Promise<void> => {
+    if (!all(window, Adw.ActionRow).some(({ title }) => title === account)) {
+      chat.openComposerMenu('account');
+      await pause(500);
+    }
+    all(window, Adw.ActionRow)
+      .find(({ title }) => title === account)
+      ?.emit('activated');
+    await pause(700);
+  };
+  const asked = () => all(window, Adw.AlertDialog)[0];
+  check('a script runs in the background', chat.tasksRunning, true);
+  await choose('Claude Code');
+  check(
+    'it is named before it ends',
+    all(window, Gtk.Label).some(({ label }) => label.includes('Build the release for every platform')),
+    true,
+  );
+  await shoot(window, 'ends');
+  asked()?.emit('response', 'cancel');
+  asked()?.force_close();
+  await pause(500);
+  check('a no changes nothing', [record.agentAccount, chat.tasksRunning], ['work', true]);
+  await choose('Claude Code');
+  asked()?.emit('response', 'end');
+  asked()?.force_close();
+  await pause(1200);
+  check('a yes ends it and moves', [record.agentAccount ?? null, chat.tasksRunning], [null, false]);
+  await choose('Claude Code · Work');
+  check('with nothing left to end nobody is asked', record.agentAccount, 'work');
   refuse = true;
-  all(window, Adw.ActionRow)
-    .find(({ title }) => title === 'Claude Code')
-    ?.emit('activated');
-  await pause(700);
+  await choose('Claude Code');
   check('a move that fails keeps the account', record.agentAccount, 'work');
   await shoot(window, 'failed');
   all(window, Adw.Dialog).forEach((dialog) => dialog.force_close());
