@@ -99,7 +99,8 @@ button opens, and writes no transcript line — the agent answered, so `agentExi
 suffix plus `FREE_MODELS_WITHOUT_SUFFIX` (`opencode/big-pickle`). A hand-kept id list rotted in two weeks
 (2 of 12 on 2026-10-16), so none comes back. `freeModelFirst` applies it to a **model** control's values
 only, keeping the agent's order inside both groups — the one named exception to "the agent's order is the
-order it sent". It never selects, hides or probes: plan §3 rejected those, a default rots, probing burns
+order it sent". A long list is grouped by provider (`model-list.ts`): there they are first in their group and marked
+*Free*, a large group is folded, and every model stays in one. It never selects, hides or probes: plan §3 rejected those, a default rots, probing burns
 quota. **Every free model in use earns `FREE_MODEL_WARNING`** (no zero-retention claim, for any model);
 the widget shows it above the composer, and closing it holds for that model in that conversation only
 (`freeModelWarningDue`) — no "never again". A host that must not reach a free model passes

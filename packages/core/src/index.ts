@@ -1219,6 +1219,23 @@ export {
   type ConfigRowView,
   type ConfigSelection,
 } from './config-row.ts';
+export {
+  freeMark,
+  MODEL_GROUP_FOLDED_ABOVE,
+  modelCount,
+  modelList,
+  modelListTopTitle,
+  MODELS_SHOWN_FIRST,
+  moreModels,
+  modelSpoken,
+  modelSubtitle,
+  RECENT_MODELS_SHOWN,
+  recentModels,
+  searchModels,
+  type ModelGroup,
+  type ModelList,
+  type ModelRow,
+} from './model-list.ts';
 export { outsideCandidate, outsideReadRequest, readTextSlice } from './outside-read.ts';
 export {
   autoAllowOption,

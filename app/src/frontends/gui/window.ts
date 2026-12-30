@@ -591,6 +591,8 @@ export interface MainWindowOptions {
   readonly saveAccount?: AgentSessionOptions['saveAccount'];
   /** The accounts the agent of a session has, with what is known of their allowance. */
   readonly accountsFor?: (agent: AgentRef, model: string | null) => readonly AccountChoice[];
+  /** The models last used with an agent, newest first. */
+  readonly recentModels?: (agentId: string) => readonly string[];
   /** Keep which MCP servers a session has on (ADR 0052). Names only. */
   readonly saveMcp?: AgentSessionOptions['saveMcp'];
   /**
@@ -1452,6 +1454,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.toAccount ? { toAccount: options.toAccount } : {}),
       ...(options.saveAccount ? { saveAccount: options.saveAccount } : {}),
       ...(options.accountsFor ? { accountsFor: options.accountsFor } : {}),
+      ...(options.recentModels ? { recentModels: options.recentModels } : {}),
       onAccount: (id, account) => this.#onAccount(id, account),
       onLeftLimit: (from, account) => this.#offerToMoveOthers(from, account),
       onFolderBack: (id) => this.#continue?.folderBack(id) ?? false,
