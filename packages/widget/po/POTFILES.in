@@ -157,6 +157,7 @@ packages/core/src/memory/stages.ts
 packages/core/src/memory/watchdog.ts
 packages/core/src/mic-view.ts
 packages/core/src/model-download.ts
+packages/core/src/model-list.ts
 packages/core/src/model-policy.ts
 packages/core/src/naming.ts
 packages/core/src/new-session-file.ts
@@ -302,7 +303,9 @@ packages/widget/src/markdown-view.ts
 packages/widget/src/media-preview.ts
 packages/widget/src/media-refs.ts
 packages/widget/src/media-zoom.ts
+packages/widget/src/menu-rows.ts
 packages/widget/src/message-bar.ts
+packages/widget/src/model-list.ts
 packages/widget/src/new-chat-card.ts
 packages/widget/src/onboarding-page.ts
 packages/widget/src/own-folder-group.ts

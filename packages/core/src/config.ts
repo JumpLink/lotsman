@@ -209,15 +209,12 @@ function modelFirst(category: string | null, values: ConfigValue[]): ConfigValue
 }
 
 /**
- * A grouped value reads as `group: name`, and that is the whole of the grouping decision.
+ * A grouped value reads as `group: name`, wherever one value stands alone: on the button, in a sentence.
  *
- * **One dropdown, not one per group and not a second level of menu.** `SessionConfigSelectOptions`
- * is an `anyOf` on the wire — a flat list or a list of groups — and both arms describe the *same*
- * single-value selector: one `currentValue` for the whole option. So the groups are information
- * about where a value lives, not separate controls, and the one place a person can see a value has to
- * hold all of them. `Gtk.DropDown` has no section headers, so the group goes in front of the name:
- * a value keeps its own identity, a duplicate name in two groups stops being ambiguous, and a surface
- * that wanted real sections would have to build a second widget for one option.
+ * `SessionConfigSelectOptions` is an `anyOf` on the wire, a flat list or a list of groups, and both arms
+ * describe the *same* single-value selector with one `currentValue`. So the groups are information about where
+ * a value lives, not separate controls, and a duplicate name in two groups must not be ambiguous. A long model
+ * list draws the groups as groups and takes the prefix off again (`model-list.ts`).
  */
 function labelWithGroup(value: ConfigValue): ConfigValue {
   if (value.group === null) return value;

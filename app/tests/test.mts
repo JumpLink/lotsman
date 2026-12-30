@@ -60,6 +60,7 @@ import limitNotice from './unit/core/limit-notice.test.ts';
 import turnFailure from './unit/core/turn-failure.test.ts';
 import refusalAndFallback from './unit/core/refusal-and-fallback.test.ts';
 import freeModels from './unit/core/free-models.test.ts';
+import modelList from './unit/core/model-list.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
 import hostWords from './unit/core/host-words.test.ts';
 import job from './unit/core/job.test.ts';
@@ -325,6 +326,7 @@ run({
   turnFailure,
   refusalAndFallback,
   freeModels,
+  modelList,
   modelPolicy,
   hostWords,
   job,

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 12:41+0100\n"
+"POT-Creation-Date: 2026-12-30 13:01+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -85,7 +85,7 @@ msgstr ""
 #: packages/core/src/agents/adapter-setup.ts:118
 #: packages/core/src/agents/program-view.ts:167
 #: packages/widget/src/adapter-dialog.ts:191
-#: packages/widget/src/chat-reset.ts:157 packages/widget/src/chat.ts:3265
+#: packages/widget/src/chat-reset.ts:157 packages/widget/src/chat.ts:3274
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/sign-in-dialog.ts:62
@@ -829,8 +829,8 @@ msgid "Options"
 msgstr "Optionen"
 
 #: packages/core/src/composer-menu.ts:139
-#: packages/core/src/composer-menu.ts:271 packages/widget/src/config-row.ts:374
-#: packages/widget/src/config-row.ts:423
+#: packages/core/src/composer-menu.ts:271 packages/widget/src/config-row.ts:381
+#: packages/widget/src/config-row.ts:430
 msgid "Permissions"
 msgstr "Berechtigungen"
 
@@ -854,12 +854,12 @@ msgstr "Modell"
 msgid "Effort"
 msgstr "Aufwand"
 
-#: packages/core/src/composer-menu.ts:236 packages/widget/src/config-row.ts:552
+#: packages/core/src/composer-menu.ts:236 packages/widget/src/config-row.ts:559
 msgid "Account"
 msgstr "Konto"
 
-#: packages/core/src/composer-menu.ts:277 packages/widget/src/config-row.ts:481
-#: packages/widget/src/config-row.ts:493
+#: packages/core/src/composer-menu.ts:277 packages/widget/src/config-row.ts:488
+#: packages/widget/src/config-row.ts:500
 msgid "More options"
 msgstr "Weitere Optionen"
 
@@ -905,7 +905,7 @@ msgstr "Der Agent wartet auf deine Antwort."
 msgid "The agent exited. Your next message restarts it."
 msgstr "Der Agent wurde beendet. Deine nächste Nachricht startet ihn neu."
 
-#: packages/core/src/composer-state.ts:244 packages/widget/src/chat.ts:2605
+#: packages/core/src/composer-state.ts:244 packages/widget/src/chat.ts:2608
 msgid "Stopped."
 msgstr "Gestoppt."
 
@@ -2822,6 +2822,39 @@ msgstr "Herunterladen"
 msgid "Not now"
 msgstr "Jetzt nicht"
 
+#: packages/core/src/model-list.ts:78
+msgid "All models"
+msgstr "Alle Modelle"
+
+#: packages/core/src/model-list.ts:78
+msgid "Other models"
+msgstr "Weitere Modelle"
+
+#: packages/core/src/model-list.ts:131
+msgid "In use and recent"
+msgstr "In Gebrauch und zuletzt benutzt"
+
+#: packages/core/src/model-list.ts:131 packages/core/src/model-list.ts:161
+msgid "In use"
+msgstr "In Gebrauch"
+
+#: packages/core/src/model-list.ts:143
+#: packages/widget/src/provider-settings.ts:231
+msgid "{n} model"
+msgid_plural "{n} models"
+msgstr[0] "{n} Modell"
+msgstr[1] "{n} Modelle"
+
+#: packages/core/src/model-list.ts:147
+msgid "Show {n} more"
+msgid_plural "Show {n} more"
+msgstr[0] "{n} weitere zeigen"
+msgstr[1] "{n} weitere zeigen"
+
+#: packages/core/src/model-list.ts:157 packages/core/src/model-list.ts:161
+msgid "Free"
+msgstr "Kostenlos"
+
 #: packages/core/src/model-policy.ts:245
 msgid ""
 "This model is not allowed here. Pick another one from the model list, then "
@@ -3543,11 +3576,11 @@ msgstr ""
 "Der Agent hat sie jetzt nicht angenommen, deine Nachrichten bleiben in der "
 "Warteschlange."
 
-#: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:812
+#: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:814
 msgid "The session {title} is waiting for you."
 msgstr "Die Sitzung {title} wartet auf dich."
 
-#: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:813
+#: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:815
 msgid "Another session is waiting for you."
 msgstr "Eine andere Sitzung wartet auf dich."
 
@@ -3603,8 +3636,8 @@ msgstr "Darf ein Subagent eine Seite von {host} öffnen?"
 msgid "May the agent open a page of {host}?"
 msgstr "Darf der Agent eine Seite von {host} öffnen?"
 
-#: packages/core/src/spoken-question.ts:204 packages/widget/src/chat.ts:814
-#: packages/widget/src/chat.ts:819
+#: packages/core/src/spoken-question.ts:204 packages/widget/src/chat.ts:816
+#: packages/widget/src/chat.ts:821
 msgid "That only works with a tap."
 msgstr "Das geht nur mit einem Tipp."
 
@@ -3612,8 +3645,8 @@ msgstr "Das geht nur mit einem Tipp."
 msgid "{file} in {folder}"
 msgstr "{file} in {folder}"
 
-#: packages/core/src/spoken-question.ts:381 packages/widget/src/chat.ts:819
-#: packages/widget/src/chat.ts:1973
+#: packages/core/src/spoken-question.ts:381 packages/widget/src/chat.ts:821
+#: packages/widget/src/chat.ts:1976
 msgid "A question waits on the screen."
 msgstr "Eine Frage wartet auf dem Bildschirm."
 
@@ -4217,7 +4250,7 @@ msgstr "{program} wird aktualisiert…"
 
 #: packages/widget/src/adapter-dialog.ts:130
 #: packages/widget/src/adapter-dialog.ts:216
-#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:3255
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:3264
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -4233,13 +4266,13 @@ msgstr "Zurück zu {version}…"
 
 #: packages/widget/src/adapter-dialog.ts:256
 #: packages/widget/src/adapter-dialog.ts:261
-#: packages/widget/src/row-menu.ts:113 packages/widget/src/select-text.ts:41
+#: packages/widget/src/row-menu.ts:114 packages/widget/src/select-text.ts:41
 #: packages/widget/src/select-text.ts:51
 msgid "Copy"
 msgstr "Kopieren"
 
 #: packages/widget/src/agent-message.ts:88
-#: packages/widget/src/fragment-card.ts:72
+#: packages/widget/src/fragment-card.ts:73
 msgid "Copy answer"
 msgstr "Antwort kopieren"
 
@@ -4258,7 +4291,7 @@ msgstr "Deine Antwort"
 #: packages/widget/src/ask-card.ts:74 packages/widget/src/composer.ts:117
 #: packages/widget/src/composer.ts:668 packages/widget/src/composer.ts:672
 #: packages/widget/src/fragment-form.ts:73
-#: packages/widget/src/fragment-sliders.ts:47
+#: packages/widget/src/fragment-sliders.ts:50
 #: packages/widget/src/talk-view.ts:168
 msgid "Send"
 msgstr "Senden"
@@ -4365,100 +4398,100 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr "Der Chat wurde nicht zurückgesetzt"
 
-#: packages/widget/src/chat.ts:1553
+#: packages/widget/src/chat.ts:1556
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1639
+#: packages/widget/src/chat.ts:1642
 msgid "Neither yes nor no: “{text}”"
 msgstr "Weder ja noch nein: „{text}“"
 
-#: packages/widget/src/chat.ts:1840 packages/widget/src/first-run.ts:76
+#: packages/widget/src/chat.ts:1843 packages/widget/src/first-run.ts:76
 msgid "Starting the assistant…"
 msgstr "Assistent wird gestartet …"
 
-#: packages/widget/src/chat.ts:1978
+#: packages/widget/src/chat.ts:1981
 msgid "Another session"
 msgstr "Eine andere Sitzung"
 
-#: packages/widget/src/chat.ts:2444
+#: packages/widget/src/chat.ts:2447
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:2482
+#: packages/widget/src/chat.ts:2485
 msgid "Choose the Repository…"
 msgstr "Repository wählen …"
 
-#: packages/widget/src/chat.ts:2482
+#: packages/widget/src/chat.ts:2485
 msgid "Choose Another Folder…"
 msgstr "Anderen Ordner wählen…"
 
-#: packages/widget/src/chat.ts:2551
+#: packages/widget/src/chat.ts:2554
 msgid "The chat can go on. Write a message."
 msgstr "Der Chat kann weitergehen. Schreib eine Nachricht."
 
-#: packages/widget/src/chat.ts:2600
+#: packages/widget/src/chat.ts:2603
 msgid "Waiting. Go on when you are ready."
 msgstr "Ich warte. Sprich weiter, wenn du so weit bist."
 
-#: packages/widget/src/chat.ts:2850
+#: packages/widget/src/chat.ts:2853
 msgid "Could not save your choice: {reason}"
 msgstr "Deine Auswahl konnte nicht gespeichert werden: {reason}"
 
-#: packages/widget/src/chat.ts:2935
+#: packages/widget/src/chat.ts:2938
 msgid "The agent did not stop it."
 msgstr "Der Agent hat es nicht beendet."
 
-#: packages/widget/src/chat.ts:3008
+#: packages/widget/src/chat.ts:3011
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] "Füge das Bild noch einmal an."
 msgstr[1] "Füge die Bilder noch einmal an."
 
-#: packages/widget/src/chat.ts:3069
+#: packages/widget/src/chat.ts:3072
 msgid "Resetting the chat…"
 msgstr "Chat wird zurückgesetzt…"
 
-#: packages/widget/src/chat.ts:3071
+#: packages/widget/src/chat.ts:3074
 msgid "Taking the chat to the other account…"
 msgstr "Der Chat zieht zum anderen Konto um …"
 
-#: packages/widget/src/chat.ts:3073
+#: packages/widget/src/chat.ts:3076
 msgid "Making the working folder…"
 msgstr "Arbeitsordner wird angelegt …"
 
-#: packages/widget/src/chat.ts:3075
+#: packages/widget/src/chat.ts:3078
 msgid "Setting up the working folder…"
 msgstr "Arbeitsordner wird eingerichtet …"
 
-#: packages/widget/src/chat.ts:3205
+#: packages/widget/src/chat.ts:3208
 msgid "How much it has left is not known."
 msgstr "Wie viel dort noch übrig ist, ist nicht bekannt."
 
-#: packages/widget/src/chat.ts:3254
+#: packages/widget/src/chat.ts:3263
 msgid "The account was not changed"
 msgstr "Das Konto wurde nicht gewechselt"
 
-#: packages/widget/src/chat.ts:3464 packages/widget/src/composer.ts:137
+#: packages/widget/src/chat.ts:3473 packages/widget/src/composer.ts:137
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:3706
+#: packages/widget/src/chat.ts:3715
 msgid "You confirm that in the window."
 msgstr "Das bestätigst du im Fenster."
 
-#: packages/widget/src/chat.ts:3902
+#: packages/widget/src/chat.ts:3911
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:4207
+#: packages/widget/src/chat.ts:4216
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:4318
+#: packages/widget/src/chat.ts:4327
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -4481,24 +4514,24 @@ msgstr "Code kopieren"
 msgid "Copied"
 msgstr "Kopiert"
 
-#: packages/widget/src/command-menu.ts:33
+#: packages/widget/src/command-menu.ts:34
 msgid "Runs the command"
 msgstr "Führt den Befehl aus"
 
-#: packages/widget/src/command-menu.ts:33
+#: packages/widget/src/command-menu.ts:34
 msgid "Puts the command into the message field"
 msgstr "Setzt den Befehl ins Nachrichtenfeld"
 
-#: packages/widget/src/command-menu.ts:55
-#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:122
+#: packages/widget/src/command-menu.ts:56
+#: packages/widget/src/command-menu.ts:115 packages/widget/src/composer.ts:122
 msgid "Agent commands"
 msgstr "Agent-Befehle"
 
-#: packages/widget/src/command-menu.ts:84
+#: packages/widget/src/command-menu.ts:85
 msgid "Search commands"
 msgstr "Befehle suchen"
 
-#: packages/widget/src/command-menu.ts:88
+#: packages/widget/src/command-menu.ts:89
 msgid "No matching command"
 msgstr "Kein passender Befehl"
 
@@ -4617,15 +4650,15 @@ msgstr "Bild anhängen"
 msgid "Sends in {seconds} s"
 msgstr "Wird in {seconds} s gesendet"
 
-#: packages/widget/src/config-row.ts:80
+#: packages/widget/src/config-row.ts:84
 msgid "Chat options"
 msgstr "Chat-Optionen"
 
-#: packages/widget/src/config-row.ts:450
+#: packages/widget/src/config-row.ts:457
 msgid "Agent mode"
 msgstr "Agent-Modus"
 
-#: packages/widget/src/config-row.ts:583
+#: packages/widget/src/config-row.ts:595 packages/widget/src/model-list.ts:93
 msgid "Search"
 msgstr "Suchen"
 
@@ -4637,7 +4670,7 @@ msgstr "Nein"
 msgid "Yes"
 msgstr "Ja"
 
-#: packages/widget/src/embedded-chat.ts:104
+#: packages/widget/src/embedded-chat.ts:105
 msgid "Looking for an agent…"
 msgstr "Agent wird gesucht …"
 
@@ -4896,6 +4929,14 @@ msgstr "Verkleinern"
 msgid "Zoom In"
 msgstr "Vergrößern"
 
+#: packages/widget/src/model-list.ts:94
+msgid "Search all models"
+msgstr "Alle Modelle durchsuchen"
+
+#: packages/widget/src/model-list.ts:99
+msgid "No model found"
+msgstr "Kein Modell gefunden"
+
 #: packages/widget/src/new-chat-card.ts:87
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
@@ -5039,12 +5080,6 @@ msgstr "Verbinden…"
 msgid "No provider connected yet"
 msgstr "Noch kein Anbieter verbunden"
 
-#: packages/widget/src/provider-settings.ts:231
-msgid "{n} model"
-msgid_plural "{n} models"
-msgstr[0] "{n} Modell"
-msgstr[1] "{n} Modelle"
-
 #: packages/widget/src/provider-settings.ts:232
 #: packages/widget/src/provider-settings.ts:268
 msgid "not used by this app"
@@ -5170,12 +5205,12 @@ msgstr "Verwenden"
 msgid "Saved."
 msgstr "Gespeichert."
 
-#: packages/widget/src/row-menu.ts:116 packages/widget/src/select-text.ts:68
+#: packages/widget/src/row-menu.ts:117 packages/widget/src/select-text.ts:68
 #: packages/widget/src/select-text.ts:82
 msgid "Select text"
 msgstr "Text markieren"
 
-#: packages/widget/src/row-menu.ts:120
+#: packages/widget/src/row-menu.ts:121
 msgid "Reset to here"
 msgstr "Bis hierher zurücksetzen"
 
@@ -5396,9 +5431,6 @@ msgstr "Verbrauch"
 #~ msgstr ""
 #~ "Der Assistent braucht {agent}, ein kostenloses Programm. Es wird einmal "
 #~ "heruntergeladen und bleibt im Ordner dieser App."
-
-#~ msgid "No agent found"
-#~ msgstr "Kein Agent gefunden"
 
 #~ msgid ""
 #~ "{agents} is installed, but Lotsman needs its adapter to talk to it. "

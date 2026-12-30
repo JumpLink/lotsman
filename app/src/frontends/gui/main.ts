@@ -103,6 +103,7 @@ import {
   PROCESSOR_FINE,
   type SessionOfGroup,
   readLeftOvers,
+  recentModels,
   MEMORY_FINE,
   type MemoryWatchState,
   relayTunnel,
@@ -1433,6 +1434,7 @@ const status = await runAdwaitaApp({
             newChatAgents: () => setup.newChatAgents(),
           }
         : {}),
+      recentModels: (agentId) => recentModels(sessionStore.heads(), agentId),
       accountsFor: (ref, model) => accountChoicesFor(paths.settingsFile, listenPaths().stateDir, ref, model),
       ...(startup.adapters.length > 0 ? { adapterOffers: startup.adapters } : {}),
       ...(hooks.agent

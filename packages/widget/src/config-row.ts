@@ -47,7 +47,9 @@ import {
   composerSettings,
   configSelection,
   emptyConfigRow,
+  MODEL_CATEGORY,
   modeButton,
+  modelList,
   NO_COMPOSER_MENU,
   NO_MCP_TOGGLES,
   DEFAULT_PERMISSION_MODE,
@@ -65,6 +67,8 @@ import {
   type McpTogglesView,
 } from '@lotsman/core';
 import { CSS } from './css.ts';
+import { boxedList, choiceRow } from './menu-rows.ts';
+import { modelListView } from './model-list.ts';
 import { releaseSoon } from './release.ts';
 import { scrollArea, type ScrollAreaFactory } from './scroll-area.ts';
 
@@ -81,7 +85,8 @@ const optionsLabel = () => _('Chat options');
 const MENU_WIDTH_PX = 340;
 /** The tallest a list gets before it scrolls. */
 const LIST_MAX_HEIGHT_PX = 360;
-const CHECK_ICON = 'object-select-symbolic';
+/** The space around what a page holds, on each side. */
+const PAGE_MARGIN_PX = 12;
 const CHEVRON_ICON = 'go-next-symbolic';
 
 export interface ConfigRowOptions {
@@ -100,6 +105,8 @@ export interface ConfigRowOptions {
   readonly onAccount?: (choice: AccountChoice) => void;
   /** The accounts there are for it, asked whenever the row is drawn or opened: an allowance changes by itself. */
   readonly accounts?: () => readonly AccountChoice[];
+  /** The ids of the models used last with this agent, newest first, asked when a long model list opens. */
+  readonly recentModels?: () => readonly string[];
   /**
    * The rows of the settings sheet changed — what the new chat's card (`new-chat-card.ts`) draws, so
    * the card and the composer list the same model, effort and permissions without a second reading.
@@ -144,6 +151,7 @@ export class ConfigRow {
   #mcp: McpTogglesView = NO_MCP_TOGGLES;
   readonly #onAccount: ConfigRowOptions['onAccount'];
   readonly #accounts: NonNullable<ConfigRowOptions['accounts']>;
+  readonly #recentModels: NonNullable<ConfigRowOptions['recentModels']>;
   #menu: ComposerMenu = NO_COMPOSER_MENU;
 
   constructor(options: ConfigRowOptions) {
@@ -153,6 +161,7 @@ export class ConfigRow {
     this.#onSettings = options.onSettings;
     this.#onAccount = options.onAccount;
     this.#accounts = options.accounts ?? (() => []);
+    this.#recentModels = options.recentModels ?? (() => []);
     this.#scrollArea = options.scrollArea;
 
     this.#onPermissionMode = options.onPermissionMode;
@@ -556,8 +565,24 @@ export class ConfigRow {
   #choicePage(control: ConfigRowControl, close: Close, nav: Adw.NavigationView): Adw.NavigationPage {
     void nav;
     const body = column();
-    body.append(this.#choiceList(control, close, control.searchable));
+    body.append(
+      control.category === MODEL_CATEGORY && control.searchable
+        ? modelListView(
+            modelList(control, this.#recentModels()),
+            (index) => this.#pick(control, index, close),
+            LIST_MAX_HEIGHT_PX - 2 * PAGE_MARGIN_PX,
+          )
+        : this.#choiceList(control, close, control.searchable),
+    );
     return subPage(control.name, body, this.#scrollArea);
+  }
+
+  #pick(control: ConfigRowControl, index: number, close: Close): void {
+    const row = control.placeholder === null ? index : index + 1;
+    const selection = configSelection(this.#view, control.id, row);
+    close();
+    // The current value too: picking it keeps for this chat what the agent chose until now (ADR 0049).
+    if (selection) this.#onSelect(selection.controlId, selection.value);
   }
 
   /** The values of one select as checkable rows, with a search field when the list is long. */
@@ -566,16 +591,7 @@ export class ConfigRow {
     const rows: { row: Adw.ActionRow; text: string }[] = [];
     control.values.forEach((value, index) => {
       const row = choiceRow(value.name, value.description, index === control.selected);
-      row.connect('activated', () => {
-        const selection = configSelection(
-          this.#view,
-          control.id,
-          control.placeholder === null ? index : index + 1,
-        );
-        close();
-        // The current value too: picking it keeps for this chat what the agent chose until now (ADR 0049).
-        if (selection) this.#onSelect(selection.controlId, selection.value);
-      });
+      row.connect('activated', () => this.#pick(control, index, close));
       rows.push({ row, text: `${value.name} ${value.value}`.toLowerCase() });
       list.append(row);
     });
@@ -673,19 +689,15 @@ function column(): Gtk.Box {
   return new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 12 });
 }
 
-export function boxedList(): Gtk.ListBox {
-  return new Gtk.ListBox({ selectionMode: Gtk.SelectionMode.NONE, cssClasses: ['boxed-list'] });
-}
-
 function scrolled(
   body: Gtk.Widget,
   scroller?: ScrollAreaFactory,
   maxContentHeight = LIST_MAX_HEIGHT_PX,
 ): Gtk.Widget {
-  body.set_margin_top(12);
-  body.set_margin_bottom(12);
-  body.set_margin_start(12);
-  body.set_margin_end(12);
+  body.set_margin_top(PAGE_MARGIN_PX);
+  body.set_margin_bottom(PAGE_MARGIN_PX);
+  body.set_margin_start(PAGE_MARGIN_PX);
+  body.set_margin_end(PAGE_MARGIN_PX);
   return scrollArea(scroller, body, { propagateNaturalHeight: true, maxContentHeight });
 }
 
@@ -727,20 +739,6 @@ export function navRow(title: string, value: string | null, onActivate: () => vo
   }
   row.add_suffix(new Gtk.Image({ iconName: CHEVRON_ICON }));
   row.connect('activated', onActivate);
-  return row;
-}
-
-/** A row that picks a value: title, a one-line description, a check on the current one. */
-export function choiceRow(title: string, description: string | null, checked: boolean): Adw.ActionRow {
-  const row = new Adw.ActionRow({
-    title,
-    subtitle: description ?? '',
-    useMarkup: false,
-    activatable: true,
-    titleLines: 1,
-    subtitleLines: 1,
-  });
-  row.add_suffix(new Gtk.Image({ iconName: CHECK_ICON, visible: checked }));
   return row;
 }
 

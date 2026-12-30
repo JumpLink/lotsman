@@ -445,6 +445,8 @@ export interface LotsmanChatOptions {
   readonly saveAccount?: AgentSessionOptions['saveAccount'];
   /** The accounts a session's agent has, its own included; empty when there is nothing to choose. */
   readonly accountsFor?: (agent: AgentRef, model: string | null) => readonly AccountChoice[];
+  /** The ids of the models last used with an agent, newest first: they stand on top of a long model list. */
+  readonly recentModels?: (agentId: string) => readonly string[];
   /** The session goes on with another account. */
   readonly onAccount?: (sessionId: string, account: string | null) => void;
   /** The person moved it here, from an account whose allowance is used up. */
@@ -1345,6 +1347,7 @@ export class LotsmanChat extends Adw.Bin {
       onMcpToggle: (name, on) => this.#agent.setMcpServer(name, on),
       onAccount: ({ account }) => void this.#accountChosen(account, false),
       accounts: () => this.#accounts(),
+      recentModels: () => options.recentModels?.(this.#agentIdNow) ?? [],
       // The card lists the sheet's rows, so it is redrawn whenever they are.
       onSettings: () => this.#renderCard(),
     });
@@ -3220,6 +3223,12 @@ export class LotsmanChat extends Adw.Bin {
         return GLib.SOURCE_REMOVE;
       });
     }
+  }
+
+  /** The agent the model list is about: the open session's, else the one chosen for the new chat. */
+  get #agentIdNow(): string {
+    const chosen = this.#openRecord?.agent ?? this.#newChatAgents[this.#newChatAgentIndex]?.id;
+    return chosen ?? this.#loginAgent.id;
   }
 
   /** The accounts the open session can be on, as they stand now; empty when there is nothing to choose. */
