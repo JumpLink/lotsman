@@ -22,8 +22,8 @@ export function showTool(name: string, now: () => number = Date.now): ToolDefini
   return {
     name,
     description:
-      'Show the person data in this chat, drawn with native widgets: key figures, a table, progress bars, and ' +
-      'Markdown text between them. Use it when numbers, a comparison or a state read better drawn than written; ' +
+      'Show the person data in this chat, drawn with native widgets: key figures, a table, progress bars, a ' +
+      'bar or line chart, and Markdown text between them. Use it when numbers, a comparison or a state read better drawn than written; ' +
       'a plain answer stays text. First call it with only {"help": true}: it answers with the format of the ' +
       'blocks. A mistake shows nothing and tells you what to correct. What is shown stays as it is: a new state ' +
       `is a new call, at most ${SHOWN_MAX} a minute. Do not repeat its content in your answer, and put no ` +

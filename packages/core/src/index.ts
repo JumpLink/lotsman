@@ -1555,12 +1555,25 @@ export {
 } from './fragment/fragment.ts';
 export { FragmentCalls, type FragmentCallsOptions, type ShowTool } from './fragment/calls.ts';
 export { figureColumns } from './fragment/figures-grid.ts';
+export {
+  barRange,
+  CHART_COLORS,
+  CHART_SURFACE,
+  chartNumber,
+  lineScale,
+  placedLabels,
+  chartPortion,
+  type ChartType,
+  type ChartScale,
+} from './fragment/chart.ts';
 export { showTool } from './fragment/show-tool.ts';
 export {
   BLOCK_KIND_NAMES,
+  chartTable,
   isBlockKind,
   progressValue,
   type BlockKind,
+  type ChartBlock,
   type Figure,
   type FragmentBlock,
   type ProgressItem,

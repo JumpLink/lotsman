@@ -46,12 +46,18 @@ const PROGRESS = {
     { label: 'Paid', value: 40 },
   ],
 };
+const CHART = {
+  kind: 'chart',
+  type: 'bar',
+  labels: ['Room', 'Food'],
+  series: [{ name: 'Cost', values: [240, 72] }],
+};
 const TEXT = { kind: 'text', text: 'Take the **early** train.' };
 
 export default async () => {
   await describe('a fragment (ADR 0065)', async () => {
     await it('takes every kind there is and fills in what may be left out', async () => {
-      const fragment = read(frame(TEXT, FIGURES, TABLE, PROGRESS));
+      const fragment = read(frame(TEXT, FIGURES, TABLE, PROGRESS, CHART));
       expect(fragment.v).toBe(1);
       expect(fragment.blocks.map((block) => block.kind)).toStrictEqual([...BLOCK_KIND_NAMES]);
       const [, , table, progress] = fragment.blocks;

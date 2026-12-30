@@ -220,13 +220,16 @@ A form can also be answered by voice: whatever the person says is a message, as 
    where there is some. A drag that starts on a slider and goes up or down scrolls the chat.
 3. **Charts are our own widget on `Gtk.Snapshot`**, as `talk-disc.ts` is, with `Gsk.Path` for lines and Pango for
    text. Bars lie on their side, because labels are long and phones are narrow. A chart always starts bars at zero,
-   names its unit and writes the values at the bars where they fit. **Show as table** is under every chart: a finger
-   cannot hover. Rejected: cairo, which is drawn by the processor and whose contexts GJS has to be told to free; and a
-   chart library, because none is native to GTK 4 and light enough for two kinds of chart.
+   names its unit and writes the value at each bar. **Show as table** is under every chart: a finger cannot hover, and
+   nothing of a chart takes a drag from the transcript. Rejected: cairo, which is drawn by the processor and whose
+   contexts GJS has to be told to free; and a chart library, because none is native to GTK 4 and light enough for two
+   kinds of chart.
 4. **Colours are ours**: the accent for one series, a fixed set for up to four, for light and dark, each at least 3:1
    against the card. Colour is never the only sign: lines differ in dashes and marks, and names stand beside them.
-   With high contrast, lines and frames take the text colour.
-5. **Nothing moves** ([surface rules](../surface-rules.md#motion-costs-a-whole-frame)). No growing bars, no counting
+   With high contrast, the lines of a scale and the frames take the text colour.
+5. **One caption for what belongs together.** A card right under words of the same agent has no "Agent · time" of its
+   own. The copy button is in the title's line, so it is there either way.
+6. **Nothing moves** ([surface rules](../surface-rules.md#motion-costs-a-whole-frame)). No growing bars, no counting
    numbers, no moving progress. A slider redraws its own results, once per frame, while a finger is on it.
 
 ### 7. Host apps

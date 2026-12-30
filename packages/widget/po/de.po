@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 10:29+0100\n"
+"POT-Creation-Date: 2026-12-30 11:24+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -3621,7 +3621,7 @@ msgstr ""
 
 #: packages/core/src/steering.ts:80 packages/widget/src/talk-view.ts:315
 #: packages/widget/src/transcript-view.ts:318
-#: packages/widget/src/transcript-view.ts:1063
+#: packages/widget/src/transcript-view.ts:1068
 msgid "Send again"
 msgstr "Erneut senden"
 
@@ -4171,7 +4171,8 @@ msgstr "Zurück zu {version}…"
 msgid "Copy"
 msgstr "Kopieren"
 
-#: packages/widget/src/agent-message.ts:81
+#: packages/widget/src/agent-message.ts:87
+#: packages/widget/src/fragment-card.ts:62
 msgid "Copy answer"
 msgstr "Antwort kopieren"
 
@@ -4200,6 +4201,26 @@ msgstr "Antwort: {answer}"
 #: packages/widget/src/ask-card.ts:96
 msgid "Answered on {device}"
 msgstr "Beantwortet auf {device}"
+
+#: packages/widget/src/chart-view.ts:180
+msgid "Bar chart: {names}"
+msgstr "Balkendiagramm: {names}"
+
+#: packages/widget/src/chart-view.ts:180
+msgid "Line chart: {names}"
+msgstr "Liniendiagramm: {names}"
+
+#: packages/widget/src/chart-view.ts:477
+msgid "in {unit}"
+msgstr "in {unit}"
+
+#: packages/widget/src/chart-view.ts:505
+msgid "Show as table"
+msgstr "Als Tabelle zeigen"
+
+#: packages/widget/src/chart-view.ts:505
+msgid "Show as chart"
+msgstr "Als Diagramm zeigen"
 
 #: packages/widget/src/chat.blp:68
 msgid "New chat"
@@ -4637,7 +4658,7 @@ msgstr "Code von der Seite"
 #: packages/widget/src/login-dialog.ts:206
 #: packages/widget/src/login-dialog.ts:347
 #: packages/widget/src/login-dialog.ts:391
-#: packages/widget/src/transcript-view.ts:1063
+#: packages/widget/src/transcript-view.ts:1068
 msgid "Continue"
 msgstr "Weiter"
 
@@ -5207,38 +5228,38 @@ msgstr "Abgebrochen"
 msgid "Show earlier messages"
 msgstr "Frühere Nachrichten anzeigen"
 
-#: packages/widget/src/transcript-view.ts:1338
+#: packages/widget/src/transcript-view.ts:1346
 msgid "Waiting for approval"
 msgstr "Wartet auf Freigabe"
 
-#: packages/widget/src/transcript-view.ts:1421
+#: packages/widget/src/transcript-view.ts:1429
 msgid "From {session} on {device}"
 msgstr "Von {session} auf {device}"
 
-#: packages/widget/src/transcript-view.ts:1474
+#: packages/widget/src/transcript-view.ts:1482
 msgid "Image in your message"
 msgstr "Bild in deiner Nachricht"
 
-#: packages/widget/src/transcript-view.ts:1590
+#: packages/widget/src/transcript-view.ts:1598
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 
-#: packages/widget/src/transcript-view.ts:1630
+#: packages/widget/src/transcript-view.ts:1638
 msgid "Read more on {site}"
 msgstr "Mehr dazu auf {site}"
 
-#: packages/widget/src/transcript-view.ts:1635
+#: packages/widget/src/transcript-view.ts:1643
 msgid "Explanation from the agent"
 msgstr "Erklärung des Agenten"
 
-#: packages/widget/src/transcript-view.ts:1650
+#: packages/widget/src/transcript-view.ts:1658
 msgid ""
 "This chat ran on {before}. Now it runs on {model}. You can change it below."
 msgstr ""
 "Dieser Chat lief auf {before}. Jetzt läuft er auf {model}. Du kannst das "
 "unten ändern."
 
-#: packages/widget/src/transcript-view.ts:1651
+#: packages/widget/src/transcript-view.ts:1659
 msgid ""
 "The effort of this chat was {before}. Now it is {effort}. You can change it "
 "below."
@@ -5246,7 +5267,7 @@ msgstr ""
 "Der Aufwand in diesem Chat war {before}. Jetzt ist er {effort}. Du kannst "
 "das unten ändern."
 
-#: packages/widget/src/transcript-view.ts:1660
+#: packages/widget/src/transcript-view.ts:1668
 msgid "Now running on {model}"
 msgstr "Läuft jetzt mit {model}"
 

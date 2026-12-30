@@ -96,7 +96,7 @@ export const LIST_RULE =
  */
 export const SHOW_RULE =
   'When numbers, a comparison or a state read better drawn than written, show them to the person with the ' +
-  'MCP tool lotsman_show ({"help": true} gives the format): figures, tables and progress bars in the chat. ' +
+  'MCP tool lotsman_show ({"help": true} gives the format): figures, tables, charts and progress bars in the chat. ' +
   'A plain answer stays text.';
 
 /** The tools a supervised session has (`TOOLS_SCOPE_ENV=read`, ADR 0053): those that change and ask nothing. */
