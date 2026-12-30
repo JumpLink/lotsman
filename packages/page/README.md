@@ -74,6 +74,8 @@ witnesses notice. **These tests cannot be skipped**: where a part of the box is 
 
 ## What is left
 
+- **No page on an Ubuntu as it comes.** Its AppArmor profile for bubblewrap forbids a box inside the box, and WebKit makes
+  one of its own. The end is `no-page` with `box`. CI tests that too, and then unloads the profile for the rest.
 - A page can draw anything below the header bar, also something that looks like your app. The bar is how a person tells.
 - A page has no accessibility bus: a screen reader finds nothing in it. Say what matters outside.
 - The viewer speaks to the person's compositor. A bug in WebKit that a page can use gets it that far, and no further than

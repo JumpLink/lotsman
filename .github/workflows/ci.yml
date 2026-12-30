@@ -225,13 +225,10 @@ jobs:
         run: |
           said=$(timeout 60 gjs -m dist/tests/caller.gjs.mjs dist/lotsman-page-viewer.gjs.mjs tests/pages/misbehave.html || true)
           echo "$said"
-          bwrap --unshare-all --ro-bind / / bwrap --unshare-all --ro-bind / / true || true
-          sudo dmesg | grep -i 'apparmor="DENIED"' | tail -5 || true
           grep -qx '{"why":"no-page","problem":"box"}' <<<"$said"
 
       - name: Page tests in the box (gjs + node)
         run: |
           sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
-          ls /etc/apparmor.d | grep -i bwrap || true
-          for profile in /etc/apparmor.d/bwrap*; do [ -f "$profile" ] && sudo apparmor_parser -R "$profile"; done
+          sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict
           gjsify workspace @lotsman/page test:box || { cat /tmp/weston.log; exit 1; }

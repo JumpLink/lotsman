@@ -52,6 +52,10 @@ one is checked like a message from a paired device.
 - **The limit on memory** is a scope of its own (ADR 0047), at first 1 GB, without the way around it that an agent's
   scope has. The viewer gets the page only after the limit has been read back from the kernel. A page counts as something that can be
   closed when memory runs low, before any agent.
+- **WebKit's own sandbox stays on inside ours.** Ubuntu 26.04 forbids that as it comes (measured 2026-12-30): its AppArmor
+  profile for bubblewrap (`bwrap-userns-restrict`) allows a box and none inside it. So there is no page there, and the
+  reason says it is the system. WebKit can be told to do without; whether our box alone is enough for HTML would be a
+  decision of its own.
 - Where the box cannot be made, the card says so and offers to save the page as a file. It is never opened with less.
 
 ### 3. A window that belongs to ours
