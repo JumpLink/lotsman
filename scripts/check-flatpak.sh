@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Does a Flatpak in one file install, start, and start the opencode it brings? Files up to 0.8.0 did none of it.
+# Does a Flatpak in one file install, start, and start the opencode and the page viewer it brings? Files up to 0.8.0 did none of it.
 #
 #   scripts/check-flatpak.sh eu.jumplink.Lotsman.flatpak
 #
@@ -36,6 +36,13 @@ echo "ok   it speaks German"
 
 out=$(run 90 lotsman agents --check opencode:bundled) || fail "the shipped opencode does not start" "$out"
 echo "ok   the shipped opencode starts and opens a session"
+
+# The program that shows pages, in the box it gets (ADR 0066). A container has no user manager for the limit, so no page
+# opens here; that is tested by packages/page/scripts/test-flatpak.sh.
+out=$(run 60 sh -c 'flatpak-spawn --sandbox --no-network --directory=/ gjs -m /app/bin/lotsman-page-viewer.gjs.mjs') \
+  || fail "the page viewer does not start" "$out"
+grep -q '"event":"ready","instance":"[0-9]' <<<"$out" || fail "the page viewer finds no WebKitGTK, or not its box" "$out"
+echo "ok   the page viewer starts in its box and finds WebKitGTK"
 
 status=0
 out=$(LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a dbus-run-session -- timeout 20 \
