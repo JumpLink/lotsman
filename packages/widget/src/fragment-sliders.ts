@@ -27,8 +27,8 @@ import { AnswerButton, answerNote, noteOf, type AnswerState } from './fragment-b
 import { buildFigure, figuresBox } from './fragment-card.ts';
 import { switchOff, withoutWheel, words } from './fragment-form.ts';
 
-/** An amount up to this length stays on one line, and the label beside it breaks instead. */
-const VALUE_WHOLE_CHARS = 10;
+/** A value up to this length stands beside its label, a longer one on a line of its own. */
+const VALUE_BESIDE_CHARS = 10;
 
 interface Row {
   readonly box: Gtk.Box;
@@ -123,12 +123,20 @@ function buildSlider(
   hold: (moving: boolean) => void,
 ): Row {
   const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, cssClasses: [CSS.formField] });
-  const head = new Gtk.Box({ spacing: 12 });
+  // By the longest it can get, or the card would jump while the slider is moved.
+  const longest = Math.max(
+    ...[slider.min, slider.min + slider.step, slider.max, slider.max - slider.step].map(
+      (value) => shownSlider(slider, String(nearestStep(slider, value))).length,
+    ),
+  );
+  const beside = longest <= VALUE_BESIDE_CHARS;
+  const head = beside ? new Gtk.Box({ spacing: 12 }) : new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
   const label = words(slider.label);
   label.hexpand = true;
   const amount = words('', 'numeric');
   amount.valign = Gtk.Align.END;
   amount.xalign = 1;
+  amount.wrap = !beside;
   head.append(label);
   head.append(amount);
   box.append(head);
@@ -151,7 +159,6 @@ function buildSlider(
   const show = (value: string): void => {
     now = value;
     amount.label = shownSlider(slider, value);
-    amount.wrap = amount.label.length > VALUE_WHOLE_CHARS;
     scale.update_property([Gtk.AccessibleProperty.VALUE_TEXT], [amount.label]);
   };
   show(start);

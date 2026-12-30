@@ -513,6 +513,15 @@ async function sliders(): Promise<void> {
     heights.every((each) => each >= 44),
     heights.join(),
   );
+  const amounts = (withClass(view.widget, 'lotsman-form-field') as Gtk.Box[]).map(
+    (field) => field.get_first_child()!.get_last_child() as Gtk.Label,
+  );
+  const lines = amounts.map((each) => each.get_layout().get_line_count());
+  check(
+    'a value is on one line, however long its label is',
+    lines.length === 5 && lines.every((each) => each === 1),
+    lines.join(),
+  );
   check('the results of the start', results() === '413 €|68.83 €', results());
   const wheels = scales().flatMap((scale) => {
     const all = scale.observe_controllers();
