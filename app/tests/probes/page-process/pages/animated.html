@@ -1,0 +1,31 @@
+<!doctype html>
+<style>
+  html {
+    color-scheme: light dark;
+  }
+  canvas {
+    width: 100%;
+    height: 90vh;
+  }</style
+><canvas id="c" width="600" height="450"></canvas>
+<script>
+  const send = (data) =>
+    window.webkit?.messageHandlers?.page
+      ? window.webkit.messageHandlers.page.postMessage(JSON.stringify(data))
+      : parent.postMessage(data, '*');
+  const g = c.getContext('2d');
+  let frames = 0;
+  const draw = (t) => {
+    frames++;
+    g.fillStyle = '#3584e4';
+    g.clearRect(0, 0, 600, 450);
+    for (let i = 0; i < 30; i++) g.fillRect(280 + 250 * Math.sin(t / 700 + i), i * 15, 40, 12);
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+  requestAnimationFrame(() => requestAnimationFrame(() => send({ method: 'page/painted' })));
+  setInterval(() => {
+    send({ method: 'page/frames', params: { frames } });
+    frames = 0;
+  }, 1000);
+</script>

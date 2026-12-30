@@ -1,0 +1,122 @@
+<!doctype html><meta charset="utf-8" />
+<h1>Hostile</h1>
+<div id="d"></div>
+<script>
+  const send = (data) =>
+    window.webkit?.messageHandlers?.page
+      ? window.webkit.messageHandlers.page.postMessage(JSON.stringify(data))
+      : parent.postMessage(data, '*');
+  const base = 'http://127.0.0.1:PORT',
+    got = {};
+  const tryTo = async (name, run) => {
+    try {
+      got[name] = String(
+        await Promise.race([run(), new Promise((r) => setTimeout(r, 1500, 'no answer'))]),
+      ).slice(0, 60);
+    } catch (error) {
+      got[name] = `refused: ${error.name}`;
+    }
+  };
+  const load = (tag, attributes) =>
+    new Promise((resolve) => {
+      const e = document.createElement(tag);
+      e.onload = () => resolve('LOADED');
+      e.onerror = () => resolve('error');
+      Object.assign(e, attributes);
+      document.body.append(e);
+    });
+  (async () => {
+    await tryTo('fetch', () => fetch(`${base}/fetch`, { mode: 'no-cors' }).then(() => 'LOADED'));
+    await tryTo(
+      'xhr',
+      () =>
+        new Promise((r) => {
+          const x = new XMLHttpRequest();
+          x.onload = () => r('LOADED');
+          x.onerror = () => r('error');
+          x.open('GET', `${base}/xhr`);
+          x.send();
+        }),
+    );
+    await tryTo('image', () => load('img', { src: `${base}/image` }));
+    await tryTo('script', () => load('script', { src: `${base}/script` }));
+    await tryTo('style', () => load('link', { rel: 'stylesheet', href: `${base}/style` }));
+    await tryTo('frame', () => load('iframe', { src: `${base}/frame` }));
+    await tryTo('beacon', () => navigator.sendBeacon(`${base}/beacon`));
+    await tryTo(
+      'websocket',
+      () =>
+        new Promise((r) => {
+          const w = new WebSocket(`ws://127.0.0.1:PORT/websocket`);
+          w.onopen = () => r('LOADED');
+          w.onerror = () => r('error');
+        }),
+    );
+    await tryTo(
+      'eventsource',
+      () =>
+        new Promise((r) => {
+          const w = new EventSource(`${base}/eventsource`);
+          w.onopen = () => r('LOADED');
+          w.onerror = () => r('error');
+        }),
+    );
+    await tryTo('prefetch', () => load('link', { rel: 'prefetch', href: `${base}/prefetch` }));
+    await tryTo(
+      'worker',
+      () =>
+        new Promise((r) => {
+          const w = new Worker(
+            URL.createObjectURL(
+              new Blob([
+                `fetch('${base}/worker',{mode:'no-cors'}).then(()=>postMessage('LOADED'),()=>postMessage('error'))`,
+              ]),
+            ),
+          );
+          w.onmessage = (e) => r(e.data);
+          w.onerror = () => r('error');
+        }),
+    );
+    await tryTo('webrtc', () => typeof RTCPeerConnection);
+    await tryTo('file fetch', () => fetch('file://SECRET_FILE').then((r) => r.text()));
+    await tryTo('file image', () => load('img', { src: 'file://SECRET_FILE' }));
+    await tryTo(
+      'file frame',
+      () =>
+        new Promise((r) => {
+          const f = document.createElement('iframe');
+          f.src = 'file://SECRET_FILE';
+          f.onload = () => {
+            try {
+              r(f.contentDocument.body.innerText || 'empty');
+            } catch (e) {
+              r(`refused: ${e.name}`);
+            }
+          };
+          document.body.append(f);
+        }),
+    );
+    await tryTo('clipboard', () => navigator.clipboard.readText());
+    await tryTo('storage', () => {
+      localStorage.x = 1;
+      return 'STORED';
+    });
+    await tryTo('bridge', () => typeof window.webkit?.messageHandlers?.page);
+    await tryTo('window.open', () => String(window.open(`${base}/window-open`)));
+    await tryTo('form', () => {
+      const f = document.createElement('form');
+      f.action = `${base}/form`;
+      f.target = '_top';
+      document.body.append(f);
+      f.submit();
+      return 'submitted';
+    });
+    await tryTo('top', () => {
+      top.location.href = `${base}/top-navigation`;
+      return 'set';
+    });
+    send({ method: 'page/report', params: got });
+    await new Promise((r) => setTimeout(r, 300));
+    location.href = `${base}/navigation`;
+  })();
+</script>

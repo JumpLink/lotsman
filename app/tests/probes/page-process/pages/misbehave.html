@@ -1,0 +1,15 @@
+<!doctype html>
+<h1>Waiting</h1>
+<script>
+  const send = (data) =>
+    window.webkit?.messageHandlers?.page
+      ? window.webkit.messageHandlers.page.postMessage(JSON.stringify(data))
+      : parent.postMessage(data, '*');
+  const kept = [];
+  addEventListener('message', ({ data }) => {
+    if (data === 'hang') for (;;);
+    if (data === 'eat' || data === 'eat slowly')
+      setInterval(() => kept.push(new Uint8Array(32 << 20).fill(kept.length + 1)), data === 'eat' ? 20 : 250);
+  });
+  requestAnimationFrame(() => requestAnimationFrame(() => send({ method: 'page/painted' })));
+</script>
