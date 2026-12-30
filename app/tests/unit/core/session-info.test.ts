@@ -13,6 +13,7 @@ import {
 } from '@lotsman/core';
 
 import { withFakeMcp, type FakeMcp } from '../../support/fake-mcp.ts';
+import { until } from '../../support/subagent-host.ts';
 
 function fakeTools(tools: readonly { name: string; inputs: readonly string[] }[]): {
   tools: McpTools;
@@ -187,7 +188,8 @@ export default async () => {
         }),
       );
       expect(result!.failure).toBe('timeout');
-      await new Promise((resolve) => setTimeout(resolve, 80));
+      // Not after a fixed time: on a busy machine the check could come before the close.
+      await until(() => closed.length > 0);
       expect(closed).toStrictEqual(['late']);
     });
 
