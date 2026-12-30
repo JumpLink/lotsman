@@ -26,7 +26,6 @@ import { TranscriptView } from '../../../packages/widget/src/transcript-view.ts'
 import { RemoteQuestionStrip } from '../../src/frontends/gui/remote-questions.ts';
 
 Adw.init();
-const loop = new GLib.MainLoop(null, false);
 let failures = 0;
 function check(name: string, ok: boolean, detail = ''): void {
   print(`${ok ? 'ok     ' : 'FAILED '} ${name}${detail ? ` — ${detail}` : ''}`);
@@ -81,7 +80,7 @@ function shoot(window: Gtk.Window, file: string): void {
   print(`shot: ${file}`);
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const view = new TranscriptView();
   view.setEntries(Array.from({ length: 16 }, (_unused, i) => text(i % 2 === 0 ? 'user' : 'agent', i)));
   const cards = new AskCards({ addCard: (card) => view.addCard(card) });
@@ -125,7 +124,7 @@ function main(): void {
     window.present();
     void (async () => {
       await pause(700);
-      const adjustment = (view.widget as Gtk.ScrolledWindow).get_vadjustment();
+      const adjustment = (view.scroller as Gtk.ScrolledWindow).get_vadjustment();
       adjustment.set_value(0);
       await pause(300);
       const show = findButton(strip.widget, 'Show');
@@ -160,11 +159,11 @@ function main(): void {
       check('a row whose card is on screen is not repeated', !strip.widget.visible);
       cards.close('probe ends');
       app.quit();
-      loop.quit();
     })();
   });
-  app.run([]);
+  // Not `run()`: the bundle has a top-level await, and `run()` would block the promise queue it runs in.
+  await app.runAsync([]);
 }
 
-main();
+await main();
 if (failures > 0) imports.system.exit(1);
