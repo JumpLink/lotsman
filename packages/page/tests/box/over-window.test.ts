@@ -4,10 +4,17 @@ import { describe, expect, it } from '@gjsify/unit';
 
 import { lines, OVER_WINDOW, screenEnv, VIEWER } from '../support/run.ts';
 
-const ADDRESS = 'https://example.org/a?b=c';
+const ADDRESS = `https://example.org/a?b=c&long=${'word'.repeat(20)}`;
 
 interface Told {
-  readonly seen: readonly ({ wasAwake: boolean; words: string[]; width: number; focus: boolean } | null)[];
+  readonly seen: readonly ({
+    wasAwake: boolean;
+    words: string[];
+    width: number;
+    lines: number;
+    hyphens: boolean;
+    focus: boolean;
+  } | null)[];
   readonly said: readonly string[];
   readonly opened: readonly string[];
   readonly isAsked: boolean;
@@ -32,6 +39,8 @@ export default async () => {
     await it('opens a link only after a yes, with the whole address in sight', async () => {
       const { seen, said, opened, end } = await host('yes');
       expect(seen[0]?.words.includes(ADDRESS)).toBe(true);
+      expect((seen[0]?.lines ?? 0) > 1).toBe(true);
+      expect(seen[0]?.hyphens).toBe(false);
       // A click meant for the page does not land on it.
       expect(seen[0]?.wasAwake).toBe(false);
       expect(seen[0]?.focus).toBe(true);

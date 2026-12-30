@@ -45,10 +45,14 @@ export function askAboutLink(options: {
     wrap: true,
     justify: Gtk.Justification.CENTER,
   });
-  // Whole and as it will be opened: selectable, broken anywhere, never shortened.
+  // Whole and as it will be opened: selectable, broken anywhere, never shortened, and without the hyphen Pango puts
+  // where it breaks a word.
+  const attributes = new Pango.AttrList();
+  attributes.insert(Pango.attr_insert_hyphens_new(false));
   const shown = new Gtk.Label({
     label: address,
     useMarkup: false,
+    attributes,
     selectable: true,
     wrap: true,
     wrapMode: Pango.WrapMode.CHAR,

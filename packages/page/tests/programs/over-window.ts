@@ -10,7 +10,7 @@ import Gtk from '@girs/gtk-4.0';
 import { openPageOver } from '@lotsman/page/window';
 
 const [viewer, how] = process.argv.slice(2);
-const ADDRESS = 'https://example.org/a?b=c';
+const ADDRESS = `https://example.org/a?b=c&long=${'word'.repeat(20)}`;
 const html = `<!doctype html><p>Asks by itself</p><script>
   const send = (data) => parent.postMessage(data, '*');
   const link = () => send({ method: 'ui/open-link', params: { url: '${ADDRESS}' } });
@@ -66,8 +66,12 @@ async function run(): Promise<void> {
     const words = all(top).flatMap((one) => (one instanceof Gtk.Label ? [one.label] : []));
     await sleep(800);
     const width = top.get_width();
+    // Pango may not add a character of its own: what is shown is what is opened.
+    const shown = all(top).find((one) => one instanceof Gtk.Label && one.label === ADDRESS) as Gtk.Label;
+    const lines = shown.get_layout().get_line_count();
+    const hyphens = !/insert-hyphens (false|0)/.test(shown.attributes?.to_string() ?? '');
     press.emit('clicked');
-    return { wasAwake, words, width, focus: top.focusWidget === buttons(top)[0] };
+    return { wasAwake, words, width, lines, hyphens, focus: top.focusWidget === buttons(top)[0] };
   };
 
   const seen: unknown[] = [];
