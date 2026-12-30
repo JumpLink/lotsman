@@ -1060,6 +1060,8 @@ export {
   accountToGoOnWith,
   allowanceLine,
   continueAfterLimit,
+  endedTasksNote,
+  endTasksQuestion,
   goOnWithLabel,
   onAccountRef,
   type AccountChoice,

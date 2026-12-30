@@ -20,6 +20,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- The account of a chat can be changed while a script runs in the background. Lotsman names the script and asks whether it
+  may end, and tells the agent. It refused before and spoke of an agent at work, also when a used-up limit had stopped it.
 - A session's own worktree in a submodule whose settings are split per worktree (`extensions.worktreeConfig`) belongs to
   itself. Git looked at the repository's folder there, took every file for deleted, and `git add -A` would have committed that.
 - A session of another device has one title. The header bar kept the title of the chat that was open before, and the right
