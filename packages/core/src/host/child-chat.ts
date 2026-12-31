@@ -301,6 +301,9 @@ export class ChildChat implements ChatBackend, SubagentPage {
   async restoreFolder(): Promise<never> {
     throw new Error(subagentReadOnly());
   }
+  async changeFolder(): Promise<never> {
+    throw new Error(subagentReadOnly());
+  }
   async changeAccount(): Promise<never> {
     throw new Error(subagentReadOnly());
   }

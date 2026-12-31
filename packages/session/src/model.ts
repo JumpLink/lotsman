@@ -298,12 +298,14 @@ export interface WantedSettings {
 }
 
 /**
- * Its folder was gone: the person had it `made` again, empty, or `moved` the session on `from` it. Or it is the
+ * Its folder was gone: the person had it `made` again, empty, or `moved` the session on `from` it. Or the person
+ * `changed` it while the old one stays (ADR 0068). Or it is the
  * chat's `own`: a git worktree Lotsman made for it (ADR 0060), on `branch`, from the repository at `checkout`.
  */
 export type FolderNews =
   | { readonly how: 'made' }
   | { readonly how: 'moved'; readonly from: string }
+  | { readonly how: 'changed'; readonly from: string }
   | {
       readonly how: 'own';
       readonly branch: string;
@@ -673,7 +675,9 @@ export function cleanFolderNews(value: unknown): FolderNews | null {
     return typeof branch === 'string' && typeof checkout === 'string' && checkout.startsWith('/')
       ? { how, branch, checkout, ...(typeof setup === 'string' ? { setup } : {}) }
       : null;
-  return how === 'moved' && typeof from === 'string' && from.startsWith('/') ? { how, from } : null;
+  return (how === 'moved' || how === 'changed') && typeof from === 'string' && from.startsWith('/')
+    ? { how, from }
+    : null;
 }
 
 /** The session runs in `cwd` from here on; `news` is what its agent still has to hear. `updatedAt` stays. */

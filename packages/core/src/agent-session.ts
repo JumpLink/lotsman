@@ -194,7 +194,9 @@ import { NotRestoredError } from './disk/saved-folder.ts';
 import {
   folderLine,
   folderNote,
+  folderFixedText,
   loadsElsewhere,
+  newsOfChange,
   type MissingFolder,
   type SavedFolderView,
 } from './restore-folder.ts';
@@ -506,6 +508,10 @@ export interface AgentSnapshot {
   readonly rewinding?: true;
   /** The session is on its way to another account (ADR 0056). `prompt` waits for it. Absent when not. */
   readonly changingAccount?: true;
+  /** The person can take a session here to another folder (ADR 0068). Absent when not, and from an older host. */
+  readonly changesFolder?: true;
+  /** It is on its way there. `prompt` waits for it. Absent when not. */
+  readonly changingFolder?: true;
   /** A new chat can get a worktree of its own here (ADR 0060). Absent when not, and from an older host. */
   readonly makesOwnFolder?: true;
   /** That worktree is being made; the first message waits for it. Absent when not. */
@@ -717,6 +723,8 @@ export interface SavedFolderHost {
   readonly restore: (cwd: string, repository: string | null) => Promise<ReturnedFolder>;
   /** It is gone, and Lotsman did not remove it: nothing is saved. As cheap as `look`. */
   readonly isLost: (cwd: string) => boolean;
+  /** `cwd` is in the worktree that was made for this session: its work must not be left behind. As cheap. */
+  readonly isOwn?: (cwd: string, sessionId: SessionId) => boolean;
   /** Make such a one again, on its branch. Rejects with a `NotRemadeError`, and then nothing has changed. */
   readonly remake: (cwd: string) => Promise<ReturnedFolder>;
 }
@@ -991,6 +999,8 @@ export class AgentSession {
   /** The setup command in `folder`, running or over. One per new chat; `now` ends the waiting, `stop` the command. */
   #setup: RunningSetup | null = null;
   readonly #saveFolder: NonNullable<AgentSessionOptions['saveFolder']>;
+  /** A session's folder is stored here, so another one lasts. */
+  readonly #keepsFolder: boolean;
   readonly #toAccount: AgentSessionOptions['toAccount'];
   readonly #saveAccount: NonNullable<AgentSessionOptions['saveAccount']>;
   /** The open session's folder was not there when it was last looked for. */
@@ -1009,6 +1019,7 @@ export class AgentSession {
   #movingSession: Promise<void> | null = null;
   /** It goes to another account: its agent ends and starts anew, and nothing else may start one. */
   #changingAccount = false;
+  #changingFolder = false;
   /** Calls off the copy of a session's files on their way to another account. */
   #stopMove: AbortController | null = null;
   readonly #inheritedEnv: Readonly<Record<string, string | undefined>>;
@@ -1358,6 +1369,7 @@ export class AgentSession {
     this.#makeOwnFolder = options.makeOwnFolder;
     this.#savedFolder = options.savedFolder ?? null;
     this.#saveFolder = options.saveFolder ?? (() => {});
+    this.#keepsFolder = options.saveFolder !== undefined;
     this.#toAccount = options.toAccount;
     this.#saveAccount = options.saveAccount ?? (() => {});
     this.#inheritedEnv = options.inheritedEnv ?? {};
@@ -1431,6 +1443,8 @@ export class AgentSession {
           : null,
       ...(this.#rewinding ? { rewinding: true as const } : {}),
       ...(this.#changingAccount ? { changingAccount: true as const } : {}),
+      ...(this.#keepsFolder ? { changesFolder: true as const } : {}),
+      ...(this.#changingFolder ? { changingFolder: true as const } : {}),
       ...(this.#makeOwnFolder ? { makesOwnFolder: true as const } : {}),
       ...(this.#makingFolder ? { makingFolder: true as const } : {}),
       ...(this.#makeOwnFolder ? { setsUpFolder: true as const } : {}),
@@ -2216,7 +2230,7 @@ export class AgentSession {
           JSON.stringify(this.#configCache?.read(options.loginOf) ?? null),
         );
     }
-    if (this.#rewinding || this.#changingAccount) return false;
+    if (this.#rewinding || this.#changingAccount || this.#changingFolder) return false;
     if (this.#turn && !options.stop) return false;
     if (options.stop) await this.#stopAndRetire();
     // With `stop`, a message that waited may have begun its turn by now: that turn starts the agent.
@@ -2339,6 +2353,8 @@ export class AgentSession {
     if (this.#rewinding) throw new RewindRefusedError('busy', _('The chat is already being reset.'));
     if (this.#changingAccount)
       throw new RewindRefusedError('busy', _('The chat is on its way to another account.'));
+    if (this.#changingFolder)
+      throw new RewindRefusedError('busy', _('The chat is on its way to another folder.'));
     this.#rewinding = true;
     this.#emit();
     try {
@@ -3504,9 +3520,7 @@ export class AgentSession {
     move: NonNullable<AgentSessionOptions['toAccount']>,
   ): Promise<void> {
     // Kept apart from the move: it ends with the agent, also when the chat then stays on its account.
-    const ending = this.tasks.running.map(({ title }) => title);
-    if (ending.length > 0)
-      this.#endedTasks.set(session.id, [...(this.#endedTasks.get(session.id) ?? []), ...ending]);
+    this.#noteEndedTasks(session.id);
     await this.#retireAfterPrevious();
     this.#setAttachment({ status: 'none' });
     const stop = new AbortController();
@@ -3553,6 +3567,93 @@ export class AgentSession {
     this.#forgiveStartFailure();
     this.#events.onAccount?.(session.id, account);
     this.#record(session.id, [accountEntry(this.#now(), session.id, account, files.label, files.note)]);
+  }
+
+  /**
+   * Go on in the folder `to` while the one of now is there, with the whole conversation (ADR 0068). Sends nothing;
+   * the agent is told with the next message. **Only for a person's choice**: a folder decides which rules and
+   * rights an agent reads.
+   *
+   * In the order of `changeAccount`, and refused where that is. The record changes only once the agent has loaded
+   * the session there; until then every failure, a crash included, leaves the chat where it was.
+   */
+  async changeFolder(to: string, endTasks = false): Promise<void> {
+    const session = this.#session;
+    if (!session || session.agentChild || !this.#keepsFolder)
+      throw new Error(_('Its folder cannot be changed now.'));
+    if (
+      this.#turn ||
+      this.#rewinding ||
+      this.#movingSession ||
+      this.#toSubagents > 0 ||
+      this.permissionWaiting ||
+      this.confirmations.pending().length > 0
+    )
+      throw new Error(
+        _('The agent is still working or waits for your answer. Change the folder when it has finished.'),
+      );
+    if (this.tasksRunning && !endTasks)
+      throw new Error(_('Work still runs in the background. Change the folder when it has ended.'));
+    if (!loadsElsewhere(this.#agentIdOf(session))) throw new Error(folderFixedText('agent'));
+    if (this.#savedFolder?.isOwn?.(session.cwd, session.id)) throw new Error(folderFixedText('own'));
+    if (!to.startsWith('/') || this.#folderGone(to)) throw new MissingFolderError(to, 'new');
+    if (to === session.cwd) return;
+    this.#changingFolder = true;
+    const moving = this.#changeFolderNow(session, to);
+    this.#movingSession = moving.catch(() => undefined);
+    this.#emit();
+    try {
+      await moving;
+    } finally {
+      this.#movingSession = null;
+      this.#changingFolder = false;
+      this.#emit();
+    }
+  }
+
+  async #changeFolderNow(session: BoundSession, to: string): Promise<void> {
+    this.#noteEndedTasks(session.id);
+    const stop = new AbortController();
+    this.#stopMove = stop;
+    const moved: BoundSession = { ...session, cwd: to };
+    try {
+      await this.#retireAfterPrevious();
+      if (this.#session !== session) throw new Error(_('Another chat was opened meanwhile.'));
+      if (stop.signal.aborted) throw new Error(_('The chat was closed meanwhile.'));
+      this.#session = moved;
+      await this.#attach(moved);
+      if (this.#session !== moved || this.#agentSession !== moved.id)
+        throw new Error(_('Another chat was opened meanwhile.'));
+      const news = newsOfChange(this.#folderNews.get(session.id) ?? null, session.cwd, to);
+      this.#saveFolder(session.id, to, news);
+      this.#folderNews.set(session.id, news);
+    } catch (error) {
+      if (this.#session === moved) this.#session = session;
+      await this.#retireAfterPrevious();
+      this.#setAttachment({ status: 'none' });
+      throw new Error(
+        fmt(_('The chat could not be opened in {folder}, so it stays where it was: {reason}'), {
+          folder: to,
+          reason: describe(error),
+        }),
+        { cause: error },
+      );
+    } finally {
+      this.#stopMove = null;
+    }
+    // An "always" was given for what a command does in the old folder.
+    this.#grants.forget(session.id);
+    this.#events.onFolder?.(session.id, to);
+    const text = folderLine(to, { how: 'changed', from: session.cwd }, homedir());
+    this.#record(session.id, [{ kind: 'system', text, at: this.#now(), sessionId: session.id }]);
+    this.#haveFolder();
+  }
+
+  /** What still runs ends with the agent, and the agent hears of it with its next message. */
+  #noteEndedTasks(sessionId: SessionId): void {
+    const ending = this.tasks.running.map(({ title }) => title);
+    if (ending.length > 0)
+      this.#endedTasks.set(sessionId, [...(this.#endedTasks.get(sessionId) ?? []), ...ending]);
   }
 
   #newFolder(session: BoundSession, news: Exclude<FolderNews, { how: 'own' }>): void {

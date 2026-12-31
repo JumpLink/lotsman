@@ -16,6 +16,7 @@ export type ChatBackend = Pick<
   | 'appendHostEntry'
   | 'bind'
   | 'changeAccount'
+  | 'changeFolder'
   | 'checkAnswer'
   | 'chooseNewChatAgent'
   | 'chooseNewChatFolder'
