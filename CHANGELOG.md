@@ -4,6 +4,22 @@ Notable changes to Lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
+## Unreleased
+
+### Added
+
+- Favourites: "Add to Favorites" in the menu of a chat puts it into a group of its own above the days, with a star. It
+  works for a chat of a paired device too, when that one has this version. Archiving takes the star off, "Undo" brings both back.
+- Chats nobody touched for a week go into the archive by themselves (ADR 0067). "Archive chats by themselves" in Preferences
+  changes that to 3 days, 2 weeks, a month or never. Favourites, the main session, and chats that work, wait for you, are
+  open or hold unsent words stay. The first time a card over the list says how many went and takes them all back with "Undo".
+  The time begins with this update, so nothing goes in the first week.
+
+### Changed
+
+- The working folder and the temporary folder of a chat that went into the archive by itself stay for 14 days, not for an hour and a day.
+- "Tidy Up…" leaves favourites out.
+
 ## 0.12.0 — 2026-12-31
 
 Agents can show cards, charts, forms and pages of their own in the chat.

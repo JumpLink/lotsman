@@ -49,7 +49,8 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
 - **A worktree Lotsman made for a chat** ([ADR 0060](adr/0060-a-working-folder-of-its-own.md)) is in
   `$XDG_DATA_HOME/lotsman/worktrees/`, and `worktrees.d/` beside it (`0600`) says which session has which, with the path of
   the repository. It goes by itself an hour after the person archived the chat, or a day after the session that started
-  it ended it: the archive is the yes. `keepArchivedFolders` in the settings turns that off. The time is counted while
+  it ended it: the archive is the yes. A chat that went into the archive by itself had none, so its folder stays 14 days
+  ([ADR 0067](adr/0067-favourites-and-the-archive-by-itself.md)). `keepArchivedFolders` in the settings turns that off. The time is counted while
   Lotsman runs, never read off a clock, and only sessions that are in the store and over count (`<state dir>/archived-folders.json`,
   `0600`, backup tier `derived`). *Remove Now* in *Disk Use* is a person's yes as well, and no tool has one; the folder goes only after
   everything in it that git does not ignore was saved and read back. **At every moment the whole folder or that file is
@@ -67,9 +68,13 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   in New Chat or Preferences. Nothing is read from the repository, no tool and no message over a link has a field for it, and a
   paired device neither sees it nor can skip it. Its output is `worktrees.d/<id>.log` (`0600`), and goes with the note.
 - **The one thing of a session removed without a question is its own temporary folder** (same ADR, point 18), a day after
-  the session was archived, deleted, or ended by the one that started it. `<state dir>/session-tmp/` (`0600`) says
+  the session was archived, deleted, or ended by the one that started it, or 14 days after it went into the archive by itself. `<state dir>/session-tmp/` (`0600`) says
   which session has which folder; a folder that is not written down there is never touched. No tool, no setting and no
   paired device reaches it. Backup tier: `derived`.
+- **Chats nobody touched go into the archive by themselves** ([ADR 0067](adr/0067-favourites-and-the-archive-by-itself.md)):
+  only the process that holds the sessions does it, no tool and no paired device starts it, and nothing is deleted.
+  `<state dir>/auto-archive.json` (`0600`) holds the time that was seen and whether the person was told; it names no session.
+  Backup tier: `derived`. `favouriteAt`, `touchedAt` and `archivedBy` on a record are for the list and allow nothing.
 - **Old files in `/tmp` and `/var/tmp` go only after the person's yes in *Disk Use*** (same ADR, point 17). Those two
   folders are named in one place (`main.ts`); tests and probes hand in a folder they made, never these.
 - **`LOTSMAN_ACP_TRACE=1`** writes the ACP wire of every agent this process starts (each line out, each
