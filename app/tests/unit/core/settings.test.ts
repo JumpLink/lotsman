@@ -42,6 +42,7 @@ import {
   withArchivedFoldersKept,
   withDesktopMode,
   withLastCwd,
+  withStartFolder,
   withNewChatMemory,
   withPermissionMode,
   withDictationAutoSend,
@@ -409,6 +410,9 @@ export default async () => {
   });
 
   await describe('lastCwd', async () => {
+    const all = () => true;
+    const none = () => false;
+
     await it('keeps an absolute folder and writes it back unchanged', async () => {
       const parsed = parseSettings('{"version":1,"lastCwd":"/synthetic/project"}');
       if ('problem' in parsed) throw new Error(parsed.problem);
@@ -436,10 +440,30 @@ export default async () => {
         earlierCwds: ['/synthetic/gone-too', '/synthetic/there', '/synthetic/older'],
       };
       const there = (path: string) => path === '/synthetic/there' || path === '/synthetic/older';
-      expect(defaultFolder(settings, there)).toBe('/synthetic/there');
-      expect(defaultFolder(settings, () => true)).toBe('/synthetic/gone');
-      expect(defaultFolder(settings, () => false)).toBe(null);
-      expect(defaultFolder(DEFAULT_SETTINGS, () => true)).toBe(null);
+      expect(defaultFolder(settings, there, none)).toBe('/synthetic/there');
+      expect(defaultFolder(settings, all, none)).toBe('/synthetic/gone');
+      expect(defaultFolder(settings, none, none)).toBe(null);
+      expect(defaultFolder(DEFAULT_SETTINGS, all, none)).toBe(null);
+    });
+
+    await it('a worktree that an older version remembered is passed over', async () => {
+      const settings = { ...DEFAULT_SETTINGS, lastCwd: '/tree', earlierCwds: ['/tree-2', '/main'] };
+      const isTree = (path: string) => path.startsWith('/tree');
+      expect(defaultFolder(settings, all, isTree)).toBe('/main');
+      expect(defaultFolder(settings, all, all)).toBe(null);
+    });
+
+    await it('one folder for all new chats wins, also a worktree, until it is gone', async () => {
+      const settings = withStartFolder({ ...DEFAULT_SETTINGS, lastCwd: '/last' }, '/hub');
+      expect(defaultFolder(settings, all, all)).toBe('/hub');
+      expect(defaultFolder(withLastCwd(settings, '/other'), all, none)).toBe('/hub');
+      expect(defaultFolder(settings, (path) => path !== '/hub', none)).toBe('/last');
+      const parsed = parseSettings(JSON.stringify(settings));
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings).toStrictEqual(settings);
+      expect('startFolder' in withStartFolder(settings, null)).toBe(false);
+      expect('problem' in parseSettings('{"version":1,"startFolder":"hub"}')).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"startFolder":true}')).toBe(true);
     });
 
     await it('refuses earlier folders that are no absolute paths', async () => {

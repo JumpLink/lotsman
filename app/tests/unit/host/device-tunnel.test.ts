@@ -465,6 +465,8 @@ export default async () => {
         });
         for (const to of ['/synthetic/other', '', 0, {}])
           expect(await failure(raw.command('restoreFolder', [to]))).toContain('does not move a session');
+        // Nor does it change one that is there (ADR 0068).
+        expect(await failure(raw.command('changeFolder', ['/synthetic/other']))).toContain('may not do that');
         const other = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
         await other.call('as-agent', { session: 'ses_remote_sender', label: 'Synthetic sender' });
         const its = remote(other, viewer()).raw;

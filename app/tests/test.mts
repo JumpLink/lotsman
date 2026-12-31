@@ -43,6 +43,7 @@ import accountEdit from './unit/core/account-edit.test.ts';
 import accountState from './unit/core/account-state.test.ts';
 import accountUsage from './unit/core/account-usage.test.ts';
 import changeAccountTest from './unit/core/change-account.test.ts';
+import changeFolderTest from './unit/core/change-folder.test.ts';
 import agentStateFiles from './unit/core/agent-state-files.test.ts';
 import agentState from './unit/core/agent-state.test.ts';
 import claudeCopy from './unit/core/claude-copy.test.ts';
@@ -302,6 +303,7 @@ run({
   accountState,
   accountUsage,
   changeAccountTest,
+  changeFolderTest,
   agentStateFiles,
   offerLink,
   sessionOffer,

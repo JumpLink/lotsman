@@ -357,12 +357,13 @@ export function works(hosted: HostedSession): boolean {
 
 function busy(hosted: HostedSession): boolean {
   const c = hosted.controller;
-  const { rewinding, changingAccount } = c.snapshot;
+  const { rewinding, changingAccount, changingFolder } = c.snapshot;
   return (
     c.turnRunning ||
     c.tasksRunning ||
     rewinding === true ||
     changingAccount === true ||
+    changingFolder === true ||
     hosted.openCards.length > 0
   );
 }

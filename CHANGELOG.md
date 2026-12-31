@@ -14,11 +14,17 @@ and also records changes that are not a release of their own.
   changes that to 3 days, 2 weeks, a month or never. Favourites, the main session, and chats that work, wait for you, are
   open or hold unsent words stay. The first time a card over the list says how many went and takes them all back with "Undo".
   The time begins with this update, so nothing goes in the first week.
+- "Always Start Here" on the New Chat card: every new chat starts in that folder, whatever was used last (ADR 0068). Preferences
+  has the same as "New chats start in".
+- "Change Folder…" in the menu of an open chat: it goes on in another folder with its whole conversation, and the agent is told.
+  With Claude Code; opencode and Pi cannot do that, and the dialog says so. Not for a chat in a working folder of its own.
 
 ### Changed
 
 - The working folder and the temporary folder of a chat that went into the archive by itself stay for 14 days, not for an hour and a day.
 - "Tidy Up…" leaves favourites out.
+- The folder is the first row on the New Chat card, by its name.
+- A git worktree is no longer remembered as the folder used last, so the next chat does not start in one.
 
 ## 0.12.0 — 2026-12-31
 

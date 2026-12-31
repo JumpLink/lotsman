@@ -11,14 +11,16 @@
  *   resume     the same with `session/resume`, for an agent that has it
  *   back       after `other`: a new process loads it in the new folder; both turns must be there
  *   unknown    an id no agent has, which shows how a miss looks
+ *   change     the old folder stays and the session goes on in another one (ADR 0068): then a new process there,
+ *              then back in the first folder, with the files the agent keeps of it after each step
  *
- * Usage: node scripts/probes/acp-load-other-folder.mjs claude|opencode|pi
+ * Usage: node scripts/probes/acp-load-other-folder.mjs claude|opencode|pi [case]
  * `PROBE_STDERR=1` shows what the agent says on stderr.
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
 import { AGENTS, fakeApi, onlyLocal, openCodeConfig } from './mcp-bench.mjs';
@@ -26,6 +28,7 @@ import { AGENTS, fakeApi, onlyLocal, openCodeConfig } from './mcp-bench.mjs';
 const MODEL = 'claude-sonnet-4-5';
 const FIRST = 'The word is PLUM-SEVEN.';
 const SECOND = 'The colour is TEAL-NINE.';
+const RULE = 'The rule of the other tree is PINE-FOUR.';
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 async function bench(id) {
@@ -78,7 +81,11 @@ async function bench(id) {
         return;
       }
       if (m.id !== undefined && !m.method) waiting.get(m.id)?.(m);
-      else if (m.method === 'session/update') updates.push(JSON.stringify(m.params.update));
+      else if (m.method === 'session/request_permission') {
+        const optionId = m.params.options.find(({ kind }) => kind === 'allow_once').optionId;
+        const result = { outcome: { outcome: 'selected', optionId } };
+        agent.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: m.id, result })}\n`);
+      } else if (m.method === 'session/update') updates.push(JSON.stringify(m.params.update));
     });
     let n = 0;
     const call = (method, params) =>
@@ -122,7 +129,26 @@ async function bench(id) {
     api.closeAllConnections();
     rmSync(root, { recursive: true, force: true });
   };
-  return { open, end, old, other };
+  /** Where Claude Code has the session, and which of the turns each file holds. */
+  const files = (sessionId) => {
+    const root = join(home, '.claude', 'projects');
+    let dirs = [];
+    try {
+      dirs = readdirSync(root);
+    } catch {
+      return [];
+    }
+    return dirs.flatMap((dir) =>
+      readdirSync(join(root, dir))
+        .filter((name) => name.startsWith(sessionId))
+        .map((name) => {
+          if (!name.endsWith('.jsonl')) return `${dir}/${name}/`;
+          const text = readFileSync(join(root, dir, name), 'utf8');
+          return `${dir}: ${text.trim().split('\n').length} lines, ${words(text).filter(Boolean).join(' and ')}`;
+        }),
+    );
+  };
+  return { open, end, old, other, files };
 }
 
 const words = (body = '') => [
@@ -144,7 +170,7 @@ async function goOn(b, what, cwd, method, sessionId, text) {
     const held = words(body).filter(Boolean).join(' and ') || 'NOTHING';
     say(
       what,
-      `the model has: ${held}; replayed: ${yes(replayed)}; names the new folder: ${yes(body?.includes(b.other))}, the old one: ${yes(body?.includes(b.old))}`,
+      `the model has: ${held}; replayed: ${yes(replayed)}; names the new folder: ${yes(body?.includes(b.other))}, the old one: ${yes(body?.includes(b.old))}${body?.includes(RULE) ? '; has the rules of the new one' : ''}`,
     );
   } catch (error) {
     say(what, `refused: ${error.message}`);
@@ -153,9 +179,9 @@ async function goOn(b, what, cwd, method, sessionId, text) {
   }
 }
 
-async function run(id) {
+async function run(id, only) {
   /** A session with one turn in a folder that is then removed. */
-  const stored = async () => {
+  const stored = async (gone = true) => {
     const b = await bench(id);
     const agent = await b.open(b.old);
     const { sessionId } = await agent.session('session/new');
@@ -163,7 +189,7 @@ async function run(id) {
     if (!run.named) console.log(`${id}: ${agent.info?.name} ${agent.info?.version}`);
     run.named = true;
     await agent.close();
-    rmSync(b.old, { recursive: true });
+    if (gone) rmSync(b.old, { recursive: true });
     return { b, sessionId };
   };
   const cases = {
@@ -181,9 +207,22 @@ async function run(id) {
     },
     unknown: ({ b }) =>
       goOn(b, 'unknown', b.other, 'session/load', '00000000-0000-4000-8000-000000000000', SECOND),
+    change: async ({ b, sessionId }) => {
+      const list = () => b.files(sessionId).forEach((line) => say('', line));
+      list();
+      writeFileSync(join(b.other, 'CLAUDE.md'), RULE);
+      await goOn(b, 'change', b.other, 'session/load', sessionId, `${SECOND} SHELL:pwd > where END`);
+      list();
+      const at = [b.old, b.other].filter((dir) => readdirSync(dir).includes('where'));
+      say('commands', `ran in ${at.map((dir) => basename(dir)).join(' and ') || 'no folder'}`);
+      await goOn(b, 'restart', b.other, 'session/load', sessionId, 'And now?');
+      await goOn(b, 'return', b.old, 'session/load', sessionId, 'And here?');
+      list();
+    },
   };
-  for (const test of Object.values(cases)) {
-    const made = await stored();
+  for (const [name, test] of Object.entries(cases)) {
+    if (only && name !== only) continue;
+    const made = await stored(name !== 'change');
     try {
       await test(made);
     } finally {
@@ -192,8 +231,8 @@ async function run(id) {
   }
 }
 
-const [id] = process.argv.slice(2);
-if (!AGENTS[id]) throw new Error('usage: claude|opencode|pi');
+const [id, only] = process.argv.slice(2);
+if (!AGENTS[id]) throw new Error('usage: claude|opencode|pi [case]');
 onlyLocal();
-await run(id);
+await run(id, only);
 process.exit(0);

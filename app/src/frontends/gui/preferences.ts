@@ -23,6 +23,7 @@
 import { _, fmt } from '../../i18n.ts';
 import { AccountsPage, type AccountsPageActions } from './accounts-page.ts';
 import { DevicesPage, type DevicesPageActions } from './devices-page.ts';
+import { pickFolder } from './folder-dialog.ts';
 import { McpServersPage, type McpPageActions } from './mcp-page.ts';
 import type { ProgramUpdates } from './program-updates.ts';
 import { UpdatesPage } from './updates-page.ts';
@@ -130,6 +131,9 @@ export interface PreferencesActions {
   readonly memoryAgents?: () => readonly MemoryAgentChoice[];
   /** Whether sessions that ran in Auto go on in it after a restart (ADR 0045). Absent: no such switch. */
   readonly loadAutoAfterRestart?: () => boolean;
+  /** The one folder every new chat starts in (ADR 0068), `null` for the one used last. */
+  readonly loadStartFolder?: () => string | null;
+  readonly saveStartFolder?: (path: string | null) => { readonly backup: string | null };
   /** Whether the working folders of archived chats stay (ADR 0060). */
   readonly loadKeepArchivedFolders?: () => boolean;
   readonly saveKeepArchivedFolders?: (on: boolean) => { readonly backup: string | null };
@@ -631,6 +635,8 @@ export class PreferencesDialog {
     };
     const save = this.#saveChoice;
     const entry = current();
+    const start = this.#startFolderRow(save);
+    if (start) group.add(start);
     // Off by default (ADR 0021, amendment 2026-12-09); it governs every session since ADR 0023's amendment.
     const ask = new Adw.SwitchRow({
       title: _('Ask before a session is started'),
@@ -649,6 +655,46 @@ export class PreferencesDialog {
     const auto = this.#autoRow(save);
     if (auto) group.add(auto);
     return group;
+  }
+
+  #startFolderRow(save: (write: () => { readonly backup: string | null }) => void): Adw.ActionRow | null {
+    const { loadStartFolder, saveStartFolder } = this.#actions;
+    if (!loadStartFolder || !saveStartFolder) return null;
+    const row = new Adw.ActionRow({
+      title: _('New chats start in'),
+      useMarkup: false,
+      subtitleLines: 3,
+      activatable: true,
+    });
+    const last = new Gtk.Button({
+      iconName: 'edit-undo-symbolic',
+      tooltipText: _('Use the folder used last'),
+      valign: Gtk.Align.CENTER,
+      cssClasses: ['flat'],
+    });
+    last.update_property([Gtk.AccessibleProperty.LABEL], [_('Use the folder used last')]);
+    row.add_suffix(last);
+    row.add_suffix(
+      new Gtk.Image({ iconName: 'go-next-symbolic', accessibleRole: Gtk.AccessibleRole.PRESENTATION }),
+    );
+    let folder: string | null = null;
+    const show = (): void => {
+      try {
+        folder = loadStartFolder();
+      } catch {
+        // Unreadable settings are said at the top of the page.
+      }
+      row.subtitle = folder === null ? _('The folder used last') : displayCwd(folder, GLib.get_home_dir());
+      last.visible = folder !== null;
+    };
+    const keep = (path: string | null): void => {
+      save(() => saveStartFolder(path));
+      show();
+    };
+    last.connect('clicked', () => keep(null));
+    row.connect('activated', () => pickFolder(row, _('Choose the folder new chats start in'), folder, keep));
+    show();
+    return row;
   }
 
   /** The setup commands typed in New Chat, to change or take away. Nothing is shown while there is none. */

@@ -273,6 +273,7 @@ export {
   gatherAgentFacts,
   folderGone,
   makeFolder,
+  isLinkedWorktree,
   shortLivedFolder,
   gatherNodeMajor,
   gatherAgentFactsAsync,
@@ -323,6 +324,7 @@ export {
   defaultAgentIndex,
   defaultNewSessionSpec,
   EMPTY_NEW_SESSION_MEMORY,
+  folderName,
   newChatCard,
   parseNewSessionMemory,
   rememberedFor,
@@ -656,7 +658,14 @@ export {
   type AgentCommand,
   type StdioChannelOptions,
 } from './agents/stdio.ts';
-export { displayCwd, resolveCwd, shortLived, type CwdFacts, type ShortLived } from './cwd.ts';
+export {
+  displayCwd,
+  inLinkedWorktree,
+  resolveCwd,
+  shortLived,
+  type CwdFacts,
+  type ShortLived,
+} from './cwd.ts';
 
 // ── Starting an agent, and one prompt turn ───────────────────────────────────────────────────────
 export {
@@ -1054,7 +1063,10 @@ export {
   createFolderLabel,
   folderLine,
   folderNote,
+  folderFixedText,
   loadsElsewhere,
+  newsOfChange,
+  type FolderFixed,
   folderBackLabel,
   missingFolderBody,
   missingFolderTitle,

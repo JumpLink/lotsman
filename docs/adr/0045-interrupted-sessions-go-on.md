@@ -177,6 +177,7 @@ reaches the model after the load, because an agent may start empty without a wor
   branches, log) before it writes anything. `folderNews` on the session record holds that until it was said,
   so a restart in between does not lose it. It is an observation, not a permission. A slash command goes
   without it, and the message after it brings it.
+- A chat whose folder is there can go on in another one too: [ADR 0068](0068-the-folder-of-a-chat.md).
 - **Another folder is stored only once the agent has loaded the session there.** Another version of the agent
   may refuse; then the record is as it was.
 - **Lotsman runs no git and creates no worktree again.** The `.git` file that would say that it was one went

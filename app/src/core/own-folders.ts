@@ -559,6 +559,12 @@ export class OwnFolders {
     return all;
   }
 
+  /** `cwd` is in the worktree that is `session`'s own, not in one of another chat where it is a guest. */
+  isOwnOf(cwd: string, session: string): boolean {
+    const id = this.idOf(cwd);
+    return id !== null && this.note(id)?.sessions.includes(session) === true;
+  }
+
   /** The worktree of `session` was saved and removed, or is about to be gone. */
   isAway(session: string): boolean {
     return this.ids().some((id) => {

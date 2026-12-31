@@ -109,6 +109,9 @@ import {
   missingFolderTitle,
   waitingToGoOn,
   type MissingFolder,
+  folderFixedText,
+  isLinkedWorktree,
+  loadsElsewhere,
   shortLivedFolder,
   gatherNodeMajor,
   questionLine,
@@ -258,6 +261,7 @@ import {
   NewChatCardView,
   proposalCaption,
   type McpDefaultsKeeper,
+  type StartFolderKeeper,
   type NewChatDeviceLabel,
 } from './new-chat-card.ts';
 import { UsageIndicator } from './usage-indicator.ts';
@@ -409,6 +413,8 @@ export interface LotsmanChatOptions {
    * person's own.
    */
   readonly onFolderUsed?: (cwd: string) => void;
+  /** The one folder every new chat starts in, set on the card (ADR 0068). Absent: the card has no such switch. */
+  readonly startFolder?: StartFolderKeeper;
   /** Worktrees of their own for new chats (ADR 0060). Absent: the card has no such switch. */
   readonly ownFolder?: OwnFolderHost;
   /**
@@ -1191,6 +1197,7 @@ export class LotsmanChat extends Adw.Bin {
   /** The folder the waiting new chat will run in. */
   #waitingCwd: string | null = null;
   readonly #onFolderUsed: LotsmanChatOptions['onFolderUsed'];
+  readonly #startFolder: StartFolderKeeper | undefined;
   readonly #ownFolderHost: OwnFolderHost | undefined;
   /** What the waiting chat's folder offers for a worktree of its own, and what the person wants. */
   #ownFolder: OwnFolderChoice | null = null;
@@ -1264,6 +1271,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#offReason = options.noAgent?.sendReason;
     this.#newChat = options.newChat;
     this.#onFolderUsed = options.onFolderUsed;
+    this.#startFolder = options.startFolder;
     this.#ownFolderHost = options.ownFolder;
     this.#newSessionMemory = options.newSessionMemory ?? (() => EMPTY_NEW_SESSION_MEMORY);
     this.#onNewSessionUsed = options.onNewSessionUsed;
@@ -1274,6 +1282,7 @@ export class LotsmanChat extends Adw.Bin {
         this.#config.openPageAt(page, anchor);
       },
       onFolder: () => this.#chooseFolder(),
+      onStartFolder: (on) => this.#keepStartFolder(on),
       onOwnFolder: (on, branch) => {
         if (this.#ownFolder) this.#wantOwnFolder({ ...this.#ownFolder, on, branch });
       },
@@ -2407,6 +2416,32 @@ export class LotsmanChat extends Adw.Bin {
         shortLived: shortLivedFolder(this.#waitingCwd),
       }),
     );
+    this.#renderStartFolder();
+  }
+
+  /** Not on a card an agent filled: its folder is for that one session. */
+  #renderStartFolder(): void {
+    const keeper = this.#filledIn ? undefined : this.#startFolder;
+    if (!keeper || this.#waitingCwd === null || !this.#newChat) return this.#card.setStartFolder(null);
+    const fixed = keeper.get();
+    this.#card.setStartFolder({
+      on: fixed === this.#waitingCwd,
+      detail:
+        fixed === null
+          ? _('New chats start in the folder used last.')
+          : fmt(_('New chats start in {folder}.'), { folder: displayCwd(fixed, this.#newChat.home) }),
+    });
+  }
+
+  #keepStartFolder(on: boolean): void {
+    try {
+      this.#startFolder?.keep(on ? this.#waitingCwd : null);
+    } catch (error) {
+      this.#onNotice(
+        `could not keep the starting folder: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    this.#renderStartFolder();
   }
 
   /**
@@ -3109,11 +3144,13 @@ export class LotsmanChat extends Adw.Bin {
       ? _('Resetting the chat…')
       : snapshot.changingAccount
         ? _('Taking the chat to the other account…')
-        : snapshot.makingFolder
-          ? _('Making the working folder…')
-          : snapshot.settingUp || snapshot.waitsForSetup
-            ? _('Setting up the working folder…')
-            : composerView(input).turnNote;
+        : snapshot.changingFolder
+          ? _('Taking the chat to the other folder…')
+          : snapshot.makingFolder
+            ? _('Making the working folder…')
+            : snapshot.settingUp || snapshot.waitsForSetup
+              ? _('Setting up the working folder…')
+              : composerView(input).turnNote;
     // On another device the command is that one's own business, and so is not to wait for it.
     this._setupNotice.visible = snapshot.settingUp !== undefined || snapshot.waitsForSetup === true;
     this._setupCommand.label = snapshot.settingUp?.command ?? '';
@@ -3304,9 +3341,57 @@ export class LotsmanChat extends Adw.Bin {
     }
   }
 
+  /** Why this chat cannot go on in another folder now, `null` when it can (ADR 0068). */
+  get folderFixed(): string | null {
+    const record = this.#openRecord;
+    if (record === null || this.#isSubagent) return folderFixedText('agent');
+    const { missingFolder, changesFolder } = this.#agent.snapshot;
+    if (missingFolder?.saved || missingFolder?.lost) return folderFixedText('own');
+    if (!loadsElsewhere(agentRefOf(record).id)) return folderFixedText('agent');
+    if (this.turnRunning || this.awaitingPerson)
+      return _(
+        'The agent is still working or waits for your answer. Change the folder when it has finished.',
+      );
+    // The process that runs the chats is from before this version.
+    return changesFolder
+      ? null
+      : _('Restart the app first: the part that runs the chats is still an older version.');
+  }
+
+  /**
+   * Go on in the folder `to` (ADR 0068). **Only for a person's choice.** Whether it is there now; a failure is said
+   * in a dialog, and the chat is where it was. Where its folder is gone, it is the choice the card offers.
+   */
+  async changeFolder(to: string): Promise<boolean> {
+    const session = this.openSessionId;
+    if (session === null) return false;
+    if (this.#missingFolder) {
+      await this.restoreFolder(to);
+      return this.openSessionId === session && this.#missingFolder === null;
+    }
+    const isIdle = !this.turnRunning && !this.#agent.permissionWaiting;
+    const asks = isIdle && this.#agent.tasksRunning && this.#runningTasks.length > 0;
+    if (asks && !(await this.#mayEndTasks('folder'))) return false;
+    if (this.openSessionId !== session) return false;
+    try {
+      await this.#agent.changeFolder(to, asks);
+      return true;
+    } catch (error) {
+      const body = error instanceof Error ? error.message : String(error);
+      if (this.openSessionId !== session) {
+        this.#onNotice(`could not change the folder: ${body}`);
+        return false;
+      }
+      const dialog = new Adw.AlertDialog({ heading: _('The folder was not changed'), body });
+      dialog.add_response('close', _('Close'));
+      dialog.present(this);
+      return false;
+    }
+  }
+
   /** Whether the person lets what runs in the background end for the change. Cancel is what Escape means. */
-  #mayEndTasks(): Promise<boolean> {
-    const { heading, body, confirm } = endTasksQuestion(this.#runningTasks);
+  #mayEndTasks(change: 'account' | 'folder' = 'account'): Promise<boolean> {
+    const { heading, body, confirm } = endTasksQuestion(this.#runningTasks, change);
     const dialog = new Adw.AlertDialog({ heading, body, defaultResponse: 'cancel', closeResponse: 'cancel' });
     dialog.add_response('cancel', _('Cancel'));
     dialog.add_response('end', confirm);
@@ -3558,7 +3643,8 @@ export class LotsmanChat extends Adw.Bin {
     const chosen = own?.on && this.#waitingCwd !== null ? this.#waitingCwd : record.cwd;
     this.#waitingCwd = null;
     this.#ownFolder = null;
-    if (this.#cwdChosen) {
+    // A worktree belongs to one piece of work, so the next chat starts where the one before did (ADR 0068).
+    if (this.#cwdChosen && !isLinkedWorktree(chosen)) {
       this.#lastCwd = chosen;
       this.#onFolderUsed?.(chosen);
     }

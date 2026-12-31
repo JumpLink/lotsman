@@ -15,7 +15,7 @@ import { effectiveCatalog } from './install.ts';
 import { adapterSetupFor } from './host-agents.ts';
 import { isolationDirs } from './isolation.ts';
 import { LAUNCHERS } from './launcher.ts';
-import { shortLived, type CwdFacts, type ShortLived } from '../cwd.ts';
+import { inLinkedWorktree, shortLived, type CwdFacts, type ShortLived } from '../cwd.ts';
 import type { LotsmanPaths } from '../paths.ts';
 import type { ResolveContext } from './resolve.ts';
 import {
@@ -191,18 +191,27 @@ export function makeFolder(path: string): void {
   mkdirSync(path, { recursive: true });
 }
 
+/** The `.git` in `dir`: `'folder'`, what the file says, or `null`. */
+function gitAt(dir: string): string | null {
+  const git = join(dir, '.git');
+  try {
+    return statSync(git).isDirectory() ? 'folder' : readFileSync(git, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `inLinkedWorktree` on this machine. Such a folder belongs to one piece of work, so no new chat starts there by
+ * itself (ADR 0068). By git alone, whatever `shortLived` says of the place it is in.
+ */
+export const isLinkedWorktree = (path: string): boolean => inLinkedWorktree(path, gitAt);
+
 /** `shortLived` on this machine. */
 export function shortLivedFolder(path: string, env: NodeJS.ProcessEnv = process.env): ShortLived | null {
   return shortLived(path, {
     temporary: [tmpdir(), '/tmp', '/var/tmp', env['XDG_CACHE_HOME'] || join(homedir(), '.cache')],
-    gitAt: (dir) => {
-      const git = join(dir, '.git');
-      try {
-        return statSync(git).isDirectory() ? 'folder' : readFileSync(git, 'utf8');
-      } catch {
-        return null;
-      }
-    },
+    gitAt,
   });
 }
 

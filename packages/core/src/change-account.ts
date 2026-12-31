@@ -148,13 +148,18 @@ export interface EndTasksQuestion {
 /** So many are named; a dialog on a phone has no room for more. */
 const NAMED_TASKS = 3;
 
-export function endTasksQuestion(titles: readonly string[]): EndTasksQuestion {
+export function endTasksQuestion(
+  titles: readonly string[],
+  change: 'account' | 'folder' = 'account',
+): EndTasksQuestion {
   const named = titles.slice(0, NAMED_TASKS).map((title) => fmt(_('“{title}”'), { title }));
   const more = titles.length - named.length;
   return {
     heading: _('Work still runs in the background'),
     body: [
-      _('It ends when this chat changes its account. The agent is told so with your next message.'),
+      change === 'folder'
+        ? _('It ends when this chat changes its folder. The agent is told so with your next message.')
+        : _('It ends when this chat changes its account. The agent is told so with your next message.'),
       [
         ...named,
         ...(more > 0 ? [fmt(_n('and {count} more', 'and {count} more', more), { count: more })] : []),

@@ -348,6 +348,13 @@ menu session_menu {
       action: "win.reset";
     }
 
+    // ADR 0068: go on with this chat in another folder. Of this device only, and not for a subagent.
+    item {
+      label: _("Change Folder…");
+      action: "win.change-folder";
+      hidden-when: "action-disabled";
+    }
+
     // Of a chat on this device only: another one's folder is not here.
     item {
       label: _("Open Folder");
