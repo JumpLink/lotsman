@@ -43,7 +43,7 @@ printf '#!/bin/sh\n[ "$1" = acp ] || exit 1\nexport LOTSMAN_STANDIN_DELAY_MS=0 L
   "'[[\"lotsman\",\"lotsman_status\",{}]]'" "$(command -v node)" "$here/stand-in-agent.mjs" >"$HOME/bin/opencode"
 chmod +x "$HOME/bin/opencode"
 out=$(SHELL=/bin/sh PATH=$HOME/bin:$PATH run 60 lotsman start hello --agent opencode) || fail "an agent outside does not start" "$out"
-grep -q '^lotsman_status: Nothing is running' <<<"$out" || fail "an agent outside does not get Lotsman's tools" "$out"
+grep -qE '^lotsman_status: (Nothing is running|Nichts läuft)' <<<"$out" || fail "an agent outside does not get Lotsman's tools" "$out"
 echo "ok   an agent outside has Lotsman's tools"
 
 # The program that shows pages, in the box it gets (ADR 0066). A container has no user manager for the limit, so no page

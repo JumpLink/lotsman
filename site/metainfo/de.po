@@ -44,6 +44,24 @@ msgstr "Ein neuer Chat: Ordner und Agent wählen, dann schreiben"
 msgid "The page for talking, in a window as narrow as a phone"
 msgstr "Die Seite zum Sprechen, in einem Fenster so schmal wie ein Telefon"
 
+msgid "Agents can show you figures, tables, charts and progress as cards in the chat. A card can also have answer buttons, a form or sliders that calculate as you move them."
+msgstr "Agenten können dir Zahlen, Tabellen, Diagramme und Fortschritt als Karten im Chat zeigen. Eine Karte kann auch Antwortknöpfe, ein Formular oder Regler haben, die beim Schieben mitrechnen."
+
+msgid "On Linux, an agent can make a page of its own for you. It opens when you press the button, isolated from your files and the internet."
+msgstr "Unter Linux kann ein Agent dir eine eigene Seite bauen. Sie öffnet sich, wenn du auf den Knopf drückst, abgeschottet von deinen Dateien und dem Internet."
+
+msgid "The model list is grouped by provider, with the models you used recently on top."
+msgstr "Die Modellliste ist nach Anbietern gruppiert, zuletzt benutzte Modelle stehen oben."
+
+msgid "Commands an agent runs take one line in the chat. Tap to see all of it, with code in colour."
+msgstr "Befehle, die ein Agent ausführt, brauchen im Chat nur noch eine Zeile. Tippe darauf, um alles zu sehen, mit farbigem Code."
+
+msgid "When a provider refuses a model, the chat says why and has a button to the setting."
+msgstr "Wenn ein Anbieter ein Modell verweigert, sagt der Chat den Grund und hat einen Knopf zur Einstellung."
+
+msgid "In the Flatpak, agents installed on your computer can use Lotsman's tools too, and their keys can no longer be read by other accounts on the computer."
+msgstr "Im Flatpak können auch auf deinem Computer installierte Agenten die Werkzeuge von Lotsman nutzen, und andere Konten auf dem Computer können ihre Schlüssel nicht mehr lesen."
+
 msgid "The window no longer freezes in chats that ran many background scripts."
 msgstr "Das Fenster bleibt in Chats mit vielen Hintergrundskripten nicht mehr stehen."
 
