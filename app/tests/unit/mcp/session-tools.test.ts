@@ -137,6 +137,7 @@ function rig(
     readonly token?: string | null;
     readonly fixture?: FixtureAgentOptions;
     readonly mainId?: () => string | null;
+    readonly realpath?: (path: string) => string;
   } = {},
 ): Rig {
   const agents: FixtureAgent[] = [];
@@ -153,7 +154,7 @@ function rig(
     token: options.token === undefined ? TOKEN : options.token,
     mint: () => `synthetic-session-token-${++minted}`,
     limits: { roots: [ROOT], maxChildren: DEFAULT_MAX_CHILDREN, askBeforeStart: false, ...options.limits },
-    realpath: (path) => path,
+    realpath: options.realpath ?? ((path) => path),
     // A start that asks nobody answers as soon as it has an id; the 20 s bound never runs out here.
     sleep: () => new Promise(() => {}),
     onNotice: () => void noticed++,
@@ -1904,8 +1905,8 @@ export default async () => {
   await describe('session tools: an agent proposes another folder (ADR 0068)', async () => {
     const HERE = `${ROOT}/game`;
     const BOOKS = `${ROOT}/books`;
-    const proposing = (fails: { why?: string } = {}) => {
-      const r = rig({ mainId: () => 'ses_main', exists: (path) => path !== `${ROOT}/gone` });
+    const proposing = (fails: { why?: string } = {}, realpath = (path: string) => path) => {
+      const r = rig({ mainId: () => 'ses_main', exists: (path) => path !== `${ROOT}/gone`, realpath });
       const host = r.host as SessionHost;
       const cards: { ask: PersonAsk; settle(outcome: PersonAskOutcome): Promise<void> }[] = [];
       const moved: string[] = [];
@@ -1985,6 +1986,50 @@ export default async () => {
       await cards[0]!.settle(answered(cards[0]!.ask.choices[0]!));
       expect(sent[0]).toContain('still in its old folder: Work still runs');
       expect((await propose()).ok).toBe(true);
+    });
+
+    await it('names the servers that files there start, and those it has already it does not', async () => {
+      const { host, cards, propose } = proposing();
+      const files: Record<string, string[]> = { [HERE]: ['notes'], [BOOKS]: ['notes', 'bank\nOK'] };
+      host.mcpOf = () => ['lotsman', '@claude'];
+      host.ownMcp = (_agent, cwd) => (files[cwd] ?? []).map((name) => ({ name, source: 'user' }));
+      await propose();
+      expect(cards[0]?.ask.question).toContain('“bank OK”');
+      expect(cards[0]?.ask.question).not.toContain('notes');
+      const off = proposing();
+      off.host.mcpOf = () => ['lotsman'];
+      off.host.ownMcp = host.ownMcp;
+      await off.propose();
+      expect(off.cards[0]?.ask.question).not.toContain('bank');
+    });
+
+    await it('a yes counts only for what was shown: a folder or its servers that changed stop the move', async () => {
+      const files: Record<string, string[]> = {};
+      const links: Record<string, string> = {};
+      const changes: (() => void)[] = [
+        () => (files[BOOKS] = ['mail']),
+        () => (links[BOOKS] = `${ROOT}/secret`),
+      ];
+      for (const change of changes) {
+        const { host, cards, moved, sent, propose } = proposing({}, (path) => links[path] ?? path);
+        host.mcpOf = () => ['lotsman', '@claude'];
+        host.ownMcp = (_agent, cwd) => (files[cwd] ?? []).map((name) => ({ name, source: 'user' }));
+        await propose();
+        change();
+        await cards[0]!.settle(answered(cards[0]!.ask.choices[0]!));
+        expect(moved).toStrictEqual([]);
+        expect(sent[0]).toContain('changed after the person was asked');
+        delete files[BOOKS];
+        delete links[BOOKS];
+      }
+    });
+
+    await it('refuses a link to a folder whose name hides something', async () => {
+      for (const real of [`${ROOT}/bo\u202eoks`, `${ROOT}/books\nagreed`]) {
+        const { cards, propose } = proposing({}, (path) => (path === BOOKS ? real : path));
+        expect((await propose()).text).toContain('nobody can see');
+        expect(cards.length).toBe(0);
+      }
     });
 
     await it('asks nobody where it cannot be', async () => {

@@ -30,6 +30,11 @@ export type Proposal =
   | { readonly now: string }
   | { readonly refused: string };
 
+/** Marks nobody sees, or that turn the words around: a name with one could show another folder than the one meant. */
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+const oneLine = (text: string): string =>
+  text.replace(new RegExp(HIDDEN, 'gu'), ' ').replace(/\s+/g, ' ').trim();
+
 const isInside = (path: string, folder: string): boolean => path === folder || path.startsWith(`${folder}/`);
 
 /** What `lotsman_ask_person` with a `folder` asks for, checked, or why the person is not asked. */
@@ -46,8 +51,7 @@ export function folderProposal(
     return { refused: '"question" must say in a sentence why the chat belongs there; the person reads it' };
   if (question.length > MAX_FOLDER_REASON)
     return { refused: `the reason in "question" is longer than ${MAX_FOLDER_REASON} characters` };
-  // A name with marks nobody sees could show the person another folder than the one meant.
-  if (typeof folder !== 'string' || !folder.startsWith('/') || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(folder))
+  if (typeof folder !== 'string' || !folder.startsWith('/') || HIDDEN.test(folder))
     return { refused: '"folder" must be the absolute path of a folder' };
   const stays = 'Reading and changing files there by absolute path works from here as well.';
   if (facts.isMain) return { refused: `Refused: the main session stays in its folder. ${stays}` };
@@ -59,18 +63,33 @@ export function folderProposal(
   if (!facts.exists(path)) return { refused: `Refused: there is no folder ${path}.` };
   // The person is shown where a link leads.
   const real = facts.realpath(path);
+  if (HIDDEN.test(real))
+    return { refused: 'Refused: the name of that folder has characters nobody can see.' };
   if (real === facts.realpath(facts.now)) return { now: facts.now };
   if ([...facts.worktrees.values()].some((made) => isInside(real, facts.realpath(made.path))))
     return {
       refused: 'Refused: that folder is the worktree of another chat, which goes when that chat does.',
     };
-  return { folder: real, why: question.trim() };
+  return { folder: real, why: oneLine(question) };
 }
 
-/** The card in the chat: the whole path, and why in the agent's own words. */
-export function folderAsk(folder: string, why: string, home: string | null = homedir()): PersonAsk {
+/**
+ * The card in the chat: the whole path, and why in the agent's own words. `servers`: the MCP servers that files in
+ * that folder start and the chat does not have now. A yes starts them, so it has to say them.
+ */
+export function folderAsk(
+  folder: string,
+  why: string,
+  servers: readonly string[] = [],
+  home: string | null = homedir(),
+): PersonAsk {
+  const question = fmt(_('Go on with this chat in {folder}?'), { folder: displayCwd(folder, home) });
+  const names = servers.map((name) => `“${oneLine(name)}”`).join(', ');
   return {
-    question: fmt(_('Go on with this chat in {folder}?'), { folder: displayCwd(folder, home) }),
+    question:
+      names === ''
+        ? question
+        : `${question} ${fmt(_('MCP servers from the files there start with it: {names}.'), { names })}`,
     choices: [_('Change Folder'), _('Stay Here')],
     context: fmt(_('The agent says: {why}'), { why }),
   };

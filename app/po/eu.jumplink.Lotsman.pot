@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-31 15:51+0100\n"
+"POT-Creation-Date: 2026-12-31 16:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -357,19 +357,23 @@ msgstr ""
 msgid "End Agent"
 msgstr ""
 
-#: app/src/core/folder-proposal.ts:73
+#: app/src/core/folder-proposal.ts:84
 msgid "Go on with this chat in {folder}?"
 msgstr ""
 
-#: app/src/core/folder-proposal.ts:74 app/src/frontends/gui/folder-dialog.ts:53
+#: app/src/core/folder-proposal.ts:90
+msgid "MCP servers from the files there start with it: {names}."
+msgstr ""
+
+#: app/src/core/folder-proposal.ts:91 app/src/frontends/gui/folder-dialog.ts:53
 msgid "Change Folder"
 msgstr ""
 
-#: app/src/core/folder-proposal.ts:74
+#: app/src/core/folder-proposal.ts:91
 msgid "Stay Here"
 msgstr ""
 
-#: app/src/core/folder-proposal.ts:75 app/src/core/mcp-reach.ts:72
+#: app/src/core/folder-proposal.ts:92 app/src/core/mcp-reach.ts:72
 msgid "The agent says: {why}"
 msgstr ""
 

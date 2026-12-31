@@ -47,7 +47,9 @@ even in a worktree somebody's tool had made in a cache. A chat in the wrong fold
     every chat. The agent is told to use it when the task clearly belongs to another project, and that reading files
     elsewhere by absolute path needs no move.
 11. **The card is in Lotsman's words**: the whole path, the agent's reason below it as the agent's, *Change Folder* and *Stay
-    Here*. A link is shown as the folder it leads to, and a path with marks nobody sees is refused.
+    Here*. A link is shown as the folder it leads to, and a path with marks nobody sees is refused, also behind a link. **MCP servers
+    that files in that folder start and the chat does not have are named**: a chat gets no server without the person's yes (ADR 0052).
+    After the yes all of it is looked at again, because an answer may take hours; if the folder or those servers changed, the chat stays.
 12. **Only *Change Folder* itself moves the chat.** Words typed instead are a no, and the agent gets them. A folder decides which
     rules and rights an agent reads, so this is no permission question: Auto, the agent's own mode and stored grants never see
     it. The person may answer on a paired device, as every question of ADR 0032.

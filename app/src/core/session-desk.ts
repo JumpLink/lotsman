@@ -1479,15 +1479,16 @@ export class SessionDesk {
     if (!record) return refused(`Refused: no session ${id}.`);
     if (!this.#host.ask || !this.#host.changeFolder)
       return refused('Refused: this Lotsman cannot change the folder of a chat.');
-    const { exists } = this.#host.specContext();
-    const proposal = folderProposal(id, args, {
-      now: record.cwd,
-      agent: record.agent,
-      isMain: id === this.#mainId(),
-      worktrees: this.#host.ownFolder?.bySession() ?? new Map(),
-      exists,
-      realpath: (path) => canonical(path, this.#realpath ?? realpathSync),
-    });
+    const look = () =>
+      folderProposal(id, args, {
+        now: record.cwd,
+        agent: record.agent,
+        isMain: id === this.#mainId(),
+        worktrees: this.#host.ownFolder?.bySession() ?? new Map(),
+        exists: this.#host.specContext().exists,
+        realpath: (path) => canonical(path, this.#realpath ?? realpathSync),
+      });
+    const proposal = look();
     if ('refused' in proposal) return refused(proposal.refused);
     if ('now' in proposal)
       return { ok: true, text: `You already work in ${proposal.now}.`, data: { status: 'here' } };
@@ -1499,14 +1500,28 @@ export class SessionDesk {
       );
     this.#folderAsks.set(id, record.cwd);
     const { folder, why } = proposal;
-    const ask = folderAsk(folder, why);
+    const servers = this.#serversIn(caller, record, folder);
+    const ask = folderAsk(folder, why, servers);
+    // An answer may take hours, and the agent can write files meanwhile: what the person agreed to must still be so.
+    const isAsShown = (): boolean => {
+      const now = look();
+      return (
+        'folder' in now &&
+        now.folder === folder &&
+        this.#serversIn(caller, record, folder).join('\n') === servers.join('\n')
+      );
+    };
     const isGone = (): boolean => this.#ended.has(id) || this.#host.live(id) === null;
     void this.#host
       .ask(id, ask)
       .then(async (outcome) => {
         if (outcome.kind !== 'answered' || isGone()) return;
         let became: FolderOutcome = 'no';
-        if (saidYes(ask, outcome.answer))
+        if (saidYes(ask, outcome.answer) && !isAsShown())
+          became = {
+            failed: 'the folder, or the MCP servers its files start, changed after the person was asked.',
+          };
+        else if (saidYes(ask, outcome.answer))
           became = await this.#host.changeFolder!(id, folder).then(
             () => 'moved' as const,
             (error: unknown) => ({ failed: error instanceof Error ? error.message : String(error) }),
@@ -1525,6 +1540,15 @@ export class SessionDesk {
     };
   }
 
+  /** The MCP servers that files in `folder` would start for the session of `caller`, and which it does not have now. */
+  #serversIn(caller: Caller, record: ListedSession, folder: string): readonly string[] {
+    const { agent: id, agentAccount: account } = record;
+    const agent = { id, title: id, ...(account === undefined ? {} : { account }) };
+    const own = this.#ownServers(caller, { agent, cwd: folder }, this.#host.specContext().mcpServers ?? []);
+    const starts = !own.held || this.#mcpOf(caller).includes(ownMcpMark(id));
+    return starts ? [...own.missing].sort() : [];
+  }
+
   /** The servers the asking session has on; one nobody can tell counts as having the defaults. */
   #mcpOf(caller: Caller): readonly string[] {
     const known = this.#host.mcpOf?.(caller.id) ?? null;
@@ -1540,7 +1564,7 @@ export class SessionDesk {
    */
   #ownServers(
     caller: Caller,
-    spec: NewSessionSpec,
+    spec: Pick<NewSessionSpec, 'agent' | 'cwd'>,
     offers: readonly McpOffer[],
   ): { readonly had: boolean; readonly missing: readonly string[]; readonly held: boolean } {
     const agentId = spec.agent.id;
