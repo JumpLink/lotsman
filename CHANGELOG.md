@@ -18,6 +18,8 @@ and also records changes that are not a release of their own.
   has the same as "New chats start in".
 - "Change Folder…" in the menu of an open chat: it goes on in another folder with its whole conversation, and the agent is told.
   With Claude Code; opencode and Pi cannot do that, and the dialog says so. Not for a chat in a working folder of its own.
+- An agent can say that its chat belongs in another folder: a card shows the folder and the reason, and only "Change Folder" moves
+  the chat, in Auto too. It then goes on with the task there by itself. At most once per chat until its folder has changed.
 
 ### Changed
 

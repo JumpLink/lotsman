@@ -6,7 +6,8 @@
 - Related: [ADR 0003](0003-serve-tasks-questions-channel.md) (questions, first answer wins),
   [ADR 0014](0014-agent-control-of-lotsman.md) (no self-approval),
   [ADR 0016](0016-agent-tasks-and-air-extensions.md), [ADR 0023](0023-session-tools-in-every-session.md)
-  (session tools, tokens), [ADR 0030](0030-devices.md) (devices), [plan](../plans/devices.md) step 2.7
+  (session tools, tokens), [ADR 0030](0030-devices.md) (devices),
+  [ADR 0068](0068-the-folder-of-a-chat.md) (the same tool proposes another folder for the chat), [plan](../plans/devices.md) step 2.7
 
 ## Context
 

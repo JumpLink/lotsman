@@ -41,6 +41,24 @@ even in a worktree somebody's tool had made in a cache. A chat in the wrong fold
 8. **An "always" given in the chat ends with the move.** It was given for what a command does in the old folder.
 9. **Only at this machine.** A paired device cannot move a chat, as it cannot pick another folder for one whose folder is gone.
 
+### The agent may propose, the person decides
+
+10. **`lotsman_ask_person` takes a `folder`**, with the reason as the question. A tool of its own would be a second text in
+    every chat. The agent is told to use it when the task clearly belongs to another project, and that reading files
+    elsewhere by absolute path needs no move.
+11. **The card is in Lotsman's words**: the whole path, the agent's reason below it as the agent's, *Change Folder* and *Stay
+    Here*. A link is shown as the folder it leads to, and a path with marks nobody sees is refused.
+12. **Only *Change Folder* itself moves the chat.** Words typed instead are a no, and the agent gets them. A folder decides which
+    rules and rights an agent reads, so this is no permission question: Auto, the agent's own mode and stored grants never see
+    it. The person may answer on a paired device, as every question of ADR 0032.
+13. **It is answered at once** ("asked"), as a request for a server is (ADR 0052), because a yes ends the agent that asked. After the
+    yes a turn that still runs has five seconds to end and is then stopped. The decision goes to the chat as a message, and the
+    agent goes on with the task without the person typing again; after a no it goes on where it is.
+14. **Once per chat**, until its folder has changed. A stopped question counts too. Only a yes that could not be done may be
+    asked again. Work in the background is ended only if the person says so in the dialog; answered from another device, the chat stays.
+15. **Nobody is asked where it cannot be**: a folder that does not exist, an agent that cannot go on elsewhere, the main session, a
+    chat in a worktree of its own, a folder inside another chat's worktree, or a chat no window shows. The agent is told why.
+
 ## Measured
 
 `scripts/probes/acp-load-other-folder.mjs <agent> change`, with the old folder still there, against a local stand-in for the model:
@@ -62,4 +80,5 @@ even in a worktree somebody's tool had made in a cache. A chat in the wrong fold
 - Relative paths from before the move mean the old folder. The agent is told.
 - A Lotsman from before this refuses a settings file with `startFolder`, as with every new key.
 - An older host does not know the call. The dialog says that Lotsman has to be restarted first.
+- That a chat was asked is kept in memory only: after a restart of Lotsman its agent may propose once more.
 - Open: changing the folder of a chat on a paired device.
