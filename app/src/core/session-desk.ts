@@ -84,11 +84,12 @@ import {
 
 import type { NotContinued } from './continue-sessions.ts';
 import { ASK_WAIT_MS, proofMatches, type ControlRequest, type ControlResponse } from './control-inbox.ts';
+import { folderAsk, folderDecision, folderProposal, type FolderOutcome } from './folder-proposal.ts';
 import type { DeskState } from './interrupted.ts';
 import {
   MAX_SERVER_REASON,
   offerLines,
-  serverAllowed,
+  saidYes,
   serverAsk,
   serverDecision,
   startServers,
@@ -314,6 +315,11 @@ export interface SessionHost {
    * it stayed where it was. Absent: refused.
    */
   changeAccount?(id: string, account: string | null): Promise<void>;
+  /**
+   * Go on with session `id` in `folder` (ADR 0068); its running turn ends for it. Only ever called after the
+   * person's yes. Throws why it stayed. Absent: refused.
+   */
+  changeFolder?(id: string, folder: string): Promise<void>;
   /** Whether a chat here can show session `id` a question. Absent: `ask` finds out. */
   shows?(id: string): boolean;
 }
@@ -876,6 +882,8 @@ export class SessionDesk {
   /** The server each session is asking the person for right now, and those they said no to (ADR 0052). */
   readonly #mcpAsks = new Map<string, string>();
   readonly #mcpDeclined = new Map<string, ReadonlySet<string>>();
+  /** The folder each session was in when it proposed another: it may again once somebody changed that (ADR 0068). */
+  readonly #folderAsks = new Map<string, string>();
   /** Parked tokens and the session each one stands for; `moved` keeps it current across a start over. */
   readonly #parked = new Map<string, string>();
   /** The last status each interested session was seen in, for the transitions a notice reports. */
@@ -1449,6 +1457,7 @@ export class SessionDesk {
    * and on their devices. The desk only finds the chat; it never answers, and nothing here has a default.
    */
   async #ask(caller: Caller, args: Record<string, unknown>): Promise<ControlResponse> {
+    if (args['folder'] !== undefined) return this.#askForFolder(caller, args);
     const ask = parsePersonAsk(args);
     if (caller.id === null)
       return refused('Refused: this session has no id yet; send its first message first.');
@@ -1456,6 +1465,64 @@ export class SessionDesk {
     const outcome = await this.#host.ask(caller.id, ask);
     const { text, data } = askResult(outcome);
     return { ok: true, text, data };
+  }
+
+  /**
+   * `lotsman_ask_person` with a `folder` (ADR 0068): the person is asked whether this chat goes on there. Answered
+   * at once, because a yes ends the agent that asked; the decision comes as a message, and the task goes on with
+   * it. **Only the choice itself moves the chat**, in Auto too: no mode and no stored grant answers a card.
+   */
+  #askForFolder(caller: Caller, args: Record<string, unknown>): ControlResponse {
+    const { id } = caller;
+    if (id === null) return refused('Refused: this session has no id yet; send its first message first.');
+    const record = this.#host.head(id);
+    if (!record) return refused(`Refused: no session ${id}.`);
+    if (!this.#host.ask || !this.#host.changeFolder)
+      return refused('Refused: this Lotsman cannot change the folder of a chat.');
+    const { exists } = this.#host.specContext();
+    const proposal = folderProposal(id, args, {
+      now: record.cwd,
+      agent: record.agent,
+      isMain: id === this.#mainId(),
+      worktrees: this.#host.ownFolder?.bySession() ?? new Map(),
+      exists,
+      realpath: (path) => canonical(path, this.#realpath ?? realpathSync),
+    });
+    if ('refused' in proposal) return refused(proposal.refused);
+    if ('now' in proposal)
+      return { ok: true, text: `You already work in ${proposal.now}.`, data: { status: 'here' } };
+    if (this.#host.shows?.(id) === false)
+      return refused('Refused: no window shows this session now, so nobody would see the question.');
+    if (this.#folderAsks.get(id) === record.cwd)
+      return refused(
+        'Refused: the person was already asked about the folder of this chat. Do not ask again; go on here.',
+      );
+    this.#folderAsks.set(id, record.cwd);
+    const { folder, why } = proposal;
+    const ask = folderAsk(folder, why);
+    const isGone = (): boolean => this.#ended.has(id) || this.#host.live(id) === null;
+    void this.#host
+      .ask(id, ask)
+      .then(async (outcome) => {
+        if (outcome.kind !== 'answered' || isGone()) return;
+        let became: FolderOutcome = 'no';
+        if (saidYes(ask, outcome.answer))
+          became = await this.#host.changeFolder!(id, folder).then(
+            () => 'moved' as const,
+            (error: unknown) => ({ failed: error instanceof Error ? error.message : String(error) }),
+          );
+        // It was no answer of theirs that kept the chat here, so it may be asked once more.
+        if (typeof became === 'object') this.#folderAsks.delete(id);
+        if (!isGone()) this.#host.send(id, folderDecision(folder, became, outcome.answer));
+      })
+      .catch(() => undefined);
+    return {
+      ok: true,
+      text:
+        `Asked: the person sees in this chat that you want to go on in ${folder}. End your turn now. You get a ` +
+        'message once they decide, and go on with the task then.',
+      data: { status: 'asked', folder },
+    };
   }
 
   /** The servers the asking session has on; one nobody can tell counts as having the defaults. */
@@ -1540,7 +1607,7 @@ export class SessionDesk {
       .then((outcome) => {
         // Stopped, or the chat went: nobody decided. A message now would start a turn nobody wants.
         if (outcome.kind !== 'answered') return;
-        const yes = serverAllowed(ask, outcome.answer);
+        const yes = saidYes(ask, outcome.answer);
         if (!yes) this.#mcpDeclined.set(id, new Set([...(this.#mcpDeclined.get(id) ?? []), server]));
         // The chat closed or its session ended meanwhile: nothing to switch, and nobody to tell.
         if (this.#ended.has(id) || this.#host.live(id) === null) return;

@@ -417,7 +417,10 @@ export function askPersonTool(
       'choices when the answer is one of a few; the person may always type their own answer instead. ' +
       'If the result is "not answered", do not guess an answer. Ask one question at a time, and only ' +
       'what you cannot find out yourself. When your turn can end with the question, offer the answers as ' +
-      `buttons, or a form, with ${TOOL_SHOW} instead: nobody has to answer then.`,
+      `buttons, or a form, with ${TOOL_SHOW} instead: nobody has to answer then. ` +
+      'When the task clearly belongs to another project than your folder, give that folder as "folder" and ' +
+      'the reason as the question, and the person may move this chat there; reading files elsewhere by ' +
+      'absolute path needs no move.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -429,6 +432,10 @@ export function askPersonTool(
           description: 'Up to 6 short answers to pick from. Omit for a free-text answer.',
         },
         context: { type: 'string', description: 'What the person needs to know to answer. Optional.' },
+        folder: {
+          type: 'string',
+          description: 'Absolute path of an existing folder this chat should go on in. With "question" only.',
+        },
         id: {
           type: 'string',
           description:

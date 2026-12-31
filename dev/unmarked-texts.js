@@ -19,6 +19,7 @@ const FOR_OTHERS = new Set([
   'packages/core/src/restore-folder.ts',
   'packages/core/src/take-over.ts',
   'app/src/core/mcp-reach.ts',
+  'app/src/core/folder-proposal.ts',
   'app/src/core/memory-notice.ts',
   'app/src/core/processor-notice.ts',
   'app/src/core/self-control.ts',

@@ -2125,6 +2125,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         },
         shows: (id) => this.#liveChat(id) !== undefined,
         changeAccount: async (id, account) => (await this.#chatToMove(id)).moveToAccount(account),
+        changeFolder: async (id, folder) => {
+          const chat = this.#liveChat(id);
+          if (!chat) throw new Error('its chat is not open.');
+          await chat.moveToFolder(folder);
+        },
         ...(this.#options.ownFolder ? { ownFolder: this.#options.ownFolder.desk } : {}),
         // A top-level session on purpose (`root`) gets no parent; otherwise the asking session, or the pin.
         start: (spec, prompt, ask, parent, root, asksFor) =>

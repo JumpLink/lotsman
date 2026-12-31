@@ -1901,6 +1901,118 @@ export default async () => {
     });
   });
 
+  await describe('session tools: an agent proposes another folder (ADR 0068)', async () => {
+    const HERE = `${ROOT}/game`;
+    const BOOKS = `${ROOT}/books`;
+    const proposing = (fails: { why?: string } = {}) => {
+      const r = rig({ mainId: () => 'ses_main', exists: (path) => path !== `${ROOT}/gone` });
+      const host = r.host as SessionHost;
+      const cards: { ask: PersonAsk; settle(outcome: PersonAskOutcome): Promise<void> }[] = [];
+      const moved: string[] = [];
+      const sent: string[] = [];
+      const chat = { agent: 'claude', cwd: HERE };
+      host.head = (id) => ({ id, label: id, ...chat }) as unknown as ReturnType<SessionHost['head']>;
+      host.live = () => ({ status: 'running' });
+      host.ask = (_id, ask) =>
+        new Promise((resolve) =>
+          cards.push({
+            ask,
+            settle: async (outcome) => {
+              resolve(outcome);
+              for (let i = 0; i < 10; i += 1) await Promise.resolve();
+            },
+          }),
+        );
+      host.changeFolder = async (id, folder) => {
+        if (fails.why) throw new Error(fails.why);
+        moved.push(`${id} ${folder}`);
+        chat.cwd = folder;
+      };
+      host.send = (_id, text) => (sent.push(text), 'sent');
+      const token = r.desk.issue(() => 'ses_chat', true);
+      const propose = (folder: unknown = BOOKS, question = 'These are invoices.', more: object = {}) =>
+        r.call('person_ask', { folder, question, ...more }, token);
+      return { r, host, chat, cards, moved, sent, propose };
+    };
+    const answered = (text: string, choice = true): PersonAskOutcome => ({
+      kind: 'answered',
+      answer: { text, choice },
+      where: null,
+    });
+
+    await it('asks on a card with the folder and the reason, and only the yes moves it', async () => {
+      const { cards, moved, sent, propose } = proposing();
+      const answer = await propose();
+      expect(answer.data).toStrictEqual({ status: 'asked', folder: BOOKS });
+      expect(answer.text).toContain('End your turn');
+      expect(moved).toStrictEqual([]);
+      expect(cards[0]?.ask.question).toContain('books');
+      expect(cards[0]?.ask.context).toContain('These are invoices.');
+      expect(cards[0]?.ask.choices.length).toBe(2);
+      await cards[0]!.settle(answered(cards[0]!.ask.choices[0]!));
+      expect(moved).toStrictEqual([`ses_chat ${BOOKS}`]);
+      expect(sent.length).toBe(1);
+      expect(sent[0]).toContain(`works in ${BOOKS} from now on`);
+    });
+
+    await it('a no, or words, leaves it there, goes on, and is not asked again', async () => {
+      for (const outcome of [answered('Stay Here'), answered('Change Folder, but later', false)]) {
+        const { chat, cards, moved, sent, propose } = proposing();
+        await propose();
+        await cards[0]!.settle(outcome);
+        expect(moved).toStrictEqual([]);
+        expect(sent[0]).toContain('stays in its folder');
+        expect((await propose(`${ROOT}/other`)).text).toContain('already asked');
+        expect(cards.length).toBe(1);
+        // The person moved it themselves meanwhile.
+        chat.cwd = `${ROOT}/third`;
+        expect((await propose()).ok).toBe(true);
+      }
+    });
+
+    await it('no answer decides nothing, sends nothing, and is not asked again', async () => {
+      const { cards, moved, sent, propose } = proposing();
+      await propose();
+      expect((await propose()).ok).toBe(false);
+      await cards[0]!.settle({ kind: 'not-answered', why: 'the person stopped the turn' });
+      expect(moved.length + sent.length).toBe(0);
+      expect((await propose()).ok).toBe(false);
+    });
+
+    await it('a move that fails is told with the reason, and may be proposed again', async () => {
+      const { cards, sent, propose } = proposing({ why: 'Work still runs in the background.' });
+      await propose();
+      await cards[0]!.settle(answered(cards[0]!.ask.choices[0]!));
+      expect(sent[0]).toContain('still in its old folder: Work still runs');
+      expect((await propose()).ok).toBe(true);
+    });
+
+    await it('asks nobody where it cannot be', async () => {
+      const { r, host, chat, cards, propose } = proposing();
+      expect((await propose(HERE)).data).toStrictEqual({ status: 'here' });
+      expect((await propose(`${ROOT}/books/../game/`)).data).toStrictEqual({ status: 'here' });
+      for (const folder of ['books', '~/books', 7, `${ROOT}/gone`, `${ROOT}/bo\u202eoks`, `${ROOT}/a\nb`])
+        expect((await propose(folder)).ok).toBe(false);
+      expect((await propose(BOOKS, ' ')).ok).toBe(false);
+      expect((await propose(BOOKS, 'x'.repeat(501))).ok).toBe(false);
+      expect((await propose(BOOKS, 'why', { choices: ['Yes'] })).ok).toBe(false);
+      chat.agent = 'pi';
+      expect((await propose()).text).toContain('cannot go on');
+      chat.agent = 'claude';
+      const main = await r.call('person_ask', { folder: BOOKS, question: 'why' });
+      expect(main.text).toContain('main session');
+      const trees = new Map([['ses_other', { path: `${ROOT}/trees/a`, branch: 'a' }]]);
+      Object.defineProperty(host, 'ownFolder', { value: { bySession: () => trees } });
+      expect((await propose(`${ROOT}/trees/a/app`)).text).toContain('another chat');
+      trees.set('ses_chat', { path: HERE, branch: 'b' });
+      expect((await propose()).text).toContain('worktree of its own');
+      trees.clear();
+      host.shows = () => false;
+      expect((await propose()).ok).toBe(false);
+      expect(cards.length).toBe(0);
+    });
+  });
+
   await describe('session tools: starting over (ADR 0029)', async () => {
     await it('a session resets only itself, is answered at once, and may leave a short note', async () => {
       const r = rig({ mainModel: 'paid-model' });
