@@ -20,6 +20,8 @@ import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
 import sessionStoreReads from './unit/session/store-reads.test.ts';
 import turnWriter from './unit/session/turn-writer.test.ts';
+import agedSessions from './unit/host/aged-sessions.test.ts';
+import autoArchive from './unit/core/auto-archive.test.ts';
 import sessionShelf from './unit/host/session-shelf.test.ts';
 import sessionLeftovers from './unit/core/session-leftovers.test.ts';
 
@@ -322,6 +324,8 @@ run({
   sessionStore,
   sessionStoreReads,
   turnWriter,
+  agedSessions,
+  autoArchive,
   sessionShelf,
   sessionLeftovers,
   auth,

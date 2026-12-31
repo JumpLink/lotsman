@@ -113,6 +113,11 @@ export interface Settings {
    * and it is removed.
    */
   readonly keepArchivedFolders?: boolean;
+  /**
+   * After how many days untouched a chat goes into the archive by itself (ADR 0067), one of `AUTO_ARCHIVE_DAYS`.
+   * Absent: `AUTO_ARCHIVE_DEFAULT`.
+   */
+  readonly autoArchiveDays?: AutoArchiveDays;
   /** How a new chat answers permission questions: the last choice, never a per-session grant. Absent: `manual`. */
   readonly permissionMode?: PermissionMode;
   /**
@@ -271,6 +276,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'permissionMode' &&
       key !== 'autoAfterRestart' &&
       key !== 'keepArchivedFolders' &&
+      key !== 'autoArchiveDays' &&
       key !== 'readAloud' &&
       key !== 'textOnly' &&
       key !== 'mainFace' &&
@@ -331,6 +337,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const keepArchivedFolders = value['keepArchivedFolders'];
   if (keepArchivedFolders !== undefined && typeof keepArchivedFolders !== 'boolean')
     return { problem: '"keepArchivedFolders" must be true or false', kind };
+  const autoArchiveDays = value['autoArchiveDays'];
+  if (autoArchiveDays !== undefined && !isAutoArchiveDays(autoArchiveDays))
+    return { problem: `"autoArchiveDays" must be one of: ${AUTO_ARCHIVE_DAYS.join(', ')}`, kind };
   const autoAfterRestart = value['autoAfterRestart'];
   if (autoAfterRestart !== undefined && typeof autoAfterRestart !== 'boolean')
     return { problem: '"autoAfterRestart" must be true or false', kind };
@@ -407,6 +416,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(permissionMode ? { permissionMode } : {}),
       ...(autoAfterRestart !== undefined ? { autoAfterRestart } : {}),
       ...(keepArchivedFolders !== undefined ? { keepArchivedFolders } : {}),
+      ...(autoArchiveDays !== undefined ? { autoArchiveDays } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
       ...(textOnly !== undefined ? { textOnly } : {}),
       ...(mainFace !== undefined ? { mainFace } : {}),
@@ -831,6 +841,22 @@ export const keepsArchivedFolders = (settings: Settings): boolean => settings.ke
 export function withArchivedFoldersKept(settings: Settings, on: boolean): Settings {
   const { keepArchivedFolders: _old, ...rest } = settings;
   return on ? { ...rest, keepArchivedFolders: true } : rest;
+}
+
+/** The choices, in days; 0 is never. */
+export const AUTO_ARCHIVE_DAYS = [0, 3, 7, 14, 30] as const;
+export type AutoArchiveDays = (typeof AUTO_ARCHIVE_DAYS)[number];
+export const AUTO_ARCHIVE_DEFAULT: AutoArchiveDays = 7;
+const isAutoArchiveDays = (value: unknown): value is AutoArchiveDays =>
+  (AUTO_ARCHIVE_DAYS as readonly unknown[]).includes(value);
+
+export const autoArchiveDays = (settings: Settings): AutoArchiveDays =>
+  settings.autoArchiveDays ?? AUTO_ARCHIVE_DEFAULT;
+
+/** `settings` with that choice; the usual one is the absence of the key. */
+export function withAutoArchive(settings: Settings, days: AutoArchiveDays): Settings {
+  const { autoArchiveDays: _old, ...rest } = settings;
+  return days === AUTO_ARCHIVE_DEFAULT ? rest : { ...rest, autoArchiveDays: days };
 }
 
 export function withDesktopMode(settings: Settings, mode: DesktopMode): Settings {

@@ -89,6 +89,7 @@ import { _, fmt } from '../i18n.ts';
 
 import { fileConfigCache } from '@lotsman/core';
 import { ArchivedFolders, overTimes } from './archived-folders.ts';
+import { AutoArchive, AutoArchiveState, firstLookMs } from './auto-archive.ts';
 import { FolderKeeper } from './folder-keeper.ts';
 import { OwnFolders } from './own-folders.ts';
 import { configCacheFile, listenPaths, ownFoldersRoot } from './paths.ts';
@@ -96,6 +97,7 @@ import { quotaStore } from './quota.ts';
 import { agentCallsOpen, remoteAgentReach } from './agent-calls.ts';
 import { devicePaths, readDevices } from './devices-state.ts';
 import {
+  autoArchiveDays,
   contextLimitSetting,
   folderSetupOf,
   keepsArchivedFolders,
@@ -167,6 +169,8 @@ export function hostSessionOptions(
   ) => SessionShelf;
   /** The worktrees of archived chats; whoever hosts the sessions starts it. */
   archivedFolders: (service: SessionService) => ArchivedFolders;
+  /** Archives by itself what nobody touched for a while (ADR 0067), through `shelfFor`'s; started the same way. */
+  autoArchive: (service: SessionService, shelf: SessionShelf) => AutoArchive;
   /** A stored session as a device resumes it (plan 4.8): the host's own record and resolution. */
   resume: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
   /** A subagent's stored session, to be read without an agent (ADR 0051). */
@@ -206,6 +210,8 @@ export function hostSessionOptions(
   // What no window opens gets this device's servers all the same (ADR 0052). Whoever opens a chat first starts
   // its agent, so without them a chat opened from a phone would have none for the window either.
   const serversHere = (): McpServer[] => withOwnToken(servers(), paths.settingsFile);
+  const agedState = new AutoArchiveState(listenPaths().stateDir);
+  const mine = (record: { readonly principal: string }): boolean => record.principal === LOCAL_PRINCIPAL;
   const limitMemory = new LimitMemory((news) => quotaStore(listenPaths().stateDir).take(news));
   return {
     agentReach: remoteAgentReach(
@@ -249,7 +255,7 @@ export function hostSessionOptions(
         service,
         store,
         flush: () => writer.flush(),
-        mine: (record) => record.principal === LOCAL_PRINCIPAL,
+        mine,
         // One that was mirrored from another device is about a session there.
         asks: (id) =>
           questions.read().some((q) => q.sessionId === id && q.origin === undefined && isOpen(q, new Date())),
@@ -262,9 +268,27 @@ export function hostSessionOptions(
           return [...forgetSetAside(paths.settingsFile, ids), ...forgetSessions(stateDir, ids)];
         },
         folders,
+        aged: agedState,
         log: (line) => console.log(`lotsman: sessions — ${line}`),
       });
     },
+    autoArchive: (service, shelf) =>
+      new AutoArchive({
+        stateDir: listenPaths().stateDir,
+        state: agedState,
+        shelf,
+        heads: () => {
+          writer.flush();
+          return store.heads().filter(mine);
+        },
+        isOpen: (id) => service.isAttended(id),
+        days: () => {
+          const { settings, problem } = readSettings(paths.settingsFile);
+          return problem === null ? autoArchiveDays(settings) : 0;
+        },
+        log: (line) => console.log(`lotsman: sessions — ${line}`),
+        firstMs: firstLookMs(),
+      }),
     subagent: storedSubagent(store, writer, boundSession),
     records: () =>
       // A subagent goes on with its parent's turn, never by itself, so none is named there.

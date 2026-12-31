@@ -19,7 +19,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  AUTO_ARCHIVE_DAYS,
   autoAfterRestart,
+  autoArchiveDays,
+  withAutoArchive,
   DEFAULT_SETTINGS,
   defaultFolder,
   desktopMode,
@@ -358,6 +361,23 @@ export default async () => {
       expect('problem' in keyed && keyed.problem.includes('secret-looking')).toBe(true);
       expect('problem' in parseSettings('{"version":1,"speech":{"provider":"cloud"}}')).toBe(true);
       expect('problem' in parseSettings('{"version":1,"speech":{"provider":"pocket","url":3}}')).toBe(true);
+    });
+  });
+
+  await describe('autoArchiveDays (ADR 0067)', async () => {
+    await it('is a week by itself, one of the choices else, and nothing else at all', async () => {
+      const of = (text: string) => parseSettings(`{"version":1${text}}`);
+      const plain = of('');
+      expect('settings' in plain && autoArchiveDays(plain.settings)).toBe(7);
+      for (const days of AUTO_ARCHIVE_DAYS) {
+        const parsed = of(`,"autoArchiveDays":${days}`);
+        expect('settings' in parsed && autoArchiveDays(parsed.settings)).toBe(days);
+      }
+      for (const wrong of ['1', '-7', '"7"', 'true', 'null', '7.5'])
+        expect('problem' in of(`,"autoArchiveDays":${wrong}`)).toBe(true);
+      const never = withAutoArchive({ version: 1, agent: null }, 0);
+      expect(never.autoArchiveDays).toBe(0);
+      expect('autoArchiveDays' in withAutoArchive(never, 7)).toBe(false);
     });
   });
 
