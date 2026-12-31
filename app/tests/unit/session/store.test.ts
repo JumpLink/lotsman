@@ -22,6 +22,7 @@ import {
   labelOf,
   newSession,
   withArchived,
+  withFavourite,
   withParent,
   withUserTitle,
   withMcp,
@@ -1066,6 +1067,42 @@ export default async () => {
         const file = join(dir, 'sessions.d', 'a.json');
         writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), archivedAt: true }));
         expect('archivedAt' in store.get('a')!).toBe(false);
+      });
+    });
+
+    await it('reads a star and a last look only as times, and by itself only as `age` (ADR 0067)', async () => {
+      await withTempDir(async (dir) => {
+        const { store, add } = make(dir);
+        add('a');
+        const file = join(dir, 'sessions.d', 'a.json');
+        const read = (more: object): unknown => {
+          writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ...more }));
+          const { archivedAt, archivedBy, favouriteAt, touchedAt } = store.get('a')!;
+          return [archivedAt, archivedBy, favouriteAt, touchedAt];
+        };
+        const no = undefined;
+        expect(read({ archivedBy: 'age', favouriteAt: true, touchedAt: 'x' })).toStrictEqual([
+          no,
+          no,
+          no,
+          no,
+        ]);
+        expect(read({ favouriteAt: LATER, touchedAt: LATER })).toStrictEqual([no, no, LATER, LATER]);
+        expect(read({ archivedAt: LATER, archivedBy: 'me' })).toStrictEqual([LATER, no, LATER, LATER]);
+        expect(read({ archivedBy: 'age' })).toStrictEqual([LATER, 'age', LATER, LATER]);
+      });
+    });
+
+    await it('changes a head without its transcript, and never lets it grow a permission', async () => {
+      await withTempDir(async (dir) => {
+        const { store, add } = make(dir);
+        add('a');
+        store.append('a', [prompt]);
+        store.updateHead('a', (record) => withFavourite(record, LATER));
+        expect(store.get('a')?.favouriteAt).toBe(LATER);
+        expect(store.get('a')?.turns.length).toBe(1);
+        expect(() => store.updateHead('b', (record) => record)).toThrow();
+        expect(() => store.updateHead('a', (record) => ({ ...record, grants: [] }))).toThrow();
       });
     });
 

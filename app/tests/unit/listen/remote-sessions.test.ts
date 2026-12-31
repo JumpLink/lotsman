@@ -514,6 +514,16 @@ export default async () => {
           ['ses_b', true, true],
         ]);
         delete records[1]!.archivedAt;
+        // A favourite comes first, however old, and only what nobody started can be one (ADR 0067).
+        records[1] = { ...records[1]!, favouriteAt: new Date(now).toISOString() };
+        const starred = await nodeB.listSessions(desktop.id);
+        expect(starred.map((s) => [s.id, s.favourite ?? false, s.mayFavourite ?? false])).toStrictEqual([
+          ['ses_b', true, true],
+          ['ses_a', false, true],
+          ['ses_c', false, false],
+          ['ses_d', false, false],
+        ]);
+        delete records[1]!.favouriteAt;
         // The naming agent's symbol travels (ADR 0039); one off the list does not.
         expect(sessions.map((s) => s.icon ?? null)).toStrictEqual([null, 'starred-symbolic', null, null]);
         expect(sessions.slice(2).map((s) => [s.parent, s.parentDevice])).toStrictEqual([

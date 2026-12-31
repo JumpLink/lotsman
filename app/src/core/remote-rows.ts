@@ -30,6 +30,9 @@ export interface RemoteRowSession {
   /** Put away on its device (ADR 0055), and whether that device lets this one change it. */
   readonly archived?: true;
   readonly mayArchive?: true;
+  /** A favourite on its device (ADR 0067), and whether that device lets this one change it. */
+  readonly favourite?: true;
+  readonly mayFavourite?: true;
   /** The avatar's symbol the naming agent picked, as the serving device sent it. */
   readonly icon?: string;
   /** Where the session went, when another device took it over (`here`: the device that reads). */
@@ -56,6 +59,8 @@ export interface RemoteOrigin {
   readonly mayRestart?: true;
   readonly archived?: true;
   readonly mayArchive?: true;
+  readonly favourite?: true;
+  readonly mayFavourite?: true;
 }
 
 const PREFIX = 'remote:';
@@ -130,6 +135,8 @@ export class RemoteRows {
           ...(session.mayRestart ? { mayRestart: true as const } : {}),
           ...(session.archived ? { archived: true as const } : {}),
           ...(session.mayArchive ? { mayArchive: true as const } : {}),
+          ...(session.favourite ? { favourite: true as const } : {}),
+          ...(session.mayFavourite ? { mayFavourite: true as const } : {}),
         });
       }
     }

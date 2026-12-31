@@ -74,3 +74,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0063](0063-when-the-processor-is-overloaded.md) | When the processor is overloaded | Accepted |
 | [0065](0065-native-fragments-in-the-chat.md) | Native fragments in the chat | Accepted |
 | [0066](0066-a-page-in-a-process-of-its-own.md) | A page in a process of its own | Accepted |
+| [0067](0067-favourites-and-the-archive-by-itself.md) | Favourites, and an archive that fills by itself | Accepted |

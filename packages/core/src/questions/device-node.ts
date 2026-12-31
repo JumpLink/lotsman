@@ -734,7 +734,11 @@ export class DeviceNode {
           waiting.has(record.id) ? 'waiting' : running?.(record.id) ? 'running' : undefined,
           device.id,
           restarts?.(record.id) === true,
-          { archived: archived.has(record.id), mayArchive: mayArchive && !isAgentChild(record) },
+          {
+            archived: archived.has(record.id),
+            mayArchive: mayArchive && !isAgentChild(record),
+            mayFavourite: mayArchive && record.parent === undefined && !archived.has(record.id),
+          },
         ),
       );
       return listAnswer(sessions, p['have']);

@@ -6,6 +6,7 @@ import { newSession, type SessionRecord, type TranscriptEntry } from '@lotsman/s
 import { mergeRows, RemoteRows, remoteKey, type RemoteRowSession } from '../../../src/core/remote-rows.ts';
 import {
   awayRows,
+  favouriteRows,
   messageMatch,
   rowMatches,
   searchWords,
@@ -42,6 +43,27 @@ const line = (kind: TranscriptEntry['kind'], text: string): TranscriptEntry => (
 });
 
 export default async () => {
+  await describe('rows that are favourites (ADR 0067)', async () => {
+    await it('takes every device by its word, and none that is put away or stands below another', async () => {
+      const star = { favouriteAt: AT };
+      const rows = phone([
+        wire('r1', { favourite: true }),
+        wire('r2', { favourite: true, archived: true }),
+        wire('r3', { favourite: true, parent: 'a', parentDevice: 'here' }),
+        wire('r4'),
+      ]);
+      const records = [
+        local('a', star),
+        local('b'),
+        local('c', { ...star, parent: 'a' }),
+        local('d', { ...star, archivedAt: AT }),
+        local('e', star),
+      ];
+      const away = awayRows(records, rows, new Map([['e', true]]));
+      expect([...favouriteRows(records, rows, away)]).toStrictEqual(['a', remoteKey('dev-b', 'r1')]);
+    });
+  });
+
   await describe('rows that are put away', async () => {
     await it('takes what an archived session started here along, and what another device says of its own', async () => {
       const rows = phone([

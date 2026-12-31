@@ -18,6 +18,7 @@ packages/core/src/agents/dev-agent.ts
 packages/core/src/agent-session.ts
 packages/core/src/agent-setup.ts
 packages/core/src/agents/flatpak-module.ts
+packages/core/src/agents/flatpak-self.ts
 packages/core/src/agents/host-agents.ts
 packages/core/src/agents/install.ts
 packages/core/src/agents/isolation.ts
@@ -111,6 +112,7 @@ packages/core/src/hands-free.ts
 packages/core/src/hands-free-view.ts
 packages/core/src/highlight.ts
 packages/core/src/hold-gesture.ts
+packages/core/src/host/aged-sessions.ts
 packages/core/src/host/agent-copies.ts
 packages/core/src/host/chat-backend.ts
 packages/core/src/host/child-chat.ts

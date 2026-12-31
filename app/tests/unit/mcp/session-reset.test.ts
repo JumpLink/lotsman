@@ -108,6 +108,9 @@ export default async () => {
       expect(resetSlot(record)).toStrictEqual({ from: 'ses_a' });
       const named = withParent(withUserTitle(record, 'Planning'), 'ses_parent');
       expect(resetSlot(named)).toStrictEqual({ from: 'ses_a', title: 'Planning', parent: 'ses_parent' });
+      // The person's star too (ADR 0067), where there is one to see.
+      expect(resetSlot({ ...record, favouriteAt: AT })).toStrictEqual({ from: 'ses_a', favourite: true });
+      expect('favourite' in resetSlot({ ...named, favouriteAt: AT })).toBe(false);
     });
   });
 

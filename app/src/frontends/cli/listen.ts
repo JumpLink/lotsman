@@ -78,6 +78,7 @@ import { memoryNotice } from '../../core/memory-notice.ts';
 import { memoryReport, roomForSession, startMemoryWatch } from '../../core/memory-watch.ts';
 import { restUnwatchedAgents } from '../../core/rest-unwatched.ts';
 import type { ArchivedFolders } from '../../core/archived-folders.ts';
+import type { AutoArchive } from '../../core/auto-archive.ts';
 import { FolderKeeper, settleFolders } from '../../core/folder-keeper.ts';
 import { OwnFolders, tidyOwnFolders } from '../../core/own-folders.ts';
 import { cleanSessionTmp } from '../../core/session-tmp-cleaner.ts';
@@ -256,6 +257,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     let folderTidier: ReturnType<typeof tidyOwnFolders> | null = null;
     let folderSettler: ReturnType<typeof settleFolders> | null = null;
     let archivedFolders: ArchivedFolders | null = null;
+    let autoArchive: AutoArchive | null = null;
     let takeOverFor: { service: RunningHost['service']; host: TakeOverHost } | null = null;
     const takeOverSource = (): TakeOverHost | null => {
       if (!sessionHost) return null;
@@ -541,6 +543,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         folderSettler = settleFolders(new FolderKeeper({ folders: chatFolders, log: said }), said);
         archived.start();
         archivedFolders = archived;
+        autoArchive = hostOptions.autoArchive(service, shelf);
+        autoArchive.start();
         serveTunnel = (deviceId, link) =>
           serveHostLink(link, {
             service,
@@ -681,6 +685,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       folderTidier?.close();
       folderSettler?.close();
       archivedFolders?.close();
+      autoArchive?.close();
       updates.stop();
       agentUse.close();
       memoryWatch?.close();

@@ -17,7 +17,7 @@ import {
   type NewSessionSpec,
   type PermissionMode,
 } from '@lotsman/core';
-import { agentRefOf, type SessionRecord } from '@lotsman/session';
+import { agentRefOf, isFavourite, type SessionRecord } from '@lotsman/session';
 
 import { _ } from '../i18n.ts';
 
@@ -38,6 +38,8 @@ export interface ResetSlot {
   readonly title?: string;
   /** Who started it (ADR 0023): the fresh session keeps its place in the tree. */
   readonly parent?: string;
+  /** It was a favourite (ADR 0067): the star goes over to the fresh session. */
+  readonly favourite?: true;
 }
 
 function currentValue(options: readonly SessionConfigOption[] | null, category: string): string | undefined {
@@ -77,6 +79,7 @@ export function resetSlot(record: SessionRecord): ResetSlot {
     from: record.id,
     ...(record.userTitle !== undefined ? { title: record.userTitle } : {}),
     ...(record.parent !== undefined ? { parent: record.parent } : {}),
+    ...(isFavourite(record) ? { favourite: true as const } : {}),
   };
 }
 

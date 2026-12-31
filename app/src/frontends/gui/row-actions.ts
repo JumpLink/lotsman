@@ -9,6 +9,8 @@
 /** The `row.*` actions `SessionList` installs, by their action names. */
 export type RowAction =
   | 'rename'
+  | 'favourite'
+  | 'unfavourite'
   | 'reset'
   | 'sub-session'
   | 'move-to'
@@ -29,6 +31,8 @@ export type RowInterest = 'main' | 'held' | 'subscribed' | null;
 /** Which handlers the host gave the list. An action without one is never offered. */
 export interface RowHandlers {
   readonly rename: boolean;
+  /** Its place among the favourites (ADR 0067): what can be done about it. Absent: nothing. */
+  readonly favourite?: 'favourite' | 'unfavourite';
   /** Start over (ADR 0029): on every row, the main session's too. */
   readonly reset: boolean;
   /** New sub-session (ADR 0034 §10, #319): a new chat under this row, on any device. */
@@ -60,6 +64,8 @@ export const LEAVING_ACTIONS: readonly RowAction[] = ['archive', 'unarchive', 'd
 export function rowActionsOf(handlers: RowHandlers, mainPinned: boolean, interest: RowInterest): RowAction[] {
   const actions: RowAction[] = [];
   if (handlers.rename) actions.push('rename');
+  // The main session stands above the favourites already.
+  if (handlers.favourite && interest !== 'main') actions.push(handlers.favourite);
   if (handlers.reset) actions.push('reset');
   if (handlers.subSession) actions.push('sub-session');
   if (handlers.moveTo) actions.push('move-to');
@@ -119,7 +125,7 @@ export function swipeSidesOf(actions: readonly RowAction[]): SwipeSides {
  * taken over by someone; the round and the move run on the other device, which is asked. `restart`: its
  * agent runs there, and that device lets this one restart it (#433). `copyId` needs nothing of the device,
  * so it stays on a row that is out of reach or was taken over. `shelf`: that device lets this one archive
- * and delete, what was taken over too.
+ * and delete, what was taken over too. `favourite`: that device keeps such a mark for this one.
  */
 export function remoteRowActionsOf(
   takeOver: boolean,
@@ -130,6 +136,7 @@ export function remoteRowActionsOf(
     copyId?: boolean;
     shelf?: boolean;
     archived?: boolean;
+    favourite?: 'favourite' | 'unfavourite';
   },
 ): RowAction[] {
   const copy: RowAction[] = row.copyId ? ['copy-id'] : [];
@@ -138,6 +145,7 @@ export function remoteRowActionsOf(
   if (row.moved || row.archived) return [...copy, ...leaving];
   return [
     ...(takeOver ? (['take-over', 'take-over-quick'] as const) : []),
+    ...(row.favourite ? [row.favourite] : []),
     ...copy,
     ...(row.restart ? (['restart-agent'] as const) : []),
     ...leaving,

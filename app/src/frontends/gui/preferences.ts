@@ -52,7 +52,13 @@ import {
   type NamingSetting,
   type ResolveContext,
 } from '@lotsman/core';
-import { type DesktopMode, type MainSessionSettings, type PromisedNotices } from '../../core/settings.ts';
+import {
+  AUTO_ARCHIVE_DAYS,
+  type AutoArchiveDays,
+  type DesktopMode,
+  type MainSessionSettings,
+  type PromisedNotices,
+} from '../../core/settings.ts';
 import { formatRoots, parseRootsText } from '../../core/main-session.ts';
 import { DEFAULT_MAX_CHILDREN } from '../../core/session-desk.ts';
 import {
@@ -127,6 +133,9 @@ export interface PreferencesActions {
   /** Whether the working folders of archived chats stay (ADR 0060). */
   readonly loadKeepArchivedFolders?: () => boolean;
   readonly saveKeepArchivedFolders?: (on: boolean) => { readonly backup: string | null };
+  /** After how many days chats go into the archive by themselves (ADR 0067). */
+  readonly loadAutoArchive?: () => AutoArchiveDays;
+  readonly saveAutoArchive?: (days: AutoArchiveDays) => { readonly backup: string | null };
   /** Persist it; throws like `save`. */
   readonly saveAutoAfterRestart?: (on: boolean) => { readonly backup: string | null };
   /** The person's setup commands for new worktrees, by the repository's git folder (ADR 0060). */
@@ -318,6 +327,8 @@ export class PreferencesDialog {
     if (patience) page.add(patience);
     const sessions = this.#sessionsGroup();
     if (sessions) page.add(sessions);
+    const archive = this.#archiveGroup();
+    if (archive) page.add(archive);
     const folderSetup = this.#folderSetupGroup();
     if (folderSetup) page.add(folderSetup);
     const naming = this.#namingGroup();
@@ -584,6 +595,24 @@ export class PreferencesDialog {
     });
   }
 
+  /** Write one choice and draw the page anew, with what went wrong at its top. */
+  readonly #saveChoice = (write: () => { readonly backup: string | null }): void => {
+    if (this.#readOnly) return;
+    try {
+      const { backup } = write();
+      if (backup !== null) this.#backup = backup;
+      this.#error = null;
+    } catch (error) {
+      this.#error = fmt(_('Could not save your choice: {reason}'), {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+    GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+      if (this.#dialog) this.#render();
+      return GLib.SOURCE_REMOVE;
+    });
+  };
+
   /**
    * Settings that hold for every session, not only the main one (ADR 0023, amendment 2026-12-13).
    * Stored with the main session's file, because that is where `askBeforeStart` always lived.
@@ -600,22 +629,7 @@ export class PreferencesDialog {
         return {};
       }
     };
-    const save = (write: () => { readonly backup: string | null }): void => {
-      if (this.#readOnly) return;
-      try {
-        const { backup } = write();
-        if (backup !== null) this.#backup = backup;
-        this.#error = null;
-      } catch (error) {
-        this.#error = fmt(_('Could not save your choice: {reason}'), {
-          reason: error instanceof Error ? error.message : String(error),
-        });
-      }
-      GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-        if (this.#dialog) this.#render();
-        return GLib.SOURCE_REMOVE;
-      });
-    };
+    const save = this.#saveChoice;
     const entry = current();
     // Off by default (ADR 0021, amendment 2026-12-09); it governs every session since ADR 0023's amendment.
     const ask = new Adw.SwitchRow({
@@ -634,8 +648,6 @@ export class PreferencesDialog {
     group.add(ask);
     const auto = this.#autoRow(save);
     if (auto) group.add(auto);
-    const folders = this.#archivedFoldersRow(save);
-    if (folders) group.add(folders);
     return group;
   }
 
@@ -683,6 +695,52 @@ export class PreferencesDialog {
       group.add(row);
     }
     return group;
+  }
+
+  /** When chats go into the archive (ADR 0067), and what becomes of their folders there (ADR 0060). */
+  #archiveGroup(): Adw.PreferencesGroup | null {
+    const rows = [this.#autoArchiveRow(this.#saveChoice), this.#archivedFoldersRow(this.#saveChoice)].filter(
+      (row) => row !== null,
+    );
+    if (rows.length === 0) return null;
+    // Said here, not in the row: beside a text of that length its choice would be cut off on a phone.
+    const group = new Adw.PreferencesGroup({
+      title: _('Archived Sessions'),
+      description: _(
+        'A chat you have not touched for a while leaves the list by itself. Nothing is deleted. Favorites, the main session and chats that wait for you stay.',
+      ),
+    });
+    for (const row of rows) group.add(row);
+    return group;
+  }
+
+  #autoArchiveRow(save: (write: () => { readonly backup: string | null }) => void): Adw.ComboRow | null {
+    const { loadAutoArchive, saveAutoArchive } = this.#actions;
+    if (!loadAutoArchive || !saveAutoArchive) return null;
+    let days: AutoArchiveDays = 0;
+    try {
+      days = loadAutoArchive();
+    } catch {
+      // Unreadable settings: nothing is archived.
+    }
+    const labels: Record<AutoArchiveDays, string> = {
+      0: _('Never'),
+      3: _('After 3 days'),
+      7: _('After 1 week'),
+      14: _('After 2 weeks'),
+      30: _('After 1 month'),
+    };
+    const row = new Adw.ComboRow({
+      title: _('Archive chats by themselves'),
+      useSubtitle: true,
+      model: Gtk.StringList.new(AUTO_ARCHIVE_DAYS.map((one) => labels[one])),
+      selected: AUTO_ARCHIVE_DAYS.indexOf(days),
+    });
+    row.connect('notify::selected', () => {
+      const chosen = AUTO_ARCHIVE_DAYS[row.selected];
+      if (!this.#rendering && chosen !== undefined) save(() => saveAutoArchive(chosen));
+    });
+    return row;
   }
 
   /** On is what Lotsman does by itself, so the row is the other way round than what the file says. */

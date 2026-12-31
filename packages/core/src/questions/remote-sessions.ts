@@ -22,6 +22,7 @@ import {
   archivedIds,
   byRecency,
   isAgentChild,
+  isFavourite,
   isPageName,
   type Delivery,
   type EntryKind,
@@ -73,6 +74,9 @@ export interface WireSession {
   readonly archived?: true;
   /** The device that asked for the list may archive and delete it. Absent also: a Lotsman from before that. */
   readonly mayArchive?: true;
+  /** A favourite there (ADR 0067), and whether the device that asked may change that. Absent also: an older Lotsman. */
+  readonly favourite?: true;
+  readonly mayFavourite?: true;
   /**
    * Set when another device took this session over (ADR 0040): where it went. `device` is `here` for
    * the device that asked for the list, otherwise a paired device's id. Display only.
@@ -132,7 +136,11 @@ export function toWireSession(
   activity?: RemoteActivity,
   reader?: string,
   mayRestart = false,
-  shelf: { readonly archived?: boolean; readonly mayArchive?: boolean } = {},
+  shelf: {
+    readonly archived?: boolean;
+    readonly mayArchive?: boolean;
+    readonly mayFavourite?: boolean;
+  } = {},
 ): WireSession {
   const parentDevice =
     record.parent === undefined || record.parentDevice === undefined
@@ -153,6 +161,8 @@ export function toWireSession(
     ...(mayRestart ? { mayRestart: true as const } : {}),
     ...(shelf.archived ? { archived: true as const } : {}),
     ...(shelf.mayArchive ? { mayArchive: true as const } : {}),
+    ...(isFavourite(record) && !shelf.archived ? { favourite: true as const } : {}),
+    ...(shelf.mayFavourite ? { mayFavourite: true as const } : {}),
     ...(record.movedTo !== undefined
       ? {
           movedTo: {
@@ -177,8 +187,11 @@ export function wireListed(
   archived: ReadonlySet<string> = archivedIds(records),
 ): ListedSession[] {
   const sessions = records.filter((record) => !isAgentChild(record));
+  const listed = sessions.filter(({ id }) => !archived.has(id));
   const own = [
-    ...sessions.filter(({ id }) => !archived.has(id)),
+    // However old: they are the ones that always stay in sight.
+    ...listed.filter(isFavourite),
+    ...listed.filter((record) => !isFavourite(record)),
     ...sessions.filter(({ id }) => archived.has(id)),
   ];
   const subagents = records.filter((record) => isAgentChild(record)).sort(byRecency);
@@ -369,6 +382,8 @@ export function parseWireSessions(value: unknown): WireSession[] | null {
       ...(v['mayRestart'] === true ? { mayRestart: true as const } : {}),
       ...(v['archived'] === true ? { archived: true as const } : {}),
       ...(v['mayArchive'] === true ? { mayArchive: true as const } : {}),
+      ...(v['favourite'] === true ? { favourite: true as const } : {}),
+      ...(v['mayFavourite'] === true ? { mayFavourite: true as const } : {}),
       ...wireMovedTo(v['movedTo']),
       // An icon off the list is dropped, not refused: the row keeps its hashed symbol.
       ...(isAvatarGlyph(v['icon']) ? { icon: v['icon'] } : {}),

@@ -91,6 +91,18 @@ export default async function run(): Promise<void> {
       expect(swipeSidesOf(actions).end).toBe('rename');
     });
 
+    await it('offers a favourite mark after the name, never on the main session or by a swipe (ADR 0067)', async () => {
+      const row = { ...all, shelf: true, favourite: 'favourite' as const };
+      expect(rowActionsOf(row, true, 'held').join()).toBe('rename,favourite,archive,delete');
+      expect(rowActionsOf(row, true, 'main').join()).toBe('rename,delete');
+      const sides = swipeSidesOf(rowActionsOf({ ...row, favourite: 'unfavourite' }, true, 'held'));
+      expect(`${sides.start} ${sides.end}`).toBe('null archive');
+      const there = { online: true, moved: false, copyId: true, favourite: 'unfavourite' as const };
+      expect(remoteRowActionsOf(false, there).join()).toBe('unfavourite,copy-id');
+      for (const no of [{ online: false }, { moved: true }, { archived: true }])
+        expect(remoteRowActionsOf(false, { ...there, ...no }).join()).toBe('copy-id');
+    });
+
     await it('offers a row in the archive its way back', async () => {
       const actions = archivedRowActionsOf({ rename: true, copyId: true, shelf: true });
       expect(actions.join()).toBe('rename,copy-id,unarchive,delete');

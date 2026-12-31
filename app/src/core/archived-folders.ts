@@ -59,9 +59,9 @@ interface Kept {
 
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 /** The mark names sessions, and nothing here has to: a session that is deleted is not looked for in this file. */
-const digest = ({ mark, waitMs }: Over): Over => ({
+const digest = ({ mark, ...rest }: Over): Over => ({
   mark: createHash('sha256').update(mark).digest('hex').slice(0, 32),
-  waitMs,
+  ...rest,
 });
 
 export class ArchivedFolders implements ShelfFolders {
@@ -169,7 +169,7 @@ export class ArchivedFolders implements ShelfFolders {
       const { stays: _stays, ignored: _ignored, toSave: _toSave, ...rest } = wait;
       this.#waits[id] = {
         ...rest,
-        next: wait.waited + this.#times.again,
+        next: wait.waited + (wait.again ?? this.#times.again),
         ...(stays.length > 0 ? { stays } : {}),
         ...(toSave === null ? {} : { toSave }),
         ...(stays.length === 0 && ignored ? { ignored } : {}),
@@ -212,11 +212,15 @@ export class ArchivedFolders implements ShelfFolders {
     const heads = this.#options.heads();
     const end = folderOver(note, heads, sessionOver(heads, this.#times));
     if (end === null) return { what: 'stays', why: 'session', toSave: null };
+    const waits: ArchivedFolderView = {
+      what: 'waits',
+      ...(end.waitMs === this.#times.aged ? { long: true as const } : {}),
+    };
     const wait = this.#waits[id];
-    if (wait?.mark !== digest(end).mark) return { what: 'waits' };
+    if (wait?.mark !== digest(end).mark) return waits;
     const why = wait.stays?.[0];
     if (why !== undefined) return { what: 'stays', why, toSave: wait.toSave ?? null };
-    if (wait.ignored === undefined) return { what: 'waits' };
+    if (wait.ignored === undefined) return waits;
     return this.#keeps[id] === wait.ignored.key ? { what: 'kept' } : { what: 'asks', ignored: wait.ignored };
   }
 
@@ -281,12 +285,13 @@ export class ArchivedFolders implements ShelfFolders {
 }
 
 const isWait = (value: unknown): value is FolderWait => {
-  const { mark, waited, next, stays, ignored } = (value ?? {}) as Record<string, unknown>;
+  const { mark, waited, next, again, stays, ignored } = (value ?? {}) as Record<string, unknown>;
   const { names, count, key } = (ignored ?? {}) as Record<string, unknown>;
   return (
     typeof mark === 'string' &&
     Number.isFinite(waited) &&
     Number.isFinite(next) &&
+    (again === undefined || Number.isFinite(again)) &&
     (stays === undefined || Array.isArray(stays)) &&
     (ignored === undefined || (Array.isArray(names) && typeof count === 'number' && typeof key === 'string'))
   );
@@ -322,6 +327,6 @@ export const withKept = (
 export function overTimes(env: NodeJS.ProcessEnv = process.env): OverTimes {
   const hour = Number(envKnob(env, 'FOLDER_HOUR_MS'));
   return envKnob(env, 'DATA_DIR') && hour > 0
-    ? { archived: hour, ended: 24 * hour, again: hour }
+    ? { archived: hour, ended: 24 * hour, again: hour, aged: 14 * 24 * hour }
     : OVER_TIMES;
 }

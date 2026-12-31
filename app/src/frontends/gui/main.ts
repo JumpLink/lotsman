@@ -197,6 +197,8 @@ import {
   autoAfterRestart,
   keepsArchivedFolders,
   withArchivedFoldersKept,
+  withAutoArchive,
+  autoArchiveDays,
   withAutoAfterRestart,
   withPermissionMode,
   withDictationAutoSend,
@@ -282,6 +284,7 @@ import {
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { installSessionScopes } from '../../core/session-scopes.ts';
 import { keptFolders, withKept, type ArchivedFolders } from '../../core/archived-folders.ts';
+import type { AutoArchive } from '../../core/auto-archive.ts';
 import { FolderKeeper, settleFolders } from '../../core/folder-keeper.ts';
 import { OwnFolders, tidyOwnFolders } from '../../core/own-folders.ts';
 import { installSessionTmp, sessionFolders } from '../../core/session-tmp.ts';
@@ -719,12 +722,14 @@ const remoteHost = await connectSessionHost(listenPaths().stateDir);
 let unfollowHost = (): void => {};
 let windowShelf: SessionShelf | undefined;
 let windowArchived: ArchivedFolders | undefined;
+let windowAging: AutoArchive | undefined;
 /** Archiving and deleting where this window holds the sessions itself (ADR 0055): one for it and its devices. */
 function ownShelf(): SessionShelf {
   if (windowShelf) return windowShelf;
   const host = hostSessionOptions(paths, { store: sessionStore, writer: turnWriter }, () => mcpServers);
   windowArchived = host.archivedFolders(sessionService);
   windowShelf = host.shelfFor(sessionService, windowArchived);
+  windowAging = host.autoArchive(sessionService, windowShelf);
   return windowShelf;
 }
 const hostLock = remoteHost ? null : holdHostLock(listenPaths().stateDir);
@@ -959,6 +964,7 @@ const mySessions = ownSessions(sessionStore, () => turnWriter.flush());
 if (hostLock) {
   ownShelf();
   windowArchived?.start();
+  windowAging?.start();
 }
 windowTakeOver = takeOverHost(
   hostedPorts({
@@ -1565,6 +1571,9 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withArchivedFoldersKept(readSettings(paths.settingsFile).settings, on),
           ),
+        loadAutoArchive: () => autoArchiveDays(readSettings(paths.settingsFile).settings),
+        saveAutoArchive: (days) =>
+          saveSettings(paths.settingsFile, withAutoArchive(readSettings(paths.settingsFile).settings, days)),
         loadFolderSetup: () => readSettings(paths.settingsFile).settings.folderSetup ?? {},
         saveFolderSetup: (common, command) =>
           saveSettings(
@@ -1762,6 +1771,7 @@ tmpCleaner?.close();
 folderTidier?.close();
 folderSettler?.close();
 windowArchived?.close();
+windowAging?.close();
 memoryWatch?.close();
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();

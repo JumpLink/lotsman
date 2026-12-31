@@ -19,6 +19,7 @@ import {
   parseDeleteAnswers,
   parseDeleted,
   serveHostLink,
+  type AgedNews,
   type AgentCopies,
   type AgentCopiesPorts,
   type FolderAtStake,
@@ -28,8 +29,10 @@ import {
 import {
   archivedIds,
   createSessionStore,
+  isFavourite,
   newSession,
   withParent,
+  withTouched,
   type SessionHead,
   type TranscriptEntry,
 } from '@lotsman/session';
@@ -55,6 +58,7 @@ async function withShelf(
     readonly asks?: (id: string) => boolean;
     readonly agents?: Partial<AgentCopies>;
     readonly folders?: ShelfFolders;
+    readonly aged?: AgedNews;
   } = {},
 ): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'lotsman-shelf-'));
@@ -81,6 +85,7 @@ async function withShelf(
     },
     forget: (ids) => (forgotten.push(...ids), []),
     ...(more.folders ? { folders: more.folders } : {}),
+    ...(more.aged ? { aged: more.aged } : {}),
     now: () => NOW,
   });
   try {
@@ -171,6 +176,182 @@ export default async () => {
         },
         { asks: (id) => id === 'low' },
       );
+    });
+  });
+
+  await describe('session shelf — favourites (ADR 0067)', async () => {
+    const PERSON: Principal = { kind: 'person' };
+    const starred = (store: ReturnType<typeof createSessionStore>): string =>
+      store
+        .heads()
+        .filter(isFavourite)
+        .map(({ id }) => id)
+        .join();
+
+    await it('marks what nobody started, once, and leaves its time alone', async () => {
+      await withShelf(async ({ shelf, store, add }) => {
+        add('top');
+        add('low', 'top');
+        expect(shelf.favourite(['top', 'low', 'nobody'], true)).toStrictEqual({ done: ['top'], busy: [] });
+        expect(shelf.changes).toBe(1);
+        expect(store.get('top')?.favouriteAt).toBe(NOW);
+        expect(store.get('top')?.updatedAt).toBe(AT);
+        expect(shelf.favourite(['top'], true).done).toStrictEqual([]);
+        expect(shelf.changes).toBe(1);
+        expect(shelf.favourite(['top'], false).done).toStrictEqual(['top']);
+        expect(starred(store)).toBe('');
+      });
+    });
+
+    await it('an archive takes the star and says so, and only an undo brings it back', async () => {
+      await withShelf(async ({ shelf, store, add }) => {
+        for (const id of ['star', 'plain']) add(id);
+        shelf.favourite(['star'], true);
+        const outcome = shelf.archive(['star', 'plain']);
+        expect(outcome).toStrictEqual({ done: ['star', 'plain'], busy: [], favourites: ['star'] });
+        expect(parseArchived(JSON.parse(JSON.stringify(outcome)))).toStrictEqual(outcome);
+        expect(shelf.favourite(['star'], true).done).toStrictEqual([]);
+        shelf.unarchive(['star', 'plain']);
+        expect(starred(store)).toBe('');
+        shelf.favourite(outcome.favourites!, true);
+        expect(starred(store)).toBe('star');
+        // So does a message: it was put away on purpose.
+        shelf.archive(['star']);
+        store.append('star', [PROMPT]);
+        expect([starred(store), store.get('star')?.archivedAt]).toStrictEqual(['', undefined]);
+      });
+    });
+
+    await it('no agent sets one, and a device only with the right to change sessions', async () => {
+      await withShelf(async ({ shelf, store, add }) => {
+        add('a');
+        const set = (
+          who: Principal,
+          args: Record<string, unknown> = { ids: ['a'], on: true },
+        ): Promise<string> =>
+          Promise.resolve()
+            .then(() => callShelf(shelf, who, 'favourite', args))
+            .then(
+              () => starred(store),
+              () => 'refused',
+            );
+        const device = (...rights: ('view' | 'grant' | 'start')[]): Principal => ({
+          kind: 'device',
+          id: 'd',
+          rights,
+        });
+        const barred: Principal[] = [
+          { kind: 'agent', device: 'd', session: 'a', rights: ['view', 'start'] },
+          { kind: 'session', id: 'a' },
+          device('view'),
+        ];
+        for (const who of barred) expect(await set(who)).toBe('refused');
+        expect(await set(PERSON, { ids: ['a'] })).toBe('refused');
+        expect(await set(device('view', 'start'))).toBe('a');
+        expect(await set(PERSON, { ids: ['a'], on: false })).toBe('');
+      });
+    });
+  });
+
+  await describe('session shelf — chats that archive themselves (ADR 0067)', async () => {
+    const PERSON: Principal = { kind: 'person' };
+    const news = (): AgedNews & { told: boolean } => ({
+      told: false,
+      isTold() {
+        return this.told;
+      },
+      setTold() {
+        this.told = true;
+      },
+    });
+
+    await it('go by the same check, and carry the mark that nobody decided it', async () => {
+      await withShelf(
+        async ({ shelf, store, add }) => {
+          for (const id of ['old', 'asks', 'hand']) add(id);
+          expect(shelf.archiveAged(['old', 'asks'])).toStrictEqual({ done: ['old'], busy: ['asks'] });
+          expect(store.get('old')?.archivedBy).toBe('age');
+          shelf.archive(['hand']);
+          expect(store.get('hand')?.archivedBy).toBe(undefined);
+          store.append('old', [PROMPT]);
+          expect(store.get('old')?.archivedBy).toBe(undefined);
+        },
+        { asks: (id) => id === 'asks' },
+      );
+    });
+
+    await it('are told of until the person has read it, and come back in one go', async () => {
+      await withShelf(
+        async ({ shelf, store, add, archived }) => {
+          for (const id of ['a', 'b', 'hand']) add(id);
+          shelf.archiveAged(['a', 'b']);
+          shelf.archive(['hand']);
+          expect(await callShelf(shelf, PERSON, 'aged', {})).toBe(2);
+          const undone = parseArchived(await callShelf(shelf, PERSON, 'aged.undo', {}));
+          expect([...undone.done].sort()).toStrictEqual(['a', 'b']);
+          expect(archived()).toStrictEqual(['hand']);
+          // Wanted back: their time begins anew.
+          expect(store.get('a')?.touchedAt).toBe(NOW);
+          shelf.archiveAged(['a']);
+          expect(await callShelf(shelf, PERSON, 'aged', {})).toBe(0);
+          await callShelf(shelf, PERSON, 'aged.undo', {});
+          expect(archived()).toStrictEqual(['a', 'hand']);
+        },
+        { aged: news() },
+      );
+    });
+
+    await it('no device and no agent asks that, and none puts one away as old', async () => {
+      await withShelf(
+        async ({ shelf, add }) => {
+          add('a');
+          shelf.archiveAged(['a']);
+          const device: Principal = { kind: 'device', id: 'd', rights: ['view', 'grant', 'start'] };
+          for (const op of ['aged', 'aged.told', 'aged.undo'] as const) {
+            const refused = await Promise.resolve()
+              .then(() => callShelf(shelf, device, op, {}))
+              .then(
+                () => false,
+                () => true,
+              );
+            expect(refused).toBe(true);
+          }
+          expect(shelf.agedNews()).toBe(1);
+        },
+        { aged: news() },
+      );
+    });
+
+    await it('one the person has open is noted, seldom, and only by who may read it', async () => {
+      await withShelf(async ({ shelf, store, add }) => {
+        for (const id of ['a', 'away']) add(id);
+        shelf.archive(['away']);
+        const { changes } = shelf;
+        const open = async (who: Principal): Promise<string> => {
+          try {
+            await callShelf(shelf, who, 'opened', { ids: ['a', 'away'] });
+            return 'ok';
+          } catch {
+            return 'refused';
+          }
+        };
+        expect(await open({ kind: 'agent', device: 'd', session: 'a', rights: ['view', 'start'] })).toBe(
+          'refused',
+        );
+        expect(await open({ kind: 'session', id: 'a' })).toBe('refused');
+        expect(await open({ kind: 'device', id: 'd', rights: [] })).toBe('refused');
+        expect(store.get('a')?.touchedAt).toBe(undefined);
+        expect(await open({ kind: 'device', id: 'd', rights: ['view'] })).toBe('ok');
+        expect(store.get('a')?.touchedAt).toBe(NOW);
+        expect(store.get('a')?.updatedAt).toBe(AT);
+        expect(store.get('away')?.touchedAt).toBe(undefined);
+        // No list shows it, so none has to look again.
+        expect(shelf.changes).toBe(changes);
+        const soon = new Date(Date.parse(NOW) - 5 * 60_000).toISOString();
+        store.updateHead('a', (record) => withTouched(record, soon));
+        await open(PERSON);
+        expect(store.get('a')?.touchedAt).toBe(soon);
+      });
     });
   });
 
@@ -391,6 +572,10 @@ export default async () => {
     await it('a device with start does all of it over the link', async () => {
       await served({ kind: 'device', id: 'dev_fixture', rights: ['view', 'start'] }, async (caller) => {
         const ids = [ROOT];
+        await caller.call('opened', { ids });
+        expect(parseArchived(await caller.call('favourite', { ids, on: true })).done).toStrictEqual(ids);
+        expect(parseArchived(await caller.call('archive', { ids })).favourites).toStrictEqual(ids);
+        expect(parseArchived(await caller.call('unarchive', { ids })).done).toStrictEqual(ids);
         expect(parseArchived(await caller.call('archive', { ids })).done).toStrictEqual(ids);
         expect(parseArchived(await caller.call('unarchive', { ids })).done).toStrictEqual(ids);
         expect(parseDeleteAnswers(await caller.call('delete.ask', { ids }))).toStrictEqual([
@@ -407,10 +592,12 @@ export default async () => {
 
     await it('a device that may only look, and every agent, are refused', async () => {
       await served({ kind: 'device', id: 'dev_fixture', rights: ['view'] }, async (caller) => {
-        for (const op of ['archive', 'unarchive', 'delete.ask', 'delete'])
-          expect(await refusalOf(caller.call(op, { ids: [ROOT] }))).toBe(
+        for (const op of ['archive', 'unarchive', 'favourite', 'delete.ask', 'delete'])
+          expect(await refusalOf(caller.call(op, { ids: [ROOT], on: true }))).toBe(
             'this device may not drive sessions here',
           );
+        // That a person has it open there it may say.
+        expect(await refusalOf(caller.call('opened', { ids: [ROOT] }))).toBe('');
       });
       const agents: Principal[] = [
         { kind: 'session', id: 'ses_fixture_asker' },

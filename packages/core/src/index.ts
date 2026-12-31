@@ -617,6 +617,7 @@ export {
   type NotRemade,
 } from './disk/lost-folder.ts';
 export {
+  AGED_FILES_MS,
   archivedFolderText,
   atStakeText,
   folderOver,
@@ -718,6 +719,7 @@ export {
   parseArchived,
   parseDeleted,
   parseDeleteAnswers,
+  type AgedNews,
   type AgentCopies,
   type ArchiveOutcome,
   type DeleteAnswer,
@@ -726,6 +728,7 @@ export {
   type ShelfOp,
   type ShelfPorts,
 } from './host/session-shelf.ts';
+export { agedSessions, countedSince, lookAt, parseAgeClock, type AgeClock } from './host/aged-sessions.ts';
 export { agentCopies, type AgentCopiesPorts } from './host/agent-copies.ts';
 export {
   HOST_OPS,

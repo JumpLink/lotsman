@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-30 19:32+0100\n"
+"POT-Creation-Date: 2026-12-30 22:59+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -280,7 +280,7 @@ msgstr ""
 msgid "The message did not go through: {reason}"
 msgstr ""
 
-#: packages/core/src/agents/pi.ts:78
+#: packages/core/src/agents/pi.ts:82
 msgid ""
 "Pi signs in through its own login: run `pi auth login <id>` in a terminal, "
 "with the id of your provider, or set the API key of your provider in its "
@@ -704,7 +704,7 @@ msgid ""
 msgstr ""
 
 #: packages/core/src/change-account.ts:160
-#: packages/core/src/disk/over-folder.ts:140
+#: packages/core/src/disk/over-folder.ts:171
 msgid "and {count} more"
 msgid_plural "and {count} more"
 msgstr[0] ""
@@ -1576,60 +1576,64 @@ msgstr ""
 msgid "The folder could not be made again: {reason}."
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:147
+#: packages/core/src/disk/over-folder.ts:178
+msgid "Its folder is saved and removed about two weeks after archiving"
+msgstr ""
+
+#: packages/core/src/disk/over-folder.ts:179
 msgid "Its folder is saved and removed about an hour after archiving"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:149
+#: packages/core/src/disk/over-folder.ts:181
 msgid "Folder saved and removed"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:152
+#: packages/core/src/disk/over-folder.ts:184
 msgid "The folder was removed, and not by Lotsman. Nothing of it was saved."
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:153
+#: packages/core/src/disk/over-folder.ts:185
 msgid "The folder stays: {reason}"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:155
+#: packages/core/src/disk/over-folder.ts:187
 msgid ""
 "The folder stays, because it holds files that git ignores. They cannot be "
 "saved:"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:157
+#: packages/core/src/disk/over-folder.ts:189
 msgid "The folder stays, because you kept it for the files that git ignores"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:161
+#: packages/core/src/disk/over-folder.ts:193
 msgid "Remove Anyway"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:162
+#: packages/core/src/disk/over-folder.ts:194
 msgid "Keep Folder"
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:191
+#: packages/core/src/disk/over-folder.ts:224
 msgid ""
 "Its working folder stays, because something in it cannot be saved. You find "
 "it in “Disk Use”."
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:195
+#: packages/core/src/disk/over-folder.ts:228
 msgid "Its saved working folder goes too."
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:196
+#: packages/core/src/disk/over-folder.ts:229
 msgid "Its saved working folder goes too, with {what} that exist only there."
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:200
+#: packages/core/src/disk/over-folder.ts:233
 msgid ""
 "Its working folder goes too. Everything in it is also in the repository."
 msgstr ""
 
-#: packages/core/src/disk/over-folder.ts:201
+#: packages/core/src/disk/over-folder.ts:234
 msgid "Its working folder goes too, with {what} that exist only there."
 msgstr ""
 
@@ -2242,11 +2246,11 @@ msgstr ""
 msgid "No speech model."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:979
+#: packages/core/src/hands-free.ts:983
 msgid "The microphone delivers no sound."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:1556 packages/core/src/waiting-phrases.ts:25
+#: packages/core/src/hands-free.ts:1560 packages/core/src/waiting-phrases.ts:25
 msgid "Mmh…"
 msgstr ""
 
@@ -2825,28 +2829,28 @@ msgstr ""
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:925
+#: packages/core/src/questions/device-node.ts:929
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:946
+#: packages/core/src/questions/device-node.ts:950
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1130
+#: packages/core/src/questions/device-node.ts:1134
 #: packages/core/src/questions/remote-view.ts:77
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1132
+#: packages/core/src/questions/device-node.ts:1136
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1133
+#: packages/core/src/questions/device-node.ts:1137
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1153
+#: packages/core/src/questions/device-node.ts:1157
 msgid "the device that asked it is revoked"
 msgstr ""
 

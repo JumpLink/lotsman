@@ -226,6 +226,26 @@ function git(place: Place, path: string, script: string): void {
 }
 
 export default async () => {
+  await describe('session folders — of a chat that archived itself (ADR 0067)', async () => {
+    await it('stay two weeks, not a day; by hand it is a day', async () => {
+      await withPlace(async (place) => {
+        const at = iso(place.now());
+        place.session('aged', { archivedAt: at, archivedBy: 'age' });
+        place.session('hand', { archivedAt: at });
+        const [aged, hand] = [place.folder('aged'), place.folder('hand')];
+        place.later(2 * DAY);
+        await place.pass();
+        expect([existsSync(aged), existsSync(hand)]).toStrictEqual([true, false]);
+        place.later(11 * DAY);
+        await place.pass();
+        expect(existsSync(aged)).toBe(true);
+        place.later(2 * DAY);
+        await place.pass();
+        expect(existsSync(aged)).toBe(false);
+      });
+    });
+  });
+
   await describe('session folders — who has which', async () => {
     await it('a new session gets one of its own, 0700, and the same one with every later start', async () => {
       await withPlace(({ folders, root }) => {
