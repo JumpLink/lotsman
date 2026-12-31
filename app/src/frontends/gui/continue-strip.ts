@@ -36,7 +36,7 @@ export interface ContinueStripActions {
 }
 
 /** One card: text over its buttons, so it holds at the phone's 360 px. */
-class Card {
+export class Card {
   readonly widget = new Gtk.Box({
     orientation: Gtk.Orientation.VERTICAL,
     spacing: 8,
@@ -75,7 +75,7 @@ class Card {
   }
 }
 
-function button(label: string, onClicked: () => void, focusOnClick = true): Gtk.Button {
+export function button(label: string, onClicked: () => void, focusOnClick = true): Gtk.Button {
   const made = new Gtk.Button({ label, focusOnClick, canShrink: true });
   made.connect('clicked', onClicked);
   return made;

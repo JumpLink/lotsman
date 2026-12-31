@@ -86,6 +86,41 @@ export default async () => {
       expect(w.log.slice(1, 3)).toStrictEqual(['unarchive here a', 'unarchive dev-b r']);
     });
 
+    await it('an undo makes a favourite one again, on its own device', async () => {
+      const w = world([local('a')], [there('r', { parent: 'a', parentDevice: 'here' })], (op, device) =>
+        op === 'archive' && device === null ? { done: ['a'], favourites: ['a'] } : undefined,
+      );
+      await w.it.archive(['a']);
+      w.log.length = 0;
+      w.undo[0]!();
+      await settle();
+      expect(w.log.filter((line) => /^(un|fav|refresh)/.test(line))).toStrictEqual([
+        'unarchive here a',
+        'unarchive dev-b r',
+        'favourite here a',
+        'refresh dev-b',
+      ]);
+    });
+
+    await it('stars one where it runs, and says why that did not work', async () => {
+      const w = world([local('a')], [there('r')]);
+      await w.it.favourite('a', true);
+      await w.it.favourite(remoteKey('dev-b', 'r'), false);
+      expect(w.log).toStrictEqual([
+        'favourite here a',
+        'refresh ',
+        'say Added to Favorites',
+        'favourite dev-b r',
+        'refresh dev-b',
+        'say Removed from Favorites',
+      ]);
+      const old = world([local('a')], [], () => {
+        throw new Error('unknown call');
+      });
+      await old.it.favourite('a', true);
+      expect(old.log.at(-1)).toBe('say Favorites not changed: unknown call');
+    });
+
     await it('leaves what works in the list and says so', async () => {
       const w = world([local('a'), local('b')], [], () => undefined, ['b']);
       await w.it.archive(['b']);

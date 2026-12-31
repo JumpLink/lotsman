@@ -265,7 +265,8 @@ import {
   type LiveWork,
 } from '../../core/interrupted.ts';
 import { ArchivedFolderLine } from './archived-folder-line.ts';
-import { ContinueStrip } from './continue-strip.ts';
+import { button, Card, ContinueStrip } from './continue-strip.ts';
+import { agedText } from '../../core/shelf-words.ts';
 import {
   restartLotsman,
   serveSelfControl,
@@ -432,6 +433,8 @@ const SESSION_INFO_DEADLINE_MS = 45_000;
 const BACKGROUND_CHECK_MS = 2000;
 /** How often a paired device is asked again about the folder of its archived chat, while that is on screen. */
 const REMOTE_FOLDER_S = 10;
+/** How often a host is told that a session is still open here. */
+const OPENED_EVERY_MS = 60 * 60_000;
 /** How long `LOTSMAN_APP_CLOSE` waits before it presses close. */
 const CLOSE_HOOK_DELAY_MS = 1500;
 
@@ -932,7 +935,14 @@ export class MainWindow extends Adw.ApplicationWindow {
   #renameAction: Gio.SimpleAction | null = null;
   /** Archive and delete, when the host has them (ADR 0055). */
   #shelf: ShelfActions | null = null;
-  #shelfMenu: Record<'archive' | 'unarchive' | 'delete', Gio.SimpleAction> | null = null;
+  #shelfMenu: Record<
+    'archive' | 'unarchive' | 'delete' | 'favourite' | 'unfavourite',
+    Gio.SimpleAction
+  > | null = null;
+  /** The first time chats went into the archive by themselves (ADR 0067): said over the list. */
+  #agedCard: Card | null = null;
+  /** The session its host was last told of as open here, and when. */
+  #told: { readonly key: string; readonly at: number } | null = null;
   /** What the last archive or delete said, while it is on screen. */
   #shelfToast: Adw.Toast | null = null;
   readonly #toastPlace = new Gtk.CssProvider();
@@ -1148,6 +1158,7 @@ export class MainWindow extends Adw.ApplicationWindow {
               archive: (record: SessionRecord) => void this.#shelf?.archive([record.id]),
               unarchive: (record: SessionRecord) => void this.#shelf?.unarchive([record.id]),
               delete: (record: SessionRecord) => this.#shelf?.delete(record.id),
+              favourite: (record: SessionRecord, on: boolean) => void this.#shelf?.favourite(record.id, on),
               open: () => this.#openArchive(),
             },
           }
@@ -1263,6 +1274,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       const sidebar = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
       this.#sessions.main.widget.vexpand = true;
       sidebar.append(this.#continueStrip(false));
+      if (options.shelf) sidebar.append(this.#agedNotice(options.shelf));
       if (this.#remoteQuestions) sidebar.append(this.#remoteQuestions.widget);
       sidebar.append(this.#sessions.main.widget);
       // Other devices' sessions stand in the list itself; only the "listen holds the node" line is here.
@@ -3342,6 +3354,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       archive: onScreen('archive', (key) => void actions.archive([key])),
       unarchive: onScreen('unarchive', (key) => void actions.unarchive([key])),
       delete: onScreen('delete', (key) => actions.delete(key)),
+      favourite: onScreen('favourite', (key) => void actions.favourite(key, true)),
+      unfavourite: onScreen('unfavourite', (key) => void actions.favourite(key, false)),
     };
     this._archivedBanner.connect('button-clicked', () => this.activate_action('unarchive', null));
 
@@ -3355,6 +3369,42 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#sessions.closeArchive();
       this._archiveHost.child = null;
     });
+  }
+
+  /** Said once on this device, until the person has answered: later it happens without a word. */
+  #agedNotice(shelf: NonNullable<MainWindowOptions['shelf']>): Gtk.Widget {
+    const answer = (op: 'aged.undo' | 'aged.told') => (): void => {
+      card.show(null);
+      void shelf
+        .call(op, {})
+        .then(() => this.#lookAtShelf())
+        .catch((error: unknown) => this.#toast(new Adw.Toast({ title: String(error), useMarkup: false })));
+    };
+    // One per row: side by side "Undo" is cut off in German with large text.
+    const buttons = [button(_('Undo'), answer('aged.undo')), button(_('OK'), answer('aged.told'))];
+    const card = new Card(buttons, true);
+    for (const side of ['marginTop', 'marginBottom', 'marginStart', 'marginEnd'] as const)
+      card.widget[side] = 8;
+    this.#agedCard = card;
+    return card.widget;
+  }
+
+  /** Tell the host that the person has this one open, which keeps it out of the archive (ADR 0067). */
+  #tellOpened(): void {
+    const { shelf } = this.#options;
+    const key = this.#keyOnScreen();
+    if (!shelf || key === null) {
+      this.#told = null;
+      return;
+    }
+    if (this.#told?.key === key && Date.now() - this.#told.at < OPENED_EVERY_MS) return;
+    this.#told = { key, at: Date.now() };
+    const origin = this.#sessions.remote.of(key);
+    const told = origin
+      ? this.#remoteSessions?.call(origin.device, 'opened', { ids: [origin.sessionId] })
+      : shelf.call('opened', { ids: [key] });
+    // A host from before this, or one that is away: it counts from the last message.
+    void told?.catch(() => undefined);
   }
 
   /** The archive's page, over the list. */
@@ -3372,7 +3422,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         untouchedSince(this.#sessions.main.listed, before, ({ id }) => {
           const origin = remote.of(id);
           const barred = origin !== undefined && !(origin.online && origin.mayArchive);
-          return id === this.#mainPin || barred || this.#worksOrWaits(id);
+          const isFavourite = this.#sessions.main.isFavourite(id);
+          return id === this.#mainPin || isFavourite || barred || this.#worksOrWaits(id);
         }),
       onArchive: (ids) => void actions.archive(ids),
     });
@@ -3395,6 +3446,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** The session menu's entries and the banner, for what is on screen. */
   #syncShelfActions(): void {
+    this.#tellOpened();
     const menu = this.#shelfMenu;
     if (!menu) return;
     const key = this.#keyOnScreen();
@@ -3407,6 +3459,15 @@ export class MainWindow extends Adw.ApplicationWindow {
     menu.archive.enabled = may && !archived && key !== this.#mainPin;
     menu.unarchive.enabled = may && archived;
     menu.delete.enabled = may;
+    const isStarred = key !== null && this.#sessions.main.isFavourite(key);
+    const mayStar =
+      own &&
+      record.parent === undefined &&
+      !archived &&
+      key !== this.#mainPin &&
+      (origin === undefined || (origin.online && origin.mayFavourite === true && !isMoved(record)));
+    menu.favourite.enabled = mayStar && !isStarred;
+    menu.unfavourite.enabled = mayStar && isStarred;
     this._archivedBanner.revealed = archived;
     this._archivedBanner.buttonLabel = may ? _('Unarchive') : '';
     const about = may && archived ? key : null;
@@ -3476,12 +3537,15 @@ export class MainWindow extends Adw.ApplicationWindow {
   async #lookAtShelf(): Promise<void> {
     const { shelf } = this.#options;
     if (!shelf || this.#shelfChanges === null) return;
+    this.#tellOpened();
     try {
       const changes = await shelf.call('shelf.changes', {});
       if (this.#closing || changes === this.#shelfChanges) return;
       this.#shelfChanges = changes;
       this.#syncStore();
       void this.#askArchivedFolder('archive.folder', {});
+      const aged = await shelf.call('aged', {}).catch(() => 0);
+      if (!this.#closing) this.#agedCard?.show(typeof aged === 'number' && aged > 0 ? agedText(aged) : null);
     } catch (error) {
       // A `listen` from before there was an archive: it changes nothing, and is not asked again.
       if (String(error).includes('unknown call')) this.#shelfChanges = null;
@@ -3505,14 +3569,20 @@ export class MainWindow extends Adw.ApplicationWindow {
         gone.add(record.id);
         return [];
       }
-      if (head.archivedAt === record.archivedAt && head.parent === record.parent) return [record];
+      if (
+        head.archivedAt === record.archivedAt &&
+        head.parent === record.parent &&
+        head.favouriteAt === record.favouriteAt
+      )
+        return [record];
       changed = true;
-      const { archivedAt: _at, parent: _parent, parentDevice: _device, ...rest } = record;
+      const { archivedAt: _at, favouriteAt: _star, parent: _parent, parentDevice: _device, ...rest } = record;
       return [
         {
           ...rest,
           updatedAt: head.updatedAt,
           ...(head.archivedAt !== undefined ? { archivedAt: head.archivedAt } : {}),
+          ...(head.favouriteAt !== undefined ? { favouriteAt: head.favouriteAt } : {}),
           ...(head.parent !== undefined ? { parent: head.parent } : {}),
           ...(head.parentDevice !== undefined ? { parentDevice: head.parentDevice } : {}),
         },
@@ -3836,8 +3906,21 @@ export class MainWindow extends Adw.ApplicationWindow {
             setParent(record.id, id);
       this.#refreshSessions();
       if (slot.title !== undefined) this.#applyTitle(id, slot.title);
+      if (slot.favourite) void this.#moveStar(slot.from, id);
     } catch (error) {
       console.log(`lotsman: start over, ${id} — ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  /** The star is the person's mark on what goes on, not on the conversation that ended (ADR 0067). */
+  async #moveStar(from: string, to: string): Promise<void> {
+    const { shelf } = this.#options;
+    try {
+      await shelf?.call('favourite', { ids: [to], on: true });
+      await shelf?.call('favourite', { ids: [from], on: false });
+      this.#syncStore();
+    } catch (error) {
+      console.log(`lotsman: start over, ${to} — ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 

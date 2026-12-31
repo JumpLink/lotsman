@@ -33,7 +33,7 @@ import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 import { basename } from 'node:path';
 
-import { isAgentChild, labelOf, type SessionRecord } from '@lotsman/session';
+import { byRecency, isAgentChild, labelOf, type SessionRecord } from '@lotsman/session';
 
 import {
   builtRows,
@@ -45,7 +45,7 @@ import {
   type TreeRow,
 } from '../../core/session-groups.ts';
 import { mergeRows, RemoteRows, type RemoteOrigin } from '../../core/remote-rows.ts';
-import { awayRows, rowMatches, searchWords } from '../../core/session-archive.ts';
+import { awayRows, favouriteRows, rowMatches, searchWords } from '../../core/session-archive.ts';
 import { ancestorsOf, CollapseState, descendantsOf, visibleRows } from '../../core/tree-collapse.ts';
 import type { RowActivity } from './chat-pool.ts';
 import { CSS } from './css.ts';
@@ -73,6 +73,8 @@ export interface ShelfHandlers {
   readonly archive: (record: SessionRecord) => void;
   readonly unarchive: (record: SessionRecord) => void;
   readonly delete: (record: SessionRecord) => void;
+  /** Put it among the favourites, or take it out (ADR 0067). */
+  readonly favourite: (record: SessionRecord, on: boolean) => void;
   /** The row above the list that says how many are archived was activated. */
   readonly open?: () => void;
 }
@@ -145,6 +147,9 @@ const copyIdLabel = () => _('Copy Session ID');
 const restartAgentLabel = () => _('Restart Agent');
 /** Scripts and watchers are its background work; the dialog after it names them. */
 const endAgentLabel = () => _('End Agent and Its Background Work…');
+/** The same words as the header menu's entries in `window.blp`. */
+const favouriteLabel = () => _('Add to Favorites');
+const unfavouriteLabel = () => _('Remove from Favorites');
 const archiveLabel = () => _('Archive');
 const unarchiveLabel = () => _('Unarchive');
 /** It asks before anything goes. */
@@ -154,6 +159,8 @@ const takeOverQuickLabel = () => _('Continue on this device without hand-over');
 /** Each row action's words, shared by the menu item and the swipe's announcement. */
 const actionLabels: Record<RowAction, () => string> = {
   rename: renameLabel,
+  favourite: favouriteLabel,
+  unfavourite: unfavouriteLabel,
   reset: resetLabel,
   'sub-session': subSessionLabel,
   'move-to': moveToLabel,
@@ -171,6 +178,9 @@ const actionLabels: Record<RowAction, () => string> = {
 /** The icon in a swipe strip; the strip has no text, the menu carries the words. */
 const swipeLook: Record<RowAction, Pick<PrielSwipeSpec, 'iconName' | 'role'>> = {
   rename: { iconName: 'document-edit-symbolic', role: 'accent' },
+  // Never shown, both: a swipe has two sides, and they are taken.
+  favourite: { iconName: 'starred-symbolic', role: 'accent' },
+  unfavourite: { iconName: 'non-starred-symbolic', role: 'accent' },
   // Never shown: `swipeSidesOf` gives start over no side.
   reset: { iconName: 'view-refresh-symbolic', role: 'accent' },
   // Never shown either: a swipe side holds the row's own actions.
@@ -219,6 +229,8 @@ interface DrawnRow {
 
 /** The header above the pinned row, which stands outside the date groups. */
 const mainHeader = () => _('Main session');
+/** The group below it, above the date groups (ADR 0067). */
+const favouritesHeader = () => _('Favorites');
 
 export class SessionList {
   /** Pack this. The list, the empty state and the error state are its three children. */
@@ -274,6 +286,8 @@ export class SessionList {
   #known: SessionRecord[] = [];
   /** Those of them that are archived. */
   #away: ReadonlySet<string> = new Set();
+  /** The favourites among them, the main session left out: that one has a place of its own. */
+  #favourites: ReadonlySet<string> = new Set();
   /** What the person archived or brought back, until its device answered. */
   #asked: ReadonlyMap<string, boolean> = new Map();
   /** The words of a search, or none; a search looks through the list and the archive alike. */
@@ -455,11 +469,17 @@ export class SessionList {
         copyId,
         shelf: shelf && origin.mayArchive === true,
         archived,
+        ...(shelf && origin.mayFavourite && record.parent === undefined
+          ? { favourite: this.#favourites.has(record.id) ? 'unfavourite' : 'favourite' }
+          : {}),
       });
     const options = this.#menuOptions;
     if (archived) return archivedRowActionsOf({ rename: Boolean(options.onRename), copyId, shelf });
     const handlers = {
       rename: Boolean(options.onRename),
+      ...(shelf && record.parent === undefined && record.id !== this.#mainId
+        ? { favourite: this.#favourites.has(record.id) ? ('unfavourite' as const) : ('favourite' as const) }
+        : {}),
       reset: Boolean(options.onReset),
       subSession: Boolean(options.onSubSession),
       moveTo: Boolean(options.onMoveTo) && options.canMoveTo?.(record) === true,
@@ -569,6 +589,8 @@ export class SessionList {
     };
     const handlers = {
       rename: options.onRename,
+      favourite: options.shelf && ((record: SessionRecord) => options.shelf?.favourite(record, true)),
+      unfavourite: options.shelf && ((record: SessionRecord) => options.shelf?.favourite(record, false)),
       reset: options.onReset,
       'sub-session': options.onSubSession,
       'move-to': options.onMoveTo,
@@ -690,6 +712,11 @@ export class SessionList {
     return this.#away.has(id);
   }
 
+  /** Whether it has a star; the main session has none, for it has its own place. */
+  isFavourite(id: string): boolean {
+    return this.#favourites.has(id);
+  }
+
   get onlyHere(): boolean {
     return this.#onlyHere;
   }
@@ -697,6 +724,9 @@ export class SessionList {
   #rebuild(now: Date): void {
     this.#known = mergeRows(this.#local, this.#remote, this.#onlyHere);
     this.#away = awayRows(this.#local, this.#remote, this.#asked);
+    const favourites = favouriteRows(this.#local, this.#remote, this.#away);
+    if (this.#mainId !== null) favourites.delete(this.#mainId);
+    this.#favourites = favourites;
     const searching = this.#words.length > 0;
     const archive = this.#menuOptions.archive === true;
     const records = searching
@@ -709,9 +739,13 @@ export class SessionList {
     this.#now = now;
     // A search has one order, by date: the main session is a result like any other.
     const main = searching ? undefined : records.find((record) => record.id === this.#mainId);
-    const rest = main ? records.filter((record) => record !== main) : records;
-    const ordered = groupByDate(rest, now).flatMap((group) => [...group.records]);
-    if (main) ordered.unshift(main);
+    const isApart = (record: SessionRecord): boolean => !searching && favourites.has(record.id);
+    const rest = records.filter((record) => record !== main && !isApart(record));
+    const ordered = [
+      ...(main ? [main] : []),
+      ...records.filter(isApart).sort(byRecency),
+      ...groupByDate(rest, now).flatMap((group) => [...group.records]),
+    ];
     // Children right under their parent (ADR 0023): the tree the session tools grew.
     this.#tree = searching
       ? ordered.map((record) => ({ record, depth: 0, children: 0, parent: null }))
@@ -788,6 +822,7 @@ export class SessionList {
       record.cwd,
       record.avatarIcon,
       isAgentChild(record),
+      this.#favourites.has(record.id),
       origin && [origin.name, origin.online, origin.look?.os, origin.look?.form],
       this.#resultNote(record.id),
       actions.length > 0 && swipeSidesOf(actions),
@@ -806,6 +841,7 @@ export class SessionList {
       },
       this.#remote.of(record.id),
       this.#resultNote(record.id),
+      this.#favourites.has(record.id),
     );
     expander?.connect('toggled', () => this.#setExpanded(record.id, expander.active));
     // Priel says so only of a bin that has its menu, and takes it back as the row comes into the window.
@@ -990,6 +1026,7 @@ export class SessionList {
     const origin = this.#remote.of(record.id);
     const parts = [
       ...(row === this.#marked ? [openSessionDesc()] : []),
+      ...(this.#favourites.has(record.id) ? [favouriteDesc()] : []),
       ...(origin ? [deviceDesc(origin)] : []),
       ...(this.#words.length > 0 && this.#away.has(record.id) ? [_('Archived')] : []),
       ...(isAgentChild(record) ? [subagentOf(parent)] : []),
@@ -1109,22 +1146,15 @@ export class SessionList {
       row.set_header(null);
       return;
     }
-    const group = groupOf(record.updatedAt, this.#now);
     // Compared with the previous root, not the previous row: a subtree in between says nothing of days.
     let back = before ? before.get_index() : -1;
     while (back > 0 && depthAt(back) > 0) back--;
     const previous = this.#recordAt(back);
-    const isMain = record.id === this.#mainId;
-    if (
-      !isMain &&
-      previous &&
-      previous.id !== this.#mainId &&
-      groupOf(previous.updatedAt, this.#now) === group
-    ) {
+    const title = this.#groupTitle(record);
+    if (previous && this.#groupTitle(previous) === title) {
       row.set_header(null);
       return;
     }
-    const title = isMain ? mainHeader() : groupTitles()[group];
     // Rebuilt only when it changes: GTK calls this on every invalidation, and a new label each time
     // would churn widgets for a header that says the same word.
     const current = row.get_header();
@@ -1136,6 +1166,13 @@ export class SessionList {
         cssClasses: [CSS.dateHeader, CSS.dim],
       }),
     );
+  }
+
+  /** The group a root stands in. A search has the days only, for it has one order. */
+  #groupTitle({ id, updatedAt }: SessionRecord): string {
+    if (id === this.#mainId) return mainHeader();
+    if (this.#words.length === 0 && this.#favourites.has(id)) return favouritesHeader();
+    return groupTitles()[groupOf(updatedAt, this.#now)];
   }
 }
 
@@ -1173,6 +1210,7 @@ function buildRow(
   wrap: (content: Gtk.Widget) => Gtk.Widget,
   origin?: RemoteOrigin,
   result?: ResultNote,
+  favourite = false,
 ): {
   row: Gtk.ListBoxRow;
   mark: ActivityMark;
@@ -1255,6 +1293,8 @@ function buildRow(
   if (origin) line.append(deviceChip(origin));
   line.append(mark.word);
   line.append(where);
+  // Below the time, where messengers have their pin: beside the title it would cost the title's end.
+  if (favourite) line.append(star());
   box.append(line);
   if (result?.text !== undefined)
     box.append(
@@ -1347,6 +1387,20 @@ function archiveRow(open: () => void): { widget: Gtk.Button; count: Gtk.Label } 
   widget.connect('clicked', open);
   return { widget, count };
 }
+
+/** The mark of a favourite. The row's description has the word (`#describe`). */
+function star(): Gtk.Widget {
+  const image = new Gtk.Image({
+    iconName: 'starred-symbolic',
+    pixelSize: 12,
+    valign: Gtk.Align.CENTER,
+    cssClasses: [CSS.dim],
+  });
+  image.update_property([Gtk.AccessibleProperty.LABEL], ['']);
+  return image;
+}
+
+const favouriteDesc = (): string => _('Favorite.');
 
 /** Marks a search result that is not in the list. */
 function archivedChip(): Gtk.Widget {

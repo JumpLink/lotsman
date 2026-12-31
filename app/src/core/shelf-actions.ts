@@ -67,6 +67,8 @@ interface Shelved {
   readonly done: ShelfTarget[];
   readonly busy: number;
   readonly failed: string[];
+  /** Those of `done` that were favourites until then. */
+  readonly favourites: ShelfTarget[];
 }
 
 export class ShelfActions {
@@ -81,12 +83,13 @@ export class ShelfActions {
     const ports = this.#ports;
     const free = keys.filter((key) => !ports.works(key));
     const { calls, unreachable } = shelfTargets(free, ports.local(), ports.remote(), 'devices');
-    const { done, busy, failed } = await this.#shelve(free, calls, 'archive', true);
+    const { done, busy, failed, favourites } = await this.#shelve(free, calls, 'archive', true);
     const sessionOf = (key: string): string => ports.remote().of(key)?.sessionId ?? key;
     const went = free.filter((key) => done.some(({ ids }) => ids.includes(sessionOf(key))));
     ports.left(went);
     const text = archivedText(went.length, keys.length - free.length + busy);
-    if (text !== null) ports.say(text, done.length > 0 ? () => void this.#undo(went, done) : undefined);
+    const undo = (): void => void this.#undo(went, done, favourites);
+    if (text !== null) ports.say(text, done.length > 0 ? undo : undefined);
     if (went.length === 0 && failed.length === 0 && unreachable.length > 0)
       failed.push(unreachable.join(', '));
     for (const why of new Set(failed)) ports.say(`${_('Not archived')}: ${why}`);
@@ -99,9 +102,28 @@ export class ShelfActions {
     for (const why of new Set(failed)) this.#ports.say(`${_('Still archived')}: ${why}`);
   }
 
+  /** Mark one session as a favourite, or take the mark off (ADR 0067). Its own device keeps it. */
+  async favourite(key: string, on: boolean): Promise<void> {
+    const ports = this.#ports;
+    const origin = ports.remote().of(key);
+    const device = origin?.device ?? null;
+    try {
+      const args = { ids: [origin?.sessionId ?? key], on };
+      const { done } = parseArchived(await ports.call(device, 'favourite', args));
+      await ports.refresh(device === null ? [] : [device]);
+      if (done.length > 0) ports.say(on ? _('Added to Favorites') : _('Removed from Favorites'));
+    } catch (error) {
+      ports.say(`${_('Favorites not changed')}: ${reason(error)}`);
+    }
+  }
+
   /** Exactly what the archive changed goes back: what was archived before stays there. */
-  async #undo(keys: readonly string[], calls: readonly ShelfTarget[]): Promise<void> {
-    const { failed } = await this.#shelve(keys, calls, 'unarchive', false);
+  async #undo(
+    keys: readonly string[],
+    calls: readonly ShelfTarget[],
+    favourites: readonly ShelfTarget[],
+  ): Promise<void> {
+    const { failed } = await this.#shelve(keys, calls, 'unarchive', false, favourites);
     for (const why of new Set(failed)) this.#ports.say(`${_('Still archived')}: ${why}`);
   }
 
@@ -110,12 +132,14 @@ export class ShelfActions {
     calls: readonly ShelfTarget[],
     op: 'archive' | 'unarchive',
     away: boolean,
+    stars: readonly ShelfTarget[] = [],
   ): Promise<Shelved> {
     const ports = this.#ports;
     for (const key of keys) this.#asked.set(key, away);
     ports.setAsked(this.#asked);
     const done: ShelfTarget[] = [];
     const failed: string[] = [];
+    const favourites: ShelfTarget[] = [];
     let busy = 0;
     await Promise.all(
       calls.map(async (target) => {
@@ -123,6 +147,9 @@ export class ShelfActions {
           const outcome = parseArchived(await ports.call(target.device, op, { ids: target.ids }));
           if (outcome.done.length > 0) done.push({ ...target, ids: outcome.done });
           busy += outcome.busy.length;
+          if (outcome.favourites) favourites.push({ ...target, ids: outcome.favourites });
+          for (const { device, ids } of stars)
+            if (device === target.device) await ports.call(device, 'favourite', { ids, on: true });
         } catch (error) {
           failed.push(target.device === null ? reason(error) : `${target.name}: ${reason(error)}`);
         }
@@ -134,7 +161,7 @@ export class ShelfActions {
       for (const key of keys) this.#asked.delete(key);
       ports.setAsked(this.#asked);
     }
-    return { done, busy, failed };
+    return { done, busy, failed, favourites };
   }
 
   /** Ask, then delete `key`, and with it what it started when the person ticked that. */

@@ -329,6 +329,19 @@ menu session_menu {
       action: "win.rename";
     }
 
+    // ADR 0067: one of the two, for a session nobody started.
+    item {
+      label: _("Add to Favorites");
+      action: "win.favourite";
+      hidden-when: "action-disabled";
+    }
+
+    item {
+      label: _("Remove from Favorites");
+      action: "win.unfavourite";
+      hidden-when: "action-disabled";
+    }
+
     // `win.reset` (ADR 0029): a fresh conversation in this session's place, after a confirmation.
     item {
       label: _("Start Over…");
