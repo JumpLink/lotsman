@@ -152,6 +152,15 @@ export default async () => {
         expect(listed.text).toContain(way);
     });
 
+    await it('says which are favourites of the person (ADR 0067)', async () => {
+      const [first, ...rest] = history();
+      const r = rig([{ ...first!, favouriteAt: first!.updatedAt }, ...rest]);
+      const listed = await r.call('sessions_list', { word: first!.title ?? '', limit: 100 });
+      const starred = rowsOf(listed).filter((row) => 'favourite' in row);
+      expect(starred.map(({ id }) => id)).toStrictEqual([first!.id]);
+      expect(listed.text).toContain('  favourite  ');
+    });
+
     await it('stays small when hundreds work, and counts those too', async () => {
       const all = history();
       const r = rig(

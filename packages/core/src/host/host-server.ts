@@ -20,6 +20,8 @@
  *   process relays a device's tunnel here, plan 4.8). Only as the first call; rights come from this host's
  *   own device list (`deviceRights`), read on every call.
  * - `archive`, `unarchive`, `delete.ask`, `delete`: a stored session, live or not (`session-shelf.ts`).
+ * - `favourite {ids, on}`, `opened {ids}`: a mark, and that a person has it open (ADR 0067). `aged`, `aged.told`,
+ *   `aged.undo`: what went into the archive by itself, for a window of this machine.
  * - `shelf.changes`: a number that is another one after each of them, for a window to look at.
  * - `devices.*`: other devices' sessions through this process's device node (`device-desk.ts`).
  *

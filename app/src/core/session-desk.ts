@@ -74,6 +74,7 @@ import {
   byRecency,
   failureAtEnd,
   isAgentChild,
+  isFavourite,
   labelOf,
   type ListedSession,
   type SessionHead,
@@ -2634,6 +2635,7 @@ export class SessionDesk {
         ...(record.agentAccount === undefined ? {} : { account: record.agentAccount }),
         status,
         held: this.#held.get(record.id) === caller.key,
+        ...(isFavourite(record) ? { favourite: true as const } : {}),
         ...(holder !== null ? { parent: holder } : {}),
         ...(subagent ? { subagent } : {}),
         ...(worktree ? { worktree } : {}),
@@ -2670,6 +2672,7 @@ export class SessionDesk {
             .map(
               (row) =>
                 `${row.id}  ${row.status}  ${row.agent}${row.held ? '  held' : ''}` +
+                `${'favourite' in row ? '  favourite' : ''}` +
                 `${'subagent' in row ? `  subagent of ${row.parent}` : 'parent' in row && !row.held ? `  under ${row.parent}` : ''}` +
                 `  ${row.title}${row.worktree ? `  in ${row.worktree.path} on ${row.worktree.branch}` : ''}`,
             )

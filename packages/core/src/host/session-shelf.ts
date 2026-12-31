@@ -9,11 +9,14 @@
 import {
   archivedIds,
   isAgentChild,
+  isFavourite,
   localParentOf,
   treeOf,
   withArchived,
+  withFavourite,
   withoutArchived,
   withoutParent,
+  withTouched,
   type SessionHead,
   type SessionStore,
 } from '@lotsman/session';
@@ -27,6 +30,8 @@ export interface ArchiveOutcome {
   readonly done: readonly string[];
   /** Not archived: something in its tree works or waits for the person. */
   readonly busy: readonly string[];
+  /** Those of `done` that were favourites until now, for an undo to make them so again. Absent: none. */
+  readonly favourites?: readonly string[];
 }
 
 /** What a delete would do to the agent's own copy. */
@@ -73,9 +78,21 @@ export interface ShelfFolders {
   forget(gone: ReadonlySet<string>, told: (id: string) => FolderAtStake | null): void;
 }
 
+/** What this device remembers of the first time chats went into the archive by themselves. */
+export interface AgedNews {
+  isTold(): boolean;
+  setTold(): void;
+}
+
+/** `touchedAt` is worth a write once in this time: days are counted with it. */
+const TOUCHED_EVERY_MS = 60 * 60_000;
+
 export interface ShelfPorts {
   readonly service: Pick<SessionService, 'find' | 'end' | 'restIdle'>;
-  readonly store: Pick<SessionStore, 'heads' | 'broughtBack' | 'update' | 'remove' | 'removeFromCopies'>;
+  readonly store: Pick<
+    SessionStore,
+    'heads' | 'broughtBack' | 'update' | 'updateHead' | 'remove' | 'removeFromCopies'
+  >;
   /** Write what waits for the store. */
   readonly flush: () => void;
   /** Which of the store's sessions are the person's: no other may be named here. */
@@ -86,6 +103,8 @@ export interface ShelfPorts {
   /** Everything else this profile keeps by these ids. Returns the files that could not be changed. */
   readonly forget: (ids: readonly string[]) => readonly string[];
   readonly folders?: ShelfFolders;
+  /** Whether the person knows that chats go into the archive by themselves (ADR 0067). Absent: none do here. */
+  readonly aged?: AgedNews;
   readonly now?: () => string;
   readonly log?: (line: string) => void;
 }
@@ -127,11 +146,24 @@ export class SessionShelf {
   }
 
   archive(ids: readonly string[]): ArchiveOutcome {
+    return this.#archive(ids);
+  }
+
+  /**
+   * The same for sessions nobody touched for a while (ADR 0067), by the same check. **For the process that holds the
+   * sessions**, from its timer: no call over a link leads here.
+   */
+  archiveAged(ids: readonly string[]): ArchiveOutcome {
+    return this.#archive(ids, 'age');
+  }
+
+  #archive(ids: readonly string[], by?: 'age'): ArchiveOutcome {
     const heads = this.#heads();
     const away = archivedIds(heads);
     const done: string[] = [];
     const busy: string[] = [];
-    const at = this.#ports.now?.() ?? new Date().toISOString();
+    const favourites: string[] = [];
+    const at = this.#now();
     for (const id of new Set(ids)) {
       const head = heads.find((one) => one.id === id);
       // A subagent goes where its parent goes.
@@ -141,20 +173,22 @@ export class SessionShelf {
         busy.push(id);
         continue;
       }
-      this.#ports.store.update(id, (record) => withArchived(record, at));
+      this.#ports.store.updateHead(id, (record) => withArchived(record, at, by));
       done.push(id);
+      if (isFavourite(head)) favourites.push(id);
       // Its agent does nothing and nobody looks at it: give the memory back. Not waited for, an agent may
       // take seconds to end.
       for (const one of tree) void this.#ports.service.restIdle(one).catch(() => 0);
     }
     if (done.length > 0) this.#changes++;
-    return { done, busy };
+    return { done, busy, ...(favourites.length > 0 ? { favourites } : {}) };
   }
 
   /** Back into the list, with what each one hangs under: a session is found below its parent. */
   unarchive(ids: readonly string[]): ArchiveOutcome {
     const byId = new Map(this.#heads().map((head) => [head.id, head]));
     const done = new Set<string>();
+    const now = this.#now();
     for (const id of ids) {
       const seen = new Set<string>();
       for (let at: string | null = id; at !== null && !seen.has(at);) {
@@ -162,7 +196,8 @@ export class SessionShelf {
         const head = byId.get(at);
         if (!head) break;
         if (head.archivedAt !== undefined && !done.has(at)) {
-          this.#ports.store.update(at, withoutArchived);
+          // Somebody wanted it back, so its time begins anew.
+          this.#ports.store.updateHead(at, (record) => withTouched(withoutArchived(record), now));
           done.add(at);
         }
         at = localParentOf(head);
@@ -170,6 +205,65 @@ export class SessionShelf {
     }
     if (done.size > 0) this.#changes++;
     return { done: [...done], busy: [] };
+  }
+
+  /** Mark sessions as favourites, or take the mark off (ADR 0067). One that another session started has none. */
+  favourite(ids: readonly string[], on: boolean): ArchiveOutcome {
+    const byId = new Map(this.#heads().map((head) => [head.id, head]));
+    const at = this.#now();
+    const done: string[] = [];
+    for (const id of new Set(ids)) {
+      const head = byId.get(id);
+      if (!head || this.#going.has(id) || head.parent !== undefined || head.archivedAt !== undefined)
+        continue;
+      if (isFavourite(head) === on) continue;
+      this.#ports.store.updateHead(id, (record) => withFavourite(record, on ? at : null));
+      done.push(id);
+    }
+    if (done.length > 0) this.#changes++;
+    return { done, busy: [] };
+  }
+
+  /** The person has these open (ADR 0067). In the archive that changes nothing (ADR 0055), and no list shows it. */
+  opened(ids: readonly string[]): void {
+    const heads = this.#heads();
+    const away = archivedIds(heads);
+    const at = this.#now();
+    for (const head of heads) {
+      if (!ids.includes(head.id) || away.has(head.id) || this.#going.has(head.id)) continue;
+      const before = Date.parse(head.touchedAt ?? '');
+      if (Math.abs(Date.parse(at) - before) < TOUCHED_EVERY_MS) continue;
+      this.#ports.store.updateHead(head.id, (record) => withTouched(record, at));
+    }
+  }
+
+  /** How many went into the archive by themselves, until the person has been told of it once. */
+  agedNews(): number {
+    const { aged } = this.#ports;
+    return !aged || aged.isTold() ? 0 : this.#aged().length;
+  }
+
+  /** The person has read it. From now on it happens without a word. */
+  agedTold(): void {
+    this.#ports.aged?.setTold();
+    this.#changes++;
+  }
+
+  /** All those back in one go. */
+  agedUndo(): ArchiveOutcome {
+    const { aged } = this.#ports;
+    if (!aged || aged.isTold()) return { done: [], busy: [] };
+    const outcome = this.unarchive(this.#aged());
+    this.agedTold();
+    return outcome;
+  }
+
+  #aged(): string[] {
+    return this.#heads().flatMap(({ id, archivedBy }) => (archivedBy === 'age' ? [id] : []));
+  }
+
+  #now(): string {
+    return this.#ports.now?.() ?? new Date().toISOString();
   }
 
   /** What the question before a delete has to say about the agents' own copies. */
@@ -249,7 +343,7 @@ export class SessionShelf {
   #letGo(going: ReadonlySet<string>): void {
     const heads = this.#heads();
     const away = archivedIds(heads);
-    const at = this.#ports.now?.() ?? new Date().toISOString();
+    const at = this.#now();
     for (const head of heads) {
       const up = localParentOf(head);
       if (up === null || !going.has(up) || going.has(head.id) || isAgentChild(head)) continue;
@@ -291,6 +385,11 @@ export const SHELF_OPS = [
   'shelf.changes',
   'archive.folder',
   'archive.folder.answer',
+  'favourite',
+  'opened',
+  'aged',
+  'aged.told',
+  'aged.undo',
 ] as const;
 export type ShelfOp = (typeof SHELF_OPS)[number];
 
@@ -315,9 +414,17 @@ export async function callShelf(
 ): Promise<ArchiveOutcome | DeleteOutcome | DeleteAnswer[] | ArchivedFolderView | number | null> {
   // The answer can lose files, as a delete does.
   const deletes = op === 'delete' || op === 'delete.ask' || op === 'archive.folder.answer';
-  const allowed = mayCall(principal, deletes ? 'delete' : 'archive');
+  // Whoever may read a session here may say that a person has it open. An agent is no person.
+  const isPerson = principal.kind === 'person' || principal.kind === 'device';
+  const allowed = mayCall(principal, deletes ? 'delete' : op === 'opened' && isPerson ? 'read' : 'archive');
   if (!allowed.ok) throw new Error(allowed.why);
   if (op === 'shelf.changes') return shelf.changes;
+  if (op === 'aged' || op === 'aged.told' || op === 'aged.undo') {
+    if (principal.kind !== 'person') throw new Error('only a window of this machine asks that');
+    if (op === 'aged.undo') return shelf.agedUndo();
+    if (op === 'aged.told') shelf.agedTold();
+    return shelf.agedNews();
+  }
   const ids = texts(args['ids']);
   if (ids.length === 0) throw new Error('no session ids');
   switch (op) {
@@ -325,6 +432,12 @@ export async function callShelf(
       return shelf.archive(ids);
     case 'unarchive':
       return shelf.unarchive(ids);
+    case 'favourite':
+      if (typeof args['on'] !== 'boolean') throw new Error('favourite: on or off');
+      return shelf.favourite(ids, args['on']);
+    case 'opened':
+      shelf.opened(ids);
+      return null;
     case 'delete.ask':
       return shelf.ask(ids);
     case 'delete':
@@ -341,10 +454,11 @@ export async function callShelf(
 const fields = (value: unknown): Record<string, unknown> =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 
-/** `archive`'s and `unarchive`'s answer as it came off a link. */
+/** `archive`'s, `unarchive`'s and `favourite`'s answer as it came off a link. */
 export function parseArchived(value: unknown): ArchiveOutcome {
-  const { done, busy } = fields(value);
-  return { done: texts(done), busy: texts(busy) };
+  const { done, busy, favourites } = fields(value);
+  const starred = texts(favourites);
+  return { done: texts(done), busy: texts(busy), ...(starred.length > 0 ? { favourites: starred } : {}) };
 }
 
 /** `delete.ask`'s answer; an entry that does not have the shape is dropped. */
