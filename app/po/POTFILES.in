@@ -35,6 +35,7 @@ app/src/core/end-agent.ts
 app/src/core/ended-agents.ts
 app/src/core/file-inbox.ts
 app/src/core/file-lines.ts
+app/src/core/folder-choices.ts
 app/src/core/folder-keeper.ts
 app/src/core/folder-setup.ts
 app/src/core/global-mcp.ts
@@ -157,6 +158,7 @@ app/src/frontends/gui/dictation-hook.ts
 app/src/frontends/gui/disk-page.ts
 app/src/frontends/gui/do-not-disturb.ts
 app/src/frontends/gui/echo-cancel.ts
+app/src/frontends/gui/folder-dialog.ts
 app/src/frontends/gui/hold-actions.ts
 app/src/frontends/gui/hooks.ts
 app/src/frontends/gui/hook-value.ts

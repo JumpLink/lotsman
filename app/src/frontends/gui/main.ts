@@ -76,6 +76,7 @@ import {
   compareAdapterStamps,
   emptyStateView,
   gatherCwdFacts,
+  isLinkedWorktree,
   holdGesture,
   listenSwitch,
   isSandboxed,
@@ -191,6 +192,7 @@ import {
   folderSetupOf,
   wantsOwnFolder,
   withLastCwd,
+  withStartFolder,
   withFolderSetup,
   withOwnFolder,
   withNewChatMemory,
@@ -419,15 +421,20 @@ const STAND_IN_CHOICES: NewChatAgent[] = [
  */
 const facts = gatherCwdFacts(process.env);
 const cwd = resolveCwd({ ...process.env, ...(hooks.cwd ? { LOTSMAN_CWD: hooks.cwd } : {}) }, facts);
+const loadStartFolder = (): string | null => readSettings(paths.settingsFile).settings.startFolder ?? null;
+const saveStartFolder = (path: string | null): { readonly backup: string | null } =>
+  saveSettings(paths.settingsFile, withStartFolder(readSettings(paths.settingsFile).settings, path));
 /** What New chat remembered (ADR 0021 stage 1): the agent used last, per agent its model and effort. */
 const savedNewChat = readSettings(paths.settingsFile).settings.newChat;
 /**
  * Where a new chat starts, looked up for each one, since a folder may be removed while the window runs: the
  * person's last choice that is still there unless a hook or `LOTSMAN_CWD` pins one, else `cwd`, else home.
  */
+const pinnedFolder = Boolean(hooks.cwd || process.env['LOTSMAN_CWD']);
 function newChatFolder(start: string): string {
-  const pinned = hooks.cwd || process.env['LOTSMAN_CWD'];
-  const chosen = pinned ? null : defaultFolder(readSettings(paths.settingsFile).settings, facts.exists);
+  const chosen = pinnedFolder
+    ? null
+    : defaultFolder(readSettings(paths.settingsFile).settings, facts.exists, isLinkedWorktree);
   return chosen ?? (facts.exists(start) ? start : (facts.home ?? start));
 }
 
@@ -1257,6 +1264,11 @@ const status = await runAdwaitaApp({
           );
         }
       },
+      usedFolders: () => {
+        const { lastCwd, earlierCwds = [] } = readSettings(paths.settingsFile).settings;
+        return lastCwd === undefined ? earlierCwds : [lastCwd, ...earlierCwds];
+      },
+      ...(pinnedFolder ? {} : { startFolder: { get: loadStartFolder, keep: saveStartFolder } }),
       onFolderUsed: (used: string) => {
         try {
           saveSettings(paths.settingsFile, withLastCwd(readSettings(paths.settingsFile).settings, used));
@@ -1271,6 +1283,7 @@ const status = await runAdwaitaApp({
         look: (cwd, from) => chatFolders.look(cwd, from),
         make: (cwd, wish, signal) => chatFolders.make(cwd, wish, signal),
         moved: (old, fresh) => chatFolders.joinAs(old, fresh),
+        isOwn: (cwd, session) => chatFolders.isOwnOf(cwd, session),
         desk: {
           // An agent makes no worktree on a disk that is nearly full; the person sees the banner (ADR 0057).
           check: async (cwd, wish) =>
@@ -1574,6 +1587,8 @@ const status = await runAdwaitaApp({
         loadAutoArchive: () => autoArchiveDays(readSettings(paths.settingsFile).settings),
         saveAutoArchive: (days) =>
           saveSettings(paths.settingsFile, withAutoArchive(readSettings(paths.settingsFile).settings, days)),
+        loadStartFolder,
+        saveStartFolder,
         loadFolderSetup: () => readSettings(paths.settingsFile).settings.folderSetup ?? {},
         saveFolderSetup: (common, command) =>
           saveSettings(

@@ -422,6 +422,7 @@ export function hostSessionOptions(
         look: (cwd) => keeper.saved(cwd),
         restore: (cwd, repository) => keeper.restoreFor(cwd, repository),
         isLost: (cwd) => keeper.isLost(cwd),
+        isOwn: (cwd, session) => worktrees.isOwnOf(cwd, session),
         remake: (cwd) => keeper.remakeFor(cwd),
       },
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),

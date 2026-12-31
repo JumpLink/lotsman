@@ -168,7 +168,9 @@ import {
   type TakeOverResult,
   type TakeOverTarget,
   type TranscriptHistory,
+  folderFixedText,
   folderGone,
+  isLinkedWorktree,
   folderTitle,
   parseArchivedFolder,
   type ArchivedFolderView,
@@ -205,6 +207,7 @@ import {
   type SpeechEngine,
   type VoiceSetup,
   type McpDefaultsKeeper,
+  type StartFolderKeeper,
   type OwnFolderHost,
   type QuestionElsewhere,
   type ChatFace,
@@ -346,6 +349,8 @@ import { showReceivedFiles } from './received-files.ts';
 import { showDeleteDialog, showDeleteLeftovers } from './delete-dialog.ts';
 import { showTidyDialog } from './tidy-dialog.ts';
 import { showRenameDialog } from './rename-dialog.ts';
+import { showFolderDialog } from './folder-dialog.ts';
+import { folderChoices } from '../../core/folder-choices.ts';
 import { showResetDialog, showRestartProblem } from './reset-dialog.ts';
 import { SessionLists } from './session-lists.ts';
 import Template from './window.blp';
@@ -567,8 +572,14 @@ export interface MainWindowOptions {
   readonly adapterOffers?: readonly AdapterOffer[];
   /** Called with the folder the person chose for a new conversation, so the host can remember it. */
   readonly onFolderUsed?: (cwd: string) => void;
+  /** The folders the person chose for new chats, the newest first (ADR 0068). */
+  readonly usedFolders?: () => readonly string[];
+  /** The one folder every new chat starts in (ADR 0068). Absent while `LOTSMAN_CWD` or a hook names one. */
+  readonly startFolder?: StartFolderKeeper;
   /** Worktrees Lotsman makes for new chats (ADR 0060). Absent: New Chat does not offer them. */
   readonly ownFolder?: OwnFolderHost & {
+    /** `cwd` is in the worktree that is this session's own. */
+    readonly isOwn: (cwd: string, session: string) => boolean;
     /** Where they all are, for a chat's header. */
     readonly root: () => string;
     /** `fresh` takes the place of `old` (ADR 0029), and with it its worktree. */
@@ -957,6 +968,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #takeOverActions: Gio.SimpleAction[] = [];
   #copyIdAction: Gio.SimpleAction | null = null;
   #openFolderAction: Gio.SimpleAction | null = null;
+  /** `win.change-folder`, for a chat that may move at all. */
+  #changeFolderAction: Gio.SimpleAction | null = null;
   /** Sessions of this device the person is moving away now: one dialog and one offer each. */
   readonly #movingAway = new Set<string>();
   /** The pulls that run here, by device, and which device has to wait before it offers again. */
@@ -1316,6 +1329,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installTakeOver();
     this.#installCopyId();
     this.#installOpenFolder();
+    this.#installChangeFolder();
     this.#installMainSession();
     this.#installOnlyHere();
     this.#installReceivedFiles();
@@ -1504,6 +1518,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.#lastCwd = cwd;
         options.onFolderUsed?.(cwd);
       },
+      ...(options.startFolder && !main ? { startFolder: options.startFolder } : {}),
       // The main session works where it is.
       ...(options.ownFolder && !main ? { ownFolder: options.ownFolder } : {}),
       // One memory for the window's chats, so the next New chat in any of them starts where this one did.
@@ -3169,6 +3184,35 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#openFolderAction = action;
   }
 
+  /** `win.change-folder`: go on with the chat on screen in another folder (ADR 0068). */
+  #installChangeFolder(): void {
+    const action = new Gio.SimpleAction({ name: 'change-folder', enabled: false });
+    action.connect('activate', () => {
+      const record = this.#openRecord;
+      const chat = record && this.#chatOnScreen();
+      if (!record || !chat || chat.openSessionId !== record.id) return;
+      const { startFolder, usedFolders, ownFolder } = this.#options;
+      const fixed = startFolder?.get() ?? null;
+      const newest = this.#records.filter((one) => !isAgentChild(one) && !isMoved(one));
+      newest.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      const isOwn = ownFolder?.isOwn(record.cwd, record.id) === true;
+      showFolderDialog(this, {
+        now: record.cwd,
+        home: GLib.get_home_dir(),
+        folders: folderChoices({
+          now: record.cwd,
+          chosen: [...(fixed === null ? [] : [fixed]), ...(usedFolders?.() ?? [])],
+          used: newest.map(({ cwd }) => cwd),
+          isUsable: (path) => !folderGone(path) && (path === fixed || !isLinkedWorktree(path)),
+        }),
+        fixed: isOwn ? folderFixedText('own') : chat.folderFixed,
+        onFolder: (path) => void chat.changeFolder(path),
+      });
+    });
+    this.add_action(action);
+    this.#changeFolderAction = action;
+  }
+
   #idOnScreen(): string | null {
     return this.#openRecord?.id ?? this.#remoteSessions?.current()?.sessionId ?? null;
   }
@@ -3208,6 +3252,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (this.#copyIdAction) this.#copyIdAction.enabled = this.#idOnScreen() !== null;
     const subagent = record !== null && isAgentChild(record);
     if (this.#resetAction) this.#resetAction.enabled = record !== null && !subagent;
+    // The main session works where it is.
+    if (this.#changeFolderAction)
+      this.#changeFolderAction.enabled =
+        record !== null && !subagent && !isMoved(record) && record.id !== this.#mainPin;
     this._parentButton.visible = subagent;
     // One way back: from here it is the parent, and from there the list.
     this._contentPage.canPop = !subagent;
@@ -3992,8 +4040,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     app.set_accels_for_action('win.new-chat', ['<Ctrl>n']);
   }
 
-  /** Where a chat starts when nobody names a folder: the person's last choice, while it is there. */
+  /** Where a chat starts when nobody names a folder: the one set for all, else the person's last choice. */
   #newChatFolder(): string {
+    const fixed = this.#options.startFolder?.get() ?? null;
+    if (fixed !== null && !folderGone(fixed)) return fixed;
     const last = this.#lastCwd;
     if (last !== null && !folderGone(last)) return last;
     return this.#options.newChat?.cwd() ?? GLib.get_home_dir();
@@ -5666,7 +5716,9 @@ function factsOf(
   return {
     ...window,
     sessionId: chat.openSessionId,
-    running: holds && (chat.turnRunning || chat.snapshot.changingAccount === true),
+    running:
+      holds &&
+      (chat.turnRunning || chat.snapshot.changingAccount === true || chat.snapshot.changingFolder === true),
     waiting: startWaits || (holds && chat.awaitingPerson),
     queued: chat.queued,
     draft: chat.unsent.trim() !== '',

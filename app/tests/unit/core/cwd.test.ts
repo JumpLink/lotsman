@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@gjsify/unit';
 
-import { displayCwd, resolveCwd, shortLived, type CwdFacts } from '@lotsman/core';
+import { displayCwd, inLinkedWorktree, resolveCwd, shortLived, type CwdFacts } from '@lotsman/core';
 
 /** Synthetic paths only; `exists` answers for exactly the ones a case lists. */
 function facts(existing: string[], over: Partial<CwdFacts> = {}): CwdFacts {
@@ -82,6 +82,8 @@ export default async () => {
     await it('is a linked git worktree, also from a folder inside it', async () => {
       const tree = facts({ '/w/tree': 'gitdir: /w/main/.git/worktrees/tree\n' });
       expect(shortLived('/w/tree', tree)).toBe('worktree');
+      // Also where the place itself is a temporary one, which `shortLived` names first.
+      expect(inLinkedWorktree('/w/tree/packages/a', tree.gitAt)).toBe(true);
       expect(shortLived('/w/tree/packages/a', tree)).toBe('worktree');
     });
 
@@ -92,6 +94,7 @@ export default async () => {
         '/w/main/sub': 'gitdir: ../.git/modules/sub',
       });
       expect(shortLived('/w/main/sub', both)).toBe(null);
+      expect(inLinkedWorktree('/w/main/sub', both.gitAt)).toBe(false);
     });
   });
 

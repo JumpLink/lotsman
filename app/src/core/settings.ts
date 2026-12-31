@@ -95,6 +95,8 @@ export interface Settings {
    * session named is never kept here. Absent: the usual resolution.
    */
   readonly lastCwd?: string;
+  /** Where every new chat starts, when the person named one folder for it (ADR 0068). Absent: `lastCwd`. */
+  readonly startFolder?: string;
   /** Those chosen before it, the newest first: where a new chat starts when `lastCwd` is gone. */
   readonly earlierCwds?: readonly string[];
   /**
@@ -270,6 +272,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'agentMcp' &&
       key !== 'mcpServers' &&
       key !== 'lastCwd' &&
+      key !== 'startFolder' &&
       key !== 'earlierCwds' &&
       key !== 'ownFolders' &&
       key !== 'folderSetup' &&
@@ -322,6 +325,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const lastCwd = value['lastCwd'];
   if (lastCwd !== undefined && (typeof lastCwd !== 'string' || !lastCwd.startsWith('/')))
     return { problem: '"lastCwd" must be an absolute path', kind };
+  const startFolder = value['startFolder'];
+  if (startFolder !== undefined && (typeof startFolder !== 'string' || !startFolder.startsWith('/')))
+    return { problem: '"startFolder" must be an absolute path', kind };
   const earlierCwds = value['earlierCwds'];
   if (earlierCwds !== undefined && !isFolderList(earlierCwds))
     return { problem: '"earlierCwds" must be a list of absolute paths', kind };
@@ -410,6 +416,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(agentMcp ? { agentMcp } : {}),
       ...(globalMcp ? { mcpServers: globalMcp } : {}),
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
+      ...(typeof startFolder === 'string' ? { startFolder } : {}),
       ...(earlierCwds?.length ? { earlierCwds } : {}),
       ...(ownFolders?.length ? { ownFolders } : {}),
       ...(folderSetup && Object.keys(folderSetup).length > 0 ? { folderSetup } : {}),
@@ -818,9 +825,24 @@ export function withOwnFolder(settings: Settings, common: string, on: boolean): 
   return { ...rest, ...(ownFolders.length > 0 ? { ownFolders } : {}) };
 }
 
-/** The folder a new chat starts in: the newest of the person's own choices that is still there. */
-export function defaultFolder(settings: Settings, exists: (path: string) => boolean): string | null {
-  return [settings.lastCwd, ...(settings.earlierCwds ?? [])].find((path) => path && exists(path)) ?? null;
+/** The one folder every new chat starts in, `null` for the one used last. */
+export function withStartFolder(settings: Settings, startFolder: string | null): Settings {
+  const { startFolder: _old, ...rest } = settings;
+  return startFolder === null ? rest : { ...rest, startFolder };
+}
+
+/**
+ * The folder a new chat starts in: the one the person named for all, else the newest of their own choices, while it
+ * is there. One they named may be a worktree; one that was only used last may not, it belongs to one piece of work.
+ */
+export function defaultFolder(
+  settings: Settings,
+  exists: (path: string) => boolean,
+  isWorktree: (path: string) => boolean,
+): string | null {
+  const { startFolder, lastCwd, earlierCwds = [] } = settings;
+  if (startFolder !== undefined && exists(startFolder)) return startFolder;
+  return [lastCwd, ...earlierCwds].find((path) => path && exists(path) && !isWorktree(path)) ?? null;
 }
 
 /** Whether sessions that ran in Auto go on in it after a restart without a question. */

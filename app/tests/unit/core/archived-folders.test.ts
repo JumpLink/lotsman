@@ -464,6 +464,13 @@ export default async () => {
       },
     );
 
+    add('belongs to its own chat, and not to a guest in it (ADR 0068)', async (_world, one) => {
+      const inside = join(one.cwd, 'src');
+      const owns = (cwd: string, id: string) => one.folders.isOwnOf(cwd, id);
+      expect([owns(one.cwd, 'ses_1'), owns(inside, 'ses_1')]).toStrictEqual([true, true]);
+      expect([owns(inside, 'guest'), owns('/elsewhere', 'ses_1')]).toStrictEqual([false, false]);
+    });
+
     add('without a word about it, or for another session, a delete leaves it', async (world, one) => {
       await one.keeper().remove(one.id, nobody);
       world.heads = [...world.heads, head('guest', { cwd: join(one.cwd, 'src'), archivedAt: ARCHIVED })];
