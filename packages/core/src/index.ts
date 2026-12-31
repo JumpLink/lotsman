@@ -617,6 +617,7 @@ export {
   type NotRemade,
 } from './disk/lost-folder.ts';
 export {
+  AGED_FILES_MS,
   archivedFolderText,
   atStakeText,
   folderOver,

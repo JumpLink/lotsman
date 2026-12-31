@@ -453,6 +453,21 @@ export interface SessionRecord {
    * A new message takes the mark off (`holdsPrompt`, in the store). Absent: in the list.
    */
   archivedAt?: string;
+  /**
+   * It went into the archive because nobody touched it for a while (ADR 0067), not by the person's hand, so
+   * nobody has decided about its files yet. Never without `archivedAt`. Absent: the person put it there.
+   */
+  archivedBy?: 'age';
+  /**
+   * When the person made it a favourite (ADR 0067), ISO 8601. **Display only**: it stands in a group of its own and
+   * is not archived by itself. Counts only for a session nobody started (`isFavourite`). Archiving takes it off.
+   */
+  favouriteAt?: string;
+  /**
+   * When the person last had it open, or brought it back from the archive (ADR 0067), ISO 8601, to the hour.
+   * Says how long nobody touched it, and nothing else: `updatedAt` stays. Absent: not known.
+   */
+  touchedAt?: string;
 }
 
 /** A record without its transcript. */
@@ -723,16 +738,45 @@ export function childrenOf(records: readonly SessionRecord[], parent: SessionId)
   return records.filter((record) => record.parent === parent);
 }
 
-/** Put `record` away (ADR 0055). `updatedAt` stays, as for a rename: nothing was said. */
-export function withArchived(record: SessionRecord, at: string): SessionRecord {
-  return at.trim() === '' ? record : { ...record, archivedAt: at };
+/**
+ * Put `record` away (ADR 0055); it is no favourite any more. `updatedAt` stays, as for a rename: nothing was said.
+ * `by`: nobody asked for it, it was left alone for too long.
+ */
+export function withArchived<T extends SessionHead>(record: T, at: string, by?: 'age'): T {
+  if (at.trim() === '') return record;
+  const next = { ...record, archivedAt: at };
+  delete next.favouriteAt;
+  if (by === undefined) delete next.archivedBy;
+  else next.archivedBy = by;
+  return next;
 }
 
-/** Back into the list. `updatedAt` stays. */
-export function withoutArchived(record: SessionRecord): SessionRecord {
+/** Back into the list, as no favourite, whoever wrote what into the archived record. `updatedAt` stays. */
+export function withoutArchived<T extends SessionHead>(record: T): T {
   if (record.archivedAt === undefined) return record;
-  const { archivedAt: _gone, ...rest } = record;
-  return rest;
+  const next = { ...record };
+  delete next.archivedAt;
+  delete next.archivedBy;
+  delete next.favouriteAt;
+  return next;
+}
+
+/** Mark `record` as a favourite, or take the mark off with `null` (ADR 0067). `updatedAt` stays. */
+export function withFavourite<T extends SessionHead>(record: T, at: string | null): T {
+  const next = { ...record };
+  if (at === null || at.trim() === '') delete next.favouriteAt;
+  else next.favouriteAt = at;
+  return next;
+}
+
+/** Whether `record` stands among the favourites: marked, in the list, and started by nobody else. */
+export function isFavourite(record: Pick<SessionRecord, 'favouriteAt' | 'archivedAt' | 'parent'>): boolean {
+  return record.favouriteAt !== undefined && record.archivedAt === undefined && record.parent === undefined;
+}
+
+/** The person had `record` open at `at`, or brought it back (ADR 0067). `updatedAt` stays. */
+export function withTouched<T extends SessionHead>(record: T, at: string): T {
+  return at.trim() === '' ? record : { ...record, touchedAt: at };
 }
 
 /** Which lines of a transcript a reader wants (`windowStart`). */
@@ -759,7 +803,7 @@ export function windowStart(total: number, { max, after }: TailWindow): number {
 }
 
 /** What the archive reads of a session: a record, or a row built from one. */
-export type ArchiveNode = Pick<SessionRecord, 'id' | 'parent' | 'parentDevice' | 'archivedAt'>;
+export type ArchiveNode = Pick<SessionRecord, 'id' | 'parent' | 'parentDevice' | 'archivedAt' | 'archivedBy'>;
 
 /** The session that started `record` on this device; `null` for none, or one on another device. */
 export function localParentOf(record: ArchiveNode): SessionId | null {
@@ -793,14 +837,21 @@ export function archivedIds(records: readonly ArchiveNode[]): Set<SessionId> {
   return new Set([...known].flatMap(([id, away]) => (away ? [id] : [])));
 }
 
+/** Why a session is in the archive: since when, and whether it went by itself. */
+export interface ArchivedMark {
+  readonly at: string;
+  readonly by?: 'age';
+}
+
 /** The mark an archived session is away by: its own, or that of the nearest one it hangs under. */
-export function archivedSince(records: readonly ArchiveNode[]): (id: SessionId) => string | null {
+export function archivedMark(records: readonly ArchiveNode[]): (id: SessionId) => ArchivedMark | null {
   const byId = new Map(records.map((record) => [record.id, record]));
   return (id) => {
     const seen = new Set<SessionId>();
     for (let at = byId.get(id); at !== undefined && !seen.has(at.id);) {
       seen.add(at.id);
-      if (at.archivedAt !== undefined) return at.archivedAt;
+      if (at.archivedAt !== undefined)
+        return { at: at.archivedAt, ...(at.archivedBy === undefined ? {} : { by: at.archivedBy }) };
       const up = localParentOf(at);
       at = up === null ? undefined : byId.get(up);
     }

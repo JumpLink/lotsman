@@ -17,7 +17,13 @@ import {
   type TranscriptEntry,
   withUserTitle,
   archivedIds,
+  archivedMark,
+  isFavourite,
   treeOf,
+  withArchived,
+  withFavourite,
+  withoutArchived,
+  withTouched,
   type ArchiveNode,
 } from '@lotsman/session';
 
@@ -356,6 +362,34 @@ export default async () => {
       ];
       expect([...archivedIds(records)].sort()).toStrictEqual(['low', 'mid', 'top']);
       expect(treeOf(records, 'top')).toStrictEqual(['top', 'mid', 'low']);
+    });
+
+    await it('says since when, and whether it went by itself, by the nearest mark', async () => {
+      const aged = { ...away, archivedBy: 'age' as const };
+      const mark = archivedMark([
+        node('low', 'top'),
+        node('mine', 'top', away),
+        node('top', undefined, aged),
+        node('in'),
+      ]);
+      expect(mark('low')).toStrictEqual({ at: away.archivedAt, by: 'age' });
+      expect(mark('mine')).toStrictEqual({ at: away.archivedAt });
+      expect(mark('in')).toBe(null);
+    });
+
+    await it('takes the star of a favourite, and gives none back (ADR 0067)', async () => {
+      const record = newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: '2026-09-30T00:00:00.000Z' });
+      const star = withFavourite(record, away.archivedAt);
+      expect([isFavourite(star), isFavourite(record)]).toStrictEqual([true, false]);
+      expect(isFavourite({ ...star, parent: 'b' })).toBe(false);
+      expect(withFavourite(star, null)).toStrictEqual(record);
+      const gone = withArchived(star, away.archivedAt, 'age');
+      expect([gone.favouriteAt, gone.archivedBy]).toStrictEqual([undefined, 'age']);
+      expect('archivedBy' in withArchived(gone, away.archivedAt)).toBe(false);
+      expect(withoutArchived(gone)).toStrictEqual(record);
+      // Written there by hand: archived it was no favourite, so it comes back as none.
+      expect(withoutArchived({ ...gone, favouriteAt: 'x' })).toStrictEqual(record);
+      expect(withTouched(record, away.archivedAt).updatedAt).toBe(record.updatedAt);
     });
 
     await it('ends on parents that form a loop', async () => {

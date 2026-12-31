@@ -92,6 +92,11 @@ export interface SessionStore {
   get(id: string): SessionRecord | undefined;
   create(record: SessionRecord): SessionRecord;
   update(id: string, change: (record: SessionRecord) => SessionRecord): SessionRecord;
+  /**
+   * `update` for what stands in the record itself, a mark or a name. The transcript is neither read nor
+   * written, so this costs the same for a session of any length.
+   */
+  updateHead(id: string, change: (head: SessionHead) => SessionHead): SessionHead;
   append(id: string, entries: TranscriptEntry[]): SessionRecord;
   /**
    * Append to several conversations in ONE read-modify-write. Each stands for itself: one deleted
@@ -810,6 +815,17 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
       return next;
     });
 
+  const updateHead = (id: string, change: (head: SessionHead) => SessionHead): SessionHead =>
+    locked(() => {
+      prepareWrite();
+      const current = readHead(id);
+      if (!current) throw new Error(`no session with id ${id}`);
+      const next = change(current);
+      assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
+      writeHead({ ...next, turns: [] });
+      return next;
+    });
+
   /** A message brings a session back out of the archive, and with it what it hangs under (ADR 0055). */
   let returned = 0;
   const bringBack = (record: SessionRecord, entries: readonly TranscriptEntry[]): SessionRecord => {
@@ -978,6 +994,7 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     get,
     create,
     update,
+    updateHead,
     append,
     appendMany,
     keepPage,
@@ -1103,6 +1120,11 @@ function sanitizeTitles(record: SessionRecord): void {
     delete record.agentChild;
   if ('archivedAt' in record && (typeof record.archivedAt !== 'string' || record.archivedAt.trim() === ''))
     delete record.archivedAt;
+  if ('archivedBy' in record && (record.archivedBy !== 'age' || record.archivedAt === undefined))
+    delete record.archivedBy;
+  for (const key of ['favouriteAt', 'touchedAt'] as const)
+    if (key in record && (typeof record[key] !== 'string' || !Number.isFinite(Date.parse(record[key]))))
+      delete record[key];
   // Whatever a hand wrote there, it is read as the stricter of the two.
   if ('supervised' in record) record.supervised = true;
   if ('hostOnly' in record && record.hostOnly !== true) delete record.hostOnly;
