@@ -82,5 +82,7 @@ even in a worktree somebody's tool had made in a cache. A chat in the wrong fold
 - Relative paths from before the move mean the old folder. The agent is told.
 - A Lotsman from before this refuses a settings file with `startFolder`, as with every new key.
 - An older host does not know the call. The dialog says that Lotsman has to be restarted first.
+- The card says which servers the files name when the person decides. Files that change afterwards count from the next start of the
+  agent, as in every folder a chat is in: whoever can write them there needs no move for it.
 - That a chat was asked is kept in memory only: after a restart of Lotsman its agent may propose once more.
 - Open: changing the folder of a chat on a paired device.
