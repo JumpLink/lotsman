@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-31 15:32+0100\n"
+"POT-Creation-Date: 2026-12-31 16:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -86,7 +86,7 @@ msgstr ""
 #: packages/core/src/agents/program-view.ts:167
 #: packages/page/src/window/link-question.ts:82
 #: packages/widget/src/adapter-dialog.ts:191
-#: packages/widget/src/chat-reset.ts:157 packages/widget/src/chat.ts:3394
+#: packages/widget/src/chat-reset.ts:157 packages/widget/src/chat.ts:3412
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/sign-in-dialog.ts:62
@@ -229,7 +229,7 @@ msgid "Still running: {names}"
 msgstr ""
 
 #: packages/core/src/agent-session.ts:3331
-#: packages/core/src/agent-session.ts:3583
+#: packages/core/src/agent-session.ts:3586
 msgid "Its folder cannot be changed now."
 msgstr ""
 
@@ -267,13 +267,13 @@ msgstr ""
 
 #: packages/core/src/agent-session.ts:3530
 #: packages/core/src/agent-session.ts:3548
-#: packages/core/src/agent-session.ts:3621
 #: packages/core/src/agent-session.ts:3626
+#: packages/core/src/agent-session.ts:3631 packages/widget/src/chat.ts:3404
 msgid "Another chat was opened meanwhile."
 msgstr ""
 
 #: packages/core/src/agent-session.ts:3531
-#: packages/core/src/agent-session.ts:3622
+#: packages/core/src/agent-session.ts:3627
 msgid "The chat was closed meanwhile."
 msgstr ""
 
@@ -283,22 +283,22 @@ msgid ""
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3593 packages/widget/src/chat.ts:3353
+#: packages/core/src/agent-session.ts:3594 packages/widget/src/chat.ts:3353
 msgid ""
 "The agent is still working or waits for your answer. Change the folder when "
 "it has finished."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3596
+#: packages/core/src/agent-session.ts:3597 packages/widget/src/chat.ts:3402
 msgid "Work still runs in the background. Change the folder when it has ended."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3635
+#: packages/core/src/agent-session.ts:3640
 msgid ""
 "The chat could not be opened in {folder}, so it stays where it was: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:4596
+#: packages/core/src/agent-session.ts:4601
 #: packages/core/src/host/child-chat.ts:256
 msgid "The message did not go through: {reason}"
 msgstr ""
@@ -4028,7 +4028,7 @@ msgstr ""
 #: packages/widget/src/adapter-dialog.ts:130
 #: packages/widget/src/adapter-dialog.ts:216
 #: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:3338
-#: packages/widget/src/chat.ts:3384 packages/widget/src/failure-dialog.ts:19
+#: packages/widget/src/chat.ts:3386 packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
 #: packages/widget/src/login-dialog.ts:244
@@ -4264,36 +4264,36 @@ msgstr ""
 msgid "The account was not changed"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3356
+#: packages/widget/src/chat.ts:3358
 msgid ""
 "Restart the app first: the part that runs the chats is still an older "
 "version."
 msgstr ""
 
-#: packages/widget/src/chat.ts:3383
+#: packages/widget/src/chat.ts:3385
 msgid "The folder was not changed"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3593 packages/widget/src/composer.ts:137
+#: packages/widget/src/chat.ts:3611 packages/widget/src/composer.ts:137
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:3836
+#: packages/widget/src/chat.ts:3854
 msgid "You confirm that in the window."
 msgstr ""
 
-#: packages/widget/src/chat.ts:4032
+#: packages/widget/src/chat.ts:4050
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:4337
+#: packages/widget/src/chat.ts:4355
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:4448
+#: packages/widget/src/chat.ts:4466
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 

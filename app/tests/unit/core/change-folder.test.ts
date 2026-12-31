@@ -26,6 +26,7 @@ function chat(
     readonly agentId?: string;
     readonly news?: FolderNews;
     readonly own?: boolean;
+    readonly graceMs?: number;
     readonly agent?: FixtureAgentOptions;
     /** What the agent there answers, when it is not the first one. */
     readonly there?: FixtureAgentOptions;
@@ -54,6 +55,7 @@ function chat(
     command: { id: 'claude', title: 'Agent', program: 'agent', args: [] },
     now: () => new Date(START + ++tick * 1000).toISOString(),
     inlinePermissions: true,
+    closeGraceMs: options.graceMs ?? 5_000,
     events: {
       onSnapshot: () => {},
       onEntries: () => {},
@@ -215,6 +217,30 @@ export default async () => {
       expect(h.log).toStrictEqual(['open']);
       h.agents[0]!.releaseTurn();
       await turn;
+    });
+
+    await it('unless the turn may end for it: what waited goes to the agent in the new folder', async () => {
+      const h = chat({ agent: { holdTurn: true }, there: { holdTurn: false }, graceMs: 20 });
+      const turn = h.session.prompt('this belongs elsewhere');
+      await until(() => h.agents[0] !== undefined && h.agents[0].prompts.length > 0);
+      const moving = h.session.changeFolder(THERE, false, true);
+      const waiting = h.session.prompt('and one more thing');
+      await Promise.all([turn, moving, waiting]);
+      expect(h.log).toStrictEqual(['open', 'close', 'open', `save ${THERE}`, `told ${THERE}`]);
+      expect(h.agents.map((agent) => agent.prompts.length)).toStrictEqual([1, 1]);
+      expect(h.sent()).toContain('and one more thing');
+      expect(JSON.stringify(h.turns)).not.toContain('exited');
+    });
+
+    await it('a turn that ends by itself is not stopped', async () => {
+      const h = chat({ agent: { holdTurn: true } });
+      const turn = h.session.prompt('this belongs elsewhere');
+      await until(() => h.agents[0] !== undefined && h.agents[0].prompts.length > 0);
+      const moving = h.session.changeFolder(THERE, false, true);
+      h.agents[0]!.releaseTurn();
+      await Promise.all([turn, moving]);
+      expect(h.agents[0]!.calls('session/cancel').length).toBe(0);
+      expect(h.record().cwd).toBe(THERE);
     });
 
     await it('while a script runs in the background, unless the person lets it end', async () => {

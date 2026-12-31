@@ -3576,18 +3576,19 @@ export class AgentSession {
    *
    * In the order of `changeAccount`, and refused where that is. The record changes only once the agent has loaded
    * the session there; until then every failure, a crash included, leaves the chat where it was.
+   *
+   * `endTurn`: the running turn may end for it. It gets a moment to end by itself, then it is stopped. A message
+   * that waited behind it goes to the agent in the new folder.
    */
-  async changeFolder(to: string, endTasks = false): Promise<void> {
+  async changeFolder(to: string, endTasks = false, endTurn = false): Promise<void> {
     const session = this.#session;
     if (!session || session.agentChild || !this.#keepsFolder)
       throw new Error(_('Its folder cannot be changed now.'));
     if (
-      this.#turn ||
+      (!endTurn && (this.#turn || this.permissionWaiting || this.confirmations.pending().length > 0)) ||
       this.#rewinding ||
       this.#movingSession ||
-      this.#toSubagents > 0 ||
-      this.permissionWaiting ||
-      this.confirmations.pending().length > 0
+      this.#toSubagents > 0
     )
       throw new Error(
         _('The agent is still working or waits for your answer. Change the folder when it has finished.'),
@@ -3612,11 +3613,15 @@ export class AgentSession {
   }
 
   async #changeFolderNow(session: BoundSession, to: string): Promise<void> {
-    this.#noteEndedTasks(session.id);
     const stop = new AbortController();
     this.#stopMove = stop;
     const moved: BoundSession = { ...session, cwd: to };
     try {
+      if (this.#turn && !this.permissionWaiting)
+        await Promise.race([this.#turn, this.#after(this.#closeGraceMs)]);
+      this.#noteEndedTasks(session.id);
+      if (this.#turn || this.permissionWaiting || this.confirmations.pending().length > 0)
+        await this.#stopAndRetire();
       await this.#retireAfterPrevious();
       if (this.#session !== session) throw new Error(_('Another chat was opened meanwhile.'));
       if (stop.signal.aborted) throw new Error(_('The chat was closed meanwhile.'));
