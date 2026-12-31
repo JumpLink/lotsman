@@ -3389,6 +3389,22 @@ export class LotsmanChat extends Adw.Bin {
     }
   }
 
+  /**
+   * Go on in the folder `to`, which the person chose on a card the agent asked for (ADR 0068). The turn that asked
+   * ends for it. Throws why the chat stayed.
+   */
+  async moveToFolder(to: string): Promise<void> {
+    const session = this.openSessionId;
+    const asks = this.#agent.tasksRunning && this.#runningTasks.length > 0;
+    // Answered from another device, nobody may be here to see a dialog.
+    const isRefused = asks && (!this.get_mapped() || !(await this.#mayEndTasks('folder')));
+    if (isRefused)
+      throw new Error(_('Work still runs in the background. Change the folder when it has ended.'));
+    if (session === null || this.openSessionId !== session)
+      throw new Error(_('Another chat was opened meanwhile.'));
+    await this.#agent.changeFolder(to, asks, true);
+  }
+
   /** Whether the person lets what runs in the background end for the change. Cancel is what Escape means. */
   #mayEndTasks(change: 'account' | 'folder' = 'account'): Promise<boolean> {
     const { heading, body, confirm } = endTasksQuestion(this.#runningTasks, change);
