@@ -51,8 +51,8 @@ a relay between them can read nothing (ADR 0059).
    the requests on; an agent, a session or another device as the caller is refused. As for every setting, a program that runs as
    the person could write the file and read the keyring itself. That is not new.
 8. **What is received is a stranger's text.** At most 64 KiB, known groups and fields only, each checked by the rules of the settings file. What is
-   not known or not valid is left out and named on the card. A key is at most 500 visible ASCII characters, and only for a name that was
-   offered and wanted. One card per device at a time, and a growing pause after a no, as for offered sessions (ADR 0040).
+   not known or not valid is left out and named on the card. A speech key is at most 500 visible ASCII characters, that of an MCP server 4000 (it may
+   be a signed token), and only for a name that was offered and wanted. One card per device at a time, and a growing pause after a no, as for offered sessions (ADR 0040).
 9. **Only what the person set travels.** A setting on its default is not sent and changes nothing. Nothing is deleted on the receiver. What is there
    already and differs is replaced only where the card says so: single choices (the voice) yes, **a key or an MCP server of the same
    name only with a switch of its own, off at first**.
@@ -75,8 +75,13 @@ a relay between them can read nothing (ADR 0059).
 
 ### MCP servers, agents and models
 
-11. **An MCP server** shows its command or address on the card. One whose command is not found there arrives switched off, with the reason. Its secret
-    headers count as keys.
+11. **An MCP server** shows all that decides what runs on the card: command, arguments, variables, or address and headers. Each has a switch, off at
+    first where it would replace another one of that name.
+    - One whose command is not found there arrives switched off, with the reason. So does one at `localhost`: that is a program of the other computer.
+    - Its secret headers count as keys and come with it, or not at all.
+    - **A key never stands beside an address it was not meant for.** The keyring files a header's key under the server's name. So a server that is
+      replaced loses its key and its sign-in before the new address is written, also when none comes along, and *Undo* brings all three back together.
+    - Servers a package brought, and switches over them, stay on their computer. Two servers that differ only in their switches are the same.
 12. **A model or an agent** the receiver does not offer is left out and named.
 
 ### Versions
