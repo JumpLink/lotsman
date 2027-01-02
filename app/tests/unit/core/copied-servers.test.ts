@@ -15,6 +15,7 @@ const SLOT = 'mcp/remote/Authorization';
 
 const all = (card: CopyCard): CopyYes => ({
   servers: card.servers.map(({ name }) => name),
+  raises: [],
   replaceKeys: card.storedKeys,
 });
 const pcWith = (servers: readonly GlobalMcpEntry[], keys: Setup['keys'] = {}): Setup => ({
@@ -118,7 +119,7 @@ export default async () => {
         settings: { mcpServers: [ELSEWHERE] },
         keys: { [SLOT]: key('mine') },
         commands: ['tool-mcp'],
-        answer: () => ({ servers: ['tool'], replaceKeys: [] }),
+        answer: () => ({ servers: ['tool'], raises: [], replaceKeys: [] }),
       };
       await withPair(
         { pc: pcWith([TOOL, REMOTE], { [SLOT]: key('pc') }), phone },

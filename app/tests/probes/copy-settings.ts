@@ -102,6 +102,13 @@ const pc: ReturnType<typeof copyDevice> = copyDevice(folder('pc'), 'Test PC', {
     conversationPatience: 'short',
     readAloud: true,
     speakPromised: true,
+    newChat: {
+      agent: { id: 'claude', source: 'host' },
+      byAgent: { claude: { model: 'large', effort: 'high' }, opencode: { model: 'some/model' } },
+    },
+    contextLimits: { claude: 200_000 },
+    autoArchiveDays: 30,
+    permissionMode: 'auto',
     mcpServers: [
       { name: 'notes', command: 'notes-mcp', args: ['--folder', 'my notes'] },
       { name: 'drawings', command: '/opt/synthetic/bin/drawings-mcp', args: [] },
@@ -119,6 +126,7 @@ const phone: ReturnType<typeof copyDevice> = copyDevice(folder('phone'), 'Test P
   settings: { hearing: { provider: 'mistral' }, mcpServers: [remote('https://mcp.example.net/')] },
   keys: { elevenlabs: key('mine'), 'mcp/tickets/Authorization': key('old') },
   commands: ['notes-mcp'],
+  agents: { claude: ['large'] },
   call: wire(PHONE, 'Test Phone', 'Test PC', () => pc),
   answer: (card) => askForCopy(phoneWindow, { ...card, leftOut: ['somethingNew'] }, 60_000),
 });
@@ -148,6 +156,12 @@ void (async () => {
   const rows = findAll(dialog, (w) => w instanceof Adw.ActionRow && w.activatable) as Adw.ActionRow[];
   rows.find((row) => /.Test Phone/.test(row.title))?.emit('activated');
   await shoot(pcWindow, '2-what');
+  const sending = findAll(openAlert(pcWindow), (w) => w instanceof Adw.SwitchRow) as Adw.SwitchRow[];
+  check(
+    sending.filter((row) => row.visible && !row.active).length === 1 && sending.at(-1)?.active === false,
+    'everything is on but Auto',
+  );
+  sending.at(-1)!.active = true;
   choose(pcWindow, 'yes');
   await pause(300);
   check(phone.cards.length === 1, 'the other device shows a card');
@@ -155,8 +169,8 @@ void (async () => {
   await shoot(phoneWindow, '4-card');
   const switches = findAll(openAlert(phoneWindow), (w) => w instanceof Adw.SwitchRow) as Adw.SwitchRow[];
   check(
-    switches.map(({ active }) => active).join() === 'true,true,false,false',
-    'new servers are on; the server and the key it has are replaced only with a switch, off at first',
+    switches.map(({ active }) => active).join() === 'false,true,true,false,false',
+    'Auto is off; new servers are on; the server and the key it has are replaced only with a switch, off at first',
   );
   for (const row of switches) row.active = true;
   check(!phone.ring.has('elbic'), 'no key before the yes');
