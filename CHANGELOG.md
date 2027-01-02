@@ -38,6 +38,9 @@ and also records changes that are not a release of their own.
   in the main session and in a new chat, never in a chat deep in its work or with a long history. It changes nothing without your yes, and "Keep" is remembered;
   "Offer a faster model" in Preferences asks again. After the conversation a button takes you back to the model and effort you had. The fast model
   hands bigger work to sessions on a stronger one.
+- A voice can laugh, sigh or whisper where it fits, when it is one that knows how: ElevenLabs from Eleven v3 on and Mistral's Voxtral TTS 3
+  (ADR 0069). In a conversation the agent may put one of a few directions before a sentence, and is asked to do so rarely. You never see or hear
+  the direction itself. Tried against stand-ins only.
 - Below the field for a speech service's key there is a way to its key page, with what the key must be allowed to do for what you
   chose, and no more. After you store a key, the service is asked once, free of charge, whether it accepts it.
 
@@ -58,6 +61,7 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- Talking to a chat of a paired device: the agent there is told that you are speaking, and answers in short spoken sentences as it does at home.
 - "Download" in the question before a voice (or, on a metered connection, a speech model) is downloaded counted as a no, so the
   download never began.
 - When a voice service fails, the chat now says so and why. Until now it was only in the log.
