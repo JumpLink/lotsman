@@ -9,7 +9,7 @@ import Adw from '@girs/adw-1';
 import Gtk from '@girs/gtk-4.0';
 
 import { isVendorKey, keyNames, type CopyKey } from '../../core/copied-servers.ts';
-import { describeSettings } from '../../core/settings-copy.ts';
+import { describeSettings, inGroup, raisesIn, type CopyField } from '../../core/settings-copy.ts';
 import type { CopyCard, CopyOutcome, CopySent, CopyStock, CopyYes } from '../../core/settings-copy-desk.ts';
 import { missingWords } from '../../core/settings-copy-desk.ts';
 import { _, _n, fmt } from '../../i18n.ts';
@@ -72,14 +72,11 @@ export async function askWhatToCopy(
   to: string,
   stock: CopyStock,
 ): Promise<CopyStock | null> {
-  const lines = describeSettings(stock.settings);
   const { servers } = stock;
-  if (lines.length + servers.length + stock.keys.length === 0) {
+  if (Object.keys(stock.settings).length + servers.length + stock.keys.length === 0) {
     const nothing = new Adw.AlertDialog({
       heading: _('Nothing to Copy'),
-      body: _(
-        'Nothing that could be copied is set up on this device: no voice or listening of your choice, no MCP server, no key.',
-      ),
+      body: _('Everything on this device is as Lotsman came, and no MCP server and no key is stored.'),
     });
     await show(parent, nothing, { no: _('Close') }).answer;
     return null;
@@ -88,11 +85,28 @@ export async function askWhatToCopy(
     heading: fmt(_('Copy Settings to {device}?'), { device: to }),
     body: _('The other device shows what would change, and waits for a yes there.'),
   });
-  const speech = textRow(
-    new Adw.SwitchRow({ active: lines.length > 0, sensitive: lines.length > 0, subtitleLines: 0 }),
-    _('Speaking and listening'),
-    lines.length === 0 ? _('Nothing changed here') : shortened(lines),
-  );
+  const groups = [
+    { group: 'speech', title: _('Speaking and listening') },
+    { group: 'agents', title: _('Agents and models') },
+    { group: 'other', title: _('Other preferences') },
+  ] as const;
+  const switches = groups.flatMap(({ group, title }) => {
+    const settings = inGroup(stock.settings, group);
+    const words = describeSettings(settings);
+    if (words.length === 0) return [];
+    const row = textRow(new Adw.SwitchRow({ active: true, subtitleLines: 0 }), title, shortened(words));
+    return [{ row, settings }];
+  });
+  // Never in passing: agents that act without a question are asked about here as well as there.
+  const raises = raisesIn(stock.settings);
+  if (Object.keys(raises).length > 0) {
+    const row = textRow(
+      new Adw.SwitchRow({ subtitleLines: 0 }),
+      _('Auto: agents read and edit without asking'),
+      describeSettings(raises).join('\n'),
+    );
+    switches.push({ row, settings: raises });
+  }
   const mcp = textRow(
     new Adw.SwitchRow({ active: servers.length > 0, visible: servers.length > 0, subtitleLines: 0 }),
     _('MCP servers'),
@@ -109,15 +123,24 @@ export async function askWhatToCopy(
       keyNames(keys()),
     );
     withKeys.visible = length > 0;
-    dialog.set_response_enabled(YES, speech.active || mcp.active || (withKeys.active && length > 0));
+    dialog.set_response_enabled(
+      YES,
+      switches.some(({ row }) => row.active) || mcp.active || (withKeys.active && length > 0),
+    );
   };
-  dialog.extraChild = list([speech, mcp, withKeys], _('What is copied'));
+  const rows = [
+    ...switches.slice(0, 1).map(({ row }) => row),
+    mcp,
+    withKeys,
+    ...switches.slice(1).map(({ row }) => row),
+  ];
+  dialog.extraChild = list(rows, _('What is copied'));
   const shown = show(parent, dialog, { no: _('Cancel'), yes: _('Copy Settings') });
-  for (const row of [speech, mcp, withKeys]) row.connect('notify::active', follow);
+  for (const row of rows) row.connect('notify::active', follow);
   follow();
   if (!(await shown.answer)) return null;
   return {
-    settings: speech.active ? stock.settings : {},
+    settings: Object.assign({}, ...switches.flatMap(({ row, settings }) => (row.active ? [settings] : []))),
     servers: mcp.active ? servers : [],
     keys: withKeys.active ? keys() : [],
   };
@@ -185,6 +208,14 @@ export async function askForCopy(
   const changes = card.changes.map(({ title, from, to }) =>
     textRow(new Adw.ActionRow({ subtitleLines: 0 }), title, fmt(_('{from} → {to}'), { from, to })),
   );
+  const raises = card.raises.map(({ field, title, from, to }) => ({
+    field,
+    row: textRow(
+      new Adw.SwitchRow({ subtitleLines: 0 }),
+      title,
+      `${fmt(_('{from} → {to}'), { from, to })}\n${_('Agents here would read and edit without asking you.')}`,
+    ),
+  }));
   const servers = card.servers.map(({ name, words, was, off }) => ({
     name,
     row: textRow(
@@ -209,26 +240,37 @@ export async function askForCopy(
       _('One is stored here already'),
     ),
   }));
-  const leftOut =
-    card.leftOut.length > 0
+  const without = [
+    ...(card.notHere.length > 0
+      ? [fmt(_('Not on this device: {names}'), { names: card.notHere.join(', ') })]
+      : []),
+    ...(card.leftOut.length > 0
       ? [
-          textRow(
-            new Adw.ActionRow({ subtitleLines: 0 }),
-            _('Left out'),
-            fmt(_('This Lotsman does not know it or cannot use it: {names}'), {
-              names: card.leftOut.join(', '),
-            }),
-          ),
+          fmt(_('This Lotsman does not know it or cannot use it: {names}'), {
+            names: card.leftOut.join(', '),
+          }),
         ]
+      : []),
+  ];
+  const leftOut =
+    without.length > 0
+      ? [textRow(new Adw.ActionRow({ subtitleLines: 0 }), _('Left out'), without.join('\n'))]
       : [];
   // What runs here and the keys first: on a phone the end of the list has to be scrolled to.
   dialog.extraChild = list(
-    [...servers.map(({ row }) => row), ...replace.map(({ row }) => row), ...added, ...changes, ...leftOut],
+    [
+      ...raises.map(({ row }) => row),
+      ...servers.map(({ row }) => row),
+      ...replace.map(({ row }) => row),
+      ...added,
+      ...changes,
+      ...leftOut,
+    ],
     _('What would change'),
   );
   const shown = show(parent, dialog, { no: _('Not Now'), yes: _('Use Them Here') });
   if (changes.length + added.length === 0) {
-    const choices = [...servers, ...replace];
+    const choices = [...raises, ...servers, ...replace];
     const follow = (): void =>
       dialog.set_response_enabled(
         YES,
@@ -242,6 +284,7 @@ export async function askForCopy(
   clearTimeout(timer);
   if (!yes) return null;
   return {
+    raises: raises.flatMap(({ field, row }): CopyField[] => (row.active ? [field] : [])),
     servers: servers.flatMap(({ name, row }) => (row.active ? [name] : [])),
     replaceKeys: replace.flatMap(({ key, row }) => (row.active ? [key] : [])),
   };

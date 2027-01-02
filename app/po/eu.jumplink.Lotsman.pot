@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2027-01-02 18:16+0100\n"
+"POT-Creation-Date: 2027-01-02 18:28+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -83,7 +83,7 @@ msgstr ""
 
 #: app/src/core/account-state.ts:312
 #: app/src/frontends/gui/continue-strip.ts:114
-#: app/src/frontends/gui/copy-dialogs.ts:229
+#: app/src/frontends/gui/copy-dialogs.ts:271
 msgid "Not Now"
 msgstr ""
 
@@ -272,7 +272,7 @@ msgstr ""
 #: app/src/core/restart-agent.ts:39 app/src/core/session-reset.ts:139
 #: app/src/frontends/gui/accounts-page.ts:301
 #: app/src/frontends/gui/chat-folders.ts:114
-#: app/src/frontends/gui/copy-dialogs.ts:115
+#: app/src/frontends/gui/copy-dialogs.ts:138
 #: app/src/frontends/gui/delete-dialog.ts:44
 #: app/src/frontends/gui/devices-page.ts:238
 #: app/src/frontends/gui/devices-page.ts:356
@@ -706,8 +706,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:362 app/src/frontends/gui/window.ts:4571
-#: app/src/frontends/gui/window.ts:5517
+#: app/src/core/session-host.ts:362 app/src/frontends/gui/window.ts:4573
+#: app/src/frontends/gui/window.ts:5519
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -785,200 +785,322 @@ msgstr ""
 msgid "Start Over"
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:160
+#: app/src/core/settings-copy-desk.ts:170
 msgid "Nobody said yes on {device}."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:166
+#: app/src/core/settings-copy-desk.ts:176
 msgid "{device} fetched the settings and then said nothing more. Look there."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:191
+#: app/src/core/settings-copy-desk.ts:201
 msgid "This copy was withdrawn, or it took too long. Start it again."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:199
+#: app/src/core/settings-copy-desk.ts:209
 msgid "{device} did not answer. Is it still connected?"
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:246
+#: app/src/core/settings-copy-desk.ts:256
 msgid "You withdrew it."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:276
+#: app/src/core/settings-copy-desk.ts:286
 msgid "{device} could not apply the settings."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:277
+#: app/src/core/settings-copy-desk.ts:287
 msgid "{device} said no. Nothing changed there."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:294
+#: app/src/core/settings-copy-desk.ts:304
 msgid "{device} is already asking about a copy from here."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:297
+#: app/src/core/settings-copy-desk.ts:307
 msgid ""
 "The last copy to {device} came to nothing. Wait a while, then try again."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:300
+#: app/src/core/settings-copy-desk.ts:310
 msgid "{device} could not read what was sent."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:303
+#: app/src/core/settings-copy-desk.ts:315
 msgid ""
 "The settings file on {device} has a problem, so nothing is copied into it."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:314
+#: app/src/core/settings-copy-desk.ts:326
 msgid "The keyring on {device} did not answer."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:321
+#: app/src/core/settings-copy-desk.ts:336
 msgid "There is nothing in it that would change {device}."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:374
-#: app/src/frontends/gui/copy-dialogs.ts:162
+#: app/src/core/settings-copy-desk.ts:337
+msgid "Nothing of it can be used on {device}. It has not got: {names}."
+msgstr ""
+
+#: app/src/core/settings-copy-desk.ts:397
+#: app/src/frontends/gui/copy-dialogs.ts:185
 msgid "Nothing Was Copied"
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:399
-#: app/src/frontends/gui/copy-dialogs.ts:162
+#: app/src/core/settings-copy-desk.ts:425
+#: app/src/frontends/gui/copy-dialogs.ts:185
 msgid "Settings Copied"
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:405
+#: app/src/core/settings-copy-desk.ts:431
 msgid ""
 "This device could store only a part of it. Look at the keys and the voice in "
 "Preferences."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:407
+#: app/src/core/settings-copy-desk.ts:433
 msgid ""
 "Something changed here while the question was open. Start the copy again."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:408
+#: app/src/core/settings-copy-desk.ts:434
 msgid "This device could not store them. It is as it was before."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:524
+#: app/src/core/settings-copy-desk.ts:552
 msgid "You can undo it under Preferences → Devices for seven days."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:526
+#: app/src/core/settings-copy-desk.ts:554
 msgid "The settings from {device} are in use here now."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:534
+#: app/src/core/settings-copy-desk.ts:562
 msgid "These API keys did not come along: {services}."
 msgstr ""
 
-#: app/src/core/settings-copy.ts:233
+#: app/src/core/settings-copy.ts:274
 msgid "{setting}: {value}"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:255 app/src/frontends/gui/preferences.ts:1445
+#: app/src/core/settings-copy.ts:303 app/src/frontends/gui/preferences.ts:1445
 msgid "Listening"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:257 app/src/frontends/gui/preferences.ts:1467
+#: app/src/core/settings-copy.ts:305 app/src/frontends/gui/preferences.ts:1467
 #: app/src/frontends/gui/preferences.ts:1511
 msgid "Voice"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:259
+#: app/src/core/settings-copy.ts:307
 msgid "Pause before a message is sent"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:261
+#: app/src/core/settings-copy.ts:309
 msgid "Silence that ends a sentence"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:263
+#: app/src/core/settings-copy.ts:311
 msgid "Silence that ends a conversation"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:265
+#: app/src/core/settings-copy.ts:313
 msgid "Read answers aloud"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:267
+#: app/src/core/settings-copy.ts:315
 msgid "Answers in a conversation"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:269
+#: app/src/core/settings-copy.ts:317
 msgid "Send a dictation by itself"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:271 app/src/frontends/gui/preferences.ts:1337
+#: app/src/core/settings-copy.ts:319 app/src/frontends/gui/preferences.ts:1337
 msgid "Offer a faster model"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:273 app/src/frontends/gui/preferences.ts:1363
+#: app/src/core/settings-copy.ts:321 app/src/frontends/gui/preferences.ts:1363
 msgid "Tell me afterwards too"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:275
+#: app/src/core/settings-copy.ts:323
 msgid "Silent hours"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:281
+#: app/src/core/settings-copy.ts:325 app/src/frontends/gui/preferences.ts:419
+#: app/src/frontends/gui/preferences.ts:426
+#: app/src/frontends/gui/preferences.ts:1155
+#: app/src/frontends/gui/remote-sessions.ts:584
+#: app/src/frontends/gui/start-card.ts:48
+msgid "Agent"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:327
+msgid "New chats start with"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:329 app/src/frontends/gui/preferences.ts:975
+msgid "Name sessions with"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:331 app/src/frontends/gui/preferences.ts:1105
+msgid "When memory runs low"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:333 app/src/frontends/gui/preferences.ts:640
+msgid "Context limit"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:335
+msgid "MCP servers of the agents’ own files"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:337 app/src/frontends/gui/preferences.ts:608
+msgid "Questions"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:339 app/src/frontends/gui/preferences.ts:900
+msgid "Archive chats by themselves"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:341 app/src/frontends/gui/preferences.ts:923
+msgid "Remove working folders of archived chats"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:343
+msgid "New versions of agents"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:345
+msgid "Lotsman’s own tools for agents"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:347
+msgid "Agents may start and reach sessions"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:349
+msgid "Agents talking to agents"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:351
+msgid "Mode of new chats"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:353 app/src/frontends/gui/preferences.ts:946
+msgid "Go on in Auto after a restart"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:359
 msgid "On"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:281 app/src/frontends/gui/preferences.ts:1015
+#: app/src/core/settings-copy.ts:359 app/src/core/settings-copy.ts:396
+#: app/src/core/settings-copy.ts:400 app/src/core/settings-copy.ts:426
+#: app/src/frontends/gui/preferences.ts:1015
 #: app/src/frontends/gui/preferences.ts:1124
 msgid "Off"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:284 app/src/frontends/gui/preferences.ts:251
+#: app/src/core/settings-copy.ts:362 app/src/frontends/gui/preferences.ts:251
 msgid "On this device"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:291
+#: app/src/core/settings-copy.ts:369
 msgid "As the pause says"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:295 app/src/frontends/gui/preferences.ts:893
+#: app/src/core/settings-copy.ts:373 app/src/core/settings-copy.ts:416
+#: app/src/frontends/gui/preferences.ts:893
 msgid "Never"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:300
+#: app/src/core/settings-copy.ts:378
 msgid "Written"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:300
+#: app/src/core/settings-copy.ts:378
 msgid "Spoken"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:309
+#: app/src/core/settings-copy.ts:387
 msgid "{from}:00 to {to}:00"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:314
+#: app/src/core/settings-copy.ts:390 app/src/core/settings-copy.ts:447
+#: app/src/core/settings-view.ts:169
+msgid "Automatic"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:395 app/src/frontends/gui/preferences.ts:1018
+msgid "The session's own agent"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:400 app/src/frontends/gui/preferences.ts:1125
+msgid "Offer it"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:400 app/src/frontends/gui/preferences.ts:1127
+msgid "Start it by itself"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:410 app/src/frontends/gui/preferences.ts:362
+msgid "Answer window"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:410 app/src/frontends/gui/preferences.ts:357
+msgid "Notification"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:416
+msgid "After {n} day"
+msgid_plural "After {n} days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/core/settings-copy.ts:426
+msgid "All"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:426
+msgid "Only the main session"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:431
+msgid "Every session, at most {hops} in a row and {sends} a minute"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:432
+msgid "Only their own sessions, at most {hops} in a row and {sends} a minute"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:454
+msgid "The agent’s own"
+msgstr ""
+
+#: app/src/core/settings-copy.ts:458
 msgid "{n} s"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:318 app/src/frontends/gui/preferences.ts:239
+#: app/src/core/settings-copy.ts:462 app/src/frontends/gui/preferences.ts:239
 msgid "Short pause"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:320 app/src/frontends/gui/preferences.ts:239
+#: app/src/core/settings-copy.ts:464 app/src/frontends/gui/preferences.ts:239
 msgid "Normal pause"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:321 app/src/frontends/gui/preferences.ts:239
+#: app/src/core/settings-copy.ts:465 app/src/frontends/gui/preferences.ts:239
 msgid "Long pause"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:326 app/src/frontends/gui/preferences.ts:278
+#: app/src/core/settings-copy.ts:470 app/src/frontends/gui/preferences.ts:278
 msgid "Local voice"
 msgstr ""
 
-#: app/src/core/settings-copy.ts:327 app/src/frontends/gui/preferences.ts:290
+#: app/src/core/settings-copy.ts:471 app/src/frontends/gui/preferences.ts:290
 msgid "Pocket server"
 msgstr ""
 
@@ -1012,10 +1134,6 @@ msgstr ""
 
 #: app/src/core/settings-view.ts:149
 msgid "Not known to this version of Lotsman"
-msgstr ""
-
-#: app/src/core/settings-view.ts:169
-msgid "Automatic"
 msgstr ""
 
 #: app/src/core/settings-view.ts:170
@@ -1813,7 +1931,7 @@ msgstr ""
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:313 app/src/frontends/gui/main.ts:673
+#: app/src/frontends/cli/listen.ts:313 app/src/frontends/gui/main.ts:674
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
@@ -2477,8 +2595,8 @@ msgstr ""
 
 #: app/src/frontends/gui/accounts-page.ts:327
 #: app/src/frontends/gui/answer-window.ts:47
-#: app/src/frontends/gui/copy-dialogs.ts:84
-#: app/src/frontends/gui/copy-dialogs.ts:168
+#: app/src/frontends/gui/copy-dialogs.ts:81
+#: app/src/frontends/gui/copy-dialogs.ts:191
 #: app/src/frontends/gui/delete-dialog.ts:79
 #: app/src/frontends/gui/devices-page.ts:220
 #: app/src/frontends/gui/reset-dialog.ts:43
@@ -2725,7 +2843,7 @@ msgid "Continue All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:118
-#: app/src/frontends/gui/window.ts:3505 app/src/frontends/gui/window.ts:4546
+#: app/src/frontends/gui/window.ts:3507 app/src/frontends/gui/window.ts:4548
 msgid "OK"
 msgstr ""
 
@@ -2856,135 +2974,152 @@ msgid ""
 "“Always” does the same after every restart. You can change it in Preferences."
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:79
+#: app/src/frontends/gui/copy-dialogs.ts:78
 msgid "Nothing to Copy"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:81
+#: app/src/frontends/gui/copy-dialogs.ts:79
 msgid ""
-"Nothing that could be copied is set up on this device: no voice or listening "
-"of your choice, no MCP server, no key."
+"Everything on this device is as Lotsman came, and no MCP server and no key "
+"is stored."
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:88
+#: app/src/frontends/gui/copy-dialogs.ts:85
 msgid "Copy Settings to {device}?"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:89
+#: app/src/frontends/gui/copy-dialogs.ts:86
 msgid "The other device shows what would change, and waits for a yes there."
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:93
+#: app/src/frontends/gui/copy-dialogs.ts:89
 msgid "Speaking and listening"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:94
-msgid "Nothing changed here"
+#: app/src/frontends/gui/copy-dialogs.ts:90
+msgid "Agents and models"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:98
+#: app/src/frontends/gui/copy-dialogs.ts:91
+msgid "Other preferences"
+msgstr ""
+
+#: app/src/frontends/gui/copy-dialogs.ts:105
+msgid "Auto: agents read and edit without asking"
+msgstr ""
+
+#: app/src/frontends/gui/copy-dialogs.ts:112
 #: app/src/frontends/gui/mcp-page.ts:120
 msgid "MCP servers"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:108
+#: app/src/frontends/gui/copy-dialogs.ts:122
 msgid "With {n} API key"
 msgid_plural "With {n} API keys"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:114
+#: app/src/frontends/gui/copy-dialogs.ts:137
 msgid "What is copied"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:115
+#: app/src/frontends/gui/copy-dialogs.ts:138
 msgid "Copy Settings"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:129
+#: app/src/frontends/gui/copy-dialogs.ts:152
 msgid "and {n} more"
 msgid_plural "and {n} more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:143
+#: app/src/frontends/gui/copy-dialogs.ts:166
 msgid "Say Yes on {device}"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:144
+#: app/src/frontends/gui/copy-dialogs.ts:167
 msgid "Lotsman shows there what would change. Nothing is copied before that."
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:146
+#: app/src/frontends/gui/copy-dialogs.ts:169
 msgid "Withdraw"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:160
+#: app/src/frontends/gui/copy-dialogs.ts:183
 msgid "{device} uses them now."
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:178
+#: app/src/frontends/gui/copy-dialogs.ts:201
 msgid ""
 "This device has no keyring, so the API keys for {services} do not come along."
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:182
+#: app/src/frontends/gui/copy-dialogs.ts:205
 msgid "{device} wants to copy settings here"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:183
+#: app/src/frontends/gui/copy-dialogs.ts:206
 msgid "This would change:"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:186
+#: app/src/frontends/gui/copy-dialogs.ts:209
+#: app/src/frontends/gui/copy-dialogs.ts:216
 msgid "{from} → {to}"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:192
+#: app/src/frontends/gui/copy-dialogs.ts:216
+msgid "Agents here would read and edit without asking you."
+msgstr ""
+
+#: app/src/frontends/gui/copy-dialogs.ts:223
 msgid "MCP server {name}"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:192
+#: app/src/frontends/gui/copy-dialogs.ts:223
 msgid "Replace the MCP server {name}"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:196
+#: app/src/frontends/gui/copy-dialogs.ts:227
 msgid "Here: {words}"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:196
+#: app/src/frontends/gui/copy-dialogs.ts:227
 msgid "New: {words}"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:202
+#: app/src/frontends/gui/copy-dialogs.ts:233
 msgid "New in the keyring"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:208
+#: app/src/frontends/gui/copy-dialogs.ts:239
 msgid "Replace the {service} API key"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:209
+#: app/src/frontends/gui/copy-dialogs.ts:240
 msgid "One is stored here already"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:217
-msgid "Left out"
+#: app/src/frontends/gui/copy-dialogs.ts:245
+msgid "Not on this device: {names}"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:218
+#: app/src/frontends/gui/copy-dialogs.ts:249
 msgid "This Lotsman does not know it or cannot use it: {names}"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:227
+#: app/src/frontends/gui/copy-dialogs.ts:257
+msgid "Left out"
+msgstr ""
+
+#: app/src/frontends/gui/copy-dialogs.ts:269
 msgid "What would change"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:229
+#: app/src/frontends/gui/copy-dialogs.ts:271
 msgid "Use Them Here"
 msgstr ""
 
-#: app/src/frontends/gui/copy-dialogs.ts:250
+#: app/src/frontends/gui/copy-dialogs.ts:293
 #: app/src/frontends/gui/preferences.ts:1564
 msgid "{service} API key"
 msgstr ""
@@ -3128,8 +3263,7 @@ msgstr ""
 
 #: app/src/frontends/gui/devices-page.ts:370
 msgid ""
-"Voice, listening, MCP servers and their keys, so you need not set them up "
-"again"
+"Voice, MCP servers, keys and preferences, so you need not set them up again"
 msgstr ""
 
 #: app/src/frontends/gui/devices-page.ts:372
@@ -3149,8 +3283,8 @@ msgid "Settings copied from {device}"
 msgstr ""
 
 #: app/src/frontends/gui/devices-page.ts:399
-#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:3446
-#: app/src/frontends/gui/window.ts:3505
+#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:3448
+#: app/src/frontends/gui/window.ts:3507
 msgid "Undo"
 msgstr ""
 
@@ -3461,16 +3595,16 @@ msgstr ""
 msgid "Choose the folder for this chat"
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:539
+#: app/src/frontends/gui/main.ts:540
 msgid "Can be switched only with Lotsman’s Pi extension"
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:672
+#: app/src/frontends/gui/main.ts:673
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:1204
+#: app/src/frontends/gui/main.ts:1216
 msgid ""
 "Lotsman is an AI assistant for your computer that works with different "
 "providers. It answers questions, works on your files and takes care of tasks "
@@ -4403,16 +4537,8 @@ msgid ""
 "next question."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:357
-msgid "Notification"
-msgstr ""
-
 #: app/src/frontends/gui/preferences.ts:358
 msgid "Buttons answer in a window, or allow and decline at once."
-msgstr ""
-
-#: app/src/frontends/gui/preferences.ts:362
-msgid "Answer window"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:363
@@ -4437,28 +4563,12 @@ msgstr ""
 msgid "Preferences"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:419
-#: app/src/frontends/gui/preferences.ts:426
-#: app/src/frontends/gui/preferences.ts:1155
-#: app/src/frontends/gui/remote-sessions.ts:584
-#: app/src/frontends/gui/start-card.ts:48
-msgid "Agent"
-msgstr ""
-
 #: app/src/frontends/gui/preferences.ts:557
 msgid "Could not read the settings: {reason}"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:600
 msgid "The earlier settings file was moved to {path}."
-msgstr ""
-
-#: app/src/frontends/gui/preferences.ts:608
-msgid "Questions"
-msgstr ""
-
-#: app/src/frontends/gui/preferences.ts:640
-msgid "Context limit"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:648
@@ -4540,14 +4650,6 @@ msgstr ""
 msgid "After 1 month"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:900
-msgid "Archive chats by themselves"
-msgstr ""
-
-#: app/src/frontends/gui/preferences.ts:923
-msgid "Remove working folders of archived chats"
-msgstr ""
-
 #: app/src/frontends/gui/preferences.ts:925
 msgid ""
 "An hour after you archive a chat with a working folder of its own, Lotsman "
@@ -4556,19 +4658,11 @@ msgid ""
 "cannot be made again, you are asked first."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:946
-msgid "Go on in Auto after a restart"
-msgstr ""
-
 #: app/src/frontends/gui/preferences.ts:948
 msgid ""
 "After a restart or a crash, a session that ran in Auto goes on in Auto "
 "without asking you, even while you are away. A session in Manual stays in "
 "Manual."
-msgstr ""
-
-#: app/src/frontends/gui/preferences.ts:975
-msgid "Name sessions with"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:996
@@ -4591,10 +4685,6 @@ msgstr ""
 msgid "Sessions keep their first line as the title."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1018
-msgid "The session's own agent"
-msgstr ""
-
 #: app/src/frontends/gui/preferences.ts:1020
 msgid ""
 "The same agent and model as the session, so the text goes nowhere it has not "
@@ -4610,10 +4700,6 @@ msgstr ""
 msgid "{model} is a free hosted model, and a free model never names a session."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1105
-msgid "When memory runs low"
-msgstr ""
-
 #: app/src/frontends/gui/preferences.ts:1106
 msgid "An agent can look for the cause. It asks before it does anything."
 msgstr ""
@@ -4623,15 +4709,7 @@ msgid "Lotsman only shows what uses the memory."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:1125
-msgid "Offer it"
-msgstr ""
-
-#: app/src/frontends/gui/preferences.ts:1125
 msgid "You start it with a button on the page Memory Use."
-msgstr ""
-
-#: app/src/frontends/gui/preferences.ts:1127
-msgid "Start it by itself"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:1128
@@ -4668,8 +4746,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:1219
 #: app/src/frontends/gui/session-list.ts:231
-#: app/src/frontends/gui/window.blp:257 app/src/frontends/gui/window.ts:2821
-#: app/src/frontends/gui/window.ts:3988
+#: app/src/frontends/gui/window.blp:257 app/src/frontends/gui/window.ts:2823
+#: app/src/frontends/gui/window.ts:3990
 msgid "Main session"
 msgstr ""
 
@@ -4975,7 +5053,7 @@ msgid "Change Folder or Branch"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:539
-#: app/src/frontends/gui/window.ts:2338
+#: app/src/frontends/gui/window.ts:2340
 msgid "New session"
 msgstr ""
 
@@ -5002,7 +5080,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:607
-#: app/src/frontends/gui/window.ts:1885
+#: app/src/frontends/gui/window.ts:1887
 msgid "Start"
 msgstr ""
 
@@ -5134,7 +5212,7 @@ msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:154
 #: app/src/frontends/gui/window.blp:193 app/src/frontends/gui/window.blp:393
-#: app/src/frontends/gui/window.ts:3593
+#: app/src/frontends/gui/window.ts:3595
 msgid "Unarchive"
 msgstr ""
 
@@ -5633,71 +5711,71 @@ msgid "Another conversation is waiting for you"
 msgstr ""
 
 #: app/src/frontends/gui/window.ts:1204 app/src/frontends/gui/window.ts:1207
-#: app/src/frontends/gui/window.ts:3057 app/src/frontends/gui/window.ts:3073
+#: app/src/frontends/gui/window.ts:3059 app/src/frontends/gui/window.ts:3075
 msgid "Details"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3057
+#: app/src/frontends/gui/window.ts:3059
 msgid "Got it"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3239
+#: app/src/frontends/gui/window.ts:3241
 msgid "The folder could not be opened: {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3243
+#: app/src/frontends/gui/window.ts:3245
 msgid "it is not there"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3309
+#: app/src/frontends/gui/window.ts:3311
 msgid "Session ID copied"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3336
+#: app/src/frontends/gui/window.ts:3338
 msgid "Back to {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3366
+#: app/src/frontends/gui/window.ts:3368
 msgid "The chat it belongs to is just being closed. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3379
+#: app/src/frontends/gui/window.ts:3381
 msgid "Tell the subagent “{name}”:"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4308
+#: app/src/frontends/gui/window.ts:4310
 msgid "{n} chat stayed where it was"
 msgid_plural "{n} chats stayed where they were"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/window.ts:4322
+#: app/src/frontends/gui/window.ts:4324
 msgid "Subagent of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4413
+#: app/src/frontends/gui/window.ts:4415
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4420 app/src/frontends/gui/window.ts:4508
+#: app/src/frontends/gui/window.ts:4422 app/src/frontends/gui/window.ts:4510
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4423 app/src/frontends/gui/window.ts:4522
+#: app/src/frontends/gui/window.ts:4425 app/src/frontends/gui/window.ts:4524
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4426
+#: app/src/frontends/gui/window.ts:4428
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4435 app/src/frontends/gui/window.ts:4492
+#: app/src/frontends/gui/window.ts:4437 app/src/frontends/gui/window.ts:4494
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4523
+#: app/src/frontends/gui/window.ts:4525
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 

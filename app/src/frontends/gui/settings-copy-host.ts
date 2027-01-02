@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import type { CopyCall, CopyReply, CopyRequest } from '@lotsman/core';
 
+import type { AgentsHere } from '../../core/copied-agents.ts';
 import { mcpKeyParts, type CopyKey } from '../../core/copied-servers.ts';
 import type { GlobalMcpServer } from '../../core/global-mcp.ts';
 import { SettingsCopyDesk, type CopyCard, type CopyYes } from '../../core/settings-copy-desk.ts';
@@ -27,6 +28,8 @@ export interface SettingsCopyHostOptions {
   readonly save: (settings: Settings) => void;
   /** The MCP servers packages brought to this computer. */
   readonly systemServers: () => readonly GlobalMcpServer[];
+  /** The agents of this device and their models. */
+  readonly agents: AgentsHere;
   /** Whether a command is found where sessions run. */
   readonly finds: (command: string) => Promise<boolean>;
   /** A copy or an undo is done, settings and keys: the next session gets the servers as they are now. */
@@ -82,7 +85,7 @@ function keyringOf({ keys, secrets }: SettingsCopyHostOptions): UndoKeys {
 }
 
 export function settingsCopyHost(options: SettingsCopyHostOptions): SettingsCopyHost {
-  const { here, read, save, keys, call, systemServers, finds, applied } = options;
+  const { here, read, save, call, systemServers, agents, finds, applied } = options;
   const ring = keyringOf(options);
   const now = options.now ?? (() => Date.now());
   const undo = new CopyUndo({
@@ -100,6 +103,7 @@ export function settingsCopyHost(options: SettingsCopyHostOptions): SettingsCopy
     undo,
     call,
     systemServers,
+    agents,
     finds,
     applied,
     keys: ring,

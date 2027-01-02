@@ -19,6 +19,7 @@ app/src/core/continuation-queue.ts
 app/src/core/continuation-text.ts
 app/src/core/continue-sessions.ts
 app/src/core/control-inbox.ts
+app/src/core/copied-agents.ts
 app/src/core/copied-servers.ts
 app/src/core/death-count.ts
 app/src/core/desk-host.ts

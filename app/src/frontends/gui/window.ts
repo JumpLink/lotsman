@@ -1711,10 +1711,10 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /**
-   * Settings about speaking and listening came from another device, or were taken back (ADR 0070): the chats read
-   * the service and the pauses anew each time, the next chat starts with the rest.
+   * Settings came from another device, or were taken back (ADR 0070): what this window keeps of them follows. An open
+   * chat reads the speech service and the pauses anew each time; the next chat starts with the rest. Its mode stays.
    */
-  speechSettingsChanged(settings: Settings): void {
+  settingsCopied(settings: Settings): void {
     const { conversationIdleSeconds: _idle, conversationEndOfTurnMs: _end, ...others } = this.#options;
     this.#options = {
       ...others,
@@ -1728,6 +1728,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (this.#readAloud !== undefined) this.#readAloud = settings.readAloud === true;
     if (this.#textOnly !== undefined) this.#textOnly = settings.textOnly === true;
     if (this.#dictationAutoSend !== undefined) this.#dictationAutoSend = settings.dictationAutoSend !== false;
+    if (this.#permissionMode !== undefined) this.#permissionMode = settings.permissionMode ?? 'manual';
+    this.#newSessionMemory = settings.newChat ?? EMPTY_NEW_SESSION_MEMORY;
     for (const chat of this.#pool.all) chat.hearingChanged();
   }
 
