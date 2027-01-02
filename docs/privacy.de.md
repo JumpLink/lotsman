@@ -41,7 +41,7 @@ Lotsman läuft ohne Sandbox. Das Flatpak bittet um Zugriff auf alle deine Dateie
 
 ## 4. Passwörter und Schlüssel
 
-Der Schlüssel für einen Sprachdienst im Netz sowie Token und geheime Header von MCP-Servern liegen im Schlüsselbund deines Desktops, nicht in einer Datei ([speech-keyring.ts](https://github.com/JumpLink/lotsman/blob/v0.12.0/app/src/frontends/gui/speech-keyring.ts), [mcp-keyring.ts](https://github.com/JumpLink/lotsman/blob/v0.12.0/app/src/frontends/gui/mcp-keyring.ts)). Meldest du dich bei einem Modellanbieter an, speichert der Agent die Anmeldung. Lotsman reicht einen API-Schlüssel an den Agenten weiter und behält ihn nicht.
+Der Schlüssel für einen Sprachdienst im Netz sowie Token und geheime Header von MCP-Servern liegen im Schlüsselbund deines Desktops, nicht in einer Datei ([speech-keyring.ts](https://github.com/JumpLink/lotsman/blob/v0.12.0/app/src/frontends/gui/speech-keyring.ts), [mcp-keyring.ts](https://github.com/JumpLink/lotsman/blob/v0.12.0/app/src/frontends/gui/mcp-keyring.ts)). Meldest du dich bei einem Modellanbieter an, speichert der Agent die Anmeldung. Lotsman reicht einen API-Schlüssel an den Agenten weiter und behält ihn nicht. Speicherst du einen Schlüssel für einen Sprachdienst, fragt Lotsman diesen Dienst einmal, ob er ihn annimmt; gesendet wird nur der Schlüssel ([speech-key.ts](https://github.com/JumpLink/lotsman/blob/main/packages/core/src/speech-key.ts)).
 
 ## 5. Verbindungen, die Lotsman von sich aus aufbaut
 

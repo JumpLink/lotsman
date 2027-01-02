@@ -12,7 +12,7 @@ import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import type { HearingVendor, SpeechProviderSettings, SpeechVoice } from '@lotsman/core';
+import type { HearingVendor, KeyVerdict, SpeechProviderSettings, SpeechVoice } from '@lotsman/core';
 
 import { PreferencesDialog, type PreferencesActions } from '../../src/frontends/gui/preferences.ts';
 import { initI18n } from '../../src/i18n-gettext.ts';
@@ -46,6 +46,8 @@ let speech: SpeechProviderSettings = { provider: 'local' };
 let hearing: HearingVendor | null = null;
 let account: SpeechVoice[] | string = 'ElevenLabs does not accept the API key';
 const heard: string[] = [];
+let verdict: KeyVerdict = 'works';
+const checked: string[] = [];
 const keys = new Map<string, string>();
 const voice = (id: string, name: string, about: string, own = false, fits = true): SpeechVoice => ({
   id,
@@ -74,6 +76,12 @@ const actions: PreferencesActions = {
     lookup: async (provider) => keys.get(provider) ?? null,
     store: async (provider, key) => void keys.set(provider, key),
     clear: async (provider) => void keys.delete(provider),
+  },
+  checkSpeechKey: async (vendor, use) => {
+    checked.push(`${vendor}${use.hearing ? ' hearing' : ''}${use.voice ? ' voice' : ''}`);
+    const answer = verdict;
+    await pause(150);
+    return answer;
   },
   speechVoices: {
     list: async () => {
@@ -139,6 +147,46 @@ void (async () => {
   check('the pause is told for who hears', /elbic/.test(pauses()), true);
   await scrollTo(/^(On this device|Auf diesem Gerät)$/);
   await shoot('listening');
+  const type = async (key: string): Promise<void> => {
+    const entry = rows().find((one) => one instanceof Adw.PasswordEntryRow) as Adw.PasswordEntryRow;
+    entry.set_text(key);
+    entry.emit('apply');
+    await pause(50);
+  };
+  const needs = (service: string) =>
+    (row(new RegExp(`^(Get a key from|Schlüssel bei) ${service}`)) as Adw.ActionRow | undefined)?.subtitle;
+  check('the key page is offered, with what to allow', /Speech to text/.test(needs('elbic') ?? ''), true);
+  await type('synthetic-key-0001');
+  check('it says that it checks', shows(/^(Checking the key|Schlüssel wird geprüft)/), true);
+  await pause(300);
+  check(
+    'the service accepts it',
+    [checked, shows(/(accepts the key|Schlüssel an)\.$/)],
+    [['elbic hearing'], true],
+  );
+  await scrollTo(/^elbic.(API|Schlüssel)/);
+  await shoot('key-works');
+  verdict = 'refused';
+  await type('synthetic-key-0002');
+  await pause(300);
+  check('or not', shows(/(not accept the key|Schlüssel nicht an)\.$/), true);
+  await shoot('key-refused');
+  // An answer that comes after the key was taken out again is about nothing.
+  verdict = 'works';
+  await type('synthetic-key-0003');
+  await type('');
+  await pause(300);
+  check(
+    'a key taken out again is not spoken of',
+    shows(/(the key|den Schlüssel .*an|geprüft …?)\.?$/),
+    false,
+  );
+  check('and it is gone', [...keys.keys()], []);
+  verdict = 'unreachable';
+  await type('synthetic-key-0004');
+  await pause(300);
+  check('stored, when nobody answers', shows(/(The key is stored|ist gespeichert)\./), true);
+  await shoot('key-unreachable');
   pick(/^Mistral$/);
   await pause(300);
   check('another one hears, with a key of its own', [hearing, keyRows()], ['mistral', ['Mistral']]);
@@ -166,8 +214,15 @@ void (async () => {
     [hearing, speech, keyRows()],
     ['elbic', { provider: 'elevenlabs' }, ['elbic', 'ElevenLabs']],
   );
+  check(
+    'ElevenLabs needs what a voice needs',
+    /Text to Speech.*Voices/.test(needs('ElevenLabs') ?? ''),
+    true,
+  );
   await scrollTo(/^(Local voice|Lokale Stimme)$/);
   await shoot('chosen');
+  await scrollTo(/^(Get a key from|Schlüssel bei) ElevenLabs/);
+  await shoot('chosen-key');
   (row(/^(Voice|Stimme)$/) as Adw.ActionRow | undefined)?.emit('activated');
   await pause(700);
   await shoot('refused');

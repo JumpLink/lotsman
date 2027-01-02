@@ -104,6 +104,10 @@ The person prefers services from Europe where there are good ones, and wants a c
     whose token is refreshed. The source is asked before every connection and every sentence, and can say "not connected" or "sign in
     again". One credential per vendor serves hearing and voice. It may name a project, which elbic takes as `project_id`; the docs say
     of it only that its dictionaries apply, not that the cost is booked there ([6]). A key belongs to one project anyway.
+    **Getting a key** (`speech-key.ts`): a row opens the vendor's key page and names the permissions needed for what is chosen. After
+    storing, one free request asks whether the vendor knows the key: elbic `GET /v1/voices?limit=1` (its list of models is public and
+    proves nothing), Mistral `GET /v1/models`, ElevenLabs `GET /v1/voices`. A key made for hearing alone is refused the voices, and that
+    refusal says that it is known. So "accepts the key" is all that is said: whether it may also hear shows the first conversation.
     Where the vendors differ:
 
     | | elbic | Mistral | ElevenLabs |

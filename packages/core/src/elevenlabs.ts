@@ -83,7 +83,7 @@ export function elevenLabsSpeechRequest(
 export function elevenLabsProblem(status: number, body = ''): Error {
   const service = VENDOR_NAMES.elevenlabs;
   if (/quota_exceeded|insufficient_credits/.test(body)) return creditUsedUp(service);
-  if (/missing_permissions/.test(body)) return speechRefusal(service, 403)!;
+  if (/missing_permissions|insufficient_permissions/.test(body)) return speechRefusal(service, 403)!;
   // The service says 403 for a key it does not know, too.
   if (status === 403) return speechRefusal(service, 401)!;
   if (status === 404 || /voice_not_found/.test(body))

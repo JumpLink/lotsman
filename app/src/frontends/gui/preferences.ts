@@ -45,8 +45,12 @@ import {
   parseTokenCount,
   HEARING_VENDORS,
   hearingProtocol,
+  KEY_PAGES,
+  keyNeeds,
   VENDOR_NAMES,
   type HearingVendor,
+  type KeyUse,
+  type KeyVerdict,
   type SpeechVendor,
   speechSettingsProblem,
   type SpeechProviderId,
@@ -126,6 +130,8 @@ export interface PreferencesActions {
     store(vendor: SpeechVendor, key: string): Promise<void>;
     clear(vendor: SpeechVendor): Promise<void>;
   };
+  /** Whether the service accepts the key just stored. Absent: it is stored, and no more is said. */
+  readonly checkSpeechKey?: (vendor: SpeechVendor, use: KeyUse) => Promise<KeyVerdict>;
   /** The voices of the ElevenLabs account (ADR 0069). Absent: none can be chosen. */
   readonly speechVoices?: VoicesPageActions;
   /** Who names a session its agent did not name (ADR 0039). Absent: no Session names group. */
@@ -314,6 +320,18 @@ function radioRows(
     for (const { check, active } of checks) if (active()) check.active = true;
   };
 }
+
+const verdictLine = (verdict: KeyVerdict, service: string): string =>
+  fmt(
+    verdict === 'works'
+      ? _('{service} accepts the key.')
+      : verdict === 'refused'
+        ? _('{service} does not accept the key.')
+        : verdict === 'no-voices'
+          ? _('{service} accepts the key, but it may not read the voices.')
+          : _('The key is stored. {service} could not be reached to check it.'),
+    { service },
+  );
 
 const namingLine = () =>
   _(
@@ -1385,14 +1403,13 @@ export class PreferencesDialog {
       this.#showNoteLater();
     };
     const groups: Adw.PreferencesGroup[] = [];
-    const keyRow = (group: Adw.PreferencesGroup, vendor: SpeechVendor, needed: () => boolean): void => {
+    const keyRows = (group: Adw.PreferencesGroup, vendor: SpeechVendor, needed: () => boolean): void => {
       if (!speechKeys) return;
-      const { row, refresh } = this.#keyRow(speechKeys, vendor);
-      shows.push(() => {
-        row.visible = needed();
-        if (row.visible) refresh();
-      });
-      group.add(row);
+      const { rows, show } = this.#keyRows(speechKeys, vendor);
+      shows.push(() =>
+        show(needed() ? { hearing: hearing === vendor, voice: speech.provider === vendor } : null),
+      );
+      for (const row of rows) group.add(row);
     };
     if (saveHearing) {
       const group = new Adw.PreferencesGroup({ title: _('Listening'), description: hearingLine() });
@@ -1412,7 +1429,7 @@ export class PreferencesDialog {
           })),
         ),
       );
-      for (const vendor of HEARING_VENDORS) keyRow(group, vendor, () => hearing === vendor);
+      for (const vendor of HEARING_VENDORS) keyRows(group, vendor, () => hearing === vendor);
       shows.push(() => this.#describePauses(hearing));
       groups.push(group);
     }
@@ -1439,7 +1456,7 @@ export class PreferencesDialog {
         ),
       );
       for (const vendor of ['elevenlabs', 'mistral'] as const)
-        keyRow(group, vendor, () => speech.provider === vendor && hearing !== vendor);
+        keyRows(group, vendor, () => speech.provider === vendor && hearing !== vendor);
       this.#voiceRows(group, () => speech, save, shows);
       groups.push(group);
     }
@@ -1504,27 +1521,68 @@ export class PreferencesDialog {
     group.add(voice);
   }
 
-  /** A service's API key: it goes into the keyring and never comes back into the window. */
-  #keyRow(
+  /**
+   * A service's API key, which goes into the keyring and never comes back into the window; what the service says to
+   * it; and where to get one. `show(null)` hides them. A sign-in through the browser would be one more row here.
+   */
+  #keyRows(
     keys: NonNullable<PreferencesActions['speechKeys']>,
     vendor: SpeechVendor,
-  ): { readonly row: Adw.PasswordEntryRow; readonly refresh: () => void } {
+  ): { readonly rows: readonly Gtk.Widget[]; readonly show: (use: KeyUse | null) => void } {
     const service = VENDOR_NAMES[vendor];
     const title = (stored: boolean): string =>
       fmt(stored ? _('{service} API key (stored in the keyring)') : _('{service} API key'), { service });
     const row = new Adw.PasswordEntryRow({ title: title(false), showApplyButton: true });
-    // Asked each time the row is shown: the same key may have been typed for the other choice.
-    const refresh = (): void =>
-      void keys.lookup(vendor).then((stored) => row.set_title(title(Boolean(stored))));
+    const verdict = new Adw.ActionRow({ useMarkup: false, visible: false });
+    const mark = new Gtk.Image();
+    verdict.add_prefix(mark);
+    const uri = KEY_PAGES[vendor];
+    const page = new Adw.ActionRow({
+      title: fmt(_('Get a key from {service}'), { service }),
+      useMarkup: false,
+      activatable: true,
+      tooltipText: uri,
+    });
+    page.add_suffix(new Gtk.Image({ iconName: 'adw-external-link-symbolic' }));
+    page.connect('activated', () =>
+      new Gtk.UriLauncher({ uri }).launch(page.get_root() as Gtk.Window | null, null, null),
+    );
+    let use: KeyUse | null = null;
+    // An answer about an older key, or for another choice, is not shown.
+    let asked = 0;
+    const forget = (): void => {
+      asked++;
+      verdict.visible = false;
+    };
+    const say = (text: string, icon: string): void => {
+      verdict.title = text;
+      mark.iconName = icon;
+      verdict.visible = true;
+    };
+    const check = (wanted: KeyUse): void => {
+      const { checkSpeechKey } = this.#actions;
+      if (!checkSpeechKey) return;
+      const mine = ++asked;
+      say(_('Checking the key …'), 'content-loading-symbolic');
+      void checkSpeechKey(vendor, wanted).then((found) => {
+        if (mine !== asked) return;
+        say(
+          verdictLine(found, service),
+          found === 'works' ? 'object-select-symbolic' : 'dialog-warning-symbolic',
+        );
+      });
+    };
     row.connect('apply', () => {
       const text = row.get_text().trim();
       row.set_text('');
+      forget();
       const done = text === '' ? keys.clear(vendor) : keys.store(vendor, text);
       done.then(
         () => {
           row.set_title(title(text !== ''));
           this.#error = null;
           this.#showNoteLater();
+          if (text !== '' && use) check(use);
         },
         (error: unknown) =>
           this.#showError(
@@ -1534,7 +1592,18 @@ export class PreferencesDialog {
           ),
       );
     });
-    return { row, refresh };
+    return {
+      rows: [row, verdict, page],
+      show: (next) => {
+        if (next?.hearing !== use?.hearing || next?.voice !== use?.voice) forget();
+        use = next;
+        row.visible = page.visible = next !== null;
+        if (!next) return;
+        page.subtitle = keyNeeds(vendor, next);
+        // Asked each time: the same key may have been typed for the other choice.
+        void keys.lookup(vendor).then((stored) => row.set_title(title(Boolean(stored))));
+      },
+    };
   }
 
   #showNoteLater(): void {

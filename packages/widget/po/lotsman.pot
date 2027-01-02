@@ -3350,6 +3350,28 @@ msgstr ""
 msgid "The agent did not take it now, your messages stay queued."
 msgstr ""
 
+#: packages/core/src/speech-key.ts:41
+msgid "Under “API keys” there. It only needs the permission “Speech to text”."
+msgstr ""
+
+#: packages/core/src/speech-key.ts:43
+msgid "Any key will do: there are no permissions to choose."
+msgstr ""
+
+#: packages/core/src/speech-key.ts:45
+msgid "It only needs the permission “Speech to Text”."
+msgstr ""
+
+#: packages/core/src/speech-key.ts:47
+msgid ""
+"It needs the permissions “Speech to Text”, “Text to Speech” and “Voices” "
+"(read)."
+msgstr ""
+
+#: packages/core/src/speech-key.ts:48
+msgid "It needs the permissions “Text to Speech” and “Voices” (read)."
+msgstr ""
+
 #: packages/core/src/speech-stream.ts:33
 msgid "the speech server did not answer in time"
 msgstr ""

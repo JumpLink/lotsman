@@ -246,7 +246,7 @@ import { dictationFromHook } from './dictation-hook.ts';
 import { installHoldActions, installListenAction } from './hold-actions.ts';
 import { realDictation, withHostedHearing } from './dictation-engine.ts';
 import { appSpeechFromHook } from './speech-hook.ts';
-import { elevenLabsVoices, realSpeech, sayOnce, withHostedSpeech } from './speech-engine.ts';
+import { checkSpeechKey, elevenLabsVoices, realSpeech, sayOnce, withHostedSpeech } from './speech-engine.ts';
 import { cachedKeyring, storedAccess } from './speech-keyring.ts';
 import { loadPriel } from './priel.ts';
 import type { AccountsPageActions } from './accounts-page.ts';
@@ -1549,6 +1549,7 @@ const status = await runAdwaitaApp({
           return result;
         },
         speechKeys,
+        checkSpeechKey: (vendor, use) => checkSpeechKey(vendor, use, speechAccess),
         speechVoices: {
           list: () => elevenLabsVoices(() => speechAccess('elevenlabs')),
           listen: (voice, text, signal) =>

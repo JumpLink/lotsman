@@ -31,6 +31,8 @@ and also records changes that are not a release of their own.
   the keyring, and a voice from your account, chosen by name and heard before. It speaks from the first piece of sound on, and the
   voice on this device takes over when the service is slow, refuses or is lost. ElevenLabs receives the text of each answer. A
   profile marked local-only never uses it. Tried against a stand-in, not with a real account yet.
+- Below the field for a speech service's key there is a way to its key page, with what the key must be allowed to do for what you
+  chose, and no more. After you store a key, the service is asked once, free of charge, whether it accepts it.
 
 ### Changed
 

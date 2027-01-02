@@ -256,6 +256,7 @@ import hearingSocket from './unit/core/hearing-socket.test.ts';
 import hearingVendors from './unit/core/hearing-vendors.test.ts';
 import hostedHearing from './unit/core/hosted-hearing.test.ts';
 import hostedSpeech from './unit/core/hosted-speech.test.ts';
+import speechKey from './unit/core/speech-key.test.ts';
 import speechStream from './unit/core/speech-stream.test.ts';
 import voiceSetup from './unit/core/voice-setup.test.ts';
 import pushToTalk from './unit/core/push-to-talk.test.ts';
@@ -540,6 +541,7 @@ run({
   hearingVendors,
   hostedHearing,
   hostedSpeech,
+  speechKey,
   speechStream,
   voiceSetup,
   pushToTalk,
