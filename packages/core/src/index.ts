@@ -2022,12 +2022,20 @@ export {
   ELEVENLABS_API,
   ELEVENLABS_SAMPLE_RATE,
   ELEVENLABS_SPEECH_MODEL,
-  SpeechRefused,
-  elevenLabsHeaders,
   elevenLabsProblem,
   parseElevenLabsVoices,
   type SpeechVoice,
 } from './elevenlabs.ts';
+export {
+  speechAccess,
+  SpeechRefused,
+  VENDOR_NAMES,
+  type NoAccess,
+  type SpeechAccess,
+  type SpeechAccessSource,
+  type SpeechCredential,
+  type SpeechVendor,
+} from './speech-vendor.ts';
 export { firstToSpeak, PieceBuffer, type RaceOptions } from './speech-stream.ts';
 export {
   HostedSpeech,
@@ -2146,6 +2154,7 @@ export {
   handsFreeOffered,
   isTap,
   listenSwitch,
+  type ConversationBinding,
   type ConversationEngine,
   type EchoCancel,
   type HandsFreeEnd,
@@ -2156,6 +2165,35 @@ export {
   type StreamingRecognizer,
   type UtteranceRefiner,
 } from './hands-free.ts';
+export {
+  hostedConversationEngine,
+  HostedRecognizer,
+  wordsAfter,
+  HEARING_TICK_MS,
+  KEEP_SECONDS,
+  STALL_MS,
+  type HearingSocket,
+  type HostedHearingOptions,
+  type OpenHearingSocket,
+} from './hosted-hearing.ts';
+export {
+  pcm16,
+  type HearingEnd,
+  type HearingEvent,
+  type HearingHow,
+  type HearingProtocol,
+  type HearingTalk,
+} from './hearing-protocol.ts';
+export {
+  HEARING_VENDORS,
+  hearingProtocol,
+  isHearingVendor,
+  type HearingSettings,
+  type HearingVendor,
+} from './hearing-vendors.ts';
+export { elbicHearing } from './elbic-hearing.ts';
+export { elevenLabsHearing } from './elevenlabs-hearing.ts';
+export { mistralHearing } from './mistral-hearing.ts';
 export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
 export {
   TALK_WORDS_MAX,

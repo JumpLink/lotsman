@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2027-01-02 10:07+0100\n"
+"POT-Creation-Date: 2027-01-02 15:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -86,7 +86,7 @@ msgstr ""
 #: packages/core/src/agents/program-view.ts:167
 #: packages/page/src/window/link-question.ts:82
 #: packages/widget/src/adapter-dialog.ts:191
-#: packages/widget/src/chat-reset.ts:157 packages/widget/src/chat.ts:3419
+#: packages/widget/src/chat-reset.ts:157 packages/widget/src/chat.ts:3432
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/sign-in-dialog.ts:62
@@ -268,7 +268,7 @@ msgstr ""
 #: packages/core/src/agent-session.ts:3530
 #: packages/core/src/agent-session.ts:3548
 #: packages/core/src/agent-session.ts:3626
-#: packages/core/src/agent-session.ts:3631 packages/widget/src/chat.ts:3411
+#: packages/core/src/agent-session.ts:3631 packages/widget/src/chat.ts:3424
 msgid "Another chat was opened meanwhile."
 msgstr ""
 
@@ -283,13 +283,13 @@ msgid ""
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3594 packages/widget/src/chat.ts:3360
+#: packages/core/src/agent-session.ts:3594 packages/widget/src/chat.ts:3373
 msgid ""
 "The agent is still working or waits for your answer. Change the folder when "
 "it has finished."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3597 packages/widget/src/chat.ts:3409
+#: packages/core/src/agent-session.ts:3597 packages/widget/src/chat.ts:3422
 msgid "Work still runs in the background. Change the folder when it has ended."
 msgstr ""
 
@@ -846,7 +846,7 @@ msgstr ""
 msgid "The agent exited. Your next message restarts it."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:244 packages/widget/src/chat.ts:2684
+#: packages/core/src/composer-state.ts:244 packages/widget/src/chat.ts:2697
 msgid "Stopped."
 msgstr ""
 
@@ -1974,35 +1974,15 @@ msgstr ""
 msgid "Used within a day"
 msgstr ""
 
-#: packages/core/src/elevenlabs.ts:28
-msgid "no API key is stored for ElevenLabs"
-msgstr ""
-
-#: packages/core/src/elevenlabs.ts:29
-msgid "the stored API key is not valid"
+#: packages/core/src/elevenlabs-hearing.ts:97
+msgid "the terms of ElevenLabs have not been accepted in the account"
 msgstr ""
 
 #: packages/core/src/elevenlabs.ts:90
-msgid "the credit of the ElevenLabs account is used up"
-msgstr ""
-
-#: packages/core/src/elevenlabs.ts:92
-msgid "the API key does not allow this at ElevenLabs"
-msgstr ""
-
-#: packages/core/src/elevenlabs.ts:93
-msgid "ElevenLabs does not accept the API key"
-msgstr ""
-
-#: packages/core/src/elevenlabs.ts:95
 msgid "ElevenLabs does not know this voice any more"
 msgstr ""
 
-#: packages/core/src/elevenlabs.ts:96
-msgid "too many requests to ElevenLabs at once"
-msgstr ""
-
-#: packages/core/src/elevenlabs.ts:97
+#: packages/core/src/elevenlabs.ts:92
 msgid "ElevenLabs answered with error {status}"
 msgstr ""
 
@@ -2299,19 +2279,19 @@ msgid ""
 "it to try things out."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:468 packages/core/src/push-to-talk.ts:194
+#: packages/core/src/hands-free.ts:503 packages/core/src/push-to-talk.ts:194
 msgid "The voice policy allows only engines on this machine."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:578
+#: packages/core/src/hands-free.ts:614
 msgid "No speech model."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:983
+#: packages/core/src/hands-free.ts:1020
 msgid "The microphone delivers no sound."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:1560 packages/core/src/waiting-phrases.ts:25
+#: packages/core/src/hands-free.ts:1605 packages/core/src/waiting-phrases.ts:25
 msgid "Mmh…"
 msgstr ""
 
@@ -2319,13 +2299,13 @@ msgstr ""
 msgid "Tap to stop the conversation."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:37 packages/core/src/mic-view.ts:77
-#: packages/core/src/talk-view.ts:106
+#: packages/core/src/hands-free-view.ts:37 packages/core/src/mic-view.ts:97
+#: packages/core/src/talk-view.ts:117
 msgid "No sound. Opening again…"
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:37 packages/core/src/mic-view.ts:79
-#: packages/core/src/talk-view.ts:106
+#: packages/core/src/hands-free-view.ts:37 packages/core/src/mic-view.ts:99
+#: packages/core/src/talk-view.ts:117
 msgid "Starting… just speak."
 msgstr ""
 
@@ -2333,7 +2313,7 @@ msgstr ""
 msgid "Send what was heard now."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:56 packages/core/src/talk-view.ts:145
+#: packages/core/src/hands-free-view.ts:56 packages/core/src/talk-view.ts:156
 msgid "Listening… I answer in writing."
 msgstr ""
 
@@ -2349,7 +2329,7 @@ msgstr ""
 msgid "Speaking… talk to interrupt."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:69 packages/core/src/mic-view.ts:83
+#: packages/core/src/hands-free-view.ts:69 packages/core/src/mic-view.ts:103
 msgid "Speaking…"
 msgstr ""
 
@@ -2365,54 +2345,74 @@ msgstr ""
 msgid "Waiting… {text}"
 msgstr ""
 
+#: packages/core/src/hearing-protocol.ts:80
+msgid "{service} broke off"
+msgstr ""
+
+#: packages/core/src/hearing-protocol.ts:82
+msgid "{service} cannot be reached"
+msgstr ""
+
 #: packages/core/src/host/agent-copies.ts:41
 msgid "it is not installed here"
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:103
+#: packages/core/src/hosted-hearing.ts:462
+msgid "{service} does not answer"
+msgstr ""
+
+#: packages/core/src/hosted-hearing.ts:513
+msgid "{service} is switched off"
+msgstr ""
+
+#: packages/core/src/hosted-hearing.ts:577
+msgid "This device listens now: {reason}."
+msgstr ""
+
+#: packages/core/src/hosted-hearing.ts:604
+msgid "Lotsman cannot hear you: {reason}. Your last words may be missing."
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:104
 msgid "Choose a voice. Until then the voice on this device speaks."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:106
+#: packages/core/src/hosted-speech.ts:107
 msgid "Type the address of the Pocket server."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:107
+#: packages/core/src/hosted-speech.ts:108
 msgid "The server address must start with http:// or https://."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:148
-msgid "no API key is stored for Mistral"
-msgstr ""
-
-#: packages/core/src/hosted-speech.ts:178
+#: packages/core/src/hosted-speech.ts:183
 msgid "the speech server is busy"
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:180
+#: packages/core/src/hosted-speech.ts:185
 msgid "the speech server refused the request ({status})"
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:182
+#: packages/core/src/hosted-speech.ts:187
 msgid "the speech server answered {status}"
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:190
-#: packages/core/src/hosted-speech.ts:193 packages/core/src/speech-stream.ts:81
+#: packages/core/src/hosted-speech.ts:195
+#: packages/core/src/hosted-speech.ts:198 packages/core/src/speech-stream.ts:83
 msgid "the speech server sent no audio"
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:480
+#: packages/core/src/hosted-speech.ts:485
 msgid "Speaking with the local voice: {reason}."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:481
+#: packages/core/src/hosted-speech.ts:486
 msgid ""
 "Lotsman cannot read this aloud: {reason}. There is no voice on this device "
 "to take over."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:498
+#: packages/core/src/hosted-speech.ts:503
 msgid "the sound cannot be played"
 msgstr ""
 
@@ -2566,16 +2566,20 @@ msgstr ""
 msgid "Dictating. Release to transcribe."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:89 packages/core/src/talk-view.ts:133
+#: packages/core/src/mic-view.ts:109 packages/core/src/talk-view.ts:144
 msgid "Stops listening soon…"
 msgstr ""
 
-#: packages/core/src/mic-view.ts:99 packages/core/src/talk-view.ts:143
+#: packages/core/src/mic-view.ts:119 packages/core/src/talk-view.ts:154
 msgid "Thinking… keep talking."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:100
+#: packages/core/src/mic-view.ts:123
 msgid "Listening…"
+msgstr ""
+
+#: packages/core/src/mic-view.ts:123 packages/core/src/talk-view.ts:83
+msgid "{service} listens…"
 msgstr ""
 
 #: packages/core/src/model-download.ts:22
@@ -3350,6 +3354,38 @@ msgstr ""
 msgid "the speech server did not answer in time"
 msgstr ""
 
+#: packages/core/src/speech-vendor.ts:51
+msgid "no API key is stored for {service}"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:54
+msgid "the sign-in at {service} has ended, please sign in again"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:68
+msgid "the stored API key is not valid"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:76
+msgid "{service} does not accept the API key"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:80
+msgid "the API key does not allow this at {service}"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:82
+msgid "too many requests to {service} at once"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:89
+msgid "the credit of the {service} account is used up"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:92
+msgid "{service} refused the request"
+msgstr ""
+
 #: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:831
 msgid "The session {title} is waiting for you."
 msgstr ""
@@ -3420,7 +3456,7 @@ msgid "{file} in {folder}"
 msgstr ""
 
 #: packages/core/src/spoken-question.ts:381 packages/widget/src/chat.ts:838
-#: packages/widget/src/chat.ts:2026
+#: packages/widget/src/chat.ts:2039
 msgid "A question waits on the screen."
 msgstr ""
 
@@ -3518,111 +3554,110 @@ msgid ""
 "same agent."
 msgstr ""
 
-#: packages/core/src/talk-view.ts:74
+#: packages/core/src/talk-view.ts:83 packages/core/src/talk-view.ts:97
+msgid "I am listening"
+msgstr ""
+
+#: packages/core/src/talk-view.ts:85
 msgid "A question for you"
 msgid_plural "{count} questions for you"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/talk-view.ts:78 packages/widget/src/talk-view.ts:186
+#: packages/core/src/talk-view.ts:89 packages/widget/src/talk-view.ts:186
 msgid "Show the text"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:86 packages/core/src/talk-view.ts:136
-#: packages/core/src/talk-view.ts:145
-msgid "I am listening"
-msgstr ""
-
-#: packages/core/src/talk-view.ts:87
+#: packages/core/src/talk-view.ts:98
 msgid "Release to send"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:95
+#: packages/core/src/talk-view.ts:106
 msgid "One moment…"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:96
+#: packages/core/src/talk-view.ts:107
 msgid "Your words are being written down"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:102
+#: packages/core/src/talk-view.ts:113
 msgid "End the conversation"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:115 packages/widget/src/composer.ts:118
+#: packages/core/src/talk-view.ts:126 packages/widget/src/composer.ts:118
 #: packages/widget/src/first-run-page.ts:34
 #: packages/widget/src/talk-view.ts:315
 msgid "Stop"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:123
+#: packages/core/src/talk-view.ts:134
 msgid "I am speaking"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:124
+#: packages/core/src/talk-view.ts:135
 msgid "Interrupt"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:136
+#: packages/core/src/talk-view.ts:147
 msgid "Go on, or I send it"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:137
+#: packages/core/src/talk-view.ts:148
 msgid "Send now"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:162 packages/core/src/talk-view.ts:181
-#: packages/core/src/talk-view.ts:190
+#: packages/core/src/talk-view.ts:173 packages/core/src/talk-view.ts:192
+#: packages/core/src/talk-view.ts:201
 msgid "Working…"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:162
+#: packages/core/src/talk-view.ts:173
 msgid "I cannot listen here"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:163
+#: packages/core/src/talk-view.ts:174
 msgid "Write a message"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:171
+#: packages/core/src/talk-view.ts:182
 msgid "That did not work"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:172 packages/widget/src/login-dialog.ts:248
+#: packages/core/src/talk-view.ts:183 packages/widget/src/login-dialog.ts:248
 #: packages/widget/src/login-dialog.ts:293
 #: packages/widget/src/provider-settings.ts:205
 msgid "Try again"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:181
+#: packages/core/src/talk-view.ts:192
 msgid "Set up speaking"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:182
+#: packages/core/src/talk-view.ts:193
 msgid "Load the model, {size}"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:182
+#: packages/core/src/talk-view.ts:193
 msgid "Load the model"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:190
+#: packages/core/src/talk-view.ts:201
 msgid "Ready"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:191
+#: packages/core/src/talk-view.ts:202
 msgid "Tap and speak"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:245
+#: packages/core/src/talk-view.ts:256
 msgid "The answer is in the text."
 msgstr ""
 
-#: packages/core/src/talk-view.ts:277
+#: packages/core/src/talk-view.ts:288
 msgid "A picture"
 msgstr ""
 
-#: packages/core/src/talk-view.ts:286
+#: packages/core/src/talk-view.ts:297
 msgid "{count} message is sent after this."
 msgid_plural "{count} messages are sent after this."
 msgstr[0] ""
@@ -4077,8 +4112,8 @@ msgstr ""
 
 #: packages/widget/src/adapter-dialog.ts:130
 #: packages/widget/src/adapter-dialog.ts:216
-#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:3345
-#: packages/widget/src/chat.ts:3393 packages/widget/src/failure-dialog.ts:19
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:3358
+#: packages/widget/src/chat.ts:3406 packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
 #: packages/widget/src/login-dialog.ts:244
@@ -4228,122 +4263,122 @@ msgstr ""
 msgid "Added by the page, not sent yet."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1606
+#: packages/widget/src/chat.ts:1618
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1692
+#: packages/widget/src/chat.ts:1704
 msgid "Neither yes nor no: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1893 packages/widget/src/first-run.ts:76
+#: packages/widget/src/chat.ts:1905 packages/widget/src/first-run.ts:76
 msgid "Starting the assistant…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2031
+#: packages/widget/src/chat.ts:2044
 msgid "Another session"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2438
+#: packages/widget/src/chat.ts:2451
 msgid "New chats start in the folder used last."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2439
+#: packages/widget/src/chat.ts:2452
 msgid "New chats start in {folder}."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2523
+#: packages/widget/src/chat.ts:2536
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2561
+#: packages/widget/src/chat.ts:2574
 msgid "Choose the Repository…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2561
+#: packages/widget/src/chat.ts:2574
 msgid "Choose Another Folder…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2630
+#: packages/widget/src/chat.ts:2643
 msgid "The chat can go on. Write a message."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2679
+#: packages/widget/src/chat.ts:2692
 msgid "Waiting. Go on when you are ready."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2929
+#: packages/widget/src/chat.ts:2942
 msgid "Could not save your choice: {reason}"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3014
+#: packages/widget/src/chat.ts:3027
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:3087
+#: packages/widget/src/chat.ts:3100
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:3151
+#: packages/widget/src/chat.ts:3164
 msgid "Resetting the chat…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3153
+#: packages/widget/src/chat.ts:3166
 msgid "Taking the chat to the other account…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3155
+#: packages/widget/src/chat.ts:3168
 msgid "Taking the chat to the other folder…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3157
+#: packages/widget/src/chat.ts:3170
 msgid "Making the working folder…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3159
+#: packages/widget/src/chat.ts:3172
 msgid "Setting up the working folder…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3289
+#: packages/widget/src/chat.ts:3302
 msgid "How much it has left is not known."
 msgstr ""
 
-#: packages/widget/src/chat.ts:3344
+#: packages/widget/src/chat.ts:3357
 msgid "The account was not changed"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3365
+#: packages/widget/src/chat.ts:3378
 msgid ""
 "Restart the app first: the part that runs the chats is still an older "
 "version."
 msgstr ""
 
-#: packages/widget/src/chat.ts:3392
+#: packages/widget/src/chat.ts:3405
 msgid "The folder was not changed"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3618 packages/widget/src/composer.ts:137
+#: packages/widget/src/chat.ts:3631 packages/widget/src/composer.ts:137
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:3861
+#: packages/widget/src/chat.ts:3874
 msgid "You confirm that in the window."
 msgstr ""
 
-#: packages/widget/src/chat.ts:4057
+#: packages/widget/src/chat.ts:4070
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:4362
+#: packages/widget/src/chat.ts:4375
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:4473
+#: packages/widget/src/chat.ts:4486
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 

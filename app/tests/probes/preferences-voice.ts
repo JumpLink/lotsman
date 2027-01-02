@@ -12,7 +12,7 @@ import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import type { SpeechProviderSettings, SpeechVoice } from '@lotsman/core';
+import type { HearingVendor, SpeechProviderSettings, SpeechVoice } from '@lotsman/core';
 
 import { PreferencesDialog, type PreferencesActions } from '../../src/frontends/gui/preferences.ts';
 import { initI18n } from '../../src/i18n-gettext.ts';
@@ -43,6 +43,7 @@ initI18n();
 Adw.init();
 
 let speech: SpeechProviderSettings = { provider: 'local' };
+let hearing: HearingVendor | null = null;
 let account: SpeechVoice[] | string = 'ElevenLabs does not accept the API key';
 const heard: string[] = [];
 const keys = new Map<string, string>();
@@ -67,6 +68,8 @@ const actions: PreferencesActions = {
   savePatience: nothing,
   loadSpeech: () => speech,
   saveSpeech: (next) => ((speech = next), { backup: null }),
+  loadHearing: () => hearing,
+  saveHearing: (next) => ((hearing = next), { backup: null }),
   speechKeys: {
     lookup: async (provider) => keys.get(provider) ?? null,
     store: async (provider, key) => void keys.set(provider, key),
@@ -105,8 +108,8 @@ const rows = (): Adw.PreferencesRow[] => all(window, Adw.PreferencesRow);
 const row = (title: RegExp): Adw.PreferencesRow | undefined => rows().find((one) => title.test(one.title));
 const shows = (title: RegExp): boolean => row(title) !== undefined;
 /** What a tap on a radio row does. */
-const pick = (title: RegExp): void => {
-  const found = row(title);
+const pick = (title: RegExp, nth = 0): void => {
+  const found = rows().filter((one) => title.test(one.title))[nth];
   if (found) all(found, Gtk.CheckButton)[0]?.set_active(true);
   else check(`there is a row ${title}`, false, true);
 };
@@ -122,16 +125,48 @@ void (async () => {
   await pause(300);
   dialog.show(window);
   await pause(500);
-  check('the local voice shows no key', shows(/API/), false);
-  pick(/^ElevenLabs/);
+  const keyRows = (): string[] =>
+    rows()
+      .filter((one) => one instanceof Adw.PasswordEntryRow)
+      .map((one) => /elbic|Mistral|ElevenLabs/.exec(one.title)?.[0] ?? one.title);
+  const pauses = () => (row(/^(Normal pause|Normale Pause)$/) as Adw.ActionRow | undefined)?.subtitle ?? '';
+  check('on this device there is no key', keyRows(), []);
+  check('the pauses are of this device', /2[.,]5 s/.test(pauses()), true);
+  pick(/^elbic/);
   await pause(300);
-  check('ElevenLabs is stored without a voice', speech, { provider: 'elevenlabs' });
+  check('elbic hears, and the voice stays here', [hearing, speech], ['elbic', { provider: 'local' }]);
+  check('its key is asked for', keyRows(), ['elbic']);
+  check('the pause is told for who hears', /elbic/.test(pauses()), true);
+  await scrollTo(/^(On this device|Auf diesem Gerät)$/);
+  await shoot('listening');
+  pick(/^Mistral$/);
+  await pause(300);
+  check('another one hears, with a key of its own', [hearing, keyRows()], ['mistral', ['Mistral']]);
+  keys.set('mistral', 'synthetic-key-0001');
+  pick(/^Mistral \(/);
+  await pause(300);
+  check('the same service for the voice asks for no second key', keyRows(), ['Mistral']);
+  pick(/^(On this device|Auf diesem Gerät)$/);
+  await pause(300);
   check(
-    'its key and voice show, the others do not',
-    [shows(/^ElevenLabs.*API|ElevenLabs-API/), shows(/^Mistral.*(API|key)/), shows(/Pocket.*http/)],
-    [true, false, false],
+    'then the key belongs to the voice',
+    [hearing, speech, keyRows()],
+    [null, { provider: 'mistral' }, ['Mistral']],
   );
-  await scrollTo(/^ElevenLabs/);
+  check(
+    'and is known',
+    /(stored|gespeichert|liegt)/.test(row(/^Mistral.(API|Schlüssel)/)?.title ?? ''),
+    true,
+  );
+  pick(/^elbic/);
+  pick(/^ElevenLabs \(/);
+  await pause(300);
+  check(
+    'two services, two keys',
+    [hearing, speech, keyRows()],
+    ['elbic', { provider: 'elevenlabs' }, ['elbic', 'ElevenLabs']],
+  );
+  await scrollTo(/^(Local voice|Lokale Stimme)$/);
   await shoot('chosen');
   (row(/^(Voice|Stimme)$/) as Adw.ActionRow | undefined)?.emit('activated');
   await pause(700);
@@ -162,13 +197,12 @@ void (async () => {
   });
   all(window, Adw.PreferencesDialog)[0]?.pop_subpage();
   await pause(700);
-  await scrollTo(/^ElevenLabs/);
+  await scrollTo(/ElevenLabs.*API|API.*ElevenLabs/);
   await shoot('named');
   check('the row says it', (row(/^(Voice|Stimme)$/) as Adw.ActionRow | undefined)?.subtitle, 'Hanna');
-  pick(/^Mistral/);
+  pick(/^Mistral \(/);
   await pause(300);
   check('another service starts without that voice', speech, { provider: 'mistral' });
-  await scrollTo(/^Mistral/);
   await shoot('mistral');
   loop.quit();
 })().catch((error: unknown) => {

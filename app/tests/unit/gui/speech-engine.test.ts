@@ -3,6 +3,7 @@ import { Buffer } from 'node:buffer';
 import { createServer } from 'node:http';
 
 import { describe, expect, it } from '@gjsify/unit';
+import { speechAccess } from '@lotsman/core';
 
 import {
   elevenLabsVoices,
@@ -63,6 +64,8 @@ function fakePackage(state: PackageState): SynthesisPackage & { installs: number
   };
   return pkg;
 }
+
+const ACCESS = speechAccess('elevenlabs', { key: FAKE_KEY });
 
 export default async () => {
   await describe('gjsifyVoiceSetup', async () => {
@@ -329,7 +332,7 @@ export default async () => {
       const fake = await fakeElevenLabs();
       try {
         Object.assign(fake.speech, { msPerCharacter: 20, pieceMs: 40, pace: 1 });
-        const stream = hostedStream(to(fake.url), async () => FAKE_KEY, limits, 'de');
+        const stream = hostedStream(to(fake.url), async () => ACCESS, limits, 'de');
         const from = Date.now();
         const { bytes, firstMs } = await read(stream(settings, 'Zwanzig Zeichen hier', {}, none));
         expect(bytes).toBe(400 * 48);
@@ -345,7 +348,7 @@ export default async () => {
       const fake = await fakeElevenLabs();
       try {
         fake.speech.firstMs = (request) => (request === 0 ? null : 5);
-        const stream = hostedStream(to(fake.url), async () => FAKE_KEY, limits);
+        const stream = hostedStream(to(fake.url), async () => ACCESS, limits);
         const { bytes, firstMs } = await read(stream(settings, 'Hallo.', {}, none));
         expect(bytes > 0 && firstMs >= 145).toBe(true);
         expect(fake.said.length).toBe(2);
@@ -357,7 +360,14 @@ export default async () => {
     await it('fails in plain words when the service refuses, breaks off or is not there', async () => {
       const fake = await fakeElevenLabs();
       const problem = async (key: string, url = fake.url): Promise<string> =>
-        read(hostedStream(to(url), async () => key, limits)(settings, 'Hallo. '.repeat(20), {}, none)).then(
+        read(
+          hostedStream(to(url), async () => speechAccess('elevenlabs', { key }), limits)(
+            settings,
+            'Hallo. '.repeat(20),
+            {},
+            none,
+          ),
+        ).then(
           () => 'nothing',
           (error: Error) => error.message,
         );
@@ -383,9 +393,11 @@ export default async () => {
       const fake = await fakeElevenLabs();
       try {
         fake.voices = { voices: [{ voice_id: 'a', name: 'Anna', labels: { language: 'de' } }] };
-        expect((await elevenLabsVoices(FAKE_KEY, to(fake.url), 'de'))[0]?.name).toBe('Anna');
+        expect((await elevenLabsVoices(async () => ACCESS, to(fake.url), 'de'))[0]?.name).toBe('Anna');
         let message = '';
-        await elevenLabsVoices(null, to(fake.url)).catch((error: Error) => (message = error.message));
+        await elevenLabsVoices(async () => speechAccess('elevenlabs', 'not-connected'), to(fake.url)).catch(
+          (error: Error) => (message = error.message),
+        );
         expect(message.includes('no API key')).toBe(true);
       } finally {
         await fake.close();
@@ -447,7 +459,7 @@ export default async () => {
   });
 
   await describe('withHostedSpeech', async () => {
-    const deps = { settings: () => ({ provider: 'local' as const }), key: async () => null };
+    const deps = { settings: () => ({ provider: 'local' as const }), access: async () => null };
     await it('wraps a local engine so each chat can bind its own', async () => {
       const result = await realSpeech(async () => fakeModule(1));
       const wrapped = withHostedSpeech(result, { ...deps, play: async () => undefined });

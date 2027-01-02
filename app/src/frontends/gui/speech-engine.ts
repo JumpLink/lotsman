@@ -21,7 +21,6 @@ import process from 'node:process';
 import {
   ELEVENLABS_API,
   ELEVENLABS_SAMPLE_RATE,
-  elevenLabsHeaders,
   elevenLabsProblem,
   firstToSpeak,
   hostedSpeechEngine,
@@ -30,6 +29,7 @@ import {
   speechAudio,
   speechRequest,
   SpeechRefused,
+  type SpeechAccess,
   type SpeechProviderSettings,
   type SpeechVoice,
 } from '@lotsman/core';
@@ -234,20 +234,23 @@ export type FetchLike = (
   } | null;
 }>;
 
+/** What lets a request in, asked for anew each time; `null` where the server asks for nothing. */
+export type SpeechAccessFor = (settings: SpeechProviderSettings) => Promise<SpeechAccess | null>;
+
 /** A server that has not answered by then is treated as offline: the local voice takes over. */
 export const SPEECH_TIMEOUT_MS = 10_000;
 
 /**
- * One sentence to WAV: the key from the keyring, `speechRequest`, the HTTP call with a timeout, and
- * `speechAudio`. The key is only ever put into the request header.
+ * One sentence to WAV: the access from the keyring, `speechRequest`, the HTTP call with a timeout, and
+ * `speechAudio`. It is only ever put into the request header.
  */
 export function hostedSynthesize(
   fetchFn: FetchLike,
-  key: (settings: SpeechProviderSettings) => Promise<string | null>,
+  access: SpeechAccessFor,
   timeoutMs = SPEECH_TIMEOUT_MS,
 ): (settings: SpeechProviderSettings, text: string, signal: AbortSignal) => Promise<Uint8Array> {
   return async (settings, text, signal) => {
-    const request = speechRequest(settings, text, await key(settings));
+    const request = speechRequest(settings, text, await access(settings));
     const controller = new AbortController();
     const abort = () => controller.abort();
     signal.addEventListener('abort', abort, { once: true });
@@ -258,6 +261,7 @@ export function hostedSynthesize(
         headers: { ...request.headers },
         body: request.body,
         signal: controller.signal,
+        ...(request.redirect ? { redirect: request.redirect } : {}),
       });
       const body = new Uint8Array(await response.arrayBuffer());
       return speechAudio(settings.provider, {
@@ -315,7 +319,7 @@ class ServiceProblem extends Error {}
 /** One sentence as raw audio, as it arrives; a second request when the first stays silent. */
 export function hostedStream(
   fetchFn: FetchLike,
-  key: (settings: SpeechProviderSettings) => Promise<string | null>,
+  access: SpeechAccessFor,
   limits: StreamLimits = STREAM_LIMITS,
   language = spokenLanguage(),
 ): (
@@ -331,7 +335,10 @@ export function hostedStream(
     signal: AbortSignal,
   ): AsyncGenerator<Uint8Array> {
     try {
-      const { url, ...init } = speechRequest(settings, text, await key(settings), { language, ...context });
+      const { url, ...init } = speechRequest(settings, text, await access(settings), {
+        language,
+        ...context,
+      });
       const response = await fetchFn(url, { ...init, headers: { ...init.headers }, signal });
       const type = response.headers.get('content-type') ?? '';
       if (response.status !== 200 || /json|text/.test(type)) {
@@ -360,7 +367,7 @@ export function hostedStream(
 
 /** The voices of the person's account. Rejects with a sentence for the person. */
 export async function elevenLabsVoices(
-  key: string | null,
+  access: () => Promise<SpeechAccess>,
   fetchFn: FetchLike = (url, init) => fetch(url, init),
   language = spokenLanguage() ?? 'en',
   signal: AbortSignal = AbortSignal.timeout(SPEECH_TIMEOUT_MS),
@@ -368,7 +375,7 @@ export async function elevenLabsVoices(
   try {
     const response = await fetchFn(`${ELEVENLABS_API}/v1/voices`, {
       method: 'GET',
-      headers: elevenLabsHeaders(key),
+      headers: { ...(await access()).headers },
       signal,
       redirect: 'error',
     });
@@ -387,7 +394,7 @@ export async function elevenLabsVoices(
 export async function sayOnce(
   settings: SpeechProviderSettings,
   text: string,
-  key: (settings: SpeechProviderSettings) => Promise<string | null>,
+  access: SpeechAccessFor,
   signal: AbortSignal,
   fetchFn: FetchLike = (url, init) => fetch(url, init),
   openPlayer: () => PcmPlayer = pcmPlayer,
@@ -396,7 +403,7 @@ export async function sayOnce(
   const stop = (): void => player?.kill();
   signal.addEventListener('abort', stop, { once: true });
   try {
-    const pieces = new PieceBuffer(hostedStream(fetchFn, key)(settings, text, {}, signal));
+    const pieces = new PieceBuffer(hostedStream(fetchFn, access)(settings, text, {}, signal));
     for (let piece = await pieces.next(); piece !== null && !signal.aborted; piece = await pieces.next()) {
       player ??= openPlayer();
       await player.write(piece);
@@ -486,7 +493,8 @@ export function wavPlayer(): ((wav: Uint8Array, signal: AbortSignal) => Promise<
 
 export interface HostedDeps {
   readonly settings: () => SpeechProviderSettings;
-  readonly key: (settings: SpeechProviderSettings) => Promise<string | null>;
+  /** `null` where none is needed. */
+  readonly access: SpeechAccessFor;
   readonly fetch?: FetchLike;
   readonly play?: ((wav: Uint8Array, signal: AbortSignal) => Promise<void>) | null;
   readonly openPlayer?: () => PcmPlayer;
@@ -506,15 +514,15 @@ export function withHostedSpeech(speech: AppSpeech, deps: HostedDeps): AppSpeech
     engine: hostedSpeechEngine(speech.engine, {
       settings: deps.settings,
       setup: speech.setup,
-      synthesize: hostedSynthesize(fetchFn, deps.key),
+      synthesize: hostedSynthesize(fetchFn, deps.access),
       play,
-      stream: hostedStream(fetchFn, deps.key),
+      stream: hostedStream(fetchFn, deps.access),
       openPlayer: deps.openPlayer ?? pcmPlayer,
       connect: (settings) => {
         if (settings.provider !== 'elevenlabs') return;
-        // The key from the keyring, and a connection the first sentence finds open. Without the key: nothing
+        // The access from the keyring, and a connection the first sentence finds open. Without the access: nothing
         // is asked, only the handshake is wanted.
-        void deps.key(settings).catch(() => null);
+        void deps.access(settings).catch(() => null);
         fetchFn(ELEVENLABS_API, {
           method: 'HEAD',
           headers: { Connection: 'keep-alive' },

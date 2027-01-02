@@ -160,6 +160,7 @@ app/src/frontends/gui/disk-page.ts
 app/src/frontends/gui/do-not-disturb.ts
 app/src/frontends/gui/echo-cancel.ts
 app/src/frontends/gui/folder-dialog.ts
+app/src/frontends/gui/hearing-socket.ts
 app/src/frontends/gui/hold-actions.ts
 app/src/frontends/gui/hooks.ts
 app/src/frontends/gui/hook-value.ts

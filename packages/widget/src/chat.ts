@@ -1587,10 +1587,22 @@ export class LotsmanChat extends Adw.Bin {
           },
         })
       : null;
-    this.#handsFree = handsFreeOffered(options.conversation?.engine, options.profile?.voice ?? null)
+    const hearing = options.conversation?.engine;
+    this.#handsFree = handsFreeOffered(hearing, options.profile?.voice ?? null)
       ? handsFree({
           downloadConsent: this.#downloadConsent,
-          engine: options.conversation!.engine,
+          // Bound to this chat as the voice is: whether a service may hear is its profile's `voice` policy.
+          engine:
+            hearing.bind?.({
+              voice: options.profile?.voice ?? null,
+              onNotice: (message) => {
+                this.#onNotice(message);
+                this.#briefHint(message, 8000);
+              },
+              onChange: () => this.#renderDictation(),
+            }) ?? hearing,
+          // What was heard when it broke off stands in the entry, to be sent or finished by hand.
+          onLost: (text) => this.#composer.insertAtCursor(text),
           voice: options.profile?.voice ?? null,
           // Half duplex: the microphone reopens only after the last sentence has been spoken.
           whenQuiet: () =>
@@ -1946,6 +1958,7 @@ export class LotsmanChat extends Adw.Bin {
         questions: this.#waits.size + this.#agent.confirmations.pending().length + this.#elsewhere.size,
         closed: this.#unavailable ?? null,
         textOnly: this.textOnly,
+        service: hearing.service,
         // A press must record, never begin a second download beside the conversation's own.
         canHold: this.#dictation?.availability.kind === 'ready',
         quiet: hearing.active || this.recording,
@@ -4494,7 +4507,9 @@ export class LotsmanChat extends Adw.Bin {
     if (this.#handsFree) {
       const handsState = this.#handsFree.state;
       this.#composer.setHandsFree(handsFreeView(handsState, this.textOnly));
-      this.#composer.setConversation(conversationView(handsState, turnRunning(this.#agent.snapshot.state)));
+      this.#composer.setConversation(
+        conversationView(handsState, turnRunning(this.#agent.snapshot.state), this.#handsFree.service),
+      );
     }
     this.#talk?.render();
   }

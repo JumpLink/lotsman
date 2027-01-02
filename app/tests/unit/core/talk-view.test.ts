@@ -36,6 +36,15 @@ const words = (items: readonly TranscriptItem[], more: object = {}) =>
 
 export default async function run(): Promise<void> {
   await describe('talk view: the control', async () => {
+    await it('says so as long as a service hears', async () => {
+      const service = 'ElevenLabs';
+      expect(at({ conversation: { kind: 'listening', partial: '' }, service }).status).toBe(
+        'ElevenLabs listens…',
+      );
+      const speaking = { kind: 'speaking', listening: true } as const;
+      expect(at({ conversation: speaking, service }).status).toBe('☁ I am speaking');
+      expect(at({ conversation: speaking }).status).toBe('I am speaking');
+    });
     await it('a tap talks, sends, interrupts or ends, by what is going on', async () => {
       const taps: [HandsFreeState, string][] = [
         [{ kind: 'idle' }, 'talk'],

@@ -116,6 +116,7 @@ import {
   type TakeOverHost,
   transcriptHistory,
   type SessionShelf,
+  speechNeedsKey,
 } from '@lotsman/core';
 import { DeviceLooks } from '../../core/device-looks.ts';
 import { devicePaths } from '../../core/devices-state.ts';
@@ -212,7 +213,9 @@ import {
   withMainFace,
   withTextOnly,
   type MainFace,
+  hearingSetting,
   speechSetting,
+  withHearing,
   withSpeech,
   agentUpdatesSetting,
   memoryAgentSetting,
@@ -241,10 +244,10 @@ import { WaitingStarts } from '../../core/waiting-starts.ts';
 import { modelPolicyFromHook } from './model-policy-hook.ts';
 import { dictationFromHook } from './dictation-hook.ts';
 import { installHoldActions, installListenAction } from './hold-actions.ts';
-import { realDictation } from './dictation-engine.ts';
+import { realDictation, withHostedHearing } from './dictation-engine.ts';
 import { appSpeechFromHook } from './speech-hook.ts';
 import { elevenLabsVoices, realSpeech, sayOnce, withHostedSpeech } from './speech-engine.ts';
-import { cachedKeyring } from './speech-keyring.ts';
+import { cachedKeyring, storedAccess } from './speech-keyring.ts';
 import { loadPriel } from './priel.ts';
 import type { AccountsPageActions } from './accounts-page.ts';
 import { MainWindow, type FoundAgent } from './window.ts';
@@ -467,19 +470,27 @@ const modelPolicy = modelPolicyFromHook(hooks.modelPolicy ?? []);
  */
 let speechProvider = speechSetting(readSettings(paths.settingsFile).settings);
 const speechKeys = cachedKeyring();
+const speechAccess = storedAccess(speechKeys);
+/** Who hears a conversation (ADR 0069); `null`: this device. Read like `speechProvider`. */
+let hearing = hearingSetting(readSettings(paths.settingsFile).settings);
 const hookSpeech = appSpeechFromHook(hooks.speech ?? false, hooks.speechVoice);
 const speech =
   hookSpeech ??
   withHostedSpeech(await realSpeech(), {
     settings: () => speechProvider,
-    key: (settings) => speechKeys.lookup(settings.provider),
+    access: async ({ provider }) => (speechNeedsKey(provider) ? speechAccess(provider) : null),
   });
 /**
  * Push to talk: the real engine (`dictation-engine.ts`: gjsify recognition plus microphone); where the
  * sherpa backend or model is missing the button is offered disabled with the reason in its tooltip.
  * `LOTSMAN_APP_DICTATION` swaps in a silent fake (`0`/`false` leaves the real engine).
  */
-const dictation = hooks.dictation ? dictationFromHook(true) : await realDictation();
+const dictation = hooks.dictation
+  ? dictationFromHook(true)
+  : withHostedHearing(await realDictation(), {
+      chosen: () => hearing,
+      access: speechAccess,
+    });
 
 const mcpSecretStore = mcpSecrets();
 
@@ -1528,11 +1539,20 @@ const status = await runAdwaitaApp({
           speechProvider = next;
           return result;
         },
+        loadHearing: () => hearingSetting(readSettings(paths.settingsFile).settings),
+        saveHearing: (next) => {
+          const result = saveSettings(
+            paths.settingsFile,
+            withHearing(readSettings(paths.settingsFile).settings, next),
+          );
+          hearing = next;
+          return result;
+        },
         speechKeys,
         speechVoices: {
-          list: async () => elevenLabsVoices(await speechKeys.lookup('elevenlabs')),
+          list: () => elevenLabsVoices(() => speechAccess('elevenlabs')),
           listen: (voice, text, signal) =>
-            sayOnce({ provider: 'elevenlabs', voice }, text, () => speechKeys.lookup('elevenlabs'), signal),
+            sayOnce({ provider: 'elevenlabs', voice }, text, () => speechAccess('elevenlabs'), signal),
         },
         loadNaming: () => namingSetting(readSettings(paths.settingsFile).settings),
         saveNaming: (next) =>

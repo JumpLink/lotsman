@@ -4,6 +4,7 @@
  */
 
 import { describe, expect, it } from '@gjsify/unit';
+import { HEARING_VENDORS } from '@lotsman/core';
 
 import {
   chmodSync,
@@ -47,7 +48,9 @@ import {
   withPermissionMode,
   withDictationAutoSend,
   withReadAloud,
+  hearingSetting,
   speechSetting,
+  withHearing,
   withSpeech,
   conversationPatienceSetting,
   promisedNoticesSetting,
@@ -363,6 +366,23 @@ export default async () => {
       if ('problem' in parsed) throw new Error(parsed.problem);
       expect(speechSetting(parsed.settings).voiceName).toBe('Anna');
       expect(speechSetting(parsed.settings).provider).toBe('elevenlabs');
+      // A choice made for the voice turns no microphone over.
+      expect(hearingSetting(parsed.settings)).toBe(null);
+    });
+    await it('keeps who hears as a choice of its own', async () => {
+      const hearing = (value: unknown) => {
+        const file = parseSettings(JSON.stringify({ version: 1, hearing: value }));
+        return 'settings' in file ? hearingSetting(file.settings) : 'refused';
+      };
+      for (const vendor of HEARING_VENDORS) expect(hearing({ provider: vendor })).toBe(vendor);
+      expect(hearing(undefined)).toBe(null);
+      expect(hearing({ provider: 'local' })).toBe(null);
+      expect(hearing({ provider: 'pocket' })).toBe('refused');
+      expect(hearing({ provider: 'elbic', apiKey: 'x' })).toBe('refused');
+      const chosen = withHearing(DEFAULT_SETTINGS, 'elbic');
+      expect(chosen.hearing).toStrictEqual({ provider: 'elbic' });
+      expect('hearing' in withHearing(chosen, null)).toBe(false);
+      expect(speechSetting(chosen).provider).toBe('local');
     });
     await it('refuses an API key and an unknown provider', async () => {
       const keyed = parseSettings('{"version":1,"speech":{"provider":"mistral","apiKey":"x"}}');

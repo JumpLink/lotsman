@@ -24,6 +24,8 @@ export interface BargeInOptions {
   readonly level?: number;
   /** Default `BARGE_IN_SPEECH_MS`. */
   readonly speechMs?: number;
+  /** Words the recogniser must have made of it. Default 1. */
+  readonly words?: number;
 }
 
 /** One chunk heard while Lotsman speaks: its level, its length, and the recogniser's text so far. */
@@ -43,7 +45,8 @@ export const SPEECH_TEXT_MS = 2000;
 
 export class BargeInDetector {
   readonly #level: number;
-  readonly #speechMs: number;
+  #speechMs: number;
+  #words: number;
   #voicedMs = 0;
   #gapMs = 0;
   /** Audio time since the last voiced stretch of `COMMAND_SPEECH_MS`, and of `speechMs`. */
@@ -53,6 +56,7 @@ export class BargeInDetector {
   constructor(options: BargeInOptions = {}) {
     this.#level = options.level ?? BARGE_IN_LEVEL;
     this.#speechMs = options.speechMs ?? BARGE_IN_SPEECH_MS;
+    this.#words = options.words ?? 1;
   }
 
   /** `true` once the person is talking: loud enough, long enough, and with words. */
@@ -66,7 +70,7 @@ export class BargeInDetector {
     }
     this.#sinceShortMs = this.#voicedMs >= COMMAND_SPEECH_MS ? 0 : this.#sinceShortMs + chunk.ms;
     this.#sinceSpeechMs = this.#voicedMs >= this.#speechMs ? 0 : this.#sinceSpeechMs + chunk.ms;
-    return this.#sinceSpeechMs <= SPEECH_TEXT_MS && chunk.text.trim() !== '';
+    return this.#sinceSpeechMs <= SPEECH_TEXT_MS && words(chunk.text) >= this.#words;
   }
 
   /** Somebody made a short sound just now, long enough for a command word and not for a sentence. */
@@ -74,13 +78,21 @@ export class BargeInDetector {
     return this.#sinceShortMs <= SPEECH_TEXT_MS;
   }
 
-  /** A new voice starts: nothing heard before it counts. */
-  reset(): void {
+  /** A new voice starts: nothing heard before it counts. `rule`: how long and how many words from now on. */
+  reset(rule?: Pick<BargeInOptions, 'speechMs' | 'words'>): void {
+    if (rule) {
+      this.#speechMs = rule.speechMs ?? BARGE_IN_SPEECH_MS;
+      this.#words = rule.words ?? 1;
+    }
     this.#sinceShortMs = Number.POSITIVE_INFINITY;
     this.#sinceSpeechMs = Number.POSITIVE_INFINITY;
     this.#voicedMs = 0;
     this.#gapMs = 0;
   }
+}
+
+function words(text: string): number {
+  return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 }
 
 export function bargeInDetector(options?: BargeInOptions): BargeInDetector {
