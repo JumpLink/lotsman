@@ -11,22 +11,22 @@ import { randomBytes } from 'node:crypto';
 
 import {
   DEFAULT_PATIENCE,
-  HEARING_VENDORS,
   VENDOR_NAMES,
   fmt,
   speechIsLocal,
   speechSettingsProblem,
   type Patience,
   type SpeechProviderSettings,
-  type SpeechVendor,
 } from '@lotsman/core';
 
 import { _ } from '../i18n.ts';
+import { isVendorKey, keysOf, mcpKeyParts, ownServers, readServers, type CopyKey } from './copied-servers.ts';
+import type { GlobalMcpServer } from './global-mcp.ts';
 import { parseSettings, SETTINGS_VERSION, withHearing, type Settings } from './settings.ts';
 import { DEFAULT_QUIET_HOURS } from './voice-notices.ts';
 
-/** `speech`: it travels with that group. `later`: no group has it yet. `stays`: it belongs to this computer. */
-type Place = 'speech' | 'later' | 'stays';
+/** `speech`, `mcp`: it travels with that group. `later`: no group has it yet. `stays`: it belongs to this computer. */
+type Place = 'speech' | 'mcp' | 'later' | 'stays';
 
 const PLACES: { readonly [K in Exclude<keyof Settings, 'version'>]-?: Place } = {
   hearing: 'speech',
@@ -41,11 +41,12 @@ const PLACES: { readonly [K in Exclude<keyof Settings, 'version'>]-?: Place } = 
   speakPromised: 'speech',
   quietHours: 'speech',
 
+  mcpServers: 'mcp',
+
   agent: 'later',
   channel: 'later',
   ownMcp: 'later',
   agentMcp: 'later',
-  mcpServers: 'later',
   keepArchivedFolders: 'later',
   autoArchiveDays: 'later',
   permissionMode: 'later',
@@ -110,13 +111,18 @@ function voiceThatTravels(speech: SpeechProviderSettings): SpeechProviderSetting
   return speech.provider === 'pocket' && url !== undefined ? { ...rest, url } : rest;
 }
 
+/** The servers of `settings` that leave this computer. */
+export const serversOf = ({ mcpServers }: Settings): GlobalMcpServer[] => ownServers(mcpServers);
+
 // ─── the offer ──────────────────────────────────────────────────────────────────────────────────
 
 export interface SettingsOffer {
   readonly ticket: string;
   readonly settings: CopiedSettings;
-  /** Whose API keys go along after the yes: names only. */
-  readonly keys: readonly SpeechVendor[];
+  /** The MCP servers; on the wire they are `settings.mcpServers`, so an older Lotsman names them as left out. */
+  readonly servers: readonly GlobalMcpServer[];
+  /** Which keys go along after the yes: names only. */
+  readonly keys: readonly CopyKey[];
 }
 
 /** An offer as it was received: what is usable, and the names of what is not. */
@@ -133,6 +139,8 @@ const TEXT_MAX = 500;
 /** So many names are read; a sender has a few dozen settings. */
 const NAMES_MAX = 60;
 const NAME = /^[A-Za-z][A-Za-z0-9]{0,39}$/;
+/** As `NAME`, and what the name of an MCP server may hold besides. */
+const SHOWN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -146,15 +154,13 @@ function isPlain(value: unknown, depth = 0): boolean {
   return entries.length <= 20 && entries.every(([key, one]) => NAME.test(key) && isPlain(one, depth + 1));
 }
 
-const isVendor = (value: unknown): value is SpeechVendor =>
-  (HEARING_VENDORS as readonly unknown[]).includes(value);
-
 /** Read a `copy.offer`; `null` when it is none. */
 export function readOffer(params: unknown): ReceivedOffer | null {
   if (!isRecord(params)) return null;
   const { ticket, settings = {}, keys = [] } = params;
   if (!isTicket(ticket) || !isRecord(settings) || !Array.isArray(keys)) return null;
-  const sent = Object.entries(settings);
+  const { mcpServers, ...others } = settings;
+  const sent = Object.entries(others);
   if (sent.length > NAMES_MAX || keys.length > NAMES_MAX) return null;
   const leftOut: string[] = [];
   const usable: Record<string, unknown> = {};
@@ -163,11 +169,17 @@ export function readOffer(params: unknown): ReceivedOffer | null {
     if (parsed === undefined) leftOut.push(shownName(field));
     else usable[field] = parsed;
   }
-  for (const key of keys) if (!isVendor(key)) leftOut.push(shownName(key));
+  const received = mcpServers === undefined ? { servers: [], leftOut: [] } : readServers(mcpServers);
+  leftOut.push(...received.leftOut.map(shownName));
+  // A key for a server that is not among them has nowhere to go.
+  const known = new Set<unknown>(received.servers.flatMap(keysOf));
+  const isKnown = (key: unknown): key is CopyKey => isVendorKey(key) || known.has(key);
+  for (const key of keys) if (!isKnown(key)) leftOut.push(shownName(key));
   return {
     ticket,
     settings: usable as CopiedSettings,
-    keys: HEARING_VENDORS.filter((vendor) => keys.includes(vendor)),
+    servers: received.servers,
+    keys: [...new Set(keys.filter(isKnown))],
     leftOut: [...new Set(leftOut)],
   };
 }
@@ -180,12 +192,15 @@ function oneSetting(field: CopyField, value: unknown): unknown {
 
 /** The name of something this Lotsman does not know, as it may be shown. */
 function shownName(name: unknown): string {
-  return typeof name === 'string' && NAME.test(name) ? name : '…';
+  const server = typeof name === 'string' ? mcpKeyParts(name as CopyKey)?.server : undefined;
+  const shown = server ?? name;
+  return typeof shown === 'string' && SHOWN.test(shown) ? shown : '…';
 }
 
-/** A key as it came: visible ASCII, as a request header takes it. */
-export const isKey = (value: unknown): value is string =>
-  typeof value === 'string' && /^[\x21-\x7e]{1,500}$/.test(value);
+/** A key as it came: visible ASCII, as a request header takes it; that of an MCP server may say `Bearer` first. */
+export const isKey = (key: CopyKey, value: unknown): value is string =>
+  typeof value === 'string' &&
+  (isVendorKey(key) ? /^[\x21-\x7e]{1,500}$/ : /^[\x21-\x7e][\x20-\x7e]{0,3999}$/).test(value);
 
 // ─── what it would change ───────────────────────────────────────────────────────────────────────
 
@@ -317,7 +332,3 @@ function voiceWords(speech: SpeechProviderSettings | undefined): string {
     ...(voice ? [voice] : []),
   ].join(', ');
 }
-
-/** "elbic, ElevenLabs" */
-export const keyNames = (keys: readonly SpeechVendor[]): string =>
-  keys.map((vendor) => VENDOR_NAMES[vendor]).join(', ');

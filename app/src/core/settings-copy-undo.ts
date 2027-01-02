@@ -2,16 +2,17 @@
  * The way back after settings came from another device (ADR 0070, point 10): for seven days, or until the next
  * copy. `settings-copy.json` in the state directory says which settings changed, from what to what; no secret is among
  * them. **A key that was replaced stays in the keyring**, in an entry of its own together with the one that came:
- * so a key the person changed since is told from the copied one, and is left alone.
+ * so a key the person changed since is told from the copied one, and is left alone. An MCP server and its keys are
+ * taken back together or not at all: a key must not end up with an address it was not meant for.
  */
 
 import { readFileSync, rmSync } from 'node:fs';
 
-import { HEARING_VENDORS, type SpeechVendor } from '@lotsman/core';
-
+import { isVendorKey, mcpKeyParts, withServer, type CopyKey } from './copied-servers.ts';
+import { parseGlobalMcp, type GlobalMcpEntry } from './global-mcp.ts';
 import { writePrivateFile } from './private-file.ts';
 import { isCopyField, type CopyField } from './settings-copy.ts';
-import { parseSettings, type Settings, type SettingsRead } from './settings.ts';
+import { parseSettings, withGlobalMcp, type Settings, type SettingsRead } from './settings.ts';
 
 export const COPY_UNDO_MS = 7 * 24 * 60 * 60_000;
 
@@ -22,11 +23,19 @@ export interface KeptCopy {
     readonly before: unknown;
     readonly after: unknown;
   }[];
-  readonly keys: readonly {
-    readonly vendor: SpeechVendor;
-    readonly before: string | null;
-    readonly after: string;
+  /** The person's own entries of these names; `null`: there was none. */
+  readonly servers: readonly {
+    readonly name: string;
+    readonly before: GlobalMcpEntry | null;
+    readonly after: GlobalMcpEntry;
   }[];
+  readonly keys: readonly ({ readonly key: CopyKey } & KeptKey)[];
+}
+
+/** What was in the keyring and what the copy put there; `null`: nothing. */
+interface KeptKey {
+  readonly before: string | null;
+  readonly after: string | null;
 }
 
 /** The last copy, as the Devices page names it. */
@@ -38,17 +47,18 @@ export interface LastCopy {
 /** What was kept because the person changed it after the copy. */
 export interface UndoneCopy {
   readonly keptFields: readonly CopyField[];
-  readonly keptKeys: readonly SpeechVendor[];
+  readonly keptServers: readonly string[];
+  readonly keptKeys: readonly CopyKey[];
 }
 
 /** The keyring: a key as it is now, and the entry beside it. Each asks anew and rejects when it cannot. */
 export interface UndoKeys {
-  read(vendor: SpeechVendor): Promise<string | null>;
-  store(vendor: SpeechVendor, key: string): Promise<void>;
-  clear(vendor: SpeechVendor): Promise<void>;
-  readKept(vendor: SpeechVendor): Promise<string | null>;
-  storeKept(vendor: SpeechVendor, text: string): Promise<void>;
-  clearKept(vendor: SpeechVendor): Promise<void>;
+  read(key: CopyKey): Promise<string | null>;
+  store(key: CopyKey, value: string): Promise<void>;
+  clear(key: CopyKey): Promise<void>;
+  readKept(key: CopyKey): Promise<string | null>;
+  storeKept(key: CopyKey, text: string): Promise<void>;
+  clearKept(key: CopyKey): Promise<void>;
 }
 
 export interface CopyUndoOptions {
@@ -61,7 +71,8 @@ export interface CopyUndoOptions {
 
 interface UndoFile extends LastCopy {
   readonly fields: KeptCopy['fields'];
-  readonly vendors: readonly SpeechVendor[];
+  readonly servers: KeptCopy['servers'];
+  readonly keys: readonly CopyKey[];
 }
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -80,13 +91,14 @@ export class CopyUndo {
   }
 
   /** Remember what a copy is about to change, instead of the copy before it. */
-  async keep({ from, fields, keys }: KeptCopy): Promise<void> {
+  async keep({ from, fields, servers, keys }: KeptCopy): Promise<void> {
     await this.#forget();
     const file: UndoFile = {
       from,
       at: this.#options.now(),
       fields,
-      vendors: keys.map(({ vendor }) => vendor),
+      servers,
+      keys: keys.map(({ key }) => key),
     };
     // First the file, so that an entry in the keyring is never there without something that names it.
     writePrivateFile(
@@ -95,8 +107,8 @@ export class CopyUndo {
       'settings-copy',
     );
     try {
-      for (const { vendor, before, after } of keys)
-        await this.#options.keys.storeKept(vendor, JSON.stringify({ before, after }));
+      for (const { key, before, after } of keys)
+        await this.#options.keys.storeKept(key, JSON.stringify({ before, after }));
     } catch (error) {
       // That copy does not happen, so there is nothing to offer an undo for.
       await this.#forget().catch(() => undefined);
@@ -104,7 +116,7 @@ export class CopyUndo {
     }
   }
 
-  /** Put back what the last copy changed; `null` when there is none. */
+  /** Put back what the last copy changed; `null` when there is none. Also after a copy, or an undo, that broke off. */
   async run(): Promise<UndoneCopy | null> {
     const file = this.#read();
     if (!file) return null;
@@ -122,19 +134,34 @@ export class CopyUndo {
     }
     const parsed = parseSettings(JSON.stringify(next));
     if ('problem' in parsed) throw new Error(parsed.problem);
-    const keptKeys: SpeechVendor[] = [];
-    for (const vendor of file.vendors) {
-      const kept = readKept(await keys.readKept(vendor));
-      if (!kept) continue;
-      const now = await keys.read(vendor);
-      if (now === kept.before) continue;
-      if (now !== kept.after) keptKeys.push(vendor);
-      else if (kept.before === null) await keys.clear(vendor);
-      else await keys.store(vendor, kept.before);
+    const keptServers: string[] = [];
+    let servers = settings.mcpServers ?? [];
+    for (const { name, before, after } of file.servers) {
+      const now = servers.find((entry) => entry.name === name) ?? null;
+      if (same(now, before)) continue;
+      if (same(now, after)) servers = withServer(servers, name, before);
+      else keptServers.push(name);
     }
-    if (!same(next, settings)) save(parsed.settings);
+    const keptKeys: CopyKey[] = [];
+    const back: { key: CopyKey; before: string | null }[] = [];
+    for (const key of file.keys) {
+      const server = mcpKeyParts(key)?.server;
+      if (server !== undefined && keptServers.includes(server)) continue;
+      const kept = readKept(await keys.readKept(key));
+      if (!kept) continue;
+      const now = await keys.read(key);
+      if (now === kept.before) continue;
+      // An empty place is one that was cleared on the way, or a copied key the person threw out.
+      if (now === kept.after || now === null) back.push({ key, before: kept.before });
+      else keptKeys.push(key);
+    }
+    // First out with the keys, then the settings, then the earlier keys: no server is there with another one's key.
+    for (const { key } of back) await keys.clear(key);
+    const after = withGlobalMcp(parsed.settings, servers);
+    if (!same(after, settings)) save(after);
+    for (const { key, before } of back) if (before !== null) await keys.store(key, before);
     await this.#forget();
-    return { keptFields, keptKeys };
+    return { keptFields, keptServers, keptKeys };
   }
 
   /** Remove what is too old. Called at start. */
@@ -152,22 +179,35 @@ export class CopyUndo {
   async #forget(): Promise<void> {
     const file = this.#read();
     if (!file) return;
-    for (const vendor of file.vendors) await this.#options.keys.clearKept(vendor);
+    for (const key of file.keys) await this.#options.keys.clearKept(key);
     rmSync(this.#options.file, { force: true });
   }
 
   #read(): UndoFile | null {
     try {
-      const { version, from, at, fields, vendors } = JSON.parse(readFileSync(this.#options.file, 'utf8')) as {
+      // `vendors`: what the first version called `keys`, before there were servers.
+      const {
+        version,
+        from,
+        at,
+        fields,
+        servers = [],
+        vendors,
+        keys = vendors,
+      } = JSON.parse(readFileSync(this.#options.file, 'utf8')) as {
         version?: unknown;
+        vendors?: unknown;
       } & Partial<UndoFile>;
       if (version !== 1 || typeof from !== 'string' || typeof at !== 'number') return null;
-      if (!Array.isArray(fields) || !Array.isArray(vendors)) return null;
+      if (!Array.isArray(fields) || !Array.isArray(servers) || !Array.isArray(keys)) return null;
       return {
         from,
         at,
         fields: fields.filter((entry) => typeof entry?.field === 'string' && isCopyField(entry.field)),
-        vendors: HEARING_VENDORS.filter((vendor) => vendors.includes(vendor)),
+        servers: servers.filter(isKeptServer),
+        keys: keys.filter(
+          (key) => typeof key === 'string' && (isVendorKey(key) || mcpKeyParts(key as CopyKey) !== null),
+        ),
       };
     } catch {
       return null;
@@ -175,12 +215,19 @@ export class CopyUndo {
   }
 }
 
-function readKept(text: string | null): { before: string | null; after: string } | null {
+/** An entry of this file, which a hand may have changed: what goes back into the settings is checked. */
+function isKeptServer(entry: Partial<KeptCopy['servers'][number]> | null): boolean {
+  const { name, before, after } = entry ?? {};
+  const isEntry = (value: unknown): boolean => Array.isArray(parseGlobalMcp([value], true));
+  return typeof name === 'string' && isEntry(after) && (before === null || isEntry(before));
+}
+
+function readKept(text: string | null): KeptKey | null {
   if (text === null) return null;
   try {
     const { before, after } = JSON.parse(text) as { before?: unknown; after?: unknown };
-    if (typeof after !== 'string' || (before !== null && typeof before !== 'string')) return null;
-    return { before, after };
+    const isText = (value: unknown): value is string | null => value === null || typeof value === 'string';
+    return isText(before) && isText(after) ? { before, after } : null;
   } catch {
     return null;
   }
