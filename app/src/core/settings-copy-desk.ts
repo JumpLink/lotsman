@@ -15,18 +15,30 @@ import {
   type CopyCall,
   type CopyReply,
   type CopyRequest,
-  type SpeechVendor,
 } from '@lotsman/core';
 
 import { _ } from '../i18n.ts';
+import {
+  isSameServer,
+  isVendorKey,
+  keyNames,
+  keysOf,
+  mcpKeyParts,
+  offReason,
+  serverWords,
+  storedFor,
+  withServer,
+  type CopyKey,
+} from './copied-servers.ts';
+import { mergeGlobalMcp, parseGlobalMcp, type GlobalMcpServer } from './global-mcp.ts';
 import { OfferGate } from './session-offer.ts';
 import {
   changesOf,
   isKey,
   isTicket,
-  keyNames,
   newTicket,
   readOffer,
+  serversOf,
   travels,
   withCopied,
   type CopiedSettings,
@@ -34,7 +46,7 @@ import {
   type SettingChange,
 } from './settings-copy.ts';
 import type { CopyUndo } from './settings-copy-undo.ts';
-import type { Settings, SettingsRead } from './settings.ts';
+import { withGlobalMcp, type Settings, type SettingsRead } from './settings.ts';
 
 /** How long the other device has for its yes, and a ticket is good for. */
 export const COPY_TICKET_MS = 10 * 60_000;
@@ -49,26 +61,41 @@ const SENTENCE_MAX = 500;
 /** The keyring as this needs it: each call asks it anew and rejects when it cannot answer. */
 export interface CopyKeys {
   available(): Promise<boolean>;
-  read(vendor: SpeechVendor): Promise<string | null>;
-  store(vendor: SpeechVendor, key: string): Promise<void>;
+  read(key: CopyKey): Promise<string | null>;
+  store(key: CopyKey, value: string): Promise<void>;
+  clear(key: CopyKey): Promise<void>;
+}
+
+/** An MCP server on the card. */
+export interface ServerCard {
+  readonly name: string;
+  /** All that decides what runs; `was` the same of the server of that name here, `null` when there is none. */
+  readonly words: string;
+  readonly was: string | null;
+  /** Why it arrives switched off; `null` when it does not. */
+  readonly off: string | null;
 }
 
 /** What the person here is asked when another device wants to copy settings here. */
 export interface CopyCard {
   readonly from: string;
   readonly changes: readonly SettingChange[];
+  /** Each with a switch of its own, off at first where it would replace one. Their keys come with them. */
+  readonly servers: readonly ServerCard[];
   /** Keys this device has none of. */
-  readonly newKeys: readonly SpeechVendor[];
+  readonly newKeys: readonly CopyKey[];
   /** Keys it has one of already: each is replaced only with a yes of its own. */
-  readonly storedKeys: readonly SpeechVendor[];
+  readonly storedKeys: readonly CopyKey[];
   /** Keys that do not come, because there is no keyring here. */
-  readonly noKeyring: readonly SpeechVendor[];
+  readonly noKeyring: readonly CopyKey[];
   /** Settings this Lotsman does not know or could not read, by name. */
   readonly leftOut: readonly string[];
 }
 
 export interface CopyYes {
-  readonly replaceKeys: readonly SpeechVendor[];
+  /** The names of the servers that are wanted. */
+  readonly servers: readonly string[];
+  readonly replaceKeys: readonly CopyKey[];
 }
 
 export interface CopyDeskPorts {
@@ -76,8 +103,14 @@ export interface CopyDeskPorts {
   readonly here: string;
   readonly now: () => number;
   readonly read: () => SettingsRead;
+  /** The MCP servers packages brought to this computer. */
+  readonly systemServers: () => readonly GlobalMcpServer[];
+  /** Whether an MCP server's command is found where sessions run. */
+  readonly finds: (command: string) => Promise<boolean>;
   /** Write the settings, and let what runs here know. */
   readonly save: (settings: Settings) => void;
+  /** Settings and keys are in place: the next session gets the servers as they are now. */
+  readonly applied: () => void;
   readonly keys: CopyKeys;
   readonly undo: CopyUndo;
   readonly call: CopyCall;
@@ -90,11 +123,12 @@ export interface CopyDeskPorts {
 /** What this device can send. */
 export interface CopyStock {
   readonly settings: CopiedSettings;
-  readonly keys: readonly SpeechVendor[];
+  readonly servers: readonly GlobalMcpServer[];
+  readonly keys: readonly CopyKey[];
 }
 
 export type CopyOutcome =
-  | { readonly state: 'copied'; readonly missing: readonly SpeechVendor[] }
+  | { readonly state: 'copied'; readonly missing: readonly CopyKey[] }
   | { readonly state: 'not-copied'; readonly message: string };
 
 export type CopySent =
@@ -111,7 +145,7 @@ class OpenCopy {
   constructor(
     readonly device: string,
     readonly name: string,
-    readonly keys: readonly SpeechVendor[],
+    readonly keys: readonly CopyKey[],
     /** Until when it may be fetched, and after that until when it may be told how it went. */
     public until: number,
     onEnd: () => void,
@@ -133,7 +167,7 @@ class OpenCopy {
     this.#endAfter(COPY_DONE_MS, fmt(silent, { device: this.name }));
   }
 
-  copied(missing: readonly SpeechVendor[]): void {
+  copied(missing: readonly CopyKey[]): void {
     this.#settle({ state: 'copied', missing });
   }
 
@@ -146,6 +180,9 @@ class OpenCopy {
     this.#timer = setTimeout(() => this.fail(message), ms);
   }
 }
+
+/** What the card showed is not what is here any more: the yes was for something else. */
+class ChangedMeanwhile extends Error {}
 
 /** A copy failed, and so did taking it back. */
 class HalfDone extends Error {}
@@ -177,10 +214,12 @@ export class SettingsCopyDesk {
 
   /** What there is to copy: what the person set, and the keys that are stored. */
   async stock(): Promise<CopyStock> {
-    const keys: SpeechVendor[] = [];
-    for (const vendor of HEARING_VENDORS)
-      if (isKey(await this.#ports.keys.read(vendor).catch(() => null))) keys.push(vendor);
-    return { settings: travels(this.#ports.read().settings), keys };
+    const { settings } = this.#ports.read();
+    const servers = serversOf(settings);
+    const keys: CopyKey[] = [];
+    for (const key of [...HEARING_VENDORS, ...servers.flatMap(keysOf)])
+      if (isKey(key, await this.#ports.keys.read(key).catch(() => null))) keys.push(key);
+    return { settings: travels(settings), servers, keys };
   }
 
   /** Offer `stock` to a device. The person chose it; this is their yes on this side. */
@@ -192,7 +231,9 @@ export class SettingsCopyDesk {
     );
     this.#open.set(ticket, open);
     try {
-      await this.#ports.call(device, 'copy.offer', { ticket, settings: stock.settings, keys: stock.keys });
+      const { settings, servers, keys } = stock;
+      const sent = servers.length > 0 ? { ...settings, mcpServers: servers } : settings;
+      await this.#ports.call(device, 'copy.offer', { ticket, settings: sent, keys });
     } catch (error) {
       const message = callProblem(error, name);
       open.fail(message);
@@ -217,11 +258,11 @@ export class SettingsCopyDesk {
     if (!open || open.taken) return no(ended());
     open.take(this.#ports.now());
     const wanted = (params as { keys?: unknown }).keys;
-    const keys: Partial<Record<SpeechVendor, string>> = {};
-    for (const vendor of open.keys) {
-      if (!Array.isArray(wanted) || !wanted.includes(vendor)) continue;
-      const key = await this.#ports.keys.read(vendor).catch(() => null);
-      if (isKey(key)) keys[vendor] = key;
+    const keys: Partial<Record<CopyKey, string>> = {};
+    for (const key of open.keys) {
+      if (!Array.isArray(wanted) || !wanted.includes(key)) continue;
+      const value = await this.#ports.keys.read(key).catch(() => null);
+      if (isKey(key, value)) keys[key] = value;
     }
     return { value: { keys } };
   }
@@ -231,7 +272,7 @@ export class SettingsCopyDesk {
     if (!open) return no(ended());
     const { result, missing } = params as { result?: unknown; missing?: unknown };
     if (result === 'copied' && open.taken)
-      open.copied(open.keys.filter((vendor) => Array.isArray(missing) && missing.includes(vendor)));
+      open.copied(open.keys.filter((key) => Array.isArray(missing) && missing.includes(key)));
     else if (open.taken) open.fail(fmt(_('{device} could not apply the settings.'), { device: open.name }));
     else open.fail(fmt(_('{device} said no. Nothing changed there.'), { device: open.name }));
     return { value: {} };
@@ -272,7 +313,9 @@ export class SettingsCopyDesk {
       this.#gate.end(device, 'kept-by-person');
       return no(fmt(_('The keyring on {device} did not answer.'), { device: here }));
     }
-    const isNothing = [card.changes, card.newKeys, card.storedKeys].every((list) => list.length === 0);
+    const isNothing = [card.changes, card.servers, card.newKeys, card.storedKeys].every(
+      (list) => list.length === 0,
+    );
     if (isNothing) {
       this.#gate.end(device, 'kept-by-person');
       return no(fmt(_('There is nothing in it that would change {device}.'), { device: here }));
@@ -282,22 +325,44 @@ export class SettingsCopyDesk {
   }
 
   async #card(from: string, offer: ReceivedOffer): Promise<CopyCard> {
-    const { keys, read } = this.#ports;
+    const { keys, read, finds } = this.#ports;
+    const { settings } = read();
+    const servers: ServerCard[] = [];
+    for (const server of offer.servers) {
+      const here = this.#serverHere(settings, server.name);
+      if (here && isSameServer(here, server)) continue;
+      const was = here ? serverWords(here) : null;
+      servers.push({
+        name: server.name,
+        words: serverWords(server),
+        was,
+        off: await offReason(server, finds),
+      });
+    }
     const hasKeyring = offer.keys.length === 0 || (await keys.available());
-    const stored: SpeechVendor[] = [];
-    if (hasKeyring) for (const vendor of offer.keys) if (await keys.read(vendor)) stored.push(vendor);
+    // The key of a server on the card comes with it, or not at all.
+    const single = offer.keys.filter((key) => !isOfOneOf(key, servers));
+    const stored: CopyKey[] = [];
+    if (hasKeyring) for (const key of single) if ((await keys.read(key)) !== null) stored.push(key);
     return {
       from,
-      changes: changesOf(read().settings, offer.settings),
-      newKeys: hasKeyring ? offer.keys.filter((vendor) => !stored.includes(vendor)) : [],
+      changes: changesOf(settings, offer.settings),
+      servers,
+      newKeys: hasKeyring ? single.filter((key) => !stored.includes(key)) : [],
       storedKeys: stored,
       noKeyring: hasKeyring ? [] : offer.keys,
       leftOut: offer.leftOut,
     };
   }
 
+  /** The server sessions here get under that name, whoever brought it. */
+  #serverHere({ mcpServers = [] }: Settings, name: string): GlobalMcpServer | undefined {
+    return mergeGlobalMcp(this.#ports.systemServers(), mcpServers).find(({ server }) => server.name === name)
+      ?.server;
+  }
+
   async #decide(device: string, name: string, offer: ReceivedOffer, card: CopyCard): Promise<void> {
-    const done = (result: 'copied' | 'declined' | 'failed', missing: readonly SpeechVendor[] = []) =>
+    const done = (result: 'copied' | 'declined' | 'failed', missing: readonly CopyKey[] = []) =>
       // Its answer changes nothing here any more.
       this.#ports.call(device, 'copy.done', { ticket: offer.ticket, result, missing }).catch(() => undefined);
     const yes = await this.#ports.ask(card).catch(() => null);
@@ -307,8 +372,10 @@ export class SettingsCopyDesk {
       return;
     }
     const failed = (why: string): void => this.#ports.tell(_('Nothing Was Copied'), why);
-    const replace = card.storedKeys.filter((vendor) => yes.replaceKeys.includes(vendor));
-    const wanted = [...card.newKeys, ...replace];
+    const replace = card.storedKeys.filter((key) => yes.replaceKeys.includes(key));
+    const accepted = card.servers.filter(({ name: server }) => yes.servers.includes(server));
+    const withServers = card.noKeyring.length > 0 ? [] : offer.keys.filter((key) => isOfOneOf(key, accepted));
+    const wanted = [...card.newKeys, ...replace, ...withServers];
     let answer: unknown;
     try {
       answer = await this.#ports.call(device, 'copy.take', { ticket: offer.ticket, keys: wanted });
@@ -316,13 +383,17 @@ export class SettingsCopyDesk {
       this.#gate.end(device, 'kept-by-person');
       return failed(callProblem(error, name));
     }
-    const sent = ((answer as { keys?: unknown } | null)?.keys ?? {}) as Partial<
-      Record<SpeechVendor, unknown>
-    >;
-    const keys = new Map(wanted.flatMap((vendor) => (isKey(sent[vendor]) ? [[vendor, sent[vendor]]] : [])));
+    const sent = ((answer as { keys?: unknown } | null)?.keys ?? {}) as Partial<Record<CopyKey, unknown>>;
+    const keys = new Map<CopyKey, string>();
+    for (const key of wanted) {
+      const value = sent[key];
+      if (isKey(key, value)) keys.set(key, value);
+    }
     try {
-      const skipped = await this.#apply(name, offer, card, keys, replace);
-      const missing = [...card.noKeyring, ...wanted.filter((vendor) => !keys.has(vendor)), ...skipped];
+      const skipped = await this.#apply(name, offer, card, keys, replace, accepted);
+      const declined = card.servers.filter((server) => !accepted.includes(server));
+      const without = card.noKeyring.filter((key) => !isOfOneOf(key, declined));
+      const missing = [...without, ...wanted.filter((key) => !keys.has(key)), ...skipped];
       this.#gate.end(device, 'moved');
       await done('copied', missing);
       this.#ports.tell(_('Settings Copied'), copiedWords(name, missing));
@@ -332,49 +403,101 @@ export class SettingsCopyDesk {
       failed(
         error instanceof HalfDone
           ? _('This device could store only a part of it. Look at the keys and the voice in Preferences.')
-          : _('This device could not store them. It is as it was before.'),
+          : error instanceof ChangedMeanwhile
+            ? _('Something changed here while the question was open. Start the copy again.')
+            : _('This device could not store them. It is as it was before.'),
       );
     }
   }
 
   /**
-   * Keys first, then the settings that need them. What was there is kept for the undo before anything changes, and
-   * a failure half way takes back what was done. Returns the keys left alone: one was stored here meanwhile.
+   * What was there is kept for the undo before anything changes, and a failure half way takes back what was done.
+   * Returns the keys left alone: one was stored here meanwhile.
+   *
+   * **The order is the protection of the keys here**: what belongs to a server that is replaced goes first, then the
+   * settings change, then the new keys come. So neither address ever stands beside the key of the other.
    */
   async #apply(
     from: string,
     offer: ReceivedOffer,
     card: CopyCard,
-    keys: ReadonlyMap<SpeechVendor, string>,
-    replace: readonly SpeechVendor[],
-  ): Promise<SpeechVendor[]> {
-    const { undo, read, save } = this.#ports;
+    keys: ReadonlyMap<CopyKey, string>,
+    replace: readonly CopyKey[],
+    accepted: readonly ServerCard[],
+  ): Promise<CopyKey[]> {
+    const { undo, read, save, keys: ring } = this.#ports;
     const { settings, problem } = read();
     if (problem !== null) throw new Error('the settings cannot be read');
-    const before = new Map<SpeechVendor, string | null>();
-    const skipped: SpeechVendor[] = [];
-    for (const vendor of keys.keys()) {
-      const stored = await this.#ports.keys.read(vendor);
-      if (stored !== null && !replace.includes(vendor)) skipped.push(vendor);
-      else before.set(vendor, stored);
-    }
     const fields = card.changes.map(({ field }) => field);
-    const next = withCopied(settings, offer.settings, fields);
+    const copied = withCopied(settings, offer.settings, fields);
+    // The yes was given to what the card said, up to ten minutes ago: to these servers in place of those.
+    for (const { name, was } of accepted) {
+      const here = this.#serverHere(settings, name);
+      if ((here ? serverWords(here) : null) !== was) throw new ChangedMeanwhile();
+    }
+    for (const key of keys.keys()) {
+      const server = mcpKeyParts(key)?.server;
+      if (server === undefined || isOfOneOf(key, accepted)) continue;
+      const [here, offered] = [
+        this.#serverHere(settings, server),
+        offer.servers.find(({ name }) => name === server),
+      ];
+      if (!here || !offered || !isSameServer(here, offered)) throw new ChangedMeanwhile();
+    }
+    const own = settings.mcpServers ?? [];
+    const servers = accepted.map(({ name, off }) => ({
+      name,
+      before: own.find((entry) => entry.name === name) ?? null,
+      after: arriving(
+        offer.servers.find((server) => server.name === name)!,
+        off !== null,
+      ),
+    }));
+    const next = withGlobalMcp(
+      copied,
+      servers.reduce((list, { name, after }) => withServer(list, name, after), [...own]),
+    );
+
+    const changes: { key: CopyKey; before: string | null; after: string | null }[] = [];
+    const skipped: CopyKey[] = [];
+    // Everything stored under the name of a server that comes, also what was left behind by an earlier one.
+    const ofServers = servers.flatMap(({ name, after }) => {
+      const here = this.#serverHere(settings, name);
+      return [...storedFor(after), ...(here ? storedFor(here) : [])];
+    });
+    const touched = new Set([...keys.keys(), ...((await ring.available()) ? ofServers : [])]);
+    for (const key of touched) {
+      const before = await ring.read(key);
+      const after = keys.get(key) ?? null;
+      const isAsked = replace.includes(key) || isOfOneOf(key, accepted);
+      if (before !== null && !isAsked) skipped.push(key);
+      else if (before !== after || isOfOneOf(key, accepted)) changes.push({ key, before, after });
+    }
     // Outside the `try`: when this fails nothing has changed, and `undo` may still hold the copy before this one.
     await undo.keep({
       from,
       fields: fields.map((field) => ({ field, before: settings[field], after: next[field] })),
-      keys: [...before].map(([vendor, old]) => ({ vendor, before: old, after: keys.get(vendor)! })),
+      servers,
+      keys: changes,
     });
     try {
-      for (const vendor of before.keys()) await this.#ports.keys.store(vendor, keys.get(vendor)!);
-      if (fields.length > 0) save(next);
+      for (const { key, before, after } of changes)
+        if (before !== null && before !== after && mcpKeyParts(key)) await ring.clear(key);
+      // A speech key before the choice that needs it: the chats read both at once.
+      for (const { key, after } of changes)
+        if (after !== null && isVendorKey(key)) await ring.store(key, after);
+      // The keyring may have waited for its password: a setting somebody changed meanwhile is not written over.
+      if (JSON.stringify(read().settings) !== JSON.stringify(settings)) throw new ChangedMeanwhile();
+      if (fields.length + servers.length > 0) save(next);
+      for (const { key, before, after } of changes)
+        if (after !== null && before !== after && !isVendorKey(key)) await ring.store(key, after);
     } catch (error) {
       await undo.run().catch(() => {
         throw new HalfDone();
       });
       throw error;
     }
+    this.#ports.applied();
     return skipped;
   }
 
@@ -384,7 +507,20 @@ export class SettingsCopyDesk {
   }
 }
 
-function copiedWords(from: string, missing: readonly SpeechVendor[]): string {
+/** Whether `key` belongs to one of these servers. */
+function isOfOneOf(key: CopyKey, servers: readonly { readonly name: string }[]): boolean {
+  const server = mcpKeyParts(key)?.server;
+  return server !== undefined && servers.some(({ name }) => name === server);
+}
+
+/** A server as it is filed here, in the form the settings file is read in, so that the undo knows it again. */
+function arriving(server: GlobalMcpServer, isOff: boolean): GlobalMcpServer {
+  const parsed = parseGlobalMcp([isOff ? { ...server, enabled: false } : server]);
+  if (!Array.isArray(parsed)) throw new Error('a server that breaks a rule');
+  return parsed[0]!;
+}
+
+function copiedWords(from: string, missing: readonly CopyKey[]): string {
   const undo = _('You can undo it under Preferences → Devices for seven days.');
   return [
     fmt(_('The settings from {device} are in use here now.'), { device: from }),
@@ -394,5 +530,5 @@ function copiedWords(from: string, missing: readonly SpeechVendor[]): string {
 }
 
 /** Which keys did not come along, for either side. */
-export const missingWords = (missing: readonly SpeechVendor[]): string =>
+export const missingWords = (missing: readonly CopyKey[]): string =>
   fmt(_('These API keys did not come along: {services}.'), { services: keyNames(missing) });

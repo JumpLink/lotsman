@@ -8,9 +8,8 @@
 import Adw from '@girs/adw-1';
 import Gtk from '@girs/gtk-4.0';
 
-import { VENDOR_NAMES, type SpeechVendor } from '@lotsman/core';
-
-import { describeSettings, keyNames } from '../../core/settings-copy.ts';
+import { isVendorKey, keyNames, type CopyKey } from '../../core/copied-servers.ts';
+import { describeSettings } from '../../core/settings-copy.ts';
 import type { CopyCard, CopyOutcome, CopySent, CopyStock, CopyYes } from '../../core/settings-copy-desk.ts';
 import { missingWords } from '../../core/settings-copy-desk.ts';
 import { _, _n, fmt } from '../../i18n.ts';
@@ -74,12 +73,12 @@ export async function askWhatToCopy(
   stock: CopyStock,
 ): Promise<CopyStock | null> {
   const lines = describeSettings(stock.settings);
-  const { keys } = stock;
-  if (lines.length === 0 && keys.length === 0) {
+  const { servers } = stock;
+  if (lines.length + servers.length + stock.keys.length === 0) {
     const nothing = new Adw.AlertDialog({
       heading: _('Nothing to Copy'),
       body: _(
-        'You have not changed anything about speaking and listening on this device, and no API key is stored.',
+        'Nothing that could be copied is set up on this device: no voice or listening of your choice, no MCP server, no key.',
       ),
     });
     await show(parent, nothing, { no: _('Close') }).answer;
@@ -94,18 +93,34 @@ export async function askWhatToCopy(
     _('Speaking and listening'),
     lines.length === 0 ? _('Nothing changed here') : shortened(lines),
   );
-  const withKeys = textRow(
-    new Adw.SwitchRow({ active: keys.length > 0, visible: keys.length > 0 }),
-    fmt(_n('With {n} API key', 'With {n} API keys', keys.length), { n: keys.length }),
-    keyNames(keys),
+  const mcp = textRow(
+    new Adw.SwitchRow({ active: servers.length > 0, visible: servers.length > 0, subtitleLines: 0 }),
+    _('MCP servers'),
+    servers.map(({ name }) => name).join(', '),
   );
-  dialog.extraChild = list([speech, withKeys], _('What is copied'));
+  const withKeys = new Adw.SwitchRow({ active: true, subtitleLines: 0 });
+  // The key of an MCP server goes with it, or not at all.
+  const keys = (): CopyKey[] => stock.keys.filter((key) => mcp.active || isVendorKey(key));
+  const follow = (): void => {
+    const { length } = keys();
+    textRow(
+      withKeys,
+      fmt(_n('With {n} API key', 'With {n} API keys', length), { n: length }),
+      keyNames(keys()),
+    );
+    withKeys.visible = length > 0;
+    dialog.set_response_enabled(YES, speech.active || mcp.active || (withKeys.active && length > 0));
+  };
+  dialog.extraChild = list([speech, mcp, withKeys], _('What is copied'));
   const shown = show(parent, dialog, { no: _('Cancel'), yes: _('Copy Settings') });
-  const follow = (): void => dialog.set_response_enabled(YES, speech.active || withKeys.active);
-  speech.connect('notify::active', follow);
-  withKeys.connect('notify::active', follow);
+  for (const row of [speech, mcp, withKeys]) row.connect('notify::active', follow);
+  follow();
   if (!(await shown.answer)) return null;
-  return { settings: speech.active ? stock.settings : {}, keys: withKeys.active ? keys : [] };
+  return {
+    settings: speech.active ? stock.settings : {},
+    servers: mcp.active ? servers : [],
+    keys: withKeys.active ? keys() : [],
+  };
 }
 
 function shortened(lines: readonly string[]): string {
@@ -170,14 +185,27 @@ export async function askForCopy(
   const changes = card.changes.map(({ title, from, to }) =>
     textRow(new Adw.ActionRow({ subtitleLines: 0 }), title, fmt(_('{from} → {to}'), { from, to })),
   );
-  const added = card.newKeys.map((vendor) =>
-    textRow(new Adw.ActionRow(), keyTitle(vendor), _('New in the keyring')),
+  const servers = card.servers.map(({ name, words, was, off }) => ({
+    name,
+    row: textRow(
+      new Adw.SwitchRow({ active: was === null, subtitleLines: 0 }),
+      fmt(was === null ? _('MCP server {name}') : _('Replace the MCP server {name}'), { name }),
+      [
+        ...(was === null
+          ? [words]
+          : [fmt(_('Here: {words}'), { words: was }), fmt(_('New: {words}'), { words })]),
+        ...(off === null ? [] : [off]),
+      ].join('\n'),
+    ),
+  }));
+  const added = card.newKeys.map((key) =>
+    textRow(new Adw.ActionRow(), keyTitle(key), _('New in the keyring')),
   );
-  const replace = card.storedKeys.map((vendor) => ({
-    vendor,
+  const replace = card.storedKeys.map((key) => ({
+    key,
     row: textRow(
       new Adw.SwitchRow(),
-      fmt(_('Replace the {service} API key'), { service: VENDOR_NAMES[vendor] }),
+      fmt(_('Replace the {service} API key'), { service: keyNames([key]) }),
       _('One is stored here already'),
     ),
   }));
@@ -193,26 +221,30 @@ export async function askForCopy(
           ),
         ]
       : [];
-  // The keys first: on a phone the end of the list has to be scrolled to.
+  // What runs here and the keys first: on a phone the end of the list has to be scrolled to.
   dialog.extraChild = list(
-    [...replace.map(({ row }) => row), ...added, ...changes, ...leftOut],
+    [...servers.map(({ row }) => row), ...replace.map(({ row }) => row), ...added, ...changes, ...leftOut],
     _('What would change'),
   );
   const shown = show(parent, dialog, { no: _('Not Now'), yes: _('Use Them Here') });
   if (changes.length + added.length === 0) {
+    const choices = [...servers, ...replace];
     const follow = (): void =>
       dialog.set_response_enabled(
         YES,
-        replace.some(({ row }) => row.active),
+        choices.some(({ row }) => row.active),
       );
-    for (const { row } of replace) row.connect('notify::active', follow);
+    for (const { row } of choices) row.connect('notify::active', follow);
     follow();
   }
   const timer = setTimeout(shown.close, closeAfterMs);
   const yes = await shown.answer;
   clearTimeout(timer);
-  return yes ? { replaceKeys: replace.flatMap(({ vendor, row }) => (row.active ? [vendor] : [])) } : null;
+  if (!yes) return null;
+  return {
+    servers: servers.flatMap(({ name, row }) => (row.active ? [name] : [])),
+    replaceKeys: replace.flatMap(({ key, row }) => (row.active ? [key] : [])),
+  };
 }
 
-const keyTitle = (vendor: SpeechVendor): string =>
-  fmt(_('{service} API key'), { service: VENDOR_NAMES[vendor] });
+const keyTitle = (key: CopyKey): string => fmt(_('{service} API key'), { service: keyNames([key]) });
