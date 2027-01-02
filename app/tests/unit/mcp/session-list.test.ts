@@ -152,13 +152,24 @@ export default async () => {
         expect(listed.text).toContain(way);
     });
 
-    await it('keeps every favourite in the short list, first, however old it is', async () => {
+    await it('lists favourites first, however old they are', async () => {
       const [first, second, ...rest] = history();
       const star = (record: SessionRecord) => ({ ...record, favouriteAt: record.updatedAt });
       const r = rig([star(first!), star(second!), ...rest], [idOf(3)]);
       const rows = rowsOf(await r.call('sessions_list'));
       expect(rows.length).toBe(SESSIONS_LISTED);
       expect(rows.slice(0, 3).map(({ id }) => id)).toStrictEqual([second!.id, first!.id, idOf(3)]);
+    });
+
+    await it('leaves places for those that work when there are more favourites than places', async () => {
+      const starred = history().map((record, n) =>
+        n < 20 ? { ...record, favouriteAt: record.updatedAt } : record,
+      );
+      const rows = rowsOf(await rig(starred, [idOf(30)]).call('sessions_list'));
+      expect(rows.length).toBe(SESSIONS_LISTED);
+      expect(rows.slice(0, 9).map(({ id }) => id)).toStrictEqual(
+        [19, 18, 17, 16, 15, 14, 13, 12].map(idOf).concat(idOf(30)),
+      );
     });
 
     await it('says which are favourites of the person (ADR 0067)', async () => {

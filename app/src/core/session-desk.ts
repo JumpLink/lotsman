@@ -2052,7 +2052,10 @@ export class SessionDesk {
         wish,
       );
       const sessions = listed.rows.map(({ row }) => ({ ...row, label: listedTitle(row.label) }));
-      const rows = sessions.map((row) => `${row.id}  ${row.activity ?? 'idle'}  ${row.agent}${row.favourite ? '  favourite' : ''}  ${row.label}`);
+      const rows = sessions.map(
+        (row) =>
+          `${row.id}  ${row.activity ?? 'idle'}  ${row.agent}${row.favourite ? '  favourite' : ''}  ${row.label}`,
+      );
       const what = wanted ? 'archived sessions' : 'sessions';
       const none =
         visible.length === 0 ? `No ${what} on ${device.name}.` : `No such ${what} on ${device.name}.`;

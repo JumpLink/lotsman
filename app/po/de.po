@@ -5722,112 +5722,112 @@ msgstr "Auf diesem Gerät ohne Übergabe fortsetzen"
 msgid "Favorites"
 msgstr "Favoriten"
 
-#: app/src/frontends/gui/session-list.ts:365
+#: app/src/frontends/gui/session-list.ts:367
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:382
+#: app/src/frontends/gui/session-list.ts:384
 msgid "No archived sessions"
 msgstr "Keine archivierten Sitzungen"
 
-#: app/src/frontends/gui/session-list.ts:383
+#: app/src/frontends/gui/session-list.ts:385
 msgid "Sessions you archive leave the list and are kept here."
 msgstr "Archivierte Sitzungen verlassen die Liste und bleiben hier erhalten."
 
-#: app/src/frontends/gui/session-list.ts:389
+#: app/src/frontends/gui/session-list.ts:391
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
-#: app/src/frontends/gui/session-list.ts:390
+#: app/src/frontends/gui/session-list.ts:392
 msgid "Start a chat with the + button above. Your sessions are listed here."
 msgstr ""
 "Beginne mit dem +-Knopf oben einen Chat. Deine Sitzungen stehen dann hier."
 
-#: app/src/frontends/gui/session-list.ts:399
+#: app/src/frontends/gui/session-list.ts:401
 msgid "No results found"
 msgstr "Keine Treffer"
 
-#: app/src/frontends/gui/session-list.ts:400
+#: app/src/frontends/gui/session-list.ts:402
 msgid "Try other words."
 msgstr "Versuche es mit anderen Wörtern."
 
-#: app/src/frontends/gui/session-list.ts:1033
-#: app/src/frontends/gui/session-list.ts:1315
+#: app/src/frontends/gui/session-list.ts:1038
+#: app/src/frontends/gui/session-list.ts:1326
 #: app/src/frontends/gui/tidy-dialog.ts:74
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
 msgstr[0] "{count} Untersitzung"
 msgstr[1] "{count} Untersitzungen"
 
-#: app/src/frontends/gui/session-list.ts:1035
+#: app/src/frontends/gui/session-list.ts:1040
 msgid "Hide sub-sessions"
 msgstr "Untersitzungen ausblenden"
 
-#: app/src/frontends/gui/session-list.ts:1035
+#: app/src/frontends/gui/session-list.ts:1040
 msgid "Show sub-sessions"
 msgstr "Untersitzungen einblenden"
 
-#: app/src/frontends/gui/session-list.ts:1065
-#: app/src/frontends/gui/session-list.ts:1444
-#: app/src/frontends/gui/session-list.ts:1467
+#: app/src/frontends/gui/session-list.ts:1070
+#: app/src/frontends/gui/session-list.ts:1455
+#: app/src/frontends/gui/session-list.ts:1478
 #: app/src/frontends/gui/window.blp:120
 msgid "Archived"
 msgstr "Archiviert"
 
-#: app/src/frontends/gui/session-list.ts:1070
+#: app/src/frontends/gui/session-list.ts:1075
 msgid "{count} sub-session waits for you"
 msgid_plural "{count} sub-sessions wait for you"
 msgstr[0] "{count} Untersitzung wartet auf dich"
 msgstr[1] "{count} Untersitzungen warten auf dich"
 
-#: app/src/frontends/gui/session-list.ts:1239
+#: app/src/frontends/gui/session-list.ts:1242
 msgid "Not started yet"
 msgstr "Noch nicht begonnen"
 
-#: app/src/frontends/gui/session-list.ts:1309
-#: app/src/frontends/gui/session-list.ts:1472
+#: app/src/frontends/gui/session-list.ts:1320
+#: app/src/frontends/gui/session-list.ts:1483
 msgid "Subagent"
 msgstr "Subagent"
 
-#: app/src/frontends/gui/session-list.ts:1313
+#: app/src/frontends/gui/session-list.ts:1324
 msgid "{count} sub-session running"
 msgid_plural "{count} sub-sessions running"
 msgstr[0] "{count} Untersitzung läuft"
 msgstr[1] "{count} Untersitzungen laufen"
 
-#: app/src/frontends/gui/session-list.ts:1394
+#: app/src/frontends/gui/session-list.ts:1405
 msgid "Sub-session of {parent}"
 msgstr "Untersitzung von {parent}"
 
-#: app/src/frontends/gui/session-list.ts:1414
+#: app/src/frontends/gui/session-list.ts:1425
 msgid "Show {count} older subagent"
 msgid_plural "Show {count} older subagents"
 msgstr[0] "{count} älteren Subagenten anzeigen"
 msgstr[1] "{count} ältere Subagenten anzeigen"
 
-#: app/src/frontends/gui/session-list.ts:1415
+#: app/src/frontends/gui/session-list.ts:1426
 msgid "Show more ({count} left)"
 msgid_plural "Show more ({count} left)"
 msgstr[0] "Mehr anzeigen (noch {count})"
 msgstr[1] "Mehr anzeigen (noch {count})"
 
-#: app/src/frontends/gui/session-list.ts:1463
+#: app/src/frontends/gui/session-list.ts:1474
 msgid "Favorite."
 msgstr "Favorit."
 
-#: app/src/frontends/gui/session-list.ts:1472
+#: app/src/frontends/gui/session-list.ts:1483
 msgid "Subagent of {parent}."
 msgstr "Subagent von {parent}."
 
-#: app/src/frontends/gui/session-list.ts:1477
+#: app/src/frontends/gui/session-list.ts:1488
 msgid "On {device}"
 msgstr "Auf {device}"
 
-#: app/src/frontends/gui/session-list.ts:1477
+#: app/src/frontends/gui/session-list.ts:1488
 msgid "On {device}, offline"
 msgstr "Auf {device}, offline"
 
-#: app/src/frontends/gui/session-list.ts:1486
+#: app/src/frontends/gui/session-list.ts:1497
 msgid "{device} (offline)"
 msgstr "{device} (offline)"
 

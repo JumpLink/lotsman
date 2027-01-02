@@ -243,6 +243,8 @@ export class SessionList {
   readonly #mainStart: MainStartRow | null;
   /** Whether the rows have the main session among them. */
   #mainListed = false;
+  /** Whether the first records are there: until then nobody knows what the list has. */
+  #loaded = false;
 
   readonly #list: Gtk.ListBox;
   readonly #error: Adw.StatusPage;
@@ -426,7 +428,9 @@ export class SessionList {
 
   /** A search lists what it found, so the row steps aside for it. */
   #syncMainStart(): void {
-    if (this.#mainStart) this.#mainStart.widget.visible = !this.#mainListed && this.#words.length === 0;
+    if (!this.#mainStart) return;
+    this.#mainStart.widget.visible = this.#loaded && !this.#mainListed && this.#words.length === 0;
+    this.#mainStart.state.visible = this.#mainId === null;
   }
 
   /** A plain scrolled window, or Priel's scroll view inside a pull to refresh. */
@@ -688,6 +692,7 @@ export class SessionList {
    */
   setSessions(records: readonly SessionRecord[], now: Date = new Date()): void {
     this.#local = records;
+    this.#loaded = true;
     this.#rebuild(now);
   }
 
@@ -1085,6 +1090,8 @@ export class SessionList {
     // and the error page is the one place a broken rendering hides the actual problem.
     this.#error.description = GLib.markup_escape_text(message, -1);
     this.#show('error');
+    this.#loaded = true;
+    this.#syncMainStart();
   }
 
   /**
@@ -1220,33 +1227,32 @@ export class SessionList {
  * or as something else. A plain label has no markup unless asked for.
  */
 
-/**
- * How far a sub-session sits in from its parent (ADR 0023). Two steps at most: every step comes off the
- * title, and a row that needs more than the sidebar's 260 px cuts off the whole list's left edge
- * (`tests/probes/session-row-width.ts`). The parent itself is in the row's description.
- */
 interface MainStartRow {
   readonly widget: Gtk.ListBox;
   readonly row: Gtk.ListBoxRow;
+  /** "Not started yet": true only while none is pinned. */
+  readonly state: Gtk.Label;
 }
 
 /** A list of its own, beside the sessions: a row's index there names its session. */
 function mainStartRow(open: () => void): MainStartRow {
   const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
   text.append(new Gtk.Label({ label: mainHeader(), xalign: 0, ellipsize: Pango.EllipsizeMode.END }));
-  text.append(
-    new Gtk.Label({
-      label: _('Not started yet'),
-      xalign: 0,
-      ellipsize: Pango.EllipsizeMode.END,
-      cssClasses: ['caption', CSS.dim],
-    }),
-  );
+  const state = new Gtk.Label({
+    label: _('Not started yet'),
+    xalign: 0,
+    ellipsize: Pango.EllipsizeMode.END,
+    cssClasses: ['caption', CSS.dim],
+  });
+  text.append(state);
   const row = new Gtk.ListBoxRow({ child: text });
-  const widget = new Gtk.ListBox({ selectionMode: Gtk.SelectionMode.NONE, cssClasses: ['navigation-sidebar'] });
+  const widget = new Gtk.ListBox({
+    selectionMode: Gtk.SelectionMode.NONE,
+    cssClasses: ['navigation-sidebar'],
+  });
   widget.append(row);
   widget.connect('row-activated', () => open());
-  return { widget, row };
+  return { widget, row, state };
 }
 
 /** The id of the row that brings more of a long archive or search. It is no session. */
@@ -1263,6 +1269,11 @@ interface ResultNote {
 const saysMenu = (row: Gtk.Widget): void =>
   row.update_property([Gtk.AccessibleProperty.HAS_POPUP], [true as unknown as string]);
 
+/**
+ * How far a sub-session sits in from its parent (ADR 0023). Two steps at most: every step comes off the
+ * title, and a row that needs more than the sidebar's 260 px cuts off the whole list's left edge
+ * (`tests/probes/session-row-width.ts`). The parent itself is in the row's description.
+ */
 const indentOf = (depth: number): number => 12 * Math.min(depth, 2);
 
 function buildRow(
