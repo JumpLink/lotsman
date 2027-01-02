@@ -43,7 +43,15 @@
 import { isDeviceForm, type DeviceForm } from '../device-look.ts';
 import { modelInUse } from '../model-policy.ts';
 import type { AgentSessionEvents, AgentSessionOptions, AgentSnapshot, NewChatRef } from '../agent-session.ts';
-import { EVENT_OFFER, OP_TAKE_OFFERS, callDevices, isDeviceOp, type DeviceDesk } from './device-desk.ts';
+import {
+  EVENT_COPY,
+  EVENT_OFFER,
+  OP_TAKE_COPIES,
+  OP_TAKE_OFFERS,
+  callDevices,
+  isDeviceOp,
+  type DeviceDesk,
+} from './device-desk.ts';
 import type { BoundSession } from '../agent-session.ts';
 import type { DeviceRight } from '../devices.ts';
 import type { PermissionQuestion } from '../permission.ts';
@@ -340,6 +348,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   let holdsTurns = false;
   /** Set while this link is a window that takes offered sessions. */
   let unwatchOffers: (() => void) | null = null;
+  let unwatchCopies: (() => void) | null = null;
   let nextSub = 1;
   let nextAsk = 1;
   let principalOf: () => Principal = options.principal ?? (() => PERSON);
@@ -740,7 +749,17 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       unwatchOffers = relay.watch((key, offer) => link.send({ event: EVENT_OFFER, key, offer }));
       return true;
     }
+    if (op === OP_TAKE_COPIES) {
+      if (principalOf().kind !== 'person') throw new Error('only a window of this machine copies settings');
+      const relay = options.devices?.()?.copyRelay;
+      if (!relay) throw new Error('no device node runs here');
+      unwatchCopies?.();
+      unwatchCopies = relay.watch((key, request) => link.send({ event: EVENT_COPY, key, request }));
+      return true;
+    }
     if (isDeviceOp(op)) {
+      if (op.startsWith('devices.copy') && principalOf().kind !== 'person')
+        throw new Error('only a window of this machine copies settings');
       if (isDevice()) throw new Error('a device reaches no other device through this host');
       const desk = options.devices?.() ?? null;
       if (!desk) throw new Error('no device node runs here');
@@ -912,6 +931,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   });
   link.onClose(() => {
     unwatchOffers?.();
+    unwatchCopies?.();
     if (holdsTurns) options.turns?.back();
     for (const viewer of viewers.values()) leave(viewer);
     viewers.clear();

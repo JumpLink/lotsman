@@ -8,6 +8,7 @@
 import {
   LinkCaller,
   pipedTunnel,
+  type CopyCall,
   type FrameLink,
   type LinkedDevices,
   type OfferSource,
@@ -36,6 +37,7 @@ export interface OwnNode {
   openTunnel?(device: string): FrameLink;
   readonly takeOver?: TakeOver;
   readonly offers?: OfferSource;
+  readonly copyCall?: CopyCall;
   sendFile?(
     device: string,
     bytes: Uint8Array,
@@ -57,6 +59,8 @@ export interface RemoteSource {
   readonly takeOver: TakeOver;
   /** Move a session of this device to another one (ADR 0040), through whichever node reaches it. */
   readonly offers: OfferSource;
+  /** A request about copied settings to a device (ADR 0070), through whichever node reaches it. */
+  readonly copyCall: CopyCall;
   /**
    * Bytes to a device as a file (ADR 0036 §4): through the window's own node, or through `listen`'s
    * while it holds the node (`devices.send-file`, at most `LINK_FILE_MAX_BYTES`).
@@ -121,6 +125,11 @@ export function remoteSource(
       prepare: async (device, id, round) => offers().prepare(device, id, round),
       offer: async (device, id, report) => offers().offer(device, id, report),
       outcome: async (id) => offers().outcome(id),
+    },
+    copyCall: async (device, method, params) => {
+      const call = via()?.copyCall ?? own.copyCall;
+      if (!call) throw new Error('no node in this window');
+      return call(device, method, params);
     },
     tunnel: async (device) => {
       if (via() && connectListen)

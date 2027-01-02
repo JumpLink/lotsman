@@ -96,6 +96,9 @@ app/src/core/session-reset.ts
 app/src/core/session-scopes.ts
 app/src/core/session-tmp-cleaner.ts
 app/src/core/session-tmp.ts
+app/src/core/settings-copy-desk.ts
+app/src/core/settings-copy.ts
+app/src/core/settings-copy-undo.ts
 app/src/core/settings.ts
 app/src/core/settings-view.ts
 app/src/core/shelf-actions.ts
@@ -150,6 +153,7 @@ app/src/frontends/gui/chat-folders.ts
 app/src/frontends/gui/chat-pool.ts
 app/src/frontends/gui/constants.ts
 app/src/frontends/gui/continue-strip.ts
+app/src/frontends/gui/copy-dialogs.ts
 app/src/frontends/gui/css.ts
 app/src/frontends/gui/delete-dialog.ts
 app/src/frontends/gui/device-icon.ts
@@ -195,6 +199,7 @@ app/src/frontends/gui/self-control-host.ts
 app/src/frontends/gui/session-avatar.ts
 app/src/frontends/gui/session-lists.ts
 app/src/frontends/gui/session-list.ts
+app/src/frontends/gui/settings-copy-host.ts
 app/src/frontends/gui/speech-engine.ts
 app/src/frontends/gui/speech-hook.ts
 app/src/frontends/gui/speech-keyring.ts
