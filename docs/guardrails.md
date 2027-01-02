@@ -96,8 +96,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   a tap on the device that has them and a yes on the one that gets them, over the paired channel. No tool has a field
   for it, and the host refuses every principal but the person for `devices.copy*`. A key goes from keyring to keyring and
   never into a file, a log, the ACP trace or an error text. For Undo the receiver keeps
-  `<state dir>/settings-copy.json` (`0600`): earlier settings and the names of the keys, no key. A key that was replaced
-  waits in the keyring under `undo:<service>`. Both go after seven days, with the next copy or with Undo. Backup tier: `derived`.
+  `<state dir>/settings-copy.json` (`0600`): earlier settings and MCP servers and the names of the keys, no key. A key that was
+  replaced waits in the keyring under `undo:<service>`, that of an MCP server under the header `undo:<header>`. **A replaced
+  server loses its key and sign-in before its new address is written**: the keyring knows them by the server's name only. Both go after seven days, with the next copy or with Undo. Backup tier: `derived`.
 - **Deleting a session deletes all of it** ([ADR 0055](adr/0055-archiving-and-deleting-sessions.md)). Whatever is
   written under a session's id anywhere belongs into `forgetSessions` (`app/src/core/session-leftovers.ts`) or into
   the store's `remove`, and into the ADR's table. An archive is no protection: the record stays as it is.

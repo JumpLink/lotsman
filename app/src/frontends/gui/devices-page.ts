@@ -45,7 +45,8 @@ import {
 } from '@lotsman/core';
 
 import type { CopySent, CopyStock } from '../../core/settings-copy-desk.ts';
-import { titleOf, keyNames } from '../../core/settings-copy.ts';
+import { keyNames } from '../../core/copied-servers.ts';
+import { titleOf } from '../../core/settings-copy.ts';
 import type { LastCopy, UndoneCopy } from '../../core/settings-copy-undo.ts';
 import { askWhatToCopy, sayOutcome, showCopying, tell } from './copy-dialogs.ts';
 import { deviceRowIcon } from './device-icon.ts';
@@ -366,7 +367,7 @@ export class DevicesPage {
     row.title = only ? fmt(_('Copy Settings to {device}…'), { device: only.name }) : _('Copy Settings to…');
     row.subtitle =
       online.length > 0
-        ? _('Voice, listening and their API keys, so you need not set them up again')
+        ? _('Voice, listening, MCP servers and their keys, so you need not set them up again')
         : only
           ? _('It is not connected now')
           : _('No device is connected now');
@@ -405,7 +406,7 @@ export class DevicesPage {
         .copy!.undo()
         .then(
           (undone) => undone && this.#sayUndone(undone),
-          () => this.#toast(_('Could not undo it. Is the keyring unlocked?'), LONG_TOAST_SECONDS),
+          () => this.#toast(_('Could not undo it. Unlock the keyring and try again.'), LONG_TOAST_SECONDS),
         )
         .then(() => this.#refreshSoon());
     });
@@ -414,8 +415,12 @@ export class DevicesPage {
     return row;
   }
 
-  #sayUndone({ keptFields, keptKeys }: UndoneCopy): void {
-    const kept = [...keptFields.map(titleOf), ...(keptKeys.length > 0 ? [keyNames(keptKeys)] : [])];
+  #sayUndone({ keptFields, keptServers, keptKeys }: UndoneCopy): void {
+    const kept = [
+      ...keptFields.map(titleOf),
+      ...keptServers,
+      ...(keptKeys.length > 0 ? [keyNames(keptKeys)] : []),
+    ];
     if (kept.length === 0) return this.#toast(_('Copied settings undone'));
     tell(
       this.page,

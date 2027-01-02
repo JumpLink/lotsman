@@ -35,6 +35,7 @@ import auth from './unit/core/auth.test.ts';
 import naming from './unit/core/naming.test.ts';
 import sessionNaming from './unit/core/session-naming.test.ts';
 import offerLink from './unit/core/offer-link.test.ts';
+import copiedServers from './unit/core/copied-servers.test.ts';
 import settingsCopy from './unit/core/settings-copy.test.ts';
 import settingsCopyNodes from './unit/listen/settings-copy-nodes.test.ts';
 import sessionOffer from './unit/core/session-offer.test.ts';
@@ -318,6 +319,7 @@ run({
   changeFolderTest,
   agentStateFiles,
   offerLink,
+  copiedServers,
   settingsCopy,
   settingsCopyNodes,
   sessionOffer,

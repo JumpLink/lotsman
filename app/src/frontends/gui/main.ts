@@ -111,6 +111,7 @@ import {
   serveHostLink,
   vouchedIn,
   noWindow,
+  whichAsync,
   type CopyReply,
   type CopyRequest,
   type OfferAnswer,
@@ -1020,7 +1021,11 @@ const settingsCopy = settingsCopyHost({
     dictates = dictationAgreed(next);
     copyWindow?.speechSettingsChanged(next);
   },
+  systemServers: systemMcp,
+  finds: async (command) => (await whichAsync(command)) !== null,
+  applied: () => void rebuildMcp().then(() => mcpDefaultsChanged()),
   keys: speechKeys,
+  secrets: mcpSecretStore,
   call: remoteDevices.copyCall,
   window: () => copyWindow,
   log: deviceLog,

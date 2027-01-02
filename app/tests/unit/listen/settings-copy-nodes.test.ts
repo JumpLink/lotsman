@@ -194,6 +194,7 @@ export default async () => {
           // The other way: the PC's no arrives as its sentence.
           const back = await phone.host.page.send(devices.desktopId, 'Test Desktop', {
             settings: {},
+            servers: [],
             keys: [],
           });
           expect(!back.sent && back.message).toContain('nothing in it that would change Test Desktop');
