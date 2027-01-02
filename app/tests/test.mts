@@ -294,6 +294,7 @@ import micViewTest from './unit/core/mic-view.test.ts';
 import talkViewTest from './unit/core/talk-view.test.ts';
 import voiceButtonTest from './unit/core/voice-button.test.ts';
 import spokenReply from './unit/core/spoken-reply.test.ts';
+import voiceTags from './unit/core/voice-tags.test.ts';
 import dictationHook from './unit/gui/dictation-hook.test.ts';
 import dictationEngine from './unit/gui/dictation-engine.test.ts';
 import modelInstall from './unit/gui/model-install.test.ts';
@@ -586,6 +587,7 @@ run({
   talkViewTest,
   voiceButtonTest,
   spokenReply,
+  voiceTags,
   dictationHook,
   dictationEngine,
   modelInstall,

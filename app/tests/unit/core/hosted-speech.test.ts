@@ -8,6 +8,7 @@ import { describe, expect, it } from '@gjsify/unit';
 import {
   bindSpeech,
   decodeBase64,
+  ELEVENLABS_TAGS,
   hostedSpeechEngine,
   HostedSpeech,
   MISTRAL_SPEECH_MODEL,
@@ -412,6 +413,27 @@ export default async () => {
       expect(log.includes('end1')).toBe(true);
       expect(notices.length).toBe(1);
       expect(notices[0]!.includes('offline')).toBe(true);
+    });
+
+    await it('gives tags to the service that knows them, and none to the local voice in the middle of it', async () => {
+      const { speech, asked, local } = scene({ '[laughs] Eins.': 40, '[whispers] Zwei.': null });
+      expect(speech.tags).toBe(ELEVENLABS_TAGS);
+      for (const text of ['[laughs] Eins.', '[whispers] Zwei.', '[sighs] Drei.']) speech.speak({ text });
+      for (let i = 0; i < 200 && local.spoken.length < 2; i++) await sleep(5);
+      same(asked.slice(0, 2), ['->[laughs] Eins.', 'Eins.>[whispers] Zwei.']);
+      same(local.spoken, ['Zwei.', 'Drei.']);
+      // While the local voice speaks the agent is not told of any.
+      expect(speech.tags).toBeNull();
+    });
+
+    await it('follows the voice when another one is chosen under way', async () => {
+      let settings: SpeechProviderSettings = ELEVEN;
+      const { speech } = scene({}, { settings: () => settings });
+      expect(speech.tags).toBe(ELEVENLABS_TAGS);
+      settings = { ...ELEVEN, model: 'eleven_flash_v2_5' };
+      expect(speech.tags).toBeNull();
+      settings = { provider: 'local' };
+      expect(speech.tags).toBeNull();
     });
 
     await it('says on screen what is wrong where no local voice is installed', async () => {
