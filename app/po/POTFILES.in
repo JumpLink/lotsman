@@ -10,6 +10,7 @@ app/src/core/answer-dialog.ts
 app/src/core/answer-inbox.ts
 app/src/core/answer-view.ts
 app/src/core/archived-folders.ts
+app/src/core/auto-archive.ts
 app/src/core/auto-updates.ts
 app/src/core/build-profile.ts
 app/src/core/claude-copy.ts
@@ -34,7 +35,9 @@ app/src/core/end-agent.ts
 app/src/core/ended-agents.ts
 app/src/core/file-inbox.ts
 app/src/core/file-lines.ts
+app/src/core/folder-choices.ts
 app/src/core/folder-keeper.ts
+app/src/core/folder-proposal.ts
 app/src/core/folder-setup.ts
 app/src/core/global-mcp.ts
 app/src/core/host-relink.ts
@@ -71,6 +74,7 @@ app/src/core/question-state.ts
 app/src/core/quota-probe.ts
 app/src/core/quota.ts
 app/src/core/remote-pace.ts
+app/src/core/remote-pages.ts
 app/src/core/remote-peers.ts
 app/src/core/remote-rows.ts
 app/src/core/remote-source.ts
@@ -92,6 +96,9 @@ app/src/core/session-reset.ts
 app/src/core/session-scopes.ts
 app/src/core/session-tmp-cleaner.ts
 app/src/core/session-tmp.ts
+app/src/core/settings-copy-desk.ts
+app/src/core/settings-copy.ts
+app/src/core/settings-copy-undo.ts
 app/src/core/settings.ts
 app/src/core/settings-view.ts
 app/src/core/shelf-actions.ts
@@ -146,6 +153,7 @@ app/src/frontends/gui/chat-folders.ts
 app/src/frontends/gui/chat-pool.ts
 app/src/frontends/gui/constants.ts
 app/src/frontends/gui/continue-strip.ts
+app/src/frontends/gui/copy-dialogs.ts
 app/src/frontends/gui/css.ts
 app/src/frontends/gui/delete-dialog.ts
 app/src/frontends/gui/device-icon.ts
@@ -155,6 +163,8 @@ app/src/frontends/gui/dictation-hook.ts
 app/src/frontends/gui/disk-page.ts
 app/src/frontends/gui/do-not-disturb.ts
 app/src/frontends/gui/echo-cancel.ts
+app/src/frontends/gui/folder-dialog.ts
+app/src/frontends/gui/hearing-socket.ts
 app/src/frontends/gui/hold-actions.ts
 app/src/frontends/gui/hooks.ts
 app/src/frontends/gui/hook-value.ts
@@ -169,6 +179,7 @@ app/src/frontends/gui/model-policy-hook.ts
 app/src/frontends/gui/old-files-page.ts
 app/src/frontends/gui/other-ways.ts
 app/src/frontends/gui/page-list.ts
+app/src/frontends/gui/pages.ts
 app/src/frontends/gui/preferences.ts
 app/src/frontends/gui/priel-prefix.ts
 app/src/frontends/gui/priel.ts
@@ -188,6 +199,7 @@ app/src/frontends/gui/self-control-host.ts
 app/src/frontends/gui/session-avatar.ts
 app/src/frontends/gui/session-lists.ts
 app/src/frontends/gui/session-list.ts
+app/src/frontends/gui/settings-copy-host.ts
 app/src/frontends/gui/speech-engine.ts
 app/src/frontends/gui/speech-hook.ts
 app/src/frontends/gui/speech-keyring.ts
@@ -195,6 +207,7 @@ app/src/frontends/gui/start-card.ts
 app/src/frontends/gui/take-over-dialogs.ts
 app/src/frontends/gui/tidy-dialog.ts
 app/src/frontends/gui/updates-page.ts
+app/src/frontends/gui/voices-page.ts
 app/src/frontends/gui/window.blp
 app/src/frontends/gui/window.ts
 app/src/i18n-gettext.ts

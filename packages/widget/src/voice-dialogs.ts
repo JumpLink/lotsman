@@ -7,6 +7,7 @@
  */
 
 import Adw from '@girs/adw-1';
+import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import {
@@ -48,7 +49,14 @@ export class VoiceDialogs {
       dialog.connect('response', (_dialog: Adw.AlertDialog, response: string) =>
         settle(response === DOWNLOAD),
       );
-      dialog.connect('closed', () => settle(false));
+      // libadwaita says `closed` before `response`, also for a button (see `permission-dialog.ts`): one turn of the
+      // main loop later the answer is there, and only a dialog torn down without one is a no.
+      dialog.connect('closed', () => {
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+          settle(false);
+          return GLib.SOURCE_REMOVE;
+        });
+      });
       this.#dialog = dialog;
       dialog.present(parent);
     });

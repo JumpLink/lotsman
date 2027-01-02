@@ -55,6 +55,8 @@ device must lead to its card the same way. One path, one card widget, for every 
      follows with a poll of a few bytes. A shorter `total` than the viewer's means the session started
      over and the viewer takes a new snapshot. Entries are the record's own lines (kind, text, time, tool
      kind/title/status); **no tool input, no images**. Needs `view`.
+   - `s.page {id, page, at}` (since 2026-12-30): one piece of a page of a line, when the person there asks for it. Needs `view`
+     ([ADR 0066](0066-a-page-in-a-process-of-its-own.md#7-on-a-paired-device)).
    - `q.open` (ADR 0030) now carries the session id and, for a window question, the card: the permission
      view (tool, kind, locations, input, the agent's options) or the ask (question, choices, context).
      The viewer draws it with the same `buildPermissionCard` / `buildAskCard` as the origin's window.
@@ -83,7 +85,7 @@ device must lead to its card the same way. One path, one card widget, for every 
    about to answer; greyed, the person sees it is stale. Dropped only on revoke, lost `view` or window
    close (memory only either way).
 9. **When `listen` holds the node** the window runs none and reads through `listen`'s: `devices.peers`,
-   `devices.list`, `devices.read`, `devices.answer` and `devices.take-over` (ADR 0040) on the session host's local link (`host.json`
+   `devices.list`, `devices.read`, `devices.page` (ADR 0066), `devices.answer` and `devices.take-over` (ADR 0040) on the session host's local link (`host.json`
    token, `device-desk.ts`). No second node, no second protocol: `listen` relays `s.list`/`s.read` and a
    mirror's answer; the origin still checks `view`/`grant`/`reply` per call.
 

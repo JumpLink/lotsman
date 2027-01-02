@@ -42,6 +42,7 @@ import {
   serveHostLink,
   type FrameLink,
   OfferRelay,
+  copyRelay,
   type TakeOverHost,
   effectiveCatalog,
   untoldUpdates,
@@ -78,6 +79,7 @@ import { memoryNotice } from '../../core/memory-notice.ts';
 import { memoryReport, roomForSession, startMemoryWatch } from '../../core/memory-watch.ts';
 import { restUnwatchedAgents } from '../../core/rest-unwatched.ts';
 import type { ArchivedFolders } from '../../core/archived-folders.ts';
+import type { AutoArchive } from '../../core/auto-archive.ts';
 import { FolderKeeper, settleFolders } from '../../core/folder-keeper.ts';
 import { OwnFolders, tidyOwnFolders } from '../../core/own-folders.ts';
 import { cleanSessionTmp } from '../../core/session-tmp-cleaner.ts';
@@ -256,6 +258,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     let folderTidier: ReturnType<typeof tidyOwnFolders> | null = null;
     let folderSettler: ReturnType<typeof settleFolders> | null = null;
     let archivedFolders: ArchivedFolders | null = null;
+    let autoArchive: AutoArchive | null = null;
     let takeOverFor: { service: RunningHost['service']; host: TakeOverHost } | null = null;
     const takeOverSource = (): TakeOverHost | null => {
       if (!sessionHost) return null;
@@ -278,6 +281,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     // ADR 0040: a session another device offers needs a window (a folder may have to be chosen, a card
     // answered). One that is connected to the host below takes it; without one the offer is refused.
     const offerRelay = new OfferRelay(hostname());
+    // ADR 0070: settings another device sends, and the keys it fetches, are a window's to answer, with its keyring.
+    const copies = copyRelay(hostname());
     let unwatched: UnwatchedCards | null = null;
     // A device's chat on a session of this one (plan 4.8): served by this process's host, with the
     // device as the principal. The window's own host is not reachable from here; its tunnel is closed.
@@ -308,6 +313,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         () => _('This device is still starting. Try again in a moment.'),
       ),
       takeOffer: (offer) => offerRelay.receive(offer),
+      copies: (request) => copies.receive(request),
     });
     const channel = combineChannels([opened.channel, peer.node.channel], (name, error) =>
       err(
@@ -352,10 +358,13 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       peers: () => remotePeers(deviceManager.list().devices, peer.node.presence()),
       listSessions: (device) => peer.node.listSessions(device),
       readSession: (device, id, after) => peer.node.readSession(device, id, after),
+      readPagePiece: (device, id, page, at) => peer.node.readPagePiece(device, id, page, at),
       openTunnel: (device) => peer.node.openTunnel(device),
       takeOverCall: (device, method, params) => peer.node.takeOverCall(device, method, params),
       offers: peer.node.offers,
       offerRelay,
+      copyCall: (device, method, params) => peer.node.copyCall(device, method, params),
+      copyRelay: copies,
       sendFile: (device, bytes, offer) => peer.node.sendFile(device, bytes, offer),
       answer: async (id, text) => {
         if (!ready) return _('listen is still starting');
@@ -540,6 +549,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         folderSettler = settleFolders(new FolderKeeper({ folders: chatFolders, log: said }), said);
         archived.start();
         archivedFolders = archived;
+        autoArchive = hostOptions.autoArchive(service, shelf);
+        autoArchive.start();
         serveTunnel = (deviceId, link) =>
           serveHostLink(link, {
             service,
@@ -680,6 +691,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       folderTidier?.close();
       folderSettler?.close();
       archivedFolders?.close();
+      autoArchive?.close();
       updates.stop();
       agentUse.close();
       memoryWatch?.close();

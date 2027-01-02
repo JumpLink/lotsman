@@ -43,6 +43,9 @@ import {
   type Patience,
   type AgentAccounts,
   type AgentChoice,
+  isHearingVendor,
+  type HearingSettings,
+  type HearingVendor,
   type SpeechProviderSettings,
   type ChannelName,
   type NewSessionMemory,
@@ -95,6 +98,8 @@ export interface Settings {
    * session named is never kept here. Absent: the usual resolution.
    */
   readonly lastCwd?: string;
+  /** Where every new chat starts, when the person named one folder for it (ADR 0068). Absent: `lastCwd`. */
+  readonly startFolder?: string;
   /** Those chosen before it, the newest first: where a new chat starts when `lastCwd` is gone. */
   readonly earlierCwds?: readonly string[];
   /**
@@ -113,6 +118,11 @@ export interface Settings {
    * and it is removed.
    */
   readonly keepArchivedFolders?: boolean;
+  /**
+   * After how many days untouched a chat goes into the archive by itself (ADR 0067), one of `AUTO_ARCHIVE_DAYS`.
+   * Absent: `AUTO_ARCHIVE_DEFAULT`.
+   */
+  readonly autoArchiveDays?: AutoArchiveDays;
   /** How a new chat answers permission questions: the last choice, never a per-session grant. Absent: `manual`. */
   readonly permissionMode?: PermissionMode;
   /**
@@ -131,6 +141,8 @@ export interface Settings {
    * notification only.
    */
   readonly speakPromised?: boolean;
+  /** Offer a faster model when a conversation starts on a slow one (ADR 0069, point 9). Absent: it is offered. */
+  readonly offerFastModel?: boolean;
   /** When that is never said aloud, in whole hours. Absent: 22 to 7. */
   readonly quietHours?: QuietHours;
   /**
@@ -157,6 +169,8 @@ export interface Settings {
    * voice. The API key a hosted provider needs is in the keyring, never here.
    */
   readonly speech?: SpeechProviderSettings;
+  /** Who hears a conversation (ADR 0069); absent: this device. */
+  readonly hearing?: HearingSettings;
   /**
    * What New chat starts on (ADR 0021 stage 1): the agent used last and, per agent, the model and
    * effort picked. A preference like `lastCwd`, never a grant. Absent: the default agent, its defaults.
@@ -265,16 +279,19 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'agentMcp' &&
       key !== 'mcpServers' &&
       key !== 'lastCwd' &&
+      key !== 'startFolder' &&
       key !== 'earlierCwds' &&
       key !== 'ownFolders' &&
       key !== 'folderSetup' &&
       key !== 'permissionMode' &&
       key !== 'autoAfterRestart' &&
       key !== 'keepArchivedFolders' &&
+      key !== 'autoArchiveDays' &&
       key !== 'readAloud' &&
       key !== 'textOnly' &&
       key !== 'mainFace' &&
       key !== 'speakPromised' &&
+      key !== 'offerFastModel' &&
       key !== 'quietHours' &&
       key !== 'dictationAutoSend' &&
       // Written through 2026-12-09 (the voice button's remembered mode). Still accepted, so an
@@ -286,6 +303,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'conversationPatience' &&
       key !== 'contextLimits' &&
       key !== 'speech' &&
+      key !== 'hearing' &&
       key !== 'newChat' &&
       key !== 'mainSession' &&
       key !== 'agentCalls' &&
@@ -316,6 +334,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const lastCwd = value['lastCwd'];
   if (lastCwd !== undefined && (typeof lastCwd !== 'string' || !lastCwd.startsWith('/')))
     return { problem: '"lastCwd" must be an absolute path', kind };
+  const startFolder = value['startFolder'];
+  if (startFolder !== undefined && (typeof startFolder !== 'string' || !startFolder.startsWith('/')))
+    return { problem: '"startFolder" must be an absolute path', kind };
   const earlierCwds = value['earlierCwds'];
   if (earlierCwds !== undefined && !isFolderList(earlierCwds))
     return { problem: '"earlierCwds" must be a list of absolute paths', kind };
@@ -331,6 +352,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const keepArchivedFolders = value['keepArchivedFolders'];
   if (keepArchivedFolders !== undefined && typeof keepArchivedFolders !== 'boolean')
     return { problem: '"keepArchivedFolders" must be true or false', kind };
+  const autoArchiveDays = value['autoArchiveDays'];
+  if (autoArchiveDays !== undefined && !isAutoArchiveDays(autoArchiveDays))
+    return { problem: `"autoArchiveDays" must be one of: ${AUTO_ARCHIVE_DAYS.join(', ')}`, kind };
   const autoAfterRestart = value['autoAfterRestart'];
   if (autoAfterRestart !== undefined && typeof autoAfterRestart !== 'boolean')
     return { problem: '"autoAfterRestart" must be true or false', kind };
@@ -346,6 +370,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const speakPromised = value['speakPromised'];
   if (speakPromised !== undefined && typeof speakPromised !== 'boolean')
     return { problem: '"speakPromised" must be true or false', kind };
+  const offerFastModel = value['offerFastModel'];
+  if (offerFastModel !== undefined && typeof offerFastModel !== 'boolean')
+    return { problem: '"offerFastModel" must be true or false', kind };
   const quietHours = value['quietHours'];
   if (quietHours !== undefined && !isQuietHours(quietHours))
     return { problem: '"quietHours" must be {"from": hour, "to": hour}, each 0 to 23', kind };
@@ -365,6 +392,8 @@ export function parseSettings(raw: string): ParsedSettings {
   if (typeof contextLimits === 'string') return { problem: contextLimits, kind };
   const speech = parseSpeech(value['speech']);
   if (typeof speech === 'string') return { problem: speech, kind };
+  const hearing = parseHearing(value['hearing']);
+  if (typeof hearing === 'string') return { problem: hearing, kind };
   const newChat = parseNewSessionMemory(value['newChat']);
   if (typeof newChat === 'string') return { problem: newChat, kind };
   const mainSession = parseMainSession(value['mainSession']);
@@ -401,16 +430,19 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(agentMcp ? { agentMcp } : {}),
       ...(globalMcp ? { mcpServers: globalMcp } : {}),
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
+      ...(typeof startFolder === 'string' ? { startFolder } : {}),
       ...(earlierCwds?.length ? { earlierCwds } : {}),
       ...(ownFolders?.length ? { ownFolders } : {}),
       ...(folderSetup && Object.keys(folderSetup).length > 0 ? { folderSetup } : {}),
       ...(permissionMode ? { permissionMode } : {}),
       ...(autoAfterRestart !== undefined ? { autoAfterRestart } : {}),
       ...(keepArchivedFolders !== undefined ? { keepArchivedFolders } : {}),
+      ...(autoArchiveDays !== undefined ? { autoArchiveDays } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
       ...(textOnly !== undefined ? { textOnly } : {}),
       ...(mainFace !== undefined ? { mainFace } : {}),
       ...(speakPromised !== undefined ? { speakPromised } : {}),
+      ...(offerFastModel !== undefined ? { offerFastModel } : {}),
       ...(quietHours !== undefined ? { quietHours } : {}),
       ...(dictationAutoSend !== undefined ? { dictationAutoSend } : {}),
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
@@ -418,6 +450,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(patience !== undefined ? { conversationPatience: patience } : {}),
       ...(contextLimits ? { contextLimits } : {}),
       ...(speech ? { speech } : {}),
+      ...(hearing ? { hearing } : {}),
       ...(newChat.agent || newChat.byAgent ? { newChat } : {}),
       ...(mainSession ? { mainSession } : {}),
       ...(agentCalls ? { agentCalls } : {}),
@@ -535,14 +568,16 @@ function parseSpeech(value: unknown): SpeechProviderSettings | null | string {
   if (value === undefined || value === null) return null;
   if (!isRecord(value)) return '"speech" must be an object with a provider';
   for (const key of Object.keys(value)) {
-    if (key !== 'provider' && key !== 'url' && key !== 'voice' && key !== 'model')
+    if (!['provider', 'url', 'voice', 'voiceName', 'model'].includes(key))
       return unknownField('speech.', key);
   }
-  const { provider, url, voice, model } = value;
-  if (!isSpeechProvider(provider)) return '"speech.provider" must be "local", "pocket" or "mistral"';
+  const { provider, url, voice, voiceName, model } = value;
+  if (!isSpeechProvider(provider))
+    return '"speech.provider" must be "local", "elevenlabs", "pocket" or "mistral"';
   for (const [name, field] of [
     ['url', url],
     ['voice', voice],
+    ['voiceName', voiceName],
     ['model', model],
   ] as const) {
     if (field !== undefined && typeof field !== 'string') return `"speech.${name}" must be text`;
@@ -551,6 +586,7 @@ function parseSpeech(value: unknown): SpeechProviderSettings | null | string {
     provider,
     ...(typeof url === 'string' && url !== '' ? { url } : {}),
     ...(typeof voice === 'string' && voice !== '' ? { voice } : {}),
+    ...(typeof voiceName === 'string' && voiceName !== '' ? { voiceName } : {}),
     ...(typeof model === 'string' && model !== '' ? { model } : {}),
   };
 }
@@ -679,6 +715,12 @@ export function withPromisedNotices(settings: Settings, { aloud, quiet }: Promis
   return { ...settings, speakPromised: aloud, quietHours: quiet };
 }
 
+export const offersFastModel = (settings: Settings): boolean => settings.offerFastModel !== false;
+
+export function withFastModelOffer(settings: Settings, offerFastModel: boolean): Settings {
+  return { ...settings, offerFastModel };
+}
+
 /** The patience a conversation runs with: the saved one, or the default. */
 export function conversationPatienceSetting(settings: Settings): Patience {
   return settings.conversationPatience ?? DEFAULT_PATIENCE;
@@ -703,6 +745,45 @@ export function withContextLimitSetting(
 /** The context limit saved for an agent, `null` for its default. */
 export function contextLimitSetting(settings: Settings, agentId: string): number | null {
   return settings.contextLimits?.[agentId] ?? null;
+}
+
+/** `hearing`: a provider and whether it may write dictations, and nothing else: a credential belongs in the keyring. */
+function parseHearing(value: unknown): HearingSettings | string | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) return '"hearing" must be an object with a provider';
+  const unknown = Object.keys(value).find((key) => key !== 'provider' && key !== 'dictation');
+  if (unknown !== undefined) return unknownField('hearing.', unknown);
+  const { provider, dictation } = value;
+  if (dictation !== undefined && typeof dictation !== 'boolean')
+    return '"hearing.dictation" must be true or false';
+  if (provider === 'local') return undefined;
+  return isHearingVendor(provider)
+    ? { provider, ...(dictation ? { dictation } : {}) }
+    : '"hearing.provider" must be "local", "elbic", "mistral" or "elevenlabs"';
+}
+
+/** Who hears, a conversation and what is dictated; `null`: this device. */
+export function hearingSetting(settings: Settings): HearingVendor | null {
+  return settings.hearing?.provider ?? null;
+}
+
+/** Another service than before: it is asked about again at the first dictation. */
+export function withHearing(settings: Settings, provider: HearingVendor | null): Settings {
+  const { hearing: old, ...others } = settings;
+  if (provider === null) return others;
+  return { ...others, hearing: old?.provider === provider ? old : { provider } };
+}
+
+/** The service the person let write down what they dictate; `null`: none yet. */
+export function dictationAgreed(settings: Settings): HearingVendor | null {
+  return settings.hearing?.dictation ? settings.hearing.provider : null;
+}
+
+/** `provider` may write dictations, as long as it is the one chosen. */
+export function withDictationAgreed(settings: Settings, provider: HearingVendor): Settings {
+  return settings.hearing?.provider === provider
+    ? { ...settings, hearing: { provider, dictation: true } }
+    : settings;
 }
 
 /** The speech provider setting; the local voice when none is saved. */
@@ -808,9 +889,24 @@ export function withOwnFolder(settings: Settings, common: string, on: boolean): 
   return { ...rest, ...(ownFolders.length > 0 ? { ownFolders } : {}) };
 }
 
-/** The folder a new chat starts in: the newest of the person's own choices that is still there. */
-export function defaultFolder(settings: Settings, exists: (path: string) => boolean): string | null {
-  return [settings.lastCwd, ...(settings.earlierCwds ?? [])].find((path) => path && exists(path)) ?? null;
+/** The one folder every new chat starts in, `null` for the one used last. */
+export function withStartFolder(settings: Settings, startFolder: string | null): Settings {
+  const { startFolder: _old, ...rest } = settings;
+  return startFolder === null ? rest : { ...rest, startFolder };
+}
+
+/**
+ * The folder a new chat starts in: the one the person named for all, else the newest of their own choices, while it
+ * is there. One they named may be a worktree; one that was only used last may not, it belongs to one piece of work.
+ */
+export function defaultFolder(
+  settings: Settings,
+  exists: (path: string) => boolean,
+  isWorktree: (path: string) => boolean,
+): string | null {
+  const { startFolder, lastCwd, earlierCwds = [] } = settings;
+  if (startFolder !== undefined && exists(startFolder)) return startFolder;
+  return [lastCwd, ...earlierCwds].find((path) => path && exists(path) && !isWorktree(path)) ?? null;
 }
 
 /** Whether sessions that ran in Auto go on in it after a restart without a question. */
@@ -831,6 +927,22 @@ export const keepsArchivedFolders = (settings: Settings): boolean => settings.ke
 export function withArchivedFoldersKept(settings: Settings, on: boolean): Settings {
   const { keepArchivedFolders: _old, ...rest } = settings;
   return on ? { ...rest, keepArchivedFolders: true } : rest;
+}
+
+/** The choices, in days; 0 is never. */
+export const AUTO_ARCHIVE_DAYS = [0, 3, 7, 14, 30] as const;
+export type AutoArchiveDays = (typeof AUTO_ARCHIVE_DAYS)[number];
+export const AUTO_ARCHIVE_DEFAULT: AutoArchiveDays = 7;
+const isAutoArchiveDays = (value: unknown): value is AutoArchiveDays =>
+  (AUTO_ARCHIVE_DAYS as readonly unknown[]).includes(value);
+
+export const autoArchiveDays = (settings: Settings): AutoArchiveDays =>
+  settings.autoArchiveDays ?? AUTO_ARCHIVE_DEFAULT;
+
+/** `settings` with that choice; the usual one is the absence of the key. */
+export function withAutoArchive(settings: Settings, days: AutoArchiveDays): Settings {
+  const { autoArchiveDays: _old, ...rest } = settings;
+  return days === AUTO_ARCHIVE_DEFAULT ? rest : { ...rest, autoArchiveDays: days };
 }
 
 export function withDesktopMode(settings: Settings, mode: DesktopMode): Settings {

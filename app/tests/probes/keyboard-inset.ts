@@ -72,7 +72,7 @@ function build(mode: Keyboard): Rig {
   content.append(keyboard);
   const window = new Adw.Window({ defaultWidth: WIDTH, defaultHeight: HEIGHT, content });
   window.present();
-  const adjustment = (view.widget as Gtk.ScrolledWindow).get_vadjustment();
+  const adjustment = (view.scroller as Gtk.ScrolledWindow).get_vadjustment();
   return {
     view,
     window,

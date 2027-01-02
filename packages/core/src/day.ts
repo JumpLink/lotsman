@@ -22,3 +22,15 @@ export function dayAndMonth(at: Date): string {
     .replace('{day}', `${at.getDate()}`)
     .replace('{month}', months()[at.getMonth()] ?? '');
 }
+
+/** Whether `text` is a day there is, as `2026-08-01`. */
+export function isDay(text: string): boolean {
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T00:00:00Z`) : null;
+  return at !== null && !Number.isNaN(at.getTime()) && at.toISOString().startsWith(text);
+}
+
+/** "1 Aug 2026" for `2026-08-01`. */
+export const fullDay = (day: string): string =>
+  _p('date', '{day} {year}')
+    .replace('{day}', dayAndMonth(new Date(`${day}T00:00:00`)))
+    .replace('{year}', `${Number(day.slice(0, 4))}`);

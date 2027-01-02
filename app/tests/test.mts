@@ -20,13 +20,23 @@ import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
 import sessionStoreReads from './unit/session/store-reads.test.ts';
 import turnWriter from './unit/session/turn-writer.test.ts';
+import agedSessions from './unit/host/aged-sessions.test.ts';
+import autoArchive from './unit/core/auto-archive.test.ts';
 import sessionShelf from './unit/host/session-shelf.test.ts';
 import sessionLeftovers from './unit/core/session-leftovers.test.ts';
+
+import pageBox from './unit/page/box.test.ts';
+import pageFlatpak from './unit/page/flatpak.test.ts';
+import pageHtml from './unit/page/html.test.ts';
+import pageHere from './unit/page/here.test.ts';
+import pageProtocol from './unit/page/protocol.test.ts';
 
 import auth from './unit/core/auth.test.ts';
 import naming from './unit/core/naming.test.ts';
 import sessionNaming from './unit/core/session-naming.test.ts';
 import offerLink from './unit/core/offer-link.test.ts';
+import settingsCopy from './unit/core/settings-copy.test.ts';
+import settingsCopyNodes from './unit/listen/settings-copy-nodes.test.ts';
 import sessionOffer from './unit/core/session-offer.test.ts';
 import takeOverLink from './unit/core/take-over-link.test.ts';
 import takeOverSource from './unit/core/take-over-source.test.ts';
@@ -35,6 +45,7 @@ import accountEdit from './unit/core/account-edit.test.ts';
 import accountState from './unit/core/account-state.test.ts';
 import accountUsage from './unit/core/account-usage.test.ts';
 import changeAccountTest from './unit/core/change-account.test.ts';
+import changeFolderTest from './unit/core/change-folder.test.ts';
 import agentStateFiles from './unit/core/agent-state-files.test.ts';
 import agentState from './unit/core/agent-state.test.ts';
 import claudeCopy from './unit/core/claude-copy.test.ts';
@@ -52,6 +63,7 @@ import optionsProbe from './unit/core/options-probe.test.ts';
 import configRow from './unit/core/config-row.test.ts';
 import mcpToggles from './unit/core/mcp-toggles.test.ts';
 import sessionInfo from './unit/core/session-info.test.ts';
+import flatpakSelf from './unit/core/flatpak-self.test.ts';
 import piMcp from './unit/core/pi-mcp.test.ts';
 import sessionList from './unit/mcp/session-list.test.ts';
 import subagents from './unit/mcp/subagents.test.ts';
@@ -60,6 +72,7 @@ import limitNotice from './unit/core/limit-notice.test.ts';
 import turnFailure from './unit/core/turn-failure.test.ts';
 import refusalAndFallback from './unit/core/refusal-and-fallback.test.ts';
 import freeModels from './unit/core/free-models.test.ts';
+import modelList from './unit/core/model-list.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
 import hostWords from './unit/core/host-words.test.ts';
 import job from './unit/core/job.test.ts';
@@ -82,6 +95,7 @@ import memoryCause from './unit/core/memory-cause.test.ts';
 import leftOvers from './unit/core/leftovers.test.ts';
 import memoryAgent from './unit/core/memory-agent.test.ts';
 import supervised from './unit/core/supervised.test.ts';
+import closeAgent from './unit/core/close-agent.test.ts';
 import memoryWatch from './unit/core/memory-watch.test.ts';
 import processor from './unit/core/processor.test.ts';
 import waitingStarts from './unit/mcp/waiting-starts.test.ts';
@@ -135,6 +149,8 @@ import hostLimits from './unit/core/host-limits.test.ts';
 import agentSetup from './unit/core/agent-setup.test.ts';
 import resetMenu from './unit/core/reset-menu.test.ts';
 import rewind from './unit/core/rewind.test.ts';
+import talkModel from './unit/core/talk-model.test.ts';
+import warmUp from './unit/core/warm-up.test.ts';
 import agentSession from './unit/core/agent-session.test.ts';
 import keepOptions from './unit/core/keep-options.test.ts';
 import hostedSession from './unit/host/hosted-session.test.ts';
@@ -157,6 +173,7 @@ import hostTurns from './unit/core/host-turns.test.ts';
 import listenMcp from './unit/core/listen-mcp.test.ts';
 import sessionHost from './unit/core/session-host.test.ts';
 import agentTasks from './unit/core/agent-tasks.test.ts';
+import taskStripPace from './unit/core/task-strip-pace.test.ts';
 import childSessions from './unit/core/child-sessions.test.ts';
 import cwd from './unit/core/cwd.test.ts';
 import devtoolsDeny from './unit/core/devtools-deny.test.ts';
@@ -185,6 +202,15 @@ import windowPublish from './unit/core/window-publish.test.ts';
 import unwatchedCards from './unit/core/unwatched-cards.test.ts';
 import deskHost from './unit/core/desk-host.test.ts';
 import personAsk from './unit/core/person-ask.test.ts';
+import fragment from './unit/core/fragment.test.ts';
+import showTool from './unit/mcp/show-tool.test.ts';
+import fragmentCalls from './unit/core/fragment-calls.test.ts';
+import fragmentPage from './unit/core/fragment-page.test.ts';
+import pageDesk from './unit/core/page-desk.test.ts';
+import fragmentAnswer from './unit/core/fragment-answer.test.ts';
+import fragmentChart from './unit/core/fragment-chart.test.ts';
+import fragmentForm from './unit/core/fragment-form.test.ts';
+import fragmentSliders from './unit/core/fragment-sliders.test.ts';
 import lockNotice from './unit/core/lock-notice.test.ts';
 
 import users from './unit/listen/users.test.ts';
@@ -229,7 +255,14 @@ import keyboardInset from './unit/gui/keyboard-inset.test.ts';
 
 import speakable from './unit/core/speakable.test.ts';
 import readAloud from './unit/core/read-aloud.test.ts';
+import elevenLabs from './unit/core/elevenlabs.test.ts';
+import hearingSocket from './unit/core/hearing-socket.test.ts';
+import hearingVendors from './unit/core/hearing-vendors.test.ts';
+import hostedDictation from './unit/core/hosted-dictation.test.ts';
+import hostedHearing from './unit/core/hosted-hearing.test.ts';
 import hostedSpeech from './unit/core/hosted-speech.test.ts';
+import speechKey from './unit/core/speech-key.test.ts';
+import speechStream from './unit/core/speech-stream.test.ts';
 import voiceSetup from './unit/core/voice-setup.test.ts';
 import pushToTalk from './unit/core/push-to-talk.test.ts';
 import holdGesture from './unit/core/hold-gesture.test.ts';
@@ -237,6 +270,7 @@ import handsFreeTest from './unit/core/hands-free.test.ts';
 import spokenQuestionTest from './unit/core/spoken-question.test.ts';
 import spokenNoticesTest from './unit/core/spoken-notices.test.ts';
 import pageSessionsTest from './unit/core/page-sessions.test.ts';
+import remotePageTest from './unit/core/remote-page.test.ts';
 import spokenStartTest from './unit/core/spoken-start.test.ts';
 import voiceNoticesTest from './unit/core/voice-notices.test.ts';
 import voiceCommandsTest from './unit/core/voice-commands.test.ts';
@@ -281,8 +315,11 @@ run({
   accountState,
   accountUsage,
   changeAccountTest,
+  changeFolderTest,
   agentStateFiles,
   offerLink,
+  settingsCopy,
+  settingsCopyNodes,
   sessionOffer,
   takeOverLink,
   takeOverSource,
@@ -298,11 +335,15 @@ run({
   cursors,
   resetMenu,
   rewind,
+  talkModel,
+  warmUp,
   receivedCalls,
   sessionModel,
   sessionStore,
   sessionStoreReads,
   turnWriter,
+  agedSessions,
+  autoArchive,
   sessionShelf,
   sessionLeftovers,
   auth,
@@ -317,6 +358,7 @@ run({
   turnFailure,
   refusalAndFallback,
   freeModels,
+  modelList,
   modelPolicy,
   hostWords,
   job,
@@ -335,10 +377,16 @@ run({
   cliClaude,
   sandbox,
   scope,
+  pageBox,
+  pageFlatpak,
+  pageHtml,
+  pageHere,
+  pageProtocol,
   memoryCause,
   leftOvers,
   memoryAgent,
   supervised,
+  closeAgent,
   memoryWatch,
   processor,
   waitingStarts,
@@ -409,12 +457,14 @@ run({
   listenMcp,
   sessionHost,
   agentTasks,
+  taskStripPace,
   childSessions,
   subagentSessions,
   subagentWriting,
   twinUpdates,
   mcpToggles,
   sessionInfo,
+  flatpakSelf,
   piMcp,
   sessionList,
   subagents,
@@ -445,6 +495,15 @@ run({
   unwatchedCards,
   deskHost,
   personAsk,
+  fragment,
+  fragmentCalls,
+  fragmentPage,
+  pageDesk,
+  fragmentAnswer,
+  fragmentChart,
+  fragmentForm,
+  fragmentSliders,
+  showTool,
   lockNotice,
   users,
   listenQuestions,
@@ -486,7 +545,14 @@ run({
   keyboardInset,
   speakable,
   readAloud,
+  elevenLabs,
+  hearingSocket,
+  hearingVendors,
+  hostedDictation,
+  hostedHearing,
   hostedSpeech,
+  speechKey,
+  speechStream,
   voiceSetup,
   pushToTalk,
   holdGesture,
@@ -494,6 +560,7 @@ run({
   spokenQuestionTest,
   spokenNoticesTest,
   pageSessionsTest,
+  remotePageTest,
   spokenStartTest,
   voiceNoticesTest,
   voiceCommandsTest,

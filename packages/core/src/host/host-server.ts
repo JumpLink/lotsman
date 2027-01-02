@@ -20,6 +20,8 @@
  *   process relays a device's tunnel here, plan 4.8). Only as the first call; rights come from this host's
  *   own device list (`deviceRights`), read on every call.
  * - `archive`, `unarchive`, `delete.ask`, `delete`: a stored session, live or not (`session-shelf.ts`).
+ * - `favourite {ids, on}`, `opened {ids}`: a mark, and that a person has it open (ADR 0067). `aged`, `aged.told`,
+ *   `aged.undo`: what went into the archive by itself, for a window of this machine.
  * - `shelf.changes`: a number that is another one after each of them, for a window to look at.
  * - `devices.*`: other devices' sessions through this process's device node (`device-desk.ts`).
  *
@@ -41,7 +43,15 @@
 import { isDeviceForm, type DeviceForm } from '../device-look.ts';
 import { modelInUse } from '../model-policy.ts';
 import type { AgentSessionEvents, AgentSessionOptions, AgentSnapshot, NewChatRef } from '../agent-session.ts';
-import { EVENT_OFFER, OP_TAKE_OFFERS, callDevices, isDeviceOp, type DeviceDesk } from './device-desk.ts';
+import {
+  EVENT_COPY,
+  EVENT_OFFER,
+  OP_TAKE_COPIES,
+  OP_TAKE_OFFERS,
+  callDevices,
+  isDeviceOp,
+  type DeviceDesk,
+} from './device-desk.ts';
 import type { BoundSession } from '../agent-session.ts';
 import type { DeviceRight } from '../devices.ts';
 import type { PermissionQuestion } from '../permission.ts';
@@ -59,6 +69,7 @@ import { folderAnswer, wantedBranch, type HostFolderOffer } from './worktree-off
 import { OwnFolderError } from '../failure.ts';
 import type { OwnFolderProblem } from '../disk/own-folder.ts';
 import { originLine } from '../origin-line.ts';
+import { readAnswer } from '../fragment/answer.ts';
 import { Buffer } from 'node:buffer';
 import { IMAGE_MAX_COUNT, PNG_MAX_BYTES, PREVIEW_MAX_EDGE, type PromptImage } from '../prompt-images.ts';
 
@@ -277,6 +288,8 @@ const DEVICE_COMMANDS: Readonly<Record<string, CheckOp>> = {
   // Going back drives the session as a prompt does. Asking what is reachable starts nothing here.
   rewind: 'prompt',
   rewindTargets: 'read',
+  // Starts the agent, as a prompt does.
+  warmUp: 'prompt',
   // Making the session's own folder again, empty, is the first half of a prompt. No other folder: see `deviceCall`.
   restoreFolder: 'prompt',
 };
@@ -335,6 +348,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   let holdsTurns = false;
   /** Set while this link is a window that takes offered sessions. */
   let unwatchOffers: (() => void) | null = null;
+  let unwatchCopies: (() => void) | null = null;
   let nextSub = 1;
   let nextAsk = 1;
   let principalOf: () => Principal = options.principal ?? (() => PERSON);
@@ -735,7 +749,17 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       unwatchOffers = relay.watch((key, offer) => link.send({ event: EVENT_OFFER, key, offer }));
       return true;
     }
+    if (op === OP_TAKE_COPIES) {
+      if (principalOf().kind !== 'person') throw new Error('only a window of this machine copies settings');
+      const relay = options.devices?.()?.copyRelay;
+      if (!relay) throw new Error('no device node runs here');
+      unwatchCopies?.();
+      unwatchCopies = relay.watch((key, request) => link.send({ event: EVENT_COPY, key, request }));
+      return true;
+    }
     if (isDeviceOp(op)) {
+      if (op.startsWith('devices.copy') && principalOf().kind !== 'person')
+        throw new Error('only a window of this machine copies settings');
       if (isDevice()) throw new Error('a device reaches no other device through this host');
       const desk = options.devices?.() ?? null;
       if (!desk) throw new Error('no device node runs here');
@@ -783,6 +807,12 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     // A person resets a chat. An agent of another device never takes messages out of a session here.
     if (method === 'rewind' && principalOf().kind === 'agent')
       throw new Error('an agent does not reset a session');
+    if (method === 'warmUp') {
+      // It is for a person who begins to talk. An agent's message starts the agent by itself.
+      if (principalOf().kind === 'agent')
+        throw new Error('an agent does not start an agent without a message');
+      list = [];
+    }
     if (method === 'restoreFolder') {
       if (principalOf().kind === 'agent')
         throw new Error('an agent does not restore the folder of a session');
@@ -829,6 +859,9 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       // Its message would go into a turn someone else started, unasked; it waits for the turn like a prompt.
       if (method === 'steer' && principal.kind === 'agent')
         throw new Error('an agent on another device may not add to a running turn');
+      // An agent answers nothing in the person's name. Said here, since the prompt itself is not awaited.
+      const answers = principal.kind === 'agent' ? null : readAnswer(list[method === 'prompt' ? 5 : 4]);
+      if (method === 'prompt') viewer.hosted.controller.checkAnswer(answers, list[0]);
       if (method === 'prompt' && viewer.hosted.controller.turnRunning)
         throw new Error('a turn is running; cancel it or wait');
       if (viewer.hosted.controller.snapshot.rewinding) throw new RewindInProgressError();
@@ -842,7 +875,9 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       // `again` is a claim (its messages are in the record already); the session checks it against its own.
       const again = Array.isArray(list[3]) ? list[3].filter((one) => typeof one === 'string') : [];
       const rest =
-        method === 'prompt' ? [null, again, earlier] : [null, typeof list[3] === 'string' ? list[3] : null];
+        method === 'prompt'
+          ? [null, again, earlier, answers]
+          : [null, typeof list[3] === 'string' ? list[3] : null, answers];
       if (method === 'steer') {
         value = await fn(list[0], images, ...rest);
         link.send({ sub: viewer.sub, event: 'state', data: stateOf(viewer.view) });
@@ -896,6 +931,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   });
   link.onClose(() => {
     unwatchOffers?.();
+    unwatchCopies?.();
     if (holdsTurns) options.turns?.back();
     for (const viewer of viewers.values()) leave(viewer);
     viewers.clear();

@@ -254,6 +254,11 @@ the window open receives and answers questions. Never two nodes per profile: the
 window takes it back when `listen` ends. A second `listen` is refused. `LOTSMAN_DEVICES=0` keeps the
 window from running a node.
 
+**Copy Settings to …** ([ADR 0070](adr/0070-copying-settings-to-another-device.md)) on the same page takes what is set
+up for speaking and listening, with the API keys if wanted, to a connected device. The window there shows each change
+and waits for a yes; a key it has already is replaced only with a switch of its own. Undo stands on its Devices page for seven
+days. Lotsman has to be open on both: `listen` only passes it on to its window, and the other device needs `start` there.
+
 ### Your own window's requests on other devices
 
 A permission request in an interactive window chat is also put to your other devices (plan 2.4): the window writes it to the question store as `#W1`, and `listen` mirrors it like any open question. The window's own card stays first. The first answer wins: a yes on another device closes the card and answers the agent's `allow_once` option from the window; a click in the window closes the question everywhere. An "always" is never offered remotely, and a remote answer needs the same rights as for any permission question.

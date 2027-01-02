@@ -170,9 +170,11 @@ export interface StreamingFrame {
   readonly endpoint: boolean;
   /**
    * Who ended the utterance. `vad`: a detector that already waited the end-of-turn silence, with the
-   * final text. Absent or `model`: the model's own rule, which only counts once the text is steady.
+   * final text. `turn`: a recogniser that judges by the words too and says the person has finished
+   * (ADR 0069); sent at once. Absent or `model`: the model's own rule, which only counts once the text
+   * is steady.
    */
-  readonly endpointSource?: 'vad' | 'model';
+  readonly endpointSource?: 'vad' | 'model' | 'turn';
   /**
    * A voice began with this chunk (the detector's word, ahead of the model's text). Stops the grace
    * of a held fragment at once, where the text alone would come up to a decode step later.
@@ -187,7 +189,22 @@ export interface StreamingRecognizer {
   finish(): { readonly text: string };
   /** Start the next utterance on the same model. Absent: the host opens a new recogniser. */
   reset?(): void;
+  /** Forget everything heard, also what is not written down yet. Absent: `finish` and `reset`. */
+  discard?(): void;
   close(): void;
+  /** The name of the service that hears; absent: this device does. May change while it is open. */
+  readonly service?: string | undefined;
+  /** What it takes to talk over Lotsman with this recogniser. Absent: the defaults of `barge-in.ts`. */
+  readonly bargeIn?: BargeInOptions | undefined;
+}
+
+/** What one conversation brings to an engine that may hear through a service (ADR 0069). */
+export interface ConversationBinding {
+  readonly voice: VoicePolicy | null;
+  /** One sentence for the person: another recogniser than the chosen one. */
+  readonly onNotice?: (message: string) => void;
+  /** Who hears has changed (`HandsFree.service`). */
+  readonly onChange?: () => void;
 }
 
 /**
@@ -243,7 +260,13 @@ export interface ConversationEngine {
    * A fresh recogniser per listening, closed with the source. Loads the model off the main loop; ends a
    * turn after `endOfTurnMs` of silence. Rejects when it cannot load.
    */
-  openRecognizer(options: { readonly endOfTurnMs: number }): Promise<StreamingRecognizer>;
+  openRecognizer(options: {
+    readonly endOfTurnMs: number;
+    /** For a recogniser that ends turns by more than silence. */
+    readonly patience?: Patience;
+  }): Promise<StreamingRecognizer>;
+  /** The engine for one conversation. Absent: the same for all. */
+  readonly bind?: (binding: ConversationBinding) => ConversationEngine;
   readonly sampleRate: number;
   readonly engine: string;
   /** Absent: no echo cancellation here, the microphone closes while Lotsman speaks. */
@@ -341,6 +364,8 @@ export interface HandsFreeOptions {
    * (`echo-net.ts`). Absent: no comparison.
    */
   readonly spoken?: () => readonly string[];
+  /** The conversation ends with an error: what was heard and not sent. Absent: it is dropped. */
+  readonly onLost?: (text: string) => void;
   /** An utterance was dropped as Lotsman's own voice; for a quiet hint. Never a turn. */
   readonly onEcho?: (text: string) => void;
   /**
@@ -365,6 +390,11 @@ export interface HandsFreeOptions {
   readonly now?: () => number;
 }
 
+interface Asked {
+  readonly endOfTurnMs: number;
+  readonly patience: Patience;
+}
+
 export class HandsFree {
   readonly #opts: HandsFreeOptions;
   #state: HandsFreeState = { kind: 'idle' };
@@ -387,9 +417,9 @@ export class HandsFree {
    */
   #prewarm: { readonly generation: number; readonly promise: Promise<StreamingRecognizer> } | null = null;
   /** The conversation's recogniser while the microphone is closed for the voice: loaded and empty. */
-  #parked: { readonly endOfTurnMs: number; readonly recognizer: StreamingRecognizer } | null = null;
-  /** The silence `#recognizer` was opened with. */
-  #openedMs = 0;
+  #parked: { readonly asked: Asked; readonly recognizer: StreamingRecognizer } | null = null;
+  /** What `#recognizer` was opened with. */
+  #opened: Asked = { endOfTurnMs: 0, patience: DEFAULT_PATIENCE };
   /** Bumped by `start()` and every end, so a recogniser that finishes loading knows whose it was. */
   #conversation = 0;
   /**
@@ -448,6 +478,11 @@ export class HandsFree {
       this.#opts.speaking !== undefined &&
       this.#opts.interruptVoice !== undefined
     );
+  }
+
+  /** The name of the service the microphone's sound goes to now; `null`: it stays on this device. */
+  get service(): string | null {
+    return this.#source === null ? null : (this.#recognizer?.service ?? null);
   }
 
   async refresh(): Promise<RecognitionAvailability> {
@@ -533,7 +568,8 @@ export class HandsFree {
     // Next: its load is the longest (about 7 s on a phone), and a text heard before it is
     // there is sent as the streaming model heard it.
     this.#prepareRefiner();
-    if (this.#availability.kind !== 'ready') await this.refresh();
+    // Always asked: who hears is a setting, and it may have changed since.
+    await this.refresh();
     if (generation !== this.#generation) return;
     if (this.#availability.kind === 'needs-model' && this.#opts.engine.install) {
       this.#asking = true;
@@ -693,7 +729,8 @@ export class HandsFree {
     const { engine } = this.#opts;
     const silenceLimit = this.#opts.silenceSeconds ?? DEFAULT_SILENCE_SECONDS;
     const times = patienceTimes(this.#patience());
-    const endOfTurnMs = this.#endOfTurnMs();
+    const how: Asked = { endOfTurnMs: this.#endOfTurnMs(), patience: this.#patience() };
+    const { endOfTurnMs } = how;
     const languages = this.#opts.languages;
     const conversation = this.#conversation;
     let source: PcmSource;
@@ -724,6 +761,9 @@ export class HandsFree {
     // When the capture last delivered a chunk (or was opened): a capture that fell silent while the
     // model loaded is deaf before the first read of the loop below.
     let heardAt = Date.now();
+    // Deaf already: the load took longer than a capture may stay silent, and nothing came. It is
+    // opened again before the bar ever says "Listening".
+    let deafAtLoad = false;
     const seemsDeaf = (): boolean => deafMs > 0 && Date.now() - heardAt >= deafMs + DEAF_GRACE_MS;
     try {
       source = engine.openSource();
@@ -766,18 +806,22 @@ export class HandsFree {
         recognizer =
           prewarm && prewarm.generation === generation
             ? await prewarm.promise
-            : (this.#unpark(endOfTurnMs) ?? (await engine.openRecognizer({ endOfTurnMs })));
+            : (this.#unpark(how) ?? (await engine.openRecognizer(how)));
       } catch (error) {
         source.stop();
         throw error;
       }
       loaded = true;
-      // The main loop may have stood still while it loaded: a read that is due then gets its moment here too.
-      if (seemsDeaf())
+      // The main loop may have stood still while it loaded: a read that is due then gets its moment here
+      // too. Whether it came is asked, not how long ago: nobody reads on until the loop below does.
+      if (seemsDeaf()) {
+        const before = heardAt;
         await new Promise<void>((resolve) => setTimeout(() => setTimeout(resolve, 0), DEAF_GRACE_MS));
+        deafAtLoad = heardAt === before;
+      }
       if (generation !== this.#generation) {
         // Overtaken by a voice: the load was not for nothing, the next listening takes it.
-        if (conversation === this.#conversation) this.#park(recognizer, endOfTurnMs);
+        if (conversation === this.#conversation) this.#park(recognizer, how);
         else recognizer.close();
         source.stop();
         return;
@@ -800,10 +844,7 @@ export class HandsFree {
       return open ?? source.read();
     };
     this.#recognizer = recognizer;
-    this.#openedMs = endOfTurnMs;
-    // Deaf already: the load took longer than a capture may stay silent, and nothing came. It is
-    // opened again before the bar ever says "Listening".
-    let deafAtLoad = seemsDeaf();
+    this.#opened = how;
     if (!deafAtLoad) this.#set({ kind: 'listening', partial: '' });
 
     // Counted in audio time, and only while the agent is idle with nothing queued: a person who
@@ -1048,7 +1089,7 @@ export class HandsFree {
             this.#sendHeld();
             resumed = false;
             nextUtterance();
-            bargeIn.reset();
+            bargeIn.reset({ ...recognizer.bargeIn, ...this.#opts.bargeIn });
             gate.reset();
             if (this.#state.kind !== 'speaking') this.#set({ kind: 'speaking', listening: true });
           }
@@ -1058,7 +1099,7 @@ export class HandsFree {
           // Kept while the voice runs too: a barge-in's first words are in here.
           keep(chunk);
           let heard = partial;
-          for (const audio of gate.push(chunk, level)) {
+          for (const audio of gate.push(chunk, level, recognizer.service === undefined)) {
             const over = recognizer.accept(audio);
             heard = over.text.trim();
           }
@@ -1167,7 +1208,10 @@ export class HandsFree {
           hushMs >= COMMAND_QUIET_MS &&
           stableSeconds > 0 &&
           soundMs <= commandSoundMs(current);
-        const turnEnded = frame.endpointSource === 'vad' || stableSeconds * 1000 >= endOfTurnMs - 1;
+        const turnEnded =
+          frame.endpointSource === 'vad' ||
+          frame.endpointSource === 'turn' ||
+          stableSeconds * 1000 >= endOfTurnMs - 1;
         if (frame.endpoint && current !== '' && turnEnded && this.#echoed(current, at)) {
           // Lotsman's own words, heard back: not a turn, and not the start of one. What the person
           // said before them still waits, as if nothing had been heard.
@@ -1219,7 +1263,8 @@ export class HandsFree {
         }
         if (frame.endpoint && current !== '' && turnEnded) {
           const said = joinFragments(this.#held, current, languages);
-          const wait = graceMs(turnEnd(said, languages), times) / 1000;
+          // Whoever judged by the words already has waited for them.
+          const wait = frame.endpointSource === 'turn' ? 0 : graceMs(turnEnd(said, languages), times) / 1000;
           began();
           nextUtterance();
           quietSeconds = 0;
@@ -1460,7 +1505,10 @@ export class HandsFree {
     if (this.#prewarm?.generation === generation) return;
     this.#prewarm = {
       generation,
-      promise: this.#opts.engine.openRecognizer({ endOfTurnMs: this.#endOfTurnMs() }),
+      promise: this.#opts.engine.openRecognizer({
+        endOfTurnMs: this.#endOfTurnMs(),
+        patience: this.#patience(),
+      }),
     };
   }
 
@@ -1488,11 +1536,11 @@ export class HandsFree {
   }
 
   /** Keep a loaded recogniser, emptied, for the next listening of this conversation. */
-  #park(recognizer: StreamingRecognizer, endOfTurnMs: number): void {
+  #park(recognizer: StreamingRecognizer, asked: Asked): void {
     if (recognizer.reset && this.active && !this.#parked) {
       try {
         emptied(recognizer);
-        this.#parked = { endOfTurnMs, recognizer };
+        this.#parked = { asked, recognizer };
         return;
       } catch {
         // One that cannot be emptied is not kept.
@@ -1502,11 +1550,12 @@ export class HandsFree {
   }
 
   /** The kept recogniser, unless the person changed their patience since: it ends turns by the old one. */
-  #unpark(endOfTurnMs: number): StreamingRecognizer | null {
+  #unpark(asked: Asked): StreamingRecognizer | null {
     const parked = this.#parked;
     this.#parked = null;
     if (!parked) return null;
-    if (parked.endOfTurnMs === endOfTurnMs) return parked.recognizer;
+    const same = parked.asked.endOfTurnMs === asked.endOfTurnMs && parked.asked.patience === asked.patience;
+    if (same) return parked.recognizer;
     closeQuietly(parked.recognizer);
     return null;
   }
@@ -1569,7 +1618,7 @@ export class HandsFree {
       old.reset();
       return old;
     }
-    const next = await this.#opts.engine.openRecognizer({ endOfTurnMs });
+    const next = await this.#opts.engine.openRecognizer({ endOfTurnMs, patience: this.#patience() });
     // A stop() during the load already closed `old` and the source; `next` would leak.
     if (generation !== this.#generation) {
       try {
@@ -1600,14 +1649,17 @@ export class HandsFree {
       // Closing must never throw into a key or gesture handler.
     }
     if (!recognizer) return;
-    if (keep) this.#park(recognizer, this.#openedMs);
+    if (keep) this.#park(recognizer, this.#opened);
     else closeQuietly(recognizer);
   }
 
   #fail(error: unknown): void {
     this.#generation++;
+    // What the person sees as heard: the held words and the unfinished ones.
+    const heard = this.#state.kind === 'listening' ? this.#state.partial : this.#held;
     this.#held = '';
     this.#release();
+    if (heard !== '') this.#opts.onLost?.(heard);
     this.#set({ kind: 'error', message: describe(error) });
   }
 
@@ -1669,6 +1721,7 @@ function closeQuietly(resource: { close(): void }): void {
  * yet, which came back a second later as the start of the next utterance ("am Ende angekommen.").
  */
 function emptied(recognizer: StreamingRecognizer): void {
+  if (recognizer.discard) return recognizer.discard();
   recognizer.finish();
   recognizer.reset?.();
 }

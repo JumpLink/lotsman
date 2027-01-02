@@ -6,6 +6,7 @@
  */
 
 import { _, fmt } from './i18n.ts';
+import { heardBy } from './mic-view.ts';
 import { downloadingLine } from './model-download.ts';
 import type { PushToTalkMiss, PushToTalkState } from './push-to-talk.ts';
 import { formatBytes, type RecognitionAvailability } from './transcribe.ts';
@@ -37,11 +38,13 @@ export function recordingClock(seconds: number): string {
 /**
  * `recordedSeconds`: how long the recording has run, from the surface's own clock; with it the
  * status line carries the running time, the visible proof that the microphone is on.
+ * `service`: who writes it down, when it is not this device; both lines say so (ADR 0069).
  */
 export function dictationView(
   state: PushToTalkState,
   availability: RecognitionAvailability,
   recordedSeconds?: number,
+  service: string | null = null,
 ): DictationView {
   const hold = _('Hold to speak. The text is added to the message, not sent.');
   switch (state.kind) {
@@ -54,10 +57,12 @@ export function dictationView(
         installs: false,
         explains: false,
         tooltip: hold,
-        status:
+        status: heardBy(
+          service,
           recordedSeconds === undefined
             ? _('Listening… release to transcribe, Esc cancels.')
             : fmt(_('Recording {time} · release'), { time: recordingClock(recordedSeconds) }),
+        ),
       };
     case 'transcribing':
       return {
@@ -66,7 +71,7 @@ export function dictationView(
         installs: false,
         explains: false,
         tooltip: hold,
-        status: _('Transcribing…'),
+        status: service === null ? _('Transcribing…') : fmt(_('{service} writes it down…'), { service }),
       };
     case 'installing':
       return {

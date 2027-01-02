@@ -7,7 +7,14 @@
  */
 
 import { PARENT_ON_READER } from '@lotsman/core';
-import { archivedIds, byRecency, isAgentChild, labelOf, type SessionRecord } from '@lotsman/session';
+import {
+  archivedIds,
+  byRecency,
+  isAgentChild,
+  isFavourite,
+  labelOf,
+  type SessionRecord,
+} from '@lotsman/session';
 
 import { underRemote, type RemoteRows } from './remote-rows.ts';
 import { nestTree } from './session-groups.ts';
@@ -30,6 +37,22 @@ export function awayRows(
     else away.delete(id);
   }
   return away;
+}
+
+/** The rows that are favourites (ADR 0067), as the device of each says. One that is put away is none. */
+export function favouriteRows(
+  local: readonly SessionRecord[],
+  remote: RemoteRows,
+  away: ReadonlySet<string>,
+): Set<string> {
+  const ids = [
+    ...local.filter(isFavourite).map(({ id }) => id),
+    // One that a session started stands below that one, whatever its device says.
+    ...remote.records
+      .filter(({ id, parent }) => parent === undefined && remote.of(id)?.favourite)
+      .map(({ id }) => id),
+  ];
+  return new Set(ids.filter((id) => !away.has(id)));
 }
 
 /** One call to one device's host; `device` is `null` for this one. */

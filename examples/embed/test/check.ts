@@ -1,6 +1,6 @@
 /**
- * Drives the app against Lotsman's stand-in agent: one message, both tools, close. The one tool runs without a
- * question, the other only after a yes. Exits 1 on a failure. Run by `scripts/check-embed-host`.
+ * Drives the app against Lotsman's stand-in agent: one message, all three tools, a tap on an answer, close. What only
+ * reads or shows runs without a question, the other only after a yes. Exits 1 on a failure. Run by `scripts/check-embed-host`.
  *
  * `STAND_IN`: the stand-in's script. `DATA`: an empty folder. With a German `LANG` only the language is checked.
  */
@@ -18,6 +18,14 @@ import { NotesWindow } from '../src/window.ts';
 
 const FIRST = 'An invented note about apples';
 const NEW = 'An invented note about pears';
+const CARD = {
+  title: 'The invented harvest',
+  summary: 'More apples than pears.',
+  blocks: [
+    { kind: 'figures', items: [{ label: 'Apples', value: '12 kg' }] },
+    { kind: 'buttons', items: ['Write it down', 'Not now'] },
+  ],
+};
 
 const data = GLib.getenv('DATA')!;
 const file = join(data, 'notes.txt');
@@ -45,7 +53,9 @@ const labels = (root: Gtk.Widget) =>
   shown(root, (one): one is Gtk.Label => one instanceof Gtk.Label).map(({ label }) => label);
 const says = (root: Gtk.Widget, text: string) => labels(root).some((label) => label.includes(text));
 const button = (root: Gtk.Widget, text: string) =>
-  shown(root, (one): one is Gtk.Button => one instanceof Gtk.Button).find(({ label }) => label === text);
+  shown(root, (one): one is Gtk.Button => one instanceof Gtk.Button).find(
+    (one) => one.label === text || labels(one).includes(text),
+  );
 
 async function drive(): Promise<void> {
   addNote(file, FIRST);
@@ -62,6 +72,7 @@ async function drive(): Promise<void> {
         env: {
           LOTSMAN_STANDIN_CALLS: JSON.stringify([
             ['notes', 'read_notes'],
+            ['notes', 'show', CARD],
             ['notes', 'add_note', { text: NEW }],
           ]),
         },
@@ -87,8 +98,12 @@ async function drive(): Promise<void> {
 
   chat.chat?.send('Read my notes and write one about pears.');
   await until('the reading tool answers without a question', () => says(window, `read_notes: ${FIRST}`));
+  await until(
+    'and so does the one that shows a card',
+    () => says(window, CARD.title) && says(window, '12 kg'),
+  );
   await until('the writing one is asked about', () => button(window, 'Allow') !== undefined);
-  check('the gate of the app heard of both', asked.join() === 'notes.read_notes,notes.add_note');
+  check('the gate of the app heard of all', asked.join() === 'notes.read_notes,notes.show,notes.add_note');
   // The row and the question.
   check(
     'both have the words of the app',
@@ -107,6 +122,11 @@ async function drive(): Promise<void> {
   await until('its answer reaches the agent', () => says(window, 'add_note: Written down.'));
   await until('the window shows the new note', () => says(window, NEW));
   await until('the turn ends', () => chat.chat?.turnRunning === false);
+
+  button(window, 'Not now')?.emit('clicked');
+  await until('a tap on the card is a message of the person', () => says(window, `"${CARD.title}": Not now`));
+  await until('and that turn ends too', () => chat.chat?.turnRunning === false);
+  check('a card is answered once', button(window, 'Write it down')?.is_sensitive() !== true);
   check('one conversation is stored', chat.sessions.heads().length === 1);
 
   window.close();

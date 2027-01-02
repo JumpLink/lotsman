@@ -4,7 +4,8 @@
  *
  * It proves: the closed strip counts them; opened, each row says what it is and for how long; only the
  * script has a Stop, and it ends that task; the watcher's event stands as a line before the answer it
- * causes, with no message from the person.
+ * causes, with no message from the person. And the line is calm: it comes only for work that has run for
+ * five seconds, a short one never changes it, and it says what ended for a moment before it goes.
  *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/background-tasks.ts --app gjs --outfile /tmp/tasks.gjs.mjs
@@ -24,11 +25,18 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { standInCommand } from '@lotsman/core';
+import {
+  NO_TASKS,
+  TASK_LINE_STAYS_MS,
+  TASK_SHOWN_AFTER_MS,
+  agentTasksView,
+  standInCommand,
+} from '@lotsman/core';
 import type { TranscriptEntry } from '@lotsman/session';
 
 import { LotsmanChat } from '../../../packages/widget/src/chat.ts';
 import { installWidgetCss } from '../../../packages/widget/src/css.ts';
+import { TaskStrip } from '../../../packages/widget/src/task-strip.ts';
 
 const width = Number(GLib.getenv('PROBE_WIDTH') ?? '360');
 const loop = new GLib.MainLoop(null, false);
@@ -89,7 +97,7 @@ async function main(): Promise<void> {
   Adw.init();
   installWidgetCss();
   GLib.setenv('LOTSMAN_STANDIN_DELAY_MS', '60', true);
-  GLib.setenv('LOTSMAN_STANDIN_TASKS', '2500', true);
+  GLib.setenv('LOTSMAN_STANDIN_TASKS', '7500', true);
   const stored: TranscriptEntry[] = [];
   const chat = new LotsmanChat({
     agent: standInCommand(join(GLib.get_current_dir(), 'scripts', 'stand-in-agent.mjs')),
@@ -103,7 +111,10 @@ async function main(): Promise<void> {
   await sleep(500);
   chat.send('Build it, and watch the log meanwhile');
   let strip: Gtk.Expander | null = null;
-  await soon('no strip', () => (strip = find(chat, Gtk.Expander)) !== null, 4000);
+  await soon('nothing runs', () => chat.runningTasks.length === 2, 4000);
+  await sleep(TASK_SHOWN_AFTER_MS / 2);
+  if (find(chat, Gtk.Expander)) fail('a script that has just started has the line already');
+  await soon('no strip', () => (strip = find(chat, Gtk.Expander)) !== null, TASK_SHOWN_AFTER_MS);
   await soon('the turn did not end', () => !chat.turnRunning, 2000);
   if (!strip) return;
   (strip as Gtk.Expander).expanded = true;
@@ -121,6 +132,8 @@ async function main(): Promise<void> {
   if (woke < 0 || stored[woke + 1]?.kind !== 'agent') fail('no line before the answer');
   if (stored.filter((e) => e.kind === 'user').length !== 1) fail('it reads as a message from the person');
   await sleep(200);
+  if (chat.runningTasks.length !== 3) fail('the turn of its own does not run');
+  if (stops().length !== 1) fail('a turn of a second changed the line');
   shoot(window, 'woken');
 
   await sleep(1200);
@@ -129,6 +142,26 @@ async function main(): Promise<void> {
   if (stored.at(-1)?.task?.event !== 'ended') fail('how it ended is not on record');
   await sleep(300);
   shoot(window, 'stopped');
+  window.destroy();
+  await theEnd();
+}
+
+/** The last task ends: the line says so, keeps its height, and goes a moment later. */
+async function theEnd(): Promise<void> {
+  const strip = new TaskStrip(() => {});
+  const window = new Gtk.Window({ defaultWidth: width, child: strip.widget });
+  window.present();
+  const startedAt = new Date(Date.now() - 60_000).toISOString();
+  const task = { id: 'a', kind: 'script', title: 'Build the release', state: 'running' } as const;
+  strip.setView(agentTasksView([{ ...task, lastStep: null, startedAt, endedAt: null }]), 'chat');
+  await sleep(300);
+  const height = strip.widget.get_height();
+  strip.setView(NO_TASKS, 'chat');
+  await sleep(300);
+  if (!strip.widget.visible) fail('the line went at once');
+  if (strip.widget.get_height() !== height) fail('the line changed its height');
+  shoot(window, 'ended');
+  await soon('the line stays for ever', () => !strip.widget.visible, TASK_LINE_STAYS_MS + 500);
   window.destroy();
 }
 

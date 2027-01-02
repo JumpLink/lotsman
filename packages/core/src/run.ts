@@ -25,7 +25,8 @@ import { classifyAuthMethods } from '@lotsman/acp/gate';
 
 import { trackAgent } from './agents/agent-group.ts';
 import { withMcpHold, type McpHold } from './agents/own-mcp.ts';
-import { currentSandboxFacts, isSandboxed } from './agents/sandbox.ts';
+import { serversFor } from './agents/flatpak-self.ts';
+import { currentSandboxFacts, runsOnHost } from './agents/sandbox.ts';
 import { nextAgentScope } from './agents/scope.ts';
 import { sessionTmpFolder, withSessionTmp, type SessionTmpFolder } from './agents/session-tmp.ts';
 import { StdioChannel, type AgentCommand } from './agents/stdio.ts';
@@ -51,6 +52,8 @@ export interface AgentHandle {
    * kept: one that was only opened to ask something has none. Absent when the agent has no such folder.
    */
   readonly keepTmpFor?: SessionTmpFolder['keepFor'];
+  /** That folder. */
+  readonly tmpFolder?: string;
   /**
    * The host's servers as this agent gets them in a session call, when the host's limits hold. One that took
    * them when it started gets none. Absent without limits.
@@ -62,14 +65,17 @@ export interface AgentHandle {
    */
   readonly toolsListed?: () => Promise<readonly string[]>;
   /**
-   * End the agent. Resolves once the process has ended (bounded by `CLOSE_WAIT_MS`), so a caller that is
-   * about to start a replacement can wait for the old one instead of racing its shutdown.
+   * End the agent. Resolves once it and what it started in its process group have ended (bounded by
+   * `CLOSE_WAIT_MS`), so a caller that is about to start a replacement, or to read the session's file, can wait
+   * for the old one instead of racing its shutdown.
    */
   close(): void | Promise<void>;
 }
 
 /** The most a close waits for the process to end: SIGTERM, then SIGKILL after the channel's grace. */
 const CLOSE_WAIT_MS = 6_000;
+/** How often a close looks whether the agent's own programs have gone. */
+const LEFT_LOOK_MS = 100;
 
 export interface OpenAgentOptions {
   command: AgentCommand;
@@ -139,7 +145,7 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
   const command =
     held?.command ?? (options.mcpHold ? withMcpHold(options.command, options.mcpHold) : options.command);
   const tmp = sessionTmpFolder(command, { session: options.session ?? null, scope: scope?.unit ?? null });
-  const onHost = isSandboxed(currentSandboxFacts()) && command.bundled !== true;
+  const onHost = runsOnHost(command, currentSandboxFacts());
   const channel = new StdioChannel({
     command: tmp ? withSessionTmp(command, tmp.path, onHost) : command,
     scope,
@@ -155,6 +161,8 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
   const client = new AcpClient({
     transport,
     gate: options.gate,
+    // Every session call passes here, whoever makes it.
+    serversForAgent: (servers) => serversFor(command, servers),
     ...(options.concurrentPermissions ? { concurrentPermissions: true } : {}),
     ...(options.airExtensions ? { airExtensions: true } : {}),
   });
@@ -165,17 +173,22 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
     for (const resolve of waiting) resolve();
   });
   if (held) transport.onClose(() => held.relay.close());
-  const closeAndWait = (): Promise<void> => {
+  const closeAndWait = async (): Promise<void> => {
+    const until = Date.now() + CLOSE_WAIT_MS;
     client.close();
-    if (ended) return Promise.resolve();
-    return new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, CLOSE_WAIT_MS);
-      (timer as { unref?: () => void }).unref?.();
-      waiting.add(() => {
-        clearTimeout(timer);
-        resolve();
+    if (!ended)
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, CLOSE_WAIT_MS);
+        (timer as { unref?: () => void }).unref?.();
+        waiting.add(() => {
+          clearTimeout(timer);
+          resolve();
+        });
       });
-    });
+    // They were told to end with it, and what they still write belongs to this session.
+    const left = channel.watchLeft();
+    while (Date.now() < until && left())
+      await new Promise<void>((resolve) => setTimeout(resolve, LEFT_LOOK_MS));
   };
   // Before the handshake on purpose — see the note on `onSpawn`.
   options.onSpawn?.(closeAndWait);
@@ -192,7 +205,7 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
       logLines,
       agentInfo: info ? `${info.name} ${info.version}` : 'an unnamed agent',
       agentGroup: group.id,
-      ...(tmp ? { keepTmpFor: tmp.keepFor } : {}),
+      ...(tmp ? { keepTmpFor: tmp.keepFor, tmpFolder: tmp.path } : {}),
       ...(held ? { wire: held.wire, toolsListed: () => held.relay.listed() } : {}),
       close: closeAndWait,
     };

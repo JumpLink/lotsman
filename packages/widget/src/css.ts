@@ -197,6 +197,93 @@ button.lotsman-tool-row-opens {
   border-top: 1px solid alpha(@window_fg_color, 0.1);
 }
 
+/* What an agent showed (\`fragment-card.ts\`): the card of a table or a piece of code, with more in it. Its
+   text keeps the distance a cell of a table has, so that all of it starts at one edge. The frame is
+   libadwaita's, which gets darker with high contrast. */
+.lotsman-fragment {
+  padding: 12px 0;
+  border-color: var(--border-color);
+}
+.lotsman-fragment-inset {
+  margin: 0 12px;
+}
+.lotsman-fragment-summary {
+  line-height: 1.4;
+}
+/* Close to the words of the same agent above it, whose caption is this one's too. */
+.lotsman-gap.lotsman-fragment-follows {
+  margin-top: 10px;
+}
+/* The copy button is a 44 px target on the title's line: the margins take the difference back. */
+.lotsman-fragment-head button {
+  margin: -12px -12px -12px 0;
+}
+/* The colour of a chart's own series; its text has the colour of the card (\`chart-view.ts\`). */
+.lotsman-chart {
+  color: var(--accent-bg-color);
+  font-size: 0.9em;
+}
+/* 44 px to press, and only its words to see, at the edge where the text of the card starts. */
+.lotsman-chart-switch {
+  min-height: 44px;
+  margin: 0 4px -12px 4px;
+  padding: 8px;
+  background-clip: content-box;
+}
+/* An answer: 44 px to press, and as wide as its words. */
+.lotsman-fragment-button {
+  min-height: 34px;
+  font-weight: normal;
+}
+/* A form: 44 px to press or to type in, the options of a choice close together. */
+.lotsman-form-entry {
+  min-height: 44px;
+}
+.lotsman-form-step {
+  min-width: 34px;
+  min-height: 34px;
+}
+.lotsman-form-option {
+  min-height: 38px;
+  border-spacing: 8px;
+}
+/* Seven columns have to fit into 360 px with large text too. */
+.lotsman-form-calendar {
+  font-size: 0.9em;
+}
+.lotsman-form-problem {
+  color: var(--error-color);
+}
+/* 44 px to take hold of, and the knob ends where the text does. */
+.lotsman-slider {
+  min-height: 20px;
+  padding: 12px 0;
+}
+/* Sent, it is there to be read: off, but not as pale as what cannot be used. */
+.lotsman-form-sent {
+  --disabled-opacity: 0.85;
+}
+.lotsman-fragment-value {
+  font-size: 1.4em;
+  font-weight: 700;
+}
+/* A table inside goes from edge to edge: a frame in a frame would be a form. */
+.lotsman-fragment-table {
+  background: none;
+  border: none;
+  border-radius: 0;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+.lotsman-fragment-table .lotsman-md-table-row,
+.lotsman-fragment-table .lotsman-md-table-entry:not(:first-child) {
+  border-top-color: var(--border-color);
+}
+.lotsman-fragment-table:last-child {
+  margin-bottom: -12px;
+  border-bottom: none;
+}
+
 /* A centred system note — a plan, a mode change, an update this client does not know. Quieter than
    a bubble because it is neither speaker: the conversation's own bookkeeping should not be the most
    prominent thing on screen. \`opacity\` rather than a lighter colour, so it composites over whatever
@@ -520,6 +607,25 @@ export const CSS = {
   mdRule: 'lotsman-md-rule',
   mdTask: 'lotsman-md-task',
   mdCard: 'lotsman-md-card',
+  fragment: 'lotsman-fragment',
+  fragmentInset: 'lotsman-fragment-inset',
+  fragmentSummary: 'lotsman-fragment-summary',
+  fragmentValue: 'lotsman-fragment-value',
+  fragmentHead: 'lotsman-fragment-head',
+  fragmentFollows: 'lotsman-fragment-follows',
+  fragmentButton: 'lotsman-fragment-button',
+  /** One field with its label. While the focus is in it, the transcript stays where it is. */
+  formField: 'lotsman-form-field',
+  formEntry: 'lotsman-form-entry',
+  formStep: 'lotsman-form-step',
+  formOption: 'lotsman-form-option',
+  formProblem: 'lotsman-form-problem',
+  formCalendar: 'lotsman-form-calendar',
+  formSent: 'lotsman-form-sent',
+  slider: 'lotsman-slider',
+  chart: 'lotsman-chart',
+  chartSwitch: 'lotsman-chart-switch',
+  fragmentTable: 'lotsman-fragment-table',
   mdCodeHead: 'lotsman-md-code-head',
   mdCode: 'lotsman-md-code',
   mdCell: 'lotsman-md-cell',

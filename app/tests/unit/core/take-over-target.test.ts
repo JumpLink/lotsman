@@ -139,6 +139,13 @@ export default async () => {
       const strict = { ...payload().record, supervised: false } as unknown as SessionRecord;
       expect(adoptedRecord(strict, '/syn/phone', []).supervised).toBe(true);
       expect(alien['extra']).toBe(undefined);
+      // A star comes along (ADR 0067), but not one of a session that another one started, nor any other word.
+      const { parent: _parent, parentDevice: _device, ...top } = payload().record;
+      const starOf = (one: object): unknown =>
+        adoptedRecord(one as SessionRecord, '/syn/phone', []).favouriteAt;
+      expect(starOf({ ...top, favouriteAt: AT })).toBe(AT);
+      expect(starOf({ ...top, favouriteAt: 'soon' })).toBe(undefined);
+      expect(starOf({ ...payload().record, favouriteAt: AT })).toBe(undefined);
       // The person's effort comes along; an agent mode is a permission and does not.
       expect(alien['wanted']).toStrictEqual({ effort: 'high' });
       expect(alien['reported']).toStrictEqual({ model: 'm' });

@@ -334,7 +334,12 @@ export class Composer {
   /** The queued messages, above the entry; hidden when empty. */
   readonly #queueBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, visible: false });
   /** The short hint under the bar ("press Esc again"); hidden when empty. */
-  readonly #hint = new Gtk.Label({ xalign: 0, visible: false, cssClasses: ['dim-label', 'caption'] });
+  readonly #hint = new Gtk.Label({
+    xalign: 0,
+    wrap: true,
+    visible: false,
+    cssClasses: ['dim-label', 'caption'],
+  });
   readonly #onReadAloud: ((on: boolean) => void) | undefined;
   #input: ComposerInput;
   /** What the agent announced for this chat (`AgentSession.commands`); `[]` hides both surfaces. */
@@ -1446,9 +1451,9 @@ export class Composer {
     this.#bar.setStatus(reason || (conversation !== '' ? '' : (inPlace ? '' : voice) || view.status));
   }
 
-  /** The agent's running tasks changed (`AgentSessionEvents.onTasks`). */
-  setTasks(view: AgentTasksView): void {
-    this.#tasks.setView(view);
+  /** The running tasks of the session `chat` changed (`AgentSessionEvents.onTasks`). */
+  setTasks(view: AgentTasksView, chat: string | null = null): void {
+    this.#tasks.setView(view, chat);
   }
 
   /** The task strip is showing, for the headless probe. */

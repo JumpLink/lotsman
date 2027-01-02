@@ -45,9 +45,10 @@ import {
   type Transcriber,
 } from './transcribe.ts';
 import { ECHO_TAIL_MS, TAP_MAX_MS } from './hands-free.ts';
-import { _ } from './i18n.ts';
+import { _, fmt } from './i18n.ts';
 import { downloadAllowed, downloadPercent, type DownloadConsent } from './model-download.ts';
 import type { VoicePolicy } from './voice-policy.ts';
+import type { VoiceDownloadNotice } from './voice-setup.ts';
 
 export type PushToTalkState =
   | { readonly kind: 'idle' }
@@ -62,6 +63,36 @@ export type PushToTalkState =
   | { readonly kind: 'done'; readonly text: string; readonly engine: string }
   | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'cancelled' };
+
+/** The question before a service writes down what is dictated for the first time (ADR 0069), as a dialog says it. */
+export function firstServiceNotice(service: string): VoiceDownloadNotice {
+  return {
+    heading: fmt(_('Dictate with {service}?'), { service }),
+    body: fmt(
+      _(
+        'You chose {service} to hear you. It also writes down what you dictate while you hold the button: it gets the recording when you let go. You can change this in Preferences under “Listening”.',
+      ),
+      { service },
+    ),
+    accept: _('Allow'),
+    cancel: _('Cancel'),
+  };
+}
+
+/** The question when neither the service nor this device can write a recording down. */
+export function stuckNotice(reason: string): VoiceDownloadNotice {
+  return {
+    heading: _('Your recording is not written down yet'),
+    body: fmt(
+      _(
+        'The reason: {reason}. This device cannot write it down either, because its speech model is not there. The recording is kept while this question is open.',
+      ),
+      { reason },
+    ),
+    accept: _('Try Again'),
+    cancel: _('Discard'),
+  };
+}
 
 /**
  * Why a hold produced no text, for the one sentence the surface says about it.
@@ -106,6 +137,11 @@ export interface PushToTalkOptions {
   /** Asked before a model download on a metered connection. Absent: a press is consent enough. */
   readonly downloadConsent?: DownloadConsent;
   /**
+   * Asked at the first hold with a service that is to write (`Transcriber.firstUse`); that hold records nothing.
+   * Absent: such a hold does nothing.
+   */
+  readonly agree?: (service: string) => Promise<boolean>;
+  /**
    * Stop Lotsman's voice before the microphone opens; true when it was audible. Absent: nothing is
    * spoken here. A true answer cuts the first `echoTailMs` of the recording.
    */
@@ -148,6 +184,8 @@ export class PushToTalk {
   readonly #timers: PushToTalkTimers;
   /** Pending: load the engine once the press has outlasted a tap. */
   #warmTimer: unknown = null;
+  /** Pending: ask about the service once the press has outlasted a tap. */
+  #askTimer: unknown = null;
   /** Pending: give the engine back after `keepWarmMs` without use. */
   #unloadTimer: unknown = null;
   /** `prepare` or `transcribe` ran since the last unload, so there is something to give back. */
@@ -204,7 +242,12 @@ export class PushToTalk {
     return this.#availability.kind === 'ready' && this.#idleLike();
   }
 
-  /** A metered-connection question is open; a second press must not open another. */
+  /** The service that writes, or would write the next recording; `undefined`: this device. */
+  get service(): string | undefined {
+    return this.#opts.transcriber.service;
+  }
+
+  /** A question is open, about a metered connection or a service; a second press must not open another. */
   #asking = false;
 
   /** Download the model `availability` asked for, through the port. */
@@ -245,7 +288,7 @@ export class PushToTalk {
   }
 
   /**
-   * A model download is asked about or runs. A press made now starts no recording, so its release
+   * A question is open or a model download runs. A press made now starts no recording, so its release
    * is no tap to undo: dropping it would cancel the download the press began.
    */
   get downloading(): boolean {
@@ -262,6 +305,9 @@ export class PushToTalk {
       if (this.#availability.kind === 'unavailable' && this.#idleLike()) void this.refresh();
       return;
     }
+    if (this.#asking) return;
+    const first = this.#opts.transcriber.firstUse?.() ?? null;
+    if (first) return this.#askFirst(first);
     const generation = ++this.#generation;
     this.#afterSpeech = this.#silence();
     this.#cancelUnload();
@@ -310,6 +356,32 @@ export class PushToTalk {
     }, this.#opts.warmAfterMs ?? TAP_MAX_MS);
   }
 
+  /** A tap asks nothing: it only switches the mode. */
+  #askFirst(first: { readonly service: string; agree(): void }): void {
+    this.#cancelAsk();
+    this.#askTimer = this.#timers.set(() => {
+      this.#askTimer = null;
+      if (!this.#opts.agree) return;
+      this.#asking = true;
+      void this.#opts
+        .agree(first.service)
+        .then((yes) => {
+          if (yes) first.agree();
+        })
+        .catch(() => undefined)
+        .then(() => {
+          this.#asking = false;
+          return this.refresh();
+        });
+    }, this.#opts.warmAfterMs ?? TAP_MAX_MS);
+  }
+
+  #cancelAsk(): void {
+    if (this.#askTimer === null) return;
+    this.#timers.clear(this.#askTimer);
+    this.#askTimer = null;
+  }
+
   /** "Speak now": only ever given with the microphone live and the press a hold. */
   #cue(): void {
     try {
@@ -321,6 +393,7 @@ export class PushToTalk {
 
   /** The button or key came up: stop capturing and transcribe. */
   async release(): Promise<void> {
+    this.#cancelAsk();
     const refused = this.#refused;
     this.#refused = null;
     if (this.#state.kind !== 'recording') {
@@ -381,6 +454,7 @@ export class PushToTalk {
   /** Esc. Drops the recording or the pending transcription; nothing is inserted. */
   cancel(): void {
     this.#refused = null;
+    this.#cancelAsk();
     const kind = this.#state.kind;
     if (kind !== 'recording' && kind !== 'transcribing' && kind !== 'installing') return;
     this.#generation++;

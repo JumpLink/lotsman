@@ -32,6 +32,10 @@ export declare const InternalChildren: [
   'freeModelLabel',
   'freeModelConnect',
   'freeModelDismiss',
+  'talkModelNotice',
+  'talkModelLabel',
+  'talkModelBack',
+  'talkModelDismiss',
   'limitNotice',
   'limitHeading',
   'limitBody',
@@ -79,6 +83,10 @@ export interface Children {
   _freeModelLabel: Gtk.Label;
   _freeModelConnect: Gtk.Button;
   _freeModelDismiss: Gtk.Button;
+  _talkModelNotice: Gtk.Box;
+  _talkModelLabel: Gtk.Label;
+  _talkModelBack: Gtk.Button;
+  _talkModelDismiss: Gtk.Button;
   _limitNotice: Gtk.Box;
   _limitHeading: Gtk.Label;
   _limitBody: Gtk.Label;

@@ -61,6 +61,8 @@ export default async () => {
         ...wire('r1', '2026-09-30T12:00:00.000Z'),
         archived: true as const,
         mayArchive: true as const,
+        favourite: true as const,
+        mayFavourite: true as const,
       };
       const away = RemoteRows.from([{ id: 'dev-b', name: 'Phone', online: true, sessions: [shelved] }], null);
       expect(away.of(remoteKey('dev-b', 'r1'))).toStrictEqual({
@@ -70,6 +72,8 @@ export default async () => {
         sessionId: 'r1',
         archived: true,
         mayArchive: true,
+        favourite: true,
+        mayFavourite: true,
       });
       const running = { ...wire('r1', '2026-09-30T12:00:00.000Z'), mayRestart: true as const };
       const one = RemoteRows.from([{ id: 'dev-b', name: 'Phone', online: true, sessions: [running] }], null);

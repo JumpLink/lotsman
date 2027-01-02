@@ -8,8 +8,11 @@ import { describe, expect, it } from '@gjsify/unit';
 import {
   ECHO_TAIL_MS,
   ENDING_WARNING_SECONDS,
+  hearingProtocol,
+  type HearingVendor,
   handsFree,
   handsFreeView,
+  hostedConversationEngine,
   isTap,
   listenSwitch,
   TAP_MAX_MS,
@@ -25,6 +28,7 @@ import {
   type RecognitionAvailability,
   type StreamingRecognizer,
   type UtteranceRefiner,
+  type VoicePolicy,
 } from '@lotsman/core';
 
 /**
@@ -34,7 +38,7 @@ import {
 type Step = {
   text: string;
   endpoint?: boolean;
-  endpointSource?: 'vad' | 'model';
+  endpointSource?: 'vad' | 'model' | 'turn';
   speechStart?: boolean;
   level?: number;
 };
@@ -438,6 +442,49 @@ export default async function run(): Promise<void> {
       });
       void hf.start();
       await pause(500);
+      expect(log.opens).toBe(1);
+      expect(log.accepted > 0).toBe(true);
+      hf.stop('tap');
+    });
+
+    await it('nor one that was heard, and then the computer stood still again', async () => {
+      const { engine, log } = engineOf(['late']);
+      const open = engine.openSource.bind(engine);
+      engine.openSource = () => {
+        const source = open();
+        let reads = 0;
+        return {
+          ...source,
+          read: async () => {
+            const first = reads++ === 0;
+            const chunk = await source.read();
+            // Longer than a capture may be silent, right after its first chunk and within the grace.
+            if (first)
+              setTimeout(() => {
+                const until = Date.now() + 3 * DEAF_TEST_MS;
+                while (Date.now() < until);
+              }, 5);
+            return chunk;
+          },
+        };
+      };
+      const hf = handsFree({
+        engine: {
+          ...engine,
+          openRecognizer: async (options) => {
+            await pause(20);
+            const until = Date.now() + 3 * DEAF_TEST_MS;
+            while (Date.now() < until);
+            return engine.openRecognizer(options);
+          },
+        },
+        voice: null,
+        silenceSeconds: 0,
+        deafMs: DEAF_TEST_MS,
+        onSend: () => {},
+      });
+      void hf.start();
+      await pause(700);
       expect(log.opens).toBe(1);
       expect(log.accepted > 0).toBe(true);
       hf.stop('tap');
@@ -1676,6 +1723,100 @@ export default async function run(): Promise<void> {
       const tuned = bargeInDetector({ level: 0.5, speechMs: 100 });
       expect(tuned.hear(chunk(0.4))).toBe(false);
       expect(tuned.hear(chunk(0.6))).toBe(true);
+      // And the recogniser's, from the next voice on: a service needs more of both (ADR 0069).
+      const service = bargeInDetector();
+      service.reset({ speechMs: 800, words: 2 });
+      for (let i = 0; i < 7; i++) expect(service.hear(chunk(0.2, 'ja genau'))).toBe(false);
+      expect(service.hear(chunk(0.2, 'ja.'))).toBe(false);
+      expect(service.hear(chunk(0.2, 'ja, genau'))).toBe(true);
+    });
+
+    await it('a turn the recogniser ended by the words goes out at once, an open sentence too', async () => {
+      const said: Step[] = [
+        { text: 'das ist für' },
+        { text: 'das ist für', endpoint: true, endpointSource: 'turn' },
+      ];
+      const { engine, log } = fakeEngine([[...said, ...gap()]]);
+      const sent: Array<[string, number]> = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push([t, log.reads]),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(300);
+      expect(JSON.stringify(sent)).toBe('[["das ist für",2]]');
+      hf.stop('cancelled');
+    });
+
+    await it('words that were not sent when it breaks off are handed back', async () => {
+      const { engine } = fakeEngine([[{ text: 'mach das' }, { text: 'mach das licht' }, { text: '' }]]);
+      const open = engine.openRecognizer.bind(engine);
+      let accepted = 0;
+      const broken: ConversationEngine = {
+        ...engine,
+        openRecognizer: async (how) => {
+          const recognizer = await open(how);
+          return {
+            ...recognizer,
+            accept: (samples) => {
+              if (++accepted > 2) throw new Error('no connection');
+              return recognizer.accept(samples);
+            },
+          };
+        },
+      };
+      const lost: string[] = [];
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine: broken,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        onLost: (t) => lost.push(t),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(300);
+      expect(lost.join('|')).toBe('mach das licht');
+      expect(sent.length).toBe(0);
+      expect(hf.state.kind).toBe('error');
+      expect(hf.microphoneOpen).toBe(false);
+    });
+
+    await it('a service hears only where the profile lets it, and only while it is chosen', async () => {
+      const { engine, log } = fakeEngine([[{ text: '' }], [{ text: '' }], [{ text: '' }]]);
+      const requests: string[] = [];
+      let chosen: HearingVendor | null = 'elbic';
+      const asked: string[] = [];
+      const both = hostedConversationEngine(engine, {
+        protocol: (vendor) => hearingProtocol(vendor, 'http://127.0.0.1:1'),
+        access: async (vendor) => (asked.push(vendor), { headers: {} }),
+        open: ({ url }) => (requests.push(url), { send() {}, close() {} }),
+        chosen: () => chosen,
+      });
+      const start = async (voice: VoicePolicy | null) => {
+        const hf = handsFree({ engine: both.bind!({ voice }), voice, onSend: () => {}, silenceSeconds: 600 });
+        void hf.start();
+        await tick(100);
+        const { service } = hf;
+        hf.stop('cancelled');
+        return service;
+      };
+      expect(await start('local-only')).toBe(null);
+      expect(requests.length).toBe(0);
+      expect(log.endOfTurn.length).toBe(1);
+      expect(await start('any')).toBe('elbic');
+      expect(requests.length).toBe(1);
+      // The model of this device is not loaded for it.
+      expect(log.endOfTurn.length).toBe(1);
+      chosen = 'mistral';
+      expect(await start(null)).toBe('Mistral');
+      // Each time the one that is chosen, and no other.
+      expect(asked.join()).toBe('elbic,mistral');
+      chosen = null;
+      expect(await start(null)).toBe(null);
+      expect(requests.length).toBe(2);
     });
 
     await it('is starting in the tap itself, and a second tap during the load cancels it', async () => {

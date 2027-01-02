@@ -30,6 +30,7 @@
 import { ECHO_NET_SENTENCES } from './echo-net.ts';
 import { sentenceChunker, type SentenceChunker, type SentenceChunkerOptions } from './sentence-chunker.ts';
 import type { VoicePolicy } from './voice-policy.ts';
+import type { VoiceSetup } from './voice-setup.ts';
 import type { WaitingPhrases } from './waiting-phrases.ts';
 
 /** The part of `SpeechSynthesisUtterance` this needs: the text that will be spoken. */
@@ -75,6 +76,8 @@ export interface SpeechEngine {
   readonly prepare?: () => void;
   /** The conversation is over and nothing else is read aloud: give the voice's memory back. */
   readonly release?: () => void;
+  /** What a bound engine needs before it can speak. Absent: what the host says (`speechSetup`). */
+  readonly setup?: VoiceSetup;
 }
 
 /** One sentence of Lotsman's own on its way out (`ReadAloud.line`). */
@@ -97,10 +100,18 @@ export function bindSpeech(engine: SpeechEngine, context: SpeechBinding): Speech
   return engine.bind ? engine.bind(context) : engine;
 }
 
+/** So long without new text, a sentence that looks finished is: longer than the gaps of a stream that flows. */
+export const SENTENCE_PAUSE_MS = 200;
+
 export interface ReadAloudOptions extends SentenceChunkerOptions {
   readonly engine: SpeechEngine;
   /** An engine failure, in the host's own words. Like `AgentSessionEvents.onNotice`. */
   onNotice?: (message: string) => void;
+  /**
+   * The host's timer. With it a finished sentence is said when the text pauses (`SENTENCE_PAUSE_MS`): "Ich prüfe
+   * das kurz." before the work, not with the words after it. Absent: it waits for more text or the end.
+   */
+  wait?: (ms: number) => Promise<void>;
   /** The first sentence of an answer goes to the engine: a conversation closes its microphone now. */
   onSpeechStart?: () => void;
 }
@@ -133,6 +144,8 @@ export class ReadAloud {
   #waiting: string[] | null = null;
   /** Bumped by everything that makes a late filler word superfluous: an answer, another filler. */
   #filler = 0;
+  /** Counts `feed`, so a pause knows that it still is one. */
+  #fed = 0;
   /** Which turn's waiting phrases are under way: the next turn ends them. */
   #turn = 0;
   /** *Text only*: nothing is said, in a conversation neither. */
@@ -251,7 +264,13 @@ export class ReadAloud {
     if (!this.#active || this.#interrupted) return;
     // The answer is coming: a filler would only stand in its way.
     if (markdown.trim() !== '') this.#filler++;
-    this.#say(this.#chunker.feed(markdown));
+    const chunker = this.#chunker;
+    this.#say(chunker.feed(markdown));
+    const fed = ++this.#fed;
+    void this.#opts.wait?.(SENTENCE_PAUSE_MS).then(() => {
+      // Silenced or over meanwhile, or more came: then it is not this pause's to say.
+      if (fed === this.#fed && chunker === this.#chunker && this.#active) this.#say(chunker.settle());
+    });
   }
 
   /**

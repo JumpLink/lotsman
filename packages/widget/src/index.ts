@@ -124,5 +124,5 @@ export { CSS } from './css.ts';
 // The card of a yes-or-no question, for one the host asks itself (`QuestionElsewhere.card`).
 export { buildConfirmationCard } from './confirmation-card.ts';
 export { releaseSoon, releaseWidgets } from './release.ts';
-export type { McpDefaultsKeeper, NewChatDeviceLabel } from './new-chat-card.ts';
+export type { McpDefaultsKeeper, NewChatDeviceLabel, StartFolderKeeper } from './new-chat-card.ts';
 export { OwnFolderGroup } from './own-folder-group.ts';

@@ -75,6 +75,7 @@ import {
   type AgentRef,
   type AgentSource,
   type FolderNews,
+  type FragmentAnswer,
   type HostRecord,
   type SessionRecord,
   type TaskNote,
@@ -187,13 +188,15 @@ import {
 import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
 import { questionLine } from './questions/question-line.ts';
-import { accountEntry, onAccountRef, type AccountMove } from './change-account.ts';
+import { accountEntry, endedTasksNote, onAccountRef, type AccountMove } from './change-account.ts';
 import type { LostFolderView } from './disk/lost-folder.ts';
 import { NotRestoredError } from './disk/saved-folder.ts';
 import {
   folderLine,
   folderNote,
+  folderFixedText,
   loadsElsewhere,
+  newsOfChange,
   type MissingFolder,
   type SavedFolderView,
 } from './restore-folder.ts';
@@ -209,6 +212,8 @@ import {
   rateLimitOf,
   rateLimitSentence,
 } from './failure.ts';
+import { checkedAnswer, FragmentAnsweredError } from './fragment/answer.ts';
+import { FragmentCalls, hasShowTool, type ShowTool } from './fragment/calls.ts';
 import {
   agentReason,
   foldLastMessage,
@@ -503,6 +508,10 @@ export interface AgentSnapshot {
   readonly rewinding?: true;
   /** The session is on its way to another account (ADR 0056). `prompt` waits for it. Absent when not. */
   readonly changingAccount?: true;
+  /** The person can take a session here to another folder (ADR 0068). Absent when not, and from an older host. */
+  readonly changesFolder?: true;
+  /** It is on its way there. `prompt` waits for it. Absent when not. */
+  readonly changingFolder?: true;
   /** A new chat can get a worktree of its own here (ADR 0060). Absent when not, and from an older host. */
   readonly makesOwnFolder?: true;
   /** That worktree is being made; the first message waits for it. Absent when not. */
@@ -555,6 +564,9 @@ export interface SubagentSession extends BoundSession {
   readonly canWrite: boolean;
 }
 
+const answerKey = (sessionId: SessionId, { fragment }: FragmentAnswer): string =>
+  `${sessionId}\u0000${fragment}`;
+
 /** What goes with a message to a subagent (`AgentSession.promptSubagent`). */
 export interface SubagentPrompt {
   /** It goes into work that runs. */
@@ -563,6 +575,8 @@ export interface SubagentPrompt {
   readonly onSent?: () => void;
   /** Read once, right before it goes out: whether the person took it back. */
   readonly cancelled?: () => boolean;
+  /** It answers this fragment of the subagent's. As for `AgentSession.prompt`. */
+  readonly answers?: FragmentAnswer | null;
 }
 
 /** A subagent whose session this controller writes. Kept after its end: the same one can run again. */
@@ -709,6 +723,8 @@ export interface SavedFolderHost {
   readonly restore: (cwd: string, repository: string | null) => Promise<ReturnedFolder>;
   /** It is gone, and Lotsman did not remove it: nothing is saved. As cheap as `look`. */
   readonly isLost: (cwd: string) => boolean;
+  /** `cwd` is in the worktree that was made for this session: its work must not be left behind. As cheap. */
+  readonly isOwn?: (cwd: string, sessionId: SessionId) => boolean;
   /** Make such a one again, on its branch. Rejects with a `NotRemadeError`, and then nothing has changed. */
   readonly remake: (cwd: string) => Promise<ReturnedFolder>;
 }
@@ -854,6 +870,8 @@ export interface AgentSessionOptions {
   readonly mcpServers?: readonly McpServer[];
   /** What a supervised session gets instead of `mcpServers`. Absent: no server at all. */
   readonly supervisedMcpServers?: readonly McpServer[];
+  /** The tool of the host's own server that shows a fragment (ADR 0065). Absent: its calls are ordinary rows. */
+  readonly showTool?: ShowTool;
   /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
   readonly mcpDefaults?: readonly string[];
   /**
@@ -908,6 +926,7 @@ interface AgentClientHandle {
   readonly client: AcpClient;
   readonly agentGroup?: string;
   readonly keepTmpFor?: AgentHandle['keepTmpFor'];
+  readonly tmpFolder?: AgentHandle['tmpFolder'];
   readonly wire?: AgentHandle['wire'];
   readonly toolsListed?: AgentHandle['toolsListed'];
   close(): void | Promise<void>;
@@ -945,9 +964,13 @@ export class AgentSession {
   readonly #resumed = new Map<SessionId, SessionConfigOption[] | null>();
   /** Messages to subagents on their way or being answered: the agent has work, whatever its chat does. */
   #toSubagents = 0;
-  /** The agent is started and attached for such a message. A turn waits for it, or both would load the session. */
+  /** The agent is started and attached for such a message, or by `warmUp`. A turn waits for it, or both would load the session. */
   #attaching: Promise<unknown> | null = null;
   readonly #history: TranscriptHistory | undefined;
+  readonly #showTool: ShowTool | undefined;
+  readonly #fragments: FragmentCalls | null;
+  /** Answers to fragments that are on their way into the running turn (`answerKey`). */
+  readonly #answering = new Set<string>();
   /** A rewind is in progress: no prompt is taken until it has ended. */
   #rewinding = false;
   /** The prompt just sent: what the first line of its turn records about it (`PromptRef`). */
@@ -976,6 +999,8 @@ export class AgentSession {
   /** The setup command in `folder`, running or over. One per new chat; `now` ends the waiting, `stop` the command. */
   #setup: RunningSetup | null = null;
   readonly #saveFolder: NonNullable<AgentSessionOptions['saveFolder']>;
+  /** A session's folder is stored here, so another one lasts. */
+  readonly #keepsFolder: boolean;
   readonly #toAccount: AgentSessionOptions['toAccount'];
   readonly #saveAccount: NonNullable<AgentSessionOptions['saveAccount']>;
   /** The open session's folder was not there when it was last looked for. */
@@ -988,10 +1013,13 @@ export class AgentSession {
   readonly #returned = new Map<SessionId, ReturnedFolder>();
   /** What a session's agent still has to hear about its folder; newer than a record read before it. */
   readonly #folderNews = new Map<SessionId, FolderNews | null>();
+  /** What a change of the account ended in the background, until the agent has heard of it. */
+  readonly #endedTasks = new Map<SessionId, readonly string[]>();
   /** The session is being loaded in another folder or on another account: a message waits for how that ends. */
   #movingSession: Promise<void> | null = null;
   /** It goes to another account: its agent ends and starts anew, and nothing else may start one. */
   #changingAccount = false;
+  #changingFolder = false;
   /** Calls off the copy of a session's files on their way to another account. */
   #stopMove: AbortController | null = null;
   readonly #inheritedEnv: Readonly<Record<string, string | undefined>>;
@@ -1316,6 +1344,23 @@ export class AgentSession {
     this.#saveReported = options.saveReported ?? (() => {});
     this.#openSubagent = options.subagents;
     this.#history = options.history;
+    this.#showTool = options.showTool;
+    this.#fragments = options.showTool
+      ? new FragmentCalls({
+          tool: options.showTool,
+          // A subagent runs with the servers of its chat.
+          servers: (id) => this.#activeMcp(this.#parents.get(id)?.parent ?? id),
+          record: (id) => this.#history?.read(id) ?? [],
+          ...(options.showTool.pages && options.history?.keepPage
+            ? {
+                pages: {
+                  folders: (id) => this.#foldersOf(id),
+                  keep: (id, name, html) => this.#history!.keepPage!(id, name, html),
+                },
+              }
+            : {}),
+        })
+      : null;
     this.#source = options.source ?? 'host';
     this.#resolveAgent = options.resolveAgent;
     this.#contextLimit = options.contextLimit;
@@ -1324,6 +1369,7 @@ export class AgentSession {
     this.#makeOwnFolder = options.makeOwnFolder;
     this.#savedFolder = options.savedFolder ?? null;
     this.#saveFolder = options.saveFolder ?? (() => {});
+    this.#keepsFolder = options.saveFolder !== undefined;
     this.#toAccount = options.toAccount;
     this.#saveAccount = options.saveAccount ?? (() => {});
     this.#inheritedEnv = options.inheritedEnv ?? {};
@@ -1397,6 +1443,8 @@ export class AgentSession {
           : null,
       ...(this.#rewinding ? { rewinding: true as const } : {}),
       ...(this.#changingAccount ? { changingAccount: true as const } : {}),
+      ...(this.#keepsFolder ? { changesFolder: true as const } : {}),
+      ...(this.#changingFolder ? { changingFolder: true as const } : {}),
       ...(this.#makeOwnFolder ? { makesOwnFolder: true as const } : {}),
       ...(this.#makingFolder ? { makingFolder: true as const } : {}),
       ...(this.#makeOwnFolder ? { setsUpFolder: true as const } : {}),
@@ -1428,6 +1476,20 @@ export class AgentSession {
     const tool = this.#callFacts.get(session)?.get(wait.call)?.title ?? '';
     if (this.#moving?.shown && this.#moving.call === wait.call) return { for: 'background', tool, unread };
     return { for: 'tool', tool, unread, ...(wait.sure ? {} : { maybe: true as const }) };
+  }
+
+  /**
+   * What the record may say about `text` as an answer to a fragment (`checkedAnswer`). Throws
+   * `FragmentAnsweredError` when it is answered, or such an answer is on its way into the running turn.
+   */
+  checkAnswer(
+    answers: FragmentAnswer | null,
+    text: string,
+    sessionId = this.#session?.id,
+  ): FragmentAnswer | null {
+    if (answers === null || sessionId === undefined) return null;
+    if (this.#answering.has(answerKey(sessionId, answers))) throw new FragmentAnsweredError();
+    return checkedAnswer(this.#history?.read(sessionId) ?? [], answers, text.trim());
   }
 
   /** What a prompt with `own` may take along of `ats`. See `prompt`. */
@@ -2168,7 +2230,7 @@ export class AgentSession {
           JSON.stringify(this.#configCache?.read(options.loginOf) ?? null),
         );
     }
-    if (this.#rewinding || this.#changingAccount) return false;
+    if (this.#rewinding || this.#changingAccount || this.#changingFolder) return false;
     if (this.#turn && !options.stop) return false;
     if (options.stop) await this.#stopAndRetire();
     // With `stop`, a message that waited may have begun its turn by now: that turn starts the agent.
@@ -2232,6 +2294,51 @@ export class AgentSession {
     await this.#bindAgent(handle, session);
   }
 
+  /**
+   * Start the agent and have it load the open session, so that the next prompt need not wait for it: a
+   * conversation begins, and its first words are about to come (ADR 0069). Nothing is sent to a model.
+   *
+   * **It says nothing when it fails**: the prompt tries again and tells why. So it does not touch a failure
+   * that is on screen either, nor an agent that was ended because memory ran out, nor a folder that still has
+   * to be made or set up: all that belongs to a message.
+   */
+  async warmUp(): Promise<void> {
+    const before = this.#attachment;
+    if (this.#turn || this.#attaching || this.#movingSession || this.#rewinding) return;
+    if (before.status === 'failed' || (before.status === 'gone' && before.forMemory)) return;
+    const session = this.#session;
+    const pending = this.#pending;
+    const work = session
+      ? this.#agentSession === session.id || session.agentChild || this.#returned.has(session.id)
+        ? null
+        : this.#attach(session)
+      : pending && !pending.own
+        ? this.#connectFor(pending)
+        : null;
+    if (!work) return;
+    this.#attaching = work;
+    try {
+      await work;
+    } catch {
+      if (this.#attachment.status === 'attaching') this.#setAttachment(before);
+    } finally {
+      if (this.#attaching === work) this.#attaching = null;
+    }
+  }
+
+  /** Once nobody starts the agent or loads the session any more, however that ended. */
+  async #attached(): Promise<void> {
+    while (this.#attaching !== null) await this.#attaching.catch(() => undefined);
+  }
+
+  /** The process a new chat will talk to; `session/new` waits for its first message. */
+  async #connectFor(pending: PendingConversation): Promise<void> {
+    if (this.#folderGone(pending.cwd)) return;
+    const resolve = pending.agent ? this.#resolveAgent : undefined;
+    const at = { id: '', cwd: pending.cwd, ...(pending.agent ? { agent: pending.agent } : {}) };
+    await this.#connect(resolve ? await this.#commandFor(at, resolve) : this.#command);
+  }
+
   // ─── rewind (ADR 0044) ─────────────────────────────────────────────────────────────────────
 
   /**
@@ -2247,13 +2354,18 @@ export class AgentSession {
   /** `rewindPoints`, with the agent started and the session loaded first when needed. */
   async prepareRewind(): Promise<readonly RewindPoint[]> {
     if (this.#movingSession) await this.#movingSession;
+    await this.#attached();
     if (this.#session && this.#agentSession !== this.#session.id && !this.#turn) {
+      const work = this.#attach(this.#session);
+      this.#attaching = work;
       try {
-        await this.#attach(this.#session);
+        await work;
       } catch (error) {
         // The caller says why. The chat is as before: the next message tries again.
         this.#setAttachment({ status: 'none' });
         throw error;
+      } finally {
+        if (this.#attaching === work) this.#attaching = null;
       }
     }
     return this.rewindPoints();
@@ -2291,6 +2403,8 @@ export class AgentSession {
     if (this.#rewinding) throw new RewindRefusedError('busy', _('The chat is already being reset.'));
     if (this.#changingAccount)
       throw new RewindRefusedError('busy', _('The chat is on its way to another account.'));
+    if (this.#changingFolder)
+      throw new RewindRefusedError('busy', _('The chat is on its way to another folder.'));
     this.#rewinding = true;
     this.#emit();
     try {
@@ -2593,6 +2707,9 @@ export class AgentSession {
    * out in front of this one as one turn (`delivery.ts`). `text` may be empty then. Their words come from the
    * record, never from the caller, and only undelivered ones are taken. `images` has their pictures first; with
    * fewer than they had, none of them is taken.
+   *
+   * `answers`: `text` answers this fragment (ADR 0065), and its line says so. Rejects with `FragmentAnsweredError`
+   * when that one is answered: nothing was recorded or sent. Any other claim that is not true is left out.
    */
   async prompt(
     text: string,
@@ -2600,6 +2717,7 @@ export class AgentSession {
     note: string | null = null,
     again: readonly string[] = [],
     earlier: readonly string[] = [],
+    answers: FragmentAnswer | null = null,
   ): Promise<void> {
     if (this.#movingSession) await this.#movingSession;
     // Refused, not kept for later: it was written for the conversation that is going, and by the time the
@@ -2612,6 +2730,10 @@ export class AgentSession {
     // Exclusive by construction (`bind` clears the one, `startConversation` the other).
     const target = this.#session ?? this.#pending;
     const own = text.trim();
+    const answer =
+      target && !('pending' in target) && again.length === 0
+        ? this.checkAnswer(answers, own, target.id)
+        : null;
     const taken = target && !('pending' in target) ? this.#earlier(target.id, earlier, own, images) : [];
     const earlierImages = taken.reduce((sum, one) => sum + one.pictures, 0);
     const ownImages = images.slice(earlierImages);
@@ -2655,7 +2777,15 @@ export class AgentSession {
       else {
         this.#turnLines = [...before, at];
         this.#record(target.id, [
-          { kind: 'user', text: own, at, sessionId: target.id, prompt: true, ...previews },
+          {
+            kind: 'user',
+            text: own,
+            at,
+            sessionId: target.id,
+            prompt: true,
+            ...previews,
+            ...(answer ? { answers: answer } : {}),
+          },
         ]);
       }
     } else {
@@ -2732,12 +2862,41 @@ export class AgentSession {
    * recorded when the agent has taken it, not before.
    *
    * `id` is the surface's own name for the message: `steerWait` and a later `prompt(…, again)` use it.
+   *
+   * `answers` as for `prompt`, but an answered one is `promptRequired`: sent as a prompt it is refused with its reason.
    */
   async steer(
     text: string,
     images: readonly PromptImage[] = [],
     note: string | null = null,
     id: string | null = null,
+    answers: FragmentAnswer | null = null,
+  ): Promise<SteerOutcome> {
+    const sessionId = this.#turnSession;
+    if (answers === null || sessionId === null) return this.#addToTurn(text, images, note, id, null);
+    let answer: FragmentAnswer | null;
+    try {
+      answer = this.checkAnswer(answers, text, sessionId);
+    } catch {
+      return 'promptRequired';
+    }
+    if (answer === null) return this.#addToTurn(text, images, note, id, null);
+    // Its line comes when the agent has taken it, and a second one must not pass meanwhile.
+    const key = answerKey(sessionId, answer);
+    this.#answering.add(key);
+    try {
+      return await this.#addToTurn(text, images, note, id, answer);
+    } finally {
+      this.#answering.delete(key);
+    }
+  }
+
+  async #addToTurn(
+    text: string,
+    images: readonly PromptImage[],
+    note: string | null,
+    id: string | null,
+    answers: FragmentAnswer | null,
   ): Promise<SteerOutcome> {
     const body = text.trim();
     const handle = this.#handle;
@@ -2798,6 +2957,7 @@ export class AgentSession {
         prompt: true,
         steered: true,
         ...(images.length > 0 ? { images: previewsOf(images) } : {}),
+        ...(answers ? { answers } : {}),
       },
     ]);
     if (turn !== null && this.#turn === turn) {
@@ -2952,6 +3112,7 @@ export class AgentSession {
     const failed = this.#attachment;
     if (failed.status === 'failed' && failed.kind === 'folder') this.#forgiveStartFailure();
     try {
+      if (this.#attaching !== null) await this.#attaching.catch(() => undefined);
       // A chosen agent is resolved the way a recorded one is (copy and all); a copy that is gone is a
       // sentence, never a quiet start on the other agent.
       const chosen = pending.agent && this.#resolveAgent ? pending.agent : null;
@@ -3359,12 +3520,12 @@ export class AgentSession {
    * Go on with another account of the session's agent, with the whole conversation (ADR 0056); `null` is the
    * agent's own login. Sends nothing.
    *
-   * **Nothing is interrupted**: refused while a turn, a script in the background or a question is open. The
-   * agent ends first, because it writes to the session's file until it has, and two agents never hold one
+   * **Nothing is interrupted**: refused while a turn or a question is open, and while something runs in the
+   * background, unless `endTasks` says that the person agreed to end that. The agent ends first, because it writes to the session's file until it has, and two agents never hold one
    * session. The record changes only once the agent has loaded the session on the new account; until then
    * every failure, a crash included, leaves it on the old one.
    */
-  async changeAccount(account: string | null): Promise<void> {
+  async changeAccount(account: string | null, endTasks = false): Promise<void> {
     const session = this.#session;
     const move = this.#toAccount;
     if (!session || session.agentChild || !move)
@@ -3373,13 +3534,15 @@ export class AgentSession {
       this.#turn ||
       this.#rewinding ||
       this.#movingSession ||
-      this.tasksRunning ||
+      this.#toSubagents > 0 ||
       this.permissionWaiting ||
       this.confirmations.pending().length > 0
     )
       throw new Error(
         _('The agent is still working or waits for your answer. Change the account when it has finished.'),
       );
+    if (this.tasksRunning && !endTasks)
+      throw new Error(_('Work still runs in the background. Change the account when it has ended.'));
     if (this.#folderGone(session.cwd)) throw new MissingFolderError(session.cwd);
     const agent: AgentRef = session.agent ?? {
       id: this.#command.id,
@@ -3407,6 +3570,9 @@ export class AgentSession {
     account: string | null,
     move: NonNullable<AgentSessionOptions['toAccount']>,
   ): Promise<void> {
+    // Kept apart from the move: it ends with the agent, also when the chat then stays on its account.
+    this.#noteEndedTasks(session.id);
+    await this.#attached();
     await this.#retireAfterPrevious();
     this.#setAttachment({ status: 'none' });
     const stop = new AbortController();
@@ -3455,6 +3621,99 @@ export class AgentSession {
     this.#record(session.id, [accountEntry(this.#now(), session.id, account, files.label, files.note)]);
   }
 
+  /**
+   * Go on in the folder `to` while the one of now is there, with the whole conversation (ADR 0068). Sends nothing;
+   * the agent is told with the next message. **Only for a person's choice**: a folder decides which rules and
+   * rights an agent reads.
+   *
+   * In the order of `changeAccount`, and refused where that is. The record changes only once the agent has loaded
+   * the session there; until then every failure, a crash included, leaves the chat where it was.
+   *
+   * `endTurn`: the running turn may end for it. It gets a moment to end by itself, then it is stopped. A message
+   * that waited behind it goes to the agent in the new folder.
+   */
+  async changeFolder(to: string, endTasks = false, endTurn = false): Promise<void> {
+    const session = this.#session;
+    if (!session || session.agentChild || !this.#keepsFolder)
+      throw new Error(_('Its folder cannot be changed now.'));
+    if (
+      (!endTurn && (this.#turn || this.permissionWaiting || this.confirmations.pending().length > 0)) ||
+      this.#rewinding ||
+      this.#movingSession ||
+      this.#toSubagents > 0
+    )
+      throw new Error(
+        _('The agent is still working or waits for your answer. Change the folder when it has finished.'),
+      );
+    if (this.tasksRunning && !endTasks)
+      throw new Error(_('Work still runs in the background. Change the folder when it has ended.'));
+    if (!loadsElsewhere(this.#agentIdOf(session))) throw new Error(folderFixedText('agent'));
+    if (this.#savedFolder?.isOwn?.(session.cwd, session.id)) throw new Error(folderFixedText('own'));
+    if (!to.startsWith('/') || this.#folderGone(to)) throw new MissingFolderError(to, 'new');
+    if (to === session.cwd) return;
+    this.#changingFolder = true;
+    const moving = this.#changeFolderNow(session, to);
+    this.#movingSession = moving.catch(() => undefined);
+    this.#emit();
+    try {
+      await moving;
+    } finally {
+      this.#movingSession = null;
+      this.#changingFolder = false;
+      this.#emit();
+    }
+  }
+
+  async #changeFolderNow(session: BoundSession, to: string): Promise<void> {
+    const stop = new AbortController();
+    this.#stopMove = stop;
+    const moved: BoundSession = { ...session, cwd: to };
+    try {
+      if (this.#turn && !this.permissionWaiting)
+        await Promise.race([this.#turn, this.#after(this.#closeGraceMs)]);
+      this.#noteEndedTasks(session.id);
+      if (this.#turn || this.permissionWaiting || this.confirmations.pending().length > 0)
+        await this.#stopAndRetire();
+      await this.#attached();
+      await this.#retireAfterPrevious();
+      if (this.#session !== session) throw new Error(_('Another chat was opened meanwhile.'));
+      if (stop.signal.aborted) throw new Error(_('The chat was closed meanwhile.'));
+      this.#session = moved;
+      await this.#attach(moved);
+      if (this.#session !== moved || this.#agentSession !== moved.id)
+        throw new Error(_('Another chat was opened meanwhile.'));
+      const news = newsOfChange(this.#folderNews.get(session.id) ?? null, session.cwd, to);
+      this.#saveFolder(session.id, to, news);
+      this.#folderNews.set(session.id, news);
+    } catch (error) {
+      if (this.#session === moved) this.#session = session;
+      await this.#retireAfterPrevious();
+      this.#setAttachment({ status: 'none' });
+      throw new Error(
+        fmt(_('The chat could not be opened in {folder}, so it stays where it was: {reason}'), {
+          folder: to,
+          reason: describe(error),
+        }),
+        { cause: error },
+      );
+    } finally {
+      this.#stopMove = null;
+    }
+    // An "always" was given for what a command does in the old folder.
+    this.#grants.forget(session.id);
+    this.#events.onFolder?.(session.id, to);
+    const text = folderLine(to, { how: 'changed', from: session.cwd }, homedir());
+    this.#record(session.id, [{ kind: 'system', text, at: this.#now(), sessionId: session.id }]);
+    this.#haveFolder();
+  }
+
+  /** What still runs ends with the agent, and the agent hears of it with its next message. */
+  #noteEndedTasks(sessionId: SessionId): void {
+    const ending = this.tasks.running.map(({ title }) => title);
+    if (ending.length > 0)
+      this.#endedTasks.set(sessionId, [...(this.#endedTasks.get(sessionId) ?? []), ...ending]);
+  }
+
   #newFolder(session: BoundSession, news: Exclude<FolderNews, { how: 'own' }>): void {
     // What it lost first stays what the agent has to hear, when it has not heard that yet.
     const before = this.#folderNews.get(session.id);
@@ -3499,7 +3758,11 @@ export class AgentSession {
     if (body.startsWith('/')) return body;
     const news = this.#folderNews.get(session.id) ?? null;
     const folder = news === null ? null : folderNote(session.cwd, news);
-    const context = [this.#turnContext?.(), folder, this.#turnNote].filter((part) => part).join('\n\n');
+    const ended = this.#endedTasks.get(session.id);
+    const tasks = ended === undefined ? null : endedTasksNote(ended);
+    const context = [this.#turnContext?.(), folder, tasks, this.#turnNote]
+      .filter((part) => part)
+      .join('\n\n');
     return context ? `${context}\n\n${body}` : body;
   }
 
@@ -3615,9 +3878,12 @@ export class AgentSession {
   /** What every call that opens a conversation tells the agent beside its servers. */
   #sessionMeta(sessionId: SessionId | null, agentId: string): SessionMeta {
     const command = { ...(this.#handleCommand ?? this.#command), id: agentId };
+    const supervised = this.#isSupervised(sessionId);
+    const show = supervised ? undefined : this.#showTool;
     return sessionMeta(agentId, {
       hold: this.#mcpHold(sessionId, command),
-      supervised: this.#isSupervised(sessionId),
+      show: show && hasShowTool(this.#activeMcp(sessionId), show) ? show : undefined,
+      supervised,
       limited: this.#limits ? mcpServerNames(this.#activeMcp(sessionId)) : undefined,
     });
   }
@@ -3861,10 +4127,13 @@ export class AgentSession {
     const sent = this.#withTurnContext(body, session);
     // Told once the agent answers it: one that dies or refuses before has not heard it, and hears it next time.
     const news = this.#folderNews.get(session.id);
-    let telling = sent !== body && Boolean(news);
+    const ended = this.#endedTasks.get(session.id);
+    let telling = sent !== body && Boolean(news ?? ended);
     const told = (): void => {
       if (!telling) return;
       telling = false;
+      if (this.#endedTasks.get(session.id) === ended) this.#endedTasks.delete(session.id);
+      if (!news) return;
       // Something newer came up meanwhile: the setup is over, and the agent has not heard that.
       if (this.#folderNews.get(session.id) !== news) return;
       this.#folderNews.set(session.id, null);
@@ -3936,12 +4205,7 @@ export class AgentSession {
     return this.#cancelRequested || this.#rewinding ? this.#cancelKind() : 'agent';
   }
 
-  #onUpdate(
-    notification: Parameters<typeof toTranscript>[0],
-    body: string,
-    sent: string,
-    sessionId: SessionId,
-  ): void {
+  #onUpdate(notification: SessionNotification, body: string, sent: string, sessionId: SessionId): void {
     // **The config row moves on its own notification, before the transcript filter below.** A
     // `config_option_update` is the agent saying what its options now are, and it is the *only* way
     // the row learns about a change it did not ask for: opencode pushes one when the model changes and
@@ -3962,7 +4226,7 @@ export class AgentSession {
       this.#takeUsage(sessionId, notification.update);
       this.#takeCompaction(notification.update);
     }
-    const entries = toTranscript(notification, this.#now()).filter((entry) => {
+    const entries = this.#toEntries(notification).filter((entry) => {
       // Not ours: an update for another session is another conversation (opencode announces child
       // sessions), and filing it in this record would make the file disagree with the agent.
       if (notification.sessionId !== sessionId) return false;
@@ -3979,6 +4243,22 @@ export class AgentSession {
     this.#record(sessionId, this.#withPromptRef(sessionId, entries));
     // The step that just ended may have been the one a line waited for.
     if (notification.sessionId === sessionId && !this.#midAnswer(sessionId)) this.#flushNotes(sessionId);
+  }
+
+  /** What belongs to the session alone: where it works, and the temporary folder of its agent. */
+  #foldersOf(sessionId: SessionId): string[] {
+    const parent = this.#parents.get(sessionId)?.parent;
+    const cwdOf = (id: SessionId) =>
+      this.#session?.id === id ? this.#session.cwd : this.#sessionCwd.get(id);
+    const folders = [cwdOf(parent ?? sessionId), this.#handle?.tmpFolder];
+    return folders.filter((folder) => folder !== undefined);
+  }
+
+  #toEntries(notification: SessionNotification): TranscriptEntry[] {
+    const at = this.#now();
+    const entries = toTranscript(notification, at);
+    const { sessionId, update } = notification;
+    return this.#fragments?.take(sessionId, update, at, entries) ?? entries;
   }
 
   /** The first line after the agent announced the prompt's cursor carries it (`PromptRef`), once. */
@@ -4320,6 +4600,7 @@ export class AgentSession {
     const session = this.#subagents.get(child.id) ?? this.#adoptSubagent(child);
     if (!session?.canWrite || this.#isSupervised(parent.id)) throw new Error(subagentReadOnly());
     if (session.mine !== null) throw new Error('a message to it is being answered; wait or stop it');
+    const answer = this.checkAnswer(options.answers ?? null, body, child.id);
     // One that ended with nobody reading it lost its page, and the message may come from a new one.
     if (session.running === null) session.page = this.#openSubagent!(session.bound) ?? session.page;
     const mine: NonNullable<Subagent['mine']> = { body, ended: null };
@@ -4328,7 +4609,15 @@ export class AgentSession {
     this.#toSubagents += 1;
     const steered = options.steered ? { steered: true as const } : {};
     this.#tellSubagent(child.id, session, [
-      { kind: 'user', text: body, at: this.#now(), sessionId: child.id, prompt: true, ...steered },
+      {
+        kind: 'user',
+        text: body,
+        at: this.#now(),
+        sessionId: child.id,
+        prompt: true,
+        ...steered,
+        ...(answer ? { answers: answer } : {}),
+      },
     ]);
     const joined = session.running !== null;
     let ended: 'completed' | 'failed' | 'stopped' | null = joined ? null : 'stopped';
@@ -4492,7 +4781,7 @@ export class AgentSession {
       this.#tellSubagent(
         sessionId,
         session,
-        toTranscript({ sessionId, update }, this.#now()).filter(
+        this.#toEntries({ sessionId, update }).filter(
           (entry) => entry.kind !== 'user' || body === undefined || !isEchoOf(entry.text, body),
         ),
       );
@@ -4883,6 +5172,8 @@ export class AgentSession {
     try {
       return await connecting;
     } catch (error) {
+      // Ended for another one that is starting by now: what is noted is that one's.
+      if (this.#connecting !== null && this.#connecting !== connecting) throw error;
       this.#connecting = null;
       // A failed handshake leaves no process behind that could be running an old adapter.
       this.#agentProcess = null;

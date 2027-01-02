@@ -8,11 +8,98 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- Favourites: "Add to Favorites" in the menu of a chat puts it into a group of its own above the days, with a star. It
+  works for a chat of a paired device too, when that one has this version. Archiving takes the star off, "Undo" brings both back.
+- Chats nobody touched for a week go into the archive by themselves (ADR 0067). "Archive chats by themselves" in Preferences
+  changes that to 3 days, 2 weeks, a month or never. Favourites, the main session, and chats that work, wait for you, are
+  open or hold unsent words stay. The first time a card over the list says how many went and takes them all back with "Undo".
+  The time begins with this update, so nothing goes in the first week.
+- "Always Start Here" on the New Chat card: every new chat starts in that folder, whatever was used last (ADR 0068). Preferences
+  has the same as "New chats start in".
+- "Change Folder…" in the menu of an open chat: it goes on in another folder with its whole conversation, and the agent is told.
+  With Claude Code; opencode and Pi cannot do that, and the dialog says so. Not for a chat in a working folder of its own.
+- An agent can say that its chat belongs in another folder: a card shows the folder and the reason, and only "Change Folder" moves
+  the chat, in Auto too. It then goes on with the task there by itself. At most once per chat until its folder has changed.
+
+- A conversation can be heard by a service: elbic (recommended, from Berlin), Mistral or ElevenLabs (ADR 0069). "Listening" in Preferences
+  chooses it, apart from the voice, and says where each is, what it costs and what it keeps. The service hears from your words
+  when you have finished, so the message goes out sooner, and no speech model is loaded here. The empty entry and the talk view
+  show which one listens. When it is slow, refuses, is lost or is switched off, this device goes on with what you said, never
+  another service; where this device cannot hear, your words stand in the entry.
+  A profile marked local-only never uses a service. Tried against stand-ins, not with a real account yet.
+- What you dictate by holding the button is written down by the same service, if you chose one (ADR 0069). Lotsman asks before the first time.
+  The recording goes out when you let go, so a tap or Esc sends nothing, and the line in the entry shows who writes. This device needs no speech
+  model for it. When the service fails, this device writes the recording down, or, without a model, asks whether to try again. Tried against stand-ins only.
+- Answers can be read by a voice of ElevenLabs (ADR 0069). It takes an API key, which goes into
+  the keyring, and a voice from your account, chosen by name and heard before. It speaks from the first piece of sound on, and the
+  voice on this device takes over when the service is slow, refuses or is lost. ElevenLabs receives the text of each answer. A
+  profile marked local-only never uses it. Tried against a stand-in, not with a real account yet.
+- When you start a conversation on a model that thinks before it answers, Lotsman offers a faster one of the same maker, with low effort (ADR 0069):
+  in the main session and in a new chat, never in a chat deep in its work or with a long history. It changes nothing without your yes, and "Keep" is remembered;
+  "Offer a faster model" in Preferences asks again. After the conversation a button takes you back to the model and effort you had. The fast model
+  hands bigger work to sessions on a stronger one.
+- Below the field for a speech service's key there is a way to its key page, with what the key must be allowed to do for what you
+  chose, and no more. After you store a key, the service is asked once, free of charge, whether it accepts it.
+
+### Changed
+
+- The agent starts when you start a conversation, not with your first words: about two seconds less before the first answer.
+- A sentence before some work ("I'll check that.") is said right away, not after the work.
+- In a conversation the agent is asked to begin with the answer and keep it to one or two sentences.
+- Preferences shows the address, the key and the voice only of the services you chose. One key serves the hearing and the voice of a service.
+- A conversation that breaks off puts what it had heard and not sent into the entry.
+- The working folder and the temporary folder of a chat that went into the archive by itself stay for 14 days, not for an hour and a day.
+- "Tidy Up…" leaves favourites out.
+- The folder is the first row on the New Chat card, by its name.
+- A git worktree is no longer remembered as the folder used last, so the next chat does not start in one.
+
+### Fixed
+
+- "Download" in the question before a voice (or, on a metered connection, a speech model) is downloaded counted as a no, so the
+  download never began.
+- When a voice service fails, the chat now says so and why. Until now it was only in the log.
+- With a voice service chosen, a conversation no longer asks to download the local voice.
+- Changing the account of a chat no longer fails because the agent was still writing its last line. Lotsman now waits for the
+  programs the agent started, and reads the file again when it changed meanwhile. Taking a chat to another device does the same.
+
+## 0.12.0 — 2026-12-31
+
+Agents can show cards, charts, forms and pages of their own in the chat.
+
+### Added
+
+- An agent can show data in the chat: key figures, tables, bar and line charts and progress bars on one card, drawn
+  with native widgets (`lotsman_show`, ADR 0065). A chart can be read as a table. It is on record as text as well, so an
+  older Lotsman, a copy and a terminal show that, and only its title and summary are read aloud. Claude Code does not
+  ask before this one tool.
+- Such a card can have up to four buttons with short answers. A tap sends the title and the words on the button as an
+  ordinary message, once, also from a phone. While the agent works it waits in the queue. It never allows anything.
+- Or a form: text, a choice, a switch, a number and a day. "Send" puts all of it into one message. What is missing or
+  beyond a limit is said at its field, and nothing is sent. What is typed stays while the agent goes on.
+- Or sliders that calculate: the results follow while one is moved, without the agent. Where the agent wants to know,
+  "Send" gives it the values and the results.
+- Or a page: one HTML file the agent wrote, for what the cards cannot show. "Open Page" shows it in a window and a process
+  of its own, without network, files or your environment and with at most 1 GB of memory, less on a small device; nothing opens by
+  itself. "Save as File…" keeps it. What the page wants to say goes into your message and is not sent, and a link asks first. Needs
+  Wayland, bubblewrap, systemd and WebKitGTK 6.0; where one is missing the card says which. The Flatpak has all it needs but
+  systemd. Not on Ubuntu as it comes (there the Flatpak can), on macOS or Windows yet (ADR 0066).
+- On a phone's screen a page fills it and has a back button, one page is open at a time, and the field you write in stays
+  above the on-screen keyboard. The question about a link fits there, also in large text and with the phone on its side.
+- A page in a chat of a paired device opens and can be saved on the device you hold, for instance on your phone. It is sent when
+  you press, checked, and not kept there. Both devices need this version; the card says so when one is older.
+- An app that embeds the chat can have these cards too: `showTool()` of `@lotsman/core` goes into its MCP server, and the
+  chat's option `showTool` names it ([embedding](docs/embedding.md#data-as-cards-showtool)). Off when left out.
 - Code has colours: in the code blocks of an answer and in what an agent ran, for 18 languages and in a light and a dark
   window. A language Lotsman does not know stays plain (highlight.js, in `@lotsman/core` as `highlightMarkup`).
 
 ### Changed
 
+- A long model list is in groups, one per provider. On top stand the model in use and the ones used recently, large groups
+  are folded, and a search looks into all of them. Every model stays within reach. Free ones are marked, and the arrow keys
+  walk through it all. An app that embeds the chat can name the recent models (`recentModels`).
+- When a provider refuses a turn, the pages its sentence names are buttons under it, for instance the privacy setting that
+  blocks a model. `lotsman_session_read` gives the sentence as `reason`. Where the agent passes no sentence on, the chat no
+  longer blames the model: it names a missing login and an account or region without this model.
 - What an agent runs takes one line in the chat: what the agent says it is for, or the start of the command. A script of
   many lines filled the screen. A tap opens the whole command in a card with a copy button; it was cut at 2,000 characters.
 - While an agent works, the chat says so under the newest message, with three dots like a messenger's "is typing" and the
@@ -20,10 +107,23 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- In the Flatpak, your own Claude Code, opencode or Pi has Lotsman's tools, as the opencode that comes with it always had:
+  cards, pages, questions to you, other sessions. It was told to start a program that is only inside the Flatpak.
+- In the Flatpak, what an agent gets as environment is no longer on a command line, where other accounts of the computer could
+  read it. For Pi that was its MCP servers with their keys, and the token of its session.
+- A command that a restart or a stop cut off has a small grey cross. It said "Pending" for good.
+- The account of a chat can be changed while a script runs in the background. Lotsman names the script and asks whether it
+  may end, and tells the agent. It refused before and spoke of an agent at work, also when a used-up limit had stopped it.
+- The line that says which script runs no longer comes and goes with every short one. It shows what has run for five
+  seconds, and stays for a moment after the end, so the chat above it does not jump.
+- A session's own worktree in a submodule whose settings are split per worktree (`extensions.worktreeConfig`) belongs to
+  itself. Git looked at the repository's folder there, took every file for deleted, and `git add -A` would have committed that.
 - A session of another device has one title. The header bar kept the title of the chat that was open before, and the right
   one stood under it. Now the bar names the session and its device, and the chat has that room.
 - An agent that wants to interrupt a session it did not start is told that a plain message works. The refusal read as if it
   could not write there at all.
+- Hands-free no longer takes a working microphone for a silent one when the computer stands still twice while the speech
+  model loads. It opened the microphone again for nothing, and what was said at that moment was lost.
 
 ## 0.11.1 — 2026-12-29
 

@@ -97,7 +97,8 @@ every agent Lotsman starts gets a `TMPDIR` that belongs to its session.
 
 **When it goes.** Lotsman removes it by itself when all of this holds:
 
-- every session it belonged to has ended, a day ago or more. A session ends when it is archived or deleted, or when the
+- every session it belonged to has ended, a day ago or more; two weeks for one that went into the archive by itself
+  ([ADR 0067](0067-favourites-and-the-archive-by-itself.md)). A session ends when it is archived or deleted, or when the
   session that started it ends it (`lotsman_session_stop` with `end`), whichever came first: most leftovers were of such
   sub-sessions, and nobody archives those. The desk writes that end into the folder's note once the agent is gone.
   Whoever opens the session, writes to it or starts it takes it back. A stop alone is no end, and a session that only

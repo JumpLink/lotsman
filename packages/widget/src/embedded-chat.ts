@@ -24,6 +24,7 @@ import {
   freeModelsAllowed,
   lotsmanPathsUnder,
   modelPolicyUnder,
+  recentModels,
   transcriptHistory,
   type AgentChatOptions,
   type AgentSetupOptions,
@@ -155,6 +156,7 @@ export class EmbeddedChat extends Adw.Bin {
       saveWanted: (id, wanted) => void sessions.update(id, (record) => withWanted(record, wanted)),
       saveReported: (id, reported) => void sessions.update(id, (record) => withReported(record, reported)),
       saveFolder: (id, cwd, news) => void sessions.update(id, (record) => withFolder(record, cwd, news)),
+      recentModels: (agent) => recentModels(sessions.heads(), agent),
       // Without free models a provider is the first thing the person needs. What the agent offered tells better
       // than the login server whether there is one that works here; if it was not asked, the server is.
       providerOnboarding: freeModelsAllowed(this.#policy)

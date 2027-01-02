@@ -159,3 +159,11 @@ Step 3 as built. The rule is `packages/core/src/confirmation.ts`; it is pure and
 ## Amendment 2026-12-20
 
 The chat commands `/run`, `/tasks` and `/status` and the confirmation in a chat were removed in 2026-12 (ADR 0041); the window takes `lotsman_run` requests, a headless `listen` does not.
+
+## Amendment 2026-12-30
+
+In a Flatpak an agent on the host could not start the server of point 2, because `/app/bin/lotsman` is only in there. The
+entry now becomes `flatpak run --command=/app/bin/lotsman <this app> mcp` where a list goes to such an agent (`serversFor` in
+`@lotsman/core`). Lotsman's own lists keep the short form, so whether a server is ours (`isOwnMcp`) is asked of what Lotsman
+wrote itself. The long form counts as ours too when a person wrote it down: this app, a program of this app, and no
+option that could put another one in its place. [What it costs](../../data/README.md#lotsmans-tools-for-an-agent-on-the-host).

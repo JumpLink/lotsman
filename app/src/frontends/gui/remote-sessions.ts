@@ -91,7 +91,7 @@ export interface RemoteSessionsOptions {
   /** What is on the page and on which device: the window's header bar says it, the page does not. */
   readonly onHeading: (title: string, subtitle: string) => void;
   /** The window's chat, built like a local one on `backend`, not added to the window's own chats. */
-  readonly chat: (backend: ChatBackendFactory) => LotsmanChat;
+  readonly chat: (backend: ChatBackendFactory, device: string) => LotsmanChat;
   readonly log?: (line: string) => void;
   /** What each device last said it is, kept for when it is away. */
   readonly looks?: Pick<DeviceLooks, 'get' | 'set'>;
@@ -492,7 +492,7 @@ export class RemoteSessionsPane {
           : {}),
       });
       return asChatBackend(remote);
-    });
+    }, device);
     chat.vexpand = true;
     this.page.append(chat);
     const page: OpenPage = {
@@ -896,7 +896,7 @@ export class RemoteSessionsPane {
       void caller.call('detach', { sub: first.sub }).catch(() => undefined);
       await this.#follow();
       // A conversation goes on in the new chat; the old one let go of the microphone.
-      if (listening && this.#open === page && !page.chat.listening) page.chat.toggleListening();
+      if (listening && this.#open === page && !page.chat.listening) page.chat.toggleListening(true);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
       this.#options.log?.(`remote chat: ${why}`);

@@ -41,11 +41,13 @@ export interface TranscriptHistory {
    * own. `null` as a whole: no such session is stored.
    */
   ownerOf?(sessionId: SessionId): { readonly parent: SessionId | null; readonly agent: string } | null;
+  /** Keep a page beside the transcript (`SessionStore.keepPage`). Absent: an agent can show none. */
+  keepPage?(sessionId: SessionId, name: string, html: string): void;
 }
 
 /** The history over a session store. `writer` holds lines not written yet, which a cut must not miss. */
 export function transcriptHistory(
-  store: Pick<SessionStore, 'get' | 'truncate'>,
+  store: Pick<SessionStore, 'get' | 'truncate' | 'keepPage'>,
   writer?: Pick<TurnWriter, 'flush'>,
 ): TranscriptHistory {
   return {
@@ -56,6 +58,11 @@ export function transcriptHistory(
     cut: (sessionId, point, at) => {
       writer?.flush();
       store.truncate(sessionId, { keep: point.index, first: { text: point.text, at: point.at }, at });
+    },
+    keepPage: (sessionId, name, html) => {
+      // The session's own record may still wait in there.
+      writer?.flush();
+      store.keepPage(sessionId, name, html);
     },
     ownerOf: (sessionId) => {
       const record = store.get(sessionId);

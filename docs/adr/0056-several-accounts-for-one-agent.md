@@ -66,10 +66,13 @@ up, so the other account could only start from nothing.
    offers an account seen with some allowance left, then one nobody knows about and says so, never one known to be used up.
    After the banner's press the agent is told to go on. The refused message is in its own conversation already
    and is not sent twice. The menu moves and sends nothing.
-10. **Nothing is interrupted.** While a turn, a background script or a subagent runs, or a question is open, the
-    move is refused. A message sent during the move waits for it and goes to the account the session ends up on.
+10. **Nothing is interrupted without a word.** While a turn runs or a question is open, the move is refused. While a
+    script or a subagent runs in the background, the chat names it and asks whether it may end; without a person
+    to ask, the move is refused. A watcher may never end, and a used-up account cannot be left while one waits. The
+    agent hears with its next message what ended. A message sent during the move waits for it and goes to the account the session ends up on.
 11. **The order is what keeps it safe** (`AgentSession.changeAccount`): the agent ends, because it writes to the
-    file until it has; the file is copied; an agent on the new account loads it; only then does the record
+    file until it has, and so do the programs it started (Claude Code is a child of its adapter), so the move
+    waits for those too; the file is copied; an agent on the new account loads it; only then does the record
     change. When any step fails, the new agent ends first, both folders are put back, and the session is on its
     old account. After a crash in between the record still names the old one. `hosted-turns.json` and
     `interrupted.json` hold session ids only, and the account comes from the record, so they need no change.
@@ -77,6 +80,8 @@ up, so the other account could only start from nothing.
     Claude Code writes the account and organisation of the login into it. Turns a reset dropped stay behind. What
     Claude Code wrote about the refusal stays behind too, because the key that hides it from the model does.
     How large a chat may be is said in points 23 and 24.
+    A file that changes while it is read is read again once it was left alone for a moment, five times at most;
+    only then is the move refused.
 13. **The old file stays.** It is the unfiltered original and the way back when loading fails, Claude Code clears
     old files by itself, and tool results the conversation points at lie beside it. On a later move back it is an
     older copy like any other. Deleting the session deletes it on every account

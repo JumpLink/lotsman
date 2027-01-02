@@ -1,6 +1,7 @@
 /**
- * `frontends/gui/speech-keyring.ts` — the one secret lotsman keeps: a hosted speech provider's API key,
- * in the desktop keyring through libsecret (ADR 0009 point 6, ADR 0022).
+ * `frontends/gui/speech-keyring.ts` — the one secret lotsman keeps: the API key of a hosted speech
+ * service, for its voice and its hearing alike, in the desktop keyring through libsecret (ADR 0009 point 6,
+ * ADR 0022).
  *
  * **Never in a file, never in a log.** The key goes from the password row straight into the keyring and
  * comes back only to build a request header. In a Flatpak libsecret talks to the Secret portal; on a
@@ -10,13 +11,19 @@
  * `gi://Secret` is imported dynamically so the bundle starts on a host without libsecret's typelib.
  */
 
-import type { SpeechProviderId } from '@lotsman/core';
+import { speechAccess, type SpeechAccess, type SpeechVendor } from '@lotsman/core';
+
+/**
+ * An entry: a service's key, or beside it what a copy from another device replaced, for as long as that can be
+ * undone (ADR 0070).
+ */
+export type SpeechSlot = SpeechVendor | `undo:${SpeechVendor}`;
 
 /** The part of the keyring the app needs; a map in the tests. */
 export interface SpeechKeyring {
-  lookup(provider: SpeechProviderId): Promise<string | null>;
-  store(provider: SpeechProviderId, key: string): Promise<void>;
-  clear(provider: SpeechProviderId): Promise<void>;
+  lookup(provider: SpeechSlot): Promise<string | null>;
+  store(provider: SpeechSlot, key: string): Promise<void>;
+  clear(provider: SpeechSlot): Promise<void>;
 }
 
 const SCHEMA_NAME = 'eu.jumplink.Lotsman.SpeechKey';
@@ -77,12 +84,21 @@ export async function loadKeyring(): Promise<SpeechKeyring> {
  */
 export function cachedKeyring(load: () => Promise<SpeechKeyring> = loadKeyring): SpeechKeyring & {
   readonly available: () => Promise<boolean>;
+  /** What is stored now, past the cache. Rejects when the keyring does not answer, where `lookup` says `null`. */
+  readonly fresh: (slot: SpeechSlot) => Promise<string | null>;
 } {
   let keyring: Promise<SpeechKeyring | null> | null = null;
-  const cache = new Map<SpeechProviderId, string | null>();
+  const cache = new Map<SpeechSlot, string | null>();
   const get = () => (keyring ??= load().catch(() => null));
   return {
     available: async () => (await get()) !== null,
+    async fresh(slot) {
+      const ring = await get();
+      if (!ring) throw new Error('no keyring is available on this computer');
+      const key = await ring.lookup(slot);
+      cache.set(slot, key);
+      return key;
+    },
     async lookup(provider) {
       if (cache.has(provider)) return cache.get(provider) ?? null;
       const ring = await get();
@@ -104,3 +120,11 @@ export function cachedKeyring(load: () => Promise<SpeechKeyring> = loadKeyring):
     },
   };
 }
+
+/** What an engine gets instead of a key: the headers of a request, asked for anew each time (ADR 0069). */
+export const storedAccess =
+  (keys: Pick<SpeechKeyring, 'lookup'>) =>
+  async (vendor: SpeechVendor): Promise<SpeechAccess> => {
+    const key = await keys.lookup(vendor);
+    return speechAccess(vendor, key === null ? 'not-connected' : { key });
+  };

@@ -13,7 +13,8 @@ Direction: [docs/vision.md](docs/vision.md).
 ## Package layout — and the one rule that holds it together
 
 `@lotsman/acp` is pure and knows no subprocesses; `@lotsman/session` has no `gi://`; `@lotsman/core` has
-no `gi://`, yargs or widget; `@lotsman/widget` is the chat surface and has no app logic; `lotsman-cli`
+no `gi://`, yargs or widget; `@lotsman/widget` is the chat surface and has no app logic; `@lotsman/page` opens a page in a
+process of its own and knows no chat; `lotsman-cli`
 (`app/`) is the shell around them. Import packages by their barrel `src/index.ts`, never by file.
 Details: [docs/architecture/package-layout.md](docs/architecture/package-layout.md).
 
@@ -44,7 +45,7 @@ lotsman answer <id> [text..] [--dialog]       # yes/no or reply
 lotsman run <id> [--param k=v] [--json]       # run a task now
 lotsman tasks | status [--json]               # tasks / running, last runs, questions
 lotsman devices pair [code] | list | rename | address | revoke | allow | deny   # paired devices, rights view/reply/grant/start (ADR 0030)
-lotsman mcp                                # stdio MCP server: lotsman_status / lotsman_tasks / lotsman_quota (read-only; status also says when the processor is overloaded, ADR 0063; what is left of each provider's allowance, ADR 0046) / lotsman_memory (what uses the memory, ADR 0053) / lotsman_disk (free disk space, ADR 0057) and lotsman_run (files a request; the window asks, runs only after a yes — a headless `listen` does not; ADR 0011; lotsman_ask_person in every window chat, answered only by the person, ADR 0032; lotsman_mcp_request likewise, a server switched on only by their yes, ADR 0052; off: settings `ownMcp:false` or LOTSMAN_MCP=0)
+lotsman mcp                                # stdio MCP server: lotsman_status / lotsman_tasks / lotsman_quota (read-only; status also says when the processor is overloaded, ADR 0063; what is left of each provider's allowance, ADR 0046) / lotsman_memory (what uses the memory, ADR 0053) / lotsman_disk (free disk space, ADR 0057) and lotsman_run (files a request; the window asks, runs only after a yes — a headless `listen` does not; ADR 0011; lotsman_ask_person in every window chat, answered only by the person, ADR 0032, also when an agent proposes another folder for its chat, ADR 0068; lotsman_show there too, data drawn as native widgets, ADR 0065, or a page the person opens in a box of its own, ADR 0066; lotsman_mcp_request likewise, a server switched on only by their yes, ADR 0052; off: settings `ownMcp:false` or LOTSMAN_MCP=0)
 ```
 
 Full behaviour, bundled-agent precedence and one-turn semantics:
@@ -65,7 +66,7 @@ Full text: [docs/guardrails.md](docs/guardrails.md).
   each old directory once if free, loudly on failure. Every
   `LOTSMAN_*` knob also answers to `KURIER_*` (`envKnob`).
 - The one secret in a file: the device key, `devices/identity.json` under the state directory (`0600`, `0700`, written by `@gjsify/peer`, [ADR 0030](docs/adr/0030-devices.md)); never in an environment variable, a record or the repository. Otherwise there is **no `secret` tier** in files. The one other secret: a hosted speech key, in the keyring only
-  ([ADR 0022](docs/adr/0022-speaking-through-a-server.md)). Otherwise lotsman stores no credential: `lotsman auth` runs the agent's own login;
+  ([ADR 0022](docs/adr/0022-speaking-through-a-server.md)); copied to a paired device only by the person, never by an agent ([ADR 0070](docs/adr/0070-copying-settings-to-another-device.md)). Otherwise lotsman stores no credential: `lotsman auth` runs the agent's own login;
   `lotsman login` holds an API key in memory for one call only. Never put a token in a session record,
   launcher `env`, or file here.
 - Test fixtures are **synthetic only**. A real session id, prompt or reply never goes into a test.
@@ -115,7 +116,7 @@ gjsify install                              # never npm install
 gjsify foreach -A check                      # type-check everything
 node scripts/check-schema.mjs                # code against refs/acp/schema.v1.json
 gjsify workspace lotsman-cli build            # → app/dist/lotsman.gjs.mjs
-gjsify workspace lotsman-cli test             # @gjsify/unit, GJS and Node; three runs: test.mts, test-folders.mts, test-keeper.mts
+gjsify workspace lotsman-cli test             # @gjsify/unit, GJS and Node; four runs: test.mts, test-folders.mts, test-keeper.mts, test-devices.mts
 gjsify workspace lotsman-cli test:real-agent  # real stdio chain against a real agent
 gjsify run app/dist/lotsman.gjs.mjs <command>
 gjsify workspace lotsman-cli build:app        # → app/dist/lotsman-app.gjs.mjs (GTK bundle)

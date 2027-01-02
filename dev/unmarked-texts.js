@@ -19,6 +19,7 @@ const FOR_OTHERS = new Set([
   'packages/core/src/restore-folder.ts',
   'packages/core/src/take-over.ts',
   'app/src/core/mcp-reach.ts',
+  'app/src/core/folder-proposal.ts',
   'app/src/core/memory-notice.ts',
   'app/src/core/processor-notice.ts',
   'app/src/core/self-control.ts',
@@ -33,6 +34,14 @@ const FOR_OTHERS = new Set([
   'packages/core/src/dictation-context.ts',
   'packages/core/src/job.ts',
   'packages/core/src/limits/agent-limits.ts',
+  'packages/core/src/fragment/blocks.ts',
+  'packages/core/src/fragment/checker.ts',
+  'packages/core/src/fragment/form.ts',
+  'packages/core/src/fragment/expression.ts',
+  'packages/core/src/fragment/sliders.ts',
+  'packages/core/src/fragment/fragment.ts',
+  'packages/core/src/fragment/page.ts',
+  'packages/core/src/fragment/show-tool.ts',
   'packages/core/src/limits/relay.ts',
   'packages/core/src/naming.ts',
   'packages/core/src/questions/person-ask.ts',
@@ -194,7 +203,7 @@ function inBlueprint(file, source) {
 }
 
 const GUI = ['packages/widget/src/', 'app/src/frontends/gui/'];
-const CORE = ['packages/core/src/', 'app/src/core/'];
+const CORE = ['packages/core/src/', 'packages/page/src/', 'app/src/core/'];
 
 /** `files`: sources of the app and its packages, relative to `root`. */
 export function unmarkedTexts(root, files) {

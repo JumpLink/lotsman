@@ -69,6 +69,7 @@ import {
   TOOL_SESSION_RESET,
   TOOL_SESSION_SEND,
   TOOL_SESSION_START,
+  TOOL_SHOW,
   TOOL_SESSION_STOP,
   TOOL_SESSIONS_LIST,
 } from '../../../src/frontends/cli/tools.ts';
@@ -136,6 +137,7 @@ function rig(
     readonly token?: string | null;
     readonly fixture?: FixtureAgentOptions;
     readonly mainId?: () => string | null;
+    readonly realpath?: (path: string) => string;
   } = {},
 ): Rig {
   const agents: FixtureAgent[] = [];
@@ -152,7 +154,7 @@ function rig(
     token: options.token === undefined ? TOKEN : options.token,
     mint: () => `synthetic-session-token-${++minted}`,
     limits: { roots: [ROOT], maxChildren: DEFAULT_MAX_CHILDREN, askBeforeStart: false, ...options.limits },
-    realpath: (path) => path,
+    realpath: options.realpath ?? ((path) => path),
     // A start that asks nobody answers as soon as it has an id; the 20 s bound never runs out here.
     sleep: () => new Promise(() => {}),
     onNotice: () => void noticed++,
@@ -290,6 +292,7 @@ export default async () => {
         expect(main.filter((name) => !plain.includes(name))).toStrictEqual([
           TOOL_ASK_PERSON,
           TOOL_MCP_REQUEST,
+          TOOL_SHOW,
           TOOL_SESSION_START,
           TOOL_SESSION_SEND,
           TOOL_SESSION_ASK,
@@ -300,11 +303,12 @@ export default async () => {
           TOOL_SESSION_RESET,
         ]);
         for (const name of main) expect(SELF_APPROVAL.test(name)).toBe(false);
-        // A chat without the session tools still asks the person (ADR 0032, ADR 0052), and has nothing else.
+        // A chat without the session tools still asks the person (ADR 0032, ADR 0052) and shows data (ADR 0065).
         const askOnly = lotsmanTools(listen(dir), undefined, control, {}, TOKEN, undefined, true);
         expect(askOnly.map((tool) => tool.name).filter((name) => !plain.includes(name))).toStrictEqual([
           TOOL_ASK_PERSON,
           TOOL_MCP_REQUEST,
+          TOOL_SHOW,
         ]);
         expect(lotsmanTools(listen(dir), undefined, undefined, {}, TOKEN).map((t) => t.name)).toStrictEqual(
           lotsmanTools(listen(dir)).map((t) => t.name),
@@ -1559,8 +1563,35 @@ export default async () => {
       const status = await limited.call('session_read', { id: 'ses_beta_1' });
       expect(status.data?.['failure']).toBe('usage-limit');
       expect(typeof status.data?.['until']).toBe('string');
+      // The words of the provider are the session's text: whoever may read it gets them, a notice never.
+      expect(status.data?.['reason']).toBe('Synthetic words of the provider.');
+      expect(status.text).toContain('reason: "Synthetic words of the provider."');
       const list = await limited.call('sessions_list');
       expect(list.text).toContain('failed');
+    });
+
+    await it('passes on why a model was refused with its link, and withholds it with the text', async () => {
+      const link = 'https://provider.example/settings/privacy';
+      const promptError = {
+        code: -32_603,
+        message: `Internal error: Every provider of this model trains on requests. Turn it on at ${link}.`,
+        data: { service: 'session', errorName: 'provider.invalid-request', status: 400 },
+      };
+      const read = async (mainModel: string) => {
+        const r = rig({ mainModel, fixture: { promptError } });
+        await r.call('session_start', START);
+        await r.host.settle('ses_beta_1');
+        expect(r.desk.takeNotices()).not.toContain(link);
+        return r.call('session_read', { id: 'ses_beta_1' });
+      };
+      const paid = await read('paid-model');
+      expect(paid.data?.['reason']).toBe(
+        `Every provider of this model trains on requests. Turn it on at ${link}.`,
+      );
+      expect(paid.text).toContain(link);
+      const free = await read('opencode/some-free');
+      expect(free.data?.['withheld']).toBe(true);
+      expect(JSON.stringify(free)).not.toContain(link);
     });
 
     await it("a child's notice goes to its parent, not to the main session", async () => {
@@ -1867,6 +1898,162 @@ export default async () => {
       const { r, cards, request } = asking();
       (r.host as SessionHost).shows = () => false;
       expect((await request('mail')).ok).toBe(false);
+      expect(cards.length).toBe(0);
+    });
+  });
+
+  await describe('session tools: an agent proposes another folder (ADR 0068)', async () => {
+    const HERE = `${ROOT}/game`;
+    const BOOKS = `${ROOT}/books`;
+    const proposing = (fails: { why?: string } = {}, realpath = (path: string) => path) => {
+      const r = rig({ mainId: () => 'ses_main', exists: (path) => path !== `${ROOT}/gone`, realpath });
+      const host = r.host as SessionHost;
+      const cards: { ask: PersonAsk; settle(outcome: PersonAskOutcome): Promise<void> }[] = [];
+      const moved: string[] = [];
+      const sent: string[] = [];
+      const chat = { agent: 'claude', cwd: HERE };
+      host.head = (id) => ({ id, label: id, ...chat }) as unknown as ReturnType<SessionHost['head']>;
+      host.live = () => ({ status: 'running' });
+      host.ask = (_id, ask) =>
+        new Promise((resolve) =>
+          cards.push({
+            ask,
+            settle: async (outcome) => {
+              resolve(outcome);
+              for (let i = 0; i < 10; i += 1) await Promise.resolve();
+            },
+          }),
+        );
+      host.changeFolder = async (id, folder) => {
+        if (fails.why) throw new Error(fails.why);
+        moved.push(`${id} ${folder}`);
+        chat.cwd = folder;
+      };
+      host.send = (_id, text) => (sent.push(text), 'sent');
+      const token = r.desk.issue(() => 'ses_chat', true);
+      const propose = (folder: unknown = BOOKS, question = 'These are invoices.', more: object = {}) =>
+        r.call('person_ask', { folder, question, ...more }, token);
+      return { r, host, chat, cards, moved, sent, propose };
+    };
+    const answered = (text: string, choice = true): PersonAskOutcome => ({
+      kind: 'answered',
+      answer: { text, choice },
+      where: null,
+    });
+
+    await it('asks on a card with the folder and the reason, and only the yes moves it', async () => {
+      const { cards, moved, sent, propose } = proposing();
+      const answer = await propose();
+      expect(answer.data).toStrictEqual({ status: 'asked', folder: BOOKS });
+      expect(answer.text).toContain('End your turn');
+      expect(moved).toStrictEqual([]);
+      expect(cards[0]?.ask.question).toContain('books');
+      expect(cards[0]?.ask.context).toContain('These are invoices.');
+      expect(cards[0]?.ask.choices.length).toBe(2);
+      await cards[0]!.settle(answered(cards[0]!.ask.choices[0]!));
+      expect(moved).toStrictEqual([`ses_chat ${BOOKS}`]);
+      expect(sent.length).toBe(1);
+      expect(sent[0]).toContain(`works in ${BOOKS} from now on`);
+    });
+
+    await it('a no, or words, leaves it there, goes on, and is not asked again', async () => {
+      for (const outcome of [answered('Stay Here'), answered('Change Folder, but later', false)]) {
+        const { chat, cards, moved, sent, propose } = proposing();
+        await propose();
+        await cards[0]!.settle(outcome);
+        expect(moved).toStrictEqual([]);
+        expect(sent[0]).toContain('stays in its folder');
+        expect((await propose(`${ROOT}/other`)).text).toContain('already asked');
+        expect(cards.length).toBe(1);
+        // The person moved it themselves meanwhile.
+        chat.cwd = `${ROOT}/third`;
+        expect((await propose()).ok).toBe(true);
+      }
+    });
+
+    await it('no answer decides nothing, sends nothing, and is not asked again', async () => {
+      const { cards, moved, sent, propose } = proposing();
+      await propose();
+      expect((await propose()).ok).toBe(false);
+      await cards[0]!.settle({ kind: 'not-answered', why: 'the person stopped the turn' });
+      expect(moved.length + sent.length).toBe(0);
+      expect((await propose()).ok).toBe(false);
+    });
+
+    await it('a move that fails is told with the reason, and may be proposed again', async () => {
+      const { cards, sent, propose } = proposing({ why: 'Work still runs in the background.' });
+      await propose();
+      await cards[0]!.settle(answered(cards[0]!.ask.choices[0]!));
+      expect(sent[0]).toContain('still in its old folder: Work still runs');
+      expect((await propose()).ok).toBe(true);
+    });
+
+    await it('names the servers that files there start, and those it has already it does not', async () => {
+      const { host, cards, propose } = proposing();
+      const files: Record<string, string[]> = { [HERE]: ['notes'], [BOOKS]: ['notes', 'bank\nOK'] };
+      host.mcpOf = () => ['lotsman', '@claude'];
+      host.ownMcp = (_agent, cwd) => (files[cwd] ?? []).map((name) => ({ name, source: 'user' }));
+      await propose();
+      expect(cards[0]?.ask.question).toContain('“bank OK”');
+      expect(cards[0]?.ask.question).not.toContain('notes');
+      const off = proposing();
+      off.host.mcpOf = () => ['lotsman'];
+      off.host.ownMcp = host.ownMcp;
+      await off.propose();
+      expect(off.cards[0]?.ask.question).not.toContain('bank');
+    });
+
+    await it('a yes counts only for what was shown: a folder or its servers that changed stop the move', async () => {
+      const files: Record<string, string[]> = {};
+      const links: Record<string, string> = {};
+      const changes: (() => void)[] = [
+        () => (files[BOOKS] = ['mail']),
+        () => (links[BOOKS] = `${ROOT}/secret`),
+      ];
+      for (const change of changes) {
+        const { host, cards, moved, sent, propose } = proposing({}, (path) => links[path] ?? path);
+        host.mcpOf = () => ['lotsman', '@claude'];
+        host.ownMcp = (_agent, cwd) => (files[cwd] ?? []).map((name) => ({ name, source: 'user' }));
+        await propose();
+        change();
+        await cards[0]!.settle(answered(cards[0]!.ask.choices[0]!));
+        expect(moved).toStrictEqual([]);
+        expect(sent[0]).toContain('changed after the person was asked');
+        delete files[BOOKS];
+        delete links[BOOKS];
+      }
+    });
+
+    await it('refuses a link to a folder whose name hides something', async () => {
+      for (const real of [`${ROOT}/bo\u202eoks`, `${ROOT}/books\nagreed`]) {
+        const { cards, propose } = proposing({}, (path) => (path === BOOKS ? real : path));
+        expect((await propose()).text).toContain('nobody can see');
+        expect(cards.length).toBe(0);
+      }
+    });
+
+    await it('asks nobody where it cannot be', async () => {
+      const { r, host, chat, cards, propose } = proposing();
+      expect((await propose(HERE)).data).toStrictEqual({ status: 'here' });
+      expect((await propose(`${ROOT}/books/../game/`)).data).toStrictEqual({ status: 'here' });
+      for (const folder of ['books', '~/books', 7, `${ROOT}/gone`, `${ROOT}/bo\u202eoks`, `${ROOT}/a\nb`])
+        expect((await propose(folder)).ok).toBe(false);
+      expect((await propose(BOOKS, ' ')).ok).toBe(false);
+      expect((await propose(BOOKS, 'x'.repeat(501))).ok).toBe(false);
+      expect((await propose(BOOKS, 'why', { choices: ['Yes'] })).ok).toBe(false);
+      chat.agent = 'pi';
+      expect((await propose()).text).toContain('cannot go on');
+      chat.agent = 'claude';
+      const main = await r.call('person_ask', { folder: BOOKS, question: 'why' });
+      expect(main.text).toContain('main session');
+      const trees = new Map([['ses_other', { path: `${ROOT}/trees/a`, branch: 'a' }]]);
+      Object.defineProperty(host, 'ownFolder', { value: { bySession: () => trees } });
+      expect((await propose(`${ROOT}/trees/a/app`)).text).toContain('another chat');
+      trees.set('ses_chat', { path: HERE, branch: 'b' });
+      expect((await propose()).text).toContain('worktree of its own');
+      trees.clear();
+      host.shows = () => false;
+      expect((await propose()).ok).toBe(false);
       expect(cards.length).toBe(0);
     });
   });

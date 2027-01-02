@@ -16,6 +16,8 @@ export type ChatBackend = Pick<
   | 'appendHostEntry'
   | 'bind'
   | 'changeAccount'
+  | 'changeFolder'
+  | 'checkAnswer'
   | 'chooseNewChatAgent'
   | 'chooseNewChatFolder'
   | 'chooseNewChatMode'
@@ -60,6 +62,7 @@ export type ChatBackend = Pick<
   | 'turnSessionId'
   | 'usage'
   | 'waitingQuestion'
+  | 'warmUp'
 >;
 
 /** Builds a chat's backend from the options a surface would give `AgentSession`, events included. */

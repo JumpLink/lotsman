@@ -27,6 +27,11 @@
       "recreate": "Not recreatable: the paired devices and their rights. Pair again with lotsman devices pair. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
     },
     {
+      "path": "settings-copy.json",
+      "class": "derived",
+      "recreate": "What Undo of the last copied settings needs: earlier settings and names of keys, never a key (ADR 0070). Gone after seven days. Lost, that copy cannot be undone. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
+    },
+    {
       "path": "memory-incidents.json",
       "class": "derived",
       "recreate": "The last ten times memory ran low, with program names, numbers and session ids (ADR 0053). Lost, the page and lotsman_memory show none until the next time. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."

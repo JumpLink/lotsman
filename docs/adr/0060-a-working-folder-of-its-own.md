@@ -72,7 +72,8 @@ told keeps the folder, and Lotsman says why.** Worktrees Lotsman did not make st
 
 11. **An hour after the session is archived**, or a day after the session that started it ended it
     (`lotsman_session_stop` with `end`), because that one may still look at the files. Undoing the archive in that hour
-    costs nothing. A session that moved to another device counts as archived here. The process that hosts the sessions
+    costs nothing. A chat that went into the archive by itself waits 14 days, and is looked at once a day after that
+    ([ADR 0067](0067-favourites-and-the-archive-by-itself.md)). A session that moved to another device counts as archived here. The process that hosts the sessions
     looks, as for temporary folders; the archive itself never waits and never fails because of the folder.
     - **The time is counted, never read off a clock.** The host looks every five minutes and adds up what passed between two
       looks, at most ten minutes at a time. So a computer that slept, a clock that was set and an archive time that makes no

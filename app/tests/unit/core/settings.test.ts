@@ -4,6 +4,7 @@
  */
 
 import { describe, expect, it } from '@gjsify/unit';
+import { HEARING_VENDORS } from '@lotsman/core';
 
 import {
   chmodSync,
@@ -19,7 +20,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
+  AUTO_ARCHIVE_DAYS,
   autoAfterRestart,
+  autoArchiveDays,
+  withAutoArchive,
   DEFAULT_SETTINGS,
   defaultFolder,
   desktopMode,
@@ -39,14 +43,21 @@ import {
   withArchivedFoldersKept,
   withDesktopMode,
   withLastCwd,
+  withStartFolder,
   withNewChatMemory,
   withPermissionMode,
   withDictationAutoSend,
   withReadAloud,
+  dictationAgreed,
+  hearingSetting,
+  withDictationAgreed,
   speechSetting,
+  withHearing,
   withSpeech,
   conversationPatienceSetting,
+  offersFastModel,
   promisedNoticesSetting,
+  withFastModelOffer,
   withPromisedNotices,
   withMainFace,
   withTextOnly,
@@ -205,6 +216,15 @@ export default async () => {
         expect('problem' in parseSettings(`{"version":1,${wrong}}`)).toBe(true);
     });
 
+    await it('offer a faster model until the person wants no more of it', async () => {
+      const bare = parseSettings('{"version":1}');
+      if (!('settings' in bare)) throw new Error('rejected');
+      expect(offersFastModel(bare.settings)).toBe(true);
+      const read = parseSettings(JSON.stringify(withFastModelOffer(bare.settings, false)));
+      expect('settings' in read && offersFastModel(read.settings)).toBe(false);
+      expect('problem' in parseSettings('{"version":1,"offerFastModel":"no"}')).toBe(true);
+    });
+
     await it('keep how the main session was shown, and refuse another word for it', async () => {
       const bare = parseSettings('{"version":1}');
       if (!('settings' in bare)) throw new Error('rejected');
@@ -353,11 +373,60 @@ export default async () => {
       expect('speech' in withSpeech(parsed.settings, { provider: 'local' })).toBe(false);
       expect(withSpeech(DEFAULT_SETTINGS, { provider: 'mistral' }).speech?.provider).toBe('mistral');
     });
+    await it('keeps the chosen ElevenLabs voice with its name', async () => {
+      const text = '{"version":1,"speech":{"provider":"elevenlabs","voice":"v1","voiceName":"Anna"}}';
+      const parsed = parseSettings(text);
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(speechSetting(parsed.settings).voiceName).toBe('Anna');
+      expect(speechSetting(parsed.settings).provider).toBe('elevenlabs');
+      // A choice made for the voice turns no microphone over.
+      expect(hearingSetting(parsed.settings)).toBe(null);
+    });
+    await it('keeps who hears as a choice of its own', async () => {
+      const hearing = (value: unknown) => {
+        const file = parseSettings(JSON.stringify({ version: 1, hearing: value }));
+        return 'settings' in file ? hearingSetting(file.settings) : 'refused';
+      };
+      for (const vendor of HEARING_VENDORS) expect(hearing({ provider: vendor })).toBe(vendor);
+      expect(hearing(undefined)).toBe(null);
+      expect(hearing({ provider: 'local' })).toBe(null);
+      expect(hearing({ provider: 'pocket' })).toBe('refused');
+      expect(hearing({ provider: 'elbic', apiKey: 'x' })).toBe('refused');
+      expect(hearing({ provider: 'elbic', dictation: 'yes' })).toBe('refused');
+      // The yes to dictating belongs to the service it was given to.
+      const agreed = withDictationAgreed(withHearing(DEFAULT_SETTINGS, 'elbic'), 'elbic');
+      expect(dictationAgreed(agreed)).toBe('elbic');
+      expect(hearing(agreed.hearing)).toBe('elbic');
+      expect(dictationAgreed(withHearing(agreed, 'elbic'))).toBe('elbic');
+      expect(dictationAgreed(withHearing(agreed, 'mistral'))).toBe(null);
+      expect(dictationAgreed(withDictationAgreed(withHearing(agreed, 'mistral'), 'elbic'))).toBe(null);
+      const chosen = withHearing(DEFAULT_SETTINGS, 'elbic');
+      expect(chosen.hearing).toStrictEqual({ provider: 'elbic' });
+      expect('hearing' in withHearing(chosen, null)).toBe(false);
+      expect(speechSetting(chosen).provider).toBe('local');
+    });
     await it('refuses an API key and an unknown provider', async () => {
       const keyed = parseSettings('{"version":1,"speech":{"provider":"mistral","apiKey":"x"}}');
       expect('problem' in keyed && keyed.problem.includes('secret-looking')).toBe(true);
       expect('problem' in parseSettings('{"version":1,"speech":{"provider":"cloud"}}')).toBe(true);
       expect('problem' in parseSettings('{"version":1,"speech":{"provider":"pocket","url":3}}')).toBe(true);
+    });
+  });
+
+  await describe('autoArchiveDays (ADR 0067)', async () => {
+    await it('is a week by itself, one of the choices else, and nothing else at all', async () => {
+      const of = (text: string) => parseSettings(`{"version":1${text}}`);
+      const plain = of('');
+      expect('settings' in plain && autoArchiveDays(plain.settings)).toBe(7);
+      for (const days of AUTO_ARCHIVE_DAYS) {
+        const parsed = of(`,"autoArchiveDays":${days}`);
+        expect('settings' in parsed && autoArchiveDays(parsed.settings)).toBe(days);
+      }
+      for (const wrong of ['1', '-7', '"7"', 'true', 'null', '7.5'])
+        expect('problem' in of(`,"autoArchiveDays":${wrong}`)).toBe(true);
+      const never = withAutoArchive({ version: 1, agent: null }, 0);
+      expect(never.autoArchiveDays).toBe(0);
+      expect('autoArchiveDays' in withAutoArchive(never, 7)).toBe(false);
     });
   });
 
@@ -389,6 +458,9 @@ export default async () => {
   });
 
   await describe('lastCwd', async () => {
+    const all = () => true;
+    const none = () => false;
+
     await it('keeps an absolute folder and writes it back unchanged', async () => {
       const parsed = parseSettings('{"version":1,"lastCwd":"/synthetic/project"}');
       if ('problem' in parsed) throw new Error(parsed.problem);
@@ -416,10 +488,30 @@ export default async () => {
         earlierCwds: ['/synthetic/gone-too', '/synthetic/there', '/synthetic/older'],
       };
       const there = (path: string) => path === '/synthetic/there' || path === '/synthetic/older';
-      expect(defaultFolder(settings, there)).toBe('/synthetic/there');
-      expect(defaultFolder(settings, () => true)).toBe('/synthetic/gone');
-      expect(defaultFolder(settings, () => false)).toBe(null);
-      expect(defaultFolder(DEFAULT_SETTINGS, () => true)).toBe(null);
+      expect(defaultFolder(settings, there, none)).toBe('/synthetic/there');
+      expect(defaultFolder(settings, all, none)).toBe('/synthetic/gone');
+      expect(defaultFolder(settings, none, none)).toBe(null);
+      expect(defaultFolder(DEFAULT_SETTINGS, all, none)).toBe(null);
+    });
+
+    await it('a worktree that an older version remembered is passed over', async () => {
+      const settings = { ...DEFAULT_SETTINGS, lastCwd: '/tree', earlierCwds: ['/tree-2', '/main'] };
+      const isTree = (path: string) => path.startsWith('/tree');
+      expect(defaultFolder(settings, all, isTree)).toBe('/main');
+      expect(defaultFolder(settings, all, all)).toBe(null);
+    });
+
+    await it('one folder for all new chats wins, also a worktree, until it is gone', async () => {
+      const settings = withStartFolder({ ...DEFAULT_SETTINGS, lastCwd: '/last' }, '/hub');
+      expect(defaultFolder(settings, all, all)).toBe('/hub');
+      expect(defaultFolder(withLastCwd(settings, '/other'), all, none)).toBe('/hub');
+      expect(defaultFolder(settings, (path) => path !== '/hub', none)).toBe('/last');
+      const parsed = parseSettings(JSON.stringify(settings));
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings).toStrictEqual(settings);
+      expect('startFolder' in withStartFolder(settings, null)).toBe(false);
+      expect('problem' in parseSettings('{"version":1,"startFolder":"hub"}')).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"startFolder":true}')).toBe(true);
     });
 
     await it('refuses earlier folders that are no absolute paths', async () => {

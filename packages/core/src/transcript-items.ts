@@ -66,6 +66,8 @@ import {
   type DeliveryMarks,
   type Undelivered,
 } from './delivery.ts';
+import { answeredIn, type FragmentAnswers } from './fragment/answer.ts';
+import { readFragment, type Fragment } from './fragment/fragment.ts';
 import { parseOrigin, type MessageOrigin } from './origin-line.ts';
 import { _n, fmt } from './i18n.ts';
 import { IMAGES_REFUSED_PREFIX } from './prompt-images.ts';
@@ -123,8 +125,16 @@ export interface UserItem {
 /** The agent's answer. Merged across chunks, so one of these is one answer however it streamed. */
 export interface AgentItem {
   readonly kind: 'agent';
+  /** Of a fragment too: whoever cannot draw one has all of it here. */
   readonly text: string;
   readonly at: string;
+  /** Data the agent showed (ADR 0065), checked. Always an item of its own. */
+  readonly fragment?: {
+    readonly id: string;
+    readonly data: Fragment;
+    /** The page of a `page` block (ADR 0066), by the name it is kept under. Absent: it could not be kept. */
+    readonly page?: string;
+  };
 }
 
 /**
@@ -276,6 +286,8 @@ export class TranscriptProjection {
   readonly #runs: Run[] = [];
   readonly #calls = new Map<string, ToolCallView>();
   readonly #rowOf = new Map<string, number>();
+  /** The rows of calls that still run. */
+  readonly #open = new Set<number>();
   readonly #items: TranscriptItem[] = [];
   /** What was said about messages, and after how many rows: a cut takes the later ones back. */
   #deliveries: { readonly after: number; readonly delivery: Delivery }[] = [];
@@ -296,13 +308,22 @@ export class TranscriptProjection {
 
   /** The person's messages that can go out again (`undeliveredIn`); `index` is the item's. */
   undelivered(atRest: boolean): Undelivered[] {
+    return undeliveredIn(this.#lines, this.#marks, atRest);
+  }
+
+  /** The fragments the person has answered, by id, with what they chose. Not part of the items, like the above. */
+  get answered(): FragmentAnswers {
+    return answeredIn(this.#lines, this.#marks);
+  }
+
+  get #lines(): TranscriptEntry[] {
+    return this.#runs.map((run) => run.entry);
+  }
+
+  get #marks(): DeliveryMarks {
     const marks = new Map() as DeliveryMarks;
     for (const { delivery } of this.#deliveries) foldDelivery(marks, delivery);
-    return undeliveredIn(
-      this.#runs.map((run) => run.entry),
-      marks,
-      atRest,
-    );
+    return marks;
   }
 
   /**
@@ -313,6 +334,7 @@ export class TranscriptProjection {
     this.#runs.length = Math.min(this.#runs.length, index);
     this.#items.length = this.#runs.length;
     for (const [key, row] of this.#rowOf) if (row >= index) this.#rowOf.delete(key);
+    for (const row of this.#open) if (row >= index) this.#open.delete(row);
     this.#deliveries = this.#deliveries.filter(({ after }) => after <= index);
     this.#sealed = false;
   }
@@ -327,6 +349,7 @@ export class TranscriptProjection {
     for (const entry of entries) {
       if (entry.delivery) this.#deliveries.push({ after: runs.length, delivery: entry.delivery });
       if (marksOnly(entry)) continue;
+      if (startsTurn(entry) || entry.failure !== undefined) this.#cutOffCalls(dirty);
       // Folded before the blank test, so a line with nothing to read still contributes its state to
       // the next one that has.
       const call = entry.kind === 'tool' ? foldCall(this.#calls, entry) : null;
@@ -373,18 +396,18 @@ export class TranscriptProjection {
         continue;
       }
       if (this.#absorb(entry, dirty)) continue;
+      if (entry.fragment !== undefined && this.#takeRow(entry, chunk, dirty)) continue;
       // **One call is one row.** `tool_call` and each `tool_call_update` are recorded as lines of
       // their own; drawn one by one, the "pending" line of a finished call stays on screen beside its
       // "completed" one, and a call whose update never came looks like a finished one. The row keeps
       // the call's first position and shows its newest state.
-      const key =
-        call !== null && entry.toolCallId !== undefined
-          ? `${entry.sessionId ?? ''}\u0000${entry.toolCallId}`
-          : null;
+      const key = call !== null && entry.toolCallId !== undefined ? callKey(entry, entry.toolCallId) : null;
       const seen = key === null ? undefined : this.#rowOf.get(key);
       const first = seen === undefined ? undefined : runs[seen];
-      if (seen !== undefined && first) {
+      if (first?.entry.fragment !== undefined && call !== null && isTheSameCall(first, entry)) continue;
+      if (seen !== undefined && first && first.entry.fragment === undefined) {
         runs[seen] = { kind: 'tool', at: first.at, chunks: [chunk], entry, call };
+        this.#follow(seen);
         dirty.add(seen);
         continue;
       }
@@ -397,6 +420,7 @@ export class TranscriptProjection {
         entry,
         call,
       });
+      this.#follow(runs.length - 1);
     }
     const changed = [...dirty].sort((a, b) => a - b);
     for (const index of changed) {
@@ -404,6 +428,40 @@ export class TranscriptProjection {
       if (run) this.#items[index] = toItem(run);
     }
     return changed;
+  }
+
+  /**
+   * Put a fragment in the row of the call that showed it: the two say the same thing, and a row that went away
+   * would move all behind it. `false` when it needs a row of its own.
+   */
+  #takeRow(entry: TranscriptEntry, chunk: string, dirty: Set<number>): boolean {
+    if (entry.toolCallId === undefined) return false;
+    const index = this.#rowOf.get(callKey(entry, entry.toolCallId));
+    const row = index === undefined ? undefined : this.#runs[index];
+    if (index === undefined || row?.kind !== 'tool') return false;
+    this.#runs[index] = { kind: 'agent', at: row.at, chunks: [chunk], entry, call: row.call };
+    this.#follow(index);
+    dirty.add(index);
+    return true;
+  }
+
+  #follow(index: number): void {
+    const run = this.#runs[index];
+    if (run?.kind === 'tool' && RUNNING.has(run.call?.status ?? '')) this.#open.add(index);
+    else this.#open.delete(index);
+  }
+
+  /**
+   * The turn is over, so its calls are too. An agent that was stopped or ended with Lotsman never says so, and
+   * the row read "Pending" for good. Only the row: what the agent does say later still counts.
+   */
+  #cutOffCalls(dirty: Set<number>): void {
+    for (const index of this.#open) {
+      const run = this.#runs[index];
+      if (run?.call) this.#runs[index] = { ...run, call: { ...run.call, status: CUT_OFF } };
+      dirty.add(index);
+    }
+    this.#open.clear();
   }
 
   /**
@@ -449,10 +507,29 @@ export class TranscriptProjection {
   }
 }
 
-/** A line that says one thing of its own and is never joined with the notes around it. */
+/** A line that says one thing of its own and is never joined with those around it. */
 function standsAlone(entry: TranscriptEntry): boolean {
-  return entry.failure !== undefined || entry.notice !== undefined || entry.delivery !== undefined;
+  return (
+    entry.failure !== undefined ||
+    entry.notice !== undefined ||
+    entry.delivery !== undefined ||
+    entry.fragment !== undefined
+  );
 }
+
+const callKey = ({ sessionId }: TranscriptEntry, call: string): string => `${sessionId ?? ''}\u0000${call}`;
+
+/**
+ * Whether a tool line is more about the call whose row a fragment took: a replay, or a sign of progress that
+ * came late. Another tool under the same id (`call_0` of some providers), or a failure, gets a row.
+ */
+function isTheSameCall(row: Run, { tool }: TranscriptEntry): boolean {
+  return tool?.status !== 'failed' && (tool?.title === undefined || tool.title === row.call?.title);
+}
+
+/** The status of a call whose turn ended before it did. Lotsman's own word, never recorded. */
+export const CUT_OFF = 'cut-off';
+const RUNNING: ReadonlySet<string> = new Set(['pending', 'in_progress']);
 
 /** How far a call has got. A status not listed here is an agent's own and is taken as it comes. */
 const STATUS_RANK: Readonly<Record<string, number>> = { pending: 0, in_progress: 1, completed: 2, failed: 2 };
@@ -510,7 +587,7 @@ function isUsageLine(chunk: string): boolean {
 function foldCall(calls: Map<string, ToolCallView>, entry: TranscriptEntry): ToolCallView | null {
   const record = entry.tool;
   if (!record) return null;
-  const key = entry.toolCallId === undefined ? null : `${entry.sessionId ?? ''}\u0000${entry.toolCallId}`;
+  const key = entry.toolCallId === undefined ? null : callKey(entry, entry.toolCallId);
   const before = key === null ? undefined : calls.get(key);
   const next: { -readonly [K in keyof ToolCallView]: ToolCallView[K] } = {
     toolCallId: entry.toolCallId ?? null,
@@ -574,8 +651,18 @@ function toItem(run: Run): TranscriptItem {
         ? { kind: 'user', ...said, at: run.at, images: run.entry.images, ...steered }
         : { kind: 'user', ...said, at: run.at, ...steered };
     }
-    case 'agent':
-      return { kind: 'agent', text, at: run.at };
+    case 'agent': {
+      const { id, data, page } = run.entry.fragment ?? {};
+      const read = id === undefined ? null : readFragment(data);
+      return id === undefined || read === null
+        ? { kind: 'agent', text, at: run.at }
+        : {
+            kind: 'agent',
+            text,
+            at: run.at,
+            fragment: { id, data: read, ...(page === undefined ? {} : { page }) },
+          };
+    }
     case 'system':
       return {
         kind: 'system',

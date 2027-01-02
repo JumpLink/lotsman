@@ -27,6 +27,8 @@ export function assistant(
     // All an agent can use. The person is asked about each call, except of the tools named in `unasked`.
     mcpServers: [tools],
     limits: { unasked: [{ kind: 'read' }] },
+    // The tool of that server that shows data as a card. It only reads, so nobody is asked.
+    showTool: { server: tools.name, tool: 'show' },
     // Your own words for your own tools. `null`: Lotsman's.
     toolPresenter: (call) => (call.title?.endsWith('add_note') ? { title: 'Write a note' } : null),
     onNotice: (line) => console.error(`assistant: ${line}`),

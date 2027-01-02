@@ -116,6 +116,11 @@ export interface AcpClientOptions {
    * sessions to their parent and listens after the turn: `AgentSession`. Default off.
    */
   airExtensions?: boolean;
+  /**
+   * The servers of a session call as this agent can start them, for a host whose own ones have another name
+   * where the agent runs. Absent: as they are. Applied to every `session/new`, `load` and `resume`.
+   */
+  serversForAgent?: (servers: readonly McpServer[]) => McpServer[];
 }
 
 interface Pending {
@@ -130,6 +135,7 @@ const DEFAULT_INITIALIZE_TIMEOUT_MS = 30_000;
 export class AcpClient {
   readonly transport: Transport;
   readonly #gate: ClientGate;
+  readonly #serversForAgent: AcpClientOptions['serversForAgent'];
   readonly #reader = new MessageReader();
   readonly #pending = new Map<RequestId, Pending>();
   /**
@@ -159,6 +165,7 @@ export class AcpClient {
   constructor(options: AcpClientOptions) {
     this.transport = options.transport;
     this.#gate = options.gate ?? DENY_EVERYTHING;
+    this.#serversForAgent = options.serversForAgent;
     this.#clientInfo = options.clientInfo ?? LOTSMAN_IMPLEMENTATION;
     this.#concurrentPermissions = options.concurrentPermissions === true;
     this.#airExtensions = options.airExtensions === true;
@@ -311,18 +318,29 @@ export class AcpClient {
 
   // ─── session lifecycle ─────────────────────────────────────────────────────────────────────
 
+  #withServers<T extends { mcpServers?: McpServer[] }>(params: T): T {
+    if (!params.mcpServers || !this.#serversForAgent) return params;
+    return { ...params, mcpServers: this.#serversForAgent(params.mcpServers) };
+  }
+
   async newSession(params: NewSessionRequest): Promise<NewSessionResponse> {
-    return (await this.#request(CLIENT_METHODS.newSession, params)) as NewSessionResponse;
+    return (await this.#request(CLIENT_METHODS.newSession, this.#withServers(params))) as NewSessionResponse;
   }
 
   async loadSession(params: LoadSessionRequest): Promise<LoadSessionResponse> {
     // The replay names every message again, each with its cursor.
     this.#cursors.forget(params.sessionId);
-    return (await this.#request(CLIENT_METHODS.loadSession, params)) as LoadSessionResponse;
+    return (await this.#request(
+      CLIENT_METHODS.loadSession,
+      this.#withServers(params),
+    )) as LoadSessionResponse;
   }
 
   async resumeSession(params: ResumeSessionRequest): Promise<ResumeSessionResponse> {
-    return (await this.#request(CLIENT_METHODS.resumeSession, params)) as ResumeSessionResponse;
+    return (await this.#request(
+      CLIENT_METHODS.resumeSession,
+      this.#withServers(params),
+    )) as ResumeSessionResponse;
   }
 
   /**

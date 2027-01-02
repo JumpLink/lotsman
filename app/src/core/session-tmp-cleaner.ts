@@ -10,6 +10,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync
 import { join } from 'node:path';
 
 import {
+  AGED_FILES_MS,
   COMMITS_SCRIPT,
   folderEndedAt,
   folderKeptBecause,
@@ -33,7 +34,7 @@ import {
   type InUse,
   type Repository,
 } from '@lotsman/core';
-import { archivedSince, type SessionHead } from '@lotsman/session';
+import { archivedMark, type SessionHead } from '@lotsman/session';
 
 import { runQuietly } from './disk-script.ts';
 import { writePrivateFile } from './private-file.ts';
@@ -86,12 +87,16 @@ export interface PassResult {
   readonly kept: ReadonlyMap<string, readonly FolderKept[]>;
 }
 
-/** When each archived session was put away: by itself, or with what it hangs under. */
+/**
+ * When each archived session was put away: by itself, or with what it hangs under. One the archive took because
+ * nobody touched it (ADR 0067) has its files for two weeks, so its end is said to be that much later.
+ */
 function archivedTimes(heads: readonly SessionHead[]): (id: string) => number | null {
-  const since = archivedSince(heads);
+  const archived = archivedMark(heads);
   return (id) => {
-    const at = since(id);
-    return at === null ? null : Date.parse(at);
+    const mark = archived(id);
+    if (mark === null) return null;
+    return Date.parse(mark.at) + (mark.by === 'age' ? AGED_FILES_MS - QUIET_MS : 0);
   };
 }
 

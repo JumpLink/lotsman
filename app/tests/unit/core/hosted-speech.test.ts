@@ -16,10 +16,13 @@ import {
   RETRY_AFTER_MS,
   speechAudio,
   speechIsLocal,
+  speechAccess,
   speechRequest,
   speechRoute,
   speechSettingsProblem,
   type SpeechEngine,
+  type HostedSpeechOptions,
+  type PcmPlayer,
   type SpeechProviderSettings,
   type SpeechUtteranceLike,
 } from '@lotsman/core';
@@ -43,6 +46,15 @@ function fakeLocal(): SpeechEngine & { spoken: string[]; cancels: () => number }
   };
 }
 
+/** The streamed half, for tests of the providers that have none. */
+const WHOLE: Pick<HostedSpeechOptions, 'stream' | 'openPlayer'> = {
+  stream: () => {
+    throw new Error('not streamed');
+  },
+  openPlayer: () => {
+    throw new Error('no raw player');
+  },
+};
 const POCKET: SpeechProviderSettings = { provider: 'pocket', url: 'http://pocket.example:8020/' };
 const LAN_POCKET: SpeechProviderSettings = { provider: 'pocket', url: 'http://127.0.0.1:8020' };
 const MISTRAL: SpeechProviderSettings = { provider: 'mistral', voice: 'voice-1' };
@@ -89,7 +101,7 @@ export default async () => {
       expect('Authorization' in request.headers).toBe(false);
     });
     await it('posts to Mistral with the key in the header only', async () => {
-      const request = speechRequest(MISTRAL, 'Hallo.', 'k-123');
+      const request = speechRequest(MISTRAL, 'Hallo.', speechAccess('mistral', { key: 'k-123' }));
       expect(request.url).toBe(MISTRAL_SPEECH_URL);
       expect(request.headers['Authorization']).toBe('Bearer k-123');
       same(JSON.parse(request.body), {
@@ -99,6 +111,7 @@ export default async () => {
         response_format: 'wav',
       });
       expect(request.body.includes('k-123')).toBe(false);
+      expect(request.redirect).toBe('error');
     });
     await it('refuses Mistral without a key', async () => {
       expect(() => speechRequest(MISTRAL, 'Hallo.', null)).toThrow();
@@ -149,6 +162,7 @@ export default async () => {
       const local = fakeLocal();
       let asked = 0;
       const speech = new HostedSpeech({
+        ...WHOLE,
         settings: () => MISTRAL,
         voice: 'local-only',
         local,
@@ -170,6 +184,7 @@ export default async () => {
       const played: string[] = [];
       let finish: (() => void) | null = null;
       const speech = new HostedSpeech({
+        ...WHOLE,
         settings: () => POCKET,
         voice: null,
         local,
@@ -205,6 +220,7 @@ export default async () => {
       let now = 1000;
       let asked = 0;
       const speech = new HostedSpeech({
+        ...WHOLE,
         settings: () => MISTRAL,
         voice: 'any',
         local,
@@ -240,6 +256,7 @@ export default async () => {
       let failed = 0;
       const heard: SpeechUtteranceLike[] = [];
       const speech = new HostedSpeech({
+        ...WHOLE,
         local: { ...local, synthesis: { ...local.synthesis, speak: (u) => void heard.push(u) } },
         voice: 'any',
         settings: () => MISTRAL,
@@ -257,6 +274,7 @@ export default async () => {
       const local = fakeLocal();
       let aborted = false;
       const speech = new HostedSpeech({
+        ...WHOLE,
         settings: () => POCKET,
         voice: null,
         local,
@@ -284,6 +302,7 @@ export default async () => {
     await it('is the local voice unbound, and a HostedSpeech per chat when bound', async () => {
       const local = fakeLocal();
       const engine = hostedSpeechEngine(local, {
+        ...WHOLE,
         settings: () => MISTRAL,
         synthesize: async () => new Uint8Array(),
         play: async () => undefined,
@@ -301,7 +320,7 @@ export default async () => {
       let released = 0;
       const engine = hostedSpeechEngine(
         { ...fakeLocal(), prepare: () => void prepared++, release: () => void released++ },
-        { settings: () => MISTRAL, synthesize: async () => new Uint8Array(), play: async () => {} },
+        { ...WHOLE, settings: () => MISTRAL, synthesize: async () => new Uint8Array(), play: async () => {} },
       );
       bindSpeech(engine, { voice: 'any', onNotice: () => {} }).prepare?.();
       expect(prepared).toBe(0);
@@ -310,6 +329,147 @@ export default async () => {
       expect(prepared).toBe(1);
       local.release?.();
       expect(released).toBe(1);
+    });
+  });
+
+  await describe('a streamed voice', async () => {
+    const ELEVEN: SpeechProviderSettings = { provider: 'elevenlabs', voice: 'v1' };
+    const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+    /** 48 bytes are a millisecond. `plan`: milliseconds per sentence; `null` fails, `'hang'` waits. */
+    function scene(plan: Record<string, number | null>, more: Partial<HostedSpeechOptions> = {}) {
+      const log: string[] = [];
+      const local = fakeLocal();
+      const notices: string[] = [];
+      let open = 0;
+      const openPlayer = (): PcmPlayer => {
+        const id = ++open;
+        log.push(`open${id}`);
+        let until = 0;
+        return {
+          async write(pcm) {
+            until = Math.max(until, Date.now()) + pcm.length / 48;
+            log.push(`write${id}`);
+          },
+          async end() {
+            await sleep(until - Date.now());
+            log.push(`end${id}`);
+          },
+          kill: () => void log.push(`kill${id}`),
+        };
+      };
+      const asked: string[] = [];
+      const speech = new HostedSpeech({
+        settings: () => ELEVEN,
+        voice: null,
+        local,
+        synthesize: async () => Promise.reject(new Error('not whole')),
+        play: async () => undefined,
+        onNotice: (message) => void notices.push(message),
+        openPlayer,
+        async *stream(_settings, text, context) {
+          asked.push(`${context.previous ?? '-'}>${text}`);
+          const ms = plan[text];
+          await sleep(1);
+          if (ms === null || ms === undefined) throw new Error('offline');
+          yield new Uint8Array(48 * ms);
+        },
+        ...more,
+      });
+      return { speech, log, local, notices, asked };
+    }
+    const quiet = async (speech: HostedSpeech): Promise<void> => {
+      for (let i = 0; i < 400 && (speech.speaking || speech.pending); i++) await sleep(5);
+    };
+
+    await it('plays an answer through one player and is silent only when it has ended', async () => {
+      const { speech, log, asked, local } = scene({ 'Eins.': 40, 'Zwei.': 40, 'Drei.': 40 });
+      const from = Date.now();
+      speech.speak({ text: 'Eins.' });
+      speech.speak({ text: 'Zwei.' });
+      // Comes while the second one still sounds.
+      await sleep(50);
+      expect(speech.speaking).toBe(true);
+      speech.speak({ text: 'Drei.' });
+      await quiet(speech);
+      expect(Date.now() - from >= 115).toBe(true);
+      same(log, ['open1', 'write1', 'write1', 'write1', 'end1', 'kill1']);
+      same(asked, ['->Eins.', 'Eins.>Zwei.', 'Zwei.>Drei.']);
+      same(local.spoken, []);
+    });
+
+    await it('lets what was said before a failure end, then the local voice goes on', async () => {
+      const { speech, log, local, notices } = scene({ 'Eins.': 60, 'Zwei.': null });
+      speech.speak({ text: 'Eins.' });
+      speech.speak({ text: 'Zwei.' });
+      speech.speak({ text: 'Drei.' });
+      await sleep(25);
+      same(local.spoken, []);
+      // Late, and after the failure: it waits its turn.
+      speech.speak({ text: 'Vier.' });
+      same(local.spoken, []);
+      for (let i = 0; i < 100 && local.spoken.length < 3; i++) await sleep(5);
+      same(local.spoken, ['Zwei.', 'Drei.', 'Vier.']);
+      expect(log.includes('end1')).toBe(true);
+      expect(notices.length).toBe(1);
+      expect(notices[0]!.includes('offline')).toBe(true);
+    });
+
+    await it('says on screen what is wrong where no local voice is installed', async () => {
+      let failed = 0;
+      const { speech, local, notices } = scene(
+        { 'Eins.': null },
+        {
+          setup: {
+            availability: async () => ({ kind: 'needs-voice', voice: 'x', bytes: null }),
+            install: async () => undefined,
+          },
+        },
+      );
+      speech.speak({ text: 'Eins.', onerror: () => failed++ });
+      await quiet(speech);
+      same(local.spoken, []);
+      expect(failed).toBe(1);
+      expect(notices.length === 1 && notices[0]!.includes('no voice on this device')).toBe(true);
+    });
+
+    await it('cancel kills the player at once and forgets the answer', async () => {
+      const { speech, log, local } = scene({ 'Eins.': 2_000, 'Zwei.': 30 });
+      speech.speak({ text: 'Eins.' });
+      await sleep(15);
+      speech.cancel();
+      expect(log.at(-1)).toBe('kill1');
+      expect(speech.speaking).toBe(false);
+      speech.speak({ text: 'Zwei.' });
+      await quiet(speech);
+      same(log, ['open1', 'write1', 'kill1', 'open2', 'write2', 'end2', 'kill2']);
+      same(local.spoken, []);
+    });
+
+    await it('asks for the local download and loads the local voice only where that one speaks', async () => {
+      let prepared = 0;
+      let connected = 0;
+      const engine = hostedSpeechEngine(
+        { ...fakeLocal(), prepare: () => void prepared++ },
+        {
+          ...WHOLE,
+          settings: () => ELEVEN,
+          synthesize: async () => new Uint8Array(),
+          play: async () => undefined,
+          connect: () => void connected++,
+          setup: {
+            availability: async () => ({ kind: 'needs-voice', voice: 'x', bytes: null }),
+            install: async () => undefined,
+          },
+        },
+      );
+      const remote = bindSpeech(engine, { voice: null, onNotice: () => undefined });
+      const local = bindSpeech(engine, { voice: 'local-only', onNotice: () => undefined });
+      remote.prepare?.();
+      expect(`${prepared} ${connected}`).toBe('0 1');
+      expect((await remote.setup!.availability()).kind).toBe('ready');
+      local.prepare?.();
+      expect(`${prepared} ${connected}`).toBe('1 1');
+      expect((await local.setup!.availability()).kind).toBe('needs-voice');
     });
   });
 };

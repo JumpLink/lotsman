@@ -49,7 +49,8 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
 - **A worktree Lotsman made for a chat** ([ADR 0060](adr/0060-a-working-folder-of-its-own.md)) is in
   `$XDG_DATA_HOME/lotsman/worktrees/`, and `worktrees.d/` beside it (`0600`) says which session has which, with the path of
   the repository. It goes by itself an hour after the person archived the chat, or a day after the session that started
-  it ended it: the archive is the yes. `keepArchivedFolders` in the settings turns that off. The time is counted while
+  it ended it: the archive is the yes. A chat that went into the archive by itself had none, so its folder stays 14 days
+  ([ADR 0067](adr/0067-favourites-and-the-archive-by-itself.md)). `keepArchivedFolders` in the settings turns that off. The time is counted while
   Lotsman runs, never read off a clock, and only sessions that are in the store and over count (`<state dir>/archived-folders.json`,
   `0600`, backup tier `derived`). *Remove Now* in *Disk Use* is a person's yes as well, and no tool has one; the folder goes only after
   everything in it that git does not ignore was saved and read back. **At every moment the whole folder or that file is
@@ -67,9 +68,13 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   in New Chat or Preferences. Nothing is read from the repository, no tool and no message over a link has a field for it, and a
   paired device neither sees it nor can skip it. Its output is `worktrees.d/<id>.log` (`0600`), and goes with the note.
 - **The one thing of a session removed without a question is its own temporary folder** (same ADR, point 18), a day after
-  the session was archived, deleted, or ended by the one that started it. `<state dir>/session-tmp/` (`0600`) says
+  the session was archived, deleted, or ended by the one that started it, or 14 days after it went into the archive by itself. `<state dir>/session-tmp/` (`0600`) says
   which session has which folder; a folder that is not written down there is never touched. No tool, no setting and no
   paired device reaches it. Backup tier: `derived`.
+- **Chats nobody touched go into the archive by themselves** ([ADR 0067](adr/0067-favourites-and-the-archive-by-itself.md)):
+  only the process that holds the sessions does it, no tool and no paired device starts it, and nothing is deleted.
+  `<state dir>/auto-archive.json` (`0600`) holds the time that was seen and whether the person was told; it names no session.
+  Backup tier: `derived`. `favouriteAt`, `touchedAt` and `archivedBy` on a record are for the list and allow nothing.
 - **Old files in `/tmp` and `/var/tmp` go only after the person's yes in *Disk Use*** (same ADR, point 17). Those two
   folders are named in one place (`main.ts`); tests and probes hand in a folder they made, never these.
 - **`LOTSMAN_ACP_TRACE=1`** writes the ACP wire of every agent this process starts (each line out, each
@@ -87,6 +92,12 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   back; a pasted API key (`lotsman login`, login dialog) is held in memory for one call, never written. Do not
   put a token in a session record, in a launcher `env`, or in any file here — there is no file here
   with a safe place for it.
+- **Settings and speech keys go to another device only by the person's hand** ([ADR 0070](adr/0070-copying-settings-to-another-device.md)):
+  a tap on the device that has them and a yes on the one that gets them, over the paired channel. No tool has a field
+  for it, and the host refuses every principal but the person for `devices.copy*`. A key goes from keyring to keyring and
+  never into a file, a log, the ACP trace or an error text. For Undo the receiver keeps
+  `<state dir>/settings-copy.json` (`0600`): earlier settings and the names of the keys, no key. A key that was replaced
+  waits in the keyring under `undo:<service>`. Both go after seven days, with the next copy or with Undo. Backup tier: `derived`.
 - **Deleting a session deletes all of it** ([ADR 0055](adr/0055-archiving-and-deleting-sessions.md)). Whatever is
   written under a session's id anywhere belongs into `forgetSessions` (`app/src/core/session-leftovers.ts`) or into
   the store's `remove`, and into the ADR's table. An archive is no protection: the record stays as it is.
@@ -165,8 +176,13 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    ([ADR 0052](adr/0052-which-mcp-servers-a-session-starts-with.md) point 8): lotsman writes there which MCP
    servers of Claude Code's own files stay off. One function builds it, also for a supervised session
    (`packages/core/src/session-meta.ts`); only that one gets `settingSources`, so in every other session the
-   person's rules, hooks and skills load as ever. It only ever takes away, sets no permission, and nothing the agent answers there is read. An adapter that ignores it shows
+   person's rules, hooks and skills load as ever. It only ever takes away, and nothing the agent answers there is read. An adapter that ignores it shows
    in `scripts/probes/acp-mcp-own-files.mjs`, which counts the servers that start.
+   **One exception ([ADR 0065](adr/0065-native-fragments-in-the-chat.md) point 1.8):** `allowedTools` there names
+   exactly one tool, `lotsman_show`, so that Claude Code does not ask before an agent shows something. The tool only
+   checks its input. It is named only where the server in the list is our own, never in a supervised session, and it
+   is an option of that session, not a stored grant. `scripts/probes/acp-show.mjs` measures that every other tool of
+   the server is asked for as before. Add no second one.
    Session cursors (`cursor_update`, `session_rewound`,
    [ADR 0044](adr/0044-rewind-the-transcript.md)) are read the same way.
    **Amendment ([ADR 0037](adr/0037-steer-a-running-turn.md)):** `_meta.steering.supported` on the
@@ -191,3 +207,23 @@ never reads past `type`, so the project stays standalone-publishable and gets su
 free). A session record names the servers it has on ([ADR 0052](adr/0052-which-mcp-servers-a-session-starts-with.md)):
 names only, so it is scope and no grant; `cleanMcp` drops anything else.
 
+## A page an agent made
+
+[ADR 0066](adr/0066-a-page-in-a-process-of-its-own.md). A page is code somebody else wrote. What holds:
+
+- **In its box or not at all.** Bubblewrap (in a Flatpak: Flatpak's own box), the scope with the memory limit, Wayland and
+  WebKitGTK all have to be there.
+  Never add a way to open one with less, not as a setting and not for a test. Saving is what is left, and a saved file
+  is never opened from here: a browser has none of our walls.
+- **The limit is an eighth of the memory**, at least 640 MB and at most 1 GB, and pages go before any agent when memory
+  runs low. Raise neither without measuring: `app/tests/probes/page-memory.ts`.
+- **Nothing starts before the person presses "Open Page"**, and no agent can press it.
+- **The file an agent names is read once**, in the session's working folder or its temporary folder, links followed first.
+  The answer of the tool says what is wrong with it and never what is in it.
+- **What a page says is data.** Text goes into the entry behind the person's words, and only they send it. A link is a
+  question of ours with the whole address, and "Open" is theirs to press. Both only while that chat is in sight. A page
+  answers no permission request, no question of an agent and no form.
+- **The page is session text**: `0600` beside the transcript, gone with the session or with the line that has it. The
+  transcript and the log never have its contents.
+- **A paired device gets it when the person there presses**, with the right `view`, by session and name, never ahead. It checks
+  size and SHA-256, opens it in its own box and keeps no file of it.

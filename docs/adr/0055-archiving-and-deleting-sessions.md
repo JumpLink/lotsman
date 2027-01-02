@@ -48,8 +48,10 @@ to that very device: ids are each device's own to choose, so the same id proves 
 only while there are any; the main menu has the same entry always. Swiping a row towards the start archives it, as
 in messengers, with an undo; rename, which was there, stays in the menu. The row goes at once and comes back if its
 device says no. An archived session opens as it was, under a banner that brings it back. *Tidy Up…* lists what
-nobody touched for two weeks (or one, or a month, or three), all ticked, and archives it in one go: suggesting is
-the app's part, deciding the person's, so nothing is archived by itself.
+nobody touched for two weeks (or one, or a month, or three), all ticked, and archives it in one go. Since
+[ADR 0067](0067-favourites-and-the-archive-by-itself.md) (2026-12-31) chats nobody touched for a while also go into the
+archive by themselves, unless the person switched that off or marked them as favourites. This record said until then that
+suggesting is the app's part and deciding the person's.
 
 **Search** goes over the list and the archive alike, by title, folder and agent, and through what was written in
 this device's sessions. Transcripts are read between frames and nothing is kept of them: an index would be a second
@@ -68,7 +70,7 @@ sessions out unless it is asked for them.
 
 | Goes | |
 |---|---|
-| record, transcript, lines a rewind dropped, the agent's subagents with theirs | `sessions.d/` |
+| record, transcript, lines a rewind dropped, pages the agent showed ([0066](0066-a-page-in-a-process-of-its-own.md)), the agent's subagents with theirs | `sessions.d/` |
 | the same session in copies from the move to one file per session | `sessions.v1-backup*.json`, `sessions.d.before-*` |
 | unsent words, the turn to be continued, last open, the main session's pin | `unsent.json`, `interrupted.json`, `hosted-turns.json`, `restart-resume.json`, `last-open.json`, `main-session.json` |
 | questions it asked, with their answers | `questions.json` |

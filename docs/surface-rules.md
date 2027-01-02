@@ -78,6 +78,11 @@ another model (`LimitMemory.settled`, the window's). Its button then loads the s
 A turn is **silent** (`isSilentTurn`) only if it brought no text, thought, tool call, plan or compaction, was
 not stopped, has no background work running, and was not a slash command, which may have nothing to say.
 
+**Why a provider refused is passed on, not guessed** (#598). opencode sends the sentence of a 400 or 404 whole, link
+included; of a 401 or 403 only `-32000` and no reason, whether the login is missing or the account may not use the model. So the
+row and `lotsman_session_read` (`reason`) say what came, the links (`linksIn`) are buttons, and the banner names every cause.
+`reason` is the session's text: it is withheld with the answer, and a notice carries the kind only.
+
 **A model that declines, and a model the agent moves to** ([ADR 0043](adr/0043-session-notices.md)).
 `stopReason: 'refusal'` is a failed turn with a banner that offers another model. Its explanation is told by
 `messageId`, not by its words, and sits behind a disclosure with its ids. "Now running on X" is written when a
@@ -99,7 +104,8 @@ button opens, and writes no transcript line — the agent answered, so `agentExi
 suffix plus `FREE_MODELS_WITHOUT_SUFFIX` (`opencode/big-pickle`). A hand-kept id list rotted in two weeks
 (2 of 12 on 2026-10-16), so none comes back. `freeModelFirst` applies it to a **model** control's values
 only, keeping the agent's order inside both groups — the one named exception to "the agent's order is the
-order it sent". It never selects, hides or probes: plan §3 rejected those, a default rots, probing burns
+order it sent". A long list is grouped by provider (`model-list.ts`): there they are first in their group and marked
+*Free*, a large group is folded, and every model stays in one. It never selects, hides or probes: plan §3 rejected those, a default rots, probing burns
 quota. **Every free model in use earns `FREE_MODEL_WARNING`** (no zero-retention claim, for any model);
 the widget shows it above the composer, and closing it holds for that model in that conversation only
 (`freeModelWarningDue`) — no "never again". A host that must not reach a free model passes
@@ -199,6 +205,8 @@ entire point of the `packages/acp` ↔ `app` split.
   second on the timer of its clock, with no transition between the steps. A turn runs most of the time
   the app is in use, so it may cost no more than a still window plus two frames a second; the probe
   fails above 3 frames a second.
+- What comes and goes above the composer moves the conversation, so it may not follow every event: the task strip
+  shows a task once it has run for five seconds and stays for a moment after the last one (`task-strip-pace.ts`).
 - Every built row costs every changed frame, on screen or not, so the transcript builds a window: the
   newest 150 items on open (40 in the first frame, the rest a few per frame, never while the view moves:
   `fillStep`), 50 older ones per step when the reader rests near the top or presses "Show

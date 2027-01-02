@@ -42,15 +42,20 @@ export interface ShortLivedFacts {
   readonly gitAt: (dir: string) => string | null;
 }
 
+/** Whether `path` is in a linked git worktree. The nearest `.git` decides. */
+export function inLinkedWorktree(path: string, gitAt: ShortLivedFacts['gitAt']): boolean {
+  for (let dir = path; dir !== ''; dir = dir.slice(0, dir.lastIndexOf('/'))) {
+    const git = gitAt(dir);
+    // A submodule has such a file too, but it points to `modules`.
+    if (git !== null) return /^gitdir:.*\/worktrees\/[^/]+\/?\s*$/.test(git);
+  }
+  return false;
+}
+
 /** Whether a chat in `path` is likely to lose its folder. Only a hint for the person: nothing is refused. */
 export function shortLived(path: string, facts: ShortLivedFacts): ShortLived | null {
   if (facts.temporary.some((dir) => path === dir || path.startsWith(`${dir}/`))) return 'temporary';
-  for (let dir = path; dir !== ''; dir = dir.slice(0, dir.lastIndexOf('/'))) {
-    const git = facts.gitAt(dir);
-    // The nearest one decides. A submodule has such a file too, but it points to `modules`.
-    if (git !== null) return /^gitdir:.*\/worktrees\/[^/]+\/?\s*$/.test(git) ? 'worktree' : null;
-  }
-  return null;
+  return inLinkedWorktree(path, facts.gitAt) ? 'worktree' : null;
 }
 
 /**

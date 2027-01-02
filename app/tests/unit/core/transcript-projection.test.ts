@@ -3,6 +3,7 @@ import { describe, expect, it } from '@gjsify/unit';
 import type { TranscriptEntry } from '@lotsman/session';
 
 import {
+  CUT_OFF,
   TranscriptProjection,
   createThrottle,
   toTranscriptItems,
@@ -49,6 +50,35 @@ const SAMPLE: TranscriptEntry[] = [
 
 export default async () => {
   await describe('TranscriptProjection', async () => {
+    const statusOf = (projection: TranscriptProjection, index: number) => {
+      const item = projection.items[index];
+      return item?.kind === 'tool' ? item.call?.status : undefined;
+    };
+
+    await it('a call that never ended is cut off once the next turn begins, and only then', async () => {
+      const projection = new TranscriptProjection();
+      projection.push([
+        line('user', 'go', { prompt: true }),
+        tool('a', 'build', 'completed'),
+        tool('b', 'wait', 'pending'),
+      ]);
+      projection.push([line('user', 'and hurry', { prompt: true, steered: true })]);
+      expect(statusOf(projection, 2)).toBe('pending');
+      expect(projection.push([line('user', 'go on', { prompt: true })])).toStrictEqual([2, 4]);
+      expect(statusOf(projection, 1)).toBe('completed');
+      expect(statusOf(projection, 2)).toBe(CUT_OFF);
+      // What the agent says after all counts.
+      projection.push([tool('b', 'wait', 'completed')]);
+      expect(statusOf(projection, 2)).toBe('completed');
+    });
+
+    await it('a turn that failed cuts its calls off too', async () => {
+      const projection = new TranscriptProjection();
+      projection.push([tool('a', 'wait', 'pending')]);
+      projection.push([line('system', 'the agent exited', { failure: { kind: 'error' } })]);
+      expect(statusOf(projection, 0)).toBe(CUT_OFF);
+    });
+
     await it('equals toTranscriptItems on every prefix, pushed one line at a time', async () => {
       const projection = new TranscriptProjection();
       SAMPLE.forEach((entry, index) => {

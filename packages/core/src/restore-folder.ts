@@ -46,6 +46,28 @@ const LOADS_ELSEWHERE: ReadonlySet<string> = new Set(['claude', STAND_IN_AGENT_I
 
 export const loadsElsewhere = (agentId: string): boolean => LOADS_ELSEWHERE.has(agentId);
 
+/** Why a chat cannot go on in another folder while its own is there (ADR 0068). */
+export type FolderFixed = 'agent' | 'own';
+
+export const folderFixedText = (why: FolderFixed): string =>
+  why === 'agent'
+    ? _('This agent cannot go on with a chat in another folder. Start a new chat there instead.')
+    : _(
+        'This chat has a working folder of its own, and its work would stay behind there. Start a new chat in the other folder instead.',
+      );
+
+/**
+ * What the agent has to hear after the person changed the folder `from` to `to`, when `before` is what it has not
+ * heard yet. `null`: nothing, it is where it believes to be.
+ */
+export function newsOfChange(before: FolderNews | null, from: string, to: string): FolderNews | null {
+  // What it lost stays the news: its files are in neither folder.
+  if (before?.how === 'moved') return before;
+  if (before?.how === 'made') return { how: 'moved', from };
+  const first = before?.how === 'changed' ? before.from : from;
+  return first === to ? null : { how: 'changed', from: first };
+}
+
 /** What goes in front of the next message to the agent. English, like every note to an agent. */
 export function folderNote(cwd: string, news: FolderNews): string {
   if (news.how === 'own')
@@ -84,6 +106,12 @@ export function folderNote(cwd: string, news: FolderNews): string {
       ...(setup === undefined ? [] : [setup]),
     ].join(' ');
   }
+  if (news.how === 'changed')
+    return [
+      `[Note from Lotsman, not written by the person] The person moved this session to another folder: your working folder is ${cwd} now, no longer ${news.from}.`,
+      'The rules and settings of the new folder hold from here on. The old folder is still there with everything in it, so nothing is lost and nothing was copied.',
+      'Relative paths from earlier in this conversation mean the old folder.',
+    ].join(' ');
   const what =
     news.how === 'made'
       ? `The working folder of this session, ${cwd}, was gone. The person had it made again, and it is empty.`
@@ -192,6 +220,11 @@ export function folderLine(
         : [fmt(_('Git could not bring back: {files}'), { files: missing.join(', ') })]),
     ].join(' ');
   }
+  if (news.how === 'changed')
+    return fmt(_('This chat goes on in {folder}. Before, it ran in {from}.'), {
+      folder,
+      from: displayCwd(news.from, home),
+    });
   return news.how === 'made'
     ? fmt(_('The folder {folder} was created again. It is empty.'), { folder })
     : fmt(_('This chat goes on in {folder}. Its earlier folder {from} is gone.'), {

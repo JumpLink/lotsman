@@ -23,7 +23,7 @@ import {
 } from '@lotsman/core';
 
 import { _, fmt } from '../i18n.ts';
-import { claudeText, noFile, readClaudeFile } from './claude-copy.ts';
+import { claudeText, noFile, readClaudeFile, whenStill } from './claude-copy.ts';
 import { Slices } from './file-lines.ts';
 
 /** Where each agent keeps its sessions. */
@@ -81,9 +81,12 @@ export async function readAgentState(
   try {
     if (agent === 'claude') {
       const slices = new Slices();
-      const read = await readClaudeFile(claudeDirOf(roots.claude, cwd, sessionId), sessionId, null, slices);
-      if (read.choice.bytes > maxBytes) return { ok: false, reason: stateTooLarge(maxBytes) };
-      return { ok: true, text: await claudeText(read, slices) };
+      const dir = claudeDirOf(roots.claude, cwd, sessionId);
+      return await whenStill(join(dir, `${sessionId}.jsonl`), undefined, async () => {
+        const read = await readClaudeFile(dir, sessionId, null, slices);
+        if (read.choice.bytes > maxBytes) return { ok: false, reason: stateTooLarge(maxBytes) };
+        return { ok: true, text: await claudeText(read, slices) };
+      });
     }
     const dir = join(roots.pi, agentStateDir('pi', cwd));
     const name = existsSync(dir)

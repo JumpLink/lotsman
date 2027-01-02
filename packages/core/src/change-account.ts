@@ -15,7 +15,7 @@ import type { AgentRef, TranscriptEntry } from '@lotsman/session';
 import { FIRST_ACCOUNT, agentKey } from './agents/accounts.ts';
 import type { NewChatAgent } from './agents/new-chat.ts';
 import { dayAndMonth } from './day.ts';
-import { _, fmt } from './i18n.ts';
+import { _, _n, fmt } from './i18n.ts';
 import { quotaBlockFor, type QuotaProviderView, type QuotaWindowView } from './quota.ts';
 import { limitName } from './usage-state.ts';
 
@@ -137,6 +137,41 @@ export const accountConsequence = (): string =>
   _(
     'The conversation is copied to that account’s folder on this device, and what the agent sends goes to the provider under that account.',
   );
+
+/** The question before a move that ends what runs in the background; `titles` as the strip shows them. */
+export interface EndTasksQuestion {
+  readonly heading: string;
+  readonly body: string;
+  readonly confirm: string;
+}
+
+/** So many are named; a dialog on a phone has no room for more. */
+const NAMED_TASKS = 3;
+
+export function endTasksQuestion(
+  titles: readonly string[],
+  change: 'account' | 'folder' = 'account',
+): EndTasksQuestion {
+  const named = titles.slice(0, NAMED_TASKS).map((title) => fmt(_('“{title}”'), { title }));
+  const more = titles.length - named.length;
+  return {
+    heading: _('Work still runs in the background'),
+    body: [
+      change === 'folder'
+        ? _('It ends when this chat changes its folder. The agent is told so with your next message.')
+        : _('It ends when this chat changes its account. The agent is told so with your next message.'),
+      [
+        ...named,
+        ...(more > 0 ? [fmt(_n('and {count} more', 'and {count} more', more), { count: more })] : []),
+      ].join('\n'),
+    ].join('\n\n'),
+    confirm: _('End It and Change'),
+  };
+}
+
+/** What the agent hears with the next message: it waits for a report that never comes. */
+export const endedTasksNote = (titles: readonly string[]): string =>
+  `[Note from Lotsman, not written by the person] This chat changed its account, and your process was started anew. What ran in the background ended with it, unfinished: ${titles.map((title) => JSON.stringify(title)).join(', ')}. No report of it will come. Start again what is still needed.`;
 
 export const goOnWithLabel = (choice: AccountChoice): string =>
   fmt(_('Go On with {account}'), { account: choice.label });

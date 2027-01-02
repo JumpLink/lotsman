@@ -32,6 +32,7 @@ import {
   type McpToggle,
   type McpTogglesView,
   type NewChatCard,
+  type NewChatCardRow,
   type ProgramState,
 } from '@lotsman/core';
 
@@ -49,12 +50,27 @@ export interface McpDefaultsKeeper {
   readonly keep: (toggles: readonly McpToggle[]) => void;
 }
 
+/** Keeps the one folder every new chat starts in (ADR 0068). */
+export interface StartFolderKeeper {
+  /** `null`: new chats start in the folder used last. */
+  readonly get: () => string | null;
+  /** Throws when it could not be kept. */
+  readonly keep: (path: string | null) => void;
+}
+
+export interface StartFolderView {
+  readonly on: boolean;
+  readonly detail: string;
+}
+
 export interface NewChatCardOptions {
   /** The person picked the agent at `index` of the list last given to `setAgents`. */
   readonly onAgent: (index: number) => void;
   /** A row that is a page of the composer's sheet was activated; open it over `anchor`. */
   readonly onPage: (page: ComposerPage, anchor: Gtk.Widget) => void;
   readonly onFolder: () => void;
+  /** *Always Start Here* was switched. */
+  readonly onStartFolder?: (on: boolean) => void;
   /** The switch or the branch's name under it, each time either changes (ADR 0060). */
   readonly onOwnFolder?: (on: boolean, branch: string) => void;
   /** The person typed the setup command for that repository. */
@@ -99,6 +115,15 @@ export class NewChatCardView {
   #agentRow: Adw.ComboRow | Adw.ActionRow | null = null;
   #agentLabels: readonly string[] = [];
   #rows: Gtk.Widget[] = [];
+  /** The folder, above everything else: an agent at work in the wrong project is noticed too late. */
+  readonly #folder = new Adw.PreferencesGroup({ visible: false });
+  #folderRows: Gtk.Widget[] = [];
+  readonly #start = new Adw.SwitchRow({
+    title: _('Always Start Here'),
+    useMarkup: false,
+    subtitleLines: 3,
+    visible: false,
+  });
   /** Right under the folder, and kept while the rows above are rebuilt: a name may be half written. */
   readonly #own: OwnFolderGroup;
   readonly #tools: Adw.PreferencesGroup;
@@ -142,6 +167,10 @@ export class NewChatCardView {
       options.mcpDefaults?.keep(this.#toggles.toggles);
       this.#syncKeepTools();
     });
+    this.#folder.add(this.#start);
+    this.#start.connect('notify::active', () => {
+      if (!this.#syncing) options.onStartFolder?.(this.#start.active);
+    });
     this.#own = new OwnFolderGroup({
       onChange: (on, branch) => options.onOwnFolder?.(on, branch),
       onSetup: (command) => options.onFolderSetup?.(command),
@@ -159,8 +188,9 @@ export class NewChatCardView {
     });
     const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 24 });
     column.append(this.#where);
-    column.append(this.#group);
+    column.append(this.#folder);
     column.append(this.#own.widget);
+    column.append(this.#group);
     column.append(this.#setup);
     column.append(this.#refused);
     column.append(this.#updates);
@@ -296,6 +326,15 @@ export class NewChatCardView {
     this.#own.set(own);
   }
 
+  /** `null`: nobody keeps such a folder here, or the chat is not the person's own. */
+  setStartFolder(view: StartFolderView | null): void {
+    this.#syncing = true;
+    this.#start.visible = view !== null;
+    this.#start.active = view?.on === true;
+    this.#start.subtitle = view?.detail ?? '';
+    this.#syncing = false;
+  }
+
   static #plainCaption(): string {
     return _('Set them before the first message. Model and effort can still change later.');
   }
@@ -313,9 +352,13 @@ export class NewChatCardView {
 
   update(card: NewChatCard): void {
     for (const row of this.#rows) this.#group.remove(row);
-    this.#rows = card.rows.map((row) => {
-      if (row.kind === 'page') return this.#pageRow(row.page, row.title, row.value);
-      if (row.kind === 'folder') return this.#folderRow(row.title, row.value);
+    for (const row of [...this.#folderRows, this.#start]) this.#folder.remove(row);
+    this.#folderRows = card.rows.flatMap((row) => (row.kind === 'folder' ? [this.#folderRow(row)] : []));
+    for (const row of [...this.#folderRows, this.#start]) this.#folder.add(row);
+    this.#folder.visible = this.#folderRows.length > 0;
+    this.#rows = card.rows.flatMap((row) => {
+      if (row.kind === 'folder') return [];
+      if (row.kind === 'page') return [this.#pageRow(row.page, row.title, row.value)];
       const pending = new Adw.ActionRow({
         title: row.title,
         subtitle: row.value,
@@ -323,7 +366,7 @@ export class NewChatCardView {
         subtitleLines: 2,
       });
       pending.add_css_class('dim-label');
-      return pending;
+      return [pending];
     });
     for (const row of this.#rows) this.#group.add(row);
     this.#group.update_property([Gtk.AccessibleProperty.DESCRIPTION], [card.summary]);
@@ -408,16 +451,22 @@ export class NewChatCardView {
     return row;
   }
 
-  #folderRow(title: string, path: string): Adw.ActionRow {
+  /** By its name, which is what a glance finds; the path is under it. */
+  #folderRow({ title, name, value }: Extract<NewChatCardRow, { kind: 'folder' }>): Adw.ActionRow {
     const row = new Adw.ActionRow({
-      title,
-      subtitle: path,
+      title: name,
+      subtitle: value,
       useMarkup: false,
       activatable: true,
       subtitleLines: 2,
       tooltipText: _('Choose the working folder for this chat'),
     });
-    row.add_suffix(new Gtk.Image({ iconName: FOLDER_ICON, accessibleRole: Gtk.AccessibleRole.PRESENTATION }));
+    // Its name alone would not say what the row is for.
+    row.update_property([Gtk.AccessibleProperty.LABEL], [`${title}: ${name}`]);
+    row.add_prefix(new Gtk.Image({ iconName: FOLDER_ICON, accessibleRole: Gtk.AccessibleRole.PRESENTATION }));
+    row.add_suffix(
+      new Gtk.Image({ iconName: CHEVRON_ICON, accessibleRole: Gtk.AccessibleRole.PRESENTATION }),
+    );
     row.connect('activated', () => this.#options.onFolder());
     return row;
   }

@@ -73,3 +73,9 @@ parts stays **Accepted** and names the record and the parts.
 | [0062](0062-a-hosts-limits-for-every-agent.md) | A host's limits hold for every agent, and one helper for hosts | Accepted |
 | [0063](0063-when-the-processor-is-overloaded.md) | When the processor is overloaded | Accepted |
 | [0064](0064-lotsman-becomes-ahoi.md) | Lotsman becomes Ahoi | Proposed |
+| [0065](0065-native-fragments-in-the-chat.md) | Native fragments in the chat | Accepted |
+| [0066](0066-a-page-in-a-process-of-its-own.md) | A page in a process of its own | Accepted |
+| [0067](0067-favourites-and-the-archive-by-itself.md) | Favourites, and an archive that fills by itself | Accepted |
+| [0068](0068-the-folder-of-a-chat.md) | The folder of a chat: where it starts, and changing it later | Accepted |
+| [0069](0069-a-conversation-through-hosted-speech.md) | A conversation through hosted speech | Proposed |
+| [0070](0070-copying-settings-to-another-device.md) | Copying settings to another device | Proposed |

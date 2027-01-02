@@ -18,10 +18,11 @@
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { _ } from '@lotsman/core';
+import { _, type AgentItem, type LiveBlock, type Fragment, type PageBlock } from '@lotsman/core';
 
 import { CSS } from './css.ts';
 import { copyButton } from './code-view.ts';
+import { buildFragmentCard } from './fragment-card.ts';
 import { MarkdownView } from './markdown-view.ts';
 import { buildMediaStrip } from './media-preview.ts';
 import { mediaRefsInText } from './media-refs.ts';
@@ -34,19 +35,8 @@ export class AgentMessage {
   #mediaKey = '';
 
   constructor(at: string, agentName: string, onLabel: (label: Gtk.Label) => void) {
-    const time = GLib.DateTime.new_from_iso8601(at, null)?.to_local()?.format('%R') ?? null;
-    const head = new Gtk.Box({ cssClasses: [CSS.answerHead] });
-    head.append(
-      new Gtk.Label({
-        label: [agentName, time].filter((part): part is string => !!part).join(' · '),
-        useMarkup: false,
-        xalign: 0,
-        cssClasses: [CSS.dim, 'caption'],
-      }),
-    );
-    head.append(copyButton(_('Copy answer'), () => this.#text));
     this.#view = new MarkdownView(onLabel);
-    this.widget.append(head);
+    this.widget.append(answerHead(at, agentName, () => this.#text));
     this.widget.append(this.#view.widget);
   }
 
@@ -63,4 +53,38 @@ export class AgentMessage {
     this.#media = buildMediaStrip(refs);
     if (this.#media) this.widget.append(this.#media);
   }
+}
+
+/**
+ * A fragment (ADR 0065). It came whole, so nothing of it changes later but its answer, which `answer` builds.
+ * `follows`: right above is something of the same agent, whose caption is this one's too.
+ */
+export function buildFragmentMessage(
+  { at, text }: AgentItem,
+  fragment: Fragment,
+  agentName: string,
+  follows: boolean,
+  answer: (block: LiveBlock | PageBlock) => Gtk.Widget,
+): Gtk.Widget {
+  const message = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4 });
+  if (follows) message.add_css_class(CSS.fragmentFollows);
+  else message.append(answerHead(at, agentName));
+  message.append(buildFragmentCard(fragment, text, answer));
+  return message;
+}
+
+/** Without `text` there is no copy button: a fragment has its own. */
+function answerHead(at: string, agentName: string, text?: () => string): Gtk.Widget {
+  const time = GLib.DateTime.new_from_iso8601(at, null)?.to_local()?.format('%R') ?? null;
+  const head = new Gtk.Box({ cssClasses: [CSS.answerHead] });
+  head.append(
+    new Gtk.Label({
+      label: [agentName, time].filter((part): part is string => !!part).join(' · '),
+      useMarkup: false,
+      xalign: 0,
+      cssClasses: [CSS.dim, 'caption'],
+    }),
+  );
+  if (text) head.append(copyButton(_('Copy answer'), text));
+  return head;
 }

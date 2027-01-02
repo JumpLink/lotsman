@@ -87,9 +87,9 @@ class World {
   }
 
   /** Lotsman ended and is back. */
-  restart(keeper: Partial<FolderKeeperOptions> = {}): void {
+  restart(keeper: Partial<FolderKeeperOptions> = {}, more: Partial<ArchivedFoldersOptions> = {}): void {
     this.own.close();
-    this.own = this.#start({}, keeper);
+    this.own = this.#start(more, keeper);
   }
 
   /** Time passes, with a look every five minutes. */
@@ -99,6 +99,10 @@ class World {
       this.passed += 5 * MINUTE;
       await this.own.pass();
     }
+  }
+
+  get dir(): string {
+    return this.#bench.root;
   }
 
   get isThere(): boolean {
@@ -115,6 +119,30 @@ export default async () => {
       );
       expect(over([head('ses_1', { movedTo: { device: 'd', name: 'n', at: ARCHIVED } })])?.waitMs).toBe(HOUR);
       expect(over([head('ses_1')], { ended: { ses_1: 5 } })?.waitMs).toBe(24 * HOUR);
+    });
+
+    await it('waits two weeks for a chat that archived itself, unless somebody decided', () => {
+      const aged = { archivedAt: ARCHIVED, archivedBy: 'age' as const };
+      const end = over([head('ses_1', aged)])!;
+      expect([end.waitMs, end.againMs]).toStrictEqual([14 * 24 * HOUR, 24 * HOUR]);
+      expect(over([head('up', aged), head('ses_1', { parent: 'up' })])?.waitMs).toBe(14 * 24 * HOUR);
+      expect(over([head('up', aged), head('ses_1', { parent: 'up', archivedAt: ARCHIVED })])?.waitMs).toBe(
+        HOUR,
+      );
+      expect(over([head('ses_1', aged)], { ended: { ses_1: 5 } })?.waitMs).toBe(24 * HOUR);
+      const moved = { ...aged, movedTo: { device: 'd', name: 'n', at: ARCHIVED } };
+      expect(over([head('ses_1', moved)])?.waitMs).toBe(HOUR);
+      // Of two that share one, the longer wait counts.
+      const both = [head('ses_1', { archivedAt: ARCHIVED }), head('ses_2', aged)];
+      expect(over(both, { sessions: ['ses_1', 'ses_2'] })?.waitMs).toBe(14 * 24 * HOUR);
+      // Archived by hand after it was back: another end.
+      expect(over([head('ses_1', { archivedAt: ARCHIVED })])?.mark === end.mark).toBe(false);
+      expect(waitOn(undefined, end, 0)).toStrictEqual({
+        mark: end.mark,
+        waited: 0,
+        next: 14 * 24 * HOUR,
+        again: 24 * HOUR,
+      });
     });
 
     await it('is not over while anybody goes on, and not when that cannot be told', () => {
@@ -160,7 +188,12 @@ export default async () => {
 
     await it('reads what comes over the link, and nothing it does not know', () => {
       const asks = { what: 'asks', ignored: { names: ['.env'], count: 1, key: 'k' } } as const;
-      for (const view of [{ what: 'saved' }, { what: 'stays', why: 'program', toSave: null }, asks] as const)
+      for (const view of [
+        { what: 'saved' },
+        { what: 'waits', long: true },
+        { what: 'stays', why: 'program', toSave: null },
+        asks,
+      ] as const)
         expect(parseArchivedFolder(JSON.parse(JSON.stringify(view)))).toStrictEqual(view);
       for (const odd of [null, 3, { what: 'other' }, { what: 'asks' }, { what: 'asks', ignored: { key: 1 } }])
         expect(parseArchivedFolder(odd)).toBe(null);
@@ -200,6 +233,25 @@ export default async () => {
       await one.keeper().restoreFor(one.cwd, null);
       expect(await one.state()).toBe(before);
     });
+
+    add(
+      'asks about ignored files of a chat that archived itself only after its two weeks, and looks once a day',
+      async (world, one) => {
+        await one.run('echo secret > .env');
+        const [away] = world.heads as [SessionHead];
+        world.heads = [{ ...away, archivedBy: 'age' }];
+        // The same rule with weeks of three hours.
+        world.restart({}, { times: { ...OVER_TIMES, aged: 3 * HOUR } });
+        await world.wait(2 * HOUR + 55 * MINUTE);
+        expect(world.own.about('ses_1')).toStrictEqual({ what: 'waits', long: true });
+        await world.wait(5 * MINUTE);
+        expect([world.isThere, world.own.about('ses_1')?.what]).toStrictEqual([true, 'asks']);
+        const waits = JSON.parse(readFileSync(join(world.dir, 'archived-folders.json'), 'utf8')).waits;
+        const [wait] = Object.values(waits) as [FolderWait];
+        expect(wait.next - wait.waited).toBe(24 * HOUR);
+      },
+      'cd main; echo "*.env" > .gitignore; git add .gitignore; git commit -qm ignore; git push -q 2>/dev/null || :',
+    );
 
     add('a computer that slept, a clock that was set and a late timer are no hour', async (world) => {
       await world.wait(10 * MINUTE);
@@ -411,6 +463,13 @@ export default async () => {
         expect([one.folders.ids(), existsSync(one.folders.bundle(one.id))]).toStrictEqual([[], false]);
       },
     );
+
+    add('belongs to its own chat, and not to a guest in it (ADR 0068)', async (_world, one) => {
+      const inside = join(one.cwd, 'src');
+      const owns = (cwd: string, id: string) => one.folders.isOwnOf(cwd, id);
+      expect([owns(one.cwd, 'ses_1'), owns(inside, 'ses_1')]).toStrictEqual([true, true]);
+      expect([owns(inside, 'guest'), owns('/elsewhere', 'ses_1')]).toStrictEqual([false, false]);
+    });
 
     add('without a word about it, or for another session, a delete leaves it', async (world, one) => {
       await one.keeper().remove(one.id, nobody);

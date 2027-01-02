@@ -94,6 +94,7 @@ async function main(): Promise<void> {
       archive: (r) => fired.push(`archive:${r.id}`),
       unarchive: (r) => fired.push(`unarchive:${r.id}`),
       delete: (r) => fired.push(`delete:${r.id}`),
+      favourite: (r, on) => void fired.push(`favourite:${r.id}:${on}`),
     },
   });
   list.setMainId('main');

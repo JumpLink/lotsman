@@ -34,6 +34,23 @@ export default async () => {
       expect(ASK_SLICES * 5_000).toBeLessThan(60_000);
     });
 
+    await it('a folder is asked for and not waited for', async () => {
+      await run(async (dir) => {
+        const control = controlInbox(dir);
+        const args = { folder: '/synthetic/books', question: 'These are invoices.' };
+        const said = askPersonTool(control, TOKEN, {
+          ...NO_SLEEP,
+          sleep: async () => {
+            const request = control.take()[0];
+            if (!request) return;
+            expect(request.args).toStrictEqual(args);
+            control.respond(request.id, { ok: true, text: 'Asked.', data: { status: 'asked' } });
+          },
+        }).run(args);
+        expect(await said).toStrictEqual({ text: 'Asked.', data: { status: 'asked' } });
+      });
+    });
+
     await it('returns "still open" with the id, never an answer, when nobody answered', async () => {
       await run(async (dir) => {
         const control = controlInbox(dir);

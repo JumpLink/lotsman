@@ -52,7 +52,13 @@ import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 import System from 'system';
 
-import { endsInFailure, type EntryNotice, type TranscriptEntry, type TurnFailure } from '@lotsman/session';
+import {
+  endsInFailure,
+  type EntryNotice,
+  type FragmentAnswer,
+  type TranscriptEntry,
+  type TurnFailure,
+} from '@lotsman/session';
 
 import {
   CONFIRMATION_HOST_TYPE,
@@ -82,6 +88,11 @@ import {
   type Throttle,
   type ToolItem,
   type TranscriptItem,
+  answerText,
+  type AgentItem,
+  startOf,
+  type LiveBlock,
+  type FragmentAnswers,
   steeredCaption,
   deliveryLabel,
   sendAgainLabel,
@@ -89,12 +100,17 @@ import {
   failureText,
   linksIn,
   takesFullWidth,
+  type ChatPages,
 } from '@lotsman/core';
-import { AgentMessage } from './agent-message.ts';
+import { AgentMessage, buildFragmentMessage } from './agent-message.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 import { buildConfirmationCard } from './confirmation-card.ts';
 import { buildCodeCard } from './code-view.ts';
 import { CSS } from './css.ts';
+import { FragmentButtons, type AnswerState } from './fragment-buttons.ts';
+import { FragmentForm, startDraft } from './fragment-form.ts';
+import { FragmentPage } from './fragment-page.ts';
+import { FragmentSliders } from './fragment-sliders.ts';
 import { previewTexture } from './image-attachment.ts';
 import { fixedPicture, thumbSize } from './image-strip.ts';
 import { buildMediaStrip } from './media-preview.ts';
@@ -211,6 +227,9 @@ function dropRow(row: Gtk.Widget): void {
 
 const monotonicMs = (): number => GLib.get_monotonic_time() / 1000;
 
+/** Between a field that needs the person and the edge of the view. */
+const REVEAL_GAP_PX = 12;
+
 /** Every selectable label at or below `widget`. */
 function selectableLabels(widget: Gtk.Widget, into: Gtk.Label[] = []): Gtk.Label[] {
   if (widget instanceof Gtk.Label && widget.selectable) into.push(widget);
@@ -293,6 +312,29 @@ export class TranscriptView {
   readonly #stale = new Set<number>();
   /** The answers among `#rows`, by their row: a grown one is updated in place, not built again. */
   readonly #answers = new WeakMap<Gtk.Widget, AgentMessage>();
+  /** What the person answers a fragment with, by its row (`#answerState`). */
+  readonly #answering = new WeakMap<
+    Gtk.Widget,
+    { readonly id: string; readonly blocks: readonly { update(state: AnswerState): void }[] }
+  >();
+  /** The page of a fragment, by its row. Its state is the desk's. */
+  readonly #paged = new WeakMap<Gtk.Widget, FragmentPage>();
+  readonly #pages: { readonly desk: ChatPages; readonly session: () => string | null } | undefined;
+  readonly #leavePages: () => void;
+  /**
+   * What is typed in forms or set on sliders, and not sent, since rows far from the view are dropped. By time and
+   * id: a session's own ids may come again in another one, and this view shows them all.
+   */
+  readonly #drafts = new Map<string, string[]>();
+  /** A slider is being moved: the chat stays where it is. */
+  #held = false;
+  /** The answers on record, those in the queue and the one that is being sent: by the fragment's id. */
+  #answered: FragmentAnswers = new Map();
+  #waitingAnswers: FragmentAnswers = new Map();
+  #sendingAnswer: FragmentAnswer | null = null;
+  /** Why the person cannot write here, or `undefined`. */
+  #closed: string | undefined;
+  readonly #onAnswer: ((answer: FragmentAnswer, text: string) => void) | undefined;
   /** A turn is running, so the newest item, if it is an answer, may still grow (`setStreaming`). */
   #streaming = false;
   /** Whether the next redraw owes a follow to the end — sampled when the chunks arrived. */
@@ -429,10 +471,20 @@ export class TranscriptView {
       readonly onSendAgain?: (goOn: boolean) => void;
       /** Send a message that never reached the agent, by the `at` of its line. Absent: it is only marked. */
       readonly onSendEarlier?: (at: string) => void;
+      /** Answer a fragment: `text` is the message. Absent: it can only be read. */
+      readonly onAnswer?: (answer: FragmentAnswer, text: string) => void;
+      /** Where a fragment's page is opened, and the session shown. Absent: its card says that it cannot be here. */
+      readonly pages?: { readonly desk: ChatPages; readonly session: () => string | null };
     } = {},
   ) {
     this.#canSendAgain = options.onSendAgain !== undefined;
     this.#onSendEarlier = options.onSendEarlier;
+    this.#onAnswer = options.onAnswer;
+    this.#pages = options.pages;
+    this.#leavePages =
+      options.pages?.desk.subscribe(() => {
+        for (const row of this.#rows) this.#paged.get(row)?.update();
+      }) ?? (() => undefined);
     this.#again.connect('clicked', () => options.onSendAgain?.(stoppedForMemory(this.#items)));
     this.#textGuard = options.textGuard;
     this.#toolPresenter = options.toolPresenter;
@@ -534,6 +586,7 @@ export class TranscriptView {
   /** The chat is over: no timer and no handler of this view may come back to widgets that are let go. */
   release(): void {
     this.#leaveScroller();
+    this.#leavePages();
     this.#redraw.cancel();
     this.#stopFill();
     this.#unsubscribe?.();
@@ -766,6 +819,7 @@ export class TranscriptView {
     this.#rows = [];
     this.#items = this.#projection.items;
     this.#marks = this.#marksNow();
+    this.#answered = this.#projection.answered;
     // The newest rows now and the rest of the window over the next frames (`#fill`); what is older than
     // the window is built a page at a time when the reader scrolls up.
     this.#first = openWindowStart(this.#items.length, TRANSCRIPT_FIRST_ROWS);
@@ -837,7 +891,11 @@ export class TranscriptView {
     const previous = this.#first + this.#rows.length;
     const changed = this.#projection.push(entries);
     if (entries.some((entry) => entry.kind === 'user')) this.#atRest = false;
-    if (entries.some((entry) => entry.kind === 'user' || entry.delivery !== undefined)) this.#renderMarks();
+    if (entries.some((entry) => entry.kind === 'user' || entry.delivery !== undefined)) {
+      this.#renderMarks();
+      this.#answered = this.#projection.answered;
+      this.#renderAnswers();
+    }
     if (changed.length === 0) return;
     // A changed row that already exists is redrawn on the throttle: usually the streaming bubble, or the
     // row of a tool call an update finished. A new row is appended now, so the column's order and
@@ -847,8 +905,7 @@ export class TranscriptView {
     const added = this.#items.length > previous;
     if (added) {
       // Whatever an answer still held back for its next chunk is final once something follows it.
-      if (previous > this.#first && this.#items[previous - 1]?.kind === 'agent')
-        this.#stale.add(previous - 1);
+      if (previous > this.#first && this.#isAnswer(previous - 1)) this.#stale.add(previous - 1);
       // The row before a new one is finished: draw it before the new row lands under it.
       this.#redraw.flush();
       this.#drawStale();
@@ -967,7 +1024,7 @@ export class TranscriptView {
     this.#atRest = !streaming;
     this.#renderMarks();
     const last = this.#items.length - 1;
-    if (last < this.#first || this.#items[last]?.kind !== 'agent') return;
+    if (last < this.#first || !this.#isAnswer(last)) return;
     this.#stale.add(last);
     if (followOnAppend({ following: this.#following, atBottom: this.#atBottom() })) this.#followOwed = true;
     this.#redraw.request();
@@ -976,7 +1033,9 @@ export class TranscriptView {
   /** Build the row for `items[index]`, with the gap its neighbour above earns it. */
   #buildRow(index: number, item: TranscriptItem): Gtk.Widget {
     let row: Gtk.Widget;
-    if (item.kind === 'agent') {
+    if (item.kind === 'agent' && item.fragment) {
+      row = this.#buildFragment(item, item.fragment, this.#followsAgent(index));
+    } else if (item.kind === 'agent') {
       const answer = new AgentMessage(item.at, this.#agentName, (label) => this.#textGuard?.(label));
       answer.update(item.text, this.#growing(index));
       row = answer.widget;
@@ -987,12 +1046,135 @@ export class TranscriptView {
       if (mark && item.kind === 'user')
         row = withDeliveryMark(row, mark, () => this.#onSendEarlier?.(item.at));
     }
-    if (!(isMachinery(item) && isMachinery(this.#items[index - 1]))) row.add_css_class(CSS.gap);
+    this.#spaceRow(index, row);
     return row;
+  }
+
+  #buildFragment(
+    item: AgentItem,
+    { id, data, page: name }: NonNullable<AgentItem['fragment']>,
+    follows: boolean,
+  ): Gtk.Widget {
+    const blocks: { update(state: AnswerState): void }[] = [];
+    const answer = (values: readonly string[]): void =>
+      this.#onAnswer?.({ fragment: id, values }, answerText(data, values));
+    let page: FragmentPage | null = null;
+    const row = buildFragmentMessage(item, data, this.#agentName, follows, (block) => {
+      if (block.kind === 'page') {
+        const session = this.#pages?.session() ?? null;
+        const card = { session: session ?? '', fragment: id, title: data.title, agent: this.#agentName };
+        page = new FragmentPage(data.title, name === undefined ? null : { ...card, name }, this.#pages?.desk);
+        return page.widget;
+      }
+      const live = this.#buildLive(block, data.title, `${item.at} ${id} ${blocks.length}`, answer);
+      live.update(this.#answerState(id));
+      blocks.push(live);
+      return live.widget;
+    });
+    if (blocks.length > 0) this.#answering.set(row, { id, blocks });
+    if (page) this.#paged.set(row, page);
+    return row;
+  }
+
+  #buildLive(block: LiveBlock, title: string, key: string, answer: (values: readonly string[]) => void) {
+    if (block.kind === 'buttons') return new FragmentButtons(block, title, answer);
+    const draft = this.#drafts.get(key) ?? (block.kind === 'form' ? startDraft(block) : startOf(block));
+    this.#drafts.set(key, draft);
+    if (block.kind === 'form')
+      return new FragmentForm(block, title, draft, answer, (field) => this.#reveal(field));
+    return new FragmentSliders(block, title, draft, answer, (moving) => void (this.#held = moving));
+  }
+
+  /** Scroll as far as it takes to see `widget`, once what changed with it has its place. */
+  #reveal(widget: Gtk.Widget): void {
+    this.#following = false;
+    this.#followPending = false;
+    GLib.idle_add(GLib.PRIORITY_LOW, () => {
+      const adjustment = this.#scroller.get_vadjustment();
+      const [known, area] = widget.compute_bounds(this.#column);
+      if (!adjustment || !known || !widget.get_mapped()) return GLib.SOURCE_REMOVE;
+      const [top, bottom] = [area.get_y() - REVEAL_GAP_PX, area.get_y() + area.get_height() + REVEAL_GAP_PX];
+      const value = adjustment.get_value();
+      const page = adjustment.get_page_size();
+      adjustment.set_value(Math.min(top, Math.max(value, bottom - page)));
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  /** Whether the person fills in a form. What the agent goes on to say must not push the field away then. */
+  #fillingIn(): boolean {
+    let at = this.#column.get_root()?.get_focus() ?? null;
+    if (!at?.is_ancestor(this.#column)) return false;
+    while (at && at !== this.#column && !at.has_css_class(CSS.formField)) at = at.get_parent();
+    return at !== null && at !== this.#column && at.is_sensitive();
+  }
+
+  /** An answer on record outranks one that waits: another device may have been faster. */
+  #answerState(id: string): AnswerState {
+    const answered = this.#answered.get(id);
+    if (answered) return { kind: 'answered', values: answered };
+    const waiting = this.#waitingAnswers.get(id);
+    if (waiting) return { kind: 'waiting', values: waiting };
+    if (this.#sendingAnswer?.fragment === id) return { kind: 'answered', values: this.#sendingAnswer.values };
+    if (!this.#onAnswer) return { kind: 'closed', reason: _('You can only read along here.') };
+    return this.#closed === undefined ? { kind: 'open' } : { kind: 'closed', reason: this.#closed };
+  }
+
+  #renderAnswers(): void {
+    for (const row of this.#rows) {
+      const one = this.#answering.get(row);
+      for (const block of one?.blocks ?? []) block.update(this.#answerState(one!.id));
+    }
+  }
+
+  /** The answers that wait in the queue. */
+  setWaitingAnswers(answers: readonly FragmentAnswer[]): void {
+    if (answers.length === 0 && this.#waitingAnswers.size === 0) return;
+    this.#waitingAnswers = new Map(answers.map(({ fragment, values }) => [fragment, values]));
+    this.#renderAnswers();
+  }
+
+  /** An answer goes out, and its line comes in a moment. */
+  sendingAnswer(answer: FragmentAnswer): void {
+    this.#sendingAnswer = answer;
+    this.#renderAnswers();
+  }
+
+  /** That is over, whatever came of it. The next one may be on its way by now. */
+  answerSettled(answer: FragmentAnswer): void {
+    if (this.#sendingAnswer !== answer) return;
+    this.#sendingAnswer = null;
+    this.#renderAnswers();
+  }
+
+  /** Why nothing can be written here, for what the person answers with; `undefined`: it can. */
+  setClosed(reason: string | undefined): void {
+    if (this.#closed === reason) return;
+    this.#closed = reason;
+    this.#renderAnswers();
+  }
+
+  /** Whether right above `items[index]` is something the agent said or showed, so that no caption is needed. */
+  #followsAgent(index: number): boolean {
+    return this.#items[index - 1]?.kind === 'agent';
+  }
+
+  /** An answer may have held back its end. A fragment came whole: built again it would lose the focus. */
+  #isAnswer(index: number): boolean {
+    const item = this.#items[index];
+    return item?.kind === 'agent' && item.fragment === undefined;
   }
 
   #growing(index: number): boolean {
     return this.#streaming && index === this.#items.length - 1;
+  }
+
+  /** Rows of machinery stand close together; all others keep a distance to the one above. */
+  #spaceRow(index: number, row: Gtk.Widget | undefined): void {
+    const [item, above] = [this.#items[index], this.#items[index - 1]];
+    if (!item || !row) return;
+    if (isMachinery(item) && isMachinery(above)) row.remove_css_class(CSS.gap);
+    else row.add_css_class(CSS.gap);
   }
 
   /** Add one item as a new row at the end of the column. */
@@ -1118,7 +1300,7 @@ export class TranscriptView {
     this.#stale.delete(index);
     if (!previous || !item) return;
     const answer = this.#answers.get(previous);
-    if (answer && item.kind === 'agent') {
+    if (answer && item.kind === 'agent' && !item.fragment) {
       answer.update(item.text, this.#growing(index));
       return;
     }
@@ -1128,6 +1310,11 @@ export class TranscriptView {
     dropRow(previous);
     this.#rows[local] = row;
     this.#guardText(row);
+    // A tool's row can become what the tool showed.
+    this.#spaceRow(index + 1, this.#rows[local + 1]);
+    const below = this.#items[index + 1];
+    const showed = item.kind === 'agent' && item.fragment !== undefined;
+    if (showed && below?.kind === 'agent' && below.fragment) this.#replaceRow(index + 1);
   }
 
   /** On a touch host a drag over a word scrolls; a long press selects. See `TextGuard`. */
@@ -1246,6 +1433,10 @@ export class TranscriptView {
    */
   #tryFollow(): void {
     if (!this.#followPending) return;
+    if (this.#held || this.#fillingIn()) {
+      this.#followPending = false;
+      return;
+    }
     const adjustment = this.#scroller.get_vadjustment();
     const end = adjustment ? followTarget(adjustment.get_upper(), adjustment.get_page_size()) : null;
     if (adjustment === null || end === null) {
@@ -1511,7 +1702,13 @@ function buildToolRow(line: ToolRow, item: ToolItem): Gtk.Widget {
   );
 }
 
-/** A status as a small mark: a check, an error sign, or the word while the call is running. */
+const STATUS_ICONS = {
+  done: 'object-select-symbolic',
+  failed: 'dialog-error-symbolic',
+  'cut-off': 'process-stop-symbolic',
+} as const;
+
+/** A status as a small mark: a check, an error or a stop sign, or the word while the call is running. */
 function buildStatusMark(status: NonNullable<ToolLine['status']>): Gtk.Widget {
   if (status.tone === 'running') {
     return new Gtk.Label({
@@ -1521,12 +1718,11 @@ function buildStatusMark(status: NonNullable<ToolLine['status']>): Gtk.Widget {
       cssClasses: [CSS.dim, 'caption'],
     });
   }
-  const done = status.tone === 'done';
   const mark = new Gtk.Image({
-    iconName: done ? 'object-select-symbolic' : 'dialog-error-symbolic',
+    iconName: STATUS_ICONS[status.tone],
     pixelSize: 14,
     tooltipText: status.label,
-    cssClasses: [done ? CSS.dim : 'error'],
+    cssClasses: [status.tone === 'failed' ? 'error' : CSS.dim],
   });
   mark.update_property([Gtk.AccessibleProperty.LABEL], [status.label]);
   return mark;
@@ -1608,11 +1804,21 @@ function buildFailure(failure: TurnFailure): Gtk.Widget {
     why.justify = Gtk.Justification.CENTER;
     box.append(why);
   }
+  // A provider's sentence often ends in the page where the setting is that it wants changed.
+  for (const { url, site } of linksIn(failure.reason ?? '')) {
+    const label = fmt(_('Read more on {site}'), { site });
+    box.append(
+      new Gtk.LinkButton({
+        uri: url,
+        label,
+        tooltipText: url,
+        halign: Gtk.Align.CENTER,
+        // What a finger hits.
+        heightRequest: 44,
+      }),
+    );
+  }
   if (failure.kind === 'refusal' && failure.reason) {
-    for (const { url, site } of linksIn(failure.reason)) {
-      const label = fmt(_('Read more on {site}'), { site });
-      box.append(new Gtk.LinkButton({ uri: url, label, tooltipText: url, halign: Gtk.Align.CENTER }));
-    }
     box.append(
       buildDisclosure(
         { icon: 'dialog-information-symbolic', title: _('Explanation from the agent') },

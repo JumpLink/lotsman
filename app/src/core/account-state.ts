@@ -39,6 +39,7 @@ import {
   noFile,
   readClaudeFile,
   removeEmpty,
+  whenStill,
   writeClaudeCopy,
   type FreeSpace,
   type ReadClaudeFile,
@@ -79,6 +80,8 @@ export interface PlaceOptions {
   readonly free?: FreeSpace;
   readonly budget?: number;
   readonly max?: number;
+  /** How long a file that changed has to be left alone before it is read again. */
+  readonly stillMs?: number;
   /** Stops the work; what was written goes. */
   readonly signal?: AbortSignal;
 }
@@ -146,28 +149,32 @@ export async function placeOnAccount(
     return { kept: null, older: null, cut: false, settle: () => {}, undo: () => {} };
 
   const slices = new Slices(signal);
-  const source = await readClaudeFile(dir, id, budget, slices);
-  const { bytes, cut, sessions } = source.choice;
-  if (bytes > max)
-    throw new Error(
-      fmt(
-        _(
-          'What the agent still knows word for word is {size}, and at most {max} can be copied. Send /compact here, then try again.',
-        ),
-        { size: diskText(bytes), max: diskText(max) },
-      ),
-    );
-  if ([...sessions].some((session) => session !== id))
-    throw new Error(_('The agent’s file of this chat belongs to another chat, so it is not copied.'));
-
-  // The agent takes the first file with the id, whatever folder of its own it is in.
-  const compared = new Map<string, Awaited<ReturnType<typeof beyondOf>>>();
-  for (const there of claudeDirsWith(to.claude, id))
-    compared.set(there, await beyondOf(there, id, source, slices));
-
   const above = folderAbove(path);
   const unfinished = `${path}${UNFINISHED}`;
-  await writeClaudeCopy(source, unfinished, cwd, slices, free);
+  const copy = async () => {
+    const source = await readClaudeFile(dir, id, budget, slices);
+    const { bytes, cut, sessions } = source.choice;
+    if (bytes > max)
+      throw new Error(
+        fmt(
+          _(
+            'What the agent still knows word for word is {size}, and at most {max} can be copied. Send /compact here, then try again.',
+          ),
+          { size: diskText(bytes), max: diskText(max) },
+        ),
+      );
+    if ([...sessions].some((session) => session !== id))
+      throw new Error(_('The agent’s file of this chat belongs to another chat, so it is not copied.'));
+
+    // The agent takes the first file with the id, whatever folder of its own it is in.
+    const compared = new Map<string, Awaited<ReturnType<typeof beyondOf>>>();
+    for (const there of claudeDirsWith(to.claude, id))
+      compared.set(there, await beyondOf(there, id, source, slices));
+
+    await writeClaudeCopy(source, unfinished, cwd, slices, free);
+    return { cut, compared };
+  };
+  const { cut, compared } = await whenStill(join(dir, `${id}.jsonl`), signal, copy, options.stillMs);
 
   const aside: { readonly path: string; readonly to: string; readonly beyond: Beyond }[] = [];
   const setAside = (file: string, beyond: Beyond): void => {

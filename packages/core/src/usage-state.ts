@@ -314,6 +314,8 @@ export interface UsageView {
   readonly contextFree: number | null;
   /** "62 % free" — of the window, or of the room before auto-compact under a context limit. */
   readonly context: string | null;
+  /** How many tokens of it are in use; `null` when unreported. Absent from an older host. */
+  readonly contextUsed?: number | null;
   /** The context window the agent last reported, in tokens; `null` when unreported. */
   readonly contextSize: number | null;
   /** The context limit the shares are measured against, when one is in effect and below the window. */
@@ -636,6 +638,7 @@ export function usageView(state: UsageState, now: Date, compactAt: number | null
     severity: worst(contextSeverity, limitPart),
     contextFree,
     context,
+    contextUsed: state.context?.used ?? null,
     contextSize,
     compactAt: limitedAt,
     contextSeverity,
@@ -654,6 +657,7 @@ export const NO_USAGE_VIEW: UsageView = {
   severity: 'normal',
   contextFree: null,
   context: null,
+  contextUsed: null,
   contextSize: null,
   compactAt: null,
   contextSeverity: 'normal',

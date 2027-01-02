@@ -74,7 +74,7 @@ export function serverAsk(name: string, why: string): PersonAsk {
 }
 
 /** Only the first choice itself is a yes: words typed instead of it are not. */
-export function serverAllowed(ask: PersonAsk, answer: AskAnswer): boolean {
+export function saidYes(ask: PersonAsk, answer: AskAnswer): boolean {
   return answer.choice && answer.text === ask.choices[0];
 }
 

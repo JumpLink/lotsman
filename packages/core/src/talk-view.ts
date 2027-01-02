@@ -10,8 +10,10 @@
 import { _, _n, fmt } from './i18n.ts';
 import { downloadingLine } from './model-download.ts';
 import type { HandsFreeState } from './hands-free.ts';
+import { heardBy } from './mic-view.ts';
 import type { PushToTalkState } from './push-to-talk.ts';
 import { speakableText } from './speakable.ts';
+import { spokenFragment } from './spoken-reply.ts';
 import { formatBytes, type RecognitionAvailability } from './transcribe.ts';
 import type { TranscriptItem } from './transcript-items.ts';
 import { failureText } from './turn-failure.ts';
@@ -58,6 +60,8 @@ export interface TalkFacts {
   readonly closed: string | null;
   /** Answers are written, not spoken. */
   readonly textOnly: boolean;
+  /** The service that hears, the conversation or what is dictated; `null` or absent: this device. */
+  readonly service?: string | null;
 }
 
 const OPEN = 'audio-input-microphone-symbolic';
@@ -68,7 +72,15 @@ const QUESTION = 'dialog-question-symbolic';
 const DOWNLOAD = 'folder-download-symbolic';
 
 export function talkControl(facts: TalkFacts): TalkControl {
+  const control = controlOf(facts);
+  const service = facts.conversation.kind === 'starting' ? null : (facts.service ?? null);
+  return { ...control, status: heardBy(service, control.status) };
+}
+
+function controlOf(facts: TalkFacts): TalkControl {
   const { conversation, dictation } = facts;
+  const service = facts.service ?? null;
+  const listening = service === null ? _('I am listening') : fmt(_('{service} listens…'), { service });
   const asks = facts.questions > 0;
   const question = _n('A question for you', '{count} questions for you', facts.questions);
   if (facts.closed !== null)
@@ -132,7 +144,7 @@ export function talkControl(facts: TalkFacts): TalkControl {
         return { status: _('Stops listening soon…'), ...end, motion: 'hear', ...open };
       if (conversation.partial !== '')
         return {
-          status: conversation.waiting ? _('Go on, or I send it') : _('I am listening'),
+          status: conversation.waiting ? _('Go on, or I send it') : listening,
           tap: _('Send now'),
           action: 'send',
           motion: 'hear',
@@ -141,7 +153,7 @@ export function talkControl(facts: TalkFacts): TalkControl {
       if (asks) return { status: fmt(question, { count: facts.questions }), ...end, motion: 'hear', ...open };
       if (facts.busy) return { status: _('Thinking… keep talking.'), ...end, motion: 'wait', ...open };
       return {
-        status: facts.textOnly ? _('Listening… I answer in writing.') : _('I am listening'),
+        status: facts.textOnly ? _('Listening… I answer in writing.') : listening,
         ...end,
         motion: 'hear',
         ...open,
@@ -266,7 +278,8 @@ export function talkWords({ items, pending, greeting, busy, person }: TalkWordsI
       said = [title, detail].filter(Boolean).join('\n');
       failed = true;
     }
-    if (item.kind === 'agent' && said === '') said = plain(item.text);
+    if (item.kind === 'agent' && said === '')
+      said = plain(item.fragment ? spokenFragment(item.fragment.data) : item.text);
     if (item.kind !== 'user') continue;
     if (item.from !== undefined || person?.(item.text) === false) {
       if (said === '') continue;

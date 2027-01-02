@@ -53,6 +53,11 @@ sliding it up under it, so the composer and the end of the transcript stay in vi
 ignore the key. Rebuild
 with `gjsify run build:app:dev` after a change; the entry always starts the newest bundle.
 
+## Pages of agents
+
+Whether the phone can open a page an agent made, how fast, and for how much memory:
+[a check of two files](../packages/page/README.md#can-this-device-open-a-page). It needs no checkout on the phone.
+
 ## The on-screen keyboard
 
 With a libpriel that has `PrielKeyboardInset` (JumpLink/priel#8), each window creates one and points

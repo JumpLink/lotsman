@@ -48,13 +48,16 @@ import {
   isAgentChild,
   type AgentRef,
   type AgentSource,
+  type FragmentAnswer,
   type SessionRecord,
   type TranscriptEntry,
 } from '@lotsman/session';
 
 import {
+  type ChatPages,
   COMPOSER_PAGES,
   composerView,
+  type ComposerView,
   WINDOW_SCOPE,
   _,
   staleAdapterNotice,
@@ -81,6 +84,7 @@ import {
   freeModelWarningDue,
   endsInFailure,
   endsUnanswered,
+  FragmentAnsweredError,
   goesAlong,
   IMAGE_MAX_COUNT,
   isCommandText,
@@ -105,6 +109,9 @@ import {
   missingFolderTitle,
   waitingToGoOn,
   type MissingFolder,
+  folderFixedText,
+  isLinkedWorktree,
+  loadsElsewhere,
   shortLivedFolder,
   gatherNodeMajor,
   questionLine,
@@ -114,6 +121,7 @@ import {
   providerOffered,
   dictationOffered,
   dictationView,
+  firstServiceNotice,
   missSentence,
   fmt,
   handsFree,
@@ -131,6 +139,7 @@ import {
   accountToGoOnWith,
   continueAfterLimit,
   continueAfterMemory,
+  endTasksQuestion,
   goOnWithLabel,
   type AccountChoice,
   sendAgainHint,
@@ -151,12 +160,17 @@ import {
   type SendNow,
   type SendQueue,
   SPOKEN_KIND,
+  spokenEntry,
   DICTATED_TURN_CONTEXT,
   dictationDraft,
   type DictationDraft,
   waitingPhrases,
   VOICE_TURN_CONTEXT,
+  onQuickModel,
+  talkModelBack,
+  talkModelStays,
   pushToTalk,
+  stuckNotice,
   readAloud,
   readAloudOffered,
   bindSpeech,
@@ -239,6 +253,8 @@ import {
   silenceNote,
   subagentReadOnly,
   type TurnState,
+  PAGE_SAY_MAX,
+  withPageWords,
 } from '@lotsman/core';
 
 import { ChatReset } from './chat-reset.ts';
@@ -250,6 +266,7 @@ import {
   NewChatCardView,
   proposalCaption,
   type McpDefaultsKeeper,
+  type StartFolderKeeper,
   type NewChatDeviceLabel,
 } from './new-chat-card.ts';
 import { UsageIndicator } from './usage-indicator.ts';
@@ -258,6 +275,7 @@ import { SignInDialog } from './sign-in-dialog.ts';
 import { AdapterDialog } from './adapter-dialog.ts';
 import { LoginDialog } from './login-dialog.ts';
 import type { ScrollAreaFactory } from './scroll-area.ts';
+import { TalkModel, type FastModelHost } from './talk-model.ts';
 import { VoiceDialogs } from './voice-dialogs.ts';
 import { waitingPage } from './waiting-page.ts';
 import { createOnboardingPage, type OnboardingPage } from './onboarding-page.ts';
@@ -401,6 +419,8 @@ export interface LotsmanChatOptions {
    * person's own.
    */
   readonly onFolderUsed?: (cwd: string) => void;
+  /** The one folder every new chat starts in, set on the card (ADR 0068). Absent: the card has no such switch. */
+  readonly startFolder?: StartFolderKeeper;
   /** Worktrees of their own for new chats (ADR 0060). Absent: the card has no such switch. */
   readonly ownFolder?: OwnFolderHost;
   /**
@@ -440,6 +460,8 @@ export interface LotsmanChatOptions {
   readonly saveAccount?: AgentSessionOptions['saveAccount'];
   /** The accounts a session's agent has, its own included; empty when there is nothing to choose. */
   readonly accountsFor?: (agent: AgentRef, model: string | null) => readonly AccountChoice[];
+  /** The ids of the models last used with an agent, newest first: they stand on top of a long model list. */
+  readonly recentModels?: (agentId: string) => readonly string[];
   /** The session goes on with another account. */
   readonly onAccount?: (sessionId: string, account: string | null) => void;
   /** The person moved it here, from an account whose allowance is used up. */
@@ -494,6 +516,16 @@ export interface LotsmanChatOptions {
   readonly mcpServers?: readonly McpServer[];
   /** What a supervised chat gets instead; see `AgentSessionOptions`. */
   readonly supervisedMcpServers?: readonly McpServer[];
+  /**
+   * The tool in one of them that shows data as a card: `showTool()` of `@lotsman/core`, in your server
+   * (ADR 0065). Absent: its calls are ordinary rows.
+   */
+  readonly showTool?: AgentSessionOptions['showTool'];
+  /**
+   * Opens the pages an agent shows with it (ADR 0066), for all chats of a window; goes with `showTool.pages`. Absent:
+   * a card with a page says that it can only be opened where the chat runs, as for a paired device's.
+   */
+  readonly pages?: ChatPages;
   /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
   readonly mcpDefaults?: readonly string[];
   /** Lets the person keep the new-chat card's switches as those names. Absent: the card does not offer it. */
@@ -741,6 +773,8 @@ export interface LotsmanChatOptions {
      */
     readonly textOnly?: boolean;
     readonly onTextOnly?: (on: boolean) => void;
+    /** May Lotsman offer a faster model when a conversation starts (`talk-model.ts`)? Absent: never. */
+    readonly fastModel?: FastModelHost;
   };
   /**
    * The talk view (ADR 0061, point 8.2): another face of the same chat, with the last exchange in large type and one
@@ -845,6 +879,11 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _freeModelLabel: Gtk.Label;
   declare readonly _freeModelConnect: Gtk.Button;
   declare readonly _freeModelDismiss: Gtk.Button;
+  /** The model a conversation left behind (`talk-model.ts`). */
+  declare readonly _talkModelNotice: Gtk.Box;
+  declare readonly _talkModelLabel: Gtk.Label;
+  declare readonly _talkModelBack: Gtk.Button;
+  declare readonly _talkModelDismiss: Gtk.Button;
   /** The rate-limit / model-refusal banner. Shown by `#renderLimitNotice` only. */
   declare readonly _limitNotice: Gtk.Box;
   declare readonly _limitHeading: Gtk.Label;
@@ -897,6 +936,7 @@ export class LotsmanChat extends Adw.Bin {
   /** Decides whether the toggle may go on: the voice must exist, after one explained download. */
   readonly #voice: VoiceGate | null;
   readonly #voiceDialogs = new VoiceDialogs();
+  #talkModel: TalkModel | null = null;
   /** Its own instance: the model question must not close a voice download's progress. */
   readonly #modelDialogs = new VoiceDialogs();
   /** A speech model is hundreds of MB: on mobile data the person is asked first (ADR 0010, point 14). */
@@ -938,7 +978,7 @@ export class LotsmanChat extends Adw.Bin {
   #told = 0;
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
   readonly #queue: SendQueue = sendQueue({
-    send: (text, queued, images, dictated, again, person) =>
+    send: (text, queued, images, dictated, again, person, answers) =>
       this.#startTurn(
         text,
         queued,
@@ -947,9 +987,11 @@ export class LotsmanChat extends Adw.Bin {
         again,
         // Only an act of the person's takes along what they wrote before.
         person ? this.#transcript.undelivered.filter(goesAlong) : [],
+        answers,
       ),
     onChange: (items) => {
       this.#composer?.setQueue(items, this.#spoken.graceEnds);
+      this.#transcript?.setWaitingAnswers(items.flatMap((item) => (item.answers ? [item.answers] : [])));
       this.#talk?.render();
       this.#sendNow.queueChanged();
       this.#hostActivity?.();
@@ -988,6 +1030,7 @@ export class LotsmanChat extends Adw.Bin {
           message.images ?? [],
           this.#dictatedNote(message.dictated === true),
           this.#steerId(message),
+          message.answers ?? null,
         ),
       taken: (message) => {
         this.#steered.push(message);
@@ -1007,6 +1050,22 @@ export class LotsmanChat extends Adw.Bin {
    * (`onDraftEmptied`), so a sentence typed afterwards is the person's own.
    */
   readonly #draftDictations: DictationDraft = dictationDraft();
+  readonly #pages: ChatPages | undefined;
+  readonly #leavePages: () => void;
+  /** What a page last put into the entry. */
+  #fromPage = '';
+  /** A page wants to say something to the agent (ADR 0066 point 5): it is the person's to send, change or delete. */
+  #takeFromPage(words: string): void {
+    if (words.length > PAGE_SAY_MAX) {
+      this.#briefHint(_('The page’s text is too long to add.'));
+      return;
+    }
+    // Only the entry shows what is in it before it goes out.
+    this.#talk?.show('text', false);
+    this.#composer.startDraft(withPageWords(this.#composer.text(), this.#fromPage, words));
+    this.#fromPage = words;
+    this.#briefHint(_('Added by the page, not sent yet.'));
+  }
   /** Words for the person to look at before they go: into the entry they have in front of them. */
   #insert(text: string): void {
     if (this.#talk?.shown === 'talk') this.#talk.view.putBack(text);
@@ -1152,6 +1211,7 @@ export class LotsmanChat extends Adw.Bin {
   /** The folder the waiting new chat will run in. */
   #waitingCwd: string | null = null;
   readonly #onFolderUsed: LotsmanChatOptions['onFolderUsed'];
+  readonly #startFolder: StartFolderKeeper | undefined;
   readonly #ownFolderHost: OwnFolderHost | undefined;
   /** What the waiting chat's folder offers for a worktree of its own, and what the person wants. */
   #ownFolder: OwnFolderChoice | null = null;
@@ -1225,6 +1285,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#offReason = options.noAgent?.sendReason;
     this.#newChat = options.newChat;
     this.#onFolderUsed = options.onFolderUsed;
+    this.#startFolder = options.startFolder;
     this.#ownFolderHost = options.ownFolder;
     this.#newSessionMemory = options.newSessionMemory ?? (() => EMPTY_NEW_SESSION_MEMORY);
     this.#onNewSessionUsed = options.onNewSessionUsed;
@@ -1235,6 +1296,7 @@ export class LotsmanChat extends Adw.Bin {
         this.#config.openPageAt(page, anchor);
       },
       onFolder: () => this.#chooseFolder(),
+      onStartFolder: (on) => this.#keepStartFolder(on),
       onOwnFolder: (on, branch) => {
         if (this.#ownFolder) this.#wantOwnFolder({ ...this.#ownFolder, on, branch });
       },
@@ -1299,8 +1361,17 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.textGuard ? { textGuard: options.textGuard } : {}),
       onSendAgain: (goOn) => (goOn ? this.#goOn() : this.#sendAgain()),
       onSendEarlier: (at) => this.#sendEarlier(at),
+      onAnswer: (answer, text) => this.#onAnswer(answer, text),
+      ...(options.pages ? { pages: { desk: options.pages, session: () => this.openSessionId } } : {}),
     });
+    this.#pages = options.pages;
+    this.#leavePages =
+      options.pages?.listen({
+        shows: (session) => session === this.openSessionId && !this.#unavailable && this.get_mapped(),
+        say: (text) => this.#takeFromPage(text),
+      }) ?? (() => undefined);
     this.#transcript.setCanSendAgain(this.#unavailable === undefined);
+    this.#transcript.setClosed(this.#unavailable);
     // **Named now rather than at `open()`.** A first prompt creates its session inside the
     // controller, so that path never calls `open()` — and a caption only `open()` filled would leave
     // the *first* answer of a new chat with a bare timestamp and no speaker. `open()` still overrides
@@ -1330,6 +1401,7 @@ export class LotsmanChat extends Adw.Bin {
       onMcpToggle: (name, on) => this.#agent.setMcpServer(name, on),
       onAccount: ({ account }) => void this.#accountChosen(account, false),
       accounts: () => this.#accounts(),
+      recentModels: () => options.recentModels?.(this.#agentIdNow) ?? [],
       // The card lists the sheet's rows, so it is redrawn whenever they are.
       onSettings: () => this.#renderCard(),
     });
@@ -1369,6 +1441,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.mcpServers || options.profile
         ? { mcpServers: options.mcpServers ?? options.profile?.mcpServers ?? [] }
         : {}),
+      ...(options.showTool ? { showTool: options.showTool } : {}),
       ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults } : {}),
       ...(options.mcpKnown ? { mcpKnown: options.mcpKnown } : {}),
       ...(options.ownMcpServers ? { ownMcpServers: options.ownMcpServers } : {}),
@@ -1433,7 +1506,7 @@ export class LotsmanChat extends Adw.Bin {
         onTasks: (view) => {
           this.#runningTasks = view.running.map((task) => task.title);
           this.#runningSubagents = view.running.flatMap((task) => task.childSessionId ?? []);
-          this.#composer?.setTasks(view);
+          this.#composer?.setTasks(view, this.#agent?.snapshot?.sessionId ?? null);
           this.#renderAdapterNotice();
           this.#hostActivity?.();
         },
@@ -1450,6 +1523,7 @@ export class LotsmanChat extends Adw.Bin {
           this.#config.setView(view);
           this.#composer.setInput(composerInput(this.#agent.snapshot, this.#unavailable));
           this.#renderFreeModelNotice();
+          this.#renderTalkModel();
           // Its button needs the model list, which arrives on this clock.
           this.#renderLimitNotice();
         },
@@ -1458,17 +1532,25 @@ export class LotsmanChat extends Adw.Bin {
     this.#transcript.setConfirmations(this.#agent.confirmations);
     // **Before the composer, because the composer's toggle exists only if this does.** The gate is
     // core's one function: an engine from the host, and a `voice` policy that does not say `off`.
-    this.#readAloud = readAloudOffered(options.speech, options.profile?.voice ?? null)
+    // Bound to this chat: an engine that may speak through a server checks the profile's
+    // `voice` policy itself and reports its fallback here (ADR 0022).
+    const speech = readAloudOffered(options.speech, options.profile?.voice ?? null)
+      ? bindSpeech(options.speech, {
+          voice: options.profile?.voice ?? null,
+          // On screen too: another voice than the chosen one, or none, needs a reason.
+          onNotice: (message) => {
+            this.#onNotice(message);
+            this.#briefHint(message, 8000);
+          },
+        })
+      : null;
+    this.#readAloud = speech
       ? readAloud({
-          // Bound to this chat: an engine that may speak through a server checks the profile's
-          // `voice` policy itself and reports its fallback here (ADR 0022).
-          engine: bindSpeech(options.speech, {
-            voice: options.profile?.voice ?? null,
-            onNotice: (message) => this.#onNotice(message),
-          }),
+          engine: speech,
           // Code, paths and URLs are shown, not read (ADR 0010 stage 1).
           dropInlineCode: true,
           dropPaths: true,
+          wait: sleep,
           onNotice: (message) => this.#onNotice(message),
           // Half duplex: the microphone closes while the first sentence of an answer is spoken.
           onSpeechStart: () => this.#handsFree?.speechStarted(),
@@ -1477,7 +1559,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#onReadAloudChanged = options.onReadAloud;
     this.#voice = this.#readAloud
       ? new VoiceGate({
-          setup: options.speechSetup,
+          setup: speech?.setup ?? options.speechSetup,
           confirm: (notice) => this.#voiceDialogs.confirm(notice, this),
           progress: this.#voiceDialogs.progressView(this),
           onChange: (on) => this.#applyReadAloud(on),
@@ -1493,7 +1575,24 @@ export class LotsmanChat extends Adw.Bin {
       ? pushToTalk({
           downloadConsent: this.#downloadConsent,
           recorder: options.dictation!.recorder,
-          transcriber: options.dictation!.transcriber,
+          // Bound to this chat, as the conversation below is.
+          transcriber:
+            options.dictation!.transcriber.bind?.({
+              voice: options.profile?.voice ?? null,
+              onNotice: (message) => {
+                this.#onNotice(message);
+                this.#briefHint(message, 8000);
+              },
+              onChange: () => this.#renderDictation(),
+              onStuck: async (reason, signal) => {
+                const close = (): void => this.#modelDialogs.close();
+                signal?.addEventListener('abort', close, { once: true });
+                const again = await this.#modelDialogs.confirm(stuckNotice(reason), this);
+                signal?.removeEventListener('abort', close);
+                return again;
+              },
+            }) ?? options.dictation!.transcriber,
+          agree: (service) => this.#modelDialogs.confirm(firstServiceNotice(service), this),
           voice: options.profile?.voice ?? null,
           ...(options.dictation!.terms ? { terms: options.dictation!.terms } : {}),
           ...(options.dictation!.lang ? { lang: options.dictation!.lang } : {}),
@@ -1521,10 +1620,22 @@ export class LotsmanChat extends Adw.Bin {
           },
         })
       : null;
-    this.#handsFree = handsFreeOffered(options.conversation?.engine, options.profile?.voice ?? null)
+    const hearing = options.conversation?.engine;
+    this.#handsFree = handsFreeOffered(hearing, options.profile?.voice ?? null)
       ? handsFree({
           downloadConsent: this.#downloadConsent,
-          engine: options.conversation!.engine,
+          // Bound to this chat as the voice is: whether a service may hear is its profile's `voice` policy.
+          engine:
+            hearing.bind?.({
+              voice: options.profile?.voice ?? null,
+              onNotice: (message) => {
+                this.#onNotice(message);
+                this.#briefHint(message, 8000);
+              },
+              onChange: () => this.#renderDictation(),
+            }) ?? hearing,
+          // What was heard when it broke off stands in the entry, to be sent or finished by hand.
+          onLost: (text) => this.#composer.insertAtCursor(text),
           voice: options.profile?.voice ?? null,
           // Half duplex: the microphone reopens only after the last sentence has been spoken.
           whenQuiet: () =>
@@ -1643,6 +1754,31 @@ export class LotsmanChat extends Adw.Bin {
           })
         : null;
     if (options.conversation?.textOnly === true) aloud?.setMuted(true);
+    if (this.#handsFree && options.conversation?.fastModel) {
+      this.#talkModel = new TalkModel({
+        host: options.conversation.fastModel,
+        parent: this,
+        view: () => this.#agent.configRow,
+        fresh: () => this.#agent.snapshot.startsConversation,
+        used: () => this.#agent.usage.contextUsed ?? null,
+        choose: (controlId, value) =>
+          this.#agent
+            .setConfigOption(controlId, value)
+            .catch((error: unknown) =>
+              this.#onNotice(
+                `the model was not changed: ${error instanceof Error ? error.message : String(error)}`,
+              ),
+            ),
+        record: (text) => {
+          if (this.#agent.snapshot.sessionId === null) return false;
+          this.appendHostItem({ type: 'talk-model', text }).catch((error: unknown) =>
+            this.#onNotice(String(error)),
+          );
+          return true;
+        },
+        onChange: () => this.#renderTalkModel(),
+      });
+    }
     if (this.#questions) {
       this.#agent.confirmations.subscribe(({ id, status }) => {
         if (status === 'pending') this.#questions?.tell(`confirmation ${id}`, waitsSentence());
@@ -1812,6 +1948,8 @@ export class LotsmanChat extends Adw.Bin {
           ),
         );
     });
+    this._talkModelBack.connect('clicked', () => void this.#talkModel?.back());
+    this._talkModelDismiss.connect('clicked', () => this.#talkModel?.dismiss());
     this._folderCreate.connect('clicked', () => this.#createFolder());
     this._folderChoose.connect('clicked', () => this.#chooseOtherFolder());
     this._folderWithout.connect('clicked', () => void this.restoreFolder(null, 'without'));
@@ -1856,6 +1994,18 @@ export class LotsmanChat extends Adw.Bin {
     return this.#talk?.view.parts ?? null;
   }
 
+  /** A hold is shown as a recording, or its words are being worked out. */
+  #dictating(): boolean {
+    const state = this.#dictation?.state;
+    return state?.kind === 'transcribing' || (state?.kind === 'recording' && state.held);
+  }
+
+  /** Who hears was chosen anew: what a press and a tap would do is asked again. */
+  hearingChanged(): void {
+    void this.#dictation?.refresh();
+    if (this.#hearingKnown) void this.#askHearing();
+  }
+
   /** Whether this computer can hear, asked again: a microphone may have been plugged in since. */
   async #askHearing(): Promise<void> {
     await this.#handsFree?.refresh();
@@ -1880,6 +2030,7 @@ export class LotsmanChat extends Adw.Bin {
         questions: this.#waits.size + this.#agent.confirmations.pending().length + this.#elsewhere.size,
         closed: this.#unavailable ?? null,
         textOnly: this.textOnly,
+        service: this.#dictating() ? (this.#dictation?.service ?? null) : hearing.service,
         // A press must record, never begin a second download beside the conversation's own.
         canHold: this.#dictation?.availability.kind === 'ready',
         quiet: hearing.active || this.recording,
@@ -1986,6 +2137,7 @@ export class LotsmanChat extends Adw.Bin {
    * view operation — no await, no failure path, no process to leak when a person clicks through a list.
    */
   open(record: SessionRecord): void {
+    this.#talkModel?.reset();
     // A login dialog is about the agent as it was; leaving for another session closes it.
     this.#login.close();
     this.#reset.close();
@@ -2043,6 +2195,7 @@ export class LotsmanChat extends Adw.Bin {
   newChat(): void {
     const chat = this.#newChat;
     if (!chat) return;
+    this.#talkModel?.reset();
     this.#failures.close();
     this.#readAloud?.stop();
     this.#openRecord = null;
@@ -2357,6 +2510,32 @@ export class LotsmanChat extends Adw.Bin {
         shortLived: shortLivedFolder(this.#waitingCwd),
       }),
     );
+    this.#renderStartFolder();
+  }
+
+  /** Not on a card an agent filled: its folder is for that one session. */
+  #renderStartFolder(): void {
+    const keeper = this.#filledIn ? undefined : this.#startFolder;
+    if (!keeper || this.#waitingCwd === null || !this.#newChat) return this.#card.setStartFolder(null);
+    const fixed = keeper.get();
+    this.#card.setStartFolder({
+      on: fixed === this.#waitingCwd,
+      detail:
+        fixed === null
+          ? _('New chats start in the folder used last.')
+          : fmt(_('New chats start in {folder}.'), { folder: displayCwd(fixed, this.#newChat.home) }),
+    });
+  }
+
+  #keepStartFolder(on: boolean): void {
+    try {
+      this.#startFolder?.keep(on ? this.#waitingCwd : null);
+    } catch (error) {
+      this.#onNotice(
+        `could not keep the starting folder: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    this.#renderStartFolder();
   }
 
   /**
@@ -2777,6 +2956,7 @@ export class LotsmanChat extends Adw.Bin {
     dictated = false,
     again: readonly string[] = [],
     along: readonly Undelivered[] = [],
+    answers: FragmentAnswer | null = null,
   ): void {
     // Whatever reached the queue by another road (a spoken line, a message queued before the lock): a
     // read-only chat starts no turn.
@@ -2800,13 +2980,23 @@ export class LotsmanChat extends Adw.Bin {
         ? { ats: [], images: [] }
         : this.#withPictures(along, images.length);
     const all = [...earlier.images, ...images];
-    this.#agent
-      .prompt(text, all, this.#dictatedNote(dictated), again, earlier.ats)
+    if (answers) this.#transcript.sendingAnswer(answers);
+    const sent = this.#agent.prompt(text, all, this.#dictatedNote(dictated), again, earlier.ats, answers);
+    sent
       .catch((error: unknown) => {
+        if (answers && (error as { code?: unknown } | null)?.code === 'answered') {
+          // Another window or device was faster. No turn began here, so nothing else sends what waits behind it.
+          this.#briefHint(new FragmentAnsweredError().message);
+          this.#queue.unblocked(this.#agent.snapshot.state);
+          return;
+        }
         // Reset from another window in the same moment: the message was not taken, so it is not lost here.
         if ((error as { code?: unknown } | null)?.code !== 'rewinding') throw error;
         this.#insert(text);
         this.#restoreImages(images);
+      })
+      .finally(() => {
+        if (answers) this.#transcript.answerSettled(answers);
       });
   }
 
@@ -2946,6 +3136,13 @@ export class LotsmanChat extends Adw.Bin {
     this.#submitOwn(continueAfterMemory());
   }
 
+  /** The person tapped an answer in a fragment (ADR 0065): a message of theirs, sent or queued like a typed one. */
+  #onAnswer(answer: FragmentAnswer, text: string): void {
+    if (this.#unavailable !== undefined) return;
+    this.#transcript.followEnd();
+    this.#queue.submit(text, this.#agent.snapshot.state, [], false, 'person', answer);
+  }
+
   /** A message of Lotsman's own words in the person's name, after they pressed for it. */
   #submitOwn(text: string): void {
     this.#transcript.followEnd();
@@ -2989,6 +3186,9 @@ export class LotsmanChat extends Adw.Bin {
     this.#asks.close('the chat was reset to an earlier message');
     this.#transcript.cutAt(result.point.at);
     const { items } = this.#transcript;
+    // Their files went with the lines.
+    const shown = new Set(items.map((item) => (item.kind === 'agent' ? item.fragment?.id : undefined)));
+    this.#pages?.close((card) => card.session === sessionId && !shown.has(card.fragment));
     this.#turnFailed =
       endsInFailure(items) ||
       this.#transcript.undelivered.some((one) => one.state === 'missed' && one.index === items.length - 1);
@@ -3019,6 +3219,7 @@ export class LotsmanChat extends Adw.Bin {
     const input = composerInput(snapshot, this.#unavailable);
     this.#composer.setInput(input);
     this.#transcript.setCanSendAgain(this.#unavailable === undefined);
+    this.#transcript.setClosed(this.#unavailable ?? notSendable(composerView(input)));
     this._writeToParent.visible =
       this.#isSubagent && this.#onWriteToParent !== undefined && composerView(input).writeToParent === true;
     // What waits is held from the first moment of a reset, the stopped turn's end included.
@@ -3037,11 +3238,13 @@ export class LotsmanChat extends Adw.Bin {
       ? _('Resetting the chat…')
       : snapshot.changingAccount
         ? _('Taking the chat to the other account…')
-        : snapshot.makingFolder
-          ? _('Making the working folder…')
-          : snapshot.settingUp || snapshot.waitsForSetup
-            ? _('Setting up the working folder…')
-            : composerView(input).turnNote;
+        : snapshot.changingFolder
+          ? _('Taking the chat to the other folder…')
+          : snapshot.makingFolder
+            ? _('Making the working folder…')
+            : snapshot.settingUp || snapshot.waitsForSetup
+              ? _('Setting up the working folder…')
+              : composerView(input).turnNote;
     // On another device the command is that one's own business, and so is not to wait for it.
     this._setupNotice.visible = snapshot.settingUp !== undefined || snapshot.waitsForSetup === true;
     this._setupCommand.label = snapshot.settingUp?.command ?? '';
@@ -3187,6 +3390,12 @@ export class LotsmanChat extends Adw.Bin {
     }
   }
 
+  /** The agent the model list is about: the open session's, else the one chosen for the new chat. */
+  get #agentIdNow(): string {
+    const chosen = this.#openRecord?.agent ?? this.#newChatAgents[this.#newChatAgentIndex]?.id;
+    return chosen ?? this.#loginAgent.id;
+  }
+
   /** The accounts the open session can be on, as they stand now; empty when there is nothing to choose. */
   #accounts(): readonly AccountChoice[] {
     const record = this.#openRecord;
@@ -3201,8 +3410,17 @@ export class LotsmanChat extends Adw.Bin {
   async changeAccount(account: string | null): Promise<boolean> {
     const session = this.openSessionId;
     if (session === null) return false;
+    // Only where a person can see it: a host that moves chats out of sight hears why this one stays.
+    const asks =
+      this.get_mapped() &&
+      this.#agent.tasksRunning &&
+      !this.turnRunning &&
+      !this.#agent.permissionWaiting &&
+      this.#runningTasks.length > 0;
+    if (asks && !(await this.#mayEndTasks())) return false;
+    if (this.openSessionId !== session) return false;
     try {
-      await this.moveToAccount(account);
+      await this.#agent.changeAccount(account, asks);
       return true;
     } catch (error) {
       const body = error instanceof Error ? error.message : String(error);
@@ -3215,6 +3433,83 @@ export class LotsmanChat extends Adw.Bin {
       dialog.present(this);
       return false;
     }
+  }
+
+  /** Why this chat cannot go on in another folder now, `null` when it can (ADR 0068). */
+  get folderFixed(): string | null {
+    const record = this.#openRecord;
+    if (record === null || this.#isSubagent) return folderFixedText('agent');
+    const { missingFolder, changesFolder } = this.#agent.snapshot;
+    if (missingFolder?.saved || missingFolder?.lost) return folderFixedText('own');
+    if (!loadsElsewhere(agentRefOf(record).id)) return folderFixedText('agent');
+    if (this.turnRunning || this.awaitingPerson)
+      return _(
+        'The agent is still working or waits for your answer. Change the folder when it has finished.',
+      );
+    // The process that runs the chats is from before this version.
+    return changesFolder
+      ? null
+      : _('Restart the app first: the part that runs the chats is still an older version.');
+  }
+
+  /**
+   * Go on in the folder `to` (ADR 0068). **Only for a person's choice.** Whether it is there now; a failure is said
+   * in a dialog, and the chat is where it was. Where its folder is gone, it is the choice the card offers.
+   */
+  async changeFolder(to: string): Promise<boolean> {
+    const session = this.openSessionId;
+    if (session === null) return false;
+    if (this.#missingFolder) {
+      await this.restoreFolder(to);
+      return this.openSessionId === session && this.#missingFolder === null;
+    }
+    const isIdle = !this.turnRunning && !this.#agent.permissionWaiting;
+    const asks = isIdle && this.#agent.tasksRunning && this.#runningTasks.length > 0;
+    if (asks && !(await this.#mayEndTasks('folder'))) return false;
+    if (this.openSessionId !== session) return false;
+    try {
+      await this.#agent.changeFolder(to, asks);
+      return true;
+    } catch (error) {
+      const body = error instanceof Error ? error.message : String(error);
+      if (this.openSessionId !== session) {
+        this.#onNotice(`could not change the folder: ${body}`);
+        return false;
+      }
+      const dialog = new Adw.AlertDialog({ heading: _('The folder was not changed'), body });
+      dialog.add_response('close', _('Close'));
+      dialog.present(this);
+      return false;
+    }
+  }
+
+  /**
+   * Go on in the folder `to`, which the person chose on a card the agent asked for (ADR 0068). The turn that asked
+   * ends for it. Throws why the chat stayed.
+   */
+  async moveToFolder(to: string): Promise<void> {
+    const session = this.openSessionId;
+    const asks = this.#agent.tasksRunning && this.#runningTasks.length > 0;
+    // Answered from another device, nobody may be here to see a dialog.
+    const isRefused = asks && (!this.get_mapped() || !(await this.#mayEndTasks('folder')));
+    if (isRefused)
+      throw new Error(_('Work still runs in the background. Change the folder when it has ended.'));
+    if (session === null || this.openSessionId !== session)
+      throw new Error(_('Another chat was opened meanwhile.'));
+    await this.#agent.changeFolder(to, asks, true);
+  }
+
+  /** Whether the person lets what runs in the background end for the change. Cancel is what Escape means. */
+  #mayEndTasks(change: 'account' | 'folder' = 'account'): Promise<boolean> {
+    const { heading, body, confirm } = endTasksQuestion(this.#runningTasks, change);
+    const dialog = new Adw.AlertDialog({ heading, body, defaultResponse: 'cancel', closeResponse: 'cancel' });
+    dialog.add_response('cancel', _('Cancel'));
+    dialog.add_response('end', confirm);
+    dialog.set_response_appearance('end', Adw.ResponseAppearance.DESTRUCTIVE);
+    return new Promise((resolve) => {
+      dialog.connect('response', (_dialog, response) => resolve(response === 'end'));
+      dialog.present(this);
+    });
   }
 
   /** The move alone, for a host: throws why the chat stayed where it was. */
@@ -3335,6 +3630,20 @@ export class LotsmanChat extends Adw.Bin {
       (needsProvider || this.#connectInWarning) && this._freeModelNotice.visible && this.#canConnect;
   }
 
+  /** After a conversation: the chat still has the model it got for talking, and one button takes it back. */
+  #renderTalkModel(): void {
+    const left = this.listening || this.#unavailable ? null : (this.#talkModel?.leftover ?? null);
+    this._talkModelNotice.visible = left !== null;
+    if (!left) return;
+    this._talkModelLabel.label = talkModelStays(left);
+    this._talkModelBack.label = talkModelBack(left);
+  }
+
+  /** A quick model answers here, so what needs more thought is for another session (ADR 0061, point 1.2). */
+  get onQuickModel(): boolean {
+    return onQuickModel(this.#agent.configRow);
+  }
+
   /**
    * Put up the dialog a failure has earned — **once per failure, and never a stale one.**
    *
@@ -3418,7 +3727,7 @@ export class LotsmanChat extends Adw.Bin {
       for (const entry of entries) {
         if (entry.kind !== SPOKEN_KIND) continue;
         this.#answerText = GLib.get_monotonic_time();
-        this.#readAloud?.feed(entry.text);
+        this.#readAloud?.feed(spokenEntry(entry));
       }
     this.#talk?.render();
     // Neither the person's own lines nor the host's: `streamed` counts what the *agent* said.
@@ -3458,12 +3767,15 @@ export class LotsmanChat extends Adw.Bin {
     const chosen = own?.on && this.#waitingCwd !== null ? this.#waitingCwd : record.cwd;
     this.#waitingCwd = null;
     this.#ownFolder = null;
-    if (this.#cwdChosen) {
+    // A worktree belongs to one piece of work, so the next chat starts where the one before did (ADR 0068).
+    if (this.#cwdChosen && !isLinkedWorktree(chosen)) {
       this.#lastCwd = chosen;
       this.#onFolderUsed?.(chosen);
     }
     if (own && !this.#filledIn) this.#ownFolderHost?.remember(own.offer, own.on);
-    if (!this.#filledIn)
+    this.#talkModel?.write();
+    // Nor is a model that was taken for talking.
+    if (!this.#filledIn && !this.#talkModel?.forTalking)
       this.#onNewSessionUsed?.({
         agent: agentRefOf(record),
         ...this.#agent.startedWith,
@@ -4185,10 +4497,10 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /** A line under the bar that goes away by itself. */
-  #briefHint(text: string): void {
+  #briefHint(text: string, ms = 3000): void {
     this.#setHint(text);
     if (this.#briefHintTimer) GLib.source_remove(this.#briefHintTimer);
-    this.#briefHintTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
+    this.#briefHintTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
       this.#briefHintTimer = 0;
       this.#setHint('');
       return GLib.SOURCE_REMOVE;
@@ -4231,13 +4543,36 @@ export class LotsmanChat extends Adw.Bin {
     return this.#handsFree !== null;
   }
 
-  /** The one switch behind `app.listen`, the mic tap and a later hardware key. */
-  toggleListening(): void {
+  /**
+   * The one switch behind `app.listen`, the mic tap and a later hardware key. `goesOn`: a conversation moves
+   * here from another chat, so there is nothing to ask before it.
+   */
+  toggleListening(goesOn = false): void {
     if (!this.#handsFree) return;
     // A recording from a hold is not a conversation: drop it before the mode takes the microphone.
     this.#dictation?.cancel();
+    if (this.#talkModel?.asking) {
+      this.#talkModel.notNow();
+      return;
+    }
+    if (!this.#handsFree.active) {
+      // The agent starts while the person reads or speaks: about two seconds the first words need not wait for.
+      // An older host does not know it, and what fails is the prompt's to tell.
+      if (!this.#unavailable) this.#agent.warmUp().catch(() => undefined);
+      const offer = goesOn || this.#unavailable ? null : (this.#talkModel?.offer() ?? null);
+      if (offer) {
+        void this.#talkModel!.ask(offer).then((goes) => {
+          if (goes && this.#handsFree?.active === false) this.#listen(this.#handsFree);
+        });
+        return;
+      }
+    }
+    this.#listen(this.#handsFree);
+  }
+
+  #listen(handsFree: HandsFree): void {
     try {
-      this.#switchListening(this.#handsFree);
+      this.#switchListening(handsFree);
     } finally {
       // And push to talk's model with it: a conversation has one of its own, and both together are
       // about 1.3 GB on a phone. After the switch, because freeing it must not delay the tap's answer.
@@ -4279,13 +4614,21 @@ export class LotsmanChat extends Adw.Bin {
         ? (GLib.get_monotonic_time() - this.#recordingSince) / 1_000_000
         : undefined;
       this.#composer.setDictation(
-        dictationView(this.#dictation.state, this.#dictation.availability, recorded),
+        dictationView(
+          this.#dictation.state,
+          this.#dictation.availability,
+          recorded,
+          this.#dictation.service ?? null,
+        ),
       );
     }
     if (this.#handsFree) {
       const handsState = this.#handsFree.state;
       this.#composer.setHandsFree(handsFreeView(handsState, this.textOnly));
-      this.#composer.setConversation(conversationView(handsState, turnRunning(this.#agent.snapshot.state)));
+      this.#composer.setConversation(
+        conversationView(handsState, turnRunning(this.#agent.snapshot.state), this.#handsFree.service),
+      );
+      this.#renderTalkModel();
     }
     this.#talk?.render();
   }
@@ -4453,6 +4796,7 @@ export class LotsmanChat extends Adw.Bin {
       this.#renderLimitNotice();
       return;
     }
+    this.#talkModel?.close();
     this.#readAloud?.stop();
     this.#dictation?.cancel();
     this.#handsFree?.stop('cancelled');
@@ -4590,6 +4934,8 @@ export class LotsmanChat extends Adw.Bin {
    * `StdioChannel.terminate` are both idempotent, so a second call costs nothing.
    */
   async shutdown(): Promise<void> {
+    this.#leavePages();
+    this.#talkModel?.close();
     // First, and not awaited: a voice outlives the widget that started it — the engine is the
     // host's — so a chat torn down mid-sentence would otherwise keep talking with nothing on screen.
     this.#readAloud?.stop();
@@ -4624,6 +4970,11 @@ export class LotsmanChat extends Adw.Bin {
     this.#transcript.release();
     releaseWidgets(this);
   }
+}
+
+/** Why the composer's button would not send now, or `undefined`. */
+function notSendable({ action, buttonEnabled, reason }: ComposerView): string | undefined {
+  return action === 'send' && !buttonEnabled ? reason : undefined;
 }
 
 /**
@@ -4671,6 +5022,10 @@ GObject.registerClass(
       'freeModelLabel',
       'freeModelConnect',
       'freeModelDismiss',
+      'talkModelNotice',
+      'talkModelLabel',
+      'talkModelBack',
+      'talkModelDismiss',
       'limitNotice',
       'limitHeading',
       'limitBody',

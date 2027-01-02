@@ -20,7 +20,8 @@ import Pango from '@girs/pango-1.0';
 
 import { _, markdownBlocks, plainText, type ResetRow, type TranscriptItem } from '@lotsman/core';
 
-import { boxedList, openMenu, rootPage } from './config-row.ts';
+import { openMenu, rootPage } from './config-row.ts';
+import { boxedList } from './menu-rows.ts';
 import { CSS } from './css.ts';
 import type { ScrollAreaFactory } from './scroll-area.ts';
 import { openSelectText } from './select-text.ts';

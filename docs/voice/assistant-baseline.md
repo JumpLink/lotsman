@@ -157,6 +157,93 @@ rights, not sound. `spoken-children.ts` drives the real window with a main sessi
 Only a room shows whether six words of a title are understood by ear, and whether "Einen Moment" after 4 s calms or
 annoys. Do Not Disturb and the lock were tried as values, not on a desktop that has them on.
 
+## The hosted voice
+
+**Against a stand-in, not against ElevenLabs.** Measured on 2027-01-02 with the part `voice` of the probe (load about 16 on
+20 threads), for slice 1 of [ADR 0069](../adr/0069-a-conversation-through-hosted-speech.md). The stand-in on this computer begins
+its answer after a fixed time and sends audio five times as fast as it sounds. So these numbers show what Lotsman adds, and how
+it behaves when something goes wrong. How fast the service is, and the phone, are not measured. Four answers of three sentences.
+
+| Step, seconds | Service begins after 0.30 | after 0.55 |
+|---|---|---|
+| First sentence written to its first sound | 0.32 (0.31 to 0.32) | 0.57 (0.56 to 0.57) |
+| Holes between sentences | none | none |
+| "Stopp" or a tap to silence | 0.001 | 0.001 |
+| The first request is never answered: first sound | 1.8 | 2.1 |
+| No request is answered: the local voice begins | 4.0 | 4.0 |
+| Credit used up: the local voice begins | 0.01 | 0.01 |
+| Connection lost in the first sentence: the local voice begins | 2.4 | 2.6 |
+
+- 0.55 is what Sprechstunde measured with another service. Lotsman adds about 0.02.
+- The sound itself begins a little later than here: the player needs up to 0.1 to start. Tried with `pw-cat` of PipeWire 1.6.12 on
+  an audio server of its own without a device: 2.0 of audio are over after 2.1, a hole of 1.0 in the input does no harm, it takes
+  about 1.4 ahead, and after being killed it is gone in 0.002.
+- Not tried: whether `eleven_v4_turbo` answers at this address, its byte order, how sentences join, and the phone's audio server
+  under load.
+
+## The hosted conversation
+
+**Against stand-ins, not against the services.** Measured on 2027-01-02 with the part `talk` of the probe (load 8 to 15 on
+20 threads), for slice 2 of ADR 0069: hearing and the voice of ElevenLabs over real sockets on this computer, microphone closed
+while Lotsman speaks, patience *Normal*, four questions each. **Assumed, and not known:** a word is written down 0.15 after it
+was said; a turn ends after 0.40 (elbic), 0.60 (Mistral) or 0.65 (ElevenLabs) of silence, from what their docs say about the
+shortest pause; the voice begins after 0.55. The agent takes 0.6 to its first word and writes 28 words a second. The recogniser
+of this device is a stand-in too, which loads for 2.0. So the columns compare the assumptions, not the vendors.
+
+| Step, seconds | elbic | Mistral | ElevenLabs |
+|---|---|---|---|
+| Last word to message sent | 0.65 (0.55 to 0.66) | 1.00 (1.00 to 1.01) | 0.90 (0.85 to 0.96) |
+| **Last word to first sound** | **1.89 (1.79 to 1.89)** | **2.24 (2.23 to 2.24)** | **2.14 (2.08 to 2.20)** |
+| End of answer to listening again | 0.26 | 0.27 | 0.27 |
+| Connection cut in the middle of a sentence: sent whole after | 0.64 | 0.95 | 0.85 |
+| Service silent from the middle of a sentence on: this device sends it whole after | 4.7 | 5.0 | 4.7 |
+| Credit used up: this device sends it whole after | 2.6 | 2.5 | 2.5 |
+
+- Tap to listening took 0.01; what is said before the connection stands is kept.
+- One connection served each conversation, no model was loaded here for it, and it took 6 to 7 MB.
+- Mistral's turn has 0.3 more in it than its pause: the last words are asked for and come after it.
+- With the recogniser here, the step "last word to message" takes 2.86 at *Normal*.
+- The target of ADR 0069 is 2.0 to the first sound. Lotsman's own time is small; whether it is met is up to the service's patience and the agent.
+- Not tried: the services, a room, the phone, how often a service ends a turn too early.
+
+## What Lotsman adds around the agent
+
+Measured on 2027-01-02 with `app/tests/probes/talk-path.ts` (load 29 to 42 on 20 threads), for point 9 of ADR 0069: the real chat on a
+session host behind its link, hearing and voice as stand-ins. The agent is a stand-in too and takes 0.8 s to start and 1.1 s to open
+a session, as Claude did (below). One run each, so read them as sizes, not as exact values.
+
+| Milliseconds | | Before | Now |
+|---|---|---|---|
+| The service's end of turn to the message at the agent | first message of a new chat | 2070 | **1142** |
+| | first message after the agent rested | 2039 | **30** |
+| | every other one | 27 to 40 | 31 to 37 |
+| End of the first sentence to the request for its sound | more text follows at once | 20 | 29 |
+| | the answer is one sentence | 75 | 61 to 105 |
+| | **one sentence, then 3 s of work** | 3023 | **340** |
+
+- **Before, the agent started with the first message.** Now it starts at the tap on the conversation, and the session is loaded then. A new
+  chat still opens its session with the first message, because folder, model and servers can be changed until then: that is what is left there.
+  The stand-in has three seconds between the tap and the first words; somebody who speaks at once waits for the rest.
+- **A last sentence used to wait for the next word or the end of the turn.** "Ich prüfe das kurz." was said after the work. Now 0.2 s without
+  new text are enough. "z. B.", "3." and the like still wait.
+- The rest is small and stays: a message goes out with the next piece of microphone sound (about 20), and the link and the log of the
+  stand-in are in the numbers.
+
+**Claude Haiku 5.5 at low effort**, one short run on the same day through its real adapter (load 18 to 21), with the main session's instructions, the talking
+context and Lotsman's tools:
+
+| Milliseconds | New session | After a rest |
+|---|---|---|
+| Start of the agent | 761 | 844 |
+| Open the session | 917 | 1135 |
+| Set model and effort | 123 | 104 |
+| First message to first word | 2212 | 1921 |
+| The next ones | 994, 618, 667 | 671 |
+| Last word to the end of the turn | 32 to 47 | |
+
+Short answers were whole after 750 to 1150. The first message of a process is the slow one. Not measured: the same with a strong model, a long
+conversation, the phone.
+
 ## What follows
 
 As of before slice 1:
@@ -173,4 +260,4 @@ PIPEWIRE_REMOTE=/nonexistent PULSE_SERVER=unix:/nonexistent ./node_modules/.bin/
 ```
 
 Parts: `hear`, `answer`, `interrupt`; options in the file's head. It needs the models of a Lotsman that has spoken once.
-`command` and `echo` for the command words, `question` for spoken questions. `voice-gaps.ts` needs a display (`headless-run`).
+`voice` for the hosted voice and `talk` for a whole hosted conversation, both without models. `command` and `echo` for the command words, `question` for spoken questions. `voice-gaps.ts` and `talk-path.ts` need a display (`headless-run`).

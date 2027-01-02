@@ -527,7 +527,13 @@ export type NewChatCardRow =
       readonly value: string | null;
     }
   | { readonly kind: 'pending'; readonly title: string; readonly value: string }
-  | { readonly kind: 'folder'; readonly title: string; readonly value: string };
+  | {
+      readonly kind: 'folder';
+      readonly title: string;
+      /** The last part of the path: what a person knows the folder by. */
+      readonly name: string;
+      readonly value: string;
+    };
 
 export interface NewChatCard {
   readonly rows: readonly NewChatCardRow[];
@@ -539,6 +545,13 @@ const shortLivedLine = (why: ShortLived): string =>
   why === 'worktree'
     ? _('A git worktree. If it is removed, this chat loses its folder.')
     : _('A temporary folder. If it is cleaned up, this chat loses its folder.');
+
+/** `path` as `displayCwd` gives it, by its last part. */
+export function folderName(path: string): string {
+  if (path === '~') return _('Home folder');
+  const plain = path.replace(/\/+$/, '');
+  return plain.slice(plain.lastIndexOf('/') + 1) || path;
+}
 
 /**
  * The card's rows, **from the composer's own settings sheet** (`composerSettings`): model, effort,
@@ -556,6 +569,16 @@ export function newChatCard(input: {
 }): NewChatCard {
   const rows: NewChatCardRow[] = [];
   const pages = input.settings.rows;
+  // First: whoever overlooks it has an agent at work in the wrong project (ADR 0068).
+  if (input.folder !== null) {
+    const lasts = input.shortLived ? shortLivedLine(input.shortLived) : null;
+    rows.push({
+      kind: 'folder',
+      title: _('Folder'),
+      name: folderName(input.folder),
+      value: lasts === null ? input.folder : `${input.folder}\n${lasts}`,
+    });
+  }
   if (!pages.some((row) => row.page === 'model' || row.page === 'more')) {
     rows.push({
       kind: 'pending',
@@ -564,14 +587,6 @@ export function newChatCard(input: {
     });
   }
   for (const row of pages) rows.push({ kind: 'page', page: row.page, title: row.title, value: row.value });
-  if (input.folder !== null) {
-    const lasts = input.shortLived ? shortLivedLine(input.shortLived) : null;
-    rows.push({
-      kind: 'folder',
-      title: _('Folder'),
-      value: lasts === null ? input.folder : `${input.folder}\n${lasts}`,
-    });
-  }
   const parts = [input.agentLabel];
   for (const row of pages) {
     if (row.value === null) continue;

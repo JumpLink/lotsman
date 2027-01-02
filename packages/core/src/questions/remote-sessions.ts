@@ -22,15 +22,21 @@ import {
   archivedIds,
   byRecency,
   isAgentChild,
+  isFavourite,
+  isPageName,
   type Delivery,
   type EntryKind,
+  type EntryFragment,
   type EntryNotice,
+  type FragmentAnswer,
   type ListedSession,
   type TranscriptEntry,
   type TranscriptTail,
   type TurnFailure,
 } from '@lotsman/session';
 
+import { readAnswer } from '../fragment/answer.ts';
+import { readFragment } from '../fragment/fragment.ts';
 import { isAvatarGlyph } from '../naming.ts';
 
 export const METHOD_SESSIONS = 's.list';
@@ -44,6 +50,7 @@ const LIST_MAX = 500;
 const REASON_MAX = TEXT_MAX;
 /** How many messages one line may speak of. */
 const DELIVERY_MAX = 100;
+const FRAGMENT_ID_MAX = 300;
 
 export type RemoteActivity = 'waiting' | 'running';
 
@@ -67,6 +74,9 @@ export interface WireSession {
   readonly archived?: true;
   /** The device that asked for the list may archive and delete it. Absent also: a Lotsman from before that. */
   readonly mayArchive?: true;
+  /** A favourite there (ADR 0067), and whether the device that asked may change that. Absent also: an older Lotsman. */
+  readonly favourite?: true;
+  readonly mayFavourite?: true;
   /**
    * Set when another device took this session over (ADR 0040): where it went. `device` is `here` for
    * the device that asked for the list, otherwise a paired device's id. Display only.
@@ -92,6 +102,10 @@ export interface WireEntry {
   readonly failure?: TurnFailure;
   readonly notice?: EntryNotice;
   readonly delivery?: Delivery;
+  /** What the agent showed (ADR 0065). `data` is checked by whoever draws it (`readFragment`). */
+  readonly fragment?: EntryFragment;
+  /** The fragment this message answers. */
+  readonly answers?: FragmentAnswer;
 }
 
 export interface WireTranscript {
@@ -122,7 +136,11 @@ export function toWireSession(
   activity?: RemoteActivity,
   reader?: string,
   mayRestart = false,
-  shelf: { readonly archived?: boolean; readonly mayArchive?: boolean } = {},
+  shelf: {
+    readonly archived?: boolean;
+    readonly mayArchive?: boolean;
+    readonly mayFavourite?: boolean;
+  } = {},
 ): WireSession {
   const parentDevice =
     record.parent === undefined || record.parentDevice === undefined
@@ -143,6 +161,8 @@ export function toWireSession(
     ...(mayRestart ? { mayRestart: true as const } : {}),
     ...(shelf.archived ? { archived: true as const } : {}),
     ...(shelf.mayArchive ? { mayArchive: true as const } : {}),
+    ...(isFavourite(record) && !shelf.archived ? { favourite: true as const } : {}),
+    ...(shelf.mayFavourite ? { mayFavourite: true as const } : {}),
     ...(record.movedTo !== undefined
       ? {
           movedTo: {
@@ -167,8 +187,11 @@ export function wireListed(
   archived: ReadonlySet<string> = archivedIds(records),
 ): ListedSession[] {
   const sessions = records.filter((record) => !isAgentChild(record));
+  const listed = sessions.filter(({ id }) => !archived.has(id));
   const own = [
-    ...sessions.filter(({ id }) => !archived.has(id)),
+    // However old: they are the ones that always stay in sight.
+    ...listed.filter(isFavourite),
+    ...listed.filter((record) => !isFavourite(record)),
     ...sessions.filter(({ id }) => archived.has(id)),
   ];
   const subagents = records.filter((record) => isAgentChild(record)).sort(byRecency);
@@ -177,7 +200,7 @@ export function wireListed(
 
 /** One line of a record as it may cross: the line's own text and a tool line's head, nothing else. */
 export function toWireEntry(entry: TranscriptEntry): WireEntry {
-  const { tool, failure, notice, delivery } = entry;
+  const { tool, failure, notice, delivery, fragment, answers } = entry;
   const pictures = entry.images?.length ?? entry.picturesLeft ?? 0;
   return {
     kind: entry.kind,
@@ -219,6 +242,9 @@ export function toWireEntry(entry: TranscriptEntry): WireEntry {
     ...(delivery
       ? { delivery: { of: delivery.of.slice(0, DELIVERY_MAX), state: cap(delivery.state, 40) } }
       : {}),
+    // Shown to the person, so it is no tool input that stays here.
+    ...(fragment ? { fragment: { ...fragment } } : {}),
+    ...(answers ? { answers: { fragment: answers.fragment, values: [...answers.values] } } : {}),
   };
 }
 
@@ -255,6 +281,8 @@ export function transcriptEntryOf(entry: WireEntry): TranscriptEntry {
     ...(entry.failure ? { failure: { ...entry.failure } } : {}),
     ...(entry.notice ? { notice: { ...entry.notice } } : {}),
     ...(entry.delivery ? { delivery: { ...entry.delivery } } : {}),
+    ...(entry.fragment ? { fragment: { ...entry.fragment } } : {}),
+    ...(entry.answers ? { answers: { ...entry.answers } } : {}),
   };
 }
 
@@ -275,12 +303,15 @@ function wireMovedTo(value: unknown): { movedTo?: WireSession['movedTo'] } {
 /** A line's extras from a peer, each one whole or dropped: the line itself is still worth showing. */
 function wireExtras(
   e: Record<string, unknown>,
-): Pick<WireEntry, 'prompt' | 'pictures' | 'failure' | 'notice' | 'delivery'> {
+): Pick<WireEntry, 'prompt' | 'pictures' | 'failure' | 'notice' | 'delivery' | 'fragment' | 'answers'> {
   const { prompt, pictures } = e;
   const failure = e['failure'] as Record<string, unknown> | null | undefined;
   const notice = e['notice'] as Record<string, unknown> | null | undefined;
   const delivery = e['delivery'] as Record<string, unknown> | null | undefined;
   const of = delivery?.['of'];
+  const fragment = e['fragment'] as Record<string, unknown> | null | undefined;
+  const shown = e['kind'] === 'agent' ? readFragment(fragment?.['data']) : null;
+  const answers = e['kind'] === 'user' ? readAnswer(e['answers']) : null;
   const count = Number.isInteger(pictures) && (pictures as number) > 0 ? (pictures as number) : 0;
   return {
     ...(e['kind'] === 'user' && prompt === true ? { prompt: true as const } : {}),
@@ -312,6 +343,17 @@ function wireExtras(
     of.every(isDate)
       ? { delivery: { of, state: delivery['state'] } }
       : {}),
+    // One this version cannot read is its text. The data is what the check built, not what was sent.
+    ...(shown && isText(fragment?.['id'], FRAGMENT_ID_MAX)
+      ? {
+          fragment: {
+            id: fragment['id'],
+            data: shown,
+            ...(isPageName(fragment['page']) ? { page: fragment['page'] } : {}),
+          },
+        }
+      : {}),
+    ...(answers ? { answers } : {}),
   };
 }
 
@@ -340,6 +382,8 @@ export function parseWireSessions(value: unknown): WireSession[] | null {
       ...(v['mayRestart'] === true ? { mayRestart: true as const } : {}),
       ...(v['archived'] === true ? { archived: true as const } : {}),
       ...(v['mayArchive'] === true ? { mayArchive: true as const } : {}),
+      ...(v['favourite'] === true ? { favourite: true as const } : {}),
+      ...(v['mayFavourite'] === true ? { mayFavourite: true as const } : {}),
       ...wireMovedTo(v['movedTo']),
       // An icon off the list is dropped, not refused: the row keeps its hashed symbol.
       ...(isAvatarGlyph(v['icon']) ? { icon: v['icon'] } : {}),
@@ -450,6 +494,8 @@ export interface SessionFetcher {
   /** The same array as last time when nothing changed there (`KnownLists`); not to be written to. */
   listSessions(device: string): Promise<WireSession[]>;
   readSession(device: string, id: string, after?: number): Promise<WireTranscript>;
+  /** One piece of a page there, unchecked (`fetchPage`). Absent: no page comes this way. */
+  readPagePiece?(device: string, id: string, page: string, at: number): Promise<unknown>;
 }
 
 /** One device's sessions as the viewer last heard them. */

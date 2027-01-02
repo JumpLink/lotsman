@@ -170,3 +170,114 @@ jobs:
 
       - name: The example app embeds the packed packages
         run: scripts/check-embed-host
+
+  # A page in its box, for real (ADR 0066): bubblewrap, a systemd scope and WebKitGTK. Not in a container like the jobs
+  # above: that has no user manager and may not make namespaces. Nothing here can be skipped; what is missing is red.
+  page-box:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install system prerequisites
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends bubblewrap gjs gir1.2-adw-1 gir1.2-gtk-4.0 \
+            gir1.2-webkit-6.0 adwaita-icon-theme fonts-dejavu-core dbus-user-session weston
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Cache gjsify tarball store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/gjsify/tarballs
+          key: gjsify-tarballs-${{ hashFiles('gjsify-lock.json') }}
+          restore-keys: gjsify-tarballs-
+
+      - name: Install the toolchain and the dependencies
+        run: |
+          npm install -g "@gjsify/cli@$(node -p "require('./app/package.json').devDependencies['@gjsify/cli']")"
+          gjsify install --immutable
+
+      - name: Build the viewer and the test programs
+        run: |
+          gjsify workspace @lotsman/page build
+          gjsify workspace @lotsman/page build:tests
+
+      - name: A screen, and what this runner has
+        run: |
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          { echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"; echo "WAYLAND_DISPLAY=page-test"; } >>"$GITHUB_ENV"
+          bwrap --version; gjs --version; systemctl --version | head -1
+          dpkg-query -W libwebkitgtk-6.0-4 libgtk-4-1 libadwaita-1-0
+          nohup weston --backend=headless --socket=page-test --width=1280 --height=1024 >/tmp/weston.log 2>&1 &
+          for _ in $(seq 50); do [ -S "$XDG_RUNTIME_DIR/page-test" ] && exit 0; sleep 0.1; done
+          cat /tmp/weston.log; exit 1
+
+      # Ubuntu's AppArmor profile for bubblewrap allows a box and none inside it, and WebKit makes one of its own.
+      # So there is no page on an Ubuntu as it comes, and the reason has to be the right one.
+      - name: Ubuntu as it comes has no page, and says why
+        working-directory: packages/page
+        run: |
+          said=$(timeout 60 gjs -m dist/tests/caller.gjs.mjs dist/lotsman-page-viewer.gjs.mjs tests/pages/misbehave.html || true)
+          echo "$said"
+          grep -qx '{"why":"no-page","problem":"box"}' <<<"$said"
+
+      - name: Page tests in the box (gjs + node)
+        run: |
+          sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict
+          gjsify workspace @lotsman/page test:box || { cat /tmp/weston.log; exit 1; }
+
+  # The same tests in an installed Flatpak, where the box is Flatpak's own (ADR 0066). A small app with the rights of our
+  # manifest: the whole Lotsman takes a quarter of an hour to build and is started by the release workflow.
+  page-flatpak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Install system prerequisites
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends flatpak dbus dbus-user-session gjs gir1.2-gtk-4.0 jq weston
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Cache gjsify tarball store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/gjsify/tarballs
+          key: gjsify-tarballs-${{ hashFiles('gjsify-lock.json') }}
+          restore-keys: gjsify-tarballs-
+
+      - name: Install the toolchain and the dependencies
+        run: |
+          npm install -g "@gjsify/cli@$(node -p "require('./app/package.json').devDependencies['@gjsify/cli']")"
+          gjsify install --immutable
+
+      - name: Install the runtime the manifest names
+        run: |
+          sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install --system --noninteractive flathub \
+            "$(jq -r '.runtime + "//" + ."runtime-version"' eu.jumplink.Lotsman.json)" >/dev/null
+          flatpak --version; flatpak list --runtime --columns=ref,size
+
+      - name: A screen
+        run: |
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          { echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"; echo "WAYLAND_DISPLAY=page-test"; } >>"$GITHUB_ENV"
+          nohup weston --backend=headless --socket=page-test --width=1280 --height=1024 >/tmp/weston.log 2>&1 &
+          for _ in $(seq 50); do [ -S "$XDG_RUNTIME_DIR/page-test" ] && exit 0; sleep 0.1; done
+          cat /tmp/weston.log; exit 1
+
+      - name: Page tests in a Flatpak (gjs)
+        run: dbus-run-session -- gjsify workspace @lotsman/page test:flatpak || { cat /tmp/weston.log; exit 1; }

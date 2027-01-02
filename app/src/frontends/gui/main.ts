@@ -76,6 +76,7 @@ import {
   compareAdapterStamps,
   emptyStateView,
   gatherCwdFacts,
+  isLinkedWorktree,
   holdGesture,
   listenSwitch,
   isSandboxed,
@@ -103,17 +104,21 @@ import {
   PROCESSOR_FINE,
   type SessionOfGroup,
   readLeftOvers,
+  recentModels,
   MEMORY_FINE,
   type MemoryWatchState,
   relayTunnel,
   serveHostLink,
   vouchedIn,
   noWindow,
+  type CopyReply,
+  type CopyRequest,
   type OfferAnswer,
   type SessionOffer,
   type TakeOverHost,
   transcriptHistory,
   type SessionShelf,
+  speechNeedsKey,
 } from '@lotsman/core';
 import { DeviceLooks } from '../../core/device-looks.ts';
 import { devicePaths } from '../../core/devices-state.ts';
@@ -190,24 +195,33 @@ import {
   folderSetupOf,
   wantsOwnFolder,
   withLastCwd,
+  withStartFolder,
   withFolderSetup,
   withOwnFolder,
   withNewChatMemory,
   autoAfterRestart,
   keepsArchivedFolders,
   withArchivedFoldersKept,
+  withAutoArchive,
+  autoArchiveDays,
   withAutoAfterRestart,
   withPermissionMode,
   withDictationAutoSend,
   withReadAloud,
   conversationPatienceSetting,
+  offersFastModel,
   promisedNoticesSetting,
   withConversationPatience,
+  withFastModelOffer,
   withPromisedNotices,
   withMainFace,
   withTextOnly,
   type MainFace,
+  dictationAgreed,
+  hearingSetting,
   speechSetting,
+  withDictationAgreed,
+  withHearing,
   withSpeech,
   agentUpdatesSetting,
   memoryAgentSetting,
@@ -236,10 +250,11 @@ import { WaitingStarts } from '../../core/waiting-starts.ts';
 import { modelPolicyFromHook } from './model-policy-hook.ts';
 import { dictationFromHook } from './dictation-hook.ts';
 import { installHoldActions, installListenAction } from './hold-actions.ts';
-import { realDictation } from './dictation-engine.ts';
+import { realDictation, withHostedHearing } from './dictation-engine.ts';
 import { appSpeechFromHook } from './speech-hook.ts';
-import { realSpeech, withHostedSpeech } from './speech-engine.ts';
-import { cachedKeyring } from './speech-keyring.ts';
+import { checkSpeechKey, elevenLabsVoices, realSpeech, sayOnce, withHostedSpeech } from './speech-engine.ts';
+import { settingsCopyHost, type CopyWindow } from './settings-copy-host.ts';
+import { cachedKeyring, storedAccess } from './speech-keyring.ts';
 import { loadPriel } from './priel.ts';
 import type { AccountsPageActions } from './accounts-page.ts';
 import { MainWindow, type FoundAgent } from './window.ts';
@@ -281,6 +296,7 @@ import {
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { installSessionScopes } from '../../core/session-scopes.ts';
 import { keptFolders, withKept, type ArchivedFolders } from '../../core/archived-folders.ts';
+import type { AutoArchive } from '../../core/auto-archive.ts';
 import { FolderKeeper, settleFolders } from '../../core/folder-keeper.ts';
 import { OwnFolders, tidyOwnFolders } from '../../core/own-folders.ts';
 import { installSessionTmp, sessionFolders } from '../../core/session-tmp.ts';
@@ -296,6 +312,7 @@ import { listenForCallback, openInBrowser } from './mcp-login.ts';
 import { mcpRequestHost } from './mcp-requests.ts';
 import { runRequestHost } from './run-requests.ts';
 import { APP_ID, APP_NAME, APP_VERSION } from './constants.ts';
+import { windowPages } from './pages.ts';
 import { selfControlHost } from './self-control-host.ts';
 
 // Pin GTK 4 before libadwaita pulls it in; keep the import referenced. Without this the import looks
@@ -414,15 +431,20 @@ const STAND_IN_CHOICES: NewChatAgent[] = [
  */
 const facts = gatherCwdFacts(process.env);
 const cwd = resolveCwd({ ...process.env, ...(hooks.cwd ? { LOTSMAN_CWD: hooks.cwd } : {}) }, facts);
+const loadStartFolder = (): string | null => readSettings(paths.settingsFile).settings.startFolder ?? null;
+const saveStartFolder = (path: string | null): { readonly backup: string | null } =>
+  saveSettings(paths.settingsFile, withStartFolder(readSettings(paths.settingsFile).settings, path));
 /** What New chat remembered (ADR 0021 stage 1): the agent used last, per agent its model and effort. */
 const savedNewChat = readSettings(paths.settingsFile).settings.newChat;
 /**
  * Where a new chat starts, looked up for each one, since a folder may be removed while the window runs: the
  * person's last choice that is still there unless a hook or `LOTSMAN_CWD` pins one, else `cwd`, else home.
  */
+const pinnedFolder = Boolean(hooks.cwd || process.env['LOTSMAN_CWD']);
 function newChatFolder(start: string): string {
-  const pinned = hooks.cwd || process.env['LOTSMAN_CWD'];
-  const chosen = pinned ? null : defaultFolder(readSettings(paths.settingsFile).settings, facts.exists);
+  const chosen = pinnedFolder
+    ? null
+    : defaultFolder(readSettings(paths.settingsFile).settings, facts.exists, isLinkedWorktree);
   return chosen ?? (facts.exists(start) ? start : (facts.home ?? start));
 }
 
@@ -455,19 +477,45 @@ const modelPolicy = modelPolicyFromHook(hooks.modelPolicy ?? []);
  */
 let speechProvider = speechSetting(readSettings(paths.settingsFile).settings);
 const speechKeys = cachedKeyring();
+const speechAccess = storedAccess(speechKeys);
+/** Who hears (ADR 0069); `null`: this device. Read like `speechProvider`. */
+let hearing = hearingSetting(readSettings(paths.settingsFile).settings);
+/** The service the person let write down what they dictate. */
+let dictates = dictationAgreed(readSettings(paths.settingsFile).settings);
 const hookSpeech = appSpeechFromHook(hooks.speech ?? false, hooks.speechVoice);
 const speech =
   hookSpeech ??
   withHostedSpeech(await realSpeech(), {
     settings: () => speechProvider,
-    key: (settings) => speechKeys.lookup(settings.provider),
+    access: async ({ provider }) => (speechNeedsKey(provider) ? speechAccess(provider) : null),
   });
 /**
  * Push to talk: the real engine (`dictation-engine.ts`: gjsify recognition plus microphone); where the
- * sherpa backend or model is missing the button is offered disabled with the reason in its tooltip.
+ * sherpa backend or model is missing the button is offered disabled with the reason in its tooltip. A service
+ * that hears (ADR 0069) stands in front of it.
  * `LOTSMAN_APP_DICTATION` swaps in a silent fake (`0`/`false` leaves the real engine).
  */
-const dictation = hooks.dictation ? dictationFromHook(true) : await realDictation();
+const dictation = hooks.dictation
+  ? dictationFromHook(true)
+  : withHostedHearing(await realDictation(), {
+      chosen: () => hearing,
+      access: speechAccess,
+      agreed: () => dictates,
+      agree: (vendor) => {
+        dictates = vendor;
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withDictationAgreed(readSettings(paths.settingsFile).settings, vendor),
+          );
+        } catch (error) {
+          // It holds until Lotsman is closed, and is asked again then.
+          console.log(
+            `lotsman: could not remember who writes dictations — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
+    });
 
 const mcpSecretStore = mcpSecrets();
 
@@ -593,17 +641,23 @@ let movedHook: (() => void) | null = null;
 let offerHook: ((offer: SessionOffer) => Promise<OfferAnswer>) | null = null;
 const takeOffer = async (offer: SessionOffer): Promise<OfferAnswer> =>
   offerHook ? offerHook(offer) : noWindow(hostname());
+// The window that asks about copied settings and answers for its keyring (ADR 0070); none while no window is open.
+let copyWindow: (CopyWindow & Pick<MainWindow, 'speechSettingsChanged'>) | null = null;
+const answerCopy = async (request: CopyRequest): Promise<CopyReply> =>
+  copyWindow ? settingsCopy.receive(request) : { refused: noWindow(hostname()).message };
 const windowNode = windowDevices({
   stateDir: listenPaths().stateDir,
   questions: questionBook(listenPaths().stateDir, () => new Date()),
   log: deviceLog,
   moved: () => movedHook?.(),
   takeOffer,
+  copies: answerCopy,
   // Sessions shown to a device with `view` (ADR 0034): the store and the host are declared below and
   // read per call; "running" comes from the session host, so it holds after the window closed.
   sessions: {
     heads: () => mySessions.heads(),
     tail: (id, window) => mySessions.tail(id, window),
+    page: (id, name) => mySessions.page(id, name),
     running: (id) => sessionService.status(id) === 'running',
     agentRuns: (id) => sessionService.runsAgent(id),
   },
@@ -716,12 +770,14 @@ const remoteHost = await connectSessionHost(listenPaths().stateDir);
 let unfollowHost = (): void => {};
 let windowShelf: SessionShelf | undefined;
 let windowArchived: ArchivedFolders | undefined;
+let windowAging: AutoArchive | undefined;
 /** Archiving and deleting where this window holds the sessions itself (ADR 0055): one for it and its devices. */
 function ownShelf(): SessionShelf {
   if (windowShelf) return windowShelf;
   const host = hostSessionOptions(paths, { store: sessionStore, writer: turnWriter }, () => mcpServers);
   windowArchived = host.archivedFolders(sessionService);
   windowShelf = host.shelfFor(sessionService, windowArchived);
+  windowAging = host.autoArchive(sessionService, windowShelf);
   return windowShelf;
 }
 const hostLock = remoteHost ? null : holdHostLock(listenPaths().stateDir);
@@ -935,6 +991,10 @@ const listenDevices = remoteHost ? linkedDevices(remoteHost) : null;
 listenDevices
   ?.takeOffers(takeOffer)
   .catch((error: unknown) => deviceLog(`offers: ${error instanceof Error ? error.message : String(error)}`));
+// An older `listen` does not pass these on; then a copy to this device is refused there with a sentence.
+listenDevices
+  ?.takeCopies(answerCopy)
+  .catch(() => deviceLog('copied settings do not come through this lotsman listen; start it again'));
 const remoteDevices = remoteSource(
   {
     state: () => windowNode.keeper.state,
@@ -944,10 +1004,27 @@ const remoteDevices = remoteSource(
     sendFile: (device, bytes, offer) => windowNode.sendFile(device, bytes, offer),
     takeOver: (device, request, target) => windowNode.takeOver(device, request, target),
     offers: windowNode.offers,
+    copyCall: windowNode.copyCall,
   },
   () => (listenDevices && !remoteHost!.link.closed ? listenDevices : null),
   () => connectSessionHost(listenPaths().stateDir),
 );
+const settingsCopy = settingsCopyHost({
+  stateDir: listenPaths().stateDir,
+  here: hostname(),
+  read: () => readSettings(paths.settingsFile),
+  save: (next) => {
+    saveSettings(paths.settingsFile, next);
+    speechProvider = speechSetting(next);
+    hearing = hearingSetting(next);
+    dictates = dictationAgreed(next);
+    copyWindow?.speechSettingsChanged(next);
+  },
+  keys: speechKeys,
+  call: remoteDevices.copyCall,
+  window: () => copyWindow,
+  log: deviceLog,
+});
 // With `listen` hosting, an open `W…` may be its card of a session no window shows: not stale.
 if (!remoteHost) windowQuestions.cancelStale();
 const turnWriter = createTurnWriter(sessionStore);
@@ -956,6 +1033,7 @@ const mySessions = ownSessions(sessionStore, () => turnWriter.flush());
 if (hostLock) {
   ownShelf();
   windowArchived?.start();
+  windowAging?.start();
 }
 windowTakeOver = takeOverHost(
   hostedPorts({
@@ -1132,6 +1210,7 @@ const status = await runAdwaitaApp({
         chatFolders.end(id, mySessions.head(id)?.cwd ?? null);
       },
       deviceLooks,
+      pages: (window) => windowPages({ window, store: sessionStore, appId: APP_ID }),
       // The sessions the host runs: `listen`'s over the link, else this process's own service.
       ...(remoteHost
         ? {
@@ -1247,6 +1326,11 @@ const status = await runAdwaitaApp({
           );
         }
       },
+      usedFolders: () => {
+        const { lastCwd, earlierCwds = [] } = readSettings(paths.settingsFile).settings;
+        return lastCwd === undefined ? earlierCwds : [lastCwd, ...earlierCwds];
+      },
+      ...(pinnedFolder ? {} : { startFolder: { get: loadStartFolder, keep: saveStartFolder } }),
       onFolderUsed: (used: string) => {
         try {
           saveSettings(paths.settingsFile, withLastCwd(readSettings(paths.settingsFile).settings, used));
@@ -1261,6 +1345,7 @@ const status = await runAdwaitaApp({
         look: (cwd, from) => chatFolders.look(cwd, from),
         make: (cwd, wish, signal) => chatFolders.make(cwd, wish, signal),
         moved: (old, fresh) => chatFolders.joinAs(old, fresh),
+        isOwn: (cwd, session) => chatFolders.isOwnOf(cwd, session),
         desk: {
           // An agent makes no worktree on a disk that is nearly full; the person sees the banner (ADR 0057).
           check: async (cwd, wish) =>
@@ -1346,6 +1431,19 @@ const status = await runAdwaitaApp({
       },
       speakPromised: () => promisedNoticesSetting(readSettings(paths.settingsFile).settings).aloud,
       quietHours: () => promisedNoticesSetting(readSettings(paths.settingsFile).settings).quiet,
+      offerFastModel: () => offersFastModel(readSettings(paths.settingsFile).settings),
+      onFastModelRefused: () => {
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withFastModelOffer(readSettings(paths.settingsFile).settings, false),
+          );
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember keeping the model — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
       onReadAloud: (on: boolean) => {
         try {
           saveSettings(paths.settingsFile, withReadAloud(readSettings(paths.settingsFile).settings, on));
@@ -1433,6 +1531,7 @@ const status = await runAdwaitaApp({
             newChatAgents: () => setup.newChatAgents(),
           }
         : {}),
+      recentModels: (agentId) => recentModels(sessionStore.heads(), agentId),
       accountsFor: (ref, model) => accountChoicesFor(paths.settingsFile, listenPaths().stateDir, ref, model),
       ...(startup.adapters.length > 0 ? { adapterOffers: startup.adapters } : {}),
       ...(hooks.agent
@@ -1489,6 +1588,9 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withConversationPatience(readSettings(paths.settingsFile).settings, next),
           ),
+        loadFastModelOffer: () => offersFastModel(readSettings(paths.settingsFile).settings),
+        saveFastModelOffer: (on) =>
+          saveSettings(paths.settingsFile, withFastModelOffer(readSettings(paths.settingsFile).settings, on)),
         loadPromised: () => promisedNoticesSetting(readSettings(paths.settingsFile).settings),
         savePromised: (next) =>
           saveSettings(
@@ -1504,7 +1606,23 @@ const status = await runAdwaitaApp({
           speechProvider = next;
           return result;
         },
+        loadHearing: () => hearingSetting(readSettings(paths.settingsFile).settings),
+        saveHearing: (next) => {
+          const result = saveSettings(
+            paths.settingsFile,
+            withHearing(readSettings(paths.settingsFile).settings, next),
+          );
+          hearing = next;
+          dictates = dictationAgreed(readSettings(paths.settingsFile).settings);
+          return result;
+        },
         speechKeys,
+        checkSpeechKey: (vendor, use) => checkSpeechKey(vendor, use, speechAccess),
+        speechVoices: {
+          list: () => elevenLabsVoices(() => speechAccess('elevenlabs')),
+          listen: (voice, text, signal) =>
+            sayOnce({ provider: 'elevenlabs', voice }, text, () => speechAccess('elevenlabs'), signal),
+        },
         loadNaming: () => namingSetting(readSettings(paths.settingsFile).settings),
         saveNaming: (next) =>
           saveSettings(
@@ -1526,6 +1644,7 @@ const status = await runAdwaitaApp({
           manager: windowNode.manager,
           nodeState: () => windowNode.keeper.state,
           look: (id) => deviceLooks.get(id),
+          copy: settingsCopy.page,
         },
         mcp: {
           ...mcpStore,
@@ -1560,6 +1679,11 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withArchivedFoldersKept(readSettings(paths.settingsFile).settings, on),
           ),
+        loadAutoArchive: () => autoArchiveDays(readSettings(paths.settingsFile).settings),
+        saveAutoArchive: (days) =>
+          saveSettings(paths.settingsFile, withAutoArchive(readSettings(paths.settingsFile).settings, days)),
+        loadStartFolder,
+        saveStartFolder,
         loadFolderSetup: () => readSettings(paths.settingsFile).settings.folderSetup ?? {},
         saveFolderSetup: (common, command) =>
           saveSettings(
@@ -1724,10 +1848,13 @@ const status = await runAdwaitaApp({
     movedHook = mine;
     const takes = (offer: SessionOffer) => win.takeOffered(offer);
     offerHook = takes;
+    copyWindow = win;
     // The node outlives the window: a later `s.moved` must not reach a window that is gone.
     win.connect('close-request', () => {
       if (movedHook === mine) movedHook = null;
       if (offerHook === takes) offerHook = null;
+      if (copyWindow === win) copyWindow = null;
+      settingsCopy.close();
       return false;
     });
     return win;
@@ -1757,6 +1884,7 @@ tmpCleaner?.close();
 folderTidier?.close();
 folderSettler?.close();
 windowArchived?.close();
+windowAging?.close();
 memoryWatch?.close();
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();

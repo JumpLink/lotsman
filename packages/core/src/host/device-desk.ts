@@ -11,6 +11,8 @@
  * - `devices.peers`: the paired devices the node knows, `{id, name, online}`.
  * - `devices.list {device, have?}` / `devices.read {device, id, after?}`: what `s.list`/`s.read` answered, with
  *   the same short answer to a window that has the list already (`listAnswer`).
+ * - `devices.page {device, id, page, at}`: one piece of a page (`s.page`, ADR 0066), passed on as it came. This process
+ *   keeps nothing of it; the window checks the whole.
  * - `devices.answer {id, text}`: answer a mirror (`R…`) as `lotsman answer` would; the result's message.
  * - `devices.take-over {device, method, params}`: one step of a take-over the window drives (ADR 0040), only
  *   `s.take` … `s.release`. The answer is `{value}`, or `{refused: {code, message}}` for the device's no:
@@ -20,6 +22,10 @@
  * - `devices.offers`: this link takes sessions other devices offer. Each comes as an event
  *   `{event: 'devices.offer', key, offer}` and is answered with `devices.offer-answer {key, accepted,
  *   message}`. Ends with the link (`host-server.ts` registers it).
+ * - `devices.copy-call {device, method, params}`: a request about copied settings (ADR 0070) to a device, answered like
+ *   a step of a take-over. `devices.copies`: this link answers those of other devices, each an event
+ *   `{event: 'devices.copy', key, request}` answered with `devices.copy-answer {key, reply}`. **A reply may hold keys**:
+ *   they are passed on and neither kept nor logged, and only a window of this machine is let in (`host-server.ts`).
  * - `devices.pipe {device}`: this link becomes a tunnel to that device's session host (plan 4.8); every
  *   later frame is the device's, checked there against this device's rights (`host-server.ts`).
  *
@@ -40,6 +46,16 @@ import {
   type OfferSource,
   type SessionOffer,
 } from '../questions/offer-link.ts';
+import {
+  isCopyMethod,
+  parseCopyReply,
+  parseCopyRequest,
+  type CopyCall,
+  type CopyRelay,
+  type CopyReply,
+  type CopyRequest,
+} from '../questions/copy-link.ts';
+import { OLD_HOST } from '../questions/remote-page.ts';
 import {
   KnownLists,
   listAnswer,
@@ -69,6 +85,10 @@ export interface DeviceDesk extends SessionFetcher {
   readonly offers?: OfferSource;
   /** Where offers of other devices wait for a window; absent: no window takes one through this host. */
   readonly offerRelay?: OfferRelay;
+  /** One request about copied settings to a device (`DeviceNode.copyCall`); absent: it is refused. */
+  readonly copyCall?: CopyCall;
+  /** Where those of other devices wait for a window; absent: no window answers them through this host. */
+  readonly copyRelay?: CopyRelay;
   /** Bytes to the device as a file (`DeviceNode.sendFile`, ADR 0036); absent: `devices.send-file` is refused. */
   sendFile?(device: string, bytes: Uint8Array, offer: FileOffer): Promise<string>;
 }
@@ -112,12 +132,15 @@ export const DEVICE_OPS = [
   'devices.peers',
   'devices.list',
   'devices.read',
+  'devices.page',
   'devices.answer',
   'devices.take-over',
   'devices.offer-prepare',
   'devices.offer',
   'devices.offer-outcome',
   'devices.offer-answer',
+  'devices.copy-call',
+  'devices.copy-answer',
   'devices.send-file',
 ] as const;
 
@@ -125,10 +148,24 @@ export const DEVICE_OPS = [
 export const OP_TAKE_OFFERS = 'devices.offers';
 /** The event an offer comes as on such a link. */
 export const EVENT_OFFER = 'devices.offer';
+/** Registers a link as a window that answers requests about copied settings, like `OP_TAKE_OFFERS`. */
+export const OP_TAKE_COPIES = 'devices.copies';
+/** The event such a request comes as. */
+export const EVENT_COPY = 'devices.copy';
 export type DeviceOp = (typeof DEVICE_OPS)[number];
 
 export function isDeviceOp(value: unknown): value is DeviceOp {
   return typeof value === 'string' && (DEVICE_OPS as readonly string[]).includes(value);
+}
+
+/** A device's answer, or its no in a form that is told apart from a link that broke. */
+async function answered(call: () => Promise<unknown>): Promise<unknown> {
+  try {
+    return { value: (await call()) ?? null };
+  } catch (error) {
+    if (error instanceof RpcError) return { refused: { code: error.code, message: error.message } };
+    throw error;
+  }
 }
 
 const text = (value: unknown, what: string): string => {
@@ -178,22 +215,39 @@ export async function callDevices(
         after as number | undefined,
       );
     }
+    case 'devices.page': {
+      const at = args['at'];
+      if (!Number.isSafeInteger(at) || (at as number) < 0) throw new Error('bad position');
+      if (!desk.readPagePiece) throw new Error('no page comes through this host');
+      return desk.readPagePiece(
+        text(args['device'], 'device'),
+        text(args['id'], 'session id'),
+        text(args['page'], 'page'),
+        at as number,
+      );
+    }
     case 'devices.answer': {
       const answer = args['text'];
       if (typeof answer !== 'string') throw new Error('no answer');
       return desk.answer(text(args['id'], 'question id'), answer);
     }
     case 'devices.take-over': {
-      if (!desk.takeOverCall) throw new Error('no session is taken over through this host');
+      const { takeOverCall } = desk;
+      if (!takeOverCall) throw new Error('no session is taken over through this host');
       const device = text(args['device'], 'device');
       const method = text(args['method'], 'method');
-      try {
-        return { value: (await desk.takeOverCall(device, method, args['params'])) ?? null };
-      } catch (error) {
-        if (error instanceof RpcError) return { refused: { code: error.code, message: error.message } };
-        throw error;
-      }
+      return answered(() => takeOverCall(device, method, args['params']));
     }
+    case 'devices.copy-call': {
+      const { copyCall } = desk;
+      if (!copyCall) throw new Error('no settings are copied through this host');
+      const device = text(args['device'], 'device');
+      const method = args['method'];
+      if (!isCopyMethod(method)) throw new Error('that is no step of a copy');
+      return answered(() => copyCall(device, method, args['params']));
+    }
+    case 'devices.copy-answer':
+      return desk.copyRelay?.answer(text(args['key'], 'request'), parseCopyReply(args['reply'])) ?? false;
     case 'devices.offer-prepare': {
       const report = await offersOf(desk).prepare(
         text(args['device'], 'device'),
@@ -263,11 +317,15 @@ export interface LinkedDevices {
   readonly offers: OfferSource;
   /** Take the sessions other devices offer, as long as the link lives. */
   takeOffers(receive: (offer: SessionOffer) => Promise<OfferAnswer>): Promise<void>;
+  /** One request about copied settings to a device, through `listen`'s node. */
+  readonly copyCall: CopyCall;
+  /** Answer those of other devices, as long as the link lives. */
+  takeCopies(receive: (request: CopyRequest) => Promise<CopyReply>): Promise<void>;
 }
 
-/** A step's answer off the link: the device's value, or its refusal as the `RpcError` it was. */
-function takeOverStep(reply: unknown): unknown {
-  if (typeof reply !== 'object' || reply === null) throw new Error('a malformed answer to a take-over');
+/** An answer off the link: the device's value, or its refusal as the `RpcError` it was. */
+function stepAnswer(reply: unknown): unknown {
+  if (typeof reply !== 'object' || reply === null) throw new Error('a malformed answer of a device');
   const { refused } = reply as { refused?: { code?: unknown; message?: unknown } };
   if (refused === undefined) return (reply as { value?: unknown }).value;
   throw new RpcError(String(refused?.code ?? 'error'), String(refused?.message ?? ''));
@@ -292,6 +350,16 @@ export function linkedDevices(caller: LinkCaller): LinkedDevices {
         if (!transcript || transcript.id !== id) throw new Error('a malformed transcript');
         return transcript;
       },
+      readPagePiece: async (device, id, page, at) => {
+        try {
+          return await caller.call('devices.page', { device, id, page, at });
+        } catch (error) {
+          // A host from before the call says exactly this, without a code: it runs since before an update.
+          if (error instanceof Error && error.message === 'unknown call devices.page')
+            throw Object.assign(new Error(error.message), { code: OLD_HOST });
+          throw error;
+        }
+      },
     },
     answer: async (id, text) => {
       const reply = await caller.call('devices.answer', { id, text });
@@ -299,7 +367,7 @@ export function linkedDevices(caller: LinkCaller): LinkedDevices {
     },
     takeOver: (device, request, target) => {
       const call: TakeOverCall = async (method, params) =>
-        takeOverStep(await caller.call('devices.take-over', { device, method, params }));
+        stepAnswer(await caller.call('devices.take-over', { device, method, params }));
       // `toDevice` stays empty: the source marks the session with the device its ticket belongs to.
       return takeOver({ ...request, toDevice: '' }, remoteTakeOverSource(call), target);
     },
@@ -340,6 +408,23 @@ export function linkedDevices(caller: LinkCaller): LinkedDevices {
       // A host that was started again has not heard of it.
       caller.onRelink(() => void caller.call(OP_TAKE_OFFERS).catch(() => undefined));
       await caller.call(OP_TAKE_OFFERS);
+    },
+    copyCall: async (device, method, params) =>
+      stepAnswer(await caller.call('devices.copy-call', { device, method, params })),
+    takeCopies: async (receive) => {
+      caller.listen((frame) => {
+        if (frame['event'] !== EVENT_COPY) return;
+        const request = parseCopyRequest(frame['request']);
+        const key = frame['key'];
+        if (!request || typeof key !== 'string') return;
+        void receive(request)
+          // Without its text, which may quote what it could not handle; `{}` is a no (`parseCopyReply`).
+          .catch(() => ({}))
+          .then((reply) => caller.call('devices.copy-answer', { key, reply }))
+          .catch(() => undefined);
+      });
+      caller.onRelink(() => void caller.call(OP_TAKE_COPIES).catch(() => undefined));
+      await caller.call(OP_TAKE_COPIES);
     },
     sendFile: async (device, bytes, offer) => {
       if (bytes.length > LINK_FILE_MAX_BYTES)

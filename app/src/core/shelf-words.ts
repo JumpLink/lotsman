@@ -35,6 +35,16 @@ export function unarchivedText(done: number): string {
       });
 }
 
+/** The first time chats went into the archive by themselves (ADR 0067). */
+export function agedText(count: number): { readonly title: string; readonly body: string } {
+  return {
+    title: fmt(_n('{count} chat archived', '{count} chats archived', count), { count }),
+    body: _(
+      'You had not touched them for a while, so Lotsman put them away. Nothing is deleted: you find them under “Archived”. From now on this happens without a message.',
+    ),
+  };
+}
+
 export interface DeleteQuestion {
   readonly heading: string;
   readonly body: string;

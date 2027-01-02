@@ -123,6 +123,16 @@ function isNotAnEnd(word: string, next: string): boolean {
   return false;
 }
 
+/** Whether `text` stops where a sentence most likely does, as far as its last word tells. */
+function endsSentence(text: string): boolean {
+  // Only the tail: the pattern tries every start, and a stream without spaces may be any length.
+  const end = /(\S+?)([.!?…]+)["'”’»)\]]*\s*$/u.exec(text.slice(-80));
+  // Inside an inline code span a period is part of a name.
+  if (!end || (text.split('`').length - 1) % 2 === 1) return false;
+  const [, word, marks] = end;
+  return marks !== '.' || !(/[\d/]/.test(word!) || isNotAnEnd(word!, ''));
+}
+
 /**
  * The index just after the first confirmed sentence end in `text`, or -1. `final` says no more text is
  * coming, so an end that touches the end of `text` counts.
@@ -201,6 +211,26 @@ export class SentenceChunker {
     return this.#take();
   }
 
+  /**
+   * The text pauses: speak what ends in a whole sentence, although nothing came after it that proves it. What may
+   * still go on ("z. B.", "3.", "1." of "1.234") stays, and so does a line that is no plain text yet.
+   */
+  settle(): string[] {
+    const partial = this.#partial;
+    if (!this.#midLine && partial.trim() !== '') {
+      if (!this.#isText(partial)) return [];
+      const kind = classifyLine(partial, this.#opts.keepToolLines);
+      if (kind.kind !== 'text') return [];
+      const joined = this.#segment === '' ? kind.text : `${this.#segment} ${kind.text}`;
+      if (!endsSentence(joined)) return [];
+      this.#segment = joined;
+      this.#partial = '';
+      this.#midLine = true;
+    }
+    if (endsSentence(this.#segment)) this.#ready(true);
+    return this.#take();
+  }
+
   /** The text is over: speak whatever is left, and start fresh. */
   flush(): string[] {
     if (this.#partial !== '' && !this.#blocks.inFence) this.#line(this.#partial);
@@ -240,13 +270,17 @@ export class SentenceChunker {
     }
   }
 
+  /** Whether an unfinished line can be read already: no code, no fence that begins, no table. */
+  #isText(partial: string): boolean {
+    if (this.#blocks.inFence || partial.trim() === '') return false;
+    if (/^(?: {4}|\t)/.test(partial) || /^\s{0,3}(?:`{3,}|~{3,})/.test(partial)) return false;
+    return !/^\s{0,3}(?:`{1,2}|~{1,2})$/.test(partial) && !isTableRow(partial);
+  }
+
   /** The unfinished line may already hold a whole sentence: speak it, and carry on mid-line. */
   #provisional(): void {
     const partial = this.#partial;
-    if (this.#blocks.inFence || partial.trim() === '') return;
-    if (/^(?: {4}|\t)/.test(partial) || /^\s{0,3}(?:`{3,}|~{3,})/.test(partial)) return;
-    if (/^\s{0,3}(?:`{1,2}|~{1,2})$/.test(partial)) return;
-    if (isTableRow(partial)) return;
+    if (!this.#isText(partial)) return;
     const kind = classifyLine(partial, this.#opts.keepToolLines);
     if (kind.kind !== 'text') return;
     const joined = this.#segment === '' ? kind.text : `${this.#segment} ${kind.text}`;

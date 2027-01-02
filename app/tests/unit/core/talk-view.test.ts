@@ -36,6 +36,15 @@ const words = (items: readonly TranscriptItem[], more: object = {}) =>
 
 export default async function run(): Promise<void> {
   await describe('talk view: the control', async () => {
+    await it('says so as long as a service hears', async () => {
+      const service = 'ElevenLabs';
+      expect(at({ conversation: { kind: 'listening', partial: '' }, service }).status).toBe(
+        'ElevenLabs listens…',
+      );
+      const speaking = { kind: 'speaking', listening: true } as const;
+      expect(at({ conversation: speaking, service }).status).toBe('☁ I am speaking');
+      expect(at({ conversation: speaking }).status).toBe('I am speaking');
+    });
     await it('a tap talks, sends, interrupts or ends, by what is going on', async () => {
       const taps: [HandsFreeState, string][] = [
         [{ kind: 'idle' }, 'talk'],
@@ -113,6 +122,25 @@ export default async function run(): Promise<void> {
       expect([asked.heard, asked.said, asked.news].join('|')).toBe('And then?||heard');
       const answered = words([user('What is on?'), agent('Two things.')]);
       expect([answered.heard, answered.said, answered.news].join('|')).toBe('What is on?|Two things.|said');
+    });
+
+    await it('of what an agent showed: the title and what to take from it', async () => {
+      const data = {
+        v: 1 as const,
+        title: 'Trip',
+        summary: 'It costs about 410 €.',
+        blocks: [{ kind: 'text' as const, text: 'Not said.' }],
+      };
+      const shown: TranscriptItem = {
+        kind: 'agent',
+        text: 'all of it',
+        at: AT,
+        fragment: { id: 'c1', data },
+      };
+      const { said } = words([user('What does it cost?'), shown]);
+      expect(said).toContain('Trip');
+      expect(said).toContain('410 €');
+      expect(said).not.toContain('Not said');
     });
 
     await it('what is being said now stands alone', async () => {

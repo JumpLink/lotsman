@@ -7,7 +7,7 @@
  * records only say whether it is still the same end.
  */
 
-import { archivedIds, archivedSince, isAgentChild, isMoved, type SessionHead } from '@lotsman/session';
+import { archivedIds, archivedMark, isAgentChild, isMoved, type SessionHead } from '@lotsman/session';
 
 import { _, _n, fmt } from '../i18n.ts';
 import type { OwnFolderNote } from './own-folder.ts';
@@ -27,20 +27,35 @@ export interface OverTimes {
   readonly ended: number;
   /** Before one that stayed is looked at again, and how long nothing in it may have changed. */
   readonly again: number;
+  /** After the archive took it by itself (ADR 0067): nobody has decided anything about its files. */
+  readonly aged: number;
 }
 
 const HOUR = 60 * 60_000;
-export const OVER_TIMES: OverTimes = { archived: HOUR, ended: 24 * HOUR, again: HOUR };
+const DAY = 24 * HOUR;
+/** How long the files of a chat stay that went into the archive by itself, the temporary ones too (ADR 0057). */
+export const AGED_FILES_MS = 14 * DAY;
+export const OVER_TIMES: OverTimes = { archived: HOUR, ended: DAY, again: HOUR, aged: AGED_FILES_MS };
 
 /** An end, and how long it is waited for. Another `mark` is another end, and the wait begins anew. */
 export interface Over {
   readonly mark: string;
   readonly waitMs: number;
+  /** One that stayed waits this long for the next look. Absent: `OverTimes.again`. */
+  readonly againMs?: number;
 }
 
 type Head = Pick<
   SessionHead,
-  'id' | 'cwd' | 'parent' | 'parentDevice' | 'agentChild' | 'archivedAt' | 'updatedAt' | 'movedTo'
+  | 'id'
+  | 'cwd'
+  | 'parent'
+  | 'parentDevice'
+  | 'agentChild'
+  | 'archivedAt'
+  | 'archivedBy'
+  | 'updatedAt'
+  | 'movedTo'
 >;
 type Ends = Pick<OwnFolderNote, 'ended' | 'replaced'>;
 
@@ -53,15 +68,18 @@ export function sessionOver(
 ): (id: string, ends: Ends) => Over | null {
   const byId = new Map(heads.map((head) => [head.id, head]));
   const away = archivedIds(heads);
-  const since = archivedSince(heads);
+  const archived = archivedMark(heads);
   const of = (id: string, { ended, replaced }: Ends, seen: ReadonlySet<string>): Over | null => {
     const head = byId.get(id);
     if (head === undefined || seen.has(id)) return null;
     const over = (how: string, waitMs: number): Over => ({ mark: `${id} ${how} ${head.updatedAt}`, waitMs });
-    if (away.has(id)) return over(`archived ${since(id) ?? ''}`, times.archived);
+    const put = away.has(id) ? archived(id) : null;
+    if (away.has(id) && put?.by !== 'age') return over(`archived ${put?.at ?? ''}`, times.archived);
     if (isMoved(head)) return over(`moved ${head.movedTo!.at}`, times.archived);
     if (ended?.[id] !== undefined) return over(`ended ${ended[id]}`, times.ended);
     if (replaced?.includes(id)) return over(BESIDE, 0);
+    // Last: whoever moved or ended it has decided, whatever the archive did afterwards.
+    if (put) return { ...over(`aged ${put.at}`, times.aged), againMs: 24 * times.again };
     // A subagent runs in its parent's process and is over when that is.
     return isAgentChild(head) && head.parent !== undefined
       ? of(head.parent, { ended, replaced }, new Set([...seen, id]))
@@ -92,8 +110,12 @@ export function folderOver(
   return {
     mark: all.map(({ mark }) => mark).join('\n'),
     waitMs: Math.max(...all.map(({ waitMs }) => waitMs)),
+    ...longest(all.flatMap(({ againMs }) => againMs ?? [])),
   };
 }
+
+const longest = (all: readonly number[]): Pick<Over, 'againMs'> =>
+  all.length > 0 ? { againMs: Math.max(...all) } : {};
 
 /** What is known of one worktree whose sessions are over. */
 export interface FolderWait {
@@ -102,6 +124,8 @@ export interface FolderWait {
   readonly waited: number;
   /** The `waited` at which it is looked at next. */
   readonly next: number;
+  /** `Over.againMs`. */
+  readonly again?: number;
   /** Why it stayed at the last look. */
   readonly stays?: readonly FolderStays[];
   readonly toSave?: number;
@@ -111,7 +135,13 @@ export interface FolderWait {
 
 /** `before` with the time that has passed since; another end begins at nothing. */
 export function waitOn(before: FolderWait | undefined, over: Over, passed: number): FolderWait {
-  if (before?.mark !== over.mark) return { mark: over.mark, waited: 0, next: over.waitMs };
+  if (before?.mark !== over.mark)
+    return {
+      mark: over.mark,
+      waited: 0,
+      next: over.waitMs,
+      ...(over.againMs === undefined ? {} : { again: over.againMs }),
+    };
   return { ...before, waited: before.waited + Math.max(0, passed) };
 }
 
@@ -121,7 +151,8 @@ export const isDue = ({ waited, next }: FolderWait): boolean => waited >= next;
 
 /** The worktree of an archived chat, for the line under its banner and for *Disk Use*. */
 export type ArchivedFolderView =
-  | { readonly what: 'waits' }
+  /** `long`: the days of one that went into the archive by itself. */
+  | { readonly what: 'waits'; readonly long?: true }
   | { readonly what: 'saved' }
   | { readonly what: 'stays'; readonly why: FolderStays; readonly toSave: number | null }
   /** The question: these would be gone for good. */
@@ -144,6 +175,7 @@ export function ignoredText({ names, count }: IgnoredFiles, most: number = FILES
 export function archivedFolderText(view: ArchivedFolderView): string {
   switch (view.what) {
     case 'waits':
+      if (view.long) return _('Its folder is saved and removed about two weeks after archiving');
       return _('Its folder is saved and removed about an hour after archiving');
     case 'saved':
       return _('Folder saved and removed');
@@ -166,7 +198,8 @@ const fields = (value: unknown): Record<string, unknown> =>
 
 /** As it came off a link; `null` for nothing, and for what this version does not know. */
 export function parseArchivedFolder(value: unknown): ArchivedFolderView | null {
-  const { what, why, toSave, ignored } = fields(value);
+  const { what, why, toSave, ignored, long } = fields(value);
+  if (what === 'waits' && long === true) return { what, long };
   if (what === 'waits' || what === 'saved' || what === 'kept') return { what };
   if (what === 'stays' && typeof why === 'string')
     return { what, why: folderStaysFrom(why), toSave: typeof toSave === 'number' ? toSave : null };

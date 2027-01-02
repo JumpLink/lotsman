@@ -13,6 +13,9 @@
  * A right is a switch **here, for that device**; pairing turns them all on (ADR 0030, amendment). A
  * revoked device keeps its row so it stays recognised and refused; its switches are off and disabled.
  *
+ * "Copy Settings to…" (ADR 0070) sends what is set up here to a device that is connected, and "Undo" takes back what
+ * another one sent here.
+ *
  * Under the paste field, "Scan a code" reads the other device's code with the camera or from a picture
  * file (`qr-scanner.ts`, ADR 0033). A scanned text goes through `classifyScannedCode`: a pairing code
  * fills the field and the person confirms before pairing starts; anything else is shown as rejected.
@@ -41,6 +44,10 @@ import {
   type RelayView,
 } from '@lotsman/core';
 
+import type { CopySent, CopyStock } from '../../core/settings-copy-desk.ts';
+import { titleOf, keyNames } from '../../core/settings-copy.ts';
+import type { LastCopy, UndoneCopy } from '../../core/settings-copy-undo.ts';
+import { askWhatToCopy, sayOutcome, showCopying, tell } from './copy-dialogs.ts';
 import { deviceRowIcon } from './device-icon.ts';
 import { scanWithCamera, systemQrScanner, type QrScanner } from './qr-scanner.ts';
 
@@ -50,6 +57,13 @@ export interface DevicesPageActions {
   readonly nodeState: () => KeeperState;
   /** What a device last said it is. */
   readonly look?: (id: string) => DeviceLook | undefined;
+  /** Copying settings to a device and taking back what came from one (ADR 0070). Absent: neither is offered. */
+  readonly copy?: {
+    stock(): Promise<CopyStock>;
+    send(device: string, name: string, stock: CopyStock): Promise<CopySent>;
+    last(): LastCopy | null;
+    undo(): Promise<UndoneCopy | null>;
+  };
   /** Camera and file scanning; the system one when absent. */
   readonly scanner?: QrScanner;
 }
@@ -269,7 +283,8 @@ export class DevicesPage {
     const { devices, problem } = this.#actions.manager.list();
     this.#devices.set_description(problem ?? this.#nodeLine());
     const { relay, problem: relayProblem } = this.#actions.manager.relay();
-    const signature = JSON.stringify([devices, relay, relayProblem]);
+    const lastCopy = this.#actions.copy?.last() ?? null;
+    const signature = JSON.stringify([devices, relay, relayProblem, lastCopy]);
     if (!force && signature === this.#signature) return;
     this.#signature = signature;
     for (const row of this.#rows) this.#devices.remove(row);
@@ -286,6 +301,12 @@ export class DevicesPage {
     }
     for (const device of devices) {
       const row = this.#row(device, relay !== null);
+      this.#devices.add(row);
+      this.#rows.push(row);
+    }
+    const copying = this.#actions.copy ? [this.#copyRow(devices), this.#undoRow(lastCopy)] : [];
+    for (const row of copying) {
+      if (!row) continue;
       this.#devices.add(row);
       this.#rows.push(row);
     }
@@ -312,8 +333,12 @@ export class DevicesPage {
   #chooseLost(): void {
     const devices = this.#actions.manager.list().devices.filter((device) => !device.revoked);
     if (devices.length === 1) return this.#confirmRevoke(devices[0]!);
+    this.#choose(_('Which device is lost?'), devices, (device) => this.#confirmRevoke(device));
+  }
+
+  #choose(heading: string, devices: readonly DeviceView[], chosen: (device: DeviceView) => void): void {
     const list = new Gtk.ListBox({ selectionMode: Gtk.SelectionMode.NONE, cssClasses: ['boxed-list'] });
-    const dialog = new Adw.AlertDialog({ heading: _('Which device is lost?'), extraChild: list });
+    const dialog = new Adw.AlertDialog({ heading, extraChild: list });
     for (const device of devices) {
       const row = new Adw.ActionRow({
         title: GLib.markup_escape_text(device.name, -1),
@@ -323,12 +348,80 @@ export class DevicesPage {
       row.add_prefix(deviceRowIcon(this.#actions.look?.(device.id)));
       row.connect('activated', () => {
         dialog.close();
-        this.#confirmRevoke(device);
+        chosen(device);
       });
       list.append(row);
     }
     dialog.add_response(CANCEL, _('Cancel'));
     dialog.present(this.page);
+  }
+
+  /** To a device that is connected: the other side has to answer. `null` where there is none to copy to. */
+  #copyRow(devices: readonly DeviceView[]): Adw.ActionRow | null {
+    const paired = devices.filter((device) => !device.revoked);
+    if (paired.length === 0) return null;
+    const online = paired.filter((device) => device.connected);
+    const only = paired.length === 1 ? paired[0]! : null;
+    const row = new Adw.ActionRow({ useMarkup: false, activatable: true, sensitive: online.length > 0 });
+    row.title = only ? fmt(_('Copy Settings to {device}…'), { device: only.name }) : _('Copy Settings to…');
+    row.subtitle =
+      online.length > 0
+        ? _('Voice, listening and their API keys, so you need not set them up again')
+        : only
+          ? _('It is not connected now')
+          : _('No device is connected now');
+    row.add_prefix(new Gtk.Image({ iconName: 'edit-copy-symbolic' }));
+    row.add_suffix(new Gtk.Image({ iconName: 'go-next-symbolic' }));
+    row.connect('activated', () => {
+      if (online.length === 1) return void this.#copyTo(online[0]!);
+      this.#choose(_('Copy to Which Device?'), online, (device) => void this.#copyTo(device));
+    });
+    return row;
+  }
+
+  async #copyTo({ id, name }: DeviceView): Promise<void> {
+    const { copy } = this.#actions;
+    if (!copy) return;
+    const stock = await askWhatToCopy(this.page, name, await copy.stock());
+    if (!stock) return;
+    const sent = await copy.send(id, name, stock);
+    if (!sent.sent) return sayOutcome(this.page, name, { state: 'not-copied', message: sent.message });
+    await showCopying(this.page, name, sent);
+  }
+
+  #undoRow(last: LastCopy | null): Adw.ActionRow | null {
+    if (!last) return null;
+    const row = new Adw.ActionRow({ useMarkup: false });
+    row.title = fmt(_('Settings copied from {device}'), { device: last.from });
+    row.subtitle = new Date(last.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    const undo = new Gtk.Button({
+      label: _('Undo'),
+      valign: Gtk.Align.CENTER,
+      cssClasses: ['copy-undo'],
+    });
+    undo.connect('clicked', () => {
+      undo.sensitive = false;
+      void this.#actions
+        .copy!.undo()
+        .then(
+          (undone) => undone && this.#sayUndone(undone),
+          () => this.#toast(_('Could not undo it. Is the keyring unlocked?'), LONG_TOAST_SECONDS),
+        )
+        .then(() => this.#refreshSoon());
+    });
+    row.add_prefix(new Gtk.Image({ iconName: 'edit-undo-symbolic' }));
+    row.add_suffix(undo);
+    return row;
+  }
+
+  #sayUndone({ keptFields, keptKeys }: UndoneCopy): void {
+    const kept = [...keptFields.map(titleOf), ...(keptKeys.length > 0 ? [keyNames(keptKeys)] : [])];
+    if (kept.length === 0) return this.#toast(_('Copied settings undone'));
+    tell(
+      this.page,
+      _('Copied settings undone'),
+      fmt(_('You changed this since, so it stays as it is: {names}'), { names: kept.join(', ') }),
+    );
   }
 
   /** The relay as it is set up, or the field to set one up. A line somebody is typing stays. */

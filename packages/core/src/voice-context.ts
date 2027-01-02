@@ -8,7 +8,8 @@
 
 export const VOICE_TURN_CONTEXT = [
   'This message was spoken aloud and your reply will be read aloud by a voice.',
-  'Answer in the language the person speaks, in short, plain spoken sentences.',
+  'Answer in the language the person speaks, in plain spoken sentences.',
+  'Begin with the answer itself and keep it to one or two short sentences; say more only when asked to.',
   'Use no markdown, no lists, no tables and no code in the reply: say the point instead of showing it.',
   'Before work that takes a while, say in one short sentence what you are about to do (for example "Ich prüfe das kurz."), then do it.',
   'Files, commands and results stay on screen; mention them only briefly.',

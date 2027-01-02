@@ -109,6 +109,9 @@ deliberate and are the reason to read it before trusting it:
   is answered by a person, `fs/*_text_file` is refused), but it governs the ACP channel,
   not the agent process once it is on the host.
 
+The first one also sets the memory limit of a page an agent made (ADR 0066): `flatpak-spawn --host` runs `systemctl --user
+set-property` on the page's scope. The page itself is in a box, without either of the two.
+
 Together they say: **the Flatpak is a convenient installer, not a sandbox.** Anyone
 reviewing a Flathub submission should be told that in the description, not left to
 infer it from the manifest.
@@ -142,6 +145,26 @@ a test:
   machine: put the agent's PATH in `~/.profile` or `~/.bash_profile`.
 - **`$SHELL` that is not zsh or bash (fish, nushell, csh) gets the login PATH and no
   rc**, because the inner script is POSIX `sh` and their config is not.
+
+The environment an agent gets never stands on a command line, which everybody on the computer could read: the key of
+an MCP server or a session's token may be in it. A small `bash` line writes it to a descriptor that `flatpak-spawn --env-fd` reads, and
+becomes the carrier with `exec`, so the signals below still arrive.
+
+### Lotsman's tools for an agent on the host
+
+An agent starts Lotsman's MCP server itself, and `/app/bin/lotsman` is not there for one on the host. It is told `flatpak run
+--die-with-parent --command=/app/bin/lotsman eu.jumplink.Lotsman mcp` instead, with the installation (`--user` or
+`--system`) and the branch of the app that runs. `packages/core/src/agents/flatpak-self.ts` does that at the one place every
+server list passes on its way to an agent; the shipped opencode keeps the short form. No permission is needed for it.
+Measured with Flatpak 1.18.6:
+
+- The session's token reaches the server through the environment and is on no command line.
+- The tools answer 0.7 s after the start. Each session has its own: 90 MB alone, 57 to 74 MB beside the window,
+  since they share the runtime. The second instance itself is 1 MB of it, the rest `lotsman mcp` needs anywhere.
+- It ends with its agent: 0.1 s after its input ends, a SIGTERM or a SIGKILL. Without `--die-with-parent` the last two
+  left it running for as long as somebody held its input open.
+- It has the same folders of the app as the window, and the agent's working folder. **`/tmp` is another one**: a session in there gets
+  its tools, but a page from a file in it does not work, and the agent is told so.
 
 Ending the agent is subtler than it looks: the pid lotsman holds is the sandbox-side
 `flatpak-spawn`, and SIGTERM to it *is* forwarded (measured — Stop and a closed window

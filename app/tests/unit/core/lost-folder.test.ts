@@ -111,6 +111,20 @@ export default async () => {
           });
         });
 
+      beside.add('where the shared settings name another folder: git looks at this one', async () => {
+        const shared =
+          'git -C main config extensions.worktreeConfig true; git -C main config core.worktree "$ROOT/main"';
+        await bench(shared, async (b) => {
+          const look = 'git rev-parse --show-toplevel; git status --porcelain';
+          await b.run(`${WORK}; git -C "$ROOT/main" worktree remove --force --force "$W"`);
+          await b.keeper().remakeFor(b.cwd);
+          expect(await b.run(look)).toBe(`${b.cwd}\n`);
+          expect(staysOf(await b.keeper().remove(b.id, nobody))).toBe('removed');
+          await b.keeper().restore(b.cwd);
+          expect(await b.run(look)).toBe(`${b.cwd}\n`);
+        });
+      });
+
       const impossible: Record<string, readonly [how: string, why: string]> = {
         'its branch is gone': [
           'git -C "$ROOT/main" worktree remove -f -f "$W"; git -C "$ROOT/main" branch -q -D feat/a',

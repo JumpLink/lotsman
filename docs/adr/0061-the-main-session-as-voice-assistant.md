@@ -3,7 +3,7 @@
 - Status: **Proposed**
 - Date: 2026-12-25
 - Amended: 2026-12-25, the same voice in a host app (point 8); slices 1 to 3 built. 2026-12-26, the page (point 7,
-  slice 4) built
+  slice 4) built. 2027-01-02, the fast model (point 1.2, slice 5) built
 - Deciders: Pascal Garber
 - Related: [ADR 0021](0021-the-main-session.md) (the main session; its follow-up 1 is answered here, points 4 and 10
   are narrowed), [ADR 0010](0010-conversation-mode.md) and [0009](0009-voice-as-a-surface.md) (conversation),
@@ -40,6 +40,8 @@ Points marked **(P)** are the person's choice; the text gives the recommendation
    tools (ADR 0021, point 3). Work of more than one step goes to a session.
 2. **The main session has a model of its own, a fast one (P).** Lotsman proposes one when the voice assistant is set up
    and never changes it by itself. Target: 2.5 s from the last word to the first sentence, at the median.
+   Built so: the question comes when a conversation starts, and in a fresh chat too ([ADR 0069](0069-a-conversation-through-hosted-speech.md),
+   point 9).
 3. **While it waits it says little.** "Mmh…" only if no answer came within a second. After 4 s "Einen Moment." After
    20 s once "Ich bin noch dran." Then nothing. The progress of a session is spoken only when asked for.
    Built so: each phrase once per turn, the last one also after the agent has begun to answer and then fell silent.
@@ -237,7 +239,8 @@ Each slice is useful alone.
    proposed start still took the screen and ended the conversation, until slice 4.
 4. **The page**, its talk view in the widget from the start; the talk key and `app.listen` go to the main session.
    **Built 2026-12-26** ([numbers](../design/assistant.md#as-built)): `talkView` in the widget, the page in the app.
-5. **The fast model**: proposal at setup, a check of answer length, measured with a real agent.
+5. **The fast model**: proposal at setup, a check of answer length, measured with a real agent. **Built 2027-01-02**
+   ([numbers](../voice/assistant-baseline.md#what-lotsman-adds-around-the-agent)); the length of answers is asked for, not checked.
 6. **New day, notebook, reminders.** Three small changes.
 7. **In a host app**: the talk view as a setting of `LotsmanChat` (the page of slice 4 is built from it), and the package
    for the engines when a host asks for it.

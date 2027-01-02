@@ -135,6 +135,7 @@ export class SessionService {
             },
           },
           async (text, how) => this.#chatOf(child).promptSubagent(child, text, how),
+          (answers, text) => this.#chatOf(child).checkAnswer(answers, text, child.id),
         ),
       undefined,
       () => this.#dropIdleChild(slot),
@@ -230,6 +231,12 @@ export class SessionService {
     return hosted ? statusOf(hosted) : null;
   }
 
+  /** Whether somebody has session `id` open, or its agent holds a reminder it set itself. */
+  isAttended(id: string): boolean {
+    const hosted = this.find(id);
+    return hosted !== undefined && isAttended(hosted);
+  }
+
   /** Whether an agent of its own runs for session `id`, working or not. */
   runsAgent(id: string): boolean {
     const hosted = this.find(id);
@@ -275,8 +282,7 @@ export class SessionService {
     for (const hosted of this.#quiet.keys()) if (!live.has(hosted)) this.#quiet.delete(hosted);
     const due: HostedSession[] = [];
     for (const hosted of live) {
-      const { remindersSet } = hosted.controller as { readonly remindersSet?: boolean };
-      if (hosted.viewers > 0 || !canRest(hosted) || remindersSet) {
+      if (isAttended(hosted) || !canRest(hosted)) {
         this.#quiet.delete(hosted);
         continue;
       }
@@ -333,6 +339,11 @@ export function runsAgent(hosted: HostedSession): boolean {
   return !(hosted.controller instanceof ChildChat) && hosted.controller.agentRunning;
 }
 
+function isAttended(hosted: HostedSession): boolean {
+  const { remindersSet } = hosted.controller as { readonly remindersSet?: boolean };
+  return hosted.viewers > 0 || remindersSet === true;
+}
+
 /** Its agent runs and does nothing, so ending it loses no work. */
 function canRest(hosted: HostedSession): boolean {
   const { controller } = hosted;
@@ -346,12 +357,13 @@ export function works(hosted: HostedSession): boolean {
 
 function busy(hosted: HostedSession): boolean {
   const c = hosted.controller;
-  const { rewinding, changingAccount } = c.snapshot;
+  const { rewinding, changingAccount, changingFolder } = c.snapshot;
   return (
     c.turnRunning ||
     c.tasksRunning ||
     rewinding === true ||
     changingAccount === true ||
+    changingFolder === true ||
     hosted.openCards.length > 0
   );
 }

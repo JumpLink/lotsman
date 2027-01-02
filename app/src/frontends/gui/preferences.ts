@@ -23,9 +23,11 @@
 import { _, fmt } from '../../i18n.ts';
 import { AccountsPage, type AccountsPageActions } from './accounts-page.ts';
 import { DevicesPage, type DevicesPageActions } from './devices-page.ts';
+import { pickFolder } from './folder-dialog.ts';
 import { McpServersPage, type McpPageActions } from './mcp-page.ts';
 import type { ProgramUpdates } from './program-updates.ts';
 import { UpdatesPage } from './updates-page.ts';
+import { voicesPage, type VoicesPageActions } from './voices-page.ts';
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import GObject from '@girs/gobject-2.0';
@@ -41,7 +43,15 @@ import {
   contextLimitChoices,
   contextLimitProblem,
   parseTokenCount,
-  speechNeedsKey,
+  HEARING_VENDORS,
+  hearingProtocol,
+  KEY_PAGES,
+  keyNeeds,
+  VENDOR_NAMES,
+  type HearingVendor,
+  type KeyUse,
+  type KeyVerdict,
+  type SpeechVendor,
   speechSettingsProblem,
   type SpeechProviderId,
   type SpeechProviderSettings,
@@ -52,7 +62,13 @@ import {
   type NamingSetting,
   type ResolveContext,
 } from '@lotsman/core';
-import { type DesktopMode, type MainSessionSettings, type PromisedNotices } from '../../core/settings.ts';
+import {
+  AUTO_ARCHIVE_DAYS,
+  type AutoArchiveDays,
+  type DesktopMode,
+  type MainSessionSettings,
+  type PromisedNotices,
+} from '../../core/settings.ts';
 import { formatRoots, parseRootsText } from '../../core/main-session.ts';
 import { DEFAULT_MAX_CHILDREN } from '../../core/session-desk.ts';
 import {
@@ -96,6 +112,10 @@ export interface PreferencesActions {
   readonly loadPatience?: () => Patience;
   /** Persist it; throws like `save`. */
   readonly savePatience?: (patience: Patience) => { readonly backup: string | null };
+  /** Whether a faster model is offered when a conversation starts (ADR 0069). Absent: no row for it. */
+  readonly loadFastModelOffer?: () => boolean;
+  /** Persist it; throws like `save`. */
+  readonly saveFastModelOffer?: (on: boolean) => { readonly backup: string | null };
   /** What is said after a conversation, and when never (ADR 0061). Absent: no rows for it. */
   readonly loadPromised?: () => PromisedNotices;
   /** Persist it; throws like `save`. */
@@ -104,12 +124,20 @@ export interface PreferencesActions {
   readonly loadSpeech?: () => SpeechProviderSettings;
   /** Persist it; throws like `save`. */
   readonly saveSpeech?: (speech: SpeechProviderSettings) => { readonly backup: string | null };
-  /** Where a hosted provider's API key goes: the keyring, never the settings file. */
+  /** Who hears, a conversation and what is dictated (ADR 0069); `null`: this device. Absent: no Listening group. */
+  readonly loadHearing?: () => HearingVendor | null;
+  /** Persist it; throws like `save`. */
+  readonly saveHearing?: (vendor: HearingVendor | null) => { readonly backup: string | null };
+  /** Where a service's API key goes, one for its hearing and its voice: the keyring, never the settings file. */
   readonly speechKeys?: {
-    lookup(provider: SpeechProviderId): Promise<string | null>;
-    store(provider: SpeechProviderId, key: string): Promise<void>;
-    clear(provider: SpeechProviderId): Promise<void>;
+    lookup(vendor: SpeechVendor): Promise<string | null>;
+    store(vendor: SpeechVendor, key: string): Promise<void>;
+    clear(vendor: SpeechVendor): Promise<void>;
   };
+  /** Whether the service accepts the key just stored. Absent: it is stored, and no more is said. */
+  readonly checkSpeechKey?: (vendor: SpeechVendor, use: KeyUse) => Promise<KeyVerdict>;
+  /** The voices of the ElevenLabs account (ADR 0069). Absent: none can be chosen. */
+  readonly speechVoices?: VoicesPageActions;
   /** Who names a session its agent did not name (ADR 0039). Absent: no Session names group. */
   readonly loadNaming?: () => NamingSetting;
   /** Persist it; throws like `save`. */
@@ -124,9 +152,15 @@ export interface PreferencesActions {
   readonly memoryAgents?: () => readonly MemoryAgentChoice[];
   /** Whether sessions that ran in Auto go on in it after a restart (ADR 0045). Absent: no such switch. */
   readonly loadAutoAfterRestart?: () => boolean;
+  /** The one folder every new chat starts in (ADR 0068), `null` for the one used last. */
+  readonly loadStartFolder?: () => string | null;
+  readonly saveStartFolder?: (path: string | null) => { readonly backup: string | null };
   /** Whether the working folders of archived chats stay (ADR 0060). */
   readonly loadKeepArchivedFolders?: () => boolean;
   readonly saveKeepArchivedFolders?: (on: boolean) => { readonly backup: string | null };
+  /** After how many days chats go into the archive by themselves (ADR 0067). */
+  readonly loadAutoArchive?: () => AutoArchiveDays;
+  readonly saveAutoArchive?: (days: AutoArchiveDays) => { readonly backup: string | null };
   /** Persist it; throws like `save`. */
   readonly saveAutoAfterRestart?: (on: boolean) => { readonly backup: string | null };
   /** The person's setup commands for new worktrees, by the repository's git folder (ADR 0060). */
@@ -158,6 +192,11 @@ export interface PreferencesChat {
 /** What `select` did, so a caller never claims a write that did not happen. */
 export type SelectOutcome = 'chose' | 'unchanged' | 'refused' | 'failed' | 'missing';
 
+const hearingLine = () =>
+  _(
+    'Who hears you, in a hands-free conversation and when you dictate by holding the button. A profile marked local-only never uses a service.',
+  );
+
 const speechLine = () =>
   _(
     'Which voice reads the answers aloud. A server receives the text of every answer it speaks; a profile marked local-only always uses the local voice.',
@@ -167,6 +206,26 @@ const patienceLine = () =>
   _(
     'How long a hands-free conversation waits before it sends what you said. A short answer goes out sooner; a sentence that breaks off in the middle waits longest, and what you say meanwhile joins the same message.',
   );
+
+/** With a service that hears, which judges by the words. */
+const serviceTurnLine = (service: string) =>
+  fmt(
+    _(
+      'How long a hands-free conversation waits before it sends what you said. {service} hears in your words whether you have finished; the time counts when it is not sure.',
+    ),
+    { service },
+  );
+
+const serviceTurnSubtitle = (vendor: HearingVendor, patience: Patience): string => {
+  // No seconds: elbic's longest wait is the shorter one on this level, which would read as a mistake.
+  if (patience === 'long') return _('Waits longer when you pause in the middle of a thought.');
+  const { service, silenceMs } = hearingProtocol(vendor);
+  if (patience === 'normal' && silenceMs('normal') === silenceMs('short'))
+    return fmt(_('With {service} the same as the short pause.'), { service });
+  return fmt(_('Sends when your sentence sounds finished, after {seconds} s of silence at the latest.'), {
+    seconds: (silenceMs(patience) / 1000).toLocaleString(),
+  });
+};
 
 /** The seconds are `patienceTimes` in core: a finished sentence, then one that breaks off. */
 const patienceRows = (): ReadonlyArray<{ patience: Patience; title: string; subtitle: string }> =>
@@ -185,11 +244,46 @@ const patienceRows = (): ReadonlyArray<{ patience: Patience; title: string; subt
     };
   });
 
+/** Where each is, what it costs and what it keeps, as the vendors said on 2027-01-02 (ADR 0069). */
+const hearingRows = (): ReadonlyArray<{ vendor: HearingVendor | null; title: string; subtitle: string }> => [
+  {
+    vendor: null,
+    title: _('On this device'),
+    subtitle: _('What you say stays here. Costs nothing.'),
+  },
+  {
+    vendor: 'elbic',
+    title: _('elbic (recommended)'),
+    subtitle: _(
+      'From Berlin, hears you on servers in Italy and Finland. €0.48 per hour plus VAT. Deletes what it heard afterwards.',
+    ),
+  },
+  {
+    vendor: 'mistral',
+    title: VENDOR_NAMES.mistral,
+    subtitle: _(
+      'From Paris, does not promise where its servers are. About €0.41 per hour. Keeps what it heard for 30 days to look for abuse.',
+    ),
+  },
+  {
+    vendor: 'elevenlabs',
+    title: VENDOR_NAMES.elevenlabs,
+    subtitle: _('From the US, may store what it heard there. About $0.22 per hour.'),
+  },
+];
+
 const speechRows = (): ReadonlyArray<{ provider: SpeechProviderId; title: string; subtitle: string }> => [
   {
     provider: 'local',
     title: _('Local voice'),
     subtitle: _('Speaks on this computer. Nothing leaves it.'),
+  },
+  {
+    provider: 'elevenlabs',
+    title: _('ElevenLabs (hosted)'),
+    subtitle: _(
+      'Natural voices that start fast. ElevenLabs receives the text of each answer, for about $0.04 per 1,000 characters. Needs an API key.',
+    ),
   },
   {
     provider: 'pocket',
@@ -202,6 +296,46 @@ const speechRows = (): ReadonlyArray<{ provider: SpeechProviderId; title: string
     subtitle: _('Voxtral TTS. Mistral receives the text of each answer. Needs an API key.'),
   },
 ];
+
+/** One row per choice, one of them active. Gives back what brings them in line with `active`. */
+function radioRows(
+  group: Adw.PreferencesGroup,
+  choices: ReadonlyArray<{
+    title: string;
+    subtitle: string;
+    active: () => boolean;
+    choose: () => void;
+  }>,
+): () => void {
+  let first: Gtk.CheckButton | null = null;
+  const checks = choices.map(({ title, subtitle, active, choose }) => {
+    const check = new Gtk.CheckButton({ valign: Gtk.Align.CENTER, active: active() });
+    if (first) check.set_group(first);
+    else first = check;
+    const row = new Adw.ActionRow({ title, subtitle, useMarkup: false, activatableWidget: check });
+    row.add_prefix(check);
+    check.connect('toggled', () => {
+      if (check.active && !active()) choose();
+    });
+    group.add(row);
+    return { check, active };
+  });
+  return () => {
+    for (const { check, active } of checks) if (active()) check.active = true;
+  };
+}
+
+const verdictLine = (verdict: KeyVerdict, service: string): string =>
+  fmt(
+    verdict === 'works'
+      ? _('{service} accepts the key.')
+      : verdict === 'refused'
+        ? _('{service} does not accept the key.')
+        : verdict === 'no-voices'
+          ? _('{service} accepts the key, but it may not read the voices.')
+          : _('The key is stored. {service} could not be reached to check it.'),
+    { service },
+  );
 
 const namingLine = () =>
   _(
@@ -312,12 +446,13 @@ export class PreferencesDialog {
     this.#accounts = accounts;
     page.add(this.#contextLimitGroup());
     page.add(this.#modeGroup());
-    const speech = this.#speechGroup();
-    if (speech) page.add(speech);
     const patience = this.#patienceGroup();
+    for (const group of this.#speechGroups()) page.add(group);
     if (patience) page.add(patience);
     const sessions = this.#sessionsGroup();
     if (sessions) page.add(sessions);
+    const archive = this.#archiveGroup();
+    if (archive) page.add(archive);
     const folderSetup = this.#folderSetupGroup();
     if (folderSetup) page.add(folderSetup);
     const naming = this.#namingGroup();
@@ -584,6 +719,24 @@ export class PreferencesDialog {
     });
   }
 
+  /** Write one choice and draw the page anew, with what went wrong at its top. */
+  readonly #saveChoice = (write: () => { readonly backup: string | null }): void => {
+    if (this.#readOnly) return;
+    try {
+      const { backup } = write();
+      if (backup !== null) this.#backup = backup;
+      this.#error = null;
+    } catch (error) {
+      this.#error = fmt(_('Could not save your choice: {reason}'), {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+    GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+      if (this.#dialog) this.#render();
+      return GLib.SOURCE_REMOVE;
+    });
+  };
+
   /**
    * Settings that hold for every session, not only the main one (ADR 0023, amendment 2026-12-13).
    * Stored with the main session's file, because that is where `askBeforeStart` always lived.
@@ -600,23 +753,10 @@ export class PreferencesDialog {
         return {};
       }
     };
-    const save = (write: () => { readonly backup: string | null }): void => {
-      if (this.#readOnly) return;
-      try {
-        const { backup } = write();
-        if (backup !== null) this.#backup = backup;
-        this.#error = null;
-      } catch (error) {
-        this.#error = fmt(_('Could not save your choice: {reason}'), {
-          reason: error instanceof Error ? error.message : String(error),
-        });
-      }
-      GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-        if (this.#dialog) this.#render();
-        return GLib.SOURCE_REMOVE;
-      });
-    };
+    const save = this.#saveChoice;
     const entry = current();
+    const start = this.#startFolderRow(save);
+    if (start) group.add(start);
     // Off by default (ADR 0021, amendment 2026-12-09); it governs every session since ADR 0023's amendment.
     const ask = new Adw.SwitchRow({
       title: _('Ask before a session is started'),
@@ -634,9 +774,47 @@ export class PreferencesDialog {
     group.add(ask);
     const auto = this.#autoRow(save);
     if (auto) group.add(auto);
-    const folders = this.#archivedFoldersRow(save);
-    if (folders) group.add(folders);
     return group;
+  }
+
+  #startFolderRow(save: (write: () => { readonly backup: string | null }) => void): Adw.ActionRow | null {
+    const { loadStartFolder, saveStartFolder } = this.#actions;
+    if (!loadStartFolder || !saveStartFolder) return null;
+    const row = new Adw.ActionRow({
+      title: _('New chats start in'),
+      useMarkup: false,
+      subtitleLines: 3,
+      activatable: true,
+    });
+    const last = new Gtk.Button({
+      iconName: 'edit-undo-symbolic',
+      tooltipText: _('Use the folder used last'),
+      valign: Gtk.Align.CENTER,
+      cssClasses: ['flat'],
+    });
+    last.update_property([Gtk.AccessibleProperty.LABEL], [_('Use the folder used last')]);
+    row.add_suffix(last);
+    row.add_suffix(
+      new Gtk.Image({ iconName: 'go-next-symbolic', accessibleRole: Gtk.AccessibleRole.PRESENTATION }),
+    );
+    let folder: string | null = null;
+    const show = (): void => {
+      try {
+        folder = loadStartFolder();
+      } catch {
+        // Unreadable settings are said at the top of the page.
+      }
+      row.subtitle = folder === null ? _('The folder used last') : displayCwd(folder, GLib.get_home_dir());
+      last.visible = folder !== null;
+    };
+    const keep = (path: string | null): void => {
+      save(() => saveStartFolder(path));
+      show();
+    };
+    last.connect('clicked', () => keep(null));
+    row.connect('activated', () => pickFolder(row, _('Choose the folder new chats start in'), folder, keep));
+    show();
+    return row;
   }
 
   /** The setup commands typed in New Chat, to change or take away. Nothing is shown while there is none. */
@@ -683,6 +861,52 @@ export class PreferencesDialog {
       group.add(row);
     }
     return group;
+  }
+
+  /** When chats go into the archive (ADR 0067), and what becomes of their folders there (ADR 0060). */
+  #archiveGroup(): Adw.PreferencesGroup | null {
+    const rows = [this.#autoArchiveRow(this.#saveChoice), this.#archivedFoldersRow(this.#saveChoice)].filter(
+      (row) => row !== null,
+    );
+    if (rows.length === 0) return null;
+    // Said here, not in the row: beside a text of that length its choice would be cut off on a phone.
+    const group = new Adw.PreferencesGroup({
+      title: _('Archived Sessions'),
+      description: _(
+        'A chat you have not touched for a while leaves the list by itself. Nothing is deleted. Favorites, the main session and chats that wait for you stay.',
+      ),
+    });
+    for (const row of rows) group.add(row);
+    return group;
+  }
+
+  #autoArchiveRow(save: (write: () => { readonly backup: string | null }) => void): Adw.ComboRow | null {
+    const { loadAutoArchive, saveAutoArchive } = this.#actions;
+    if (!loadAutoArchive || !saveAutoArchive) return null;
+    let days: AutoArchiveDays = 0;
+    try {
+      days = loadAutoArchive();
+    } catch {
+      // Unreadable settings: nothing is archived.
+    }
+    const labels: Record<AutoArchiveDays, string> = {
+      0: _('Never'),
+      3: _('After 3 days'),
+      7: _('After 1 week'),
+      14: _('After 2 weeks'),
+      30: _('After 1 month'),
+    };
+    const row = new Adw.ComboRow({
+      title: _('Archive chats by themselves'),
+      useSubtitle: true,
+      model: Gtk.StringList.new(AUTO_ARCHIVE_DAYS.map((one) => labels[one])),
+      selected: AUTO_ARCHIVE_DAYS.indexOf(days),
+    });
+    row.connect('notify::selected', () => {
+      const chosen = AUTO_ARCHIVE_DAYS[row.selected];
+      if (!this.#rendering && chosen !== undefined) save(() => saveAutoArchive(chosen));
+    });
+    return row;
   }
 
   /** On is what Lotsman does by itself, so the row is the other way round than what the file says. */
@@ -1065,6 +1289,10 @@ export class PreferencesDialog {
       current = DEFAULT_PATIENCE;
     }
     const group = new Adw.PreferencesGroup({ title: _('Conversation'), description: patienceLine() });
+    const described: Array<(vendor: HearingVendor | null) => void> = [
+      (vendor) => group.set_description(vendor ? serviceTurnLine(VENDOR_NAMES[vendor]) : patienceLine()),
+    ];
+    this.#describePauses = (vendor) => described.forEach((describe) => describe(vendor));
     let first: Gtk.CheckButton | null = null;
     for (const choice of patienceRows()) {
       const check = new Gtk.CheckButton({ valign: Gtk.Align.CENTER, active: choice.patience === current });
@@ -1091,10 +1319,39 @@ export class PreferencesDialog {
         }
         this.#showNoteLater();
       });
+      described.push((vendor) =>
+        row.set_subtitle(vendor ? serviceTurnSubtitle(vendor, choice.patience) : choice.subtitle),
+      );
       group.add(row);
     }
+    this.#addFastModelRow(group);
     this.#addPromisedRows(group);
     return group;
+  }
+
+  /** The way back from "do not ask again". */
+  #addFastModelRow(group: Adw.PreferencesGroup): void {
+    const { loadFastModelOffer, saveFastModelOffer } = this.#actions;
+    if (!loadFastModelOffer || !saveFastModelOffer) return;
+    const row = new Adw.SwitchRow({
+      title: _('Offer a faster model'),
+      subtitle: _('Ask when a conversation starts on a model that thinks for a while before it answers.'),
+      active: loadFastModelOffer(),
+    });
+    row.connect('notify::active', () => {
+      if (this.#readOnly) return;
+      try {
+        const { backup } = saveFastModelOffer(row.active);
+        if (backup !== null) this.#backup = backup;
+        this.#error = null;
+      } catch (error) {
+        this.#error = fmt(_('Could not save your choice: {reason}'), {
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+      this.#showNoteLater();
+    });
+    group.add(row);
   }
 
   /** What Lotsman may say after a conversation: off, and two hours between which it never does. */
@@ -1142,28 +1399,32 @@ export class PreferencesDialog {
     for (const row of [aloud, from, to]) group.add(row);
   }
 
+  /** The pauses in the words that are true for who hears: a service, or this device. */
+  #describePauses: (vendor: HearingVendor | null) => void = () => undefined;
+
   /**
-   * The voice that reads answers aloud (ADR 0022): local, a Pocket server, or Mistral. Choosing a server
-   * is the opt-in the description's one line warns about; the key row writes to the keyring only.
+   * Who hears (ADR 0069) and which voice reads the answers (ADR 0022): two choices. Only the rows
+   * of what is chosen are shown. A key serves both, so it is asked for once: where it is needed first.
    */
-  #speechGroup(): Adw.PreferencesGroup | null {
-    const { loadSpeech, saveSpeech, speechKeys } = this.#actions;
-    if (!loadSpeech || !saveSpeech) return null;
-    let current: SpeechProviderSettings;
-    try {
-      current = loadSpeech();
-    } catch {
-      current = { provider: 'local' };
-    }
-    const group = new Adw.PreferencesGroup({ title: _('Voice'), description: speechLine() });
-    const save = (next: SpeechProviderSettings) => {
-      if (this.#readOnly) return;
-      const problem = speechSettingsProblem(next);
+  #speechGroups(): Adw.PreferencesGroup[] {
+    const { loadSpeech, saveSpeech, loadHearing, saveHearing, speechKeys } = this.#actions;
+    const load = <T>(read: (() => T) | undefined, otherwise: T): T => {
       try {
-        const { backup } = saveSpeech(next);
+        return read ? read() : otherwise;
+      } catch {
+        return otherwise;
+      }
+    };
+    let hearing = load(loadHearing, null);
+    let speech = load<SpeechProviderSettings>(loadSpeech, { provider: 'local' });
+    const shows: Array<() => void> = [];
+    const store = (write: () => { readonly backup: string | null }, problem: string | null): void => {
+      if (this.#readOnly) return;
+      try {
+        const { backup } = write();
         if (backup !== null) this.#backup = backup;
-        current = next;
         this.#error = problem;
+        for (const show of shows) show();
       } catch (error) {
         this.#error = fmt(_('Could not save your choice: {reason}'), {
           reason: error instanceof Error ? error.message : String(error),
@@ -1171,77 +1432,208 @@ export class PreferencesDialog {
       }
       this.#showNoteLater();
     };
-    let first: Gtk.CheckButton | null = null;
-    for (const choice of speechRows()) {
-      const check = new Gtk.CheckButton({
-        valign: Gtk.Align.CENTER,
-        active: choice.provider === current.provider,
+    const groups: Adw.PreferencesGroup[] = [];
+    const keyRows = (group: Adw.PreferencesGroup, vendor: SpeechVendor, needed: () => boolean): void => {
+      if (!speechKeys) return;
+      const { rows, show } = this.#keyRows(speechKeys, vendor);
+      shows.push(() =>
+        show(needed() ? { hearing: hearing === vendor, voice: speech.provider === vendor } : null),
+      );
+      for (const row of rows) group.add(row);
+    };
+    if (saveHearing) {
+      const group = new Adw.PreferencesGroup({ title: _('Listening'), description: hearingLine() });
+      const choose = (vendor: HearingVendor | null) =>
+        store(() => {
+          const result = saveHearing(vendor);
+          hearing = vendor;
+          return result;
+        }, null);
+      shows.push(
+        radioRows(
+          group,
+          hearingRows().map(({ vendor, ...row }) => ({
+            ...row,
+            active: () => hearing === vendor,
+            choose: () => choose(vendor),
+          })),
+        ),
+      );
+      for (const vendor of HEARING_VENDORS) keyRows(group, vendor, () => hearing === vendor);
+      shows.push(() => this.#describePauses(hearing));
+      groups.push(group);
+    }
+    if (saveSpeech) {
+      const group = new Adw.PreferencesGroup({ title: _('Voice'), description: speechLine() });
+      const save = (next: SpeechProviderSettings): void =>
+        store(() => {
+          const result = saveSpeech(next);
+          speech = next;
+          return result;
+        }, speechSettingsProblem(next));
+      shows.push(
+        radioRows(
+          group,
+          speechRows().map(({ provider, ...row }) => ({
+            ...row,
+            active: () => speech.provider === provider,
+            choose: () => {
+              // The voice belongs to one provider: a Pocket voice name means nothing to Mistral.
+              const { voice: _voice, voiceName: _name, model: _model, ...rest } = speech;
+              save({ ...rest, provider });
+            },
+          })),
+        ),
+      );
+      for (const vendor of ['elevenlabs', 'mistral'] as const)
+        keyRows(group, vendor, () => speech.provider === vendor && hearing !== vendor);
+      this.#voiceRows(group, () => speech, save, shows);
+      groups.push(group);
+    }
+    for (const show of shows) show();
+    return groups;
+  }
+
+  /** What belongs to one voice: ElevenLabs' list, Pocket's address, a name typed for Pocket or Mistral. */
+  #voiceRows(
+    group: Adw.PreferencesGroup,
+    current: () => SpeechProviderSettings,
+    save: (next: SpeechProviderSettings) => void,
+    shows: Array<() => void>,
+  ): void {
+    const { speechVoices } = this.#actions;
+    const shownFor = (row: Gtk.Widget, providers: readonly SpeechProviderId[], update?: () => void) =>
+      void shows.push(() => {
+        row.visible = providers.includes(current().provider);
+        update?.();
       });
-      if (first) check.set_group(first);
-      else first = check;
-      const row = new Adw.ActionRow({
-        title: choice.title,
-        subtitle: choice.subtitle,
-        useMarkup: false,
-        activatableWidget: check,
+    if (speechVoices) {
+      const chosen = new Adw.ActionRow({ title: _('Voice'), useMarkup: false, activatable: true });
+      chosen.add_suffix(new Gtk.Image({ iconName: 'go-next-symbolic' }));
+      chosen.connect('activated', () => {
+        this.#dialog?.push_subpage(
+          voicesPage(speechVoices, current().voice ?? null, ({ id, name }) =>
+            save({ ...current(), voice: id, voiceName: name }),
+          ),
+        );
       });
-      row.add_prefix(check);
-      check.connect('toggled', () => {
-        if (!check.active || current.provider === choice.provider) return;
-        // The voice belongs to one provider: a Pocket voice name means nothing to Mistral.
-        const { voice: _voice, model: _model, ...rest } = current;
-        save({ ...rest, provider: choice.provider });
-      });
-      group.add(row);
+      shownFor(chosen, ['elevenlabs'], () =>
+        chosen.set_subtitle(
+          current().voiceName ?? current().voice ?? _('None chosen yet. Until then the local voice speaks.'),
+        ),
+      );
+      group.add(chosen);
     }
     const url = new Adw.EntryRow({
       title: _('Pocket server address, such as http://192.168.1.20:8020'),
-      text: current.url ?? '',
+      text: current().url ?? '',
       showApplyButton: true,
     });
     url.connect('apply', () => {
       const text = url.get_text().trim();
-      const { url: _old, ...rest } = current;
+      const { url: _old, ...rest } = current();
       save(text === '' ? rest : { ...rest, url: text });
     });
+    shownFor(url, ['pocket']);
     group.add(url);
     const voice = new Adw.EntryRow({
       title: _("Voice (empty: the server's default)"),
-      text: current.voice ?? '',
+      text: current().voice ?? '',
       showApplyButton: true,
     });
     voice.connect('apply', () => {
       const text = voice.get_text().trim();
-      const { voice: _old, ...rest } = current;
+      const { voice: _old, ...rest } = current();
       save(text === '' ? rest : { ...rest, voice: text });
     });
+    // Each provider has voices of its own: the name typed for one is not shown for the next.
+    shownFor(voice, ['pocket', 'mistral'], () => voice.set_text(current().voice ?? ''));
     group.add(voice);
-    if (speechKeys && speechNeedsKey('mistral')) {
-      const key = new Adw.PasswordEntryRow({ title: _('Mistral API key'), showApplyButton: true });
-      void speechKeys.lookup('mistral').then((stored) => {
-        if (stored) key.set_title(_('Mistral API key (stored in the keyring)'));
-      });
-      key.connect('apply', () => {
-        const text = key.get_text().trim();
-        key.set_text('');
-        const done = text === '' ? speechKeys.clear('mistral') : speechKeys.store('mistral', text);
-        done.then(
-          () => {
-            key.set_title(text === '' ? _('Mistral API key') : _('Mistral API key (stored in the keyring)'));
-            this.#error = null;
-            this.#showNoteLater();
-          },
-          (error: unknown) =>
-            this.#showError(
-              fmt(_('Could not store the key in the keyring: {reason}'), {
-                reason: error instanceof Error ? error.message : String(error),
-              }),
-            ),
+  }
+
+  /**
+   * A service's API key, which goes into the keyring and never comes back into the window; what the service says to
+   * it; and where to get one. `show(null)` hides them. A sign-in through the browser would be one more row here.
+   */
+  #keyRows(
+    keys: NonNullable<PreferencesActions['speechKeys']>,
+    vendor: SpeechVendor,
+  ): { readonly rows: readonly Gtk.Widget[]; readonly show: (use: KeyUse | null) => void } {
+    const service = VENDOR_NAMES[vendor];
+    const title = (stored: boolean): string =>
+      fmt(stored ? _('{service} API key (stored in the keyring)') : _('{service} API key'), { service });
+    const row = new Adw.PasswordEntryRow({ title: title(false), showApplyButton: true });
+    const verdict = new Adw.ActionRow({ useMarkup: false, visible: false });
+    const mark = new Gtk.Image();
+    verdict.add_prefix(mark);
+    const uri = KEY_PAGES[vendor];
+    const page = new Adw.ActionRow({
+      title: fmt(_('Get a key from {service}'), { service }),
+      useMarkup: false,
+      activatable: true,
+      tooltipText: uri,
+    });
+    page.add_suffix(new Gtk.Image({ iconName: 'adw-external-link-symbolic' }));
+    page.connect('activated', () =>
+      new Gtk.UriLauncher({ uri }).launch(page.get_root() as Gtk.Window | null, null, null),
+    );
+    let use: KeyUse | null = null;
+    // An answer about an older key, or for another choice, is not shown.
+    let asked = 0;
+    const forget = (): void => {
+      asked++;
+      verdict.visible = false;
+    };
+    const say = (text: string, icon: string): void => {
+      verdict.title = text;
+      mark.iconName = icon;
+      verdict.visible = true;
+    };
+    const check = (wanted: KeyUse): void => {
+      const { checkSpeechKey } = this.#actions;
+      if (!checkSpeechKey) return;
+      const mine = ++asked;
+      say(_('Checking the key …'), 'content-loading-symbolic');
+      void checkSpeechKey(vendor, wanted).then((found) => {
+        if (mine !== asked) return;
+        say(
+          verdictLine(found, service),
+          found === 'works' ? 'object-select-symbolic' : 'dialog-warning-symbolic',
         );
       });
-      group.add(key);
-    }
-    return group;
+    };
+    row.connect('apply', () => {
+      const text = row.get_text().trim();
+      row.set_text('');
+      forget();
+      const done = text === '' ? keys.clear(vendor) : keys.store(vendor, text);
+      done.then(
+        () => {
+          row.set_title(title(text !== ''));
+          this.#error = null;
+          this.#showNoteLater();
+          if (text !== '' && use) check(use);
+        },
+        (error: unknown) =>
+          this.#showError(
+            fmt(_('Could not store the key in the keyring: {reason}'), {
+              reason: error instanceof Error ? error.message : String(error),
+            }),
+          ),
+      );
+    });
+    return {
+      rows: [row, verdict, page],
+      show: (next) => {
+        if (next?.hearing !== use?.hearing || next?.voice !== use?.voice) forget();
+        use = next;
+        row.visible = page.visible = next !== null;
+        if (!next) return;
+        page.subtitle = keyNeeds(vendor, next);
+        // Asked each time: the same key may have been typed for the other choice.
+        void keys.lookup(vendor).then((stored) => row.set_title(title(Boolean(stored))));
+      },
+    };
   }
 
   #showNoteLater(): void {

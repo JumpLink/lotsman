@@ -44,8 +44,11 @@ export class ResidueGate {
     return Math.round((ms / 1000) * this.#rate);
   }
 
-  /** One chunk from the microphone; what the recogniser is to hear now, in order. */
-  push(chunk: Float32Array, level: number): Float32Array[] {
+  /**
+   * One chunk from the microphone; what the recogniser is to hear now, in order. `fill`: it writes in steps, so
+   * one is filled up with silence once the person is quiet.
+   */
+  push(chunk: Float32Array, level: number, fill = true): Float32Array[] {
     const loud = level >= this.#level;
     this.#back.push({ chunk, loud });
     this.#backSamples += chunk.length;
@@ -59,7 +62,7 @@ export class ResidueGate {
     // A click is no word: nothing to hurry for.
     const word = this.#loud >= this.#samples(COMMAND_SPEECH_MS);
     this.#loud = 0;
-    if (!word) return out;
+    if (!word || !fill) return out;
     while (this.#back.length > 0) out.push(this.#next());
     out.push(new Float32Array(this.#samples(STEP_MS)));
     return out;

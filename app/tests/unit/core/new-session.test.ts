@@ -12,6 +12,7 @@ import {
   configRowInput,
   defaultAgentIndex,
   defaultNewSessionSpec,
+  folderName,
   newChatCard,
   NO_MCP_TOGGLES,
   parseNewSessionMemory,
@@ -258,16 +259,21 @@ export default async () => {
     const settings = (options: SessionConfigOption[] | null) =>
       composerSettings(composerMenu(configRowInput({ options }), NO_MCP_TOGGLES), 'manual');
 
-    await it('lists the composer’s rows, then the folder, and reads as one sentence', async () => {
+    await it('lists the folder, then the composer’s rows, and reads as one sentence', async () => {
       const card = newChatCard({ settings: settings(OPTIONS), agentLabel: 'Claude Code', folder: '~/p' });
       expect(card.rows.map((row) => (row.kind === 'page' ? row.page : row.kind))).toStrictEqual([
+        'folder',
         'model',
         'effort',
         'mode',
-        'folder',
       ]);
       expect(card.summary.startsWith('Claude Code, Alpha, ')).toBe(true);
       expect(card.summary.endsWith('~/p')).toBe(true);
+    });
+
+    await it('names the folder by its last part', async () => {
+      const names = ['~/p/deep', '/opt/x/', '~', '/'].map(folderName);
+      expect(names).toStrictEqual(['deep', 'x', 'Home folder', '/']);
     });
 
     await it('says quietly that the folder may not last', async () => {
@@ -291,9 +297,9 @@ export default async () => {
       expect(held.summary).not.toContain('in ');
       const card = newChatCard({ settings: settings(null), agentLabel: 'OpenCode', folder: '/synthetic' });
       expect(card.rows.map((row) => (row.kind === 'page' ? row.page : row.kind))).toStrictEqual([
+        'folder',
         'pending',
         'mode',
-        'folder',
       ]);
     });
   });

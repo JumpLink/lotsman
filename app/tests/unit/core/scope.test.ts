@@ -15,6 +15,7 @@ import {
   scopesWork,
   sessionLimits,
   StdioChannel,
+  strictScopeArgv,
   userUnitFrom,
   type AgentScope,
   type ScopeSettings,
@@ -130,6 +131,21 @@ export default async () => {
         env: { PATH: process.env['PATH'] ?? '', XDG_RUNTIME_DIR: '/nonexistent' },
       });
       expect(result.stdout).toBe('a b c\n');
+    });
+
+    await it('starts nothing there when the limit is a must', () => {
+      const [program, ...args] = strictScopeArgv(['echo', 'ran'], {
+        unit: 'u.scope',
+        description: 'test',
+        owner: null,
+        limit: SMALL.limits.all,
+      });
+      const result = spawnSync(program!, args, {
+        encoding: 'utf8',
+        env: { PATH: process.env['PATH'] ?? '', XDG_RUNTIME_DIR: '/nonexistent' },
+      });
+      expect(result.status === 0).toBe(false);
+      expect(result.stdout ?? '').toBe('');
     });
   });
 

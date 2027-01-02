@@ -210,6 +210,12 @@ jobs:
           (cd "$RUNNER_TEMP/appimage" && "$GITHUB_WORKSPACE/app/ship/out/${binary}-${version}-1.x86_64.AppImage" --appimage-extract >/dev/null)
           n=$(ls "$RUNNER_TEMP/appimage/squashfs-root/usr/lib/${binary}/gi/" | grep -cE 'libpriel|Priel-0' || true)
           [ "$n" -eq 2 ] || { echo "::error::AppImage carries $n of 2 Priel files"; exit 1; }
+          # The program that shows an agent's pages (ADR 0066): without it no card can open one.
+          viewer="lib/${binary}/lotsman-page-viewer.gjs.mjs"
+          ar p "${binary}_${version}-1_amd64.deb" data.tar.gz | tar -tz | grep -q "/$viewer\$" &&
+            rpm -qlp "${binary}-${version}-1.x86_64.rpm" | grep -q "/$viewer\$" &&
+            [ -s "$RUNNER_TEMP/appimage/squashfs-root/usr/$viewer" ] ||
+            { echo "::error::a Linux package is without the page viewer"; exit 1; }
           dpkg_dep=$(ar p "${binary}_${version}-1_amd64.deb" control.tar.gz | tar -xzO ./control | grep '^Depends:')
           echo "$dpkg_dep" | grep -q 'libgtk-4-1 (>= 4.22)' && echo "$dpkg_dep" | grep -q 'libadwaita-1-0 (>= 1.9)'
 

@@ -14,7 +14,8 @@ import Adw from '@girs/adw-1';
 import Gtk from '@girs/gtk-4.0';
 
 import { _, matchCommands, type SlashCommand } from '@lotsman/core';
-import { boxedList, openMenu, rootPage } from './config-row.ts';
+import { openMenu, rootPage } from './config-row.ts';
+import { boxedList } from './menu-rows.ts';
 
 /** A row of either surface: `/name` and the agent's description; the hint, when there is one, after it. */
 function commandRow(command: SlashCommand, lines: number): Adw.ActionRow {

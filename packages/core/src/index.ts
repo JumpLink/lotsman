@@ -273,6 +273,7 @@ export {
   gatherAgentFacts,
   folderGone,
   makeFolder,
+  isLinkedWorktree,
   shortLivedFolder,
   gatherNodeMajor,
   gatherAgentFactsAsync,
@@ -323,6 +324,7 @@ export {
   defaultAgentIndex,
   defaultNewSessionSpec,
   EMPTY_NEW_SESSION_MEMORY,
+  folderName,
   newChatCard,
   parseNewSessionMemory,
   rememberedFor,
@@ -362,20 +364,26 @@ export {
   hostCwdArgv,
   hostProbeArgv,
   isSandboxed,
+  runsOnHost,
   shellPathArgv,
   shellRunArgv,
   toHostCommand,
   type SandboxFacts,
 } from './agents/sandbox.ts';
+export { flatpakApp, insideForm, outsideForm, serversFor, type FlatpakApp } from './agents/flatpak-self.ts';
 export {
   nextAgentScope,
+  outOfMemoryIn,
+  ownUnit,
   parseScopeEnd,
   scopedCommand,
   scopeOrPlain,
   scopesWork,
   setSessionScopes,
+  strictScopeArgv,
   userUnitFrom,
   type AgentScope,
+  type LimitedScope,
   type ScopeSettings,
 } from './agents/scope.ts';
 export {
@@ -413,6 +421,7 @@ export {
   type MemoryReading,
   type Stage,
 } from './memory/stages.ts';
+export { PAGES_LOOK_MS, PagesFirst } from './memory/pages-first.ts';
 export {
   MEMORY_FINE,
   MemoryWatchdog,
@@ -588,6 +597,7 @@ export {
   MOST_SAVED_BYTES,
   NotRestoredError,
   notRestoredText,
+  OWN_TREE,
   RESTORE_SCRIPT,
   restoredFrom,
   SAVE_SCRIPT,
@@ -609,6 +619,7 @@ export {
   type NotRemade,
 } from './disk/lost-folder.ts';
 export {
+  AGED_FILES_MS,
   archivedFolderText,
   atStakeText,
   folderOver,
@@ -647,7 +658,14 @@ export {
   type AgentCommand,
   type StdioChannelOptions,
 } from './agents/stdio.ts';
-export { displayCwd, resolveCwd, shortLived, type CwdFacts, type ShortLived } from './cwd.ts';
+export {
+  displayCwd,
+  inLinkedWorktree,
+  resolveCwd,
+  shortLived,
+  type CwdFacts,
+  type ShortLived,
+} from './cwd.ts';
 
 // ── Starting an agent, and one prompt turn ───────────────────────────────────────────────────────
 export {
@@ -710,6 +728,7 @@ export {
   parseArchived,
   parseDeleted,
   parseDeleteAnswers,
+  type AgedNews,
   type AgentCopies,
   type ArchiveOutcome,
   type DeleteAnswer,
@@ -718,6 +737,7 @@ export {
   type ShelfOp,
   type ShelfPorts,
 } from './host/session-shelf.ts';
+export { agedSessions, countedSince, lookAt, parseAgeClock, type AgeClock } from './host/aged-sessions.ts';
 export { agentCopies, type AgentCopiesPorts } from './host/agent-copies.ts';
 export {
   HOST_OPS,
@@ -1043,7 +1063,10 @@ export {
   createFolderLabel,
   folderLine,
   folderNote,
+  folderFixedText,
   loadsElsewhere,
+  newsOfChange,
+  type FolderFixed,
   folderBackLabel,
   missingFolderBody,
   missingFolderTitle,
@@ -1059,6 +1082,8 @@ export {
   accountToGoOnWith,
   allowanceLine,
   continueAfterLimit,
+  endedTasksNote,
+  endTasksQuestion,
   goOnWithLabel,
   onAccountRef,
   type AccountChoice,
@@ -1216,6 +1241,23 @@ export {
   type ConfigRowView,
   type ConfigSelection,
 } from './config-row.ts';
+export {
+  freeMark,
+  MODEL_GROUP_FOLDED_ABOVE,
+  modelCount,
+  modelList,
+  modelListTopTitle,
+  MODELS_SHOWN_FIRST,
+  moreModels,
+  modelSpoken,
+  modelSubtitle,
+  RECENT_MODELS_SHOWN,
+  recentModels,
+  searchModels,
+  type ModelGroup,
+  type ModelList,
+  type ModelRow,
+} from './model-list.ts';
 export { outsideCandidate, outsideReadRequest, readTextSlice } from './outside-read.ts';
 export {
   autoAllowOption,
@@ -1351,7 +1393,6 @@ export {
 } from './questions/take-over-link.ts';
 export {
   METHOD_OFFER,
-  OFFER_ANSWER_MS,
   OFFER_TAKE_MS,
   OfferRelay,
   OfferSender,
@@ -1366,6 +1407,20 @@ export {
   type OfferSource,
   type SessionOffer,
 } from './questions/offer-link.ts';
+export {
+  COPY_MAX,
+  COPY_METHODS,
+  copyRelay,
+  copyTooOld,
+  isCopyMethod,
+  parseCopyReply,
+  serveCopy,
+  type CopyCall,
+  type CopyMethod,
+  type CopyRelay,
+  type CopyReply,
+  type CopyRequest,
+} from './questions/copy-link.ts';
 
 export {
   AGENT_STATE_MAX,
@@ -1451,8 +1506,15 @@ export {
   type AgentTasksView,
   type TaskOwner,
 } from './agent-tasks.ts';
+export {
+  TASK_LINE_STAYS_MS,
+  TASK_SHOWN_AFTER_MS,
+  TaskStripPace,
+  type PacedTasks,
+} from './task-strip-pace.ts';
 export type { HostRecord, McpCall, ToolCallRecord } from '@lotsman/session';
 export {
+  CUT_OFF,
   toTranscriptItems,
   TranscriptProjection,
   type AgentItem,
@@ -1533,6 +1595,104 @@ export {
   withContextLimit,
   type ContextLimitChoice,
 } from './context-limit.ts';
+export {
+  checkFragment,
+  FRAGMENT_BYTES_MAX,
+  fragmentFormat,
+  fragmentProblems,
+  fragmentText,
+  readFragment,
+  type Fragment,
+  type FragmentCheck,
+} from './fragment/fragment.ts';
+export {
+  answeredIn,
+  answerText,
+  checkedAnswer,
+  FragmentAnsweredError,
+  readAnswer,
+  type FragmentAnswers,
+} from './fragment/answer.ts';
+export {
+  FragmentCalls,
+  type FragmentCallsOptions,
+  type FragmentPages,
+  type ShowTool,
+} from './fragment/calls.ts';
+export {
+  PAGE_INLINE_BYTES,
+  PAGE_MAX_BYTES,
+  pageFileProblem,
+  pageName,
+  readPageFile,
+  type PageSource,
+} from './fragment/page.ts';
+export { figureColumns } from './fragment/figures-grid.ts';
+export {
+  barRange,
+  CHART_COLORS,
+  CHART_SURFACE,
+  chartNumber,
+  lineScale,
+  placedLabels,
+  chartPortion,
+  shownValue,
+  type ChartType,
+  type ChartScale,
+} from './fragment/chart.ts';
+export {
+  PAGE_SAY_MAX,
+  PageDesk,
+  type ChatPages,
+  pageFileName,
+  withPageWords,
+  type CardPage,
+  type OpenedPage,
+  type PageCalls,
+  type PageListener,
+  type PagePorts,
+  type PageState,
+} from './fragment/page-desk.ts';
+export { pageFolders, showTool, type ShowToolOptions } from './fragment/show-tool.ts';
+export {
+  firstDay,
+  FORM_TEXT_MAX,
+  shownFieldValue,
+  startValue,
+  steppedValue,
+  SWITCH_OFF,
+  SWITCH_ON,
+  typedValue,
+  type FormBlock,
+  type FormField,
+} from './fragment/form.ts';
+export { calculate, readFormula, type Expression } from './fragment/expression.ts';
+export {
+  nearestStep,
+  shownAmount,
+  shownSlider,
+  sliderResults,
+  startOf,
+  touchIntent,
+  type Slider,
+  type SlidersBlock,
+} from './fragment/sliders.ts';
+export {
+  BLOCK_KIND_NAMES,
+  blockKinds,
+  chartTable,
+  isLive,
+  isBlockKind,
+  progressValue,
+  type BlockKind,
+  type LiveBlock,
+  type ButtonsBlock,
+  type ChartBlock,
+  type Figure,
+  type FragmentBlock,
+  type PageBlock,
+  type ProgressItem,
+} from './fragment/blocks.ts';
 export {
   escapeMarkup,
   fitColumns,
@@ -1815,6 +1975,17 @@ export {
 export type { QuestionChannel, QuestionMessage } from './questions/channel.ts';
 export { CHANNEL_NAMES, type ChannelName } from './questions/channel.ts';
 export {
+  fetchPage,
+  METHOD_PAGE,
+  OLD_HOST,
+  PAGE_PIECE_BYTES,
+  RemotePageError,
+  remotePageText,
+  toWirePagePiece,
+  type PageProblemThere,
+  type WirePagePiece,
+} from './questions/remote-page.ts';
+export {
   DEVICE_LISTEN_HOST,
   DeviceNode,
   parseWireQuestion,
@@ -1861,6 +2032,26 @@ export {
 export { PROFILES_SCHEMA } from './profile/schema.ts';
 export { isVoicePolicy, narrowVoice, type VoicePolicy } from './voice-policy.ts';
 export {
+  ELEVENLABS_API,
+  ELEVENLABS_SAMPLE_RATE,
+  ELEVENLABS_SPEECH_MODEL,
+  elevenLabsProblem,
+  parseElevenLabsVoices,
+  type SpeechVoice,
+} from './elevenlabs.ts';
+export {
+  speechAccess,
+  SpeechRefused,
+  VENDOR_NAMES,
+  type NoAccess,
+  type SpeechAccess,
+  type SpeechAccessSource,
+  type SpeechCredential,
+  type SpeechVendor,
+} from './speech-vendor.ts';
+export { KEY_CHECKS, KEY_PAGES, keyNeeds, keyVerdict, type KeyUse, type KeyVerdict } from './speech-key.ts';
+export { firstToSpeak, PieceBuffer, type RaceOptions } from './speech-stream.ts';
+export {
   HostedSpeech,
   LOCAL_SPEECH,
   MISTRAL_SPEECH_MODEL,
@@ -1879,6 +2070,8 @@ export {
   speechRoute,
   speechSettingsProblem,
   type HostedSpeechOptions,
+  type PcmPlayer,
+  type SpeechContext,
   type SpeechProviderId,
   type SpeechProviderSettings,
   type SpeechRequest,
@@ -1924,6 +2117,7 @@ export {
   recognitionCandidates,
   termsToPhrases,
   type CandidateFilter,
+  type DictationBinding,
   type ModelNeed,
   type PcmAudio,
   type RecognitionAvailability,
@@ -1939,8 +2133,10 @@ export {
   KEEP_WARM_MS,
   MICROPHONE_TIMEOUT_MS,
   PushToTalk,
+  firstServiceNotice,
   modelNeedParts,
   pushToTalk,
+  stuckNotice,
   type PushToTalkMiss,
   type PushToTalkOptions,
   type PushToTalkState,
@@ -1975,6 +2171,7 @@ export {
   handsFreeOffered,
   isTap,
   listenSwitch,
+  type ConversationBinding,
   type ConversationEngine,
   type EchoCancel,
   type HandsFreeEnd,
@@ -1985,6 +2182,43 @@ export {
   type StreamingRecognizer,
   type UtteranceRefiner,
 } from './hands-free.ts';
+export {
+  hostedConversationEngine,
+  HostedRecognizer,
+  wordsAfter,
+  HEARING_TICK_MS,
+  KEEP_SECONDS,
+  STALL_MS,
+  type HearingSocket,
+  type HostedHearingOptions,
+  type OpenHearingSocket,
+} from './hosted-hearing.ts';
+export {
+  hostedTranscriber,
+  recordingRequest,
+  recordingText,
+  type HostedTranscriberOptions,
+  type RecordingRequest,
+  type SendRecording,
+} from './hosted-dictation.ts';
+export {
+  pcm16,
+  type HearingEnd,
+  type HearingEvent,
+  type HearingHow,
+  type HearingProtocol,
+  type HearingTalk,
+} from './hearing-protocol.ts';
+export {
+  HEARING_VENDORS,
+  hearingProtocol,
+  isHearingVendor,
+  type HearingSettings,
+  type HearingVendor,
+} from './hearing-vendors.ts';
+export { elbicHearing } from './elbic-hearing.ts';
+export { elevenLabsHearing } from './elevenlabs-hearing.ts';
+export { mistralHearing } from './mistral-hearing.ts';
 export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
 export {
   TALK_WORDS_MAX,
@@ -2147,11 +2381,25 @@ export {
 } from './escape.ts';
 export {
   SPOKEN_KIND,
+  spokenEntry,
   SPOKEN_REPLY_OPTIONS,
   spokenText,
   speakableSentences,
   type UpdateLike,
 } from './spoken-reply.ts';
+export {
+  onQuickModel,
+  TALK_CONTEXT_MAX,
+  talkModelBack,
+  talkModelLine,
+  talkModelOffer,
+  talkModelQuestion,
+  talkModelStays,
+  talksWith,
+  type TalkModelOffer,
+  type TalkModelQuestion,
+  type TalkSetting,
+} from './talk-model.ts';
 export { VOICE_TURN_CONTEXT, withVoiceContext } from './voice-context.ts';
 export {
   DICTATED_TURN_CONTEXT,

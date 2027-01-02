@@ -8,7 +8,8 @@
  * where the agent takes one.
  *
  * **It only renders.** What runs, what the summary says and what a state is called are decided in
- * `@lotsman/core`'s `agent-tasks.ts`; this file draws an `AgentTasksView`.
+ * `@lotsman/core`'s `agent-tasks.ts`, and when a short one may change the line in `task-strip-pace.ts`;
+ * this file draws an `AgentTasksView`.
  *
  * A `Gtk.Expander` for the same reason the transcript's disclosures are one: keyboard handling and the
  * accessible expanded state come with it. Nothing in it moves: a task outlives a turn, and a spinner
@@ -23,6 +24,7 @@ import {
   taskCaption,
   taskElapsed,
   taskIcon,
+  TaskStripPace,
   type AgentTask,
   type AgentTasksView,
 } from '@lotsman/core';
@@ -37,9 +39,8 @@ const TIME_TICK_S = 30;
  * A still icon, never a spinner: `taskIcon` says why. Hidden from assistive tech: the row's label says it.
  * `accessibleRole` is construct-only, so it goes in here rather than being set afterwards.
  */
-function activity(task: AgentTask): Gtk.Widget {
+function icon(): Gtk.Image {
   return new Gtk.Image({
-    iconName: taskIcon(task),
     pixelSize: ICON_PX,
     valign: Gtk.Align.CENTER,
     cssClasses: ['dim-label'],
@@ -74,7 +75,9 @@ function buildRow(
 ): TaskRow {
   const row = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
   const head = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8, hexpand: true });
-  head.append(activity(task));
+  const state = icon();
+  state.iconName = taskIcon(task);
+  head.append(state);
   const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, hexpand: true });
   const caption = line('', ['dim-label', 'caption']);
   text.append(line(task.title, []));
@@ -120,7 +123,7 @@ const TASK_LIST_MAX_HEIGHT_PX = 160;
 export class TaskStrip {
   readonly widget: Gtk.Expander;
   readonly #summary = line('', []);
-  readonly #headIcon = new Gtk.Box();
+  readonly #headIcon = icon();
   /** How long the oldest task has run. */
   readonly #time = new Gtk.Label({ cssClasses: ['dim-label', 'numeric'] });
   readonly #rows = new Gtk.Box({
@@ -132,6 +135,9 @@ export class TaskStrip {
   #view: AgentTasksView | null = null;
   #drawn: TaskRow[] = [];
   #timer = 0;
+  readonly #pace = new TaskStripPace();
+  /** The look the pace asked for: once, and only while something is about to change. */
+  #again = 0;
   readonly #onStop: (id: string) => void;
   readonly #onOpen: ((sessionId: string) => void) | undefined;
 
@@ -185,8 +191,22 @@ export class TaskStrip {
     for (const row of this.#drawn) row.refresh();
   }
 
+  /** What runs now in `chat`. A task that has only just started is drawn later, or never. */
+  setView(tasks: AgentTasksView, chat: string | null = null): void {
+    if (this.#again) GLib.source_remove(this.#again);
+    this.#again = 0;
+    const { view, againInMs } = this.#pace.next(tasks, chat, Date.now());
+    if (againInMs !== null)
+      this.#again = GLib.timeout_add(GLib.PRIORITY_DEFAULT, againInMs, () => {
+        this.#again = 0;
+        this.setView(tasks, chat);
+        return GLib.SOURCE_REMOVE;
+      });
+    this.#draw(view);
+  }
+
   /** Draw a decided view. Rebuilt rather than diffed: a handful of rows at most. */
-  setView(view: AgentTasksView): void {
+  #draw(view: AgentTasksView): void {
     this.#view = view;
     this.widget.visible = view.visible;
     if (!view.visible) {
@@ -196,16 +216,11 @@ export class TaskStrip {
     }
     this.#summary.label = view.summary;
     this.widget.tooltipText = view.summary;
-    let child = this.#headIcon.get_first_child();
-    while (child) {
-      const next = child.get_next_sibling();
-      this.#headIcon.remove(child);
-      child = next;
-    }
-    // The head shows activity if anything runs, not whatever the first task happens to be doing.
+    // The head shows activity if anything runs, not whatever the first task happens to be doing. A line that
+    // says what ended keeps the icon it had.
     const head = view.running.find((task) => task.state === 'running') ?? view.running[0];
-    if (head) this.#headIcon.append(activity(head));
-    child = this.#rows.get_first_child();
+    if (head) this.#headIcon.iconName = taskIcon(head);
+    let child = this.#rows.get_first_child();
     while (child) {
       const next = child.get_next_sibling();
       this.#rows.remove(child);

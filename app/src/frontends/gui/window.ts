@@ -140,6 +140,7 @@ import {
   type SkillTask,
   type AgentSessionOptions,
   type HostedSession,
+  type PageDesk,
   type SessionService,
   type ChatBackendFactory,
   type LiveEntry,
@@ -167,7 +168,9 @@ import {
   type TakeOverResult,
   type TakeOverTarget,
   type TranscriptHistory,
+  folderFixedText,
   folderGone,
+  isLinkedWorktree,
   folderTitle,
   parseArchivedFolder,
   type ArchivedFolderView,
@@ -204,6 +207,7 @@ import {
   type SpeechEngine,
   type VoiceSetup,
   type McpDefaultsKeeper,
+  type StartFolderKeeper,
   type OwnFolderHost,
   type QuestionElsewhere,
   type ChatFace,
@@ -244,6 +248,7 @@ import {
   DEFAULT_QUIET_HOURS,
   maySpeakUp,
   noticeText,
+  QUICK_TALK_CONTEXT,
   VOICE_NOTICES_CONTEXT,
   VoiceNotices,
   type QuietHours,
@@ -264,7 +269,8 @@ import {
   type LiveWork,
 } from '../../core/interrupted.ts';
 import { ArchivedFolderLine } from './archived-folder-line.ts';
-import { ContinueStrip } from './continue-strip.ts';
+import { button, Card, ContinueStrip } from './continue-strip.ts';
+import { agedText } from '../../core/shelf-words.ts';
 import {
   restartLotsman,
   serveSelfControl,
@@ -284,6 +290,7 @@ import {
   withSessionToken,
   writeMainPin,
 } from '../../core/main-session.ts';
+import { SHOW_TOOL } from '../../core/own-mcp.ts';
 import {
   carryOverContext,
   resetConfirmation,
@@ -298,7 +305,9 @@ import {
   DEFAULT_MAIN_SESSION_KEY,
   type MainSessionSettings,
   type SessionToolsScope,
+  type Settings,
 } from '../../core/settings.ts';
+import { COPY_CARD_MS, type CopyCard, type CopyYes } from '../../core/settings-copy-desk.ts';
 import {
   isDeskNotice,
   mainSessionLimits,
@@ -313,6 +322,7 @@ import type { ProgramUpdates } from './program-updates.ts';
 import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
 import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.ts';
+import { RemotePages } from '../../core/remote-pages.ts';
 import { isRemoteKey, RemoteRows, remoteKey, type RemoteOrigin } from '../../core/remote-rows.ts';
 import { NEW_CHAT, UnsentDrafts } from '../../core/unsent-store.ts';
 import { remoteRowActionsOf } from './row-actions.ts';
@@ -332,6 +342,7 @@ import {
 import type { DeviceLooks } from '../../core/device-looks.ts';
 import type { FolderUser } from '../../core/folder-keeper.ts';
 import { deviceChoices, type DeviceChoice } from '../../core/device-choice.ts';
+import { askForCopy } from './copy-dialogs.ts';
 import { doNotDisturb } from './do-not-disturb.ts';
 import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
@@ -342,6 +353,8 @@ import { showReceivedFiles } from './received-files.ts';
 import { showDeleteDialog, showDeleteLeftovers } from './delete-dialog.ts';
 import { showTidyDialog } from './tidy-dialog.ts';
 import { showRenameDialog } from './rename-dialog.ts';
+import { showFolderDialog } from './folder-dialog.ts';
+import { folderChoices } from '../../core/folder-choices.ts';
 import { showResetDialog, showRestartProblem } from './reset-dialog.ts';
 import { SessionLists } from './session-lists.ts';
 import Template from './window.blp';
@@ -429,6 +442,8 @@ const SESSION_INFO_DEADLINE_MS = 45_000;
 const BACKGROUND_CHECK_MS = 2000;
 /** How often a paired device is asked again about the folder of its archived chat, while that is on screen. */
 const REMOTE_FOLDER_S = 10;
+/** How often a host is told that a session is still open here. */
+const OPENED_EVERY_MS = 60 * 60_000;
 /** How long `LOTSMAN_APP_CLOSE` waits before it presses close. */
 const CLOSE_HOOK_DELAY_MS = 1500;
 
@@ -463,6 +478,8 @@ export interface MainWindowOptions {
    * session there, so it can outlive the chat. Absent: each chat owns its controller, as before.
    */
   readonly sessionService?: SessionService;
+  /** Opens the pages agents show in this window (ADR 0066). */
+  readonly pages?: (window: Gtk.Window) => PageDesk;
   /** What each paired device last said it is. */
   readonly deviceLooks?: DeviceLooks;
   /**
@@ -559,8 +576,14 @@ export interface MainWindowOptions {
   readonly adapterOffers?: readonly AdapterOffer[];
   /** Called with the folder the person chose for a new conversation, so the host can remember it. */
   readonly onFolderUsed?: (cwd: string) => void;
+  /** The folders the person chose for new chats, the newest first (ADR 0068). */
+  readonly usedFolders?: () => readonly string[];
+  /** The one folder every new chat starts in (ADR 0068). Absent while `LOTSMAN_CWD` or a hook names one. */
+  readonly startFolder?: StartFolderKeeper;
   /** Worktrees Lotsman makes for new chats (ADR 0060). Absent: New Chat does not offer them. */
   readonly ownFolder?: OwnFolderHost & {
+    /** `cwd` is in the worktree that is this session's own. */
+    readonly isOwn: (cwd: string, session: string) => boolean;
     /** Where they all are, for a chat's header. */
     readonly root: () => string;
     /** `fresh` takes the place of `old` (ADR 0029), and with it its worktree. */
@@ -590,6 +613,8 @@ export interface MainWindowOptions {
   readonly saveAccount?: AgentSessionOptions['saveAccount'];
   /** The accounts the agent of a session has, with what is known of their allowance. */
   readonly accountsFor?: (agent: AgentRef, model: string | null) => readonly AccountChoice[];
+  /** The models last used with an agent, newest first. */
+  readonly recentModels?: (agentId: string) => readonly string[];
   /** Keep which MCP servers a session has on (ADR 0052). Names only. */
   readonly saveMcp?: AgentSessionOptions['saveMcp'];
   /**
@@ -713,6 +738,9 @@ export interface MainWindowOptions {
   /** How the main session is shown: its page for talking, or its text (ADR 0061, point 7). Absent: the page. */
   readonly mainFace?: ChatFace;
   readonly onMainFace?: (face: ChatFace) => void;
+  /** Whether a conversation on a slow model may begin with the offer of a faster one, and the no to it. */
+  readonly offerFastModel?: () => boolean;
+  readonly onFastModelRefused?: () => void;
   /** Say after a conversation, once, what a session it left working came to. Absent: a notification only. */
   readonly speakPromised?: () => boolean;
   readonly quietHours?: () => QuietHours;
@@ -925,7 +953,14 @@ export class MainWindow extends Adw.ApplicationWindow {
   #renameAction: Gio.SimpleAction | null = null;
   /** Archive and delete, when the host has them (ADR 0055). */
   #shelf: ShelfActions | null = null;
-  #shelfMenu: Record<'archive' | 'unarchive' | 'delete', Gio.SimpleAction> | null = null;
+  #shelfMenu: Record<
+    'archive' | 'unarchive' | 'delete' | 'favourite' | 'unfavourite',
+    Gio.SimpleAction
+  > | null = null;
+  /** The first time chats went into the archive by themselves (ADR 0067): said over the list. */
+  #agedCard: Card | null = null;
+  /** The session its host was last told of as open here, and when. */
+  #told: { readonly key: string; readonly at: number } | null = null;
   /** What the last archive or delete said, while it is on screen. */
   #shelfToast: Adw.Toast | null = null;
   readonly #toastPlace = new Gtk.CssProvider();
@@ -940,6 +975,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #takeOverActions: Gio.SimpleAction[] = [];
   #copyIdAction: Gio.SimpleAction | null = null;
   #openFolderAction: Gio.SimpleAction | null = null;
+  /** `win.change-folder`, for a chat that may move at all. */
+  #changeFolderAction: Gio.SimpleAction | null = null;
   /** Sessions of this device the person is moving away now: one dialog and one offer each. */
   readonly #movingAway = new Set<string>();
   /** The pulls that run here, by device, and which device has to wait before it offers again. */
@@ -988,6 +1025,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #diedAtWork = new DiedAtWork<LotsmanChat>();
   readonly #graceSources = new Set<number>();
   readonly #screenLock: ScreenLock = watchScreenLock();
+  /** The open pages of this window's own chats, or `null` where it opens none. */
+  readonly #pages: PageDesk | null;
   #selfControlSource: number | null = null;
   /** "Restart now" after an adapter install; set once self-control is served, else the dialog has no button. */
   #restartApp: (() => void) | null = null;
@@ -1079,6 +1118,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           start: (spec, prompt) => this.#startMemorySearch(spec, prompt),
         })
       : null;
+    this.#pages = options.pages?.(this) ?? null;
     this.#readAloud = options.readAloud;
     this.#textOnly = options.textOnly;
     this.#mainFace = options.mainFace ?? 'talk';
@@ -1138,6 +1178,7 @@ export class MainWindow extends Adw.ApplicationWindow {
               archive: (record: SessionRecord) => void this.#shelf?.archive([record.id]),
               unarchive: (record: SessionRecord) => void this.#shelf?.unarchive([record.id]),
               delete: (record: SessionRecord) => this.#shelf?.delete(record.id),
+              favourite: (record: SessionRecord, on: boolean) => void this.#shelf?.favourite(record.id, on),
               open: () => this.#openArchive(),
             },
           }
@@ -1186,14 +1227,17 @@ export class MainWindow extends Adw.ApplicationWindow {
       });
     }
     if (options.remoteSessions) {
+      const pages = this.#pages && new RemotePages(this.#pages, options.remoteSessions.fetcher);
       const pane = new RemoteSessionsPane({
         host: options.remoteSessions,
         ...(options.deviceLooks ? { looks: options.deviceLooks } : {}),
         // The same chat as a local one, on the tunnel's backend; nothing is written to this device's
         // store — the session's record stays at its origin.
-        chat: (backend) =>
+        chat: (backend, device) =>
           new LotsmanChat({
             backend,
+            // Fetched from there when the person asks for one, and opened here.
+            ...(pages ? { pages: pages.on(device) } : {}),
             agent: this.#options.agent,
             newChat: null,
             allowCustomProviders: false,
@@ -1211,6 +1255,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         log: (line) => console.log(`lotsman: ${line}`),
         // One list for every device (ADR 0034 amendment §8): the rows stand among this device's own.
         onDevices: (devices) => {
+          pages?.update(devices);
           this.#sessions.setRemote(RemoteRows.from(devices, null));
           this.#syncShelfActions();
           for (const chat of this.#pool.all) chat.refreshNewChatDevices();
@@ -1249,6 +1294,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       const sidebar = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
       this.#sessions.main.widget.vexpand = true;
       sidebar.append(this.#continueStrip(false));
+      if (options.shelf) sidebar.append(this.#agedNotice(options.shelf));
       if (this.#remoteQuestions) sidebar.append(this.#remoteQuestions.widget);
       sidebar.append(this.#sessions.main.widget);
       // Other devices' sessions stand in the list itself; only the "listen holds the node" line is here.
@@ -1290,6 +1336,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installTakeOver();
     this.#installCopyId();
     this.#installOpenFolder();
+    this.#installChangeFolder();
     this.#installMainSession();
     this.#installOnlyHere();
     this.#installReceivedFiles();
@@ -1451,6 +1498,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.toAccount ? { toAccount: options.toAccount } : {}),
       ...(options.saveAccount ? { saveAccount: options.saveAccount } : {}),
       ...(options.accountsFor ? { accountsFor: options.accountsFor } : {}),
+      ...(options.recentModels ? { recentModels: options.recentModels } : {}),
       onAccount: (id, account) => this.#onAccount(id, account),
       onLeftLimit: (from, account) => this.#offerToMoveOthers(from, account),
       onFolderBack: (id) => this.#continue?.folderBack(id) ?? false,
@@ -1477,6 +1525,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.#lastCwd = cwd;
         options.onFolderUsed?.(cwd);
       },
+      ...(options.startFolder && !main ? { startFolder: options.startFolder } : {}),
       // The main session works where it is.
       ...(options.ownFolder && !main ? { ownFolder: options.ownFolder } : {}),
       // One memory for the window's chats, so the next New chat in any of them starts where this one did.
@@ -1522,6 +1571,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         options.onPermissionMode?.(mode);
       },
       ...(mcpServers ? { mcpServers } : {}),
+      showTool: SHOW_TOOL,
+      ...(this.#pages ? { pages: this.#pages } : {}),
       ...(options.supervisedMcpServers ? { supervisedMcpServers: options.supervisedMcpServers() } : {}),
       ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults() } : {}),
       ...(options.mcpDefaultsKeeper ? { mcpDefaultsKeeper: options.mcpDefaultsKeeper } : {}),
@@ -1532,11 +1583,15 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.configCache ? { configCache: options.configCache } : {}),
       limitMemory: this.#limitMemory,
       commandMemory: this.#commandMemory,
-      ...this.#voiceOptions(hearing, () => {
-        // The agent's own notice waited for this one.
-        if (this.#voiceNotices.pending) this.#onActivity();
-        return this.#voiceNotices.take((id) => this.#waitsNow(id) && !(chat && this.#asksAloud(chat, id)));
-      }),
+      ...this.#voiceOptions(
+        hearing,
+        () => {
+          // The agent's own notice waited for this one.
+          if (this.#voiceNotices.pending) this.#onActivity();
+          return this.#voiceNotices.take((id) => this.#waitsNow(id) && !(chat && this.#asksAloud(chat, id)));
+        },
+        main,
+      ),
       ...(pageList ? { talkView: this.#talkView(() => chat, pageList) } : {}),
       // lotsman's own window: the person's own servers are theirs to add (#17).
       allowCustomProviders: true,
@@ -1581,7 +1636,11 @@ export class MainWindow extends Adw.ApplicationWindow {
    * Speaking and listening of one chat. The engines, their models and the switches are this device's, also for a
    * session on another one: words go there as text, and its answer comes back as text.
    */
-  #voiceOptions(hearing: ConversationEngine | undefined, notices?: () => string | null): VoiceOptions {
+  #voiceOptions(
+    hearing: ConversationEngine | undefined,
+    notices?: () => string | null,
+    main = false,
+  ): VoiceOptions {
     const options = this.#options;
     return {
       ...(options.speech ? { speech: options.speech } : {}),
@@ -1616,6 +1675,18 @@ export class MainWindow extends Adw.ApplicationWindow {
               // A locked screen tells and grants nothing: whoever holds the phone is not known.
               questions: () => (this.#screenLock.locked ? 'tell' : 'answer'),
               ...(notices ? { notices } : {}),
+              // Only here: a session on another device keeps the model it has there.
+              ...(notices && options.offerFastModel
+                ? {
+                    fastModel: {
+                      // A chat that is deep in its work keeps its model; the main session hands work on. On a
+                      // locked screen nobody sees the question.
+                      due: (fresh: boolean) =>
+                        (main || fresh) && !this.#screenLock.locked && options.offerFastModel!(),
+                      onRefused: () => options.onFastModelRefused?.(),
+                    },
+                  }
+                : {}),
               ...(this.#textOnly !== undefined ? { textOnly: this.#textOnly } : {}),
               onTextOnly: (on: boolean) => {
                 this.#textOnly = on;
@@ -1637,6 +1708,37 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#adapterChanges.set(agentId, at);
     for (const chat of this.#pool.all) chat.markAdapterChanged(agentId, at);
     this.#options.onAdapterChanged?.(agentId);
+  }
+
+  /**
+   * Settings about speaking and listening came from another device, or were taken back (ADR 0070): the chats read
+   * the service and the pauses anew each time, the next chat starts with the rest.
+   */
+  speechSettingsChanged(settings: Settings): void {
+    const { conversationIdleSeconds: _idle, conversationEndOfTurnMs: _end, ...others } = this.#options;
+    this.#options = {
+      ...others,
+      ...(settings.conversationIdleSeconds === undefined
+        ? {}
+        : { conversationIdleSeconds: settings.conversationIdleSeconds }),
+      ...(settings.conversationEndOfTurnMs === undefined
+        ? {}
+        : { conversationEndOfTurnMs: settings.conversationEndOfTurnMs }),
+    };
+    if (this.#readAloud !== undefined) this.#readAloud = settings.readAloud === true;
+    if (this.#textOnly !== undefined) this.#textOnly = settings.textOnly === true;
+    if (this.#dictationAutoSend !== undefined) this.#dictationAutoSend = settings.dictationAutoSend !== false;
+    for (const chat of this.#pool.all) chat.hearingChanged();
+  }
+
+  /** Another device wants to copy settings here; `null` is a no. */
+  async askForCopy(card: CopyCard): Promise<CopyYes | null> {
+    return this.#closing ? null : askForCopy(this, card, COPY_CARD_MS);
+  }
+
+  /** How a copy from another device ended. */
+  say(heading: string, body: string): void {
+    this.#say(heading, body);
   }
 
   /** Put `chat` on screen; the one it replaces goes quiet and keeps running. */
@@ -2081,6 +2183,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         },
         shows: (id) => this.#liveChat(id) !== undefined,
         changeAccount: async (id, account) => (await this.#chatToMove(id)).moveToAccount(account),
+        changeFolder: async (id, folder) => {
+          const chat = this.#liveChat(id);
+          if (!chat) throw new Error('its chat is not open.');
+          await chat.moveToFolder(folder);
+        },
         ...(this.#options.ownFolder ? { ownFolder: this.#options.ownFolder.desk } : {}),
         // A top-level session on purpose (`root`) gets no parent; otherwise the asking session, or the pin.
         start: (spec, prompt, ask, parent, root, asksFor) =>
@@ -3004,8 +3111,18 @@ export class MainWindow extends Adw.ApplicationWindow {
   #installPreferences(app: Adw.Application, actions: PreferencesActions): void {
     // The visible chat's agent is the one a provider change restarts; the others pick it up on their next start.
     // A context limit is checked against the visible chat's window and applied to it by a restart (ADR 0020).
+    const { saveHearing } = actions;
     const dialog = new PreferencesDialog(
-      actions,
+      saveHearing
+        ? {
+            ...actions,
+            saveHearing: (vendor) => {
+              const saved = saveHearing(vendor);
+              for (const chat of this.#pool.all) chat.hearingChanged();
+              return saved;
+            },
+          }
+        : actions,
       () => [this.#chat.providerSettingsPage(), this.#chat.sessionInfoPage()],
       {
         contextWindow: () => this.#chat.usage.contextSize,
@@ -3140,6 +3257,35 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#openFolderAction = action;
   }
 
+  /** `win.change-folder`: go on with the chat on screen in another folder (ADR 0068). */
+  #installChangeFolder(): void {
+    const action = new Gio.SimpleAction({ name: 'change-folder', enabled: false });
+    action.connect('activate', () => {
+      const record = this.#openRecord;
+      const chat = record && this.#chatOnScreen();
+      if (!record || !chat || chat.openSessionId !== record.id) return;
+      const { startFolder, usedFolders, ownFolder } = this.#options;
+      const fixed = startFolder?.get() ?? null;
+      const newest = this.#records.filter((one) => !isAgentChild(one) && !isMoved(one));
+      newest.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      const isOwn = ownFolder?.isOwn(record.cwd, record.id) === true;
+      showFolderDialog(this, {
+        now: record.cwd,
+        home: GLib.get_home_dir(),
+        folders: folderChoices({
+          now: record.cwd,
+          chosen: [...(fixed === null ? [] : [fixed]), ...(usedFolders?.() ?? [])],
+          used: newest.map(({ cwd }) => cwd),
+          isUsable: (path) => !folderGone(path) && (path === fixed || !isLinkedWorktree(path)),
+        }),
+        fixed: isOwn ? folderFixedText('own') : chat.folderFixed,
+        onFolder: (path) => void chat.changeFolder(path),
+      });
+    });
+    this.add_action(action);
+    this.#changeFolderAction = action;
+  }
+
   #idOnScreen(): string | null {
     return this.#openRecord?.id ?? this.#remoteSessions?.current()?.sessionId ?? null;
   }
@@ -3179,6 +3325,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (this.#copyIdAction) this.#copyIdAction.enabled = this.#idOnScreen() !== null;
     const subagent = record !== null && isAgentChild(record);
     if (this.#resetAction) this.#resetAction.enabled = record !== null && !subagent;
+    // The main session works where it is.
+    if (this.#changeFolderAction)
+      this.#changeFolderAction.enabled =
+        record !== null && !subagent && !isMoved(record) && record.id !== this.#mainPin;
     this._parentButton.visible = subagent;
     // One way back: from here it is the parent, and from there the list.
     this._contentPage.canPop = !subagent;
@@ -3325,6 +3475,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       archive: onScreen('archive', (key) => void actions.archive([key])),
       unarchive: onScreen('unarchive', (key) => void actions.unarchive([key])),
       delete: onScreen('delete', (key) => actions.delete(key)),
+      favourite: onScreen('favourite', (key) => void actions.favourite(key, true)),
+      unfavourite: onScreen('unfavourite', (key) => void actions.favourite(key, false)),
     };
     this._archivedBanner.connect('button-clicked', () => this.activate_action('unarchive', null));
 
@@ -3338,6 +3490,42 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#sessions.closeArchive();
       this._archiveHost.child = null;
     });
+  }
+
+  /** Said once on this device, until the person has answered: later it happens without a word. */
+  #agedNotice(shelf: NonNullable<MainWindowOptions['shelf']>): Gtk.Widget {
+    const answer = (op: 'aged.undo' | 'aged.told') => (): void => {
+      card.show(null);
+      void shelf
+        .call(op, {})
+        .then(() => this.#lookAtShelf())
+        .catch((error: unknown) => this.#toast(new Adw.Toast({ title: String(error), useMarkup: false })));
+    };
+    // One per row: side by side "Undo" is cut off in German with large text.
+    const buttons = [button(_('Undo'), answer('aged.undo')), button(_('OK'), answer('aged.told'))];
+    const card = new Card(buttons, true);
+    for (const side of ['marginTop', 'marginBottom', 'marginStart', 'marginEnd'] as const)
+      card.widget[side] = 8;
+    this.#agedCard = card;
+    return card.widget;
+  }
+
+  /** Tell the host that the person has this one open, which keeps it out of the archive (ADR 0067). */
+  #tellOpened(): void {
+    const { shelf } = this.#options;
+    const key = this.#keyOnScreen();
+    if (!shelf || key === null) {
+      this.#told = null;
+      return;
+    }
+    if (this.#told?.key === key && Date.now() - this.#told.at < OPENED_EVERY_MS) return;
+    this.#told = { key, at: Date.now() };
+    const origin = this.#sessions.remote.of(key);
+    const told = origin
+      ? this.#remoteSessions?.call(origin.device, 'opened', { ids: [origin.sessionId] })
+      : shelf.call('opened', { ids: [key] });
+    // A host from before this, or one that is away: it counts from the last message.
+    void told?.catch(() => undefined);
   }
 
   /** The archive's page, over the list. */
@@ -3355,7 +3543,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         untouchedSince(this.#sessions.main.listed, before, ({ id }) => {
           const origin = remote.of(id);
           const barred = origin !== undefined && !(origin.online && origin.mayArchive);
-          return id === this.#mainPin || barred || this.#worksOrWaits(id);
+          const isFavourite = this.#sessions.main.isFavourite(id);
+          return id === this.#mainPin || isFavourite || barred || this.#worksOrWaits(id);
         }),
       onArchive: (ids) => void actions.archive(ids),
     });
@@ -3378,6 +3567,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** The session menu's entries and the banner, for what is on screen. */
   #syncShelfActions(): void {
+    this.#tellOpened();
     const menu = this.#shelfMenu;
     if (!menu) return;
     const key = this.#keyOnScreen();
@@ -3390,6 +3580,15 @@ export class MainWindow extends Adw.ApplicationWindow {
     menu.archive.enabled = may && !archived && key !== this.#mainPin;
     menu.unarchive.enabled = may && archived;
     menu.delete.enabled = may;
+    const isStarred = key !== null && this.#sessions.main.isFavourite(key);
+    const mayStar =
+      own &&
+      record.parent === undefined &&
+      !archived &&
+      key !== this.#mainPin &&
+      (origin === undefined || (origin.online && origin.mayFavourite === true && !isMoved(record)));
+    menu.favourite.enabled = mayStar && !isStarred;
+    menu.unfavourite.enabled = mayStar && isStarred;
     this._archivedBanner.revealed = archived;
     this._archivedBanner.buttonLabel = may ? _('Unarchive') : '';
     const about = may && archived ? key : null;
@@ -3459,12 +3658,15 @@ export class MainWindow extends Adw.ApplicationWindow {
   async #lookAtShelf(): Promise<void> {
     const { shelf } = this.#options;
     if (!shelf || this.#shelfChanges === null) return;
+    this.#tellOpened();
     try {
       const changes = await shelf.call('shelf.changes', {});
       if (this.#closing || changes === this.#shelfChanges) return;
       this.#shelfChanges = changes;
       this.#syncStore();
       void this.#askArchivedFolder('archive.folder', {});
+      const aged = await shelf.call('aged', {}).catch(() => 0);
+      if (!this.#closing) this.#agedCard?.show(typeof aged === 'number' && aged > 0 ? agedText(aged) : null);
     } catch (error) {
       // A `listen` from before there was an archive: it changes nothing, and is not asked again.
       if (String(error).includes('unknown call')) this.#shelfChanges = null;
@@ -3488,14 +3690,20 @@ export class MainWindow extends Adw.ApplicationWindow {
         gone.add(record.id);
         return [];
       }
-      if (head.archivedAt === record.archivedAt && head.parent === record.parent) return [record];
+      if (
+        head.archivedAt === record.archivedAt &&
+        head.parent === record.parent &&
+        head.favouriteAt === record.favouriteAt
+      )
+        return [record];
       changed = true;
-      const { archivedAt: _at, parent: _parent, parentDevice: _device, ...rest } = record;
+      const { archivedAt: _at, favouriteAt: _star, parent: _parent, parentDevice: _device, ...rest } = record;
       return [
         {
           ...rest,
           updatedAt: head.updatedAt,
           ...(head.archivedAt !== undefined ? { archivedAt: head.archivedAt } : {}),
+          ...(head.favouriteAt !== undefined ? { favouriteAt: head.favouriteAt } : {}),
           ...(head.parent !== undefined ? { parent: head.parent } : {}),
           ...(head.parentDevice !== undefined ? { parentDevice: head.parentDevice } : {}),
         },
@@ -3526,6 +3734,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (id === this.#mainPin) this.#unpinMain();
     }
     this.#drafts.forget(ids);
+    this.#pages?.close(({ session }) => ids.has(session));
     this.#desk.forget(ids);
     this.#continue?.deleted(ids);
     this.#options.selfControl?.journal.forget(ids);
@@ -3723,6 +3932,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     const parts = [
       main ? MAIN_SESSION_ROLE : null,
       main && chat.listening && !chat.textOnly ? VOICE_NOTICES_CONTEXT : null,
+      chat.listening && chat.onQuickModel ? QUICK_TALK_CONTEXT : null,
       note === undefined ? null : carryOverContext(note),
     ];
     const context = parts.filter((part) => part !== null).join('\n\n');
@@ -3781,7 +3991,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     if (old) this.#retire(old, false);
     // Hands-free goes on in the fresh chat; the old one let go of the microphone just above.
-    if (listening) fresh.toggleListening();
+    if (listening) fresh.toggleListening(true);
     this.#onActivity();
   }
 
@@ -3818,8 +4028,21 @@ export class MainWindow extends Adw.ApplicationWindow {
             setParent(record.id, id);
       this.#refreshSessions();
       if (slot.title !== undefined) this.#applyTitle(id, slot.title);
+      if (slot.favourite) void this.#moveStar(slot.from, id);
     } catch (error) {
       console.log(`lotsman: start over, ${id} — ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  /** The star is the person's mark on what goes on, not on the conversation that ended (ADR 0067). */
+  async #moveStar(from: string, to: string): Promise<void> {
+    const { shelf } = this.#options;
+    try {
+      await shelf?.call('favourite', { ids: [to], on: true });
+      await shelf?.call('favourite', { ids: [from], on: false });
+      this.#syncStore();
+    } catch (error) {
+      console.log(`lotsman: start over, ${to} — ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
@@ -3891,8 +4114,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     app.set_accels_for_action('win.new-chat', ['<Ctrl>n']);
   }
 
-  /** Where a chat starts when nobody names a folder: the person's last choice, while it is there. */
+  /** Where a chat starts when nobody names a folder: the one set for all, else the person's last choice. */
   #newChatFolder(): string {
+    const fixed = this.#options.startFolder?.get() ?? null;
+    if (fixed !== null && !folderGone(fixed)) return fixed;
     const last = this.#lastCwd;
     if (last !== null && !folderGone(last)) return last;
     return this.#options.newChat?.cwd() ?? GLib.get_home_dir();
@@ -4507,6 +4732,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #watchCloseRequest(): void {
     this.connect('close-request', () => {
       if (this.#closing) return false;
+      // Also when it only goes to the background: a page is a window of this one.
+      this.#pages?.close();
       // A restart must end the process; hiding it would keep the old copy alive (see `SelfControlSurface.quit`).
       if (!this.#quitting && this.#keepInBackground()) return true;
       // **A dialog is a reason to run the close path, even with nothing running.** It is modal, so it
@@ -5563,7 +5790,9 @@ function factsOf(
   return {
     ...window,
     sessionId: chat.openSessionId,
-    running: holds && (chat.turnRunning || chat.snapshot.changingAccount === true),
+    running:
+      holds &&
+      (chat.turnRunning || chat.snapshot.changingAccount === true || chat.snapshot.changingFolder === true),
     waiting: startWaits || (holds && chat.awaitingPerson),
     queued: chat.queued,
     draft: chat.unsent.trim() !== '',

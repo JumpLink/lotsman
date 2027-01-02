@@ -225,11 +225,14 @@ const CODE_SEGMENT = /\.\s*([A-Za-z_$][\w$]*)|\[\s*(?:"([^"\n]*)"|'([^'\n]*)')\s
  * same call, and listing both would show one MCP call twice.
  */
 export function mcpCallsOf(rawInput: unknown, rawOutput: unknown): McpCall[] {
-  const reported = reportedCalls(rawOutput);
+  const reported = reportedCalls(rawOutput).map(({ input, ...call }) =>
+    input !== undefined && fitsInputCap(input) ? { ...call, input } : call,
+  );
   return reported.length > 0 ? reported : codeCalls(rawInput);
 }
 
-function reportedCalls(rawOutput: unknown): McpCall[] {
+/** The calls a script made, as opencode lists them, each with its whole input. */
+export function reportedCalls(rawOutput: unknown): McpCall[] {
   const metadata = isObject(rawOutput) ? rawOutput.metadata : undefined;
   const toolCalls = isObject(metadata) ? metadata.toolCalls : undefined;
   if (!Array.isArray(toolCalls)) return [];
@@ -243,7 +246,7 @@ function reportedCalls(rawOutput: unknown): McpCall[] {
       tool: entry.tool.slice(dot + 1),
       source: 'reported',
     };
-    if (entry.input !== undefined && fitsInputCap(entry.input)) call.input = entry.input;
+    if (entry.input !== undefined) call.input = entry.input;
     if (typeof entry.status === 'string') call.status = entry.status;
     calls.push(call);
   }
