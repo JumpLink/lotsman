@@ -6,6 +6,7 @@ import { describe, expect, it } from '@gjsify/unit';
 import { speechAccess } from '@lotsman/core';
 
 import {
+  checkSpeechKey,
   elevenLabsVoices,
   gjsifyVoiceSetup,
   hostedStream,
@@ -384,6 +385,29 @@ export default async () => {
         fake.speech.breakAfter = 2;
         expect((await problem(FAKE_KEY)) !== 'nothing').toBe(true);
         expect((await problem(FAKE_KEY, 'http://127.0.0.1:1')).includes('cannot be reached')).toBe(true);
+      } finally {
+        await fake.close();
+      }
+    });
+
+    await it('asks the service once whether it accepts a key, and never rejects', async () => {
+      const fake = await fakeElevenLabs();
+      const use = { hearing: true, voice: true };
+      const ask = (key: string | null, url = fake.url) =>
+        checkSpeechKey(
+          'elevenlabs',
+          use,
+          async (vendor) => speechAccess(vendor, key === null ? 'not-connected' : { key }),
+          to(url),
+        );
+      try {
+        expect(await ask(FAKE_KEY)).toBe('works');
+        expect(fake.other).toStrictEqual(['GET /v1/voices']);
+        expect(fake.said.length).toBe(0);
+        expect(await ask('synthetic-wrong-key')).toBe('refused');
+        expect(await ask('no header\ncan carry this')).toBe('refused');
+        expect(fake.other.length).toBe(2);
+        expect(await ask(FAKE_KEY, 'http://127.0.0.1:1')).toBe('unreachable');
       } finally {
         await fake.close();
       }

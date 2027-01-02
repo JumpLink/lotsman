@@ -3733,6 +3733,28 @@ msgstr ""
 "Der Agent hat sie jetzt nicht angenommen, deine Nachrichten bleiben in der "
 "Warteschlange."
 
+#: packages/core/src/speech-key.ts:41
+msgid "Under “API keys” there. It only needs the permission “Speech to text”."
+msgstr "Dort unter „API keys“. Er braucht nur die Berechtigung „Speech to text“."
+
+#: packages/core/src/speech-key.ts:43
+msgid "Any key will do: there are no permissions to choose."
+msgstr "Jeder Schlüssel passt: Berechtigungen gibt es dort nicht zu wählen."
+
+#: packages/core/src/speech-key.ts:45
+msgid "It only needs the permission “Speech to Text”."
+msgstr "Er braucht nur die Berechtigung „Speech to Text“."
+
+#: packages/core/src/speech-key.ts:47
+msgid ""
+"It needs the permissions “Speech to Text”, “Text to Speech” and “Voices” "
+"(read)."
+msgstr "Er braucht die Berechtigungen „Speech to Text“, „Text to Speech“ und „Voices“ (lesen)."
+
+#: packages/core/src/speech-key.ts:48
+msgid "It needs the permissions “Text to Speech” and “Voices” (read)."
+msgstr "Er braucht die Berechtigungen „Text to Speech“ und „Voices“ (lesen)."
+
 #: packages/core/src/speech-stream.ts:33
 msgid "the speech server did not answer in time"
 msgstr "der Sprachserver hat nicht rechtzeitig geantwortet"

@@ -41,7 +41,7 @@ Lotsman runs without a sandbox. The Flatpak asks for access to all your files, b
 
 ## 4. Passwords and keys
 
-The key for a hosted speech service and the tokens and secret headers of MCP servers are kept in the keyring of your desktop, not in a file ([speech-keyring.ts](https://github.com/JumpLink/lotsman/blob/v0.12.0/app/src/frontends/gui/speech-keyring.ts), [mcp-keyring.ts](https://github.com/JumpLink/lotsman/blob/v0.12.0/app/src/frontends/gui/mcp-keyring.ts)). When you log in to a model provider, the agent stores the login. Lotsman passes an API key on to the agent and does not keep it.
+The key for a hosted speech service and the tokens and secret headers of MCP servers are kept in the keyring of your desktop, not in a file ([speech-keyring.ts](https://github.com/JumpLink/lotsman/blob/v0.12.0/app/src/frontends/gui/speech-keyring.ts), [mcp-keyring.ts](https://github.com/JumpLink/lotsman/blob/v0.12.0/app/src/frontends/gui/mcp-keyring.ts)). When you log in to a model provider, the agent stores the login. Lotsman passes an API key on to the agent and does not keep it. After you store a key for a speech service, Lotsman asks that service once whether it accepts the key; nothing but the key is sent ([speech-key.ts](https://github.com/JumpLink/lotsman/blob/main/packages/core/src/speech-key.ts)).
 
 ## 5. Connections Lotsman makes by itself
 

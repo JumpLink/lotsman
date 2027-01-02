@@ -2036,6 +2036,7 @@ export {
   type SpeechCredential,
   type SpeechVendor,
 } from './speech-vendor.ts';
+export { KEY_CHECKS, KEY_PAGES, keyNeeds, keyVerdict, type KeyUse, type KeyVerdict } from './speech-key.ts';
 export { firstToSpeak, PieceBuffer, type RaceOptions } from './speech-stream.ts';
 export {
   HostedSpeech,

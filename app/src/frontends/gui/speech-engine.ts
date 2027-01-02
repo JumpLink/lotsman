@@ -24,13 +24,19 @@ import {
   elevenLabsProblem,
   firstToSpeak,
   hostedSpeechEngine,
+  KEY_CHECKS,
+  keyVerdict,
   parseElevenLabsVoices,
   PieceBuffer,
   speechAudio,
   speechRequest,
   SpeechRefused,
+  type KeyUse,
+  type KeyVerdict,
   type SpeechAccess,
+  type SpeechAccessSource,
   type SpeechProviderSettings,
+  type SpeechVendor,
   type SpeechVoice,
 } from '@lotsman/core';
 import type {
@@ -387,6 +393,28 @@ export async function elevenLabsVoices(
     return parseElevenLabsVoices(JSON.parse(body), language);
   } catch (error) {
     throw unreachable(error);
+  }
+}
+
+/** Whether the service accepts the stored key. One free request; never rejects. */
+export async function checkSpeechKey(
+  vendor: SpeechVendor,
+  use: KeyUse,
+  access: SpeechAccessSource,
+  fetchFn: FetchLike = (url, init) => fetch(url, init),
+  signal: AbortSignal = AbortSignal.timeout(SPEECH_TIMEOUT_MS),
+): Promise<KeyVerdict> {
+  try {
+    const response = await fetchFn(KEY_CHECKS[vendor], {
+      method: 'GET',
+      headers: { ...(await access(vendor)).headers },
+      signal,
+      redirect: 'error',
+    });
+    const body = new TextDecoder().decode(await response.arrayBuffer());
+    return keyVerdict(vendor, use, response.status, body.slice(0, 2_000));
+  } catch (error) {
+    return error instanceof SpeechRefused ? 'refused' : 'unreachable';
   }
 }
 
