@@ -181,6 +181,30 @@ it behaves when something goes wrong. How fast the service is, and the phone, ar
 - Not tried: whether `eleven_v4_turbo` answers at this address, its byte order, how sentences join, and the phone's audio server
   under load.
 
+## The hosted conversation
+
+**Against stand-ins, not against ElevenLabs.** Measured on 2027-01-02 with the part `talk` of the probe (load about 15 on
+20 threads), for slice 2 of ADR 0069: hearing and voice over real sockets on this computer, microphone closed while Lotsman
+speaks, patience *Normal*, four questions. Assumed for the service, and not known: a word is written down 0.15 after it was
+said, a turn ends after 0.65 of silence, the voice begins after 0.55. The agent takes 0.6 to its first word and writes 28 words a
+second. The recogniser of this device is a stand-in too, which loads for 2.0.
+
+| Step, seconds | Median and range |
+|---|---|
+| Tap to listening | 0.01; what is said before the connection stands is kept |
+| Last word to message sent | 0.90 (0.86 to 0.95), 0.80 of it assumed for the service |
+| **Last word to first sound** | **2.14 (2.09 to 2.19)**, 1.95 of it assumed for service and agent, and the time to write the first sentence |
+| End of answer to listening again | 0.28 (0.25 to 0.28) |
+| Connection cut in the middle of a sentence | sent whole after 0.91, as without the cut |
+| Service silent from the middle of a sentence on | this device sends it whole after 4.9 |
+| Credit used up | this device sends it whole after 2.5, its own normal time |
+
+- One connection served the whole conversation, no model was loaded here for it, and it took 15 MB.
+- With the recogniser here, the same step "last word to message" takes 2.86 at *Normal*.
+- The target of ADR 0069 is 2.0 to the first sound. With these assumptions it is missed by 0.14: what is left to gain is in the
+  service's patience and in the agent, not in Lotsman's own time.
+- Not tried: the service, a room, the phone, how often the service ends a turn too early.
+
 ## What follows
 
 As of before slice 1:
@@ -197,4 +221,4 @@ PIPEWIRE_REMOTE=/nonexistent PULSE_SERVER=unix:/nonexistent ./node_modules/.bin/
 ```
 
 Parts: `hear`, `answer`, `interrupt`; options in the file's head. It needs the models of a Lotsman that has spoken once.
-`voice` for the hosted voice, without models. `command` and `echo` for the command words, `question` for spoken questions. `voice-gaps.ts` needs a display (`headless-run`).
+`voice` for the hosted voice and `talk` for a whole hosted conversation, both without models. `command` and `echo` for the command words, `question` for spoken questions. `voice-gaps.ts` needs a display (`headless-run`).
