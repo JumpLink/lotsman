@@ -1,7 +1,7 @@
 # Plan: Lotsman becomes Leinenlos
 
 Decision and reasons: [ADR 0064](../adr/0064-lotsman-becomes-leinenlos.md). Nothing here has started, and the plan is not
-approved; only the name is chosen (2 January 2027, before it was "Ahoi"). Line numbers are those of `d8f8512a`. **How** says what happens to the name:
+approved; only the name is chosen (2 January 2027, before it was "Ahoi"). Line numbers are those of `82c67fc9`. **How** says what happens to the name:
 
 - **new**: replaced, nothing reads the old one
 - **both**: Leinenlos writes the new one and still reads the old one
@@ -49,7 +49,7 @@ Names from the code. Nobody has to open them to move them.
 
 | What | Where | How | What comes along |
 |---|---|---|---|
-| Keyring schemas `…McpSecret`, `…SpeechKey` | `app/src/frontends/gui/mcp-keyring.ts:14`, `speech-keyring.ts:29` | both | The second holds the keys of elbic, Mistral and ElevenLabs (ADR 0069) and, for seven days after a copy, the replaced ones in slots `undo:<service>` (ADR 0070): **every** slot needs the fallback. A miss looks under the old schema and stores what it finds under the new one. Attributes stay. The old entry stays for the way back, but *remove* clears both |
+| Keyring schemas `…McpSecret`, `…SpeechKey` | `app/src/frontends/gui/mcp-keyring.ts:14`, `speech-keyring.ts:29` | both | The second holds the keys of elbic, Mistral and ElevenLabs (ADR 0069) and, for seven days after a copy, the replaced ones in slots `undo:<service>` (ADR 0070); the first does the same with headers, `undo:<header>`. **Every** slot needs the fallback. A miss looks under the old schema and stores what it finds under the new one. Attributes stay. The old entry stays for the way back, but *remove* clears both |
 | OAuth client id `https://jumplink.github.io/lotsman/oauth/client.json` | `app/src/core/mcp-oauth.ts:20`, `data/oauth-client.json` | both | A token remembers the client it was issued to (`:341`), so old ones renew as long as the old document is there. New sign-ins use the new address. `scripts/check-site.mjs` and `deploy-site.yml` compare the one document with the published one; they must then check both |
 | Redirect addresses `127.0.0.1:47831` to `47835` | `mcp-oauth.ts:23` | – | No name in them |
 | Agents' own logins | the agents' folders | – | Untouched |
@@ -63,11 +63,11 @@ Names from the code. Nobody has to open them to move them.
 | Tools `lotsman_*` | `app/src/frontends/cli/tools.ts:39` | new | An alias would not help, agents call what is listed. The first message after the change names the new ones. "Always" rules of an agent for `mcp__lotsman__…` no longer match, so it asks |
 | ACP client name, MCP client names | `packages/acp/src/gate.ts:33`, `packages/core/src/mcp/client.ts:196`, `connect-server.ts:26`, `mcp-oauth.ts:116` | new | |
 | The names of the lines Lotsman writes into a chat: `[Lotsman] …` | written in `mcp-reach.ts:88`, `folder-proposal.ts:104`, recognised in `session-desk.ts:541` | both | Transcripts keep the old ones. With only the new name they would be shown as the person's own words. `[Note from Lotsman, …]` is only written |
-| Copying settings between devices, `copy.offer` and its relatives | `packages/core/src/questions/copy-link.ts` | – | Neutral names, and it goes over the channel below. When the MCP group is built (`agentMcp` is still "later" in `settings-copy.ts`), the receiver has to translate the server name `lotsman` |
+| Copying settings between devices, `copy.offer` and its relatives | `packages/core/src/questions/copy-link.ts` | – | Neutral names, and it goes over the channel below. The MCP servers that travel are the person's own. Which of them an agent starts with (`agentMcp`) does not travel yet; when it does, the receiver has to translate `lotsman` |
 | `_meta.lotsman` | `packages/acp/src/steering.ts:71`, `packages/core/src/agents/claude-background.ts:63` | new | Written and read by the same copy |
 | Pi extension: `lotsman-pi`, `LOTSMAN_MCP_SERVERS` | `packages/core/src/agents/pi.ts:27`, `own-mcp-files.ts:229` | both | Installed by the person, so it can be older than the app: set both variables, know both names |
 | Id between devices | `packages/core/src/devices.ts:20` | **stays** | `@gjsify/peer` puts it into the path `/gjsify-peer/1/<app>`, both pairing MACs and the beacon's signature. An old and a new version go on talking, on the LAN and through the relay. The relay itself knows no app; calls have neutral names |
-| Variables `LOTSMAN_*` | `packages/core/src/env.ts:14` | both | About ten are read past `envKnob`, among them `LOTSMAN_PROFILE` (`build-profile.ts:57`), `LOTSMAN_CWD` (`gui/main.ts:443`), `LOTSMAN_PRIEL` (`priel-prefix.ts:35`), `LOTSMAN_DEVICE_GRANTS` (`device-mcp/src/main.ts:57`). Tokens and relay variables live in one process tree: new |
+| Variables `LOTSMAN_*` | `packages/core/src/env.ts:14` | both | About ten are read past `envKnob`, among them `LOTSMAN_PROFILE` (`build-profile.ts:57`), `LOTSMAN_CWD` (`gui/main.ts:444`), `LOTSMAN_PRIEL` (`priel-prefix.ts:35`), `LOTSMAN_DEVICE_GRANTS` (`device-mcp/src/main.ts:57`). Tokens and relay variables live in one process tree: new |
 
 ### Git
 
@@ -247,7 +247,7 @@ back to, that version can carry steps 1 to 4, and a fault after the rename is th
 |---|---|---|
 | 0 | **Person:** decides about [leinenlos.app](#is-the-name-free), which has the same name; scope and the three names that stay (ADR 0064, points 2 and 6) are agreed | ADR 0064 is Accepted |
 | 1 | The names in one place per package (app id, folder, programs, server, tool prefix, scope prefix, mark, ref), values unchanged. A script lists literals outside it, with an allow list | usual checks; the script in CI; bundles behave the same |
-| 2 | Read both names: `envKnob` for **every** variable, server name in records and settings, marks, refs, scopes, leftover processes, Pi's variables, `[Lotsman]` lines, every slot of the speech keyring. Writes stay old | a test per row that says "both", with synthetic files of both names; a bundle with the new ref is restored |
+| 2 | Read both names: `envKnob` for **every** variable, server name in records and settings, marks, refs, scopes, leftover processes, Pi's variables, `[Lotsman]` lines, every slot of both keyrings. Writes stay old | a test per row that says "both", with synthetic files of both names; a bundle with the new ref is restored |
 | 3 | Lotsman ends with a sentence when it finds `moved-to-leinenlos.json`: window, `listen`, every command, `lotsman mcp` | a test per entry; a headless start |
 | 4 | Lotse as a third old id in the metainfo; the notes of 0.3.0 say again what they said; the notes of 0.13.0 announce the name and say how the change goes | `packaging:validate`, `site:build` |
 | 5 | **Release Lotsman 0.13.0** as in [releasing.md](../releasing.md). **Person:** the tag, and Lotsman restarted on every device. A few days of use. Fixes from here on come from a branch `lotsman-0.13` | the release run; every device reports 0.13.0 |
