@@ -117,7 +117,8 @@ function button(engine: Transcriber, agree?: (service: string) => Promise<boolea
   });
   const hold = async (ms = 20): Promise<void> => {
     ptt.press();
-    await sleep(ms);
+    // A tap lets go in the same turn of the loop: on a busy computer 5 ms are over after any wait.
+    if (ms > 0) await sleep(ms);
     await ptt.release();
   };
   return { ptt, texts, misses, hold, recordings: () => recordings };
