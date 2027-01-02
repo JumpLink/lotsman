@@ -183,27 +183,28 @@ it behaves when something goes wrong. How fast the service is, and the phone, ar
 
 ## The hosted conversation
 
-**Against stand-ins, not against ElevenLabs.** Measured on 2027-01-02 with the part `talk` of the probe (load about 15 on
-20 threads), for slice 2 of ADR 0069: hearing and voice over real sockets on this computer, microphone closed while Lotsman
-speaks, patience *Normal*, four questions. Assumed for the service, and not known: a word is written down 0.15 after it was
-said, a turn ends after 0.65 of silence, the voice begins after 0.55. The agent takes 0.6 to its first word and writes 28 words a
-second. The recogniser of this device is a stand-in too, which loads for 2.0.
+**Against stand-ins, not against the services.** Measured on 2027-01-02 with the part `talk` of the probe (load 8 to 15 on
+20 threads), for slice 2 of ADR 0069: hearing and the voice of ElevenLabs over real sockets on this computer, microphone closed
+while Lotsman speaks, patience *Normal*, four questions each. **Assumed, and not known:** a word is written down 0.15 after it
+was said; a turn ends after 0.40 (elbic), 0.60 (Mistral) or 0.65 (ElevenLabs) of silence, from what their docs say about the
+shortest pause; the voice begins after 0.55. The agent takes 0.6 to its first word and writes 28 words a second. The recogniser
+of this device is a stand-in too, which loads for 2.0. So the columns compare the assumptions, not the vendors.
 
-| Step, seconds | Median and range |
-|---|---|
-| Tap to listening | 0.01; what is said before the connection stands is kept |
-| Last word to message sent | 0.90 (0.86 to 0.95), 0.80 of it assumed for the service |
-| **Last word to first sound** | **2.14 (2.09 to 2.19)**, 1.95 of it assumed for service and agent, and the time to write the first sentence |
-| End of answer to listening again | 0.28 (0.25 to 0.28) |
-| Connection cut in the middle of a sentence | sent whole after 0.91, as without the cut |
-| Service silent from the middle of a sentence on | this device sends it whole after 4.9 |
-| Credit used up | this device sends it whole after 2.5, its own normal time |
+| Step, seconds | elbic | Mistral | ElevenLabs |
+|---|---|---|---|
+| Last word to message sent | 0.65 (0.55 to 0.66) | 1.00 (1.00 to 1.01) | 0.90 (0.85 to 0.96) |
+| **Last word to first sound** | **1.89 (1.79 to 1.89)** | **2.24 (2.23 to 2.24)** | **2.14 (2.08 to 2.20)** |
+| End of answer to listening again | 0.26 | 0.27 | 0.27 |
+| Connection cut in the middle of a sentence: sent whole after | 0.64 | 0.95 | 0.85 |
+| Service silent from the middle of a sentence on: this device sends it whole after | 4.7 | 5.0 | 4.7 |
+| Credit used up: this device sends it whole after | 2.6 | 2.5 | 2.5 |
 
-- One connection served the whole conversation, no model was loaded here for it, and it took 15 MB.
-- With the recogniser here, the same step "last word to message" takes 2.86 at *Normal*.
-- The target of ADR 0069 is 2.0 to the first sound. With these assumptions it is missed by 0.14: what is left to gain is in the
-  service's patience and in the agent, not in Lotsman's own time.
-- Not tried: the service, a room, the phone, how often the service ends a turn too early.
+- Tap to listening took 0.01; what is said before the connection stands is kept.
+- One connection served each conversation, no model was loaded here for it, and it took 6 to 7 MB.
+- Mistral's turn has 0.3 more in it than its pause: the last words are asked for and come after it.
+- With the recogniser here, the step "last word to message" takes 2.86 at *Normal*.
+- The target of ADR 0069 is 2.0 to the first sound. Lotsman's own time is small; whether it is met is up to the service's patience and the agent.
+- Not tried: the services, a room, the phone, how often a service ends a turn too early.
 
 ## What follows
 
