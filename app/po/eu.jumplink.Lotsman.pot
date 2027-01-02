@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2027-01-02 18:00+0100\n"
+"POT-Creation-Date: 2027-01-02 18:16+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -793,81 +793,86 @@ msgstr ""
 msgid "{device} fetched the settings and then said nothing more. Look there."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:188
+#: app/src/core/settings-copy-desk.ts:191
 msgid "This copy was withdrawn, or it took too long. Start it again."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:196
+#: app/src/core/settings-copy-desk.ts:199
 msgid "{device} did not answer. Is it still connected?"
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:243
+#: app/src/core/settings-copy-desk.ts:246
 msgid "You withdrew it."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:273
+#: app/src/core/settings-copy-desk.ts:276
 msgid "{device} could not apply the settings."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:274
+#: app/src/core/settings-copy-desk.ts:277
 msgid "{device} said no. Nothing changed there."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:291
+#: app/src/core/settings-copy-desk.ts:294
 msgid "{device} is already asking about a copy from here."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:294
+#: app/src/core/settings-copy-desk.ts:297
 msgid ""
 "The last copy to {device} came to nothing. Wait a while, then try again."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:297
+#: app/src/core/settings-copy-desk.ts:300
 msgid "{device} could not read what was sent."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:300
+#: app/src/core/settings-copy-desk.ts:303
 msgid ""
 "The settings file on {device} has a problem, so nothing is copied into it."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:311
+#: app/src/core/settings-copy-desk.ts:314
 msgid "The keyring on {device} did not answer."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:318
+#: app/src/core/settings-copy-desk.ts:321
 msgid "There is nothing in it that would change {device}."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:371
+#: app/src/core/settings-copy-desk.ts:374
 #: app/src/frontends/gui/copy-dialogs.ts:162
 msgid "Nothing Was Copied"
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:396
+#: app/src/core/settings-copy-desk.ts:399
 #: app/src/frontends/gui/copy-dialogs.ts:162
 msgid "Settings Copied"
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:402
+#: app/src/core/settings-copy-desk.ts:405
 msgid ""
 "This device could store only a part of it. Look at the keys and the voice in "
 "Preferences."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:403
+#: app/src/core/settings-copy-desk.ts:407
+msgid ""
+"Something changed here while the question was open. Start the copy again."
+msgstr ""
+
+#: app/src/core/settings-copy-desk.ts:408
 msgid "This device could not store them. It is as it was before."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:502
+#: app/src/core/settings-copy-desk.ts:524
 msgid "You can undo it under Preferences → Devices for seven days."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:504
+#: app/src/core/settings-copy-desk.ts:526
 msgid "The settings from {device} are in use here now."
 msgstr ""
 
-#: app/src/core/settings-copy-desk.ts:512
+#: app/src/core/settings-copy-desk.ts:534
 msgid "These API keys did not come along: {services}."
 msgstr ""
 
@@ -3150,7 +3155,7 @@ msgid "Undo"
 msgstr ""
 
 #: app/src/frontends/gui/devices-page.ts:409
-msgid "Could not undo it. Is the keyring unlocked?"
+msgid "Could not undo it. Unlock the keyring and try again."
 msgstr ""
 
 #: app/src/frontends/gui/devices-page.ts:424

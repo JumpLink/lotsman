@@ -3,13 +3,14 @@
  * copy. `settings-copy.json` in the state directory says which settings changed, from what to what; no secret is among
  * them. **A key that was replaced stays in the keyring**, in an entry of its own together with the one that came:
  * so a key the person changed since is told from the copied one, and is left alone. An MCP server and its keys are
- * taken back together or not at all: a key must not end up with an address it was not meant for.
+ * taken back together or not at all: a key must not end up with an address it was not meant for. So a server somebody
+ * signed in to since, or gave another key, stays with it.
  */
 
 import { readFileSync, rmSync } from 'node:fs';
 
-import { isVendorKey, mcpKeyParts, withServer, type CopyKey } from './copied-servers.ts';
-import { parseGlobalMcp, type GlobalMcpEntry } from './global-mcp.ts';
+import { isVendorKey, mcpKeyParts, storedFor, withServer, type CopyKey } from './copied-servers.ts';
+import { isOverride, parseGlobalMcp, type GlobalMcpEntry } from './global-mcp.ts';
 import { writePrivateFile } from './private-file.ts';
 import { isCopyField, type CopyField } from './settings-copy.ts';
 import { parseSettings, withGlobalMcp, type Settings, type SettingsRead } from './settings.ts';
@@ -29,6 +30,7 @@ export interface KeptCopy {
     readonly before: GlobalMcpEntry | null;
     readonly after: GlobalMcpEntry;
   }[];
+  /** Every place of the servers above is among them, also one that stayed as it was. */
   readonly keys: readonly ({ readonly key: CopyKey } & KeptKey)[];
 }
 
@@ -53,6 +55,7 @@ export interface UndoneCopy {
 
 /** The keyring: a key as it is now, and the entry beside it. Each asks anew and rejects when it cannot. */
 export interface UndoKeys {
+  available(): Promise<boolean>;
   read(key: CopyKey): Promise<string | null>;
   store(key: CopyKey, value: string): Promise<void>;
   clear(key: CopyKey): Promise<void>;
@@ -139,7 +142,11 @@ export class CopyUndo {
     for (const { name, before, after } of file.servers) {
       const now = servers.find((entry) => entry.name === name) ?? null;
       if (same(now, before)) continue;
-      if (same(now, after)) servers = withServer(servers, name, before);
+      const places = [after, ...(before ? [before] : [])].flatMap((entry) =>
+        isOverride(entry) ? [] : storedFor(entry),
+      );
+      const all = [...places, ...file.keys.filter((key) => mcpKeyParts(key)?.server === name)];
+      if (same(now, after) && !(await this.#isKeyChanged(all))) servers = withServer(servers, name, before);
       else keptServers.push(name);
     }
     const keptKeys: CopyKey[] = [];
@@ -157,11 +164,25 @@ export class CopyUndo {
     }
     // First out with the keys, then the settings, then the earlier keys: no server is there with another one's key.
     for (const { key } of back) await keys.clear(key);
+    // Somebody may have changed a setting while the keyring was asked. A second try puts the keys back as well.
+    if (!same(read().settings, settings)) throw new Error('the settings changed meanwhile');
     const after = withGlobalMcp(parsed.settings, servers);
     if (!same(after, settings)) save(after);
     for (const { key, before } of back) if (before !== null) await keys.store(key, before);
     await this.#forget();
     return { keptFields, keptServers, keptKeys };
+  }
+
+  /** Whether one of these places holds something that neither was there before the copy nor came with it. */
+  async #isKeyChanged(places: readonly CopyKey[]): Promise<boolean> {
+    const { keys } = this.#options;
+    if (!(await keys.available())) return false;
+    for (const key of new Set(places)) {
+      const now = await keys.read(key);
+      const kept = readKept(await keys.readKept(key));
+      if (now !== null && now !== kept?.before && now !== kept?.after) return true;
+    }
+    return false;
   }
 
   /** Remove what is too old. Called at start. */

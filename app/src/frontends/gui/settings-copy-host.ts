@@ -60,6 +60,7 @@ function keyringOf({ keys, secrets }: SettingsCopyHostOptions): UndoKeys {
     return speech((isKept ? `undo:${key}` : key) as Parameters<typeof keys.fresh>[0]);
   };
   return {
+    available: () => keys.available(),
     read: (key) => at(key, keys.fresh, secrets.fresh),
     store: (key, value) =>
       at(
@@ -101,7 +102,7 @@ export function settingsCopyHost(options: SettingsCopyHostOptions): SettingsCopy
     systemServers,
     finds,
     applied,
-    keys: { ...ring, available: () => keys.available() },
+    keys: ring,
     ask: async (card) => (await options.window()?.askForCopy(card)) ?? null,
     tell: (heading, body) => options.window()?.say(heading, body),
   });

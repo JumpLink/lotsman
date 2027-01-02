@@ -60,7 +60,18 @@ export default async () => {
       expect(await offReason(TOOL, finds)).toBeNull();
       expect(await offReason({ ...TOOL, command: 'other' }, finds)).toContain('other was not found here');
       expect(await offReason(REMOTE, finds)).toBeNull();
-      for (const url of ['http://localhost:3000/', 'http://127.0.0.2/', 'http://[::1]:3000/'])
+      const local = [
+        'localhost:3000',
+        'localhost.',
+        'a.localhost',
+        '127.0.0.2',
+        '127.1',
+        '0.0.0.0:80',
+        '[::1]:3000',
+      ];
+      for (const url of [...local, '[::]', '[::ffff:127.0.0.1]', '[::ffff:0.0.0.0]'].map(
+        (host) => `http://${host}/`,
+      ))
         expect(await offReason({ name: 'x', url }, finds)).toContain('other computer');
     });
   });
@@ -169,6 +180,51 @@ export default async () => {
         expect(phone.settings().mcpServers).toStrictEqual([{ ...REMOTE, defaultOn: false }]);
         expect([...phone.ring]).toStrictEqual([[SLOT, key('pc')]]);
       });
+    });
+
+    await it('a server somebody signed in to since, or gave another key, stays with it', async () => {
+      const here = { ...SIGNED, url: 'https://mcp.example.net/' };
+      const phone: Setup = {
+        settings: { mcpServers: [ELSEWHERE, here] },
+        keys: { [SLOT]: key('mine') },
+        answer: all,
+      };
+      await withPair({ pc: pcWith([REMOTE, SIGNED]), phone }, async ({ pc, phone }) => {
+        await outcomeOf(pc);
+        phone.ring.set('mcp/signed/oauth', key('new tokens'));
+        phone.ring.set(SLOT, key('new'));
+        expect((await phone.host.page.undo())?.keptServers).toStrictEqual(['remote', 'signed']);
+        expect(phone.settings().mcpServers).toStrictEqual([REMOTE, SIGNED]);
+        expect(phone.ring.get(SLOT)).toBe(key('new'));
+        expect(phone.ring.get('mcp/signed/oauth')).toBe(key('new tokens'));
+      });
+    });
+
+    await it('a yes is for the servers the card showed, not for what is there by then', async () => {
+      let change = (): void => {};
+      const setup = (here: readonly GlobalMcpEntry[], keys: Setup['keys'] = {}): Setup => ({
+        settings: { mcpServers: here },
+        keys,
+        answer: (card) => (change(), all(card)),
+      });
+      const cases: [Setup, GlobalMcpEntry][] = [
+        [setup([]), ELSEWHERE],
+        [setup([ELSEWHERE]), { ...ELSEWHERE, url: 'https://mcp.example.net/c' }],
+        // Only its key comes, and it is not the same server any more.
+        [setup([REMOTE]), ELSEWHERE],
+      ];
+      for (const [phone, later] of cases)
+        await withPair({ pc: pcWith([REMOTE], { [SLOT]: key('pc') }), phone }, async ({ pc, phone }) => {
+          change = () => phone.change({ mcpServers: [later] });
+          expect(await outcomeOf(pc)).toStrictEqual({
+            state: 'not-copied',
+            message: 'Test Phone could not apply the settings.',
+          });
+          await until(() => phone.said.length > 0, 'the sentence on the phone');
+          expect(phone.said[0]).toContain('Start the copy again');
+          expect(phone.settings().mcpServers).toStrictEqual([later]);
+          expect(phone.ring.size).toBe(0);
+        });
     });
 
     await it('a keyring that refuses half way, and an undo that breaks off, lose nothing', async () => {

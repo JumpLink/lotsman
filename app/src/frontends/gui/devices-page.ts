@@ -406,7 +406,7 @@ export class DevicesPage {
         .copy!.undo()
         .then(
           (undone) => undone && this.#sayUndone(undone),
-          () => this.#toast(_('Could not undo it. Is the keyring unlocked?'), LONG_TOAST_SECONDS),
+          () => this.#toast(_('Could not undo it. Unlock the keyring and try again.'), LONG_TOAST_SECONDS),
         )
         .then(() => this.#refreshSoon());
     });

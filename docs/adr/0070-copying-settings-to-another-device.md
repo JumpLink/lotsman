@@ -81,6 +81,8 @@ a relay between them can read nothing (ADR 0059).
     - Its secret headers count as keys and come with it, or not at all.
     - **A key never stands beside an address it was not meant for.** The keyring files a header's key under the server's name. So a server that is
       replaced loses its key and its sign-in before the new address is written, also when none comes along, and *Undo* brings all three back together.
+      A server somebody signed in to since, or gave another key, stays with it.
+    - The yes is for the servers the card showed. If one of them changed while the card was open, nothing is applied and the person is told.
     - Servers a package brought, and switches over them, stay on their computer. Two servers that differ only in their switches are the same.
 12. **A model or an agent** the receiver does not offer is left out and named.
 

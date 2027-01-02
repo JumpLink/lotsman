@@ -181,6 +181,9 @@ class OpenCopy {
   }
 }
 
+/** What the card showed is not what is here any more: the yes was for something else. */
+class ChangedMeanwhile extends Error {}
+
 /** A copy failed, and so did taking it back. */
 class HalfDone extends Error {}
 
@@ -400,7 +403,9 @@ export class SettingsCopyDesk {
       failed(
         error instanceof HalfDone
           ? _('This device could store only a part of it. Look at the keys and the voice in Preferences.')
-          : _('This device could not store them. It is as it was before.'),
+          : error instanceof ChangedMeanwhile
+            ? _('Something changed here while the question was open. Start the copy again.')
+            : _('This device could not store them. It is as it was before.'),
       );
     }
   }
@@ -425,6 +430,20 @@ export class SettingsCopyDesk {
     if (problem !== null) throw new Error('the settings cannot be read');
     const fields = card.changes.map(({ field }) => field);
     const copied = withCopied(settings, offer.settings, fields);
+    // The yes was given to what the card said, up to ten minutes ago: to these servers in place of those.
+    for (const { name, was } of accepted) {
+      const here = this.#serverHere(settings, name);
+      if ((here ? serverWords(here) : null) !== was) throw new ChangedMeanwhile();
+    }
+    for (const key of keys.keys()) {
+      const server = mcpKeyParts(key)?.server;
+      if (server === undefined || isOfOneOf(key, accepted)) continue;
+      const [here, offered] = [
+        this.#serverHere(settings, server),
+        offer.servers.find(({ name }) => name === server),
+      ];
+      if (!here || !offered || !isSameServer(here, offered)) throw new ChangedMeanwhile();
+    }
     const own = settings.mcpServers ?? [];
     const servers = accepted.map(({ name, off }) => ({
       name,
@@ -452,7 +471,7 @@ export class SettingsCopyDesk {
       const after = keys.get(key) ?? null;
       const isAsked = replace.includes(key) || isOfOneOf(key, accepted);
       if (before !== null && !isAsked) skipped.push(key);
-      else if (before !== after) changes.push({ key, before, after });
+      else if (before !== after || isOfOneOf(key, accepted)) changes.push({ key, before, after });
     }
     // Outside the `try`: when this fails nothing has changed, and `undo` may still hold the copy before this one.
     await undo.keep({
@@ -462,13 +481,16 @@ export class SettingsCopyDesk {
       keys: changes,
     });
     try {
-      for (const { key, before } of changes) if (before !== null && mcpKeyParts(key)) await ring.clear(key);
+      for (const { key, before, after } of changes)
+        if (before !== null && before !== after && mcpKeyParts(key)) await ring.clear(key);
       // A speech key before the choice that needs it: the chats read both at once.
       for (const { key, after } of changes)
         if (after !== null && isVendorKey(key)) await ring.store(key, after);
+      // The keyring may have waited for its password: a setting somebody changed meanwhile is not written over.
+      if (JSON.stringify(read().settings) !== JSON.stringify(settings)) throw new ChangedMeanwhile();
       if (fields.length + servers.length > 0) save(next);
-      for (const { key, after } of changes)
-        if (after !== null && !isVendorKey(key)) await ring.store(key, after);
+      for (const { key, before, after } of changes)
+        if (after !== null && before !== after && !isVendorKey(key)) await ring.store(key, after);
     } catch (error) {
       await undo.run().catch(() => {
         throw new HalfDone();

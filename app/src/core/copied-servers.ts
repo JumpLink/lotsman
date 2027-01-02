@@ -131,9 +131,11 @@ export async function offReason(
     : fmt(_('It arrives switched off: {command} was not found here.'), { command: server.command });
 }
 
+/** In every spelling a URL leaves of it: with a dot at the end, as "any address", and as IPv4 written in IPv6. */
 function isLoopback(url: string): boolean {
-  const { hostname } = new URL(url);
-  return hostname === 'localhost' || hostname.endsWith('.localhost') || /^127\.|^\[::1\]$/.test(hostname);
+  const host = new URL(url).hostname.toLowerCase().replace(/\.$/, '');
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  return /^(127\.|0\.0\.0\.0$|\[::1?\]$|\[::ffff:(7f[0-9a-f]{2}:|0:0\]|127\.|0\.0\.0\.0\]))/.test(host);
 }
 
 /** The person's list with `entry` in place of the one of that name; `null` takes it out. */
