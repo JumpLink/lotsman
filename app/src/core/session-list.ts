@@ -14,6 +14,7 @@ export const SESSIONS_LISTED = 15;
 /** The most one answer lists; `skip` reaches those behind it. */
 export const MAX_SESSIONS_LISTED = 100;
 /** The places of the default answer each group has at most, so that no group hides the most recent sessions. */
+const FAVOURITES_FIRST = 8;
 const ACTIVE_FIRST = 8;
 const FAILED_FIRST = 2;
 const OWN_FIRST = 2;
@@ -78,6 +79,8 @@ export interface Listable {
   readonly title: string;
   readonly updatedAt: string;
   readonly status: ListStatus;
+  /** A favourite of the person (ADR 0067). */
+  readonly favourite: boolean;
   /** In the caller's own subtree. */
   readonly own: boolean;
   /** A subagent an agent runs by itself (ADR 0051): behind the sessions once it has ended. */
@@ -92,8 +95,8 @@ export interface Listed<T> {
 }
 
 /**
- * One order for the whole list, so that `skip` goes on where the last answer stopped: those that work or wait,
- * the last failed ones, the caller's own, then the most recent. What a group has past its places follows by time.
+ * One order for the whole list, so that `skip` goes on where the last answer stopped: the person's newest favourites,
+ * then those that work or wait, the last failed ones, the caller's own, then the most recent. What a group has past its places follows by time.
  */
 function inOrder<T extends Listable>(all: readonly T[]): T[] {
   const newest = [...all].sort((a, b) => Number(a.subagent) - Number(b.subagent) || byRecency(a, b));
@@ -102,6 +105,7 @@ function inOrder<T extends Listable>(all: readonly T[]): T[] {
     for (const row of newest.filter((candidate) => !first.has(candidate) && is(candidate)).slice(0, count))
       first.add(row);
   };
+  take(FAVOURITES_FIRST, (row) => row.favourite);
   take(ACTIVE_FIRST, (row) => row.status === 'running' || row.status === 'waiting');
   take(FAILED_FIRST, (row) => row.status === 'failed');
   take(OWN_FIRST, (row) => row.own);

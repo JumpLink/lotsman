@@ -832,6 +832,8 @@ export class MainWindow extends Adw.ApplicationWindow {
    * Reserved in the pool, so New chat or another open never reuses one for an ordinary session.
    */
   readonly #mainChats = new WeakSet<LotsmanChat>();
+  /** A main session begun and not spoken to, with nothing pinned: opened again, never built twice. */
+  #blankMain: LotsmanChat | null = null;
   /**
    * The content pane: the `closed` and `no-agent` pages, then one child per live chat. Not
    * homogeneous, so only the visible chat is measured: a hidden one streaming a long answer would
@@ -1146,6 +1148,9 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#sessions = new SessionLists({
       onOpen: (record) => this.#open(record),
       onOpenRemote: (origin) => void this.#remoteSessions?.open(origin.device, origin.sessionId),
+      ...(options.mainSession && options.newChat !== null && !options.noAgent
+        ? { onOpenMain: () => this.#openMain() }
+        : {}),
       ...(options.takeOver
         ? {
             onTakeOver: (origin: RemoteOrigin, record: SessionRecord, round: boolean) =>
@@ -2072,6 +2077,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #retire(chat: LotsmanChat, keepDraft = true): void {
     this.#pool.remove(chat);
     this.#pageStarts.delete(chat);
+    if (chat === this.#blankMain) this.#blankMain = null;
     this.#parkToken(chat);
     this.#settleProposal(chat, null);
     this.#newChatParent.delete(chat);
@@ -2816,12 +2822,14 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#awaitedOpen = null;
     this.#setOpenRecord(null);
     this.#sessions.clearSelection();
-    // A main session started over and not spoken to yet is the main session: a second one would split it.
-    let chat = this.#freshMain();
+    // A main session started over or begun and not spoken to yet is the main session: a second one would split it.
+    let chat = this.#freshMain() ?? (this.#blankMain?.openSessionId === null ? this.#blankMain : undefined);
     if (!chat) {
       chat = this.#buildChat(true);
       chat.newChat();
+      this.#blankMain = chat;
     }
+    this.#sessions.markMainStart();
     this.#show(chat);
     this._contentPage.title = _('Main session');
     this._contentHeader.showTitle = false;
@@ -3922,6 +3930,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   #holdsPlace(chat: LotsmanChat): boolean {
     if (this.#diedAtWork.has(chat)) return true;
+    if (chat === this.#blankMain && chat.openSessionId === null && this.#mainPin === null) return true;
     const id = chat.openSessionId;
     if (id !== null && this.#continue?.beginning(id)) return true;
     const slot = this.#resetSlots.get(chat);
@@ -3989,6 +3998,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#awaitedOpen = null;
       this.#setOpenRecord(null);
       this.#sessions.clearSelection();
+      if (main) this.#sessions.markMainStart();
       this.#show(fresh);
       this._contentPage.title = main ? _('Main session') : APP_NAME;
       this._contentHeader.showTitle = false;

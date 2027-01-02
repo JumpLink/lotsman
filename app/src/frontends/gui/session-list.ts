@@ -88,6 +88,8 @@ export interface SessionListOptions {
   readonly onOpen: (record: SessionRecord) => void;
   /** A row of another device was activated (ADR 0034 amendment §8). */
   readonly onOpenRemote?: (origin: RemoteOrigin) => void;
+  /** Open the main session, or begin one. Set: a row for it stands on top while none is listed. */
+  readonly onOpenMain?: () => void;
   /** Priel's widgets, when installed: the list scrolls like a phone and a pull down calls `onRefresh`. */
   readonly priel?: PrielKit;
   /** The pull to refresh asked for a re-read. The host calls `endRefresh` when it is done. */
@@ -233,8 +235,16 @@ const mainHeader = () => _('Main session');
 const favouritesHeader = () => _('Favorites');
 
 export class SessionList {
-  /** Pack this. The list, the empty state and the error state are its three children. */
-  readonly widget: Gtk.Stack;
+  /** Pack this: `#stack`, and over it the main session's row where `onOpenMain` is set. */
+  readonly widget: Gtk.Widget;
+  /** The list, the empty state and the error state are its children. */
+  readonly #stack: Gtk.Stack;
+  /** The main session while it has no record to be a row (`mainStartRow`). */
+  readonly #mainStart: MainStartRow | null;
+  /** Whether the rows have the main session among them. */
+  #mainListed = false;
+  /** Whether the first records are there: until then nobody knows what the list has. */
+  #loaded = false;
 
   readonly #list: Gtk.ListBox;
   readonly #error: Adw.StatusPage;
@@ -362,12 +372,12 @@ export class SessionList {
     const open = options.shelf?.open;
     this.#archiveRow = open && !options.archive ? archiveRow(open) : null;
 
-    this.widget = new Gtk.Stack({ vexpand: true });
-    this.widget.add_named(this.#scroller(options), 'list');
+    this.#stack = new Gtk.Stack({ vexpand: true });
+    this.#stack.add_named(this.#scroller(options), 'list');
     // An empty list is a page of its own on a phone, so it says what goes here and how to begin
     // rather than leaving one dim line at the top of a blank screen. No button: the `+` in the
     // header bar right above it is the affordance, and the text names it.
-    this.widget.add_named(
+    this.#stack.add_named(
       options.archive
         ? new Adw.StatusPage({
             iconName: 'folder-download-symbolic',
@@ -385,7 +395,7 @@ export class SessionList {
           }),
       'empty',
     );
-    this.widget.add_named(
+    this.#stack.add_named(
       new Adw.StatusPage({
         iconName: 'system-search-symbolic',
         title: _('No results found'),
@@ -395,8 +405,32 @@ export class SessionList {
       }),
       'nothing-found',
     );
-    this.widget.add_named(this.#error, 'error');
+    this.#stack.add_named(this.#error, 'error');
     this.#show('empty');
+
+    const { onOpenMain } = options;
+    this.#mainStart = onOpenMain && !options.archive ? mainStartRow(onOpenMain) : null;
+    if (this.#mainStart) {
+      const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+      box.append(this.#mainStart.widget);
+      box.append(this.#stack);
+      this.widget = box;
+    } else this.widget = this.#stack;
+    this.#syncMainStart();
+  }
+
+  /** Mark the main session's row as the open one, while its chat has no session yet. */
+  markMainStart(): void {
+    this.#openId = null;
+    this.#mark(null);
+    this.#mainStart?.row.add_css_class(CSS.openRow);
+  }
+
+  /** A search lists what it found, so the row steps aside for it. */
+  #syncMainStart(): void {
+    if (!this.#mainStart) return;
+    this.#mainStart.widget.visible = this.#loaded && !this.#mainListed && this.#words.length === 0;
+    this.#mainStart.state.visible = this.#mainId === null;
   }
 
   /** A plain scrolled window, or Priel's scroll view inside a pull to refresh. */
@@ -658,6 +692,7 @@ export class SessionList {
    */
   setSessions(records: readonly SessionRecord[], now: Date = new Date()): void {
     this.#local = records;
+    this.#loaded = true;
     this.#rebuild(now);
   }
 
@@ -740,6 +775,8 @@ export class SessionList {
     // A search has one order, by date: the main session is a result like any other.
     const main = searching ? undefined : records.find((record) => record.id === this.#mainId);
     const isApart = (record: SessionRecord): boolean => !searching && favourites.has(record.id);
+    this.#mainListed = main !== undefined;
+    this.#syncMainStart();
     const rest = records.filter((record) => record !== main && !isApart(record));
     const ordered = [
       ...(main ? [main] : []),
@@ -920,6 +957,8 @@ export class SessionList {
    */
   setMainId(id: string | null): void {
     this.#mainId = id;
+    this.#mainListed = id !== null && this.#drawn.some(({ node }) => node.record.id === id);
+    this.#syncMainStart();
   }
 
   /**
@@ -1051,6 +1090,8 @@ export class SessionList {
     // and the error page is the one place a broken rendering hides the actual problem.
     this.#error.description = GLib.markup_escape_text(message, -1);
     this.#show('error');
+    this.#loaded = true;
+    this.#syncMainStart();
   }
 
   /**
@@ -1060,6 +1101,7 @@ export class SessionList {
   select(id: string): SessionRecord | undefined {
     const known = this.#known.find((record) => record.id === id);
     if (!known) return undefined;
+    this.#mainStart?.row.remove_css_class(CSS.openRow);
     // First, so that a subagent of any age gets its row (`#wanted`).
     this.#openId = id;
     if (!this.#tree.some(({ record }) => record.id === id)) {
@@ -1082,6 +1124,7 @@ export class SessionList {
   clearSelection(): void {
     this.#openId = null;
     this.#mark(null);
+    this.#mainStart?.row.remove_css_class(CSS.openRow);
   }
 
   /**
@@ -1123,7 +1166,7 @@ export class SessionList {
   }
 
   #show(state: ListState): void {
-    this.widget.visibleChildName = state;
+    this.#stack.visibleChildName = state;
   }
 
   /**
@@ -1184,11 +1227,34 @@ export class SessionList {
  * or as something else. A plain label has no markup unless asked for.
  */
 
-/**
- * How far a sub-session sits in from its parent (ADR 0023). Two steps at most: every step comes off the
- * title, and a row that needs more than the sidebar's 260 px cuts off the whole list's left edge
- * (`tests/probes/session-row-width.ts`). The parent itself is in the row's description.
- */
+interface MainStartRow {
+  readonly widget: Gtk.ListBox;
+  readonly row: Gtk.ListBoxRow;
+  /** "Not started yet": true only while none is pinned. */
+  readonly state: Gtk.Label;
+}
+
+/** A list of its own, beside the sessions: a row's index there names its session. */
+function mainStartRow(open: () => void): MainStartRow {
+  const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+  text.append(new Gtk.Label({ label: mainHeader(), xalign: 0, ellipsize: Pango.EllipsizeMode.END }));
+  const state = new Gtk.Label({
+    label: _('Not started yet'),
+    xalign: 0,
+    ellipsize: Pango.EllipsizeMode.END,
+    cssClasses: ['caption', CSS.dim],
+  });
+  text.append(state);
+  const row = new Gtk.ListBoxRow({ child: text });
+  const widget = new Gtk.ListBox({
+    selectionMode: Gtk.SelectionMode.NONE,
+    cssClasses: ['navigation-sidebar'],
+  });
+  widget.append(row);
+  widget.connect('row-activated', () => open());
+  return { widget, row, state };
+}
+
 /** The id of the row that brings more of a long archive or search. It is no session. */
 const MORE_ROWS = 'more-rows:';
 
@@ -1203,6 +1269,11 @@ interface ResultNote {
 const saysMenu = (row: Gtk.Widget): void =>
   row.update_property([Gtk.AccessibleProperty.HAS_POPUP], [true as unknown as string]);
 
+/**
+ * How far a sub-session sits in from its parent (ADR 0023). Two steps at most: every step comes off the
+ * title, and a row that needs more than the sidebar's 260 px cuts off the whole list's left edge
+ * (`tests/probes/session-row-width.ts`). The parent itself is in the row's description.
+ */
 const indentOf = (depth: number): number => 12 * Math.min(depth, 2);
 
 function buildRow(

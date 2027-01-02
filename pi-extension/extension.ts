@@ -45,8 +45,8 @@ const WORKTREE_RULE =
 
 /** The same words as `LIST_RULE` in `app/src/frontends/cli/tools.ts`, held to them by a test. */
 const LIST_RULE =
-  'lotsman_sessions_list is short on purpose: the sessions that work, wait or failed, your own and the ' +
-  'latest, and of an agent with many models its default and those in use. The rest is there: word searches ' +
+  'lotsman_sessions_list is short on purpose: the favourites of the person, the sessions that work, wait or ' +
+  'failed, your own and the latest, and of an agent with many models its default and those in use. The rest is there: word searches ' +
   'the titles, status filters, limit and skip go on, and agent="…" lists every model of one agent (with ' +
   'word: those with it in their name). A model you know by name needs no look: just start with it.';
 

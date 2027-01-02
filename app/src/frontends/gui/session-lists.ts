@@ -90,6 +90,11 @@ export class SessionLists {
     return record;
   }
 
+  markMainStart(): void {
+    this.clearSelection();
+    this.main.markMainStart();
+  }
+
   clearSelection(): void {
     this.#openId = null;
     for (const list of this.#all) list.clearSelection();

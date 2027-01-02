@@ -2045,13 +2045,17 @@ export class SessionDesk {
           title: row.label,
           updatedAt: row.updatedAt,
           status: row.activity ?? ('idle' as const),
+          favourite: row.favourite === true,
           own: own.has(row),
           subagent: row.agentChild === true,
         })),
         wish,
       );
       const sessions = listed.rows.map(({ row }) => ({ ...row, label: listedTitle(row.label) }));
-      const rows = sessions.map((row) => `${row.id}  ${row.activity ?? 'idle'}  ${row.agent}  ${row.label}`);
+      const rows = sessions.map(
+        (row) =>
+          `${row.id}  ${row.activity ?? 'idle'}  ${row.agent}${row.favourite ? '  favourite' : ''}  ${row.label}`,
+      );
       const what = wanted ? 'archived sessions' : 'sessions';
       const none =
         visible.length === 0 ? `No ${what} on ${device.name}.` : `No such ${what} on ${device.name}.`;
@@ -2710,6 +2714,7 @@ export class SessionDesk {
         title: record.label,
         updatedAt: record.updatedAt,
         status: this.#status(record.id, () => this.#failureOf(record)),
+        favourite: isFavourite(record),
         own: this.#below(record.id, caller.key),
         subagent: isAgentChild(record),
       })),
