@@ -2019,6 +2019,17 @@ export {
 export { PROFILES_SCHEMA } from './profile/schema.ts';
 export { isVoicePolicy, narrowVoice, type VoicePolicy } from './voice-policy.ts';
 export {
+  ELEVENLABS_API,
+  ELEVENLABS_SAMPLE_RATE,
+  ELEVENLABS_SPEECH_MODEL,
+  SpeechRefused,
+  elevenLabsHeaders,
+  elevenLabsProblem,
+  parseElevenLabsVoices,
+  type SpeechVoice,
+} from './elevenlabs.ts';
+export { firstToSpeak, PieceBuffer, type RaceOptions } from './speech-stream.ts';
+export {
   HostedSpeech,
   LOCAL_SPEECH,
   MISTRAL_SPEECH_MODEL,
@@ -2037,6 +2048,8 @@ export {
   speechRoute,
   speechSettingsProblem,
   type HostedSpeechOptions,
+  type PcmPlayer,
+  type SpeechContext,
   type SpeechProviderId,
   type SpeechProviderSettings,
   type SpeechRequest,

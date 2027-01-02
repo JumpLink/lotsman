@@ -17,27 +17,36 @@
  * requested while the current one plays, so the server's latency is paid once per answer, not once per
  * sentence.
  *
- * Pure: no `gi://`, no `fetch`, no audio. The host passes `synthesize` (one HTTP round trip) and `play`
- * (one WAV); the request and response shapes are the functions below, tested on both runtimes.
+ * **ElevenLabs is streamed** (ADR 0069): raw audio goes into one player that runs for the whole answer, from
+ * the first piece on. The player holds more than a second that is written and not yet heard, so a sentence
+ * counts as said by the clock, and the voice as silent once the player has ended.
+ *
+ * Pure: no `gi://`, no `fetch`, no audio. The host passes `synthesize` and `play` (one WAV per sentence), and
+ * `stream` and `openPlayer` for raw audio; the request and response shapes are the functions below.
  */
 
+import { ELEVENLABS_SAMPLE_RATE, elevenLabsSpeechRequest } from './elevenlabs.ts';
 import { _, fmt } from './i18n.ts';
 import type { SpeechEngine, SpeechSynthesisLike, SpeechUtteranceLike } from './read-aloud.ts';
+import { PieceBuffer, within } from './speech-stream.ts';
 import type { VoicePolicy } from './voice-policy.ts';
+import type { VoiceSetup } from './voice-setup.ts';
 
 /** `local`: the voice on this machine. `pocket`: a Kyutai Pocket TTS server (sprechstunde's). `mistral`: Voxtral TTS. */
-export type SpeechProviderId = 'local' | 'pocket' | 'mistral';
+export type SpeechProviderId = 'local' | 'elevenlabs' | 'pocket' | 'mistral';
 
-export const SPEECH_PROVIDERS: readonly SpeechProviderId[] = ['local', 'pocket', 'mistral'];
+export const SPEECH_PROVIDERS: readonly SpeechProviderId[] = ['local', 'elevenlabs', 'pocket', 'mistral'];
 
 /** The device setting (ADR 0009 point 4). The API key is not here: it lives in the keyring. */
 export interface SpeechProviderSettings {
   readonly provider: SpeechProviderId;
   /** `pocket`: the server's base URL, e.g. `http://192.168.1.20:8020`. Unused by `mistral`. */
   readonly url?: string;
-  /** The provider's voice name or id; absent: the provider's default. */
+  /** The provider's voice name or id; absent: the provider's default. ElevenLabs has none: it must be chosen. */
   readonly voice?: string;
-  /** `mistral` only: the model id; absent: `MISTRAL_SPEECH_MODEL`. */
+  /** `elevenlabs`: what the voice is called, so that it can be shown without asking the service. */
+  readonly voiceName?: string;
+  /** `mistral` and `elevenlabs`: the model id; absent: `MISTRAL_SPEECH_MODEL`, `ELEVENLABS_SPEECH_MODEL`. */
   readonly model?: string;
 }
 
@@ -56,7 +65,12 @@ export function isSpeechProvider(value: unknown): value is SpeechProviderId {
 
 /** Whether the provider needs an API key from the keyring. */
 export function speechNeedsKey(provider: SpeechProviderId): boolean {
-  return provider === 'mistral';
+  return provider === 'mistral' || provider === 'elevenlabs';
+}
+
+/** Whether its audio is played as it arrives, raw, instead of as one file per sentence. */
+function speechStreams(provider: SpeechProviderId): boolean {
+  return provider === 'elevenlabs';
 }
 
 /**
@@ -77,6 +91,7 @@ export function speechIsLocal(settings: SpeechProviderSettings): boolean {
 export function speechRoute(settings: SpeechProviderSettings, voice: VoicePolicy | null): 'local' | 'remote' {
   if (settings.provider === 'local') return 'local';
   if (settings.provider === 'pocket' && !settings.url) return 'local';
+  if (settings.provider === 'elevenlabs' && !settings.voice) return 'local';
   if (voice === 'off') return 'local';
   if (voice === 'local-only' && !speechIsLocal(settings)) return 'local';
   return 'remote';
@@ -84,6 +99,8 @@ export function speechRoute(settings: SpeechProviderSettings, voice: VoicePolicy
 
 /** A problem with the setting itself, in the person's words; `null` when it can be used. */
 export function speechSettingsProblem(settings: SpeechProviderSettings): string | null {
+  if (settings.provider === 'elevenlabs' && !settings.voice)
+    return _('Choose a voice. Until then the voice on this device speaks.');
   if (settings.provider !== 'pocket') return null;
   const url = settings.url?.trim() ?? '';
   if (url === '') return _('Type the address of the Pocket server.');
@@ -96,6 +113,16 @@ export interface SpeechRequest {
   readonly method: 'POST';
   readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
+  /** Set where the key could follow a redirect to another host. */
+  readonly redirect?: 'error';
+}
+
+/** What a sentence is said in the light of. */
+export interface SpeechContext {
+  /** The sentence before it in the same answer. */
+  readonly previous?: string | undefined;
+  /** ISO 639-1 code of the person's language. */
+  readonly language?: string | undefined;
 }
 
 /** The HTTP request for one sentence. Throws when a key is needed and there is none. */
@@ -103,8 +130,11 @@ export function speechRequest(
   settings: SpeechProviderSettings,
   text: string,
   key: string | null,
+  context: SpeechContext = {},
 ): SpeechRequest {
   const voice = settings.voice?.trim() || undefined;
+  if (settings.provider === 'elevenlabs')
+    return elevenLabsSpeechRequest({ text, voice: voice ?? '', model: settings.model, ...context }, key);
   if (settings.provider === 'pocket') {
     const base = (settings.url ?? '').trim().replace(/\/+$/, '');
     return {
@@ -217,6 +247,19 @@ export function decodeBase64(text: string): Uint8Array {
 
 // ── The engine ─────────────────────────────────────────────────────────────────────────────────
 
+/** Raw 16-bit mono audio into the speakers, `ELEVENLABS_SAMPLE_RATE` samples a second. */
+export interface PcmPlayer {
+  /** Resolves when the player has taken it, which is before it is heard. Rejects when the player is gone. */
+  write(pcm: Uint8Array): Promise<void>;
+  /** No more will come: resolves when everything was heard. */
+  end(): Promise<void>;
+  /** Silence, now. Idempotent. */
+  kill(): void;
+}
+
+/** Without a sink a player takes audio and never plays it: this much longer than the audio lasts, then it is given up. */
+const PLAYER_STUCK_MS = 3_000;
+
 export interface HostedSpeechOptions {
   /** The setting as it is now; read per sentence, so a change in Preferences applies at once. */
   readonly settings: () => SpeechProviderSettings;
@@ -224,6 +267,8 @@ export interface HostedSpeechOptions {
   readonly voice: VoicePolicy | null;
   /** The local voice: the fallback, and the engine for `local` and `local-only`. */
   readonly local: SpeechEngine;
+  /** Whether the local voice can speak (`VoiceSetup`). Absent: it can. */
+  readonly setup?: VoiceSetup | undefined;
   /** One sentence to a WAV file: the host's HTTP round trip through `speechRequest`/`speechAudio`. */
   readonly synthesize: (
     settings: SpeechProviderSettings,
@@ -232,6 +277,16 @@ export interface HostedSpeechOptions {
   ) => Promise<Uint8Array>;
   /** Play one WAV and resolve when it ends; rejects to abort. */
   readonly play: (wav: Uint8Array, signal: AbortSignal) => Promise<void>;
+  /** One sentence as raw audio, piece by piece (`firstToSpeak` around the host's request). */
+  readonly stream: (
+    settings: SpeechProviderSettings,
+    text: string,
+    context: SpeechContext,
+    signal: AbortSignal,
+  ) => AsyncIterable<Uint8Array>;
+  readonly openPlayer: () => PcmPlayer;
+  /** A conversation begins: open the connection, so that the first sentence does not wait for it. Must not throw. */
+  readonly connect?: (settings: SpeechProviderSettings) => void;
   /** The fallback, in the person's words, once per failure. */
   readonly onNotice?: (message: string) => void;
   readonly now?: () => number;
@@ -240,7 +295,9 @@ export interface HostedSpeechOptions {
 interface Pending {
   readonly utterance: SpeechUtteranceLike;
   readonly settings: SpeechProviderSettings;
+  readonly context: SpeechContext;
   audio?: Promise<Uint8Array>;
+  pieces?: PieceBuffer;
 }
 
 export class HostedSpeech implements SpeechSynthesisLike {
@@ -252,6 +309,13 @@ export class HostedSpeech implements SpeechSynthesisLike {
   /** Until when sentences skip the server after a failure. */
   #failedUntil = 0;
   #usedLocal = false;
+  /** The player of the answer being said, and until when what it was given sounds. */
+  #player: PcmPlayer | null = null;
+  #soundsUntil = 0;
+  /** Ends the wait for the last sound: another sentence has come. */
+  #wake: (() => void) | null = null;
+  /** The sentence queued last, while the answer goes on. */
+  #previous: string | undefined;
 
   constructor(opts: HostedSpeechOptions) {
     this.#opts = opts;
@@ -268,19 +332,27 @@ export class HostedSpeech implements SpeechSynthesisLike {
 
   speak(utterance: SpeechUtteranceLike): void {
     const settings = this.#opts.settings();
-    if (speechRoute(settings, this.#opts.voice) === 'local' || this.#now() < this.#failedUntil) {
+    const idle = this.#current === null;
+    // After a failure what was said before it is still sounding: this sentence waits its turn.
+    if (speechRoute(settings, this.#opts.voice) === 'local' || (idle && this.#now() < this.#failedUntil)) {
       this.#speakLocally([utterance]);
       return;
     }
-    this.#queue.push({ utterance, settings });
-    if (this.#current !== null) this.#prefetch(this.#controller.signal);
+    const previous = idle ? undefined : this.#previous;
+    this.#previous = utterance.text;
+    this.#queue.push({ utterance, settings, context: { previous } });
+    this.#wake?.();
+    if (!idle && this.#now() >= this.#failedUntil) this.#prefetch(this.#controller.signal);
     void this.#pump();
   }
 
   /** The sentence after the one playing is synthesised while that one plays. */
   #prefetch(signal: AbortSignal): void {
     const next = this.#queue[0];
-    if (next) this.#fetch(next, signal);
+    if (!next) return;
+    if (!speechStreams(next.settings.provider)) void this.#fetch(next, signal);
+    // Not before this one is heard: a slow service would get more requests at once, not fewer.
+    else if (this.#player !== null) this.#pieces(next, signal);
   }
 
   cancel(): void {
@@ -288,6 +360,9 @@ export class HostedSpeech implements SpeechSynthesisLike {
     this.#controller = new AbortController();
     this.#queue = [];
     this.#current = null;
+    this.#player?.kill();
+    this.#player = null;
+    this.#wake?.();
     if (this.#usedLocal) {
       this.#usedLocal = false;
       this.#opts.local.synthesis.cancel();
@@ -313,20 +388,30 @@ export class HostedSpeech implements SpeechSynthesisLike {
     return item.audio;
   }
 
+  #pieces(item: Pending, signal: AbortSignal): PieceBuffer {
+    return (item.pieces ??= new PieceBuffer(
+      this.#opts.stream(item.settings, item.utterance.text, item.context, signal),
+    ));
+  }
+
   async #pump(): Promise<void> {
     if (this.#current !== null || this.#queue.length === 0) return;
     const item = this.#queue.shift()!;
     this.#current = item;
     const { signal } = this.#controller;
     try {
-      const audio = this.#fetch(item, signal);
-      this.#prefetch(signal);
-      const wav = await audio;
-      if (signal.aborted) return;
-      await this.#opts.play(wav, signal);
+      if (speechStreams(item.settings.provider)) await this.#sayPieces(item, signal);
+      else {
+        const audio = this.#fetch(item, signal);
+        this.#prefetch(signal);
+        const wav = await audio;
+        await this.#endPlayer();
+        if (signal.aborted) return;
+        await this.#opts.play(wav, signal);
+      }
     } catch (error) {
       if (signal.aborted) return;
-      this.#fail(item, error);
+      await this.#fail(item, error);
       return;
     }
     if (signal.aborted || this.#current !== item) return;
@@ -334,18 +419,83 @@ export class HostedSpeech implements SpeechSynthesisLike {
     void this.#pump();
   }
 
-  #fail(item: Pending, error: unknown): void {
-    const unsaid = [item.utterance, ...this.#queue.map((p) => p.utterance)];
+  async #sayPieces(item: Pending, signal: AbortSignal): Promise<void> {
+    const pieces = this.#pieces(item, signal);
+    for (let piece = await pieces.next(); piece !== null; piece = await pieces.next()) {
+      if (signal.aborted) return;
+      const first = this.#player === null;
+      const player = (this.#player ??= this.#opts.openPlayer());
+      const at = this.#now();
+      const lasts = (piece.length * 1000) / (2 * ELEVENLABS_SAMPLE_RATE);
+      this.#soundsUntil = (first ? at : Math.max(at, this.#soundsUntil)) + lasts;
+      this.#prefetch(signal);
+      await within(player.write(piece), this.#soundsUntil - at + PLAYER_STUCK_MS, stuck);
+      if (signal.aborted) return;
+    }
+    // The player stays for a sentence that comes while this one still sounds: no gap, no new process.
+    while (this.#queue.length === 0 && this.#player !== null) {
+      const left = this.#soundsUntil - this.#now();
+      if (left <= 0) return this.#endPlayer();
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, left);
+        this.#wake = () => {
+          clearTimeout(timer);
+          this.#wake = null;
+          resolve();
+        };
+      });
+      if (signal.aborted) return;
+    }
+  }
+
+  /** Let the player finish what it was given. */
+  async #endPlayer(): Promise<void> {
+    const player = this.#player;
+    if (!player) return;
+    const left = Math.max(0, this.#soundsUntil - this.#now());
+    try {
+      await within(player.end(), left + PLAYER_STUCK_MS, stuck);
+    } finally {
+      player.kill();
+      if (this.#player === player) this.#player = null;
+    }
+  }
+
+  async #fail(item: Pending, error: unknown): Promise<void> {
     this.#controller.abort();
     this.#controller = new AbortController();
+    const { signal } = this.#controller;
+    this.#failedUntil = this.#now() + RETRY_AFTER_MS;
+    // The sentences before this one still sound, and the local voice must not talk over them.
+    await this.#endPlayer().catch(() => undefined);
+    const ready = await this.#localReady();
+    if (signal.aborted || this.#current !== item) return;
+    const unsaid = [item.utterance, ...this.#queue.map((p) => p.utterance)];
     this.#queue = [];
     this.#current = null;
-    this.#failedUntil = this.#now() + RETRY_AFTER_MS;
     const reason = error instanceof Error ? error.message : String(error);
-    this.#opts.onNotice?.(fmt(_('Speaking with the local voice: {reason}.'), { reason }));
-    this.#speakLocally(unsaid);
+    this.#opts.onNotice?.(
+      fmt(
+        ready
+          ? _('Speaking with the local voice: {reason}.')
+          : _('Lotsman cannot read this aloud: {reason}. There is no voice on this device to take over.'),
+        { reason },
+      ),
+    );
+    if (ready) this.#speakLocally(unsaid);
+    else for (const { onerror } of unsaid) onerror?.(undefined as never);
+  }
+
+  async #localReady(): Promise<boolean> {
+    try {
+      return !this.#opts.setup || (await this.#opts.setup.availability()).kind === 'ready';
+    } catch {
+      return false;
+    }
   }
 }
+
+const stuck = (): Error => new Error(_('the sound cannot be played'));
 
 /**
  * The app's engine: the local voice where nothing is bound (the safe default), and a `HostedSpeech`
@@ -357,18 +507,25 @@ export function hostedSpeechEngine(
 ): SpeechEngine {
   return {
     ...local,
-    bind: ({ voice, onNotice }) => ({
-      synthesis: new HostedSpeech({ ...options, voice, local, onNotice }),
-      utterance: (text: string) => ({ text }),
-      // The voice on this machine is loaded only when it is the one that will speak.
-      ...(local.prepare
-        ? {
-            prepare: () => {
-              if (speechRoute(options.settings(), voice) === 'local') local.prepare?.();
-            },
-          }
-        : {}),
-      ...(local.release ? { release: local.release } : {}),
-    }),
+    bind: ({ voice, onNotice }) => {
+      const remote = (): boolean => speechRoute(options.settings(), voice) === 'remote';
+      const { setup } = options;
+      return {
+        synthesis: new HostedSpeech({ ...options, voice, local, onNotice }),
+        utterance: (text: string) => ({ text }),
+        // The voice on this machine is loaded only when it is the one that will speak.
+        prepare: () => (remote() ? options.connect?.(options.settings()) : local.prepare?.()),
+        ...(local.release ? { release: local.release } : {}),
+        // And only then is its download asked for.
+        ...(setup
+          ? {
+              setup: {
+                availability: async () => (remote() ? { kind: 'ready' as const } : setup.availability()),
+                install: (onProgress, signal) => setup.install(onProgress, signal),
+              } satisfies VoiceSetup,
+            }
+          : {}),
+      };
+    },
   };
 }

@@ -21,7 +21,11 @@
  * - `echo`: Lotsman's own voice says the words, heard at three strengths, also late;
  * - `question`: Lotsman asks for a permission, and only a person's "ja" or "nein" after it answers; its own
  *   voice, "ja" and "nein" included, does not. `--residue` and `--echo-ms` as above, `--half` without an
- *   echo canceller.
+ *   echo canceller;
+ * - `voice`: the hosted voice (ADR 0069) without a microphone: a finished sentence to its first sound, holes
+ *   between sentences, silence after a stop, and what a slow, a lost and a refusing service costs. Against a
+ *   stand-in on 127.0.0.1 that first answers after `--first-ms` (default 300). `--real --voice <id>` asks the
+ *   real service with the key in Lotsman's keyring, for about 1,500 characters: only when its owner agreed.
  *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/voice-turn-timing.ts --app gjs --outfile /tmp/voice-timing.gjs.mjs
@@ -60,12 +64,20 @@ import {
   gjsifyConversation,
   loadGjsify,
 } from '../../src/frontends/gui/dictation-engine.ts';
-import { realSpeech } from '../../src/frontends/gui/speech-engine.ts';
+import {
+  pcmPlayer,
+  realSpeech,
+  withHostedSpeech,
+  type FetchLike,
+} from '../../src/frontends/gui/speech-engine.ts';
+import { cachedKeyring } from '../../src/frontends/gui/speech-keyring.ts';
+import { FAKE_KEY, fakeElevenLabs } from '../support/fake-elevenlabs.ts';
 import { readWav, rssMb } from './speech-kit.ts';
 
 const part =
-  process.argv.find((arg) => ['hear', 'answer', 'interrupt', 'command', 'echo', 'question'].includes(arg)) ??
-  'hear';
+  process.argv.find((arg) =>
+    ['hear', 'answer', 'interrupt', 'command', 'echo', 'question', 'voice'].includes(arg),
+  ) ?? 'hear';
 const option = (name: string): string | undefined =>
   process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined;
 const patience = (option('--patience') ?? 'normal') as Patience;
@@ -90,6 +102,14 @@ exec sleep "$(awk "BEGIN { print ($bytes - 44) / 44100 }")"
 `,
 );
 chmodSync(join(work, 'pw-play'), 0o755);
+writeFileSync(
+  join(work, 'pw-cat'),
+  `#!/usr/bin/env bash
+# Plays nothing: takes 24 kHz 16-bit mono from its input at the pace it would sound.
+while [ "$(head -c 4800 | wc -c)" -eq 4800 ]; do sleep 0.097; done
+`,
+);
+chmodSync(join(work, 'pw-cat'), 0o755);
 process.env.PATH = `${work}:${process.env.PATH ?? ''}`;
 process.env.PIPEWIRE_REMOTE = join(work, 'nowhere');
 process.env.PULSE_SERVER = `unix:${join(work, 'nowhere')}`;
@@ -444,6 +464,148 @@ function voiceMb(): number {
   return 0;
 }
 
+/**
+ * The hosted voice behind `ReadAloud`. "First sound" is the first piece handed to the player; a real `pw-cat`
+ * adds its start and 50 ms (together under 100 ms on the computer it was measured on).
+ */
+async function hostedVoice(): Promise<void> {
+  const real = process.argv.includes('--real');
+  const voiceId = option('--voice') ?? (real ? null : 'stand-in');
+  if (!voiceId) throw new Error('--real needs --voice <id>');
+  const keys = cachedKeyring();
+  const fake = real ? null : await fakeElevenLabs();
+  if (real && !(await keys.lookup('elevenlabs'))) throw new Error('no ElevenLabs key in the keyring');
+  const firstMs = Number(option('--first-ms') ?? 300);
+  if (fake) Object.assign(fake.speech, { firstMs: () => firstMs, msPerCharacter: 65, pieceMs: 100, pace: 5 });
+  const key = async () => (fake ? FAKE_KEY : keys.lookup('elevenlabs'));
+  const writes: Array<{ at: number; ms: number }> = [];
+  const silent = {
+    speak: (u: { text: string }) => void local.push({ text: u.text, at: now() }),
+    cancel() {},
+    speaking: false,
+  };
+  const local: Array<{ text: string; at: number }> = [];
+  const notices: string[] = [];
+  const fetchFn: FetchLike = (url, init) =>
+    fetch(fake ? url.replace('https://api.elevenlabs.io', fake.url) : url, init);
+  const build = () => {
+    const { engine } = withHostedSpeech(
+      { engine: { synthesis: silent, utterance: (text) => ({ text }) } },
+      {
+        settings: () => ({
+          provider: 'elevenlabs',
+          voice: voiceId,
+          ...(option('--model') ? { model: option('--model')! } : {}),
+        }),
+        key,
+        fetch: fetchFn,
+        openPlayer: () => {
+          const player = pcmPlayer();
+          return {
+            ...player,
+            write: (pcm) => (writes.push({ at: now(), ms: pcm.length / 48 }), player.write(pcm)),
+          };
+        },
+      },
+    );
+    const bound = engine!.bind!({ voice: null, onNotice: (message) => void notices.push(message) });
+    const aloud = readAloud({ engine: bound, dropInlineCode: true, dropPaths: true });
+    aloud.setConversation(true);
+    return aloud;
+  };
+  /** Feed an answer as a model writes it; when its first sentence was whole, when it first sounded, its holes. */
+  const answerOnce = async (aloud: ReturnType<typeof build>, answer: readonly string[]) => {
+    writes.length = 0;
+    let whole = 0;
+    for (const [index, sentence] of answer.entries()) {
+      for (const word of sentence.split(/(?<= )/)) {
+        if (index === 0 && sentence.endsWith(word)) whole = now();
+        aloud.feed(word);
+        await sleep(35);
+      }
+    }
+    aloud.end();
+    await until(() => !aloud.audible, 30_000);
+    const holes: number[] = [];
+    let sounds = writes[0]?.at ?? NaN;
+    for (const { at, ms } of writes) {
+      if (at > sounds) holes.push(at - sounds);
+      sounds = Math.max(sounds, at) + ms;
+    }
+    return {
+      first: (writes[0]?.at ?? NaN) - whole,
+      holes: holes.filter((ms) => ms >= 20),
+      late: now() - sounds,
+    };
+  };
+
+  const aloud = build();
+  await sleep(500);
+  const firsts: number[] = [];
+  const holes: number[] = [];
+  const late: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const once = await answerOnce(aloud, ANSWER);
+    firsts.push(once.first);
+    holes.push(...once.holes);
+    late.push(Math.round(once.late));
+    await sleep(300);
+  }
+  say(`first sentence whole to its first sound: ${spread(firsts)}`);
+  say(
+    `holes of 20 ms and more in ${firsts.length} answers of ${ANSWER.length} sentences: ${spread(holes.map(Math.round))}`,
+  );
+  say(`last sound to "silent": ${spread(late)}`);
+  const stops: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    writes.length = 0;
+    aloud.feed(
+      'Das hier ist ein langer Satz, der gleich mitten im Wort zum Schweigen gebracht wird. Und noch einer. ',
+    );
+    await until(() => writes.length > 3, 10_000);
+    const from = now();
+    aloud.stop();
+    await until(() => !aloud.audible, 5_000);
+    stops.push(now() - from);
+    const count = writes.length;
+    await sleep(300);
+    if (writes.length !== count) say('  audio was written after the stop');
+  }
+  say(`stop to silent: ${spread(stops)}`);
+  if (fake) {
+    say(`requests: ${fake.said.length}, notices: ${notices.length}`);
+    const asked = fake.said.length;
+    fake.speech.firstMs = (request) => (request === asked ? null : firstMs);
+    say(
+      `one request never answered: first sound after ${(await answerOnce(aloud, ANSWER.slice(0, 1))).first} ms`,
+    );
+    // Each with an engine of its own: a failure keeps the next minute away from the service.
+    for (const [kind, set] of [
+      ['every request silent', () => (fake.speech.firstMs = () => null)],
+      [
+        'credit used up',
+        () => (fake.speech.refuse = { status: 401, body: '{"detail":{"status":"quota_exceeded"}}' }),
+      ],
+      [
+        'lost in the middle',
+        () => Object.assign(fake.speech, { refuse: null, firstMs: () => firstMs, breakAfter: 4 }),
+      ],
+    ] as const) {
+      set();
+      local.length = 0;
+      notices.length = 0;
+      const from = now();
+      const once = build();
+      once.feed('Drei Sitzungen laufen gerade, und eine davon wartet auf dich. Die anderen sind fertig. ');
+      await until(() => local.length >= 2, 12_000);
+      say(
+        `${kind}: the local voice after ${(local[0]?.at ?? NaN) - from} ms, ${local.length} sentence(s); "${notices.join('" "')}"`,
+      );
+    }
+    await fake.close();
+  }
+}
+
 async function interrupt(): Promise<void> {
   const reply =
     'Ich habe mir die drei Sitzungen angesehen, und zwei davon sind mit ihrer Arbeit schon fast am Ende angekommen. ';
@@ -756,7 +918,7 @@ async function question(): Promise<void> {
   talk.end();
 }
 
-const parts = { hear, answer, interrupt, command, echo, question } as const;
+const parts = { hear, answer, interrupt, command, echo, question, voice: hostedVoice } as const;
 let code = 0;
 say(`part ${part}, patience ${patience}`);
 try {

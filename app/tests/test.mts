@@ -251,7 +251,9 @@ import keyboardInset from './unit/gui/keyboard-inset.test.ts';
 
 import speakable from './unit/core/speakable.test.ts';
 import readAloud from './unit/core/read-aloud.test.ts';
+import elevenLabs from './unit/core/elevenlabs.test.ts';
 import hostedSpeech from './unit/core/hosted-speech.test.ts';
+import speechStream from './unit/core/speech-stream.test.ts';
 import voiceSetup from './unit/core/voice-setup.test.ts';
 import pushToTalk from './unit/core/push-to-talk.test.ts';
 import holdGesture from './unit/core/hold-gesture.test.ts';
@@ -530,7 +532,9 @@ run({
   keyboardInset,
   speakable,
   readAloud,
+  elevenLabs,
   hostedSpeech,
+  speechStream,
   voiceSetup,
   pushToTalk,
   holdGesture,
