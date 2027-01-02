@@ -112,6 +112,11 @@ The person prefers services from Europe where there are good ones, and wants a c
    - **Where.** In the main session, and in any other chat of this device as long as nothing was said in it. A chat deep in its work keeps
      its model and is not asked. Nor is anybody asked on a locked screen, in a session of another device, or when a conversation
      goes on in a chat that was started over.
+   - **Not with a long history.** Above 60,000 tokens in use no chat is asked, nor when the quick model says that it takes less than there
+     is. Another model has read none of it: its first word waits for all of it, it counts against the allowance again, and a smaller window
+     may soon force a compaction. The number is a choice, not a measurement: room for a long talk beside instructions and tools, and less than a third of
+     a window of 200,000. Where the use is not known, as in a main session after a restart of Lotsman's host until its next answer, it does not
+     ask either. Who wants to talk fast there starts the main session over (the "new day" of ADR 0061), or picks the model in the menu.
    - **How.** One dialog at the tap, before anything listens: the reason, "Use Haiku 5.5", "Keep Opus 5.5". Keeping is remembered for
      every chat ("Offer a faster model" in Preferences asks again). Esc is "not now": the conversation starts as it is, and that chat is not asked
      again until Lotsman starts anew. After any answer the conversation begins by itself.

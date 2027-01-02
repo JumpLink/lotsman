@@ -5,6 +5,7 @@
  * (JSON: lists of pieces; a number is a pause in milliseconds). Synthetic; it reads and runs nothing.
  *
  * `TIMED_AGENT_MODELS` (JSON: `[id, name, description]` each) gives it models and three efforts to choose from.
+ * `TIMED_AGENT_USED`: the tokens it reports in use after an answer.
  * `TIMED_AGENT_START_MS` before it answers `initialize`, `TIMED_AGENT_OPEN_MS` before a session is there.
  */
 import { appendFileSync } from 'node:fs';
@@ -68,6 +69,14 @@ async function answer({ method, params }) {
           const update = { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: piece } };
           send({ method: 'session/update', params: { sessionId: params.sessionId, update } });
         }
+      }
+      if (process.env.TIMED_AGENT_USED) {
+        const update = {
+          sessionUpdate: 'usage_update',
+          used: Number(process.env.TIMED_AGENT_USED),
+          size: 1_000_000,
+        };
+        send({ method: 'session/update', params: { sessionId: params.sessionId, update } });
       }
       note('ended');
       return { stopReason: 'end_turn' };

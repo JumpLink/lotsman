@@ -39,6 +39,8 @@ export interface TalkModelHooks {
   readonly parent: Gtk.Widget;
   readonly view: () => ConfigRowView;
   readonly fresh: () => boolean;
+  /** The tokens in the context of a chat that is not fresh, `null` while nobody knows. */
+  readonly used: () => number | null;
   readonly choose: (controlId: string, value: string) => Promise<void>;
   /** Write a line into the chat. `false`: there is no session to keep it yet. */
   readonly record: (line: string) => boolean;
@@ -64,9 +66,9 @@ export class TalkModel {
 
   /** What to ask before this conversation, or `null`. */
   offer(): TalkModelOffer | null {
-    return this.#asked || !this.#hooks.host.due(this.#hooks.fresh())
-      ? null
-      : talkModelOffer(this.#hooks.view());
+    const fresh = this.#hooks.fresh();
+    if (this.#asked || !this.#hooks.host.due(fresh)) return null;
+    return talkModelOffer(this.#hooks.view(), fresh ? 0 : this.#hooks.used());
   }
 
   /** Ask, and change the model on a yes. `false`: the chat went away meanwhile. */

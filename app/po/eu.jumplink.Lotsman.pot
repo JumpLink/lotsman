@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2027-01-02 15:59+0100\n"
+"POT-Creation-Date: 2027-01-02 16:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -687,8 +687,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:362 app/src/frontends/gui/window.ts:4533
-#: app/src/frontends/gui/window.ts:5479
+#: app/src/core/session-host.ts:362 app/src/frontends/gui/window.ts:4537
+#: app/src/frontends/gui/window.ts:5483
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -2507,7 +2507,7 @@ msgid "Continue All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:118
-#: app/src/frontends/gui/window.ts:3467 app/src/frontends/gui/window.ts:4508
+#: app/src/frontends/gui/window.ts:3471 app/src/frontends/gui/window.ts:4512
 msgid "OK"
 msgstr ""
 
@@ -3144,8 +3144,8 @@ msgstr ""
 msgid "Only Lotsman on"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:3408
-#: app/src/frontends/gui/window.ts:3467
+#: app/src/frontends/gui/mcp-page.ts:152 app/src/frontends/gui/window.ts:3412
+#: app/src/frontends/gui/window.ts:3471
 msgid "Undo"
 msgstr ""
 
@@ -4310,8 +4310,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:1219
 #: app/src/frontends/gui/session-list.ts:231
-#: app/src/frontends/gui/window.blp:257 app/src/frontends/gui/window.ts:2783
-#: app/src/frontends/gui/window.ts:3950
+#: app/src/frontends/gui/window.blp:257 app/src/frontends/gui/window.ts:2787
+#: app/src/frontends/gui/window.ts:3954
 msgid "Main session"
 msgstr ""
 
@@ -4638,7 +4638,7 @@ msgid "Change Folder or Branch"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:539
-#: app/src/frontends/gui/window.ts:2300
+#: app/src/frontends/gui/window.ts:2304
 msgid "New session"
 msgstr ""
 
@@ -4665,7 +4665,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:607
-#: app/src/frontends/gui/window.ts:1847
+#: app/src/frontends/gui/window.ts:1851
 msgid "Start"
 msgstr ""
 
@@ -4797,7 +4797,7 @@ msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:154
 #: app/src/frontends/gui/window.blp:193 app/src/frontends/gui/window.blp:393
-#: app/src/frontends/gui/window.ts:3555
+#: app/src/frontends/gui/window.ts:3559
 msgid "Unarchive"
 msgstr ""
 
@@ -5296,71 +5296,71 @@ msgid "Another conversation is waiting for you"
 msgstr ""
 
 #: app/src/frontends/gui/window.ts:1201 app/src/frontends/gui/window.ts:1204
-#: app/src/frontends/gui/window.ts:3019 app/src/frontends/gui/window.ts:3035
+#: app/src/frontends/gui/window.ts:3023 app/src/frontends/gui/window.ts:3039
 msgid "Details"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3019
+#: app/src/frontends/gui/window.ts:3023
 msgid "Got it"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3201
+#: app/src/frontends/gui/window.ts:3205
 msgid "The folder could not be opened: {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3205
+#: app/src/frontends/gui/window.ts:3209
 msgid "it is not there"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3271
+#: app/src/frontends/gui/window.ts:3275
 msgid "Session ID copied"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3298
+#: app/src/frontends/gui/window.ts:3302
 msgid "Back to {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3328
+#: app/src/frontends/gui/window.ts:3332
 msgid "The chat it belongs to is just being closed. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3341
+#: app/src/frontends/gui/window.ts:3345
 msgid "Tell the subagent “{name}”:"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4270
+#: app/src/frontends/gui/window.ts:4274
 msgid "{n} chat stayed where it was"
 msgid_plural "{n} chats stayed where they were"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/window.ts:4284
+#: app/src/frontends/gui/window.ts:4288
 msgid "Subagent of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4375
+#: app/src/frontends/gui/window.ts:4379
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4382 app/src/frontends/gui/window.ts:4470
+#: app/src/frontends/gui/window.ts:4386 app/src/frontends/gui/window.ts:4474
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4385 app/src/frontends/gui/window.ts:4484
+#: app/src/frontends/gui/window.ts:4389 app/src/frontends/gui/window.ts:4488
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4388
+#: app/src/frontends/gui/window.ts:4392
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4397 app/src/frontends/gui/window.ts:4454
+#: app/src/frontends/gui/window.ts:4401 app/src/frontends/gui/window.ts:4458
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:4485
+#: app/src/frontends/gui/window.ts:4489
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 

@@ -39,6 +39,7 @@ const MODELS = [
   ['haiku', 'Haiku 5.5', 'Fastest for quick answers'],
 ];
 GLib.setenv('TIMED_AGENT_MODELS', JSON.stringify(MODELS), true);
+GLib.setenv('TIMED_AGENT_USED', '20000', true);
 GLib.setenv('TIMED_AGENT_ANSWERS', JSON.stringify([['Ja, ich höre dich.']]), true);
 
 let failed = false;
@@ -223,10 +224,23 @@ async function run(): Promise<void> {
       () => saw() === 'prompt model=haiku effort=low prompt',
     );
     await expect('and the line', () => h.lines.some((text) => /Opus 5\.5 · High/.test(text)));
+    // While an answer is spoken a tap only silences it.
+    await expect('the answer is over', () => !chat.turnRunning && !chat.speaking);
     chat.toggleListening();
     await expect('the way back after it', () => button(window, BACK) !== null);
     GLib.unsetenv('TIMED_AGENT_OPEN_MS');
   });
+  for (const used of ['250000', '']) {
+    GLib.setenv('TIMED_AGENT_USED', used, true);
+    await scene(used === '' ? 'unknown' : 'long', async (h) => {
+      await started(h);
+      h.chat.toggleListening();
+      await h.expect('a long history, or one of unknown length, keeps its model', () => {
+        return h.chat.listening && button(h.window, USE) === null;
+      });
+    });
+  }
+  GLib.setenv('TIMED_AGENT_USED', '20000', true);
   await scene('goes-on', async (h) => {
     const { chat, window, expect } = h;
     await started(h);

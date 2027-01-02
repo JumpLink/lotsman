@@ -879,12 +879,12 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _freeModelLabel: Gtk.Label;
   declare readonly _freeModelConnect: Gtk.Button;
   declare readonly _freeModelDismiss: Gtk.Button;
-  /** The rate-limit / model-refusal banner. Shown by `#renderLimitNotice` only. */
   /** The model a conversation left behind (`talk-model.ts`). */
   declare readonly _talkModelNotice: Gtk.Box;
   declare readonly _talkModelLabel: Gtk.Label;
   declare readonly _talkModelBack: Gtk.Button;
   declare readonly _talkModelDismiss: Gtk.Button;
+  /** The rate-limit / model-refusal banner. Shown by `#renderLimitNotice` only. */
   declare readonly _limitNotice: Gtk.Box;
   declare readonly _limitHeading: Gtk.Label;
   declare readonly _limitBody: Gtk.Label;
@@ -1760,6 +1760,7 @@ export class LotsmanChat extends Adw.Bin {
         parent: this,
         view: () => this.#agent.configRow,
         fresh: () => this.#agent.snapshot.startsConversation,
+        used: () => this.#agent.usage.contextUsed ?? null,
         choose: (controlId, value) =>
           this.#agent
             .setConfigOption(controlId, value)
@@ -4542,8 +4543,10 @@ export class LotsmanChat extends Adw.Bin {
     return this.#handsFree !== null;
   }
 
-  /** The one switch behind `app.listen`, the mic tap and a later hardware key. */
-  /** `goesOn`: a conversation moves here from another chat, so there is nothing to ask before it. */
+  /**
+   * The one switch behind `app.listen`, the mic tap and a later hardware key. `goesOn`: a conversation moves
+   * here from another chat, so there is nothing to ask before it.
+   */
   toggleListening(goesOn = false): void {
     if (!this.#handsFree) return;
     // A recording from a hold is not a conversation: drop it before the mode takes the microphone.

@@ -29,6 +29,21 @@ const SPECIAL: ReadonlySet<string> = new Set(
   'fast pro max codex coder vision omni image audio tts live realtime transcribe search exp'.split(' '),
 );
 
+/**
+ * A chat with more in it than this keeps its model. Another model has read none of it: the first word waits for all
+ * of it, it counts against the allowance again, and a smaller window may be full soon and make the agent compact. The
+ * number is a choice, not a measurement: room for a long talk beside an agent's instructions and tools, and
+ * less than a third of a window of 200,000, so that talking can go on for a while.
+ */
+export const TALK_CONTEXT_MAX = 60_000;
+
+/** How much a model takes, where its name or description says so ("200K context"); else nobody knows. */
+function windowOf({ name, description }: ConfigValue): number {
+  const [, size, unit] =
+    /\b(\d{1,4}(?:\.\d)?) ?([km])(?: tokens?)?(?: of)? context\b/i.exec(`${name} ${description ?? ''}`) ?? [];
+  return size === undefined ? Infinity : Number(size) * (unit!.toLowerCase() === 'm' ? 1_000_000 : 1_000);
+}
+
 const wordsOf = (text: string): string[] => text.toLowerCase().split(/[^a-z0-9]+/);
 
 function isQuick(value: ConfigValue, control: ConfigRowControl): boolean {
@@ -95,8 +110,12 @@ export function talkSetting(view: ConfigRowView): TalkSetting | null {
   };
 }
 
-/** What to propose for talking in a chat with this row, or `null`: it is quick already, or there is nothing better. */
-export function talkModelOffer(view: ConfigRowView): TalkModelOffer | null {
+/**
+ * What to propose for talking in a chat with this row, or `null`: it is quick already, there is nothing better, or
+ * too much was said in it. `used` is its context in tokens, 0 for a new chat; `null`, not known, is too much.
+ */
+export function talkModelOffer(view: ConfigRowView, used: number | null): TalkModelOffer | null {
+  if (used === null || used > TALK_CONTEXT_MAX) return null;
   const now = talkSetting(view);
   const control = find(view, MODEL_CATEGORY);
   const current = control?.values[control.selected];
@@ -111,6 +130,7 @@ export function talkModelOffer(view: ConfigRowView): TalkModelOffer | null {
         !isAgentDefault(value.value) &&
         !isFreeModel(value.value) &&
         isQuick(value, control) &&
+        used < windowOf(value) &&
         !words.some((word) => SMALLEST.has(word) || SPECIAL.has(word))
       );
     })

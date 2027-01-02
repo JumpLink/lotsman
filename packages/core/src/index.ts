@@ -2376,6 +2376,7 @@ export {
 } from './spoken-reply.ts';
 export {
   onQuickModel,
+  TALK_CONTEXT_MAX,
   talkModelBack,
   talkModelLine,
   talkModelOffer,
