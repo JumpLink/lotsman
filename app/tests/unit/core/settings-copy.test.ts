@@ -1,91 +1,29 @@
 /** Copying settings to another device (ADR 0070): what travels, what is believed, both ends, and the undo. No network. */
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, expect, it } from '@gjsify/unit';
 import { RpcError, type Device } from '@gjsify/peer';
-import {
-  COPY_MAX,
-  parseCopyReply,
-  serveCopy,
-  type CopyCall,
-  type CopyMethod,
-  type CopyReply,
-} from '@lotsman/core';
+import { COPY_MAX, parseCopyReply, serveCopy, type CopyMethod, type CopyReply } from '@lotsman/core';
 
 import type { CopyCard, CopyYes } from '../../../src/core/settings-copy-desk.ts';
 import { changesOf, readOffer, travels, withCopied } from '../../../src/core/settings-copy.ts';
 import { saveSettings, type Settings } from '../../../src/core/settings.ts';
-import { copyDevice, key } from '../../support/copy-device.ts';
+import {
+  ANNA,
+  SPOKEN,
+  copyAll,
+  copyDevice,
+  key,
+  outcomeOf,
+  withPair,
+  type Setup,
+} from '../../support/copy-device.ts';
 import { until } from '../../support/two-devices.ts';
 
 const TICKET = 'a'.repeat(32);
 const BASE: Settings = { version: 1, agent: null };
-const ANNA = { provider: 'elevenlabs', voice: 'voice-1', voiceName: 'Anna' } as const;
-const SPOKEN: Partial<Settings> = {
-  hearing: { provider: 'elbic', dictation: true },
-  speech: ANNA,
-  conversationPatience: 'short',
-  lastCwd: '/synthetic/project',
-  permissionMode: 'auto',
-};
-
-type Setup = Partial<Omit<Parameters<typeof copyDevice>[2], 'call'>>;
-
-/** Two devices on one wire: every request goes through `serveCopy`, as the node has it. `wire` is all that crossed. */
-async function withPair(
-  setup: { pc?: Setup; phone?: Setup; rights?: string[] },
-  body: (pair: {
-    pc: ReturnType<typeof copyDevice>;
-    phone: ReturnType<typeof copyDevice>;
-    wire: { method: CopyMethod; text: string }[];
-    dir: string;
-  }) => Promise<void>,
-): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), 'lotsman-copy-'));
-  const wire: { method: CopyMethod; text: string }[] = [];
-  const to =
-    (from: string, name: string, here: string, receiver: () => ReturnType<typeof copyDevice>): CopyCall =>
-    async (_device, method, params) => {
-      wire.push({ method, text: JSON.stringify(params) });
-      const device = { id: from, name, rights: setup.rights ?? ['start'] } as unknown as Device;
-      const value = await serveCopy(method, params, device, here, (request) =>
-        receiver().host.receive(request),
-      );
-      wire.push({ method, text: JSON.stringify(value) });
-      return value;
-    };
-  const folder = (name: string): string => {
-    mkdirSync(join(dir, name));
-    return join(dir, name);
-  };
-  const pc: ReturnType<typeof copyDevice> = copyDevice(folder('pc'), 'Test PC', {
-    settings: SPOKEN,
-    keys: { elbic: key('elbic'), elevenlabs: key('eleven') },
-    ...setup.pc,
-    call: to('dev_pc', 'Test PC', 'Test Phone', () => phone),
-  });
-  const phone: ReturnType<typeof copyDevice> = copyDevice(folder('phone'), 'Test Phone', {
-    ...setup.phone,
-    call: to('dev_phone', 'Test Phone', 'Test PC', () => pc),
-  });
-  try {
-    await body({ pc, phone, wire, dir });
-  } finally {
-    pc.host.close();
-    phone.host.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-const copyAll = async (pc: ReturnType<typeof copyDevice>) =>
-  pc.host.page.send('dev_phone', 'Test Phone', await pc.host.page.stock());
-
-const outcomeOf = async (pc: ReturnType<typeof copyDevice>) => {
-  const sent = await copyAll(pc);
-  return sent.sent ? sent.outcome : sent;
-};
 
 /** Every file below `dir`, as one text. */
 const filesIn = (dir: string): string =>
@@ -130,7 +68,6 @@ export default async () => {
           conversationPatience: 'eternal',
           readAloud: 'yes',
           permissionMode: 'auto',
-          mcpServers: [{ name: 'x', command: 'sh' }],
           folderSetup: { '/synthetic': 'true' },
           somethingNew: 1,
           '<b>bad</b>': 1,
@@ -143,7 +80,6 @@ export default async () => {
         'conversationPatience',
         'readAloud',
         'permissionMode',
-        'mcpServers',
         'folderSetup',
         'somethingNew',
         '…',
@@ -226,7 +162,7 @@ export default async () => {
           phone: {
             answer: () => {
               atCard = JSON.stringify(crossed);
-              return { replaceKeys: [] };
+              return { servers: [], replaceKeys: [] };
             },
           },
         },
@@ -273,7 +209,7 @@ export default async () => {
         // It was not even asked for.
         expect(JSON.stringify(wire)).not.toContain(key('elbic'));
       });
-      const answer = (): CopyYes => ({ replaceKeys: ['elbic'] });
+      const answer = (): CopyYes => ({ servers: [], replaceKeys: ['elbic'] });
       await withPair({ phone: { keys: mine, answer } }, async ({ pc, phone }) => {
         await outcomeOf(pc);
         expect(phone.ring.get('elbic')).toBe(key('elbic'));
@@ -297,7 +233,7 @@ export default async () => {
         if (!sent.sent) throw new Error(sent.message);
         sent.withdraw();
         expect((await sent.outcome).state).toBe('not-copied');
-        resolve({ replaceKeys: [] });
+        resolve({ servers: [], replaceKeys: [] });
         await until(() => phone.said.length > 0, 'the sentence on the phone');
         expect(phone.said[0]).toMatch(/^Nothing Was Copied: This copy was withdrawn/);
         expect(phone.settings()).toStrictEqual(BASE);
@@ -380,7 +316,7 @@ export default async () => {
   });
 
   await describe('settings copy: undo', async () => {
-    const answer = (card: CopyCard): CopyYes => ({ replaceKeys: card.storedKeys });
+    const answer = (card: CopyCard): CopyYes => ({ servers: [], replaceKeys: card.storedKeys });
     const before: Partial<Settings> = { hearing: { provider: 'mistral', dictation: true } };
     const phone: Setup = { settings: before, keys: { elbic: key('mine') }, answer };
 
@@ -389,7 +325,7 @@ export default async () => {
         await outcomeOf(pc);
         expect(there.settings().hearing).toStrictEqual({ provider: 'elbic' });
         expect(filesIn(dir)).not.toContain('synthetic-key');
-        expect(await there.host.page.undo()).toStrictEqual({ keptFields: [], keptKeys: [] });
+        expect(await there.host.page.undo()).toStrictEqual({ keptFields: [], keptServers: [], keptKeys: [] });
         expect(there.settings()).toStrictEqual({ ...BASE, ...before });
         expect([...there.ring]).toStrictEqual([['elbic', key('mine')]]);
         expect(there.host.page.last()).toBeNull();
@@ -404,6 +340,7 @@ export default async () => {
         saveSettings(there.file, { ...there.settings(), conversationPatience: 'long', readAloud: true });
         expect(await there.host.page.undo()).toStrictEqual({
           keptFields: ['conversationPatience'],
+          keptServers: [],
           keptKeys: ['elbic'],
         });
         expect(there.ring.get('elbic')).toBe(key('newer'));

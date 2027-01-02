@@ -94,6 +94,7 @@ const wire =
     serveCopy(method, params, { id: from, name, rights: ['start'] } as unknown as Device, here, (request) =>
       there().host.receive(request),
     );
+const remote = (url: string) => ({ name: 'tickets', url, secretHeaders: ['Authorization'] });
 const pc: ReturnType<typeof copyDevice> = copyDevice(folder('pc'), 'Test PC', {
   settings: {
     hearing: { provider: 'elbic' },
@@ -101,13 +102,23 @@ const pc: ReturnType<typeof copyDevice> = copyDevice(folder('pc'), 'Test PC', {
     conversationPatience: 'short',
     readAloud: true,
     speakPromised: true,
+    mcpServers: [
+      { name: 'notes', command: 'notes-mcp', args: ['--folder', 'my notes'] },
+      { name: 'drawings', command: '/opt/synthetic/bin/drawings-mcp', args: [] },
+      remote('https://mcp.example.org/v2'),
+    ],
   },
-  keys: { elbic: key('elbic'), elevenlabs: key('eleven') },
+  keys: {
+    elbic: key('elbic'),
+    elevenlabs: key('eleven'),
+    'mcp/tickets/Authorization': key('tickets'),
+  },
   call: wire('pc', 'Test PC', 'Test Phone', () => phone),
 });
 const phone: ReturnType<typeof copyDevice> = copyDevice(folder('phone'), 'Test Phone', {
-  settings: { hearing: { provider: 'mistral' } },
-  keys: { elevenlabs: key('mine') },
+  settings: { hearing: { provider: 'mistral' }, mcpServers: [remote('https://mcp.example.net/')] },
+  keys: { elevenlabs: key('mine'), 'mcp/tickets/Authorization': key('old') },
+  commands: ['notes-mcp'],
   call: wire(PHONE, 'Test Phone', 'Test PC', () => pc),
   answer: (card) => askForCopy(phoneWindow, { ...card, leftOut: ['somethingNew'] }, 60_000),
 });
@@ -142,17 +153,23 @@ void (async () => {
   check(phone.cards.length === 1, 'the other device shows a card');
   await shoot(pcWindow, '3-wait');
   await shoot(phoneWindow, '4-card');
-  const replace = findAll(openAlert(phoneWindow), (w) => w instanceof Adw.SwitchRow) as Adw.SwitchRow[];
+  const switches = findAll(openAlert(phoneWindow), (w) => w instanceof Adw.SwitchRow) as Adw.SwitchRow[];
   check(
-    replace.length === 1 && !replace[0]!.active,
-    'the key it has is replaced only with a switch, off at first',
+    switches.map(({ active }) => active).join() === 'true,true,false,false',
+    'new servers are on; the server and the key it has are replaced only with a switch, off at first',
   );
-  replace[0]!.active = true;
+  for (const row of switches) row.active = true;
   check(!phone.ring.has('elbic'), 'no key before the yes');
   choose(phoneWindow, 'yes');
   await pause(300);
   check(phone.ring.get('elbic') === key('elbic'), 'the key is there');
   check(phone.ring.get('elevenlabs') === key('eleven'), 'the other one is replaced');
+  const servers = phone.settings().mcpServers ?? [];
+  check(
+    servers.map(({ name, enabled }) => `${name} ${enabled !== false}`).join() ===
+      'tickets true,notes true,drawings false',
+    'the server whose command is not there is switched off',
+  );
   await shoot(pcWindow, '5-done');
   choose(pcWindow, 'no');
   page.dispose();
@@ -164,8 +181,13 @@ void (async () => {
   const undo = findAll(there.dialog, (w) => w instanceof Gtk.Button && w.has_css_class('copy-undo'))[0];
   (undo as Gtk.Button | undefined)?.emit('clicked');
   await shoot(phoneWindow, '7-undone');
-  check(phone.ring.get('elevenlabs') === key('mine') && !phone.ring.has('elbic'), 'the keys are as before');
-  check(phone.settings().hearing?.provider === 'mistral' && !phone.settings().speech, 'so are the settings');
+  check(phone.ring.get('elevenlabs') === key('mine') && phone.ring.size === 2, 'the keys are as before');
+  check(
+    phone.settings().hearing?.provider === 'mistral' &&
+      !phone.settings().speech &&
+      phone.settings().mcpServers?.length === 1,
+    'so are the settings',
+  );
   there.page.dispose();
   print(failed === 0 ? 'all ok' : `${failed} FAILED`);
 })()
