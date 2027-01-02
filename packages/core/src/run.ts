@@ -65,14 +65,17 @@ export interface AgentHandle {
    */
   readonly toolsListed?: () => Promise<readonly string[]>;
   /**
-   * End the agent. Resolves once the process has ended (bounded by `CLOSE_WAIT_MS`), so a caller that is
-   * about to start a replacement can wait for the old one instead of racing its shutdown.
+   * End the agent. Resolves once it and what it started in its process group have ended (bounded by
+   * `CLOSE_WAIT_MS`), so a caller that is about to start a replacement, or to read the session's file, can wait
+   * for the old one instead of racing its shutdown.
    */
   close(): void | Promise<void>;
 }
 
 /** The most a close waits for the process to end: SIGTERM, then SIGKILL after the channel's grace. */
 const CLOSE_WAIT_MS = 6_000;
+/** How often a close looks whether the agent's own programs have gone. */
+const LEFT_LOOK_MS = 100;
 
 export interface OpenAgentOptions {
   command: AgentCommand;
@@ -170,17 +173,22 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
     for (const resolve of waiting) resolve();
   });
   if (held) transport.onClose(() => held.relay.close());
-  const closeAndWait = (): Promise<void> => {
+  const closeAndWait = async (): Promise<void> => {
+    const until = Date.now() + CLOSE_WAIT_MS;
     client.close();
-    if (ended) return Promise.resolve();
-    return new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, CLOSE_WAIT_MS);
-      (timer as { unref?: () => void }).unref?.();
-      waiting.add(() => {
-        clearTimeout(timer);
-        resolve();
+    if (!ended)
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, CLOSE_WAIT_MS);
+        (timer as { unref?: () => void }).unref?.();
+        waiting.add(() => {
+          clearTimeout(timer);
+          resolve();
+        });
       });
-    });
+    // They were told to end with it, and what they still write belongs to this session.
+    const left = channel.watchLeft();
+    while (Date.now() < until && left())
+      await new Promise<void>((resolve) => setTimeout(resolve, LEFT_LOOK_MS));
   };
   // Before the handshake on purpose — see the note on `onSpawn`.
   options.onSpawn?.(closeAndWait);

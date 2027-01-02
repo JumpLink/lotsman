@@ -28,6 +28,11 @@ and also records changes that are not a release of their own.
 - The folder is the first row on the New Chat card, by its name.
 - A git worktree is no longer remembered as the folder used last, so the next chat does not start in one.
 
+### Fixed
+
+- Changing the account of a chat no longer fails because the agent was still writing its last line. Lotsman now waits for the
+  programs the agent started, and reads the file again when it changed meanwhile. Taking a chat to another device does the same.
+
 ## 0.12.0 — 2026-12-31
 
 Agents can show cards, charts, forms and pages of their own in the chat.
