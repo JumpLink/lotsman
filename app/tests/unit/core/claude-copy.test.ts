@@ -5,6 +5,7 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -193,6 +194,50 @@ export default async () => {
     });
   });
 
+  await describe('a file the ended agent still writes to', async () => {
+    const late = `${JSON.stringify(row('user', 'late', 'u2'))}\n`;
+
+    await it('is read again when a line comes after the reading, and the line goes along', async () => {
+      await twoAccounts(parts(1000), async (two) => {
+        let once = false;
+        const free = async () => {
+          if (!once) appendFileSync(two.source, late);
+          once = true;
+          return null;
+        };
+        (await place(two, { free, stillMs: 5 })).settle();
+        expect(idsIn(two.target).includes('late')).toBe(true);
+        expect(readdirSync(dirname(two.target))).toStrictEqual([`${ID}.jsonl`]);
+      });
+    });
+
+    await it('is not called damaged when its last line is only half there yet', async () => {
+      await twoAccounts(`${textOf(parts(1000))}${late.slice(0, 20)}`, async (two) => {
+        // The reading has taken the size of the file by now and not its lines.
+        const moving = place(two, { stillMs: 5 });
+        appendFileSync(two.source, late.slice(20));
+        (await moving).settle();
+        expect(idsIn(two.target).includes('late')).toBe(true);
+      });
+    });
+
+    await it('is no longer waited for when the move is called off', async () => {
+      await twoAccounts(parts(1000), async (two) => {
+        const stop = new AbortController();
+        const before = two.all().length;
+        const free = async () => {
+          appendFileSync(two.source, late);
+          setTimeout(() => stop.abort(), 5);
+          return null;
+        };
+        expect(await refusal(place(two, { free, stillMs: 50, signal: stop.signal }))).not.toContain(
+          'changed',
+        );
+        expect(two.all().length).toBe(before);
+      });
+    });
+  });
+
   await describe('a move that fails', async () => {
     const theirs = textOf([row('user', 'u1', null), row('user', 'other', 'u1')]);
     /** Both ways: with a copy on the other account, and with no folder there. */
@@ -226,19 +271,23 @@ export default async () => {
       await unchanged(text, async (two) => expect(await refusal(place(two))).toContain('damaged'));
     });
 
-    await it('in the middle of the copy, because the file changes', async () => {
+    await it('because the file changes at every try', async () => {
       await unchanged(parts(1000), async (two) => {
         const text = readFileSync(two.source, 'utf8');
+        let tries = 0;
         const why = await refusal(
           place(two, {
-            // Asked after the reading and before the writing.
+            stillMs: 5,
+            // Asked after the reading and before the writing, and once more when the writing failed.
             free: async () => {
-              writeFileSync(two.source, text.replace('says u2', 'said u2 and more'));
+              tries += 1;
+              writeFileSync(two.source, text.replace('says u2', `said ${'u2'.repeat(tries)}`));
               return null;
             },
           }),
         );
         expect(why).toContain('changed while it was read');
+        expect(tries).toBe(10);
         writeFileSync(two.source, text);
       });
     });

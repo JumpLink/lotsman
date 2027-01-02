@@ -345,6 +345,21 @@ export class StdioChannel implements RawChannel {
     this.#child.stdin.end();
   }
 
+  /**
+   * Whether something the agent started still runs in its process group. The channel can end before that: Claude
+   * Code is a child of its adapter, and writes to the session's file after the adapter has gone. In a Flatpak an
+   * agent of the host is out of sight, and the answer is no.
+   */
+  get leavesProcesses(): boolean {
+    const pid = this.#child.pid;
+    if (!pid) return false;
+    try {
+      return process.kill(-pid, 0);
+    } catch {
+      return false;
+    }
+  }
+
   /** Say why the agent is about to end. A stop the person asked for before keeps its own reason. */
   endedForMemory(bytes: number): void {
     if (!this.#terminated) this.#memoryStopBytes = bytes;

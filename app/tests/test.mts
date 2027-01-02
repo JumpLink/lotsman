@@ -93,6 +93,7 @@ import memoryCause from './unit/core/memory-cause.test.ts';
 import leftOvers from './unit/core/leftovers.test.ts';
 import memoryAgent from './unit/core/memory-agent.test.ts';
 import supervised from './unit/core/supervised.test.ts';
+import closeAgent from './unit/core/close-agent.test.ts';
 import memoryWatch from './unit/core/memory-watch.test.ts';
 import processor from './unit/core/processor.test.ts';
 import waitingStarts from './unit/mcp/waiting-starts.test.ts';
@@ -370,6 +371,7 @@ run({
   leftOvers,
   memoryAgent,
   supervised,
+  closeAgent,
   memoryWatch,
   processor,
   waitingStarts,

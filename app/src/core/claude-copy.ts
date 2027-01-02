@@ -36,12 +36,49 @@ const looks = (path: string): string => {
   return `${ino} ${size} ${mtimeMs}`;
 };
 
+const looksOr = (path: string): string | null => (existsSync(path) ? looks(path) : null);
+
 const decoder = new TextDecoder();
 
 export const noFile = (): string =>
   _('The agent has no file of this chat here. It may have cleared it, as agents do with old chats.');
 
-const changed = (): string => _('The agent’s file of this chat changed while it was read. Try again.');
+/** The file was written to while it was read: worth another try, once nobody writes (`whenStill`). */
+class FileChangedError extends Error {
+  constructor() {
+    super(_('The agent’s file of this chat changed while it was read. Try again.'));
+  }
+}
+
+/** So often a file that changes is read anew. One that still changes has somebody at work in it. */
+const TRIES = 5;
+const STILL_MS = 400;
+
+/**
+ * Do `work` with the session's file at `path`, again when the file changed meanwhile and after it was left alone
+ * for a moment: an agent that was just ended may have a last line to write. `work` must leave nothing behind when
+ * it fails.
+ */
+export async function whenStill<T>(
+  path: string,
+  signal: AbortSignal | undefined,
+  work: () => Promise<T>,
+  stillMs = STILL_MS,
+): Promise<T> {
+  for (let tries = 1; ; tries += 1)
+    try {
+      return await work();
+    } catch (error) {
+      if (!(error instanceof FileChangedError) || tries === TRIES) throw error;
+      // Bounded: whether it is still is for the next try to say.
+      for (let waits = 0; waits < TRIES; waits += 1) {
+        const before = looksOr(path);
+        await new Promise((resolve) => setTimeout(resolve, stillMs));
+        signal?.throwIfAborted();
+        if (looksOr(path) === before) break;
+      }
+    }
+}
 
 /** An error of the file system in a sentence; the ones thrown here are sentences already. */
 const inWords = (error: unknown, sentence: string): unknown =>
@@ -71,7 +108,9 @@ export async function readClaudeFile(
   }).catch((error: unknown) => {
     throw inWords(error, _('The agent’s file of this chat could not be read: {reason}'));
   });
-  if (!whole) throw new Error(unreadableLine());
+  const unchanged = (): boolean => looksOr(path) === before;
+  // A line that is only half there is being written.
+  if (!whole) throw unchanged() ? new Error(unreadableLine()) : new FileChangedError();
   const rewind = join(dir, sessionId, 'rewind.json');
   const mark = existsSync(rewind) ? parseRewindMark(readFileSync(rewind, 'utf8')) : null;
   // Without it the messages the person took back would be back on the other side.
@@ -86,8 +125,7 @@ export async function readClaudeFile(
   const choice = step.value;
   if (typeof choice === 'string') throw new Error(claudeProblem(choice));
   await slices.pause();
-  const unchanged = (): boolean => existsSync(path) && looks(path) === before;
-  if (!unchanged()) throw new Error(changed());
+  if (!unchanged()) throw new FileChangedError();
   return { path, file, choice, unchanged };
 }
 
@@ -111,7 +149,7 @@ async function eachChosen(
         const change = choice.lines.get(at);
         if (change === undefined) return true;
         const out = lineOf(decoder.decode(line), change, cwd);
-        if (out === null) throw new Error(changed());
+        if (out === null) throw new FileChangedError();
         await give(out);
         next += 1;
         const following = places[next];
@@ -120,10 +158,10 @@ async function eachChosen(
       start,
     );
     // The file ended before the line that is due: it is another one than was read.
-    if (places[next] === start) throw new Error(changed());
+    if (places[next] === start) throw new FileChangedError();
   }
   for (const row of choice.added) await give(JSON.stringify(row));
-  if (!unchanged()) throw new Error(changed());
+  if (!unchanged()) throw new FileChangedError();
 }
 
 /** The chosen lines as one text: for a transfer, which is far below what a string can hold. */
