@@ -28,8 +28,10 @@ import { join } from 'node:path';
 import {
   hearingProtocol,
   hostedConversationEngine,
+  hostedTranscriber,
   type HearingVendor,
   type OpenHearingSocket,
+  type SendRecording,
   type SpeechAccessSource,
 } from '@lotsman/core';
 
@@ -549,29 +551,57 @@ function runFbcli(onFailed: () => void): void {
   });
 }
 
-/** The conversation with a service in front of this device's recogniser (ADR 0069). Push to talk stays here. */
+/** One recording to a service. Nothing of it is logged, and no redirect gets the key. */
+export const sendRecording: SendRecording = async ({ url, headers, body }, signal) => {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { ...headers },
+    body: body as BodyInit,
+    signal,
+    redirect: 'error',
+  });
+  return { status: response.status, body: await response.text() };
+};
+
+/** The conversation and push to talk with a service in front of this device's recognisers (ADR 0069). */
 export function withHostedHearing(
   dictation: AppDictation,
   deps: {
-    /** `null`: this device. Read at the start of a conversation, and before everything that is sent. */
+    /** `null`: this device. Read at the start of a conversation or a hold, and before everything that is sent. */
     readonly chosen: () => HearingVendor | null;
+    /** The service the person let write down what they dictate, and their yes to another. */
+    readonly agreed: () => HearingVendor | null;
+    readonly agree: (vendor: HearingVendor) => void;
     readonly access: SpeechAccessSource;
     /** For a stand-in; default the service itself. */
     readonly api?: string;
     readonly open?: OpenHearingSocket;
+    readonly send?: SendRecording;
   },
 ): AppDictation {
-  const { conversation } = dictation;
-  if (!conversation) return dictation;
+  const { conversation, transcriber } = dictation;
+  const service = {
+    protocol: (vendor: HearingVendor) => hearingProtocol(vendor, deps.api),
+    access: deps.access,
+    chosen: deps.chosen,
+    language: spokenLanguage,
+  };
   return {
     ...dictation,
-    conversation: hostedConversationEngine(conversation, {
-      protocol: (vendor) => hearingProtocol(vendor, deps.api),
-      access: deps.access,
-      open: deps.open ?? openHearingSocket,
-      chosen: deps.chosen,
-      language: spokenLanguage,
+    transcriber: hostedTranscriber(transcriber, {
+      ...service,
+      agreed: (vendor) => deps.agreed() === vendor,
+      agree: deps.agree,
+      send: deps.send ?? sendRecording,
     }),
+    ...(conversation
+      ? {
+          conversation: hostedConversationEngine(conversation, {
+            ...service,
+            open: deps.open ?? openHearingSocket,
+          }),
+        }
+      : {}),
   };
 }
 

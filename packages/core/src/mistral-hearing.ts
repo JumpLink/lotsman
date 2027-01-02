@@ -24,6 +24,8 @@ import type { Patience } from './turn-end.ts';
 
 export const MISTRAL_API = 'https://api.mistral.ai';
 export const MISTRAL_HEARING_MODEL = 'voxtral-mini-transcribe-realtime-3';
+/** The realtime model takes no recordings. */
+export const MISTRAL_RECORDING_MODEL = 'voxtral-mini-transcribe-3';
 const SAMPLE_RATE = 16_000;
 const SERVICE = VENDOR_NAMES.mistral;
 /** How long the model listens on before it writes a word down: the vendor's starting point. */
@@ -54,6 +56,10 @@ export function mistralHearing(api = MISTRAL_API): HearingProtocol {
       if (code === 1008) return requestRefused(SERVICE);
       if (code !== undefined) return brokeOff(SERVICE);
       return speechRefusal(SERVICE, status) ?? notReached(SERVICE);
+    },
+    recording: {
+      url: `${api}/v1/audio/transcriptions`,
+      fields: ({ language }) => ({ model: MISTRAL_RECORDING_MODEL, ...(language ? { language } : {}) }),
     },
   };
 }

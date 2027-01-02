@@ -121,6 +121,7 @@ import {
   providerOffered,
   dictationOffered,
   dictationView,
+  firstServiceNotice,
   missSentence,
   fmt,
   handsFree,
@@ -166,6 +167,7 @@ import {
   waitingPhrases,
   VOICE_TURN_CONTEXT,
   pushToTalk,
+  stuckNotice,
   readAloud,
   readAloudOffered,
   bindSpeech,
@@ -1559,7 +1561,24 @@ export class LotsmanChat extends Adw.Bin {
       ? pushToTalk({
           downloadConsent: this.#downloadConsent,
           recorder: options.dictation!.recorder,
-          transcriber: options.dictation!.transcriber,
+          // Bound to this chat, as the conversation below is.
+          transcriber:
+            options.dictation!.transcriber.bind?.({
+              voice: options.profile?.voice ?? null,
+              onNotice: (message) => {
+                this.#onNotice(message);
+                this.#briefHint(message, 8000);
+              },
+              onChange: () => this.#renderDictation(),
+              onStuck: async (reason, signal) => {
+                const close = (): void => this.#modelDialogs.close();
+                signal?.addEventListener('abort', close, { once: true });
+                const again = await this.#modelDialogs.confirm(stuckNotice(reason), this);
+                signal?.removeEventListener('abort', close);
+                return again;
+              },
+            }) ?? options.dictation!.transcriber,
+          agree: (service) => this.#modelDialogs.confirm(firstServiceNotice(service), this),
           voice: options.profile?.voice ?? null,
           ...(options.dictation!.terms ? { terms: options.dictation!.terms } : {}),
           ...(options.dictation!.lang ? { lang: options.dictation!.lang } : {}),
@@ -1934,6 +1953,18 @@ export class LotsmanChat extends Adw.Bin {
     return this.#talk?.view.parts ?? null;
   }
 
+  /** A hold is shown as a recording, or its words are being worked out. */
+  #dictating(): boolean {
+    const state = this.#dictation?.state;
+    return state?.kind === 'transcribing' || (state?.kind === 'recording' && state.held);
+  }
+
+  /** Who hears was chosen anew: what a press and a tap would do is asked again. */
+  hearingChanged(): void {
+    void this.#dictation?.refresh();
+    if (this.#hearingKnown) void this.#askHearing();
+  }
+
   /** Whether this computer can hear, asked again: a microphone may have been plugged in since. */
   async #askHearing(): Promise<void> {
     await this.#handsFree?.refresh();
@@ -1958,7 +1989,7 @@ export class LotsmanChat extends Adw.Bin {
         questions: this.#waits.size + this.#agent.confirmations.pending().length + this.#elsewhere.size,
         closed: this.#unavailable ?? null,
         textOnly: this.textOnly,
-        service: hearing.service,
+        service: this.#dictating() ? (this.#dictation?.service ?? null) : hearing.service,
         // A press must record, never begin a second download beside the conversation's own.
         canHold: this.#dictation?.availability.kind === 'ready',
         quiet: hearing.active || this.recording,
@@ -4501,7 +4532,12 @@ export class LotsmanChat extends Adw.Bin {
         ? (GLib.get_monotonic_time() - this.#recordingSince) / 1_000_000
         : undefined;
       this.#composer.setDictation(
-        dictationView(this.#dictation.state, this.#dictation.availability, recorded),
+        dictationView(
+          this.#dictation.state,
+          this.#dictation.availability,
+          recorded,
+          this.#dictation.service ?? null,
+        ),
       );
     }
     if (this.#handsFree) {

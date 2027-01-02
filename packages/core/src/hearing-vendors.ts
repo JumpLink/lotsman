@@ -11,9 +11,11 @@ import type { SpeechVendor } from './speech-vendor.ts';
 export const HEARING_VENDORS = ['elbic', 'mistral', 'elevenlabs'] as const satisfies readonly SpeechVendor[];
 export type HearingVendor = (typeof HEARING_VENDORS)[number];
 
-/** Who hears a conversation, on this device. Absent: this device. What is never kept here is the credential. */
+/** Who hears, chosen per device. Absent: this device. What is never kept here is the credential. */
 export interface HearingSettings {
   readonly provider: HearingVendor;
+  /** The person has said that it may write down what they dictate. Absent: they are asked at the first hold. */
+  readonly dictation?: boolean;
 }
 
 export const isHearingVendor = (value: unknown): value is HearingVendor =>

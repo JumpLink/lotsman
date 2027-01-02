@@ -3053,8 +3053,18 @@ export class MainWindow extends Adw.ApplicationWindow {
   #installPreferences(app: Adw.Application, actions: PreferencesActions): void {
     // The visible chat's agent is the one a provider change restarts; the others pick it up on their next start.
     // A context limit is checked against the visible chat's window and applied to it by a restart (ADR 0020).
+    const { saveHearing } = actions;
     const dialog = new PreferencesDialog(
-      actions,
+      saveHearing
+        ? {
+            ...actions,
+            saveHearing: (vendor) => {
+              const saved = saveHearing(vendor);
+              for (const chat of this.#pool.all) chat.hearingChanged();
+              return saved;
+            },
+          }
+        : actions,
       () => [this.#chat.providerSettingsPage(), this.#chat.sessionInfoPage()],
       {
         contextWindow: () => this.#chat.usage.contextSize,

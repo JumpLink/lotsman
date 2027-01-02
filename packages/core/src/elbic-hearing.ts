@@ -26,6 +26,9 @@ const SERVICE = VENDOR_NAMES.elbic;
 /** Any other code is refused, not ignored. */
 const LANGUAGES = 'de en fr it es pt nl pl ro tr cs ru vi ar zh'.split(' ');
 
+const known = (language: string | undefined): { language?: string } =>
+  language && LANGUAGES.includes(language) ? { language } : {};
+
 /** The service knows two levels. The cautious one waits longer in the middle of a thought, and less at its end. */
 const LEVELS: Readonly<Record<Patience, { level: 'responsive' | 'conservative'; silenceMs: number }>> = {
   short: { level: 'responsive', silenceMs: 3500 },
@@ -49,7 +52,7 @@ export function elbicHearing(api = ELBIC_API): HearingProtocol {
           type: 'config',
           sample_rate: SAMPLE_RATE,
           model: ELBIC_HEARING_MODEL,
-          ...(language && LANGUAGES.includes(language) ? { language } : {}),
+          ...known(language),
           turn_detection: 'kugelturn',
           turn_detection_level: LEVELS[patience].level,
           word_alternatives: false,
@@ -65,6 +68,14 @@ export function elbicHearing(api = ELBIC_API): HearingProtocol {
       if (code === 1003 || code === 1008) return requestRefused(SERVICE);
       if (code !== undefined) return brokeOff(SERVICE);
       return speechRefusal(SERVICE, status) ?? notReached(SERVICE);
+    },
+    recording: {
+      url: `${api}/v1/audio/transcriptions`,
+      fields: ({ language, project }) => ({
+        model: ELBIC_HEARING_MODEL,
+        ...known(language),
+        ...(project === undefined ? {} : { project_id: String(project) }),
+      }),
     },
   };
 }

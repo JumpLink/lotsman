@@ -213,8 +213,10 @@ import {
   withMainFace,
   withTextOnly,
   type MainFace,
+  dictationAgreed,
   hearingSetting,
   speechSetting,
+  withDictationAgreed,
   withHearing,
   withSpeech,
   agentUpdatesSetting,
@@ -471,8 +473,10 @@ const modelPolicy = modelPolicyFromHook(hooks.modelPolicy ?? []);
 let speechProvider = speechSetting(readSettings(paths.settingsFile).settings);
 const speechKeys = cachedKeyring();
 const speechAccess = storedAccess(speechKeys);
-/** Who hears a conversation (ADR 0069); `null`: this device. Read like `speechProvider`. */
+/** Who hears (ADR 0069); `null`: this device. Read like `speechProvider`. */
 let hearing = hearingSetting(readSettings(paths.settingsFile).settings);
+/** The service the person let write down what they dictate. */
+let dictates = dictationAgreed(readSettings(paths.settingsFile).settings);
 const hookSpeech = appSpeechFromHook(hooks.speech ?? false, hooks.speechVoice);
 const speech =
   hookSpeech ??
@@ -482,7 +486,8 @@ const speech =
   });
 /**
  * Push to talk: the real engine (`dictation-engine.ts`: gjsify recognition plus microphone); where the
- * sherpa backend or model is missing the button is offered disabled with the reason in its tooltip.
+ * sherpa backend or model is missing the button is offered disabled with the reason in its tooltip. A service
+ * that hears (ADR 0069) stands in front of it.
  * `LOTSMAN_APP_DICTATION` swaps in a silent fake (`0`/`false` leaves the real engine).
  */
 const dictation = hooks.dictation
@@ -490,6 +495,21 @@ const dictation = hooks.dictation
   : withHostedHearing(await realDictation(), {
       chosen: () => hearing,
       access: speechAccess,
+      agreed: () => dictates,
+      agree: (vendor) => {
+        dictates = vendor;
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withDictationAgreed(readSettings(paths.settingsFile).settings, vendor),
+          );
+        } catch (error) {
+          // It holds until Lotsman is closed, and is asked again then.
+          console.log(
+            `lotsman: could not remember who writes dictations — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
     });
 
 const mcpSecretStore = mcpSecrets();
@@ -1546,6 +1566,7 @@ const status = await runAdwaitaApp({
             withHearing(readSettings(paths.settingsFile).settings, next),
           );
           hearing = next;
+          dictates = dictationAgreed(readSettings(paths.settingsFile).settings);
           return result;
         },
         speechKeys,

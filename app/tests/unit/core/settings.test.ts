@@ -48,7 +48,9 @@ import {
   withPermissionMode,
   withDictationAutoSend,
   withReadAloud,
+  dictationAgreed,
   hearingSetting,
+  withDictationAgreed,
   speechSetting,
   withHearing,
   withSpeech,
@@ -379,6 +381,14 @@ export default async () => {
       expect(hearing({ provider: 'local' })).toBe(null);
       expect(hearing({ provider: 'pocket' })).toBe('refused');
       expect(hearing({ provider: 'elbic', apiKey: 'x' })).toBe('refused');
+      expect(hearing({ provider: 'elbic', dictation: 'yes' })).toBe('refused');
+      // The yes to dictating belongs to the service it was given to.
+      const agreed = withDictationAgreed(withHearing(DEFAULT_SETTINGS, 'elbic'), 'elbic');
+      expect(dictationAgreed(agreed)).toBe('elbic');
+      expect(hearing(agreed.hearing)).toBe('elbic');
+      expect(dictationAgreed(withHearing(agreed, 'elbic'))).toBe('elbic');
+      expect(dictationAgreed(withHearing(agreed, 'mistral'))).toBe(null);
+      expect(dictationAgreed(withDictationAgreed(withHearing(agreed, 'mistral'), 'elbic'))).toBe(null);
       const chosen = withHearing(DEFAULT_SETTINGS, 'elbic');
       expect(chosen.hearing).toStrictEqual({ provider: 'elbic' });
       expect('hearing' in withHearing(chosen, null)).toBe(false);

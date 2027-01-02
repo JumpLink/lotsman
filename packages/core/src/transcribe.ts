@@ -71,6 +71,23 @@ export interface Transcriber {
   prepare?(): Promise<void>;
   /** Give the loaded engine's memory back. Safe when nothing is loaded, or while it still loads. */
   unload?(): void;
+  /** The service that works on the recording, or would hear the next one. Absent or `undefined`: this device. */
+  readonly service?: string | undefined;
+  /** A service the person has not agreed to yet: nothing is recorded for it before. `null`: nothing to ask. */
+  readonly firstUse?: () => { readonly service: string; agree(): void } | null;
+  /** The engine for one chat. Absent: the same for all. */
+  readonly bind?: (binding: DictationBinding) => Transcriber;
+}
+
+/** What `Transcriber.bind` is told about the chat. */
+export interface DictationBinding {
+  readonly voice: VoicePolicy | null;
+  /** One sentence for the person: another engine than the chosen one. */
+  readonly onNotice?: (message: string) => void;
+  /** `service` changed. */
+  readonly onChange?: () => void;
+  /** The service failed and this device cannot write either. `true`: try the service again; `false`: let it go. */
+  readonly onStuck: (reason: string, signal?: AbortSignal) => Promise<boolean>;
 }
 
 /** The microphone. `stop` resolves with everything captured since `start`. */
