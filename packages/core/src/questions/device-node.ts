@@ -109,6 +109,7 @@ import {
   type OfferSource,
   type SessionOffer,
 } from './offer-link.ts';
+import { isCopyMethod, serveCopy, type CopyMethod, type CopyReply, type CopyRequest } from './copy-link.ts';
 import { takeOver, type TakeOverRequest, type TakeOverResult, type TakeOverTarget } from '../take-over.ts';
 
 /** What crosses the wire for an open question: what the person is shown, never a session or a digest. */
@@ -265,6 +266,11 @@ export interface DeviceNodeOptions {
    * offer is refused, because no window can take one here.
    */
   readonly takeOffer?: (offer: SessionOffer) => Promise<OfferAnswer>;
+  /**
+   * A request about copied settings (`copy.*`, ADR 0070), for the window here. The node checked the sender and, for
+   * an offer, its `start` right. Absent: every one is refused, because nobody can be asked here.
+   */
+  readonly copies?: (request: CopyRequest) => Promise<CopyReply>;
   /**
    * A session moved, on this device or on another one: the window refreshes its lists. Display only: a
    * peer announced it, so it never marks a record. The mark is written by the source's own `finish`.
@@ -645,6 +651,17 @@ export class DeviceNode {
         throw error;
       }
     }
+    if (isCopyMethod(method)) {
+      const { devices, name, copies } = this.#options;
+      try {
+        const value = await serveCopy(method, params, devices.get(who.id), name, copies);
+        this.#log(`${who.name}: ${method}`);
+        return value;
+      } catch (error) {
+        this.#log(`${who.name}: ${method} refused`);
+        throw error;
+      }
+    }
     if (method !== METHOD_ANSWER) throw new RpcError('unknown-method', `no method ${method}`);
     const p = typeof params === 'object' && params !== null ? (params as Record<string, unknown>) : {};
     if (!isString(p['id'], 16) || !isString(p['user']) || !isString(p['text'], MAX_TEXT))
@@ -857,6 +874,12 @@ export class DeviceNode {
       }
     }
     return result;
+  }
+
+  /** One request about copied settings to a connected device (ADR 0070). What it carries is the window's. */
+  async copyCall(deviceId: string, method: CopyMethod, params: unknown): Promise<unknown> {
+    if (!isCopyMethod(method)) throw new Error('that is no step of a copy');
+    return this.#request(deviceId, method, params);
   }
 
   /** Move a session of this device to a connected one: the round here, the offer, its outcome (ADR 0040). */

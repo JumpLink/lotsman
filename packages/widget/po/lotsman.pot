@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2027-01-02 16:50+0100\n"
+"POT-Creation-Date: 2027-01-02 16:59+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2936,40 +2936,54 @@ msgstr ""
 msgid "the run ended before an answer"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:664
+#: packages/core/src/questions/copy-link.ts:46
+msgid "Lotsman on {device} is too old to take settings. Update it there."
+msgstr ""
+
+#: packages/core/src/questions/copy-link.ts:74
+#: packages/core/src/questions/copy-link.ts:105
+msgid "Lotsman on {device} could not do that."
+msgstr ""
+
+#: packages/core/src/questions/copy-link.ts:87
+#: packages/core/src/questions/offer-link.ts:320
+msgid "The Lotsman window on {device} did not answer."
+msgstr ""
+
+#: packages/core/src/questions/device-node.ts:681
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:687
+#: packages/core/src/questions/device-node.ts:704
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:715
+#: packages/core/src/questions/device-node.ts:732
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:929
+#: packages/core/src/questions/device-node.ts:952
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:950
+#: packages/core/src/questions/device-node.ts:973
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1134
+#: packages/core/src/questions/device-node.ts:1157
 #: packages/core/src/questions/remote-view.ts:77
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1136
+#: packages/core/src/questions/device-node.ts:1159
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1137
+#: packages/core/src/questions/device-node.ts:1160
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:1157
+#: packages/core/src/questions/device-node.ts:1180
 msgid "the device that asked it is revoked"
 msgstr ""
 
@@ -2985,70 +2999,66 @@ msgstr ""
 msgid "Question from {device}"
 msgstr ""
 
-#: packages/core/src/questions/offer-link.ts:64
+#: packages/core/src/questions/offer-link.ts:63
 msgid ""
 "{device} may not take sessions from here. Allow {rights} for it under "
 "Devices on this device."
 msgstr ""
 
-#: packages/core/src/questions/offer-link.ts:75
+#: packages/core/src/questions/offer-link.ts:74
 msgid ""
 "This device may not start sessions on {device}. There, allow {right} for it "
 "under Devices."
 msgstr ""
 
-#: packages/core/src/questions/offer-link.ts:85
+#: packages/core/src/questions/offer-link.ts:84
 msgid ""
 "Lotsman on {device} is too old to be offered a session. Update it there."
 msgstr ""
 
-#: packages/core/src/questions/offer-link.ts:121
+#: packages/core/src/questions/offer-link.ts:120
 #: packages/core/src/questions/take-over-link.ts:149
 msgid "This device does not hand sessions over."
 msgstr ""
 
-#: packages/core/src/questions/offer-link.ts:139
+#: packages/core/src/questions/offer-link.ts:138
 msgid "This session is already moving to {device}."
 msgstr ""
 
-#: packages/core/src/questions/offer-link.ts:159
+#: packages/core/src/questions/offer-link.ts:158
 msgid "{device} did not answer. Is it still connected?"
 msgstr ""
 
-#: packages/core/src/questions/offer-link.ts:189
+#: packages/core/src/questions/offer-link.ts:188
 msgid "{device} took too long. The session stays here."
 msgstr ""
 
-#: packages/core/src/questions/offer-link.ts:196
+#: packages/core/src/questions/offer-link.ts:195
 msgid ""
 "{device} did not take the session: it was declined there, or it failed. It "
 "stays here."
 msgstr ""
 
-#: packages/core/src/questions/offer-link.ts:213
+#: packages/core/src/questions/offer-link.ts:212
 msgid ""
 "The link to the devices was closed here before {device} had the session. It "
 "stays here."
 msgstr ""
 
-#: packages/core/src/questions/offer-link.ts:227
+#: packages/core/src/questions/offer-link.ts:226
 msgid "{device} accepted, but never fetched the session. It stays here."
 msgstr ""
 
-#: packages/core/src/questions/offer-link.ts:228
+#: packages/core/src/questions/offer-link.ts:227
 msgid "{device} neither answered nor fetched the session. It stays here."
 msgstr ""
 
-#: packages/core/src/questions/offer-link.ts:257
+#: packages/core/src/questions/offer-link.ts:256
 msgid "That device is not paired any more."
 msgstr ""
 
-#: packages/core/src/questions/offer-link.ts:300
+#: packages/core/src/questions/offer-link.ts:299
 msgid "No Lotsman window is open on {device}. Open it there, then try again."
-msgstr ""
-
-#: packages/core/src/questions/offer-link.ts:355
-msgid "The Lotsman window on {device} did not answer."
 msgstr ""
 
 #: packages/core/src/questions/remote-page.ts:137

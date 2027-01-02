@@ -19,13 +19,12 @@ import { knownRights, rightLabel, type DeviceRight } from '../devices.ts';
 import { _, fmt } from '../i18n.ts';
 import { HANDOFF_REPORT_MAX } from '../take-over.ts';
 import type { TakeOverHost, TicketEvent } from './take-over-link.ts';
+import { WindowRelay } from './window-relay.ts';
 
 export const METHOD_OFFER = 's.offer';
 
 /** How long after an accepted offer the target's `s.take` may take. It asks nobody before it. */
 export const OFFER_TAKE_MS = 60_000;
-/** How long `listen` waits for its window to answer an offer; below the sender's own timeout. */
-export const OFFER_ANSWER_MS = 20_000;
 
 /** An offer as the target gets it: who sends it, by the target's own list, and what was sent. */
 export interface SessionOffer {
@@ -312,59 +311,15 @@ export function parseSessionOffer(value: unknown): SessionOffer | null {
 }
 
 /** `listen`'s side of an offer: hand it to the window that watches, and wait for that window's answer. */
-export class OfferRelay {
-  readonly #here: string;
-  readonly #waitMs: number;
-  readonly #watchers = new Set<(key: string, offer: SessionOffer) => void>();
-  readonly #open = new Map<
-    string,
-    { readonly watcher: unknown; readonly settle: (a: OfferAnswer) => void }
-  >();
-  #next = 1;
-
-  constructor(here: string, waitMs = OFFER_ANSWER_MS) {
-    this.#here = here;
-    this.#waitMs = waitMs;
-  }
-
-  /** A window that takes offers; returns the way out, called when its link closes. */
-  watch(send: (key: string, offer: SessionOffer) => void): () => void {
-    this.#watchers.add(send);
-    return () => {
-      this.#watchers.delete(send);
-      for (const open of [...this.#open.values()])
-        if (open.watcher === send) open.settle(noWindow(this.#here));
-    };
-  }
-
-  receive(offer: SessionOffer): Promise<OfferAnswer> {
-    // The window opened last is the one on screen.
-    const watcher = [...this.#watchers].at(-1);
-    if (!watcher) return Promise.resolve(noWindow(this.#here));
-    const key = `o${this.#next++}`;
-    return new Promise((resolve) => {
-      const settle = (answer: OfferAnswer): void => {
-        clearTimeout(timer);
-        this.#open.delete(key);
-        resolve(answer);
-      };
-      const timer = setTimeout(
-        () =>
-          settle({
-            accepted: false,
-            message: fmt(_('The Lotsman window on {device} did not answer.'), { device: this.#here }),
-          }),
-        this.#waitMs,
-      );
-      this.#open.set(key, { watcher, settle });
-      watcher(key, offer);
+export class OfferRelay extends WindowRelay<SessionOffer, OfferAnswer> {
+  constructor(here: string, waitMs?: number) {
+    super({
+      nobody: () => noWindow(here),
+      silent: () => ({
+        accepted: false,
+        message: fmt(_('The Lotsman window on {device} did not answer.'), { device: here }),
+      }),
+      waitMs,
     });
-  }
-
-  /** The window's answer; `false` when that offer is not open (any more). */
-  answer(key: string, answer: OfferAnswer): boolean {
-    const open = this.#open.get(key);
-    open?.settle(answer);
-    return open !== undefined;
   }
 }
