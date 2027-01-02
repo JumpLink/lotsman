@@ -2,6 +2,7 @@
 
 - Status: **Proposed**
 - Date: 2027-01-02
+- Amended: 2027-01-02, slice 1 (the voice) built; points 4 and 5 say how
 - Deciders: Pascal Garber
 - Related: [ADR 0061](0061-the-main-session-as-voice-assistant.md) (point 5 and its order of work are narrowed here),
   [ADR 0022](0022-speaking-through-a-server.md) (the hosted voice, its key, the local floor),
@@ -41,9 +42,17 @@ mean nothing. Hosted recognisers now predict the end of a turn themselves: Eleve
 4. **The voice is streamed.** One HTTP request per sentence with the sentence before as context, raw PCM into one player that runs
    for the whole answer, sound from the first piece on. The next sentence is fetched while one plays. No sound after 1.5 s sends a
    second request and the first to answer wins, as in Sprechstunde.
+   Built so: `eleven_v4_turbo` is asked at `/v1/text-to-dialogue/stream` with one voice, as the LiveKit plugin does, not at
+   `/v1/text-to-speech`; older models such as `eleven_flash_v2_5` are asked there. **The sentence before goes along only with the
+   older models**: the vendor says of the dialogue address "not supported by every model" and not by which. To be tried with a key,
+   like the model itself: the docs name v4 Turbo only for the WebSocket. A request that failed is repeated at once, one that was
+   refused is not. The player is `pw-cat`, else `paplay` or `aplay`. The key follows no redirect.
 5. **Nothing falls silent.** A service that is offline, refuses, or hears nothing within 2.5 s after the end of speech hands over to
    the local engine where that is installed; the last 15 s of audio are kept for it. Otherwise Lotsman says on screen what is wrong.
    One notice per failure, and another try a minute later.
+   Built so for the voice: the local voice takes over 4 s after a sentence that brought no sound, or after a hole of 2 s in one.
+   What had been said before still ends first, and the sentence that failed is said again whole. The notices of ADR 0022 were
+   only logged; now they stand in the line under the entry.
 6. **The microphone reaches the service only while a conversation listens.** Not before the tap, not while Lotsman speaks without
    echo cancelling, not after the end. A mark shows that a service hears. `local-only` profiles never use one, and hearing and voice
    are refused separately. Audio and text are never logged.
@@ -67,7 +76,9 @@ say so before the switch is turned.
 
 ## Order of work
 
-1. **The voice**: ElevenLabs in `HostedSpeech`, the streamed player, the voice list, the key row.
+1. **The voice**: ElevenLabs in `HostedSpeech`, the streamed player, the voice list, the key row. **Built 2027-01-02**, tried
+   against a stand-in only ([numbers](../voice/assistant-baseline.md#the-hosted-voice)). A voice is listened to with a sentence in
+   the person's own language, said by the service, and not with the vendor's samples, which are mostly English.
 2. **Hearing**: the port for a remote recogniser, ElevenLabs, the end of turn, the fallback, the one switch.
 3. **On the phone**: measured there with the probe and a real room; push to talk; the fast model and its proposal.
 4. **Mistral** for hearing, then a comparison with the same German sentences.
