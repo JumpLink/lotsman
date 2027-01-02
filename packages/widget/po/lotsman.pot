@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2027-01-02 14:44+0100\n"
+"POT-Creation-Date: 2027-01-02 15:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2398,7 +2398,7 @@ msgid "the speech server answered {status}"
 msgstr ""
 
 #: packages/core/src/hosted-speech.ts:195
-#: packages/core/src/hosted-speech.ts:198 packages/core/src/speech-stream.ts:81
+#: packages/core/src/hosted-speech.ts:198 packages/core/src/speech-stream.ts:83
 msgid "the speech server sent no audio"
 msgstr ""
 

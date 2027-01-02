@@ -136,7 +136,7 @@ void (async () => {
   await pause(300);
   check('elbic hears, and the voice stays here', [hearing, speech], ['elbic', { provider: 'local' }]);
   check('its key is asked for', keyRows(), ['elbic']);
-  check('the pause is told for who hears', /3[.,]5 s/.test(pauses()), true);
+  check('the pause is told for who hears', /elbic/.test(pauses()), true);
   await scrollTo(/^(On this device|Auf diesem Gerät)$/);
   await shoot('listening');
   pick(/^Mistral$/);

@@ -206,15 +206,16 @@ const serviceTurnLine = (service: string) =>
     { service },
   );
 
-const serviceTurnSubtitle = (vendor: HearingVendor, patience: Patience): string =>
-  fmt(
-    patience === 'long'
-      ? _('Waits longer when you pause in the middle of a thought, {seconds} s at most.')
-      : _('Sends when your sentence sounds finished, after {seconds} s of silence at the latest.'),
-    {
-      seconds: (hearingProtocol(vendor).silenceMs(patience) / 1000).toLocaleString(),
-    },
-  );
+const serviceTurnSubtitle = (vendor: HearingVendor, patience: Patience): string => {
+  // No seconds: elbic's longest wait is the shorter one on this level, which would read as a mistake.
+  if (patience === 'long') return _('Waits longer when you pause in the middle of a thought.');
+  const { service, silenceMs } = hearingProtocol(vendor);
+  if (patience === 'normal' && silenceMs('normal') === silenceMs('short'))
+    return fmt(_('With {service} the same as the short pause.'), { service });
+  return fmt(_('Sends when your sentence sounds finished, after {seconds} s of silence at the latest.'), {
+    seconds: (silenceMs(patience) / 1000).toLocaleString(),
+  });
+};
 
 /** The seconds are `patienceTimes` in core: a finished sentence, then one that breaks off. */
 const patienceRows = (): ReadonlyArray<{ patience: Patience; title: string; subtitle: string }> =>
