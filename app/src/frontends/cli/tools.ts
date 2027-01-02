@@ -85,8 +85,8 @@ export const WORKTREE_RULE =
 
 /** The list leaves out most of a long history and of hundreds of models (#550), so an agent has to know how to ask. */
 export const LIST_RULE =
-  'lotsman_sessions_list is short on purpose: the sessions that work, wait or failed, your own and the ' +
-  'latest, and of an agent with many models its default and those in use. The rest is there: word searches ' +
+  'lotsman_sessions_list is short on purpose: the favourites of the person, the sessions that work, wait or ' +
+  'failed, your own and the latest, and of an agent with many models its default and those in use. The rest is there: word searches ' +
   'the titles, status filters, limit and skip go on, and agent="…" lists every model of one agent (with ' +
   'word: those with it in their name). A model you know by name needs no look: just start with it.';
 
@@ -729,7 +729,8 @@ export function sessionTools(
         'The sessions in your reach: id, title, agent, status, whether you hold it, and its parent (the ' +
         'main session sees every session in Lotsman); then each agent a session can start on, with the ' +
         'models, efforts and modes it offered, and how many of your sessions run against the limit. ' +
-        'Read-only. Short by default: the sessions that work, wait or failed, your own and the latest, ' +
+        'Read-only. Short by default: the favourites first, then the sessions that work, wait or failed, ' +
+        'your own and the latest, ' +
         `${SESSIONS_LISTED} in all, with a count of the rest; of an agent with many models its default, those ` +
         'in use and a count. For the rest: word (in the title), status, limit and skip; agent="…" lists all ' +
         'models of that one agent. Sessions the person archived are left out. With device: the sessions on ' +

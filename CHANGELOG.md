@@ -10,6 +10,7 @@ and also records changes that are not a release of their own.
 
 - Favourites: "Add to Favorites" in the menu of a chat puts it into a group of its own above the days, with a star. It
   works for a chat of a paired device too, when that one has this version. Archiving takes the star off, "Undo" brings both back.
+  Agents see favourites first in `lotsman_sessions_list`, and the main session reuses a fitting one before it starts a new chat.
 - Chats nobody touched for a week go into the archive by themselves (ADR 0067). "Archive chats by themselves" in Preferences
   changes that to 3 days, 2 weeks, a month or never. Favourites, the main session, and chats that work, wait for you, are
   open or hold unsent words stay. The first time a card over the list says how many went and takes them all back with "Undo".

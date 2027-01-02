@@ -16,7 +16,8 @@ in sight and the rest to leave after a while, without losing anything.
 
 1. **A favourite is a mark on the record**, `favouriteAt`, display only and no permission (guardrail 1). `updatedAt` stays.
    It goes the way of the archive: through the shelf of the process that holds the session, so a star set in one window
-   or from a paired device shows everywhere. The right is that of archiving. No agent can set it; `lotsman_sessions_list` shows it.
+   or from a paired device shows everywhere. The right is that of archiving. No agent can set it; `lotsman_sessions_list` marks it and lists favourites
+   first, and the main session gives fitting work to a favourite instead of starting a new session.
 2. **Only what nobody started.** A session another one started stands below that one, so it has no star. The main session has
    none either: its place is above.
 3. **In the list** they are a group of their own, below the main session and above the days, the newest activity first,
