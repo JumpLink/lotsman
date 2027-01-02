@@ -65,7 +65,10 @@ export async function loadMcpSecrets(): Promise<McpSecrets> {
 }
 
 /** Lazy and tolerant: a keyring that cannot load answers `null` to every lookup and rejects writes. */
-export function mcpSecrets(load: () => Promise<McpSecrets> = loadMcpSecrets): McpSecrets {
+export function mcpSecrets(load: () => Promise<McpSecrets> = loadMcpSecrets): McpSecrets & {
+  /** As `lookup`, but rejects when the keyring does not answer, where that says `null`. */
+  readonly fresh: McpSecrets['lookup'];
+} {
   let ring: Promise<McpSecrets | null> | null = null;
   const get = () => (ring ??= load().catch(() => null));
   const need = async () => {
@@ -75,6 +78,7 @@ export function mcpSecrets(load: () => Promise<McpSecrets> = loadMcpSecrets): Mc
   };
   return {
     lookup: async (server, header) => (await (await get())?.lookup(server, header).catch(() => null)) ?? null,
+    fresh: async (server, header) => (await need()).lookup(server, header),
     store: async (server, header, value) => (await need()).store(server, header, value),
     clear: async (server, header) => (await need()).clear(server, header),
   };

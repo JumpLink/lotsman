@@ -6,7 +6,13 @@ import { join } from 'node:path';
 
 import type { DeviceList } from '@gjsify/peer';
 import { RelayServer, RelayStore } from '@gjsify/peer/relay';
-import { DeviceManager, DeviceNode, type FrameLink, type SessionSource } from '@lotsman/core';
+import {
+  DeviceManager,
+  DeviceNode,
+  type DeviceNodeOptions,
+  type FrameLink,
+  type SessionSource,
+} from '@lotsman/core';
 
 import { devicePaths, deviceStore } from '../../src/core/devices-state.ts';
 
@@ -77,6 +83,7 @@ export function nodeIn(
   name: string,
   tunnels?: (id: string, link: FrameLink) => void,
   sessions?: SessionSource,
+  copies?: DeviceNodeOptions['copies'],
 ) {
   const store = deviceStore(devicePaths(dir));
   const { list } = store.read();
@@ -97,6 +104,7 @@ export function nodeIn(
     },
     ...(tunnels ? { tunnels } : {}),
     ...(sessions ? { sessions } : {}),
+    ...(copies ? { copies } : {}),
     log: (line) => log.push(line),
     ...FAST,
   });

@@ -305,7 +305,9 @@ import {
   DEFAULT_MAIN_SESSION_KEY,
   type MainSessionSettings,
   type SessionToolsScope,
+  type Settings,
 } from '../../core/settings.ts';
+import { COPY_CARD_MS, type CopyCard, type CopyYes } from '../../core/settings-copy-desk.ts';
 import {
   isDeskNotice,
   mainSessionLimits,
@@ -340,6 +342,7 @@ import {
 import type { DeviceLooks } from '../../core/device-looks.ts';
 import type { FolderUser } from '../../core/folder-keeper.ts';
 import { deviceChoices, type DeviceChoice } from '../../core/device-choice.ts';
+import { askForCopy } from './copy-dialogs.ts';
 import { doNotDisturb } from './do-not-disturb.ts';
 import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
@@ -1708,6 +1711,39 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#adapterChanges.set(agentId, at);
     for (const chat of this.#pool.all) chat.markAdapterChanged(agentId, at);
     this.#options.onAdapterChanged?.(agentId);
+  }
+
+  /**
+   * Settings came from another device, or were taken back (ADR 0070): what this window keeps of them follows. An open
+   * chat reads the speech service and the pauses anew each time; the next chat starts with the rest. Its mode stays.
+   */
+  settingsCopied(settings: Settings): void {
+    const { conversationIdleSeconds: _idle, conversationEndOfTurnMs: _end, ...others } = this.#options;
+    this.#options = {
+      ...others,
+      ...(settings.conversationIdleSeconds === undefined
+        ? {}
+        : { conversationIdleSeconds: settings.conversationIdleSeconds }),
+      ...(settings.conversationEndOfTurnMs === undefined
+        ? {}
+        : { conversationEndOfTurnMs: settings.conversationEndOfTurnMs }),
+    };
+    if (this.#readAloud !== undefined) this.#readAloud = settings.readAloud === true;
+    if (this.#textOnly !== undefined) this.#textOnly = settings.textOnly === true;
+    if (this.#dictationAutoSend !== undefined) this.#dictationAutoSend = settings.dictationAutoSend !== false;
+    if (this.#permissionMode !== undefined) this.#permissionMode = settings.permissionMode ?? 'manual';
+    this.#newSessionMemory = settings.newChat ?? EMPTY_NEW_SESSION_MEMORY;
+    for (const chat of this.#pool.all) chat.hearingChanged();
+  }
+
+  /** Another device wants to copy settings here; `null` is a no. */
+  async askForCopy(card: CopyCard): Promise<CopyYes | null> {
+    return this.#closing ? null : askForCopy(this, card, COPY_CARD_MS);
+  }
+
+  /** How a copy from another device ended. */
+  say(heading: string, body: string): void {
+    this.#say(heading, body);
   }
 
   /** Put `chat` on screen; the one it replaces goes quiet and keeps running. */

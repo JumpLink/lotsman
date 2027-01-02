@@ -174,7 +174,10 @@ export default async () => {
           outcome: () => Promise.resolve({ state: 'moved' as const }),
         },
         takeOffers: () => Promise.resolve(),
+        copyCall: () => Promise.resolve('through listen'),
+        takeCopies: () => Promise.resolve(),
       };
+      expect(await source.copyCall('far', 'copy.done', {})).toBe('through listen');
       expect(await source.offers.prepare('far', 's', true)).toBe('listen ran the round');
       expect(source.listenHoldsNode()).toBe(false);
       expect((await source.peers())[0]?.id).toBe('far');

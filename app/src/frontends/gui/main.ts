@@ -111,6 +111,10 @@ import {
   serveHostLink,
   vouchedIn,
   noWindow,
+  whichAsync,
+  offersModel,
+  type CopyReply,
+  type CopyRequest,
   type OfferAnswer,
   type SessionOffer,
   type TakeOverHost,
@@ -253,6 +257,7 @@ import { installHoldActions, installListenAction } from './hold-actions.ts';
 import { realDictation, withHostedHearing } from './dictation-engine.ts';
 import { appSpeechFromHook } from './speech-hook.ts';
 import { checkSpeechKey, elevenLabsVoices, realSpeech, sayOnce, withHostedSpeech } from './speech-engine.ts';
+import { settingsCopyHost, type CopyWindow } from './settings-copy-host.ts';
 import { cachedKeyring, storedAccess } from './speech-keyring.ts';
 import { loadPriel } from './priel.ts';
 import type { AccountsPageActions } from './accounts-page.ts';
@@ -640,12 +645,17 @@ let movedHook: (() => void) | null = null;
 let offerHook: ((offer: SessionOffer) => Promise<OfferAnswer>) | null = null;
 const takeOffer = async (offer: SessionOffer): Promise<OfferAnswer> =>
   offerHook ? offerHook(offer) : noWindow(hostname());
+// The window that asks about copied settings and answers for its keyring (ADR 0070); none while no window is open.
+let copyWindow: (CopyWindow & Pick<MainWindow, 'settingsCopied'>) | null = null;
+const answerCopy = async (request: CopyRequest): Promise<CopyReply> =>
+  copyWindow ? settingsCopy.receive(request) : { refused: noWindow(hostname()).message };
 const windowNode = windowDevices({
   stateDir: listenPaths().stateDir,
   questions: questionBook(listenPaths().stateDir, () => new Date()),
   log: deviceLog,
   moved: () => movedHook?.(),
   takeOffer,
+  copies: answerCopy,
   // Sessions shown to a device with `view` (ADR 0034): the store and the host are declared below and
   // read per call; "running" comes from the session host, so it holds after the window closed.
   sessions: {
@@ -985,6 +995,10 @@ const listenDevices = remoteHost ? linkedDevices(remoteHost) : null;
 listenDevices
   ?.takeOffers(takeOffer)
   .catch((error: unknown) => deviceLog(`offers: ${error instanceof Error ? error.message : String(error)}`));
+// An older `listen` does not pass these on; then a copy to this device is refused there with a sentence.
+listenDevices
+  ?.takeCopies(answerCopy)
+  .catch(() => deviceLog('copied settings do not come through this lotsman listen; start it again'));
 const remoteDevices = remoteSource(
   {
     state: () => windowNode.keeper.state,
@@ -994,10 +1008,42 @@ const remoteDevices = remoteSource(
     sendFile: (device, bytes, offer) => windowNode.sendFile(device, bytes, offer),
     takeOver: (device, request, target) => windowNode.takeOver(device, request, target),
     offers: windowNode.offers,
+    copyCall: windowNode.copyCall,
   },
   () => (listenDevices && !remoteHost!.link.closed ? listenDevices : null),
   () => connectSessionHost(listenPaths().stateDir),
 );
+const settingsCopy = settingsCopyHost({
+  stateDir: listenPaths().stateDir,
+  here: hostname(),
+  read: () => readSettings(paths.settingsFile),
+  save: (next) => {
+    saveSettings(paths.settingsFile, next);
+    speechProvider = speechSetting(next);
+    hearing = hearingSetting(next);
+    dictates = dictationAgreed(next);
+    copyWindow?.settingsCopied(next);
+  },
+  systemServers: systemMcp,
+  agents: {
+    find: (id, source) => {
+      const installed = setup.found.agents.filter((agent) => agent.id === id);
+      const found = installed.find((agent) => agent.source === source) ?? installed[0];
+      return found ? { id, source: found.source } : null;
+    },
+    offers: (id, model) => {
+      const options = configCache.read(id);
+      return options === null || offersModel(options, model);
+    },
+  },
+  finds: async (command) => (await whichAsync(command)) !== null,
+  applied: () => void rebuildMcp().then(() => mcpDefaultsChanged()),
+  keys: speechKeys,
+  secrets: mcpSecretStore,
+  call: remoteDevices.copyCall,
+  window: () => copyWindow,
+  log: deviceLog,
+});
 // With `listen` hosting, an open `W…` may be its card of a session no window shows: not stale.
 if (!remoteHost) windowQuestions.cancelStale();
 const turnWriter = createTurnWriter(sessionStore);
@@ -1621,6 +1667,7 @@ const status = await runAdwaitaApp({
           manager: windowNode.manager,
           nodeState: () => windowNode.keeper.state,
           look: (id) => deviceLooks.get(id),
+          copy: settingsCopy.page,
         },
         mcp: {
           ...mcpStore,
@@ -1824,10 +1871,13 @@ const status = await runAdwaitaApp({
     movedHook = mine;
     const takes = (offer: SessionOffer) => win.takeOffered(offer);
     offerHook = takes;
+    copyWindow = win;
     // The node outlives the window: a later `s.moved` must not reach a window that is gone.
     win.connect('close-request', () => {
       if (movedHook === mine) movedHook = null;
       if (offerHook === takes) offerHook = null;
+      if (copyWindow === win) copyWindow = null;
+      settingsCopy.close();
       return false;
     });
     return win;

@@ -35,6 +35,10 @@ import auth from './unit/core/auth.test.ts';
 import naming from './unit/core/naming.test.ts';
 import sessionNaming from './unit/core/session-naming.test.ts';
 import offerLink from './unit/core/offer-link.test.ts';
+import copiedAgents from './unit/core/copied-agents.test.ts';
+import copiedServers from './unit/core/copied-servers.test.ts';
+import settingsCopy from './unit/core/settings-copy.test.ts';
+import settingsCopyNodes from './unit/listen/settings-copy-nodes.test.ts';
 import sessionOffer from './unit/core/session-offer.test.ts';
 import takeOverLink from './unit/core/take-over-link.test.ts';
 import takeOverSource from './unit/core/take-over-source.test.ts';
@@ -316,6 +320,10 @@ run({
   changeFolderTest,
   agentStateFiles,
   offerLink,
+  copiedAgents,
+  copiedServers,
+  settingsCopy,
+  settingsCopyNodes,
   sessionOffer,
   takeOverLink,
   takeOverSource,

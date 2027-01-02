@@ -354,6 +354,7 @@ export {
   boundSession,
   reportedIn,
   unofferedSentence,
+  offersModel,
   waitingRow,
   wantedFieldOf,
   type WantedField,
@@ -1393,7 +1394,6 @@ export {
 } from './questions/take-over-link.ts';
 export {
   METHOD_OFFER,
-  OFFER_ANSWER_MS,
   OFFER_TAKE_MS,
   OfferRelay,
   OfferSender,
@@ -1408,6 +1408,20 @@ export {
   type OfferSource,
   type SessionOffer,
 } from './questions/offer-link.ts';
+export {
+  COPY_MAX,
+  COPY_METHODS,
+  copyRelay,
+  copyTooOld,
+  isCopyMethod,
+  parseCopyReply,
+  serveCopy,
+  type CopyCall,
+  type CopyMethod,
+  type CopyRelay,
+  type CopyReply,
+  type CopyRequest,
+} from './questions/copy-link.ts';
 
 export {
   AGENT_STATE_MAX,

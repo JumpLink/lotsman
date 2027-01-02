@@ -52,8 +52,9 @@ Points marked **(P)** are the person's choice; the text gives the recommendation
    most answers take longer than a second, so nearly every one began with the same "Mmh…". It came from Lotsman alone:
    the documentation of ElevenLabs and Mistral does not say that a voice adds one by itself, and the agent is told to
    begin with the answer.
-   **"Filler words while waiting" in Preferences switches them off**, per device. The sentence after 20 s stays: whoever
-   listens without looking cannot tell long work from a breakdown, so it is news and no filler.
+   **"Filler words while waiting" in Preferences switches them off** on this device; the choice can be copied to another
+   one ([ADR 0070](0070-copying-settings-to-another-device.md)). The sentence after 20 s stays: whoever listens without looking cannot tell long work from a
+   breakdown, so it is news and no filler.
 4. **Reminders** are a local list with a time and a sentence, made by a tool, shown and deletable in the app. Lotsman
    must be running; one that was missed is told at the next start.
 

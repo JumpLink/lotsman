@@ -66,7 +66,7 @@ Full text: [docs/guardrails.md](docs/guardrails.md).
   each old directory once if free, loudly on failure. Every
   `LOTSMAN_*` knob also answers to `KURIER_*` (`envKnob`).
 - The one secret in a file: the device key, `devices/identity.json` under the state directory (`0600`, `0700`, written by `@gjsify/peer`, [ADR 0030](docs/adr/0030-devices.md)); never in an environment variable, a record or the repository. Otherwise there is **no `secret` tier** in files. The one other secret: a hosted speech key, in the keyring only
-  ([ADR 0022](docs/adr/0022-speaking-through-a-server.md)). Otherwise lotsman stores no credential: `lotsman auth` runs the agent's own login;
+  ([ADR 0022](docs/adr/0022-speaking-through-a-server.md)); copied to a paired device only by the person, never by an agent ([ADR 0070](docs/adr/0070-copying-settings-to-another-device.md)). Otherwise lotsman stores no credential: `lotsman auth` runs the agent's own login;
   `lotsman login` holds an API key in memory for one call only. Never put a token in a session record,
   launcher `env`, or file here.
 - Test fixtures are **synthetic only**. A real session id, prompt or reply never goes into a test.

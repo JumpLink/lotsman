@@ -207,6 +207,7 @@ packages/core/src/questions/answer.ts
 packages/core/src/questions/ask.ts
 packages/core/src/questions/beacon-thrift.ts
 packages/core/src/questions/channel.ts
+packages/core/src/questions/copy-link.ts
 packages/core/src/questions/device-node.ts
 packages/core/src/questions/duration.ts
 packages/core/src/questions/lock-notice.ts
@@ -226,6 +227,7 @@ packages/core/src/questions/remote-view.ts
 packages/core/src/questions/strings.ts
 packages/core/src/questions/take-over-link.ts
 packages/core/src/questions/window-publish.ts
+packages/core/src/questions/window-relay.ts
 packages/core/src/quota.ts
 packages/core/src/read-aloud.ts
 packages/core/src/reset-menu.ts

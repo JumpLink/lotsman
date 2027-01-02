@@ -15,6 +15,7 @@ import {
   NodeKeeper,
   answerQuestion,
   type AnswerResult,
+  type CopyCall,
   type DeviceNodeOptions,
   type FrameLink,
   type OfferSource,
@@ -91,6 +92,8 @@ export interface WindowDevices {
   ): Promise<TakeOverResult>;
   /** Move a session of this window to a device (ADR 0040); rejects while this window runs no node. */
   readonly offers: OfferSource;
+  /** A request about copied settings to a device (ADR 0070); rejects while this window runs no node. */
+  readonly copyCall: CopyCall;
   /** A device as this window's host sees it, its rights read now (plan 4.8). */
   principalOf(device: string): Principal;
   dispose(): Promise<void>;
@@ -108,6 +111,8 @@ export function windowDevices(options: {
   readonly takeOver?: DeviceNodeOptions['takeOver'];
   /** Take a session another device offers (ADR 0040). */
   readonly takeOffer?: DeviceNodeOptions['takeOffer'];
+  /** Answer what another device asks about copied settings (ADR 0070). */
+  readonly copies?: DeviceNodeOptions['copies'];
   readonly moved?: DeviceNodeOptions['moved'];
 }): WindowDevices {
   const paths = devicePaths(options.stateDir);
@@ -133,6 +138,7 @@ export function windowDevices(options: {
         ...(options.tunnels ? { tunnels: options.tunnels } : {}),
         ...(options.takeOver ? { takeOver: options.takeOver } : {}),
         ...(options.takeOffer ? { takeOffer: options.takeOffer } : {}),
+        ...(options.copies ? { copies: options.copies } : {}),
         ...(options.moved ? { moved: options.moved } : {}),
       });
       const fwd: NonNullable<RunDeps['forward']> = (question, text) => peer.node.forward(question, text);
@@ -204,6 +210,10 @@ export function windowDevices(options: {
       offer: async (device, id, report) => offers().offer(device, id, report),
       outcome: async (id) => offers().outcome(id),
     },
+    copyCall: (device, method, params) =>
+      running
+        ? running.copyCall(device, method, params)
+        : Promise.reject(new Error('no node in this window')),
     principalOf: (device) =>
       running ? running.principalOf(device) : { kind: 'device', id: device, rights: [] },
     dispose: () => keeper.dispose(),
