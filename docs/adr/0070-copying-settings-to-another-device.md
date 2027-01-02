@@ -94,7 +94,7 @@ a relay between them can read nothing (ADR 0059).
 
 - Lotsman has to be open on both devices, as for a moved session. `listen` alone has nobody to ask and no keyring.
 - A key that is copied is then on two devices. Whoever loses one revokes the key at the service. Locking the device out does not do that.
-- A new setting has to be put into a group or into the table above; a test fails until it is.
+- A new setting has to be put into a group or into the table above; the type check fails until it is.
 
 ## Alternatives
 
