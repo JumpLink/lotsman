@@ -5,13 +5,22 @@
  * (`enable_logging=false`) is for enterprise customers only and is neither sent nor promised.
  */
 
-import { ELEVENLABS_API, elevenLabsHeaders, SpeechRefused } from './elevenlabs.ts';
-import type { HearingEvent, HearingProtocol } from './hosted-hearing.ts';
-import { _, fmt } from './i18n.ts';
+import { ELEVENLABS_API } from './elevenlabs.ts';
+import {
+  brokeOff,
+  notReached,
+  parsed,
+  pcm16Text,
+  type HearingEvent,
+  type HearingProtocol,
+} from './hearing-protocol.ts';
+import { _ } from './i18n.ts';
+import { creditUsedUp, requestRefused, speechRefusal, SpeechRefused, VENDOR_NAMES } from './speech-vendor.ts';
 import type { Patience } from './turn-end.ts';
 
 export const ELEVENLABS_HEARING_MODEL = 'scribe_v3_live';
 const SAMPLE_RATE = 16_000;
+const SERVICE = VENDOR_NAMES.elevenlabs;
 /** With audio coming in, the service answers at least this often. Its range is 500 to 10,000. */
 const SIGN_OF_LIFE_MS = 1000;
 
@@ -27,11 +36,21 @@ const ENDS: Readonly<Record<Patience, { sure: number; pauseMs: number; silenceMs
 };
 
 export function elevenLabsHearing(api = ELEVENLABS_API): HearingProtocol {
+  const audio = (samples: Float32Array, commit = false): string =>
+    JSON.stringify({
+      message_type: 'input_audio_chunk',
+      audio_base_64: pcm16Text(samples),
+      commit,
+      sample_rate: SAMPLE_RATE,
+    });
   return {
-    service: 'ElevenLabs',
+    vendor: 'elevenlabs',
+    service: SERVICE,
     sampleRate: SAMPLE_RATE,
+    greets: true,
+    signsOfLife: true,
     silenceMs: (patience) => ENDS[patience].silenceMs,
-    request(key, { patience, language }) {
+    address: ({ patience, language }) => {
       const ends = ENDS[patience];
       const query = new URLSearchParams({
         model_id: ELEVENLABS_HEARING_MODEL,
@@ -43,52 +62,43 @@ export function elevenLabsHearing(api = ELEVENLABS_API): HearingProtocol {
         vad_silence_threshold_secs: String(ends.silenceMs / 1000),
         keepalive_interval_ms: String(SIGN_OF_LIFE_MS),
       });
-      return {
-        url: `${api.replace(/^http/, 'ws')}/v1/speech-to-text/realtime?${query.toString()}`,
-        headers: elevenLabsHeaders(key),
-      };
+      return `${api.replace(/^http/, 'ws')}/v1/speech-to-text/realtime?${query.toString()}`;
     },
-    audio: (samples, commit = false) =>
-      JSON.stringify({
-        message_type: 'input_audio_chunk',
-        audio_base_64: base64(pcm16(samples)),
-        commit,
-        sample_rate: SAMPLE_RATE,
-      }),
-    read,
+    talk: () => ({
+      waits: false,
+      open: () => [],
+      audio: (samples) => audio(samples),
+      cut: (samples) => [audio(samples, true)],
+      read: (message) => [read(message)],
+    }),
+    ended: ({ status, code }) =>
+      code === undefined ? (speechRefusal(SERVICE, status) ?? notReached(SERVICE)) : brokeOff(SERVICE),
   };
 }
 
 function read(message: string): HearingEvent {
-  let value: unknown;
-  try {
-    value = JSON.parse(message);
-  } catch {
-    return { kind: 'alive' };
-  }
-  const { message_type: type, text } = (typeof value === 'object' && value !== null ? value : {}) as {
-    message_type?: unknown;
-    text?: unknown;
-  };
+  const { message_type: type, text } = parsed(message);
   const words = typeof text === 'string' ? text : '';
   switch (type) {
     case 'partial_transcript':
-    case 'eager_end_of_turn':
-    case 'turn_resumed':
       return { kind: 'partial', text: words };
+    case 'eager_end_of_turn':
+      return { kind: 'eager-end' };
+    case 'turn_resumed':
+      return { kind: 'resumed' };
     case 'committed_transcript':
     case 'committed_transcript_with_timestamps':
       return { kind: 'turn', text: words };
     case 'auth_error':
-      return refused(_('ElevenLabs does not accept the API key'));
+      return failed(speechRefusal(SERVICE, 401)!);
     case 'quota_exceeded':
-      return refused(_('the credit of the ElevenLabs account is used up'));
+      return failed(creditUsedUp(SERVICE));
     case 'unaccepted_terms':
-      return refused(_('the terms of ElevenLabs have not been accepted in the account'));
+      return failed(new SpeechRefused(_('the terms of ElevenLabs have not been accepted in the account')));
     case 'invalid_request':
-      return refused(_('ElevenLabs refused the request'));
+      return failed(requestRefused(SERVICE));
     case 'rate_limited':
-      return refused(_('too many requests to ElevenLabs at once'));
+      return failed(speechRefusal(SERVICE, 429)!);
     case 'resource_exhausted':
     case 'queue_overflow':
     case 'transcriber_error':
@@ -98,29 +108,11 @@ function read(message: string): HearingEvent {
     case 'session_time_limit_exceeded':
     case 'error':
       // Which of them is no use to the person, and it may be over with the next connection.
-      return { kind: 'failed', error: new Error(fmt(_('{service} broke off'), { service: 'ElevenLabs' })) };
+      return failed(brokeOff(SERVICE));
     default:
       // `commit_throttled` among them: a commit that is not answered is noticed by itself.
       return { kind: 'alive' };
   }
 }
 
-const refused = (text: string): HearingEvent => ({ kind: 'failed', error: new SpeechRefused(text) });
-
-/** 16 bit, little-endian. */
-export function pcm16(samples: Float32Array): Uint8Array {
-  const bytes = new Uint8Array(samples.length * 2);
-  const view = new DataView(bytes.buffer);
-  samples.forEach((sample, i) => {
-    const value = Math.max(-1, Math.min(1, sample));
-    view.setInt16(i * 2, Math.round(value * 32767), true);
-  });
-  return bytes;
-}
-
-function base64(bytes: Uint8Array): string {
-  let text = '';
-  for (let from = 0; from < bytes.length; from += 0x2000)
-    text += String.fromCharCode(...bytes.subarray(from, from + 0x2000));
-  return btoa(text);
-}
+const failed = (error: Error): HearingEvent => ({ kind: 'failed', error });

@@ -27,10 +27,11 @@
  *   stand-in on 127.0.0.1 that first answers after `--first-ms` (default 300). `--real --voice <id>` asks the
  *   real service with the key in Lotsman's keyring, for about 1,500 characters: only when its owner agreed.
  *
- * - `talk`: a whole conversation through the service (ADR 0069), hearing and voice, over real sockets: the last word
+ * - `talk`: a whole conversation (ADR 0069), heard by `--vendor elbic|mistral|elevenlabs` (default elbic) and answered
+ *   with the voice of ElevenLabs, over real sockets: the last word
  *   to the message, to the first sound, and what a cut, a silent and a refusing service cost. Against a stand-in that
- *   writes a word down after `--text-ms` (default 150) and ends a turn after `--turn-ms` of silence (default 650), with
- *   another one for this device's recogniser, which loads for `--load-ms` (default 2000): this needs no model.
+ *   writes a word down after `--text-ms` (default 150) and ends a turn after `--turn-ms` of silence (default: a guess per
+ *   service), with another one for this device's recogniser, which loads for `--load-ms` (default 2000): this needs no model.
  *   `--real --voice <id>` as above, with the real recogniser here: about a minute of audio.
  *
  * ```sh
@@ -64,6 +65,12 @@ import {
   type Patience,
   type PcmSource,
   type PermissionQuestion,
+  HEARING_VENDORS,
+  isHearingVendor,
+  speechAccess,
+  type HearingVendor,
+  type SpeechAccess,
+  type SpeechVendor,
 } from '@lotsman/core';
 
 import {
@@ -78,7 +85,7 @@ import {
   withHostedSpeech,
   type FetchLike,
 } from '../../src/frontends/gui/speech-engine.ts';
-import { cachedKeyring } from '../../src/frontends/gui/speech-keyring.ts';
+import { cachedKeyring, storedAccess } from '../../src/frontends/gui/speech-keyring.ts';
 import { FAKE_KEY, fakeElevenLabs } from '../support/fake-elevenlabs.ts';
 import { fakeHearingServer } from '../support/fake-hearing-server.ts';
 import { readWav, rssMb } from './speech-kit.ts';
@@ -486,7 +493,7 @@ async function hostedVoice(): Promise<void> {
   if (real && !(await keys.lookup('elevenlabs'))) throw new Error('no ElevenLabs key in the keyring');
   const firstMs = Number(option('--first-ms') ?? 300);
   if (fake) Object.assign(fake.speech, { firstMs: () => firstMs, msPerCharacter: 65, pieceMs: 100, pace: 5 });
-  const key = async () => (fake ? FAKE_KEY : keys.lookup('elevenlabs'));
+  const access = accessOf(fake !== null, keys);
   const writes: Array<{ at: number; ms: number }> = [];
   const silent = {
     speak: (u: { text: string }) => void local.push({ text: u.text, at: now() }),
@@ -506,7 +513,7 @@ async function hostedVoice(): Promise<void> {
           voice: voiceId,
           ...(option('--model') ? { model: option('--model')! } : {}),
         }),
-        key,
+        access: () => access('elevenlabs'),
         fetch: fetchFn,
         openPlayer: () => {
           const player = pcmPlayer();
@@ -959,16 +966,27 @@ function localStandIn() {
   return { engine, mic };
 }
 
-/** A whole conversation through the service, hearing and voice. */
+/** Silence after which each ends a turn. Assumed, and not known: from what their docs say about the shortest pause. */
+const TURN_MS: Readonly<Record<HearingVendor, number>> = { elbic: 400, mistral: 600, elevenlabs: 650 };
+
+const accessOf =
+  (fake: boolean, keys: ReturnType<typeof cachedKeyring>) =>
+  async (vendor: SpeechVendor): Promise<SpeechAccess> =>
+    fake ? speechAccess(vendor, { key: FAKE_KEY }) : storedAccess(keys)(vendor);
+
+/** A whole conversation through services, hearing and voice. */
 async function talk(): Promise<void> {
+  const vendor = option('--vendor') ?? 'elbic';
+  if (!isHearingVendor(vendor)) throw new Error(`--vendor is one of ${HEARING_VENDORS.join(', ')}`);
   const real = process.argv.includes('--real');
   const voiceId = option('--voice') ?? (real ? null : 'stand-in');
   if (!voiceId) throw new Error('--real needs --voice <id>');
   const keys = cachedKeyring();
-  if (real && !(await keys.lookup('elevenlabs'))) throw new Error('no ElevenLabs key in the keyring');
-  const key = async () => (real ? keys.lookup('elevenlabs') : FAKE_KEY);
+  const access = accessOf(!real, keys);
+  // Says which key is missing before anything is asked.
+  for (const needed of ['elevenlabs', vendor] as const) await access(needed);
   const mouth = real ? null : await fakeElevenLabs();
-  const ear = real ? null : await fakeHearingServer();
+  const ear = real ? null : await fakeHearingServer(vendor);
   const firstMs = Number(option('--first-ms') ?? 300);
   if (mouth)
     Object.assign(mouth.speech, { firstMs: () => firstMs, msPerCharacter: 65, pieceMs: 100, pace: 5 });
@@ -976,7 +994,7 @@ async function talk(): Promise<void> {
     Object.assign(ear.script, {
       msPerWord: 250,
       textMs: Number(option('--text-ms') ?? 150),
-      turnMs: Number(option('--turn-ms') ?? 650),
+      turnMs: Number(option('--turn-ms') ?? TURN_MS[vendor]),
     });
   const questions = [
     'Welche Sitzungen laufen gerade?',
@@ -996,7 +1014,7 @@ async function talk(): Promise<void> {
     { engine: { synthesis: silent, utterance: (text) => ({ text }) } },
     {
       settings: () => ({ provider: 'elevenlabs', voice: voiceId }),
-      key,
+      access: () => access('elevenlabs'),
       fetch: (url, init) => fetch(mouth ? url.replace('https://api.elevenlabs.io', mouth.url) : url, init),
       openPlayer: () => {
         const player = pcmPlayer();
@@ -1016,7 +1034,7 @@ async function talk(): Promise<void> {
   const none = { availability: async () => ({ kind: 'unavailable', reason: '' }) as const } as never;
   const { conversation } = withHostedHearing(
     { transcriber: none, recorder: none, conversation: counted },
-    { chosen: () => true, key, ...(ear ? { api: ear.url } : {}) },
+    { chosen: () => vendor, access, ...(ear ? { api: ear.url } : {}) },
   );
   const start = async (onSend: (text: string) => void, aloud: ReturnType<typeof readAloud> | null) => {
     let state: HandsFreeState = { kind: 'idle' };
@@ -1057,6 +1075,7 @@ async function talk(): Promise<void> {
     })();
   }, aloud);
   hf = talking.hf;
+  say(`heard by ${vendor}`);
   say(`tap to listening: ${talking.took} ms`);
   const toSent: number[] = [];
   const toSound: number[] = [];
@@ -1093,7 +1112,7 @@ async function talk(): Promise<void> {
       ['silent from the middle on', () => undefined, () => (ear.script.silent = true)],
       [
         'refused (credit used up)',
-        () => Object.assign(ear.script, { silent: false, refuse: 'quota_exceeded' }),
+        () => Object.assign(ear.script, { silent: false, refuse: true }),
         () => undefined,
       ],
     ] as const) {

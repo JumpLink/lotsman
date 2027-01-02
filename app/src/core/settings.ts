@@ -43,6 +43,9 @@ import {
   type Patience,
   type AgentAccounts,
   type AgentChoice,
+  isHearingVendor,
+  type HearingSettings,
+  type HearingVendor,
   type SpeechProviderSettings,
   type ChannelName,
   type NewSessionMemory,
@@ -164,6 +167,8 @@ export interface Settings {
    * voice. The API key a hosted provider needs is in the keyring, never here.
    */
   readonly speech?: SpeechProviderSettings;
+  /** Who hears a conversation (ADR 0069); absent: this device. */
+  readonly hearing?: HearingSettings;
   /**
    * What New chat starts on (ADR 0021 stage 1): the agent used last and, per agent, the model and
    * effort picked. A preference like `lastCwd`, never a grant. Absent: the default agent, its defaults.
@@ -295,6 +300,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'conversationPatience' &&
       key !== 'contextLimits' &&
       key !== 'speech' &&
+      key !== 'hearing' &&
       key !== 'newChat' &&
       key !== 'mainSession' &&
       key !== 'agentCalls' &&
@@ -380,6 +386,8 @@ export function parseSettings(raw: string): ParsedSettings {
   if (typeof contextLimits === 'string') return { problem: contextLimits, kind };
   const speech = parseSpeech(value['speech']);
   if (typeof speech === 'string') return { problem: speech, kind };
+  const hearing = parseHearing(value['hearing']);
+  if (typeof hearing === 'string') return { problem: hearing, kind };
   const newChat = parseNewSessionMemory(value['newChat']);
   if (typeof newChat === 'string') return { problem: newChat, kind };
   const mainSession = parseMainSession(value['mainSession']);
@@ -435,6 +443,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(patience !== undefined ? { conversationPatience: patience } : {}),
       ...(contextLimits ? { contextLimits } : {}),
       ...(speech ? { speech } : {}),
+      ...(hearing ? { hearing } : {}),
       ...(newChat.agent || newChat.byAgent ? { newChat } : {}),
       ...(mainSession ? { mainSession } : {}),
       ...(agentCalls ? { agentCalls } : {}),
@@ -552,10 +561,10 @@ function parseSpeech(value: unknown): SpeechProviderSettings | null | string {
   if (value === undefined || value === null) return null;
   if (!isRecord(value)) return '"speech" must be an object with a provider';
   for (const key of Object.keys(value)) {
-    if (!['provider', 'url', 'voice', 'voiceName', 'model', 'hears'].includes(key))
+    if (!['provider', 'url', 'voice', 'voiceName', 'model'].includes(key))
       return unknownField('speech.', key);
   }
-  const { provider, url, voice, voiceName, model, hears } = value;
+  const { provider, url, voice, voiceName, model } = value;
   if (!isSpeechProvider(provider))
     return '"speech.provider" must be "local", "elevenlabs", "pocket" or "mistral"';
   for (const [name, field] of [
@@ -566,7 +575,6 @@ function parseSpeech(value: unknown): SpeechProviderSettings | null | string {
   ] as const) {
     if (field !== undefined && typeof field !== 'string') return `"speech.${name}" must be text`;
   }
-  if (hears !== undefined && typeof hears !== 'boolean') return '"speech.hears" must be true or false';
   return {
     provider,
     ...(typeof url === 'string' && url !== '' ? { url } : {}),
@@ -574,7 +582,6 @@ function parseSpeech(value: unknown): SpeechProviderSettings | null | string {
     ...(typeof voiceName === 'string' && voiceName !== '' ? { voiceName } : {}),
     ...(typeof model === 'string' && model !== '' ? { model } : {}),
     // Only what this service can do: a choice left over from another one turns no microphone over.
-    ...(hears === true && provider === 'elevenlabs' ? { hears } : {}),
   };
 }
 
@@ -726,6 +733,29 @@ export function withContextLimitSetting(
 /** The context limit saved for an agent, `null` for its default. */
 export function contextLimitSetting(settings: Settings, agentId: string): number | null {
   return settings.contextLimits?.[agentId] ?? null;
+}
+
+/** `hearing`: a provider, and nothing else: a credential belongs in the keyring. */
+function parseHearing(value: unknown): HearingSettings | string | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) return '"hearing" must be an object with a provider';
+  const unknown = Object.keys(value).find((key) => key !== 'provider');
+  if (unknown !== undefined) return unknownField('hearing.', unknown);
+  const { provider } = value;
+  if (provider === 'local') return undefined;
+  return isHearingVendor(provider)
+    ? { provider }
+    : '"hearing.provider" must be "local", "elbic", "mistral" or "elevenlabs"';
+}
+
+/** Who hears a conversation; `null`: this device. */
+export function hearingSetting(settings: Settings): HearingVendor | null {
+  return settings.hearing?.provider ?? null;
+}
+
+export function withHearing(settings: Settings, provider: HearingVendor | null): Settings {
+  const { hearing: _old, ...others } = settings;
+  return provider === null ? others : { ...others, hearing: { provider } };
 }
 
 /** The speech provider setting; the local voice when none is saved. */

@@ -21,7 +21,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
-  elevenLabsHearing,
+  hearingProtocol,
+  isHearingVendor,
+  VENDOR_NAMES,
   hostedConversationEngine,
   standInCommand,
   type ConversationEngine,
@@ -56,8 +58,13 @@ function texts(root: Gtk.Widget, into: string[] = []): string[] {
   return into.filter((text) => text !== '');
 }
 
+/** `PROBE_VENDOR`: who hears. */
+const named = GLib.getenv('PROBE_VENDOR');
+const VENDOR = isHearingVendor(named) ? named : 'elbic';
+const LISTENS = new RegExp(`^${VENDOR_NAMES[VENDOR]} (listens…|hört zu …)$`);
+
 async function scene(name: string, options: { local: boolean; refuse?: boolean; talkView?: boolean }) {
-  const script = hearingScript([]);
+  const script = hearingScript([], VENDOR);
   script.textMs = 20;
   const sockets = fakeSockets(script);
   const voice = { loud: false };
@@ -92,10 +99,10 @@ async function scene(name: string, options: { local: boolean; refuse?: boolean; 
     appendTurns: (_id, entries) => void sent.push(JSON.stringify(entries)),
     conversation: {
       engine: hostedConversationEngine(device, {
-        protocol: elevenLabsHearing('http://127.0.0.1:1'),
-        key: async () => 'synthetic-key-0001',
+        protocol: (vendor) => hearingProtocol(vendor, 'http://127.0.0.1:1'),
+        access: async () => ({ headers: {} }),
         open: sockets.connect,
-        chosen: () => true,
+        chosen: () => VENDOR,
       }),
       silenceSeconds: 0,
     },
@@ -135,7 +142,7 @@ void (async () => {
   for (const talkView of [false, true]) {
     const one = await scene(talkView ? 'talk' : 'bar', { local: true, talkView });
     one.chat.toggleListening();
-    await one.expect('says who listens', one.shows(/^ElevenLabs (listens…|hört zu …)$/));
+    await one.expect('says who listens', one.shows(LISTENS));
     await one.shoot('listening');
     one.script.says.push('Welche Sitzungen laufen gerade und welche warten?');
     one.voice.loud = true;
@@ -146,14 +153,14 @@ void (async () => {
     await sleep(600);
     one.voice.loud = false;
     await one.expect('the message goes out', () => one.sent.some((text) => text.includes('warten?')));
-    await one.expect('and it listens on', one.shows(/^ElevenLabs (listens…|hört zu …)$/));
+    await one.expect('and it listens on', one.shows(LISTENS));
     one.chat.toggleListening();
     await sleep(200);
     await one.expect('nothing is connected afterwards', () => one.sockets.state.open === 0);
     await one.end();
   }
   const local = await scene('refused', { local: true });
-  local.script.refuse = 'quota_exceeded';
+  local.script.refuse = true;
   local.chat.toggleListening();
   await local.expect('says why this device listens', local.shows(/^(This device listens now|Jetzt hört)/));
   await local.expect('without the mark', local.shows(/^(Listening…|Hört zu …)$/));

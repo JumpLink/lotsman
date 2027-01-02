@@ -8,8 +8,9 @@
  *
  * - **What is not answered yet is kept** (`KEEP_SECONDS`) and said again to the next connection or to the local
  *   recogniser. Longer than that, the text so far stands and only the audio after it is heard again.
- * - **A stalled service is told from a silent person** by its signs of life: it is asked for one about every
- *   second. None for `STALL_MS` after a voice means that nobody is listening there.
+ * - **A stalled service is told from a silent person** by its signs of life, where it has any: none for `STALL_MS`
+ *   after a voice means that nobody is listening there. One without them is judged by its words: a voice that
+ *   goes on and on with nothing written down.
  * - **A connection that was cut is opened again once**; one that fails soon after opening, or is refused, hands
  *   over to the local recogniser. When the service falls silent both begin at once, a new connection and the
  *   local model, and the first that is ready goes on. Later the service is tried every `RETRY_MS` and takes over
@@ -25,35 +26,23 @@
  */
 
 import { BARGE_IN_LEVEL, type BargeInOptions } from './barge-in.ts';
-import { SpeechRefused } from './elevenlabs.ts';
 import type { ConversationEngine, StreamingFrame, StreamingRecognizer } from './hands-free.ts';
+import {
+  notReached,
+  type HearingEnd,
+  type HearingEvent,
+  type HearingHow,
+  type HearingProtocol,
+  type HearingTalk,
+} from './hearing-protocol.ts';
 import { _, fmt } from './i18n.ts';
+import {
+  SpeechRefused,
+  type SpeechAccess,
+  type SpeechAccessSource,
+  type SpeechVendor,
+} from './speech-vendor.ts';
 import { DEFAULT_PATIENCE, joinFragments, type Patience } from './turn-end.ts';
-
-/** What a message of the service means. `alive`: it is there and has nothing new. */
-export type HearingEvent =
-  | { readonly kind: 'alive' }
-  | { readonly kind: 'partial'; readonly text: string }
-  | { readonly kind: 'turn'; readonly text: string }
-  /** `SpeechRefused`: asking again changes nothing. */
-  | { readonly kind: 'failed'; readonly error: Error };
-
-/** One vendor's protocol as plain functions: messages in and out as text. */
-export interface HearingProtocol {
-  /** The vendor's name, for a sentence. */
-  readonly service: string;
-  readonly sampleRate: number;
-  /** Throws `SpeechRefused` when the key cannot be one. */
-  request(
-    key: string | null,
-    options: { readonly patience: Patience; readonly language?: string | undefined },
-  ): { readonly url: string; readonly headers: Readonly<Record<string, string>> };
-  /** `commit`: the utterance ends with this audio, whatever the service thinks. */
-  audio(samples: Float32Array, commit?: boolean): string;
-  read(message: string): HearingEvent;
-  /** The silence after which the service ends a turn however it sounds. */
-  silenceMs(patience: Patience): number;
-}
 
 export interface HearingSocket {
   send(message: string): void;
@@ -64,12 +53,13 @@ export interface HearingSocket {
 /** Opens the connection; `closed` also when it never opened. */
 export type OpenHearingSocket = (
   request: { readonly url: string; readonly headers: Readonly<Record<string, string>> },
-  on: { open(): void; message(text: string): void; closed(): void },
+  on: { open(): void; message(text: string): void; closed(end: HearingEnd): void },
 ) => HearingSocket;
 
 export interface HostedHearingOptions {
   readonly protocol: HearingProtocol;
-  readonly key: () => Promise<string | null>;
+  /** Asked before every connection. */
+  readonly access: () => Promise<SpeechAccess>;
   readonly open: OpenHearingSocket;
   /** The person wants the service and the chat may use it. `false` from now on: nothing is sent any more. */
   readonly chosen: () => boolean;
@@ -94,6 +84,10 @@ const FIRST_WORDS_MS = 3500;
 /** But it greets at once. */
 const GREETING_MS = 1500;
 const CONNECT_MS = 2500;
+/** A voice this long without a word, from a service that gives no signs of life. Noise can look the same. */
+const NOTHING_SECONDS = 5;
+/** In the middle of a sentence this much is enough, and `STALL_MS` without an answer to it. */
+const UNHEARD_SECONDS = 0.5;
 /** A connection that lived this long had worked: its loss is a loss, not a refusal. */
 const WORKED_MS = 5000;
 /** While a local recogniser stands in, the service is tried again this often. */
@@ -120,7 +114,14 @@ const TALKING_OVER: BargeInOptions = { speechMs: 800, words: 2 };
 
 interface Link {
   socket: HearingSocket | null;
+  /** Its messages; there as soon as it is open. */
+  talk: HearingTalk | null;
+  /** Connected, and takes audio. */
   open: boolean;
+  /** What was taken of an utterance that is still open there, from a service that cannot end one. */
+  taken: string | null;
+  /** Since the end of a turn whose last words are missing; `null`: none is. */
+  ending: number | null;
   /** It has said anything; it has written something down. */
   greeted: boolean;
   hears: boolean;
@@ -162,6 +163,8 @@ export class HostedRecognizer implements StreamingRecognizer {
 
   /** Since a voice without a sign of life; since the text changed; since something was sent. */
   #unanswered: number | null = null;
+  /** Samples of a voice since anything was said by the service. */
+  #wordless = 0;
   #still = 0;
   #idle = 0;
   #strikes = 0;
@@ -188,7 +191,10 @@ export class HostedRecognizer implements StreamingRecognizer {
     this.#quietSamples = loud ? 0 : this.#quietSamples + samples.length;
     this.#keep(samples, loud);
     if (this.#local) return this.#hearLocally(this.#local);
-    if (loud && this.#link?.open) this.#unanswered ??= 0;
+    if (loud && this.#link?.open) {
+      this.#unanswered ??= 0;
+      this.#wordless += samples.length;
+    }
     if (this.#link?.open) {
       this.#outbox.push(samples);
       this.#outboxSamples += samples.length;
@@ -213,7 +219,7 @@ export class HostedRecognizer implements StreamingRecognizer {
     this.#clearText();
     if (this.#local) this.#local.reset?.();
     else if (replaying) this.#dropAudio();
-    else if (taken !== '') this.#commit(taken);
+    else if (taken !== '') this.#cutAt(taken);
   }
 
   /** Forget everything heard, also what the service has not written down yet. */
@@ -224,7 +230,7 @@ export class HostedRecognizer implements StreamingRecognizer {
       this.#dropAudio();
       this.#local.finish();
       this.#local.reset?.();
-    } else if (something && this.#link?.open) this.#commit(null);
+    } else if (something && this.#link) this.#cutAt(null);
     else this.#dropAudio();
   }
 
@@ -280,7 +286,10 @@ export class HostedRecognizer implements StreamingRecognizer {
 
   /** `partial` and `turn` of the connection in use. */
   #heard(event: { readonly kind: 'partial' | 'turn'; readonly text: string }): void {
-    const text = event.text.trim();
+    let text = event.text.trim();
+    const before = this.#link?.taken ?? null;
+    if (before !== null) text = wordsAfter(before, text);
+    if (this.#link && event.kind === 'turn') this.#link.taken = null;
     if (this.#asked.length > 0) {
       if (event.kind === 'partial') return;
       const taken = this.#asked.shift()?.taken ?? null;
@@ -339,69 +348,114 @@ export class HostedRecognizer implements StreamingRecognizer {
     return audio;
   }
 
-  #flush(commit = false): void {
+  /** What waits goes out, as `say` puts it; nothing waits: nothing, or a moment of silence where `say` is given. */
+  #flush(say?: (samples: Float32Array) => readonly string[]): void {
     const link = this.#link;
     const samples = joined(this.#outbox, this.#outboxSamples);
     this.#outbox = [];
     this.#outboxSamples = 0;
-    if (!link?.open || !link.socket || (samples.length === 0 && !commit)) return;
+    if (!link?.open || (samples.length === 0 && !say)) return;
     this.#idle = 0;
-    // A commit without audio is in no document: it gets a moment of silence.
-    this.#send(link, samples.length > 0 ? samples : this.#silence(), commit);
+    // An end without audio is in no document.
+    if (say) this.#send(link, say(samples.length > 0 ? samples : this.#silence()));
+    else this.#sendAudio(link, samples);
   }
 
-  /** The only way out for audio. */
-  #send(link: Link, samples: Float32Array, commit = false): void {
-    if (this.#opts.chosen()) link.socket?.send(this.#opts.protocol.audio(samples, commit));
+  #sendAudio(link: Link, samples: Float32Array): void {
+    if (link.talk) this.#send(link, [link.talk.audio(samples)]);
+  }
+
+  /** The only way out. */
+  #send(link: Link, messages: readonly string[]): void {
+    if (this.#opts.chosen()) for (const message of messages) link.socket?.send(message);
   }
 
   #silence(): Float32Array {
     return new Float32Array(Math.round(this.#opts.protocol.sampleRate * PIECE_SECONDS));
   }
 
-  #commit(taken: string | null): void {
-    this.#flush(true);
-    this.#asked.push({ taken, age: 0 });
+  /**
+   * The utterance ends here: `taken` of it has gone out, `null` is to be forgotten. A service without a message
+   * for it goes on with the same turn: what was taken is taken off its next words, and to forget, it is left.
+   */
+  #cutAt(taken: string | null): void {
+    const link = this.#link;
+    const cut = link?.talk?.cut;
+    if (link?.open && cut) {
+      this.#flush((samples) => cut(samples));
+      this.#asked.push({ taken, age: 0 });
+    } else if (link && taken !== null) {
+      this.#flush();
+      link.taken = joinFragments(link.taken ?? '', taken);
+    } else if (link?.open) {
+      link.socket?.close();
+      this.#link = this.#connect();
+    }
     this.#dropAudio();
   }
 
   // ── The connection ────────────────────────────────────────────────────────────────────────────
 
   #connect(): Link {
-    const { protocol, key, open, patience, language } = this.#opts;
-    const link: Link = { socket: null, open: false, greeted: false, hears: false, age: 0 };
+    const { protocol, access, open, patience, language } = this.#opts;
+    const link: Link = {
+      socket: null,
+      talk: null,
+      open: false,
+      taken: null,
+      ending: null,
+      greeted: false,
+      hears: false,
+      age: 0,
+    };
     const current = (): boolean =>
       !this.#closed && this.#opts.chosen() && (link === this.#link || link === this.#probe);
     void (async () => {
       try {
-        // A keyring that fails has no key to give; its own words are not for the screen.
-        const request = protocol.request(await key().catch(() => null), { patience, language });
+        const { headers, project } = await access();
         if (!current()) return;
-        const socket = open(request, {
-          open: () => {
-            if (!current()) return;
-            link.open = true;
-            link.age = 0;
-            if (link === this.#link) this.#replay(link);
+        const how: HearingHow = { patience, language, project };
+        const talk = protocol.talk(how);
+        const socket = open(
+          { url: protocol.address(how), headers },
+          {
+            open: () => {
+              if (!current()) return;
+              link.talk = talk;
+              link.age = 0;
+              this.#send(link, talk.open());
+              if (!talk.waits) this.#opened(link);
+            },
+            message: (text) => {
+              if (current()) this.#message(link, text);
+            },
+            closed: (end) => {
+              if (current()) this.#lost(link, protocol.ended(end));
+            },
           },
-          message: (text) => {
-            if (current()) this.#message(link, text);
-          },
-          closed: () => {
-            if (current()) this.#lost(link, this.#unreachable());
-          },
-        });
+        );
         link.socket = socket;
         if (!current()) socket.close();
       } catch (error) {
-        if (current()) this.#lost(link, error instanceof SpeechRefused ? error : this.#unreachable());
+        // Whatever else went wrong has words of its own, which are not for the screen.
+        if (current())
+          this.#lost(link, error instanceof SpeechRefused ? error : notReached(protocol.service));
       }
     })();
     return link;
   }
 
-  #unreachable(): Error {
-    return new Error(fmt(_('{service} cannot be reached'), { service: this.#opts.protocol.service }));
+  /** It takes audio now. */
+  #opened(link: Link): void {
+    link.open = true;
+    if (!this.#opts.protocol.greets) this.#answered(link);
+    if (link === this.#link && !this.#closed) this.#replay(link);
+  }
+
+  /** It is there: the first that is goes on. */
+  #answered(link: Link): void {
+    link.greeted = true;
+    if (link === this.#probe && this.#handing) this.#overtake(link);
   }
 
   #mute(): Error {
@@ -409,14 +463,26 @@ export class HostedRecognizer implements StreamingRecognizer {
   }
 
   #message(link: Link, text: string): void {
-    const event = this.#opts.protocol.read(text);
-    link.greeted = true;
+    for (const event of link.talk?.read(text) ?? []) {
+      // An event before this one may have ended the connection.
+      if (link !== this.#link && link !== this.#probe) return;
+      this.#take(link, event);
+    }
+  }
+
+  #take(link: Link, event: HearingEvent): void {
     if (event.kind === 'failed') return this.#lost(link, event.error);
-    if (link === this.#probe && this.#handing) this.#overtake(link);
+    if (event.kind === 'answer') return this.#send(link, [event.message]);
+    this.#answered(link);
+    if (event.kind === 'ready') return this.#opened(link);
     if (link !== this.#link) return;
     this.#unanswered = null;
-    if (event.kind === 'alive') return;
+    this.#wordless = 0;
+    if (event.kind === 'ending') link.ending = 0;
+    if (event.kind === 'turn') link.ending = null;
+    if (event.kind !== 'partial' && event.kind !== 'turn') return;
     link.hears = true;
+    if (this.#handing) this.#goesOn();
     this.#heard(event);
   }
 
@@ -424,12 +490,14 @@ export class HostedRecognizer implements StreamingRecognizer {
   #replay(link: Link): void {
     // One that is not open yet gets it when it is.
     if (!link.open) return;
+    this.#wordless = 0;
     this.#outbox = [];
     this.#outboxSamples = 0;
     const { protocol } = this.#opts;
     const all = joined(this.#audio, this.#samples);
     const piece = Math.round(protocol.sampleRate * REPLAY_PIECE_SECONDS);
-    for (let from = 0; from < all.length; from += piece) this.#send(link, all.subarray(from, from + piece));
+    for (let from = 0; from < all.length; from += piece)
+      this.#sendAudio(link, all.subarray(from, from + piece));
     this.#idle = 0;
     if (this.#voiced) this.#unanswered = 0;
   }
@@ -448,15 +516,21 @@ export class HostedRecognizer implements StreamingRecognizer {
 
   /** The service is back before the local recogniser is there. */
   #overtake(link: Link): void {
-    this.#handovers++;
-    this.#handing = false;
     this.#probe = null;
     this.#link = link;
     this.#replay(link);
+    this.#goesOn();
+  }
+
+  /** The service hears after all: the local recogniser is not needed. */
+  #goesOn(): void {
+    this.#handovers++;
+    this.#handing = false;
     this.#opts.onChange?.();
   }
 
-  #lost(link: Link, error: Error, silent = false): void {
+  /** `how`: it said nothing any more; or nothing at all, which noise can look like. */
+  #lost(link: Link, error: Error, how: 'ended' | 'silent' | 'wordless' = 'ended'): void {
     link.socket?.close();
     if (link === this.#probe) {
       this.#probe = null;
@@ -467,6 +541,7 @@ export class HostedRecognizer implements StreamingRecognizer {
     this.#asked = [];
     this.#still = 0;
     this.#unanswered = null;
+    this.#wordless = 0;
     this.#outbox = [];
     this.#outboxSamples = 0;
     if (this.#partial !== '') {
@@ -477,19 +552,26 @@ export class HostedRecognizer implements StreamingRecognizer {
         this.#trim(this.#sinceText);
       } else this.#stale = true;
     }
-    this.#strikes = link.open && link.age >= WORKED_MS ? 1 : this.#strikes + 1;
+    // The local recogniser is on its way already.
+    if (this.#handing) return;
+    const worked = link.open && link.age >= WORKED_MS && how !== 'wordless';
+    this.#strikes = worked ? 1 : this.#strikes + 1;
     const again = !(error instanceof SpeechRefused) && this.#strikes < 2;
-    if (!again || silent) void this.#handOver(error, again);
+    if (!again || how === 'silent') void this.#handOver(error, again);
     else this.#link = this.#connect();
   }
 
-  /** `again`: the service gets another chance meanwhile. */
+  /**
+   * `again`: the service gets another chance meanwhile. One that greets is back when it does. Another has to hear
+   * first, so it is given everything at once, and is back with its first word.
+   */
   async #handOver(error: Error, again: boolean): Promise<void> {
     const mine = ++this.#handovers;
     const over = (): boolean => this.#closed || mine !== this.#handovers;
     this.#handing = true;
     this.#retryIn = RETRY_MS;
-    if (again) this.#probe = this.#connect();
+    if (again && this.#opts.protocol.greets) this.#probe = this.#connect();
+    else if (again) this.#link = this.#connect();
     this.#opts.onChange?.();
     const tell = (): void =>
       this.#opts.onNotice?.(fmt(_('This device listens now: {reason}.'), { reason: error.message }));
@@ -503,6 +585,8 @@ export class HostedRecognizer implements StreamingRecognizer {
         const local = await load();
         if (over()) return local.close();
         if (again) tell();
+        this.#link?.socket?.close();
+        this.#link = null;
         this.#local = local;
         this.#handing = false;
         this.#strikes = 0;
@@ -514,6 +598,7 @@ export class HostedRecognizer implements StreamingRecognizer {
     }
     if (over()) return;
     if (this.#probe) return this.#overtake(this.#probe);
+    if (this.#link) return this.#goesOn();
     this.#handing = false;
     this.#failed = new Error(
       fmt(_('Lotsman cannot hear you: {reason}. Your last words may be missing.'), { reason: why }),
@@ -541,8 +626,9 @@ export class HostedRecognizer implements StreamingRecognizer {
     for (const link of [this.#link, this.#probe]) {
       if (!link) continue;
       link.age += ms;
-      if (!link.open && link.age >= CONNECT_MS) this.#lost(link, this.#unreachable());
-      else if (link.open && !link.greeted && link.age >= GREETING_MS) this.#lost(link, this.#mute(), true);
+      if (!link.talk && link.age >= CONNECT_MS) this.#lost(link, notReached(this.#opts.protocol.service));
+      else if (link.talk && !link.greeted && link.age >= GREETING_MS)
+        this.#lost(link, this.#mute(), 'silent');
     }
     const hears = this.#link?.open === true || (this.#local !== null && this.#audio.length === 0);
     if (this.#partial !== '' && hears) this.#still += ms;
@@ -557,14 +643,33 @@ export class HostedRecognizer implements StreamingRecognizer {
     if (this.#idle >= IDLE_MS) {
       // Silence made here, not from the microphone: that may be closed.
       this.#idle = 0;
-      this.#send(link, this.#silence());
+      this.#sendAudio(link, this.#silence());
     }
     if (link !== this.#link) return;
     for (const asked of this.#asked) asked.age += ms;
-    if (this.#unanswered !== null) this.#unanswered += ms;
-    const limit = link.hears ? STALL_MS : FIRST_WORDS_MS;
-    const waited = Math.max(this.#asked[0]?.age ?? 0, this.#unanswered ?? 0);
-    if (waited >= limit) this.#lost(link, this.#mute(), true);
+    if (link.ending !== null) link.ending += ms;
+    const missing = Math.max(this.#asked[0]?.age ?? 0, link.ending ?? 0);
+    const { late, lateMs = Infinity } = link.talk ?? {};
+    if (late && missing >= lateMs) for (const event of late()) this.#take(link, event);
+    if (link !== this.#link) return;
+    if (this.#opts.protocol.signsOfLife) {
+      if (this.#unanswered !== null) this.#unanswered += ms;
+      const limit = link.hears ? STALL_MS : FIRST_WORDS_MS;
+      const waited = Math.max(this.#asked[0]?.age ?? 0, this.#unanswered ?? 0);
+      if (waited >= limit) this.#lost(link, this.#mute(), 'silent');
+    } else if (this.#voice() >= NOTHING_SECONDS) this.#lost(link, this.#mute(), 'wordless');
+    else if (
+      this.#partial !== '' &&
+      this.#still >= STALL_MS &&
+      // `#stale`: the sentence was said to it again, and it has not written down a word of it.
+      (this.#stale || this.#voice() >= UNHEARD_SECONDS)
+    )
+      this.#lost(link, this.#mute(), 'silent');
+  }
+
+  /** Seconds of a voice since the service last said anything. */
+  #voice(): number {
+    return this.#wordless / this.#opts.protocol.sampleRate;
   }
 
   /** The text stands still and nobody ended the turn: it is one. */
@@ -573,42 +678,49 @@ export class HostedRecognizer implements StreamingRecognizer {
     const taken = this.#stale ? null : this.#partial;
     this.#clearText();
     this.#committed = text;
-    if (!this.#local) this.#commit(taken);
+    if (!this.#local) this.#cutAt(taken);
   }
 }
 
 /**
  * `local` with a service in front of it: a host's engine as it is, and for one conversation (`bind`) the service
- * while `chosen` says so and the chat's `voice` policy allows one. The microphone and the echo canceller are the
- * same. This device's model is asked for only when the service has failed.
+ * that `chosen` names, while the chat's `voice` policy allows one. The microphone and the echo canceller are the
+ * same. **Only that one is ever asked**: when it fails, or another is chosen meanwhile, this device goes on.
  */
-export function hostedConversationEngine(
+export function hostedConversationEngine<V extends SpeechVendor>(
   local: ConversationEngine,
-  options: Pick<HostedHearingOptions, 'protocol' | 'key' | 'open' | 'chosen' | 'clock'> & {
+  options: Pick<HostedHearingOptions, 'open' | 'clock'> & {
+    /** `null`: this device. */
+    readonly chosen: () => V | null;
+    readonly protocol: (vendor: V) => HearingProtocol;
+    readonly access: SpeechAccessSource<V>;
     readonly language?: () => string | undefined;
   },
 ): ConversationEngine {
-  const { chosen, language, ...service } = options;
+  const { chosen, protocol, access, language, ...service } = options;
   return {
     ...local,
     bind: ({ voice, onNotice, onChange }) => {
-      const remote = (): boolean => chosen() && (voice === null || voice === 'any');
+      const remote = (): V | null => (voice === null || voice === 'any' ? chosen() : null);
       return {
         ...local,
         availability: async () => (remote() ? { kind: 'ready', local: false } : local.availability()),
-        openRecognizer: async (how) =>
-          remote()
-            ? new HostedRecognizer({
-                ...service,
-                chosen: remote,
-                patience: how.patience ?? DEFAULT_PATIENCE,
-                language: language?.(),
-                local: async () =>
-                  (await local.availability()).kind === 'ready' ? () => local.openRecognizer(how) : null,
-                ...(onNotice ? { onNotice } : {}),
-                ...(onChange ? { onChange } : {}),
-              })
-            : local.openRecognizer(how),
+        openRecognizer: async (how) => {
+          const vendor = remote();
+          if (vendor === null) return local.openRecognizer(how);
+          return new HostedRecognizer({
+            ...service,
+            protocol: protocol(vendor),
+            access: () => access(vendor),
+            chosen: () => remote() === vendor,
+            patience: how.patience ?? DEFAULT_PATIENCE,
+            language: language?.(),
+            local: async () =>
+              (await local.availability()).kind === 'ready' ? () => local.openRecognizer(how) : null,
+            ...(onNotice ? { onNotice } : {}),
+            ...(onChange ? { onChange } : {}),
+          });
+        },
       };
     },
   };

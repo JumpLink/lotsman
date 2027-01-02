@@ -4,7 +4,7 @@
  */
 
 import { _ } from './i18n.ts';
-import { SpeechRefused } from './elevenlabs.ts';
+import { SpeechRefused } from './speech-vendor.ts';
 
 export interface RaceOptions {
   /** No audio by then: the same request once more, and the first to answer wins. */

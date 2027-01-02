@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2027-01-02 14:39+0100\n"
+"POT-Creation-Date: 2027-01-02 14:44+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -2192,50 +2192,15 @@ msgstr "Ein anderer Worktree liegt darin"
 msgid "Used within a day"
 msgstr "In den letzten 24 Stunden benutzt"
 
-#: packages/core/src/elevenlabs-hearing.ts:83
-#: packages/core/src/elevenlabs.ts:93
-msgid "ElevenLabs does not accept the API key"
-msgstr "ElevenLabs nimmt den API-Schlüssel nicht an"
-
-#: packages/core/src/elevenlabs-hearing.ts:85
-#: packages/core/src/elevenlabs.ts:90
-msgid "the credit of the ElevenLabs account is used up"
-msgstr "das Guthaben des ElevenLabs-Kontos ist aufgebraucht"
-
-#: packages/core/src/elevenlabs-hearing.ts:87
+#: packages/core/src/elevenlabs-hearing.ts:97
 msgid "the terms of ElevenLabs have not been accepted in the account"
 msgstr "im Konto sind die Bedingungen von ElevenLabs noch nicht angenommen"
 
-#: packages/core/src/elevenlabs-hearing.ts:89
-msgid "ElevenLabs refused the request"
-msgstr "ElevenLabs hat die Anfrage abgelehnt"
-
-#: packages/core/src/elevenlabs-hearing.ts:91
-#: packages/core/src/elevenlabs.ts:96
-msgid "too many requests to ElevenLabs at once"
-msgstr "zu viele Anfragen an ElevenLabs auf einmal"
-
-#: packages/core/src/elevenlabs-hearing.ts:101
-msgid "{service} broke off"
-msgstr "{service} hat abgebrochen"
-
-#: packages/core/src/elevenlabs.ts:28
-msgid "no API key is stored for ElevenLabs"
-msgstr "für ElevenLabs ist kein API-Schlüssel gespeichert"
-
-#: packages/core/src/elevenlabs.ts:29
-msgid "the stored API key is not valid"
-msgstr "der gespeicherte API-Schlüssel ist ungültig"
-
-#: packages/core/src/elevenlabs.ts:92
-msgid "the API key does not allow this at ElevenLabs"
-msgstr "der API-Schlüssel erlaubt das bei ElevenLabs nicht"
-
-#: packages/core/src/elevenlabs.ts:95
+#: packages/core/src/elevenlabs.ts:90
 msgid "ElevenLabs does not know this voice any more"
 msgstr "ElevenLabs kennt diese Stimme nicht mehr"
 
-#: packages/core/src/elevenlabs.ts:97
+#: packages/core/src/elevenlabs.ts:92
 msgid "ElevenLabs answered with error {status}"
 msgstr "ElevenLabs hat mit Fehler {status} geantwortet"
 
@@ -2652,47 +2617,47 @@ msgstr "Gespräch nach Stille beendet."
 msgid "Waiting… {text}"
 msgstr "Warte… {text}"
 
+#: packages/core/src/hearing-protocol.ts:80
+msgid "{service} broke off"
+msgstr "{service} hat abgebrochen"
+
+#: packages/core/src/hearing-protocol.ts:82
+msgid "{service} cannot be reached"
+msgstr "{service} ist nicht erreichbar"
+
 #: packages/core/src/host/agent-copies.ts:41
 msgid "it is not installed here"
 msgstr "er ist hier nicht installiert"
 
-#: packages/core/src/hosted-hearing.ts:404
-msgid "{service} cannot be reached"
-msgstr "{service} ist nicht erreichbar"
-
-#: packages/core/src/hosted-hearing.ts:408
+#: packages/core/src/hosted-hearing.ts:462
 msgid "{service} does not answer"
 msgstr "{service} antwortet nicht"
 
-#: packages/core/src/hosted-hearing.ts:445
+#: packages/core/src/hosted-hearing.ts:513
 msgid "{service} is switched off"
 msgstr "{service} ist ausgeschaltet"
 
-#: packages/core/src/hosted-hearing.ts:495
+#: packages/core/src/hosted-hearing.ts:577
 msgid "This device listens now: {reason}."
 msgstr "Jetzt hört dieses Gerät zu: {reason}."
 
-#: packages/core/src/hosted-hearing.ts:519
+#: packages/core/src/hosted-hearing.ts:604
 msgid "Lotsman cannot hear you: {reason}. Your last words may be missing."
 msgstr ""
 "Lotsman kann dich nicht hören: {reason}. Deine letzten Worte fehlen "
 "vielleicht."
 
-#: packages/core/src/hosted-speech.ts:108
+#: packages/core/src/hosted-speech.ts:104
 msgid "Choose a voice. Until then the voice on this device speaks."
 msgstr "Wähle eine Stimme. Bis dahin spricht die Stimme auf diesem Gerät."
 
-#: packages/core/src/hosted-speech.ts:111
+#: packages/core/src/hosted-speech.ts:107
 msgid "Type the address of the Pocket server."
 msgstr "Gib die Adresse des Pocket-Servers ein."
 
-#: packages/core/src/hosted-speech.ts:112
+#: packages/core/src/hosted-speech.ts:108
 msgid "The server address must start with http:// or https://."
 msgstr "Die Serveradresse muss mit http:// oder https:// beginnen."
-
-#: packages/core/src/hosted-speech.ts:153
-msgid "no API key is stored for Mistral"
-msgstr "für Mistral ist kein API-Schlüssel gespeichert"
 
 #: packages/core/src/hosted-speech.ts:183
 msgid "the speech server is busy"
@@ -3771,6 +3736,38 @@ msgstr ""
 #: packages/core/src/speech-stream.ts:33
 msgid "the speech server did not answer in time"
 msgstr "der Sprachserver hat nicht rechtzeitig geantwortet"
+
+#: packages/core/src/speech-vendor.ts:51
+msgid "no API key is stored for {service}"
+msgstr "für {service} ist kein API-Schlüssel gespeichert"
+
+#: packages/core/src/speech-vendor.ts:54
+msgid "the sign-in at {service} has ended, please sign in again"
+msgstr "die Anmeldung bei {service} ist abgelaufen, bitte melde dich neu an"
+
+#: packages/core/src/speech-vendor.ts:68
+msgid "the stored API key is not valid"
+msgstr "der gespeicherte API-Schlüssel ist ungültig"
+
+#: packages/core/src/speech-vendor.ts:76
+msgid "{service} does not accept the API key"
+msgstr "{service} akzeptiert den API-Schlüssel nicht"
+
+#: packages/core/src/speech-vendor.ts:80
+msgid "the API key does not allow this at {service}"
+msgstr "der API-Schlüssel erlaubt das bei {service} nicht"
+
+#: packages/core/src/speech-vendor.ts:82
+msgid "too many requests to {service} at once"
+msgstr "zu viele Anfragen an {service} auf einmal"
+
+#: packages/core/src/speech-vendor.ts:89
+msgid "the credit of the {service} account is used up"
+msgstr "das Guthaben des Kontos bei {service} ist aufgebraucht"
+
+#: packages/core/src/speech-vendor.ts:92
+msgid "{service} refused the request"
+msgstr "{service} hat die Anfrage abgelehnt"
 
 #: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:831
 msgid "The session {title} is waiting for you."
@@ -5772,6 +5769,12 @@ msgstr "Verbrauch: {description}"
 #: packages/widget/src/usage-indicator.ts:238
 msgid "Usage"
 msgstr "Verbrauch"
+
+#~ msgid "ElevenLabs refused the request"
+#~ msgstr "ElevenLabs hat die Anfrage abgelehnt"
+
+#~ msgid "no API key is stored for ElevenLabs"
+#~ msgstr "für ElevenLabs ist kein API-Schlüssel gespeichert"
 
 #~ msgid "The page wanted to add too much text to your message."
 #~ msgstr "Die Seite wollte zu viel Text in deine Nachricht schreiben."

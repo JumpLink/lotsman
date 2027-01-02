@@ -8,7 +8,8 @@ import { describe, expect, it } from '@gjsify/unit';
 import {
   ECHO_TAIL_MS,
   ENDING_WARNING_SECONDS,
-  elevenLabsHearing,
+  hearingProtocol,
+  type HearingVendor,
   handsFree,
   handsFreeView,
   hostedConversationEngine,
@@ -1786,10 +1787,11 @@ export default async function run(): Promise<void> {
     await it('a service hears only where the profile lets it, and only while it is chosen', async () => {
       const { engine, log } = fakeEngine([[{ text: '' }], [{ text: '' }], [{ text: '' }]]);
       const requests: string[] = [];
-      let chosen = true;
+      let chosen: HearingVendor | null = 'elbic';
+      const asked: string[] = [];
       const both = hostedConversationEngine(engine, {
-        protocol: elevenLabsHearing('http://127.0.0.1:1'),
-        key: async () => 'synthetic-key-0001',
+        protocol: (vendor) => hearingProtocol(vendor, 'http://127.0.0.1:1'),
+        access: async (vendor) => (asked.push(vendor), { headers: {} }),
         open: ({ url }) => (requests.push(url), { send() {}, close() {} }),
         chosen: () => chosen,
       });
@@ -1804,13 +1806,17 @@ export default async function run(): Promise<void> {
       expect(await start('local-only')).toBe(null);
       expect(requests.length).toBe(0);
       expect(log.endOfTurn.length).toBe(1);
-      expect(await start('any')).toBe('ElevenLabs');
+      expect(await start('any')).toBe('elbic');
       expect(requests.length).toBe(1);
       // The model of this device is not loaded for it.
       expect(log.endOfTurn.length).toBe(1);
-      chosen = false;
+      chosen = 'mistral';
+      expect(await start(null)).toBe('Mistral');
+      // Each time the one that is chosen, and no other.
+      expect(asked.join()).toBe('elbic,mistral');
+      chosen = null;
       expect(await start(null)).toBe(null);
-      expect(requests.length).toBe(1);
+      expect(requests.length).toBe(2);
     });
 
     await it('is starting in the tap itself, and a second tap during the load cancels it', async () => {

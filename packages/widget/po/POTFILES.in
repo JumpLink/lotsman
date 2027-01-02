@@ -89,6 +89,7 @@ packages/core/src/disk/space.ts
 packages/core/src/disk/words.ts
 packages/core/src/disk/worktrees.ts
 packages/core/src/echo-net.ts
+packages/core/src/elbic-hearing.ts
 packages/core/src/elevenlabs-hearing.ts
 packages/core/src/elevenlabs.ts
 packages/core/src/empty-state.ts
@@ -113,6 +114,8 @@ packages/core/src/fragment/sliders.ts
 packages/core/src/free-models.ts
 packages/core/src/hands-free.ts
 packages/core/src/hands-free-view.ts
+packages/core/src/hearing-protocol.ts
+packages/core/src/hearing-vendors.ts
 packages/core/src/highlight.ts
 packages/core/src/hold-gesture.ts
 packages/core/src/host/aged-sessions.ts
@@ -165,6 +168,7 @@ packages/core/src/memory/pages-first.ts
 packages/core/src/memory/stages.ts
 packages/core/src/memory/watchdog.ts
 packages/core/src/mic-view.ts
+packages/core/src/mistral-hearing.ts
 packages/core/src/model-download.ts
 packages/core/src/model-list.ts
 packages/core/src/model-policy.ts
@@ -237,6 +241,7 @@ packages/core/src/session-meta.ts
 packages/core/src/slash-commands.ts
 packages/core/src/speakable.ts
 packages/core/src/speech-stream.ts
+packages/core/src/speech-vendor.ts
 packages/core/src/spoken-messages.ts
 packages/core/src/spoken-name.ts
 packages/core/src/spoken-notices.ts

@@ -3,6 +3,7 @@ import { describe, expect, it } from '@gjsify/unit';
 import {
   elevenLabsProblem,
   parseElevenLabsVoices,
+  speechAccess,
   speechNeedsKey,
   speechRequest,
   speechRoute,
@@ -13,11 +14,12 @@ import {
 
 const VOICE: SpeechProviderSettings = { provider: 'elevenlabs', voice: 'voice/1', voiceName: 'Anna' };
 const KEY = 'synthetic-key-0001';
+const ACCESS = speechAccess('elevenlabs', { key: KEY });
 
 export default async () => {
   await describe('an ElevenLabs request', async () => {
     await it('goes to the dialogue address for the v4 model, with the language and no context', async () => {
-      const request = speechRequest(VOICE, 'Hallo.', KEY, { language: 'de', previous: 'Davor.' });
+      const request = speechRequest(VOICE, 'Hallo.', ACCESS, { language: 'de', previous: 'Davor.' });
       expect(request.url).toBe(
         'https://api.elevenlabs.io/v1/text-to-dialogue/stream?output_format=pcm_24000',
       );
@@ -28,7 +30,7 @@ export default async () => {
       expect(request.redirect).toBe('error');
     });
     await it('goes to the voice for an older model, with the end of the sentence before', async () => {
-      const request = speechRequest({ ...VOICE, model: 'eleven_flash_v2_5' }, 'Hallo.', KEY, {
+      const request = speechRequest({ ...VOICE, model: 'eleven_flash_v2_5' }, 'Hallo.', ACCESS, {
         previous: `${'x'.repeat(200)}Ende.`,
       });
       expect(request.url).toBe(
@@ -43,7 +45,7 @@ export default async () => {
       for (const key of [null, 'secret\nwith a line', 'sécret']) {
         let problem: unknown;
         try {
-          speechRequest(VOICE, 'Hallo.', key);
+          speechRequest(VOICE, 'Hallo.', key === null ? null : speechAccess('elevenlabs', { key }));
         } catch (error) {
           problem = error;
         }

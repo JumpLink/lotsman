@@ -16,6 +16,7 @@ import {
   RETRY_AFTER_MS,
   speechAudio,
   speechIsLocal,
+  speechAccess,
   speechRequest,
   speechRoute,
   speechSettingsProblem,
@@ -100,7 +101,7 @@ export default async () => {
       expect('Authorization' in request.headers).toBe(false);
     });
     await it('posts to Mistral with the key in the header only', async () => {
-      const request = speechRequest(MISTRAL, 'Hallo.', 'k-123');
+      const request = speechRequest(MISTRAL, 'Hallo.', speechAccess('mistral', { key: 'k-123' }));
       expect(request.url).toBe(MISTRAL_SPEECH_URL);
       expect(request.headers['Authorization']).toBe('Bearer k-123');
       same(JSON.parse(request.body), {
@@ -110,6 +111,7 @@ export default async () => {
         response_format: 'wav',
       });
       expect(request.body.includes('k-123')).toBe(false);
+      expect(request.redirect).toBe('error');
     });
     await it('refuses Mistral without a key', async () => {
       expect(() => speechRequest(MISTRAL, 'Hallo.', null)).toThrow();

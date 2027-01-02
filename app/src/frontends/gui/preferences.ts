@@ -43,7 +43,11 @@ import {
   contextLimitChoices,
   contextLimitProblem,
   parseTokenCount,
-  elevenLabsHearing,
+  HEARING_VENDORS,
+  hearingProtocol,
+  VENDOR_NAMES,
+  type HearingVendor,
+  type SpeechVendor,
   speechSettingsProblem,
   type SpeechProviderId,
   type SpeechProviderSettings,
@@ -112,11 +116,15 @@ export interface PreferencesActions {
   readonly loadSpeech?: () => SpeechProviderSettings;
   /** Persist it; throws like `save`. */
   readonly saveSpeech?: (speech: SpeechProviderSettings) => { readonly backup: string | null };
-  /** Where a hosted provider's API key goes: the keyring, never the settings file. */
+  /** Who hears a conversation (ADR 0069); `null`: this device. Absent: no Listening group. */
+  readonly loadHearing?: () => HearingVendor | null;
+  /** Persist it; throws like `save`. */
+  readonly saveHearing?: (vendor: HearingVendor | null) => { readonly backup: string | null };
+  /** Where a service's API key goes, one for its hearing and its voice: the keyring, never the settings file. */
   readonly speechKeys?: {
-    lookup(provider: SpeechProviderId): Promise<string | null>;
-    store(provider: SpeechProviderId, key: string): Promise<void>;
-    clear(provider: SpeechProviderId): Promise<void>;
+    lookup(vendor: SpeechVendor): Promise<string | null>;
+    store(vendor: SpeechVendor, key: string): Promise<void>;
+    clear(vendor: SpeechVendor): Promise<void>;
   };
   /** The voices of the ElevenLabs account (ADR 0069). Absent: none can be chosen. */
   readonly speechVoices?: VoicesPageActions;
@@ -174,13 +182,15 @@ export interface PreferencesChat {
 /** What `select` did, so a caller never claims a write that did not happen. */
 export type SelectOutcome = 'chose' | 'unchanged' | 'refused' | 'failed' | 'missing';
 
-const serviceLine = () =>
+const hearingLine = () =>
   _(
-    'Who hears you in a conversation and reads the answers aloud. A profile marked local-only always stays on this device.',
+    'Who hears you in a hands-free conversation. Words you dictate by holding the button are always written down on this device, and a profile marked local-only never uses a service.',
   );
 
 const speechLine = () =>
-  _('Which voice reads the answers aloud. A server receives the text of every answer it speaks.');
+  _(
+    'Which voice reads the answers aloud. A server receives the text of every answer it speaks; a profile marked local-only always uses the local voice.',
+  );
 
 const patienceLine = () =>
   _(
@@ -188,15 +198,23 @@ const patienceLine = () =>
   );
 
 /** With a service that hears, which judges by the words. */
-const serviceTurnLine = () =>
-  _(
-    'How long a hands-free conversation waits before it sends what you said. ElevenLabs hears in your words whether you have finished; the time counts when it is not sure.',
+const serviceTurnLine = (service: string) =>
+  fmt(
+    _(
+      'How long a hands-free conversation waits before it sends what you said. {service} hears in your words whether you have finished; the time counts when it is not sure.',
+    ),
+    { service },
   );
 
-const serviceTurnSubtitle = (patience: Patience): string =>
-  fmt(_('Sends when your sentence sounds finished, after {seconds} s of silence at the latest.'), {
-    seconds: (elevenLabsHearing().silenceMs(patience) / 1000).toLocaleString(),
-  });
+const serviceTurnSubtitle = (vendor: HearingVendor, patience: Patience): string =>
+  fmt(
+    patience === 'long'
+      ? _('Waits longer when you pause in the middle of a thought, {seconds} s at most.')
+      : _('Sends when your sentence sounds finished, after {seconds} s of silence at the latest.'),
+    {
+      seconds: (hearingProtocol(vendor).silenceMs(patience) / 1000).toLocaleString(),
+    },
+  );
 
 /** The seconds are `patienceTimes` in core: a finished sentence, then one that breaks off. */
 const patienceRows = (): ReadonlyArray<{ patience: Patience; title: string; subtitle: string }> =>
@@ -215,21 +233,31 @@ const patienceRows = (): ReadonlyArray<{ patience: Patience; title: string; subt
     };
   });
 
-const ELEVENLABS = 'elevenlabs' satisfies SpeechProviderId;
-
-/** Hearing and voice in one choice (ADR 0069). */
-const serviceRows = (): ReadonlyArray<{ service: boolean; title: string; subtitle: string }> => [
+/** Where each is, what it costs and what it keeps, as the vendors said on 2027-01-02 (ADR 0069). */
+const hearingRows = (): ReadonlyArray<{ vendor: HearingVendor | null; title: string; subtitle: string }> => [
   {
-    service: false,
+    vendor: null,
     title: _('On this device'),
-    subtitle: _('What you say stays here. The voice below reads the answers.'),
+    subtitle: _('What you say stays here. Costs nothing.'),
   },
   {
-    service: true,
-    title: _('ElevenLabs'),
+    vendor: 'elbic',
+    title: _('elbic (recommended)'),
     subtitle: _(
-      'Answers sooner, with natural voices. ElevenLabs hears you while a conversation listens, and gets every answer it reads. About $0.22 per hour of listening and $0.04 per 1,000 characters read. Needs an API key.',
+      'From Berlin, hears you on servers in Italy and Finland. €0.48 per hour plus VAT. Deletes what it heard afterwards.',
     ),
+  },
+  {
+    vendor: 'mistral',
+    title: VENDOR_NAMES.mistral,
+    subtitle: _(
+      'From Paris, does not promise where its servers are. About €0.41 per hour. Keeps what it heard for 30 days to look for abuse.',
+    ),
+  },
+  {
+    vendor: 'elevenlabs',
+    title: VENDOR_NAMES.elevenlabs,
+    subtitle: _('From the US, may store what it heard there. About $0.22 per hour.'),
   },
 ];
 
@@ -238,6 +266,13 @@ const speechRows = (): ReadonlyArray<{ provider: SpeechProviderId; title: string
     provider: 'local',
     title: _('Local voice'),
     subtitle: _('Speaks on this computer. Nothing leaves it.'),
+  },
+  {
+    provider: 'elevenlabs',
+    title: _('ElevenLabs (hosted)'),
+    subtitle: _(
+      'Natural voices that start fast. ElevenLabs receives the text of each answer, for about $0.04 per 1,000 characters. Needs an API key.',
+    ),
   },
   {
     provider: 'pocket',
@@ -250,6 +285,34 @@ const speechRows = (): ReadonlyArray<{ provider: SpeechProviderId; title: string
     subtitle: _('Voxtral TTS. Mistral receives the text of each answer. Needs an API key.'),
   },
 ];
+
+/** One row per choice, one of them active. Gives back what brings them in line with `active`. */
+function radioRows(
+  group: Adw.PreferencesGroup,
+  choices: ReadonlyArray<{
+    title: string;
+    subtitle: string;
+    active: () => boolean;
+    choose: () => void;
+  }>,
+): () => void {
+  let first: Gtk.CheckButton | null = null;
+  const checks = choices.map(({ title, subtitle, active, choose }) => {
+    const check = new Gtk.CheckButton({ valign: Gtk.Align.CENTER, active: active() });
+    if (first) check.set_group(first);
+    else first = check;
+    const row = new Adw.ActionRow({ title, subtitle, useMarkup: false, activatableWidget: check });
+    row.add_prefix(check);
+    check.connect('toggled', () => {
+      if (check.active && !active()) choose();
+    });
+    group.add(row);
+    return { check, active };
+  });
+  return () => {
+    for (const { check, active } of checks) if (active()) check.active = true;
+  };
+}
 
 const namingLine = () =>
   _(
@@ -1203,10 +1266,10 @@ export class PreferencesDialog {
       current = DEFAULT_PATIENCE;
     }
     const group = new Adw.PreferencesGroup({ title: _('Conversation'), description: patienceLine() });
-    const described: Array<(service: boolean) => void> = [
-      (service) => group.set_description(service ? serviceTurnLine() : patienceLine()),
+    const described: Array<(vendor: HearingVendor | null) => void> = [
+      (vendor) => group.set_description(vendor ? serviceTurnLine(VENDOR_NAMES[vendor]) : patienceLine()),
     ];
-    this.#describePauses = (service) => described.forEach((describe) => describe(service));
+    this.#describePauses = (vendor) => described.forEach((describe) => describe(vendor));
     let first: Gtk.CheckButton | null = null;
     for (const choice of patienceRows()) {
       const check = new Gtk.CheckButton({ valign: Gtk.Align.CENTER, active: choice.patience === current });
@@ -1233,8 +1296,8 @@ export class PreferencesDialog {
         }
         this.#showNoteLater();
       });
-      described.push((service) =>
-        row.set_subtitle(service ? serviceTurnSubtitle(choice.patience) : choice.subtitle),
+      described.push((vendor) =>
+        row.set_subtitle(vendor ? serviceTurnSubtitle(vendor, choice.patience) : choice.subtitle),
       );
       group.add(row);
     }
@@ -1288,33 +1351,31 @@ export class PreferencesDialog {
   }
 
   /** The pauses in the words that are true for who hears: a service, or this device. */
-  #describePauses: (service: boolean) => void = () => undefined;
+  #describePauses: (vendor: HearingVendor | null) => void = () => undefined;
 
   /**
-   * Who hears and who speaks. First one choice for both, on this device or through ElevenLabs (ADR 0069), with a
-   * switch to take only the voice from there; then, for a conversation on this device, the voice alone (ADR 0022):
-   * local, a Pocket server, or Mistral. Only the rows of what is chosen are shown, and keys go to the keyring only.
+   * Who hears a conversation (ADR 0069) and which voice reads the answers (ADR 0022): two choices. Only the rows
+   * of what is chosen are shown. A key serves both, so it is asked for once: where it is needed first.
    */
   #speechGroups(): Adw.PreferencesGroup[] {
-    const { loadSpeech, saveSpeech, speechKeys, speechVoices } = this.#actions;
-    if (!loadSpeech || !saveSpeech) return [];
-    let current: SpeechProviderSettings;
-    try {
-      current = loadSpeech();
-    } catch {
-      current = { provider: 'local' };
-    }
-    const both = new Adw.PreferencesGroup({ title: _('Listening and Voice'), description: serviceLine() });
-    const group = new Adw.PreferencesGroup({ title: _('Voice'), description: speechLine() });
-    const save = (next: SpeechProviderSettings) => {
-      if (this.#readOnly) return;
-      const problem = speechSettingsProblem(next);
+    const { loadSpeech, saveSpeech, loadHearing, saveHearing, speechKeys } = this.#actions;
+    const load = <T>(read: (() => T) | undefined, otherwise: T): T => {
       try {
-        const { backup } = saveSpeech(next);
+        return read ? read() : otherwise;
+      } catch {
+        return otherwise;
+      }
+    };
+    let hearing = load(loadHearing, null);
+    let speech = load<SpeechProviderSettings>(loadSpeech, { provider: 'local' });
+    const shows: Array<() => void> = [];
+    const store = (write: () => { readonly backup: string | null }, problem: string | null): void => {
+      if (this.#readOnly) return;
+      try {
+        const { backup } = write();
         if (backup !== null) this.#backup = backup;
-        current = next;
         this.#error = problem;
-        showRows();
+        for (const show of shows) show();
       } catch (error) {
         this.#error = fmt(_('Could not save your choice: {reason}'), {
           reason: error instanceof Error ? error.message : String(error),
@@ -1322,152 +1383,142 @@ export class PreferencesDialog {
       }
       this.#showNoteLater();
     };
-    const rows: Array<() => void> = [];
-    const showRows = (): void => rows.forEach((show) => show());
-    const shownFor = (
-      row: Gtk.Widget,
-      provider: SpeechProviderId | SpeechProviderId[],
-      update?: () => void,
-    ) =>
-      void rows.push(() => {
-        row.visible = [provider].flat().includes(current.provider);
+    const groups: Adw.PreferencesGroup[] = [];
+    const keyRow = (group: Adw.PreferencesGroup, vendor: SpeechVendor, needed: () => boolean): void => {
+      if (!speechKeys) return;
+      const { row, refresh } = this.#keyRow(speechKeys, vendor);
+      shows.push(() => {
+        row.visible = needed();
+        if (row.visible) refresh();
+      });
+      group.add(row);
+    };
+    if (saveHearing) {
+      const group = new Adw.PreferencesGroup({ title: _('Listening'), description: hearingLine() });
+      const choose = (vendor: HearingVendor | null) =>
+        store(() => {
+          const result = saveHearing(vendor);
+          hearing = vendor;
+          return result;
+        }, null);
+      shows.push(
+        radioRows(
+          group,
+          hearingRows().map(({ vendor, ...row }) => ({
+            ...row,
+            active: () => hearing === vendor,
+            choose: () => choose(vendor),
+          })),
+        ),
+      );
+      for (const vendor of HEARING_VENDORS) keyRow(group, vendor, () => hearing === vendor);
+      shows.push(() => this.#describePauses(hearing));
+      groups.push(group);
+    }
+    if (saveSpeech) {
+      const group = new Adw.PreferencesGroup({ title: _('Voice'), description: speechLine() });
+      const save = (next: SpeechProviderSettings): void =>
+        store(() => {
+          const result = saveSpeech(next);
+          speech = next;
+          return result;
+        }, speechSettingsProblem(next));
+      shows.push(
+        radioRows(
+          group,
+          speechRows().map(({ provider, ...row }) => ({
+            ...row,
+            active: () => speech.provider === provider,
+            choose: () => {
+              // The voice belongs to one provider: a Pocket voice name means nothing to Mistral.
+              const { voice: _voice, voiceName: _name, model: _model, ...rest } = speech;
+              save({ ...rest, provider });
+            },
+          })),
+        ),
+      );
+      for (const vendor of ['elevenlabs', 'mistral'] as const)
+        keyRow(group, vendor, () => speech.provider === vendor && hearing !== vendor);
+      this.#voiceRows(group, () => speech, save, shows);
+      groups.push(group);
+    }
+    for (const show of shows) show();
+    return groups;
+  }
+
+  /** What belongs to one voice: ElevenLabs' list, Pocket's address, a name typed for Pocket or Mistral. */
+  #voiceRows(
+    group: Adw.PreferencesGroup,
+    current: () => SpeechProviderSettings,
+    save: (next: SpeechProviderSettings) => void,
+    shows: Array<() => void>,
+  ): void {
+    const { speechVoices } = this.#actions;
+    const shownFor = (row: Gtk.Widget, providers: readonly SpeechProviderId[], update?: () => void) =>
+      void shows.push(() => {
+        row.visible = providers.includes(current().provider);
         update?.();
       });
-    /** Another provider: its voice, and who hears, are chosen anew. A Pocket voice name means nothing to Mistral. */
-    const change = (provider: SpeechProviderId): void => {
-      if (current.provider === provider) return;
-      const { voice: _voice, voiceName: _name, model: _model, hears: _hears, ...rest } = current;
-      save({ ...rest, provider, ...(provider === ELEVENLABS ? { hears: true } : {}) });
-    };
-    const radios = (
-      into: Adw.PreferencesGroup,
-      choices: ReadonlyArray<{
-        title: string;
-        subtitle: string;
-        active: () => boolean;
-        choose: () => void;
-      }>,
-    ): void => {
-      let first: Gtk.CheckButton | null = null;
-      for (const { title, subtitle, active, choose } of choices) {
-        const check = new Gtk.CheckButton({ valign: Gtk.Align.CENTER, active: active() });
-        if (first) check.set_group(first);
-        else first = check;
-        const row = new Adw.ActionRow({ title, subtitle, useMarkup: false, activatableWidget: check });
-        row.add_prefix(check);
-        check.connect('toggled', () => {
-          if (check.active && !active()) choose();
-        });
-        rows.push(() => {
-          if (active()) check.active = true;
-        });
-        into.add(row);
-      }
-    };
-    radios(
-      both,
-      serviceRows().map(({ service, title, subtitle }) => ({
-        title,
-        subtitle,
-        active: () => (current.provider === ELEVENLABS) === service,
-        choose: () => change(service ? ELEVENLABS : 'local'),
-      })),
-    );
-    if (speechKeys) both.add(this.#keyRow(speechKeys, ELEVENLABS, shownFor));
     if (speechVoices) {
       const chosen = new Adw.ActionRow({ title: _('Voice'), useMarkup: false, activatable: true });
       chosen.add_suffix(new Gtk.Image({ iconName: 'go-next-symbolic' }));
       chosen.connect('activated', () => {
         this.#dialog?.push_subpage(
-          voicesPage(speechVoices, current.voice ?? null, ({ id, name }) =>
-            save({ ...current, voice: id, voiceName: name }),
+          voicesPage(speechVoices, current().voice ?? null, ({ id, name }) =>
+            save({ ...current(), voice: id, voiceName: name }),
           ),
         );
       });
-      shownFor(chosen, ELEVENLABS, () =>
+      shownFor(chosen, ['elevenlabs'], () =>
         chosen.set_subtitle(
-          current.voiceName ?? current.voice ?? _('None chosen yet. Until then the local voice speaks.'),
+          current().voiceName ?? current().voice ?? _('None chosen yet. Until then the local voice speaks.'),
         ),
       );
-      both.add(chosen);
+      group.add(chosen);
     }
-    const hears = new Adw.SwitchRow({
-      title: _('Listen through ElevenLabs'),
-      subtitle: _(
-        'Off: only the voice comes from there. Words you dictate by holding the button never go there.',
-      ),
-      active: current.hears === true,
-    });
-    hears.connect('notify::active', () => {
-      if (current.provider !== ELEVENLABS || hears.active === (current.hears === true)) return;
-      const { hears: _old, ...rest } = current;
-      save(hears.active ? { ...rest, hears: true } : rest);
-    });
-    shownFor(hears, ELEVENLABS, () => {
-      hears.active = current.hears === true;
-      this.#describePauses(current.hears === true);
-    });
-    both.add(hears);
-
-    radios(
-      group,
-      speechRows().map(({ provider, title, subtitle }) => ({
-        title,
-        subtitle,
-        active: () => current.provider === provider,
-        choose: () => change(provider),
-      })),
-    );
     const url = new Adw.EntryRow({
       title: _('Pocket server address, such as http://192.168.1.20:8020'),
-      text: current.url ?? '',
+      text: current().url ?? '',
       showApplyButton: true,
     });
     url.connect('apply', () => {
       const text = url.get_text().trim();
-      const { url: _old, ...rest } = current;
+      const { url: _old, ...rest } = current();
       save(text === '' ? rest : { ...rest, url: text });
     });
-    shownFor(url, 'pocket');
+    shownFor(url, ['pocket']);
     group.add(url);
     const voice = new Adw.EntryRow({
       title: _("Voice (empty: the server's default)"),
-      text: current.voice ?? '',
+      text: current().voice ?? '',
       showApplyButton: true,
     });
     voice.connect('apply', () => {
       const text = voice.get_text().trim();
-      const { voice: _old, ...rest } = current;
+      const { voice: _old, ...rest } = current();
       save(text === '' ? rest : { ...rest, voice: text });
     });
     // Each provider has voices of its own: the name typed for one is not shown for the next.
-    shownFor(voice, ['pocket', 'mistral'], () => voice.set_text(current.voice ?? ''));
+    shownFor(voice, ['pocket', 'mistral'], () => voice.set_text(current().voice ?? ''));
     group.add(voice);
-    if (speechKeys) group.add(this.#keyRow(speechKeys, 'mistral', shownFor));
-    shownFor(group, ['local', 'pocket', 'mistral']);
-    showRows();
-    return [both, group];
   }
 
-  /** A hosted provider's API key: it goes into the keyring and never comes back into the window. */
+  /** A service's API key: it goes into the keyring and never comes back into the window. */
   #keyRow(
     keys: NonNullable<PreferencesActions['speechKeys']>,
-    provider: 'elevenlabs' | 'mistral',
-    shownFor: (row: Gtk.Widget, provider: SpeechProviderId) => void,
-  ): Adw.PasswordEntryRow {
-    const title = (stored: boolean): string => {
-      if (provider === 'mistral')
-        return stored ? _('Mistral API key (stored in the keyring)') : _('Mistral API key');
-      return stored ? _('ElevenLabs API key (stored in the keyring)') : _('ElevenLabs API key');
-    };
+    vendor: SpeechVendor,
+  ): { readonly row: Adw.PasswordEntryRow; readonly refresh: () => void } {
+    const service = VENDOR_NAMES[vendor];
+    const title = (stored: boolean): string =>
+      fmt(stored ? _('{service} API key (stored in the keyring)') : _('{service} API key'), { service });
     const row = new Adw.PasswordEntryRow({ title: title(false), showApplyButton: true });
-    void keys.lookup(provider).then((stored) => {
-      if (stored) row.set_title(title(true));
-    });
+    // Asked each time the row is shown: the same key may have been typed for the other choice.
+    const refresh = (): void =>
+      void keys.lookup(vendor).then((stored) => row.set_title(title(Boolean(stored))));
     row.connect('apply', () => {
       const text = row.get_text().trim();
       row.set_text('');
-      const done = text === '' ? keys.clear(provider) : keys.store(provider, text);
+      const done = text === '' ? keys.clear(vendor) : keys.store(vendor, text);
       done.then(
         () => {
           row.set_title(title(text !== ''));
@@ -1482,8 +1533,7 @@ export class PreferencesDialog {
           ),
       );
     });
-    shownFor(row, provider);
-    return row;
+    return { row, refresh };
   }
 
   #showNoteLater(): void {

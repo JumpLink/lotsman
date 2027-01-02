@@ -1,5 +1,6 @@
 /**
- * `frontends/gui/speech-keyring.ts` — the one secret lotsman keeps: a hosted speech provider's API key,
+ * `frontends/gui/speech-keyring.ts` — the one secret lotsman keeps: the API key of a hosted speech service, for its voice and its
+ * hearing alike,
  * in the desktop keyring through libsecret (ADR 0009 point 6, ADR 0022).
  *
  * **Never in a file, never in a log.** The key goes from the password row straight into the keyring and
@@ -10,13 +11,13 @@
  * `gi://Secret` is imported dynamically so the bundle starts on a host without libsecret's typelib.
  */
 
-import type { SpeechProviderId } from '@lotsman/core';
+import { speechAccess, type SpeechAccess, type SpeechVendor } from '@lotsman/core';
 
 /** The part of the keyring the app needs; a map in the tests. */
 export interface SpeechKeyring {
-  lookup(provider: SpeechProviderId): Promise<string | null>;
-  store(provider: SpeechProviderId, key: string): Promise<void>;
-  clear(provider: SpeechProviderId): Promise<void>;
+  lookup(provider: SpeechVendor): Promise<string | null>;
+  store(provider: SpeechVendor, key: string): Promise<void>;
+  clear(provider: SpeechVendor): Promise<void>;
 }
 
 const SCHEMA_NAME = 'eu.jumplink.Lotsman.SpeechKey';
@@ -79,7 +80,7 @@ export function cachedKeyring(load: () => Promise<SpeechKeyring> = loadKeyring):
   readonly available: () => Promise<boolean>;
 } {
   let keyring: Promise<SpeechKeyring | null> | null = null;
-  const cache = new Map<SpeechProviderId, string | null>();
+  const cache = new Map<SpeechVendor, string | null>();
   const get = () => (keyring ??= load().catch(() => null));
   return {
     available: async () => (await get()) !== null,
@@ -104,3 +105,11 @@ export function cachedKeyring(load: () => Promise<SpeechKeyring> = loadKeyring):
     },
   };
 }
+
+/** What an engine gets instead of a key: the headers of a request, asked for anew each time (ADR 0069). */
+export const storedAccess =
+  (keys: Pick<SpeechKeyring, 'lookup'>) =>
+  async (vendor: SpeechVendor): Promise<SpeechAccess> => {
+    const key = await keys.lookup(vendor);
+    return speechAccess(vendor, key === null ? 'not-connected' : { key });
+  };

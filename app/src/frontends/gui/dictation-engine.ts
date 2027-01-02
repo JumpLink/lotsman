@@ -25,7 +25,13 @@ import type {
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 
-import { elevenLabsHearing, hostedConversationEngine, type OpenHearingSocket } from '@lotsman/core';
+import {
+  hearingProtocol,
+  hostedConversationEngine,
+  type HearingVendor,
+  type OpenHearingSocket,
+  type SpeechAccessSource,
+} from '@lotsman/core';
 
 import { _, fmt } from '../../i18n.ts';
 import { spokenLanguage } from './speech-engine.ts';
@@ -547,8 +553,9 @@ function runFbcli(onFailed: () => void): void {
 export function withHostedHearing(
   dictation: AppDictation,
   deps: {
-    readonly chosen: () => boolean;
-    readonly key: () => Promise<string | null>;
+    /** `null`: this device. Read at the start of a conversation, and before everything that is sent. */
+    readonly chosen: () => HearingVendor | null;
+    readonly access: SpeechAccessSource;
     /** For a stand-in; default the service itself. */
     readonly api?: string;
     readonly open?: OpenHearingSocket;
@@ -559,8 +566,8 @@ export function withHostedHearing(
   return {
     ...dictation,
     conversation: hostedConversationEngine(conversation, {
-      protocol: elevenLabsHearing(deps.api),
-      key: deps.key,
+      protocol: (vendor) => hearingProtocol(vendor, deps.api),
+      access: deps.access,
       open: deps.open ?? openHearingSocket,
       chosen: deps.chosen,
       language: spokenLanguage,

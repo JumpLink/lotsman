@@ -2,7 +2,14 @@ import { createServer } from 'node:net';
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { elevenLabsHearing, HostedRecognizer, type StreamingFrame } from '@lotsman/core';
+import {
+  HEARING_VENDORS,
+  hearingProtocol,
+  HostedRecognizer,
+  speechAccess,
+  type HearingVendor,
+  type StreamingFrame,
+} from '@lotsman/core';
 
 import { openHearingSocket } from '../../../src/frontends/gui/hearing-socket.ts';
 import { FAKE_KEY } from '../../support/fake-elevenlabs.ts';
@@ -14,15 +21,14 @@ export default async () => {
   if (!('imports' in globalThis)) return;
   const { fakeHearingServer } = await import('../../support/fake-hearing-server.ts');
 
-  const recognizer = (api: string, key: string, notices: string[] = []) =>
+  const recognizer = (api: string, key: string, vendor: HearingVendor = 'elevenlabs') =>
     new HostedRecognizer({
-      protocol: elevenLabsHearing(api),
-      key: async () => key,
+      protocol: hearingProtocol(vendor, api),
+      access: async () => speechAccess(vendor, { key }),
       open: openHearingSocket,
       chosen: () => true,
       patience: 'normal',
       local: async () => null,
-      onNotice: (message) => notices.push(message),
     });
   const hear = async (hearing: HostedRecognizer, loud: boolean, chunks: number): Promise<StreamingFrame> => {
     let frame: StreamingFrame = { text: '', endpoint: false };
@@ -42,42 +48,47 @@ export default async () => {
   };
 
   await describe('hearing over a real socket', async () => {
-    await it('sends audio and gets words, with the key in the header only', async () => {
-      const server = await fakeHearingServer();
-      try {
-        server.script.says.push('Guten Morgen zusammen.');
-        const hearing = recognizer(server.url, FAKE_KEY);
-        await hear(hearing, true, 3);
-        expect((await hear(hearing, false, 12)).text).toBe('Guten Morgen zusammen.');
-        expect(server.asked.length).toBe(1);
-        expect(server.asked[0]!.rightKey).toBe(true);
-        expect(server.asked[0]!.url.includes(FAKE_KEY)).toBe(false);
-        // Lost and found again.
-        hearing.reset();
-        server.script.says.push('Noch da.');
-        server.cut();
-        await hear(hearing, true, 2);
-        expect((await hear(hearing, false, 25)).text).toBe('Noch da.');
-        hearing.close();
-      } finally {
-        server.close();
-      }
-    });
-    await it('a wrong key and a dead address end with a sentence that shows neither', async () => {
-      const server = await fakeHearingServer();
-      try {
-        for (const api of [server.url, 'http://127.0.0.1:1']) {
-          const hearing = recognizer(api, 'synthetic-key-0002');
-          await sleep(300);
-          const message = reason(() => hearing.accept(new Float32Array(160)));
-          expect(message.includes('ElevenLabs')).toBe(true);
-          expect(message.includes('synthetic') || message.includes('127.0.0.1')).toBe(false);
+    for (const vendor of HEARING_VENDORS) {
+      await it(`${vendor}: sends audio and gets words, with the key in the header only`, async () => {
+        const server = await fakeHearingServer(vendor);
+        try {
+          server.script.says.push('Guten Morgen zusammen.');
+          const hearing = recognizer(server.url, FAKE_KEY, vendor);
+          await hear(hearing, true, 3);
+          expect((await hear(hearing, false, 15)).text).toBe('Guten Morgen zusammen.');
+          expect(server.asked.length).toBe(1);
+          expect(server.asked[0]!.rightKey).toBe(true);
+          expect(server.asked[0]!.url.includes(FAKE_KEY)).toBe(false);
+          // Lost and found again.
+          hearing.reset();
+          server.script.says.push('Noch da.');
+          server.cut();
+          await hear(hearing, true, 2);
+          expect((await hear(hearing, false, 25)).text).toBe('Noch da.');
           hearing.close();
+        } finally {
+          server.close();
         }
-      } finally {
-        server.close();
-      }
-    });
+      });
+      await it(`${vendor}: a wrong key is told from a dead address, and neither is shown`, async () => {
+        const server = await fakeHearingServer(vendor);
+        try {
+          for (const [api, why] of [
+            [server.url, 'does not accept the API key'],
+            ['http://127.0.0.1:1', 'cannot be reached'],
+          ] as const) {
+            const hearing = recognizer(api, 'synthetic-key-0002', vendor);
+            await sleep(300);
+            const message = reason(() => hearing.accept(new Float32Array(160)));
+            expect(message.includes(why)).toBe(true);
+            expect(message.includes('synthetic') || message.includes('127.0.0.1')).toBe(false);
+            hearing.close();
+          }
+        } finally {
+          server.close();
+        }
+      });
+    }
     await it('the key does not follow a redirect to another server', async () => {
       const listen = async (answer: () => string) => {
         const got: string[] = [];

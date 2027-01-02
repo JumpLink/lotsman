@@ -29,6 +29,7 @@ import { ELEVENLABS_SAMPLE_RATE, elevenLabsSpeechRequest } from './elevenlabs.ts
 import { _, fmt } from './i18n.ts';
 import type { SpeechEngine, SpeechSynthesisLike, SpeechUtteranceLike } from './read-aloud.ts';
 import { PieceBuffer, within } from './speech-stream.ts';
+import { speechAccess, type SpeechAccess, type SpeechVendor } from './speech-vendor.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 import type { VoiceSetup } from './voice-setup.ts';
 
@@ -48,11 +49,6 @@ export interface SpeechProviderSettings {
   readonly voiceName?: string;
   /** `mistral` and `elevenlabs`: the model id; absent: `MISTRAL_SPEECH_MODEL`, `ELEVENLABS_SPEECH_MODEL`. */
   readonly model?: string;
-  /**
-   * `elevenlabs`: the same service hears the conversation too (ADR 0069). Absent: this device does; the
-   * microphone is never handed over by a choice made for the voice.
-   */
-  readonly hears?: boolean;
 }
 
 export const LOCAL_SPEECH: SpeechProviderSettings = { provider: 'local' };
@@ -68,8 +64,8 @@ export function isSpeechProvider(value: unknown): value is SpeechProviderId {
   return typeof value === 'string' && (SPEECH_PROVIDERS as readonly string[]).includes(value);
 }
 
-/** Whether the provider needs an API key from the keyring. */
-export function speechNeedsKey(provider: SpeechProviderId): boolean {
+/** Whether the provider knows the person by a credential from the keyring. */
+export function speechNeedsKey(provider: SpeechProviderId): provider is SpeechProviderId & SpeechVendor {
   return provider === 'mistral' || provider === 'elevenlabs';
 }
 
@@ -130,16 +126,20 @@ export interface SpeechContext {
   readonly language?: string | undefined;
 }
 
-/** The HTTP request for one sentence. Throws when a key is needed and there is none. */
+/** The HTTP request for one sentence. Throws when access is needed and there is none. */
 export function speechRequest(
   settings: SpeechProviderSettings,
   text: string,
-  key: string | null,
+  access: SpeechAccess | null,
   context: SpeechContext = {},
 ): SpeechRequest {
   const voice = settings.voice?.trim() || undefined;
+  const allowed = (vendor: SpeechVendor): SpeechAccess => access ?? speechAccess(vendor, 'not-connected');
   if (settings.provider === 'elevenlabs')
-    return elevenLabsSpeechRequest({ text, voice: voice ?? '', model: settings.model, ...context }, key);
+    return elevenLabsSpeechRequest(
+      { text, voice: voice ?? '', model: settings.model, ...context },
+      allowed('elevenlabs'),
+    );
   if (settings.provider === 'pocket') {
     const base = (settings.url ?? '').trim().replace(/\/+$/, '');
     return {
@@ -150,17 +150,17 @@ export function speechRequest(
     };
   }
   if (settings.provider === 'mistral') {
-    if (!key) throw new Error(_('no API key is stored for Mistral'));
     return {
       url: MISTRAL_SPEECH_URL,
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      headers: { 'Content-Type': 'application/json', ...allowed('mistral').headers },
       body: JSON.stringify({
         model: settings.model?.trim() || MISTRAL_SPEECH_MODEL,
         input: text,
         ...(voice ? { voice_id: voice } : {}),
         response_format: 'wav',
       }),
+      redirect: 'error',
     };
   }
   throw new Error('the local voice makes no request');

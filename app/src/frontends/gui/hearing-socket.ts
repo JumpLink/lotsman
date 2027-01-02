@@ -27,6 +27,9 @@ function gi(): Gi {
   return libraries;
 }
 
+/** Between two questions whether the other end is there, and the time it has for an answer. */
+const PING_SECONDS = 5;
+
 export const openHearingSocket: OpenHearingSocket = ({ url, headers }, on): HearingSocket => {
   const { Gio, GLib, Soup } = gi();
   const session = new Soup.Session();
@@ -40,7 +43,10 @@ export const openHearingSocket: OpenHearingSocket = ({ url, headers }, on): Hear
   const end = (): void => {
     if (over) return;
     over = true;
-    on.closed();
+    const code = socket?.get_close_code();
+    // No status: nobody answered. A code of 0: the connection was cut without a word.
+    const status = message.get_status();
+    on.closed(socket ? { code } : { status: status === Soup.Status.NONE ? undefined : status });
   };
   session.websocket_connect_async(message, null, null, GLib.PRIORITY_DEFAULT, cancel, (_session, result) => {
     try {
@@ -49,6 +55,9 @@ export const openHearingSocket: OpenHearingSocket = ({ url, headers }, on): Hear
       return end();
     }
     if (over) return socket.close(Soup.WebsocketCloseCode.NORMAL, null);
+    // A network that is gone without a word is found by asking, also while nobody speaks.
+    socket.keepalive_interval = PING_SECONDS;
+    if ('keepalive_pong_timeout' in socket) socket.keepalive_pong_timeout = PING_SECONDS;
     const decoder = new TextDecoder();
     socket.connect('message', (_socket, type, data) => {
       if (!over && type === Soup.WebsocketDataType.TEXT) on.message(decoder.decode(data.toArray()));

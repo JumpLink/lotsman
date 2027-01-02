@@ -253,6 +253,7 @@ import speakable from './unit/core/speakable.test.ts';
 import readAloud from './unit/core/read-aloud.test.ts';
 import elevenLabs from './unit/core/elevenlabs.test.ts';
 import hearingSocket from './unit/core/hearing-socket.test.ts';
+import hearingVendors from './unit/core/hearing-vendors.test.ts';
 import hostedHearing from './unit/core/hosted-hearing.test.ts';
 import hostedSpeech from './unit/core/hosted-speech.test.ts';
 import speechStream from './unit/core/speech-stream.test.ts';
@@ -536,6 +537,7 @@ run({
   readAloud,
   elevenLabs,
   hearingSocket,
+  hearingVendors,
   hostedHearing,
   hostedSpeech,
   speechStream,

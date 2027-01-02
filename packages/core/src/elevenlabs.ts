@@ -10,6 +10,13 @@
  */
 
 import { _, fmt } from './i18n.ts';
+import {
+  creditUsedUp,
+  speechRefusal,
+  SpeechRefused,
+  VENDOR_NAMES,
+  type SpeechAccess,
+} from './speech-vendor.ts';
 
 export const ELEVENLABS_API = 'https://api.elevenlabs.io';
 export const ELEVENLABS_SPEECH_MODEL = 'eleven_v4_turbo';
@@ -17,18 +24,6 @@ export const ELEVENLABS_SPEECH_MODEL = 'eleven_v4_turbo';
 export const ELEVENLABS_SAMPLE_RATE = 24_000;
 /** Enough for the melody; the dialogue endpoint allows no more. */
 const PREVIOUS_TEXT_MAX = 100;
-
-/** The service said no: asking once more changes nothing. */
-export class SpeechRefused extends Error {
-  override readonly name = 'SpeechRefused';
-}
-
-/** The account's key as a header. Throws in words of our own: an HTTP client may quote a value it rejects. */
-export function elevenLabsHeaders(key: string | null): Record<string, string> {
-  if (!key) throw new SpeechRefused(_('no API key is stored for ElevenLabs'));
-  if (!/^[\x21-\x7e]+$/.test(key)) throw new SpeechRefused(_('the stored API key is not valid'));
-  return { 'xi-api-key': key };
-}
 
 export interface ElevenLabsSentence {
   readonly text: string;
@@ -47,7 +42,7 @@ function speaksDialogue(model: string): boolean {
 
 export function elevenLabsSpeechRequest(
   sentence: ElevenLabsSentence,
-  key: string | null,
+  access: SpeechAccess,
   api = ELEVENLABS_API,
 ): {
   url: string;
@@ -68,7 +63,7 @@ export function elevenLabsSpeechRequest(
       : `${api}/v1/text-to-speech/${encodeURIComponent(sentence.voice)}/stream?${format}`,
     method: 'POST',
     // Kept open: the next sentence then needs no new connection.
-    headers: { 'Content-Type': 'application/json', Connection: 'keep-alive', ...elevenLabsHeaders(key) },
+    headers: { 'Content-Type': 'application/json', Connection: 'keep-alive', ...access.headers },
     body: JSON.stringify(
       dialogue
         ? { inputs: [{ text: sentence.text, voice_id: sentence.voice }], model_id: model, ...language }
@@ -86,14 +81,14 @@ export function elevenLabsSpeechRequest(
 
 /** What a status other than 200 means, in the person's words. `body` is only searched for known codes. */
 export function elevenLabsProblem(status: number, body = ''): Error {
-  if (/quota_exceeded|insufficient_credits/.test(body) || status === 402)
-    return new SpeechRefused(_('the credit of the ElevenLabs account is used up'));
-  if (/missing_permissions/.test(body))
-    return new SpeechRefused(_('the API key does not allow this at ElevenLabs'));
-  if (status === 401 || status === 403) return new SpeechRefused(_('ElevenLabs does not accept the API key'));
+  const service = VENDOR_NAMES.elevenlabs;
+  if (/quota_exceeded|insufficient_credits/.test(body)) return creditUsedUp(service);
+  if (/missing_permissions/.test(body)) return speechRefusal(service, 403)!;
+  // The service says 403 for a key it does not know, too.
+  if (status === 403) return speechRefusal(service, 401)!;
   if (status === 404 || /voice_not_found/.test(body))
     return new SpeechRefused(_('ElevenLabs does not know this voice any more'));
-  if (status === 429) return new SpeechRefused(_('too many requests to ElevenLabs at once'));
+  if (status === 401 || status === 402 || status === 429) return speechRefusal(service, status)!;
   const text = fmt(_('ElevenLabs answered with error {status}'), { status });
   return status >= 400 && status < 500 ? new SpeechRefused(text) : new Error(text);
 }

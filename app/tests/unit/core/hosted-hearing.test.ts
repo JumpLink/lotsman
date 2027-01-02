@@ -1,13 +1,15 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import {
-  elevenLabsHearing,
+  HEARING_VENDORS,
+  hearingProtocol,
   handsFree,
   HEARING_TICK_MS,
   hostedConversationEngine,
   HostedRecognizer,
-  pcm16,
+  speechAccess,
   wordsAfter,
+  type HearingVendor,
   type ConversationEngine,
   type StreamingFrame,
   type StreamingRecognizer,
@@ -52,9 +54,10 @@ function localFake(text: string) {
 
 function setup(
   says: string[],
-  options: { local?: string; loading?: Promise<void>; key?: string | null } = {},
+  options: { local?: string; loading?: Promise<void>; key?: string | null; vendor?: HearingVendor } = {},
 ) {
-  const script = hearingScript(says);
+  const { vendor = 'elevenlabs', key = 'synthetic-key-0001' } = options;
+  const script = hearingScript(says, vendor);
   const { state, connect } = fakeSockets(script);
   const local = localFake(options.local ?? '');
   const notices: string[] = [];
@@ -62,8 +65,8 @@ function setup(
   let changes = 0;
   let chosen = true;
   const recognizer = new HostedRecognizer({
-    protocol: elevenLabsHearing('http://127.0.0.1:1'),
-    key: async () => (options.key === undefined ? 'synthetic-key-0001' : options.key),
+    protocol: hearingProtocol(vendor, 'http://127.0.0.1:1'),
+    access: async () => speechAccess(vendor, key === null ? 'not-connected' : { key }),
     open: connect,
     chosen: () => chosen,
     patience: 'normal',
@@ -96,58 +99,6 @@ function setup(
 }
 
 export default async () => {
-  await describe("ElevenLabs' hearing, as messages", async () => {
-    const protocol = elevenLabsHearing();
-    await it('asks for the end of a turn, a sign of life and no retention promise', async () => {
-      const { url, headers } = protocol.request('synthetic-key-0001', { patience: 'normal', language: 'de' });
-      expect(
-        url.startsWith('wss://api.elevenlabs.io/v1/speech-to-text/realtime?model_id=scribe_v3_live'),
-      ).toBe(true);
-      const query = new URL(url).searchParams;
-      expect(query.get('commit_strategy')).toBe('turn_prediction');
-      expect(query.get('audio_format')).toBe('pcm_16000');
-      expect(query.get('language_code')).toBe('de');
-      expect(query.get('enable_logging')).toBe(null);
-      expect(url.includes('synthetic-key')).toBe(false);
-      expect(headers['xi-api-key']).toBe('synthetic-key-0001');
-    });
-    await it('stays inside the ranges of the service for every patience', async () => {
-      for (const patience of ['short', 'normal', 'long'] as const) {
-        const query = new URL(protocol.request('k', { patience }).url).searchParams;
-        const sure = Number(query.get('end_of_turn_threshold'));
-        const pause = Number(query.get('end_of_turn_silence_ms'));
-        const silence = Number(query.get('vad_silence_threshold_secs')) * 1000;
-        expect(sure >= 0.7 && sure <= 0.95).toBe(true);
-        expect(pause >= 100 && pause <= 2500 && pause < silence && silence <= 3000).toBe(true);
-        expect(protocol.silenceMs(patience)).toBe(silence);
-      }
-    });
-    await it('sends 16 bit, little-endian', async () => {
-      expect([...pcm16(new Float32Array([0, 1, -1, 2]))].join()).toBe('0,0,255,127,1,128,255,127');
-      const sent = JSON.parse(protocol.audio(new Float32Array([1]), true)) as Record<string, unknown>;
-      expect(sent['audio_base_64']).toBe('/38=');
-      expect(sent['commit']).toBe(true);
-    });
-    await it('reads what the service says, and shows none of its words in an error', async () => {
-      const read = (value: unknown) => protocol.read(JSON.stringify(value));
-      expect(read({ message_type: 'partial_transcript', text: 'Guten' })).toStrictEqual({
-        kind: 'partial',
-        text: 'Guten',
-      });
-      expect(read({ message_type: 'committed_transcript', text: 'Guten Tag.' }).kind).toBe('turn');
-      expect(read({ message_type: 'session_started' }).kind).toBe('alive');
-      expect(read({ message_type: 'something_new' }).kind).toBe('alive');
-      expect(protocol.read('no json').kind).toBe('alive');
-      for (const type of ['auth_error', 'quota_exceeded', 'transcriber_error', 'invalid_request']) {
-        const event = read({ message_type: type, error: 'synthetic-key-0001' });
-        expect(event.kind).toBe('failed');
-        if (event.kind !== 'failed') continue;
-        expect(event.error.message.includes('synthetic')).toBe(false);
-        expect(event.error.name === 'SpeechRefused').toBe(type !== 'transcriber_error');
-      }
-    });
-  });
-
   await describe('hearing through a service', async () => {
     await it('shows the words as they come and ends the turn when the service says so', async () => {
       const t = setup(['Mach das Licht an.', 'Danke.']);
@@ -242,7 +193,7 @@ export default async () => {
     });
     await it('a service that refuses hands over to this device with everything said', async () => {
       const t = setup(['Hallo.'], { local: 'Auf dem Gerät gehört' });
-      t.script.refuse = 'quota_exceeded';
+      t.script.refuse = true;
       for (let i = 0; i < 4; i++) t.recognizer.accept(audio(true));
       await turn();
       const ended = await t.hear(false, 6);
@@ -413,86 +364,296 @@ export default async () => {
       expect((await t.hear(false, 2)).text).toBe('');
       t.recognizer.close();
     });
-    await it('over the voice "Stopp" is enough, a noise is not, and a sentence arrives whole', async () => {
-      const script = hearingScript([]);
-      const { state, connect } = fakeSockets(script);
-      let running = false;
-      const mic: boolean[] = [];
-      let stopped = false;
-      const device: ConversationEngine = {
-        sampleRate: 16000,
-        engine: 'none',
-        availability: async () => ({ kind: 'unavailable', reason: '' }),
-        openSource: () => ({
-          start() {},
-          read: async () => (await turn(), stopped ? null : audio(mic.shift() ?? false)),
-          stop() {},
-        }),
-        openRecognizer: async () => {
-          throw new Error('not asked for');
-        },
-        echoCancel: {
-          open: async () => (running = true),
-          get running() {
-            return running;
-          },
-          close: () => void (running = false),
-        },
-      };
-      const sent: string[] = [];
-      let speaking = false;
-      let interrupts = 0;
-      const hf = handsFree({
-        engine: hostedConversationEngine(device, {
-          protocol: elevenLabsHearing('http://127.0.0.1:1'),
-          key: async () => 'synthetic-key-0001',
-          open: connect,
-          chosen: () => true,
-        }).bind!({ voice: 'any' }),
-        voice: 'any',
-        silenceSeconds: 0,
-        onSend: (text) => sent.push(text),
-        onCommand: () => false,
-        speaking: () => speaking,
-        interruptVoice: () => {
-          interrupts++;
-          speaking = false;
-        },
-      });
-      const say = async (text: string): Promise<void> => {
-        if (text !== '') script.says.push(text);
-        speaking = true;
-        for (let i = 0; i < 4; i++) await turn();
-        mic.push(...Array.from({ length: Math.max(1, text.split(' ').length) }, () => true));
-        while (mic.length > 0) await turn();
-        for (let i = 0; i < 20; i++) await turn();
-      };
-      void hf.start();
-      for (let i = 0; i < 10; i++) await turn();
-      expect(hf.fullDuplex).toBe(true);
-      await say('');
-      expect(interrupts).toBe(0);
-      await say('Stopp.');
-      expect(interrupts).toBe(1);
-      expect(sent.length).toBe(0);
-      // Too short for a service: the voice goes on, and the words are not a message.
-      await say('Ja genau.');
-      expect(interrupts).toBe(1);
-      expect(sent.length).toBe(0);
-      speaking = false;
-      for (let i = 0; i < 10; i++) await turn();
-      await say('Nein, ich meine die andere Sitzung von heute Morgen, bitte.');
-      expect(interrupts).toBe(2);
-      expect(sent.join('|')).toBe('Nein, ich meine die andere Sitzung von heute Morgen, bitte.');
-      expect(state.requests.length).toBe(1);
-      stopped = true;
-      hf.stop('cancelled');
-      expect(state.open).toBe(0);
-    });
     await it('finds what came after the words taken', async () => {
       expect(wordsAfter('Mach das', 'Mach das Licht an.')).toBe('Licht an.');
       expect(wordsAfter('mach das.', 'Mach das')).toBe('');
       expect(wordsAfter('zu Hause', 'zuhause ist es')).toBe('');
+    });
+  });
+
+  for (const vendor of HEARING_VENDORS) {
+    const end = async (t: ReturnType<typeof setup>): Promise<StreamingFrame> => {
+      await t.hear(false, 5);
+      return t.hear(false, 1);
+    };
+    await describe(`a conversation heard by ${vendor}`, async () => {
+      await it('words as they come, one message per turn, one connection', async () => {
+        const t = setup(['Mach das Licht an.', 'Danke.'], { vendor });
+        await turn();
+        await turn();
+        await t.hear(true, 3);
+        expect((await t.hear(false, 1)).text.startsWith('Mach das')).toBe(true);
+        t.recognizer.accept(audio(true));
+        const ended = await end(t);
+        expect(ended.text).toBe('Mach das Licht an.');
+        expect(ended.endpointSource).toBe('turn');
+        t.recognizer.reset();
+        expect((await t.hear(false, 3)).text).toBe('');
+        await t.hear(true, 1);
+        expect((await end(t)).text).toBe('Danke.');
+        expect(t.state.requests.length).toBe(1);
+        expect(t.local.loads).toBe(0);
+        t.recognizer.close();
+        expect(t.state.open).toBe(0);
+      });
+      await it('what is said before the connection stands is not lost', async () => {
+        const t = setup(['Guten Morgen zusammen.'], { vendor });
+        for (let i = 0; i < 3; i++) t.recognizer.accept(audio(true));
+        await turn();
+        await turn();
+        expect((await end(t)).text).toBe('Guten Morgen zusammen.');
+        t.recognizer.close();
+      });
+      await it('what was taken early does not come back, and what follows does', async () => {
+        const t = setup(['Eins zwei drei vier.', 'Fünf.'], { vendor });
+        await turn();
+        await turn();
+        await t.hear(true, 3);
+        const taken = t.recognizer.finish().text;
+        expect(taken.startsWith('Eins zwei')).toBe(true);
+        t.recognizer.reset();
+        expect(t.recognizer.accept(audio(false)).text).toBe('');
+        await t.hear(true, 1);
+        const rest = (await end(t)).text;
+        expect(`${taken} ${rest}`).toBe('Eins zwei drei vier.');
+        t.recognizer.close();
+      });
+      await it('forgets everything when told to, words on their way too', async () => {
+        const t = setup(['Eins zwei drei.', 'Weiter.'], { vendor });
+        await turn();
+        await turn();
+        for (let i = 0; i < 3; i++) t.recognizer.accept(audio(true));
+        t.recognizer.discard();
+        // The sentence is over for the person; a new connection of the stand-in would start it again.
+        t.script.says = ['Weiter.'];
+        await t.hear(false, 8);
+        expect(t.recognizer.finish().text).toBe('');
+        t.script.says = ['Weiter.'];
+        await t.hear(true, 1);
+        expect((await end(t)).text).toBe('Weiter.');
+        t.recognizer.close();
+      });
+      await it('a cut in the middle of a sentence loses nothing', async () => {
+        const t = setup(['Eins zwei drei vier fünf.'], { vendor, local: 'auf dem Gerät' });
+        await turn();
+        await turn();
+        await t.hear(true, 3);
+        await t.wait(1000);
+        t.state.end = { code: 1012 };
+        t.state.cut();
+        await t.hear(true, 2);
+        expect((await end(t)).text).toBe('Eins zwei drei vier fünf.');
+        expect(t.state.requests.length).toBe(2);
+        expect(t.local.loads).toBe(0);
+        t.recognizer.close();
+      });
+      await it('a used up credit hands over to this device, with everything said and no other service', async () => {
+        const t = setup(['Hallo.'], { vendor, local: 'Auf dem Gerät gehört' });
+        t.script.refuse = true;
+        for (let i = 0; i < 4; i++) t.recognizer.accept(audio(true));
+        await turn();
+        expect((await end(t)).text).toBe('Auf dem Gerät gehört');
+        expect(t.local.loud).toBe(4);
+        expect(t.notices.length).toBe(1);
+        expect(t.notices[0]!.includes('credit')).toBe(true);
+        expect(t.state.requests.length).toBe(1);
+        t.recognizer.close();
+      });
+      await it('silence of its own keeps it open while the microphone is closed', async () => {
+        const t = setup([], { vendor });
+        await turn();
+        await turn();
+        await t.wait(60_000);
+        const sent = t.state.sessions[0]!.got;
+        expect(sent.length).toBe(12);
+        expect(sent.some((one) => one.loud || one.seconds > 0.11)).toBe(false);
+        expect(t.state.requests.length).toBe(1);
+        t.recognizer.close();
+      });
+      await it('falls silent in the middle of a sentence: this device goes on with all of it', async () => {
+        const t = setup(['Eins zwei drei vier fünf sechs.'], { vendor, local: 'Auf dem Gerät gehört' });
+        await turn();
+        await turn();
+        await t.hear(true, 2);
+        t.script.silent = true;
+        for (let i = 0; i < 30; i++) {
+          await t.hear(true, 1);
+          if (i % 5 === 4) await t.wait(500);
+        }
+        expect(t.local.loads).toBe(1);
+        expect((await t.hear(false, 12)).text).toBe('Auf dem Gerät gehört');
+        t.recognizer.close();
+      });
+      await it('over the voice "Stopp" is enough, a noise is not, and a sentence arrives whole', async () => {
+        const script = hearingScript([], vendor);
+        const { state, connect } = fakeSockets(script);
+        let running = false;
+        const mic: boolean[] = [];
+        let stopped = false;
+        const device: ConversationEngine = {
+          sampleRate: 16000,
+          engine: 'none',
+          availability: async () => ({ kind: 'unavailable', reason: '' }),
+          openSource: () => ({
+            start() {},
+            read: async () => (await turn(), stopped ? null : audio(mic.shift() ?? false)),
+            stop() {},
+          }),
+          openRecognizer: async () => {
+            throw new Error('not asked for');
+          },
+          echoCancel: {
+            open: async () => (running = true),
+            get running() {
+              return running;
+            },
+            close: () => void (running = false),
+          },
+        };
+        const sent: string[] = [];
+        let speaking = false;
+        let interrupts = 0;
+        const hf = handsFree({
+          engine: hostedConversationEngine(device, {
+            protocol: (vendor) => hearingProtocol(vendor, 'http://127.0.0.1:1'),
+            access: async () => ({ headers: {} }),
+            open: connect,
+            chosen: () => vendor,
+          }).bind!({ voice: 'any' }),
+          voice: 'any',
+          silenceSeconds: 0,
+          onSend: (text) => sent.push(text),
+          onCommand: () => false,
+          speaking: () => speaking,
+          interruptVoice: () => {
+            interrupts++;
+            speaking = false;
+          },
+        });
+        const say = async (text: string): Promise<void> => {
+          if (text !== '') script.says.push(text);
+          speaking = true;
+          for (let i = 0; i < 4; i++) await turn();
+          mic.push(...Array.from({ length: Math.max(1, text.split(' ').length) }, () => true));
+          while (mic.length > 0) await turn();
+          for (let i = 0; i < 20; i++) await turn();
+        };
+        void hf.start();
+        for (let i = 0; i < 10; i++) await turn();
+        expect(hf.fullDuplex).toBe(true);
+        await say('');
+        expect(interrupts).toBe(0);
+        await say('Stopp.');
+        expect(interrupts).toBe(1);
+        expect(sent.length).toBe(0);
+        // Too short for a service: the voice goes on, and the words are not a message.
+        await say('Ja genau.');
+        expect(interrupts).toBe(1);
+        expect(sent.length).toBe(0);
+        speaking = false;
+        for (let i = 0; i < 10; i++) await turn();
+        await say('Nein, ich meine die andere Sitzung von heute Morgen, bitte.');
+        expect(interrupts).toBe(2);
+        expect(sent.join('|')).toBe('Nein, ich meine die andere Sitzung von heute Morgen, bitte.');
+        // elbic cannot end a turn that runs: what is to be forgotten is left behind with its connection.
+        if (vendor !== 'elbic') expect(state.requests.length).toBe(1);
+        stopped = true;
+        hf.stop('cancelled');
+        expect(state.open).toBe(0);
+      });
+      await it('falls silent, and the person has finished soon after: nothing is sent without its end', async () => {
+        for (const local of ['Eins zwei drei vier fünf.', undefined]) {
+          const t = setup(['Eins zwei drei vier fünf.'], { vendor, ...(local ? { local } : {}) });
+          await turn();
+          await turn();
+          await t.hear(true, 3);
+          t.script.silent = true;
+          let message = '';
+          let ended: StreamingFrame | null = null;
+          try {
+            for (let i = 0; i < 7; i++) await t.hear(true, 1);
+            for (let i = 0; i < 60 && !ended?.endpoint; i++) {
+              await t.wait(250);
+              ended = await t.hear(false, 2);
+            }
+          } catch (error) {
+            message = (error as Error).message;
+          }
+          // This device goes on with the whole sentence, or the person is told.
+          if (local) expect(ended?.text).toBe(local);
+          else expect(message.includes('does not answer')).toBe(true);
+          expect(t.notices.length).toBe(local ? 1 : 0);
+          t.recognizer.close();
+        }
+      });
+    });
+  }
+
+  await describe('a service without signs of life', async () => {
+    await it('a noise is no reason to leave it, a voice that is never written down is', async () => {
+      const t = setup([], { vendor: 'elbic', local: 'Auf dem Gerät gehört' });
+      await turn();
+      for (let i = 0; i < 4; i++) {
+        await t.hear(true, 10);
+        await t.wait(1000);
+      }
+      expect(t.state.requests.length).toBe(1);
+      await t.hear(true, 10);
+      await t.wait(250);
+      // First a new connection alone: noise is no proof.
+      expect(t.state.requests.length).toBe(2);
+      expect(t.local.loads).toBe(0);
+      await t.hear(true, 50);
+      await t.wait(250);
+      expect(t.local.loads).toBe(1);
+      expect(t.notices.length).toBe(1);
+      t.recognizer.close();
+    });
+    await it('one that is back is so with its first word, and this device is not needed', async () => {
+      let ready = (): void => undefined;
+      const t = setup(['Eins zwei drei vier.'], {
+        vendor: 'elbic',
+        local: 'zu spät',
+        loading: new Promise<void>((resolve) => (ready = resolve)),
+      });
+      await turn();
+      await t.hear(true, 2);
+      t.script.silent = true;
+      await t.hear(true, 8);
+      await t.wait(2250);
+      t.script.silent = false;
+      t.script.says = ['Eins zwei drei vier fünf sechs sieben acht neun zehn.'];
+      await t.wait(250);
+      expect(t.state.requests.length).toBe(2);
+      expect((await t.hear(false, 7)).text).toBe('Eins zwei drei vier fünf sechs sieben acht neun zehn.');
+      expect(t.recognizer.service).toBe('elbic');
+      ready();
+      await turn();
+      expect(t.local.closed).toBe(1);
+      expect(t.notices.length).toBe(0);
+      t.recognizer.close();
+    });
+    await it('Mistral without an answer to a flush: the last words still belong to their turn', async () => {
+      const t = setup(['Eins zwei drei.', 'Vier.'], { vendor: 'mistral' });
+      t.script.flushes = false;
+      await turn();
+      await turn();
+      await t.hear(true, 3);
+      const open = await t.hear(false, 6);
+      expect(open.endpoint).toBe(false);
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      await t.wait(1000);
+      const ended = await t.hear(false, 1);
+      expect(ended.text).toBe('Eins zwei drei.');
+      expect(ended.endpoint).toBe(true);
+      t.recognizer.reset();
+      await t.hear(true, 1);
+      await t.hear(false, 6);
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      await t.wait(1000);
+      expect((await t.hear(false, 1)).text).toBe('Vier.');
+      expect(t.state.requests.length).toBe(1);
+      t.recognizer.close();
     });
   });
 };

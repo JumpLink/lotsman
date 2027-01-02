@@ -4,6 +4,8 @@
  */
 import type Soup from '@girs/soup-3.0';
 
+import type { HearingVendor } from '@lotsman/core';
+
 import { FAKE_KEY } from './fake-elevenlabs.ts';
 import { FakeHearingSession, hearingScript, type HearingScript } from './fake-hearing.ts';
 
@@ -19,18 +21,26 @@ export interface FakeHearingServer {
   close(): void;
 }
 
-export async function fakeHearingServer(): Promise<FakeHearingServer> {
-  const script = hearingScript();
+const PATHS: Readonly<Record<HearingVendor, string>> = {
+  elbic: '/v1/audio/transcriptions/stream',
+  mistral: '/v1/audio/transcriptions/realtime',
+  elevenlabs: '/v1/speech-to-text/realtime',
+};
+
+export async function fakeHearingServer(vendor: HearingVendor = 'elevenlabs'): Promise<FakeHearingServer> {
+  const script = hearingScript([], vendor);
   const sessions: FakeHearingSession[] = [];
   const asked: FakeHearingServer['asked'] = [];
   const { gi } = (globalThis as unknown as { imports: { gi: { Soup: typeof Soup } } }).imports;
   const server = new gi.Soup.Server();
   const open = new Set<Soup.WebsocketConnection>();
-  const path = '/v1/speech-to-text/realtime';
+  const path = PATHS[vendor];
+  const [header, value] =
+    vendor === 'elevenlabs' ? ['xi-api-key', FAKE_KEY] : ['Authorization', `Bearer ${FAKE_KEY}`];
   server.add_handler(path, (_server, message) => {
-    const rightKey = message.get_request_headers().get_one('xi-api-key') === FAKE_KEY;
+    const rightKey = message.get_request_headers().get_one(header!) === value;
     asked.push({ url: message.get_uri().to_string(), rightKey });
-    if (!rightKey) message.set_status(403, null);
+    if (!rightKey) message.set_status(401, null);
   });
   server.add_websocket_handler(path, null, null, (_server, _message, _path, socket) => {
     open.add(socket);

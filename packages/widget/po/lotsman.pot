@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2027-01-02 14:39+0100\n"
+"POT-Creation-Date: 2027-01-02 14:44+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1974,50 +1974,15 @@ msgstr ""
 msgid "Used within a day"
 msgstr ""
 
-#: packages/core/src/elevenlabs-hearing.ts:83
-#: packages/core/src/elevenlabs.ts:93
-msgid "ElevenLabs does not accept the API key"
-msgstr ""
-
-#: packages/core/src/elevenlabs-hearing.ts:85
-#: packages/core/src/elevenlabs.ts:90
-msgid "the credit of the ElevenLabs account is used up"
-msgstr ""
-
-#: packages/core/src/elevenlabs-hearing.ts:87
+#: packages/core/src/elevenlabs-hearing.ts:97
 msgid "the terms of ElevenLabs have not been accepted in the account"
 msgstr ""
 
-#: packages/core/src/elevenlabs-hearing.ts:89
-msgid "ElevenLabs refused the request"
-msgstr ""
-
-#: packages/core/src/elevenlabs-hearing.ts:91
-#: packages/core/src/elevenlabs.ts:96
-msgid "too many requests to ElevenLabs at once"
-msgstr ""
-
-#: packages/core/src/elevenlabs-hearing.ts:101
-msgid "{service} broke off"
-msgstr ""
-
-#: packages/core/src/elevenlabs.ts:28
-msgid "no API key is stored for ElevenLabs"
-msgstr ""
-
-#: packages/core/src/elevenlabs.ts:29
-msgid "the stored API key is not valid"
-msgstr ""
-
-#: packages/core/src/elevenlabs.ts:92
-msgid "the API key does not allow this at ElevenLabs"
-msgstr ""
-
-#: packages/core/src/elevenlabs.ts:95
+#: packages/core/src/elevenlabs.ts:90
 msgid "ElevenLabs does not know this voice any more"
 msgstr ""
 
-#: packages/core/src/elevenlabs.ts:97
+#: packages/core/src/elevenlabs.ts:92
 msgid "ElevenLabs answered with error {status}"
 msgstr ""
 
@@ -2380,44 +2345,44 @@ msgstr ""
 msgid "Waiting… {text}"
 msgstr ""
 
+#: packages/core/src/hearing-protocol.ts:80
+msgid "{service} broke off"
+msgstr ""
+
+#: packages/core/src/hearing-protocol.ts:82
+msgid "{service} cannot be reached"
+msgstr ""
+
 #: packages/core/src/host/agent-copies.ts:41
 msgid "it is not installed here"
 msgstr ""
 
-#: packages/core/src/hosted-hearing.ts:404
-msgid "{service} cannot be reached"
-msgstr ""
-
-#: packages/core/src/hosted-hearing.ts:408
+#: packages/core/src/hosted-hearing.ts:462
 msgid "{service} does not answer"
 msgstr ""
 
-#: packages/core/src/hosted-hearing.ts:445
+#: packages/core/src/hosted-hearing.ts:513
 msgid "{service} is switched off"
 msgstr ""
 
-#: packages/core/src/hosted-hearing.ts:495
+#: packages/core/src/hosted-hearing.ts:577
 msgid "This device listens now: {reason}."
 msgstr ""
 
-#: packages/core/src/hosted-hearing.ts:519
+#: packages/core/src/hosted-hearing.ts:604
 msgid "Lotsman cannot hear you: {reason}. Your last words may be missing."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:108
+#: packages/core/src/hosted-speech.ts:104
 msgid "Choose a voice. Until then the voice on this device speaks."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:111
+#: packages/core/src/hosted-speech.ts:107
 msgid "Type the address of the Pocket server."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:112
+#: packages/core/src/hosted-speech.ts:108
 msgid "The server address must start with http:// or https://."
-msgstr ""
-
-#: packages/core/src/hosted-speech.ts:153
-msgid "no API key is stored for Mistral"
 msgstr ""
 
 #: packages/core/src/hosted-speech.ts:183
@@ -3387,6 +3352,38 @@ msgstr ""
 
 #: packages/core/src/speech-stream.ts:33
 msgid "the speech server did not answer in time"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:51
+msgid "no API key is stored for {service}"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:54
+msgid "the sign-in at {service} has ended, please sign in again"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:68
+msgid "the stored API key is not valid"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:76
+msgid "{service} does not accept the API key"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:80
+msgid "the API key does not allow this at {service}"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:82
+msgid "too many requests to {service} at once"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:89
+msgid "the credit of the {service} account is used up"
+msgstr ""
+
+#: packages/core/src/speech-vendor.ts:92
+msgid "{service} refused the request"
 msgstr ""
 
 #: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:831
