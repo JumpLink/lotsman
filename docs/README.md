@@ -27,6 +27,7 @@ Agent-facing guidance is in [../AGENTS.md](../AGENTS.md). The files here expand 
 - [Website](website.md) — how <https://jumplink.eu/lotsman/> is built and renewed.
 - [Vision](vision.md) and [roadmap](roadmap.md) — what lotsman is and what it is not.
 - [Plan: devices](plans/devices.md) — lotsman across devices: questions everywhere, remote sessions.
+- [Plan: Lotsman becomes Leinenlos](plans/rename-leinenlos.md) — what carries the name, how an install changes over, the steps.
 - [Plan: the model:large topics](plans/model-large.md) — order, issues and status of the large open topics.
 - [Tasks](tasks.md), [profiles](profiles.md), [listen](listen.md).
 - [Custom providers](custom-providers.md), [i18n](i18n.md), [releasing](releasing.md).

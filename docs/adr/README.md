@@ -72,6 +72,7 @@ parts stays **Accepted** and names the record and the parts.
 | [0061](0061-the-main-session-as-voice-assistant.md) | The main session as a voice assistant | Proposed |
 | [0062](0062-a-hosts-limits-for-every-agent.md) | A host's limits hold for every agent, and one helper for hosts | Accepted |
 | [0063](0063-when-the-processor-is-overloaded.md) | When the processor is overloaded | Accepted |
+| [0064](0064-lotsman-becomes-leinenlos.md) | Lotsman becomes Leinenlos | Proposed |
 | [0065](0065-native-fragments-in-the-chat.md) | Native fragments in the chat | Accepted |
 | [0066](0066-a-page-in-a-process-of-its-own.md) | A page in a process of its own | Accepted |
 | [0067](0067-favourites-and-the-archive-by-itself.md) | Favourites, and an archive that fills by itself | Accepted |
