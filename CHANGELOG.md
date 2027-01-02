@@ -21,7 +21,12 @@ and also records changes that are not a release of their own.
 - An agent can say that its chat belongs in another folder: a card shows the folder and the reason, and only "Change Folder" moves
   the chat, in Auto too. It then goes on with the task there by itself. At most once per chat until its folder has changed.
 
-- Answers can be read by a voice of ElevenLabs (ADR 0069). In Preferences, "ElevenLabs (hosted)" takes an API key, which goes into
+- A conversation can be heard by ElevenLabs (ADR 0069). One choice in Preferences, "On this device" or "ElevenLabs", covers listening
+  and voice. The service hears from your words when you have finished, so the message goes out sooner, and no speech model is loaded
+  here. The empty entry and the talk view show that it listens. When it is slow, refuses or is lost, this device goes on with what you said; where
+  it cannot, your words stand in the entry. Dictating with the button held stays on this device, and a profile marked local-only never
+  uses the service. Tried against a stand-in, not with a real account yet.
+- Answers can be read by a voice of ElevenLabs (ADR 0069). It takes an API key, which goes into
   the keyring, and a voice from your account, chosen by name and heard before. It speaks from the first piece of sound on, and the
   voice on this device takes over when the service is slow, refuses or is lost. ElevenLabs receives the text of each answer. A
   profile marked local-only never uses it. Tried against a stand-in, not with a real account yet.
@@ -29,6 +34,7 @@ and also records changes that are not a release of their own.
 ### Changed
 
 - Preferences shows the address, the key and the voice only of the voice service you chose.
+- A conversation that breaks off puts what it had heard and not sent into the entry.
 - The working folder and the temporary folder of a chat that went into the archive by itself stay for 14 days, not for an hour and a day.
 - "Tidy Up…" leaves favourites out.
 - The folder is the first row on the New Chat card, by its name.

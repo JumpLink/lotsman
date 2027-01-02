@@ -27,6 +27,12 @@
  *   stand-in on 127.0.0.1 that first answers after `--first-ms` (default 300). `--real --voice <id>` asks the
  *   real service with the key in Lotsman's keyring, for about 1,500 characters: only when its owner agreed.
  *
+ * - `talk`: a whole conversation through the service (ADR 0069), hearing and voice, over real sockets: the last word
+ *   to the message, to the first sound, and what a cut, a silent and a refusing service cost. Against a stand-in that
+ *   writes a word down after `--text-ms` (default 150) and ends a turn after `--turn-ms` of silence (default 650), with
+ *   another one for this device's recogniser, which loads for `--load-ms` (default 2000): this needs no model.
+ *   `--real --voice <id>` as above, with the real recogniser here: about a minute of audio.
+ *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/voice-turn-timing.ts --app gjs --outfile /tmp/voice-timing.gjs.mjs
  * XDG_DATA_DIRS=/usr/share dbus-run-session -- ./node_modules/.bin/gjsify run /tmp/voice-timing.gjs.mjs hear
@@ -53,6 +59,7 @@ import {
   readAloud,
   SpokenQuestions,
   waitingPhrases,
+  type ConversationEngine,
   type HandsFreeState,
   type Patience,
   type PcmSource,
@@ -63,6 +70,7 @@ import {
   DICTATION_SAMPLE_RATE as RATE,
   gjsifyConversation,
   loadGjsify,
+  withHostedHearing,
 } from '../../src/frontends/gui/dictation-engine.ts';
 import {
   pcmPlayer,
@@ -72,11 +80,12 @@ import {
 } from '../../src/frontends/gui/speech-engine.ts';
 import { cachedKeyring } from '../../src/frontends/gui/speech-keyring.ts';
 import { FAKE_KEY, fakeElevenLabs } from '../support/fake-elevenlabs.ts';
+import { fakeHearingServer } from '../support/fake-hearing-server.ts';
 import { readWav, rssMb } from './speech-kit.ts';
 
 const part =
   process.argv.find((arg) =>
-    ['hear', 'answer', 'interrupt', 'command', 'echo', 'question', 'voice'].includes(arg),
+    ['hear', 'answer', 'interrupt', 'command', 'echo', 'question', 'voice', 'talk'].includes(arg),
   ) ?? 'hear';
 const option = (name: string): string | undefined =>
   process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined;
@@ -918,13 +927,206 @@ async function question(): Promise<void> {
   talk.end();
 }
 
-const parts = { hear, answer, interrupt, command, echo, question, voice: hostedVoice } as const;
+/** This device's microphone as a file, and a recogniser that takes its time to load and then tells words by length. */
+function localStandIn() {
+  const mic = new FileMicrophone();
+  const loadMs = Number(option('--load-ms') ?? 2000);
+  const engine: ConversationEngine = {
+    sampleRate: RATE,
+    engine: 'stand-in',
+    availability: async () => ({ kind: 'ready', local: true }),
+    openSource: () => mic.source(),
+    openRecognizer: async ({ endOfTurnMs }) => {
+      await sleep(loadMs);
+      let loud = 0;
+      let quiet = 0;
+      const text = (): string => Array.from({ length: Math.round(loud / 0.25) }, () => 'hier').join(' ');
+      return {
+        accept: (samples) => {
+          if (Math.max(...samples) > 0.05) {
+            loud += samples.length / RATE;
+            quiet = 0;
+          } else quiet += samples.length / RATE;
+          const endpoint = loud > 0 && quiet * 1000 >= endOfTurnMs;
+          return { text: text(), endpoint, ...(endpoint ? { endpointSource: 'vad' as const } : {}) };
+        },
+        finish: () => ({ text: text() }),
+        reset: () => void (loud = 0),
+        close() {},
+      };
+    },
+  };
+  return { engine, mic };
+}
+
+/** A whole conversation through the service, hearing and voice. */
+async function talk(): Promise<void> {
+  const real = process.argv.includes('--real');
+  const voiceId = option('--voice') ?? (real ? null : 'stand-in');
+  if (!voiceId) throw new Error('--real needs --voice <id>');
+  const keys = cachedKeyring();
+  if (real && !(await keys.lookup('elevenlabs'))) throw new Error('no ElevenLabs key in the keyring');
+  const key = async () => (real ? keys.lookup('elevenlabs') : FAKE_KEY);
+  const mouth = real ? null : await fakeElevenLabs();
+  const ear = real ? null : await fakeHearingServer();
+  const firstMs = Number(option('--first-ms') ?? 300);
+  if (mouth)
+    Object.assign(mouth.speech, { firstMs: () => firstMs, msPerCharacter: 65, pieceMs: 100, pace: 5 });
+  if (ear)
+    Object.assign(ear.script, {
+      msPerWord: 250,
+      textMs: Number(option('--text-ms') ?? 150),
+      turnMs: Number(option('--turn-ms') ?? 650),
+    });
+  const questions = [
+    'Welche Sitzungen laufen gerade?',
+    'Starte den Build noch einmal und sag mir, ob die Tests grün sind.',
+    'Ja.',
+    'Wie weit ist der Umbau?',
+  ];
+  /** A tone as long as the words take: what the stand-ins count. */
+  const tone = (text: string) =>
+    new Float32Array(text.split(' ').length * 0.25 * RATE).map((_, i) => 0.2 * Math.sin(i / 5));
+  const audio = real ? await voicesOf(questions) : questions.map(tone);
+  const { engine, mic } = real ? await engines(false) : localStandIn();
+  const notices: string[] = [];
+  const writes: number[] = [];
+  const silent = { speak() {}, cancel() {}, speaking: false };
+  const { engine: speech } = withHostedSpeech(
+    { engine: { synthesis: silent, utterance: (text) => ({ text }) } },
+    {
+      settings: () => ({ provider: 'elevenlabs', voice: voiceId }),
+      key,
+      fetch: (url, init) => fetch(mouth ? url.replace('https://api.elevenlabs.io', mouth.url) : url, init),
+      openPlayer: () => {
+        const player = pcmPlayer();
+        return { ...player, write: (pcm) => (writes.push(now()), player.write(pcm)) };
+      },
+    },
+  );
+  /** Loads of the model on this device. */
+  let loads = 0;
+  const counted = {
+    ...engine,
+    openRecognizer: (how: Parameters<typeof engine.openRecognizer>[0]) => (
+      loads++,
+      engine.openRecognizer(how)
+    ),
+  };
+  const none = { availability: async () => ({ kind: 'unavailable', reason: '' }) as const } as never;
+  const { conversation } = withHostedHearing(
+    { transcriber: none, recorder: none, conversation: counted },
+    { chosen: () => true, key, ...(ear ? { api: ear.url } : {}) },
+  );
+  const start = async (onSend: (text: string) => void, aloud: ReturnType<typeof readAloud> | null) => {
+    let state: HandsFreeState = { kind: 'idle' };
+    const hf = handsFree({
+      engine: conversation!.bind!({ voice: null, onNotice: (message) => void notices.push(message) }),
+      voice: null,
+      silenceSeconds: 0,
+      patience: () => patience,
+      speaking: () => aloud?.audible === true,
+      whenQuiet: () => aloud?.whenQuiet(sleep) ?? Promise.resolve(),
+      spoken: () => aloud?.recent ?? [],
+      onSend,
+      onState: (next) => (state = next),
+    });
+    const tapped = now();
+    void hf.start();
+    if (!(await until(() => state.kind === 'listening', 30_000))) throw new Error('it never listened');
+    return { hf, took: now() - tapped, state: () => state };
+  };
+  const stopClock = mic.run();
+  const before = rssMb();
+  let sentAt = 0;
+  let hf: ReturnType<typeof handsFree> | null = null;
+  const aloud = readAloud({
+    engine: speech!.bind!({ voice: null, onNotice: (message) => void notices.push(message) }),
+    onSpeechStart: () => hf?.speechStarted(),
+  });
+  aloud.setConversation(true);
+  const talking = await start(() => {
+    sentAt = now();
+    void (async () => {
+      await sleep(agentMs);
+      for (const word of ANSWER.join('').split(/(?<= )/)) {
+        aloud.feed(word);
+        await sleep(35);
+      }
+      aloud.end();
+    })();
+  }, aloud);
+  hf = talking.hf;
+  say(`tap to listening: ${talking.took} ms`);
+  const toSent: number[] = [];
+  const toSound: number[] = [];
+  const again: number[] = [];
+  for (const [index, question] of questions.entries()) {
+    ear?.script.says.push(question);
+    sentAt = 0;
+    writes.length = 0;
+    const end = await mic.speak(audio[index]!);
+    if (!(await until(() => writes.length > 0, 12_000))) {
+      say(`  "${question}" got no answer`);
+      continue;
+    }
+    toSent.push(sentAt - end);
+    toSound.push(writes[0]! - end);
+    await until(() => !aloud.audible, 30_000);
+    const quiet = now();
+    await until(() => talking.state().kind === 'listening', 10_000);
+    again.push(now() - quiet);
+    await sleep(500);
+  }
+  say(`last word to the message: ${spread(toSent)}`);
+  say(`last word to the first sound, agent ${agentMs} ms: ${spread(toSound)}`);
+  say(`end of the voice to listening again: ${spread(again)}`);
+  say(
+    `connections for hearing: ${ear?.asked.length ?? '-'}; models loaded here: ${loads}, +${rssMb() - before} MB; notices: ${notices.length}`,
+  );
+  hf.stop('cancelled');
+  aloud.end();
+  if (ear) {
+    const said = 'eins zwei drei vier fünf sechs sieben acht.';
+    for (const [kind, prepare, meanwhile] of [
+      ['cut in the middle', () => undefined, () => ear.cut()],
+      ['silent from the middle on', () => undefined, () => (ear.script.silent = true)],
+      [
+        'refused (credit used up)',
+        () => Object.assign(ear.script, { silent: false, refuse: 'quota_exceeded' }),
+        () => undefined,
+      ],
+    ] as const) {
+      prepare();
+      notices.length = 0;
+      loads = 0;
+      ear.script.says.splice(0, Infinity, said);
+      const got: Array<{ text: string; at: number }> = [];
+      const one = await start((text) => got.push({ text, at: now() }), null);
+      await sleep(300);
+      const speaking = mic.speak(tone(said));
+      await sleep(900);
+      meanwhile();
+      const end = await speaking;
+      await until(() => got.length > 0, 20_000);
+      say(
+        `${kind}: sent ${(got[0]?.at ?? NaN) - end} ms after the last word "${got.map((g) => g.text).join('" "')}"; model loads ${loads}; "${notices.join('" "')}"`,
+      );
+      one.hf.stop('cancelled');
+    }
+    ear.close();
+    await mouth?.close();
+  }
+  stopClock();
+}
+
+const parts = { hear, answer, interrupt, command, echo, question, voice: hostedVoice, talk } as const;
 let code = 0;
 say(`part ${part}, patience ${patience}`);
 try {
   await parts[part as keyof typeof parts]();
 } catch (error) {
-  say(`FAIL ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+  say(`FAIL ${String(error)}\n${error instanceof Error ? (error.stack ?? '') : ''}`);
   code = 1;
 } finally {
   if (existsSync(work)) rmSync(work, { recursive: true, force: true });

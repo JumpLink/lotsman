@@ -2146,6 +2146,7 @@ export {
   handsFreeOffered,
   isTap,
   listenSwitch,
+  type ConversationBinding,
   type ConversationEngine,
   type EchoCancel,
   type HandsFreeEnd,
@@ -2156,6 +2157,20 @@ export {
   type StreamingRecognizer,
   type UtteranceRefiner,
 } from './hands-free.ts';
+export {
+  hostedConversationEngine,
+  HostedRecognizer,
+  wordsAfter,
+  HEARING_TICK_MS,
+  KEEP_SECONDS,
+  STALL_MS,
+  type HearingEvent,
+  type HearingProtocol,
+  type HearingSocket,
+  type HostedHearingOptions,
+  type OpenHearingSocket,
+} from './hosted-hearing.ts';
+export { ELEVENLABS_HEARING_MODEL, elevenLabsHearing, pcm16 } from './elevenlabs-hearing.ts';
 export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
 export {
   TALK_WORDS_MAX,

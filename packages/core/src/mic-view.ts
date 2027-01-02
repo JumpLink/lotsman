@@ -13,7 +13,7 @@
  * Pure: the widget feeds in a state and draws the answer, so the whole mapping runs in a test.
  */
 
-import { _ } from './i18n.ts';
+import { _, fmt } from './i18n.ts';
 import { downloadingLine } from './model-download.ts';
 import type { HandsFreeState } from './hands-free.ts';
 import { waitingLine } from './hands-free-view.ts';
@@ -67,8 +67,28 @@ export interface ConversationView {
  * **Every line fits the entry of a 360 px phone** between the options button and the action button
  * (about 26 characters at the default size), in English and in the German catalogue: the slot is one
  * line and a longer sentence ends in an ellipsis. A partial utterance is the exception, by nature.
+ *
+ * `service`: who hears, when it is not this device. Every line then says so, as long as it does (ADR 0069).
  */
-export function conversationView(state: HandsFreeState, busy: boolean): ConversationView | null {
+export function conversationView(
+  state: HandsFreeState,
+  busy: boolean,
+  service: string | null = null,
+): ConversationView | null {
+  const view = conversationLine(state, busy, service);
+  return view && { ...view, status: heardBy(service, view.status) };
+}
+
+/** `line` with the mark of a service that hears, unless it names it already. */
+export function heardBy(service: string | null, line: string): string {
+  return service === null || line.startsWith(service) ? line : `☁ ${line}`;
+}
+
+function conversationLine(
+  state: HandsFreeState,
+  busy: boolean,
+  service: string | null,
+): ConversationView | null {
   switch (state.kind) {
     case 'starting':
       // A capture that delivered nothing is being opened again: "Listening…" would be a lie, and so
@@ -97,7 +117,11 @@ export function conversationView(state: HandsFreeState, busy: boolean): Conversa
         };
       return busy
         ? { phase: 'thinking', showLevel: true, status: _('Thinking… keep talking.') }
-        : { phase: 'listening', showLevel: true, status: _('Listening…') };
+        : {
+            phase: 'listening',
+            showLevel: true,
+            status: service === null ? _('Listening…') : fmt(_('{service} listens…'), { service }),
+          };
     default:
       return null;
   }

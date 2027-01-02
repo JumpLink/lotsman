@@ -48,6 +48,11 @@ export interface SpeechProviderSettings {
   readonly voiceName?: string;
   /** `mistral` and `elevenlabs`: the model id; absent: `MISTRAL_SPEECH_MODEL`, `ELEVENLABS_SPEECH_MODEL`. */
   readonly model?: string;
+  /**
+   * `elevenlabs`: the same service hears the conversation too (ADR 0069). Absent: this device does; the
+   * microphone is never handed over by a choice made for the voice.
+   */
+  readonly hears?: boolean;
 }
 
 export const LOCAL_SPEECH: SpeechProviderSettings = { provider: 'local' };

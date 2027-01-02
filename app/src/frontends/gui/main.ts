@@ -241,7 +241,7 @@ import { WaitingStarts } from '../../core/waiting-starts.ts';
 import { modelPolicyFromHook } from './model-policy-hook.ts';
 import { dictationFromHook } from './dictation-hook.ts';
 import { installHoldActions, installListenAction } from './hold-actions.ts';
-import { realDictation } from './dictation-engine.ts';
+import { realDictation, withHostedHearing } from './dictation-engine.ts';
 import { appSpeechFromHook } from './speech-hook.ts';
 import { elevenLabsVoices, realSpeech, sayOnce, withHostedSpeech } from './speech-engine.ts';
 import { cachedKeyring } from './speech-keyring.ts';
@@ -479,7 +479,12 @@ const speech =
  * sherpa backend or model is missing the button is offered disabled with the reason in its tooltip.
  * `LOTSMAN_APP_DICTATION` swaps in a silent fake (`0`/`false` leaves the real engine).
  */
-const dictation = hooks.dictation ? dictationFromHook(true) : await realDictation();
+const dictation = hooks.dictation
+  ? dictationFromHook(true)
+  : withHostedHearing(await realDictation(), {
+      chosen: () => speechProvider.provider === 'elevenlabs' && speechProvider.hears === true,
+      key: () => speechKeys.lookup('elevenlabs'),
+    });
 
 const mcpSecretStore = mcpSecrets();
 

@@ -363,6 +363,15 @@ export default async () => {
       if ('problem' in parsed) throw new Error(parsed.problem);
       expect(speechSetting(parsed.settings).voiceName).toBe('Anna');
       expect(speechSetting(parsed.settings).provider).toBe('elevenlabs');
+      // A choice made for the voice turns no microphone over.
+      expect(speechSetting(parsed.settings).hears).toBe(undefined);
+      const hears = (provider: string, value: unknown) => {
+        const file = parseSettings(JSON.stringify({ version: 1, speech: { provider, hears: value } }));
+        return 'settings' in file ? speechSetting(file.settings).hears : 'refused';
+      };
+      expect(hears('elevenlabs', true)).toBe(true);
+      expect(hears('mistral', true)).toBe(undefined);
+      expect(hears('elevenlabs', 'yes')).toBe('refused');
     });
     await it('refuses an API key and an unknown provider', async () => {
       const keyed = parseSettings('{"version":1,"speech":{"provider":"mistral","apiKey":"x"}}');

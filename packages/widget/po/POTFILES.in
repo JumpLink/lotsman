@@ -89,6 +89,7 @@ packages/core/src/disk/space.ts
 packages/core/src/disk/words.ts
 packages/core/src/disk/worktrees.ts
 packages/core/src/echo-net.ts
+packages/core/src/elevenlabs-hearing.ts
 packages/core/src/elevenlabs.ts
 packages/core/src/empty-state.ts
 packages/core/src/env.ts
@@ -120,6 +121,7 @@ packages/core/src/host/chat-backend.ts
 packages/core/src/host/child-chat.ts
 packages/core/src/host/device-desk.ts
 packages/core/src/host/device-tunnels.ts
+packages/core/src/hosted-hearing.ts
 packages/core/src/hosted-speech.ts
 packages/core/src/host/folders.ts
 packages/core/src/host/host-calls.ts

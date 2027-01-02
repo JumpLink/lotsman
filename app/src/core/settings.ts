@@ -552,10 +552,10 @@ function parseSpeech(value: unknown): SpeechProviderSettings | null | string {
   if (value === undefined || value === null) return null;
   if (!isRecord(value)) return '"speech" must be an object with a provider';
   for (const key of Object.keys(value)) {
-    if (!['provider', 'url', 'voice', 'voiceName', 'model'].includes(key))
+    if (!['provider', 'url', 'voice', 'voiceName', 'model', 'hears'].includes(key))
       return unknownField('speech.', key);
   }
-  const { provider, url, voice, voiceName, model } = value;
+  const { provider, url, voice, voiceName, model, hears } = value;
   if (!isSpeechProvider(provider))
     return '"speech.provider" must be "local", "elevenlabs", "pocket" or "mistral"';
   for (const [name, field] of [
@@ -566,12 +566,15 @@ function parseSpeech(value: unknown): SpeechProviderSettings | null | string {
   ] as const) {
     if (field !== undefined && typeof field !== 'string') return `"speech.${name}" must be text`;
   }
+  if (hears !== undefined && typeof hears !== 'boolean') return '"speech.hears" must be true or false';
   return {
     provider,
     ...(typeof url === 'string' && url !== '' ? { url } : {}),
     ...(typeof voice === 'string' && voice !== '' ? { voice } : {}),
     ...(typeof voiceName === 'string' && voiceName !== '' ? { voiceName } : {}),
     ...(typeof model === 'string' && model !== '' ? { model } : {}),
+    // Only what this service can do: a choice left over from another one turns no microphone over.
+    ...(hears === true && provider === 'elevenlabs' ? { hears } : {}),
   };
 }
 

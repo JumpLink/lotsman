@@ -122,16 +122,18 @@ void (async () => {
   await pause(300);
   dialog.show(window);
   await pause(500);
-  check('the local voice shows no key', shows(/API/), false);
+  check('on this device there is no key', shows(/API/), false);
   pick(/^ElevenLabs/);
   await pause(300);
-  check('ElevenLabs is stored without a voice', speech, { provider: 'elevenlabs' });
+  check('ElevenLabs is stored without a voice, and hears', speech, { provider: 'elevenlabs', hears: true });
   check(
     'its key and voice show, the others do not',
     [shows(/^ElevenLabs.*API|ElevenLabs-API/), shows(/^Mistral.*(API|key)/), shows(/Pocket.*http/)],
     [true, false, false],
   );
-  await scrollTo(/^ElevenLabs/);
+  const pauses = () => (row(/^(Normal pause|Normale Pause)$/) as Adw.ActionRow | undefined)?.subtitle ?? '';
+  check('the pause is told for who hears', /2 s/.test(pauses()), true);
+  await scrollTo(/^(On this device|Auf diesem Gerät)$/);
   await shoot('chosen');
   (row(/^(Voice|Stimme)$/) as Adw.ActionRow | undefined)?.emit('activated');
   await pause(700);
@@ -157,14 +159,24 @@ void (async () => {
   await pause(300);
   check('the voice is stored with its name', speech, {
     provider: 'elevenlabs',
+    hears: true,
     voice: 'v2',
     voiceName: 'Hanna',
   });
   all(window, Adw.PreferencesDialog)[0]?.pop_subpage();
   await pause(700);
-  await scrollTo(/^ElevenLabs/);
+  await scrollTo(/^ElevenLabs.*API|ElevenLabs-API/);
   await shoot('named');
   check('the row says it', (row(/^(Voice|Stimme)$/) as Adw.ActionRow | undefined)?.subtitle, 'Hanna');
+  const hears = row(/^(Listen through|Über ElevenLabs zuhören)/) as Adw.SwitchRow | undefined;
+  hears?.set_active(false);
+  await pause(300);
+  check('only the voice', speech, { provider: 'elevenlabs', voice: 'v2', voiceName: 'Hanna' });
+  check('the pauses are this device again', /2[.,]5 s/.test(pauses()), true);
+  pick(/^(On this device|Auf diesem Gerät)$/);
+  await pause(300);
+  check('back on this device', speech, { provider: 'local' });
+  check('with the voices to choose from', [shows(/API/), shows(/^Mistral/)], [false, true]);
   pick(/^Mistral/);
   await pause(300);
   check('another service starts without that voice', speech, { provider: 'mistral' });

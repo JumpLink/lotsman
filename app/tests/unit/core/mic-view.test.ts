@@ -35,6 +35,14 @@ export default async function run(): Promise<void> {
   });
 
   await describe('conversation view', async () => {
+    await it('says so as long as a service hears', async () => {
+      const line = (partial: string, busy = false) =>
+        conversationView({ kind: 'listening', partial }, busy, 'ElevenLabs')?.status;
+      expect(line('')).toBe('ElevenLabs listens…');
+      expect(line('Mach das')).toBe('☁ Mach das');
+      expect(line('', true)).toBe('☁ Thinking… keep talking.');
+      expect(conversationView({ kind: 'listening', partial: 'Mach' }, false)?.status).toBe('Mach');
+    });
     await it('has no view outside a conversation', async () => {
       expect(conversationView({ kind: 'idle' }, false)).toBe(null);
       expect(conversationView({ kind: 'ended', reason: 'tap' }, false)).toBe(null);

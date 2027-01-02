@@ -25,9 +25,13 @@ import type {
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 
+import { elevenLabsHearing, hostedConversationEngine, type OpenHearingSocket } from '@lotsman/core';
+
 import { _, fmt } from '../../i18n.ts';
+import { spokenLanguage } from './speech-engine.ts';
 import { syntheticAudio, unavailableDictation, type AppDictation } from './dictation-hook.ts';
 import { pipewireEchoCancel } from './echo-cancel.ts';
+import { openHearingSocket } from './hearing-socket.ts';
 import { explainedInstall, installFailureText, ModelInstallError, type Progress } from './model-install.ts';
 
 /** What the engine needs from the offline model: 16 kHz mono, the id the gjsify manifest names. */
@@ -537,6 +541,31 @@ function runFbcli(onFailed: () => void): void {
   child.on('exit', (code) => {
     if (code !== 0) onFailed();
   });
+}
+
+/** The conversation with a service in front of this device's recogniser (ADR 0069). Push to talk stays here. */
+export function withHostedHearing(
+  dictation: AppDictation,
+  deps: {
+    readonly chosen: () => boolean;
+    readonly key: () => Promise<string | null>;
+    /** For a stand-in; default the service itself. */
+    readonly api?: string;
+    readonly open?: OpenHearingSocket;
+  },
+): AppDictation {
+  const { conversation } = dictation;
+  if (!conversation) return dictation;
+  return {
+    ...dictation,
+    conversation: hostedConversationEngine(conversation, {
+      protocol: elevenLabsHearing(deps.api),
+      key: deps.key,
+      open: deps.open ?? openHearingSocket,
+      chosen: deps.chosen,
+      language: spokenLanguage,
+    }),
+  };
 }
 
 /** The real engine, or the clean "unavailable" when the packages or their native parts do not load. */
