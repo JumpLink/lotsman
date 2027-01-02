@@ -102,6 +102,16 @@ export default async () => {
       expect(await running).toBe('aborted');
       expect(script.aborted.sort().join()).toBe('0,1');
     });
+    await it('does not ask again when it is stopped while the first request runs', async () => {
+      const script = scripted([]);
+      const controller = new AbortController();
+      const running = run(script, controller.signal);
+      await sleep(5);
+      controller.abort();
+      expect(await running).toBe('aborted');
+      await sleep(60);
+      expect(script.asked()).toBe(1);
+    });
   });
 
   await describe('PieceBuffer', async () => {
