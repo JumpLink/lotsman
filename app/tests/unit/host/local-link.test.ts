@@ -53,6 +53,18 @@ const until = async (done: () => boolean, ms = 4000): Promise<boolean> => {
   return done();
 };
 
+const MODELS = {
+  type: 'select' as const,
+  id: 'model',
+  name: 'Model',
+  category: 'model',
+  currentValue: 'large',
+  options: [
+    { value: 'large', name: 'Large' },
+    { value: 'small', name: 'Small' },
+  ],
+};
+
 /** A host process and a window process, in one: a service behind a link, and a caller in front. */
 async function hostAndWindow(agent: FixtureAgent, extra: Partial<Parameters<typeof serveHostLink>[1]> = {}) {
   const stored: { kind: string }[] = [];
@@ -97,6 +109,40 @@ function viewer() {
 }
 
 export default async () => {
+  await describe('a chat in the host, as its surface reads it', async () => {
+    await it('has the model row, before anything came and after', async () => {
+      const { service, server, caller } = await hostAndWindow(new FixtureAgent({ configOptions: [MODELS] }));
+      const backend = remoteBackends(caller)({ command: OPENCODE_COMMAND, events: viewer().events });
+      expect(backend.configRow.controls).toStrictEqual([]);
+      backend.startConversation('/fixture');
+      await backend.prompt('hello');
+      const there = service.all[0]!.controller.configRow;
+      expect(there.controls.length).toBe(1);
+      expect(await until(() => backend.configRow.controls.length === 1)).toBe(true);
+      expect(backend.configRow).toStrictEqual(JSON.parse(JSON.stringify(there)) as typeof there);
+      caller.link.close();
+      await service.close(0);
+      await server.close();
+    });
+
+    await it('sends the message also when the surface fails at its context', async () => {
+      const { service, server, caller, stored } = await hostAndWindow(new FixtureAgent());
+      const backend = remoteBackends(caller)({
+        command: OPENCODE_COMMAND,
+        events: viewer().events,
+        turnContext: () => {
+          throw new Error('synthetic');
+        },
+      });
+      backend.startConversation('/fixture');
+      await backend.prompt('hello');
+      expect(stored.some((entry) => entry.kind === 'user')).toBe(true);
+      caller.link.close();
+      await service.close(0);
+      await server.close();
+    });
+  });
+
   await describe('local-link — the token', async () => {
     await it('a wrong token is refused; host.json is 0600', async () => {
       const server = await listenLink(() => undefined);

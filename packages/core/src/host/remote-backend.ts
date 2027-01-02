@@ -28,6 +28,7 @@ import {
   type AgentSnapshot,
 } from '../agent-session.ts';
 import type { AgentCommand } from '../agents/stdio.ts';
+import { configRowInput, type ConfigRowView } from '../config-row.ts';
 import { ConfirmationBook } from '../confirmation.ts';
 import { ownFolderProblemText } from '../disk/own-folder.ts';
 import type { ChatBackend, ChatBackendFactory } from './chat-backend.ts';
@@ -142,6 +143,8 @@ export class RemoteBackend {
   readonly #book = new ConfirmationBook();
   readonly #ready: Promise<number | null>;
   #state: Record<string, unknown>;
+  /** What `onConfig` brought last. Not in the `state` frame: with every model of an agent it is large. */
+  #configRow: ConfigRowView = configRowInput({ options: null, busy: false, error: null });
   #sub: number | null = null;
   #detached = false;
   /** Prompts the host has not taken yet. Its last state still says that nothing runs. */
@@ -253,6 +256,10 @@ export class RemoteBackend {
     return this.#book;
   }
 
+  get configRow(): ConfigRowView {
+    return this.#configRow;
+  }
+
   confirm(): Promise<{
     readonly type: 'not-run';
     readonly outcome: { readonly type: 'expired'; readonly reason: 'session-ended' };
@@ -278,12 +285,24 @@ export class RemoteBackend {
     if (!this.#detached) this.#events.onNotice?.(message);
   }
 
+  /** What the surface adds to a turn. A failure in it costs the addition, never the person's message. */
+  #contextOfTurn(): string | null {
+    try {
+      return this.#turnContext?.() ?? null;
+    } catch (error) {
+      console.log(
+        `lotsman: a message goes out without its context — ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return null;
+    }
+  }
+
   /** Send one command; resolves with the host's answer. */
   async command(method: string, args: readonly unknown[]): Promise<unknown> {
     const sub = await this.#ready;
     if (sub === null || this.#detached || this.#lost) throw new Error('not connected to the session host');
     // Only a prompt starts a turn, so only it carries the turn's context.
-    const extra = method === 'prompt' ? { context: this.#turnContext?.() ?? null } : {};
+    const extra = method === 'prompt' ? { context: this.#contextOfTurn() } : {};
     if (
       (method === 'prompt' || method === 'steer') &&
       Array.isArray(args[1]) &&
@@ -354,6 +373,7 @@ export class RemoteBackend {
       event
     ];
     const args = Array.isArray(frame['data']) ? (frame['data'] as unknown[]) : [];
+    if (event === 'onConfig' && args[0]) this.#configRow = args[0] as ConfigRowView;
     const ask = frame['ask'];
     let result: unknown;
     try {
@@ -380,6 +400,21 @@ export class RemoteBackend {
       .finally(() => question !== undefined && this.#asked.delete(question));
   }
 }
+
+/**
+ * What a surface may ask of a chat and `RemoteBackend` has not. The cast below hides it from the compiler, and the
+ * surface then reads `undefined`: a name here does not compile.
+ */
+type Missing = Exclude<
+  keyof ChatBackend,
+  | (typeof CHAT_BACKEND_GETTERS)[number]
+  | (typeof CHAT_BACKEND_METHODS)[number]
+  | keyof RemoteBackend
+  // Asked by the host itself, of the chat it has in its own process.
+  | 'checkAnswer'
+>;
+const NOTHING_MISSING: [Missing] extends [never] ? true : Missing = true;
+void NOTHING_MISSING;
 
 /** `RemoteBackend` as the `ChatBackend` a surface drives. */
 export function asChatBackend(remote: RemoteBackend): ChatBackend {
