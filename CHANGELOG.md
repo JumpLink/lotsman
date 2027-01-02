@@ -8,6 +8,7 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- The main session has its row on top of the chat list from the start, before it was ever spoken to; a press opens or begins it.
 - Favourites: "Add to Favorites" in the menu of a chat puts it into a group of its own above the days, with a star. It
   works for a chat of a paired device too, when that one has this version. Archiving takes the star off, "Undo" brings both back.
   Agents see favourites first in `lotsman_sessions_list`, and the main session reuses a fitting one before it starts a new chat.

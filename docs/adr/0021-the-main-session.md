@@ -220,6 +220,8 @@ level down.
 - **The session list** (the person's own sessions and the main session's children) is a sub-page,
   reached by navigation from the main page. On a wide window it may be a sidebar beside the main page
   instead.
+- **The list always has the main session's row on top**, also before it has a record: until then the row says it was not
+  started, and a press opens or begins it (`app/tests/probes/main-row.ts`).
 - A child waiting for the person is marked on the main page as well as in the list, so the person
   never has to open the list to see that something waits.
 
