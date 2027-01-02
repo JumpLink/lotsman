@@ -19,12 +19,13 @@
     {
       "path": "devices/identity.json",
       "class": "secret",
+      "why": "This device's Ed25519 and X25519 identity keys and its self-signed certificate (ADR 0030); the keys exist nowhere else, and a lost identity severs every pairing.",
       "recreate": "lotsman devices pair (a new identity is made on first use; paired devices must pair again). Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
     },
     {
       "path": "devices/devices.json",
       "class": "state",
-      "recreate": "Not recreatable: the paired devices and their rights. Pair again with lotsman devices pair. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
+      "why": "Not recreatable: the paired devices and their rights. Pair again with lotsman devices pair. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
     },
     {
       "path": "settings-copy.json",
@@ -44,12 +45,12 @@
     {
       "path": "worktrees.d",
       "class": "state",
-      "recreate": "Not recreatable: which chat has which worktree Lotsman made, with the repository's path, the branch and the commit it began at (ADR 0060). Lost, Lotsman treats those worktrees as somebody else's and never removes them by itself. Lives under $XDG_DATA_HOME/lotsman/ (LOTSMAN_DATA_DIR overrides), outside the checkout."
+      "why": "Not recreatable: which chat has which worktree Lotsman made, with the repository's path, the branch and the commit it began at (ADR 0060). Lost, Lotsman treats those worktrees as somebody else's and never removes them by itself. Lives under $XDG_DATA_HOME/lotsman/ (LOTSMAN_DATA_DIR overrides), outside the checkout."
     },
     {
       "path": "worktrees",
       "class": "state",
-      "recreate": "Not recreatable: the git worktrees themselves, with whatever a chat has not committed yet (ADR 0060). What is committed is in the repository. Lives under $XDG_DATA_HOME/lotsman/ (LOTSMAN_DATA_DIR overrides), outside the checkout."
+      "why": "Not recreatable: the git worktrees themselves, with whatever a chat has not committed yet (ADR 0060). What is committed is in the repository. Lives under $XDG_DATA_HOME/lotsman/ (LOTSMAN_DATA_DIR overrides), outside the checkout."
     },
     {
       "path": "memory-searches.json",
