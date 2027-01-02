@@ -166,6 +166,9 @@ import {
   type DictationDraft,
   waitingPhrases,
   VOICE_TURN_CONTEXT,
+  onQuickModel,
+  talkModelBack,
+  talkModelStays,
   pushToTalk,
   stuckNotice,
   readAloud,
@@ -272,6 +275,7 @@ import { SignInDialog } from './sign-in-dialog.ts';
 import { AdapterDialog } from './adapter-dialog.ts';
 import { LoginDialog } from './login-dialog.ts';
 import type { ScrollAreaFactory } from './scroll-area.ts';
+import { TalkModel, type FastModelHost } from './talk-model.ts';
 import { VoiceDialogs } from './voice-dialogs.ts';
 import { waitingPage } from './waiting-page.ts';
 import { createOnboardingPage, type OnboardingPage } from './onboarding-page.ts';
@@ -769,6 +773,8 @@ export interface LotsmanChatOptions {
      */
     readonly textOnly?: boolean;
     readonly onTextOnly?: (on: boolean) => void;
+    /** May Lotsman offer a faster model when a conversation starts (`talk-model.ts`)? Absent: never. */
+    readonly fastModel?: FastModelHost;
   };
   /**
    * The talk view (ADR 0061, point 8.2): another face of the same chat, with the last exchange in large type and one
@@ -873,6 +879,11 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _freeModelLabel: Gtk.Label;
   declare readonly _freeModelConnect: Gtk.Button;
   declare readonly _freeModelDismiss: Gtk.Button;
+  /** The model a conversation left behind (`talk-model.ts`). */
+  declare readonly _talkModelNotice: Gtk.Box;
+  declare readonly _talkModelLabel: Gtk.Label;
+  declare readonly _talkModelBack: Gtk.Button;
+  declare readonly _talkModelDismiss: Gtk.Button;
   /** The rate-limit / model-refusal banner. Shown by `#renderLimitNotice` only. */
   declare readonly _limitNotice: Gtk.Box;
   declare readonly _limitHeading: Gtk.Label;
@@ -925,6 +936,7 @@ export class LotsmanChat extends Adw.Bin {
   /** Decides whether the toggle may go on: the voice must exist, after one explained download. */
   readonly #voice: VoiceGate | null;
   readonly #voiceDialogs = new VoiceDialogs();
+  #talkModel: TalkModel | null = null;
   /** Its own instance: the model question must not close a voice download's progress. */
   readonly #modelDialogs = new VoiceDialogs();
   /** A speech model is hundreds of MB: on mobile data the person is asked first (ADR 0010, point 14). */
@@ -1511,6 +1523,7 @@ export class LotsmanChat extends Adw.Bin {
           this.#config.setView(view);
           this.#composer.setInput(composerInput(this.#agent.snapshot, this.#unavailable));
           this.#renderFreeModelNotice();
+          this.#renderTalkModel();
           // Its button needs the model list, which arrives on this clock.
           this.#renderLimitNotice();
         },
@@ -1537,6 +1550,7 @@ export class LotsmanChat extends Adw.Bin {
           // Code, paths and URLs are shown, not read (ADR 0010 stage 1).
           dropInlineCode: true,
           dropPaths: true,
+          wait: sleep,
           onNotice: (message) => this.#onNotice(message),
           // Half duplex: the microphone closes while the first sentence of an answer is spoken.
           onSpeechStart: () => this.#handsFree?.speechStarted(),
@@ -1740,6 +1754,31 @@ export class LotsmanChat extends Adw.Bin {
           })
         : null;
     if (options.conversation?.textOnly === true) aloud?.setMuted(true);
+    if (this.#handsFree && options.conversation?.fastModel) {
+      this.#talkModel = new TalkModel({
+        host: options.conversation.fastModel,
+        parent: this,
+        view: () => this.#agent.configRow,
+        fresh: () => this.#agent.snapshot.startsConversation,
+        used: () => this.#agent.usage.contextUsed ?? null,
+        choose: (controlId, value) =>
+          this.#agent
+            .setConfigOption(controlId, value)
+            .catch((error: unknown) =>
+              this.#onNotice(
+                `the model was not changed: ${error instanceof Error ? error.message : String(error)}`,
+              ),
+            ),
+        record: (text) => {
+          if (this.#agent.snapshot.sessionId === null) return false;
+          this.appendHostItem({ type: 'talk-model', text }).catch((error: unknown) =>
+            this.#onNotice(String(error)),
+          );
+          return true;
+        },
+        onChange: () => this.#renderTalkModel(),
+      });
+    }
     if (this.#questions) {
       this.#agent.confirmations.subscribe(({ id, status }) => {
         if (status === 'pending') this.#questions?.tell(`confirmation ${id}`, waitsSentence());
@@ -1909,6 +1948,8 @@ export class LotsmanChat extends Adw.Bin {
           ),
         );
     });
+    this._talkModelBack.connect('clicked', () => void this.#talkModel?.back());
+    this._talkModelDismiss.connect('clicked', () => this.#talkModel?.dismiss());
     this._folderCreate.connect('clicked', () => this.#createFolder());
     this._folderChoose.connect('clicked', () => this.#chooseOtherFolder());
     this._folderWithout.connect('clicked', () => void this.restoreFolder(null, 'without'));
@@ -2096,6 +2137,7 @@ export class LotsmanChat extends Adw.Bin {
    * view operation — no await, no failure path, no process to leak when a person clicks through a list.
    */
   open(record: SessionRecord): void {
+    this.#talkModel?.reset();
     // A login dialog is about the agent as it was; leaving for another session closes it.
     this.#login.close();
     this.#reset.close();
@@ -2153,6 +2195,7 @@ export class LotsmanChat extends Adw.Bin {
   newChat(): void {
     const chat = this.#newChat;
     if (!chat) return;
+    this.#talkModel?.reset();
     this.#failures.close();
     this.#readAloud?.stop();
     this.#openRecord = null;
@@ -3587,6 +3630,20 @@ export class LotsmanChat extends Adw.Bin {
       (needsProvider || this.#connectInWarning) && this._freeModelNotice.visible && this.#canConnect;
   }
 
+  /** After a conversation: the chat still has the model it got for talking, and one button takes it back. */
+  #renderTalkModel(): void {
+    const left = this.listening || this.#unavailable ? null : (this.#talkModel?.leftover ?? null);
+    this._talkModelNotice.visible = left !== null;
+    if (!left) return;
+    this._talkModelLabel.label = talkModelStays(left);
+    this._talkModelBack.label = talkModelBack(left);
+  }
+
+  /** A quick model answers here, so what needs more thought is for another session (ADR 0061, point 1.2). */
+  get onQuickModel(): boolean {
+    return onQuickModel(this.#agent.configRow);
+  }
+
   /**
    * Put up the dialog a failure has earned — **once per failure, and never a stale one.**
    *
@@ -3716,7 +3773,9 @@ export class LotsmanChat extends Adw.Bin {
       this.#onFolderUsed?.(chosen);
     }
     if (own && !this.#filledIn) this.#ownFolderHost?.remember(own.offer, own.on);
-    if (!this.#filledIn)
+    this.#talkModel?.write();
+    // Nor is a model that was taken for talking.
+    if (!this.#filledIn && !this.#talkModel?.forTalking)
       this.#onNewSessionUsed?.({
         agent: agentRefOf(record),
         ...this.#agent.startedWith,
@@ -4484,13 +4543,36 @@ export class LotsmanChat extends Adw.Bin {
     return this.#handsFree !== null;
   }
 
-  /** The one switch behind `app.listen`, the mic tap and a later hardware key. */
-  toggleListening(): void {
+  /**
+   * The one switch behind `app.listen`, the mic tap and a later hardware key. `goesOn`: a conversation moves
+   * here from another chat, so there is nothing to ask before it.
+   */
+  toggleListening(goesOn = false): void {
     if (!this.#handsFree) return;
     // A recording from a hold is not a conversation: drop it before the mode takes the microphone.
     this.#dictation?.cancel();
+    if (this.#talkModel?.asking) {
+      this.#talkModel.notNow();
+      return;
+    }
+    if (!this.#handsFree.active) {
+      // The agent starts while the person reads or speaks: about two seconds the first words need not wait for.
+      // An older host does not know it, and what fails is the prompt's to tell.
+      if (!this.#unavailable) this.#agent.warmUp().catch(() => undefined);
+      const offer = goesOn || this.#unavailable ? null : (this.#talkModel?.offer() ?? null);
+      if (offer) {
+        void this.#talkModel!.ask(offer).then((goes) => {
+          if (goes && this.#handsFree?.active === false) this.#listen(this.#handsFree);
+        });
+        return;
+      }
+    }
+    this.#listen(this.#handsFree);
+  }
+
+  #listen(handsFree: HandsFree): void {
     try {
-      this.#switchListening(this.#handsFree);
+      this.#switchListening(handsFree);
     } finally {
       // And push to talk's model with it: a conversation has one of its own, and both together are
       // about 1.3 GB on a phone. After the switch, because freeing it must not delay the tap's answer.
@@ -4546,6 +4628,7 @@ export class LotsmanChat extends Adw.Bin {
       this.#composer.setConversation(
         conversationView(handsState, turnRunning(this.#agent.snapshot.state), this.#handsFree.service),
       );
+      this.#renderTalkModel();
     }
     this.#talk?.render();
   }
@@ -4713,6 +4796,7 @@ export class LotsmanChat extends Adw.Bin {
       this.#renderLimitNotice();
       return;
     }
+    this.#talkModel?.close();
     this.#readAloud?.stop();
     this.#dictation?.cancel();
     this.#handsFree?.stop('cancelled');
@@ -4851,6 +4935,7 @@ export class LotsmanChat extends Adw.Bin {
    */
   async shutdown(): Promise<void> {
     this.#leavePages();
+    this.#talkModel?.close();
     // First, and not awaited: a voice outlives the widget that started it — the engine is the
     // host's — so a chat torn down mid-sentence would otherwise keep talking with nothing on screen.
     this.#readAloud?.stop();
@@ -4937,6 +5022,10 @@ GObject.registerClass(
       'freeModelLabel',
       'freeModelConnect',
       'freeModelDismiss',
+      'talkModelNotice',
+      'talkModelLabel',
+      'talkModelBack',
+      'talkModelDismiss',
       'limitNotice',
       'limitHeading',
       'limitBody',

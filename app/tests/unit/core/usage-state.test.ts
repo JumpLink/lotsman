@@ -46,6 +46,7 @@ export default async function usageState(): Promise<void> {
   await describe('usage-state — folding updates', async () => {
     await it('takes the schema fields: context and cost (opencode sends only these)', async () => {
       const state = fold({ used: 76_000, size: 200_000, cost: { amount: 0.4213, currency: 'USD' } });
+      expect(usageView(state, new Date(0)).contextUsed).toBe(76_000);
       expect(state.context).toStrictEqual({ used: 76_000, size: 200_000 });
       expect(state.cost).toStrictEqual({ amount: 0.4213, currency: 'USD' });
       expect(state.limits.length).toBe(0);

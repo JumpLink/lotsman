@@ -248,6 +248,7 @@ import {
   DEFAULT_QUIET_HOURS,
   maySpeakUp,
   noticeText,
+  QUICK_TALK_CONTEXT,
   VOICE_NOTICES_CONTEXT,
   VoiceNotices,
   type QuietHours,
@@ -734,6 +735,9 @@ export interface MainWindowOptions {
   /** How the main session is shown: its page for talking, or its text (ADR 0061, point 7). Absent: the page. */
   readonly mainFace?: ChatFace;
   readonly onMainFace?: (face: ChatFace) => void;
+  /** Whether a conversation on a slow model may begin with the offer of a faster one, and the no to it. */
+  readonly offerFastModel?: () => boolean;
+  readonly onFastModelRefused?: () => void;
   /** Say after a conversation, once, what a session it left working came to. Absent: a notification only. */
   readonly speakPromised?: () => boolean;
   readonly quietHours?: () => QuietHours;
@@ -1576,11 +1580,15 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.configCache ? { configCache: options.configCache } : {}),
       limitMemory: this.#limitMemory,
       commandMemory: this.#commandMemory,
-      ...this.#voiceOptions(hearing, () => {
-        // The agent's own notice waited for this one.
-        if (this.#voiceNotices.pending) this.#onActivity();
-        return this.#voiceNotices.take((id) => this.#waitsNow(id) && !(chat && this.#asksAloud(chat, id)));
-      }),
+      ...this.#voiceOptions(
+        hearing,
+        () => {
+          // The agent's own notice waited for this one.
+          if (this.#voiceNotices.pending) this.#onActivity();
+          return this.#voiceNotices.take((id) => this.#waitsNow(id) && !(chat && this.#asksAloud(chat, id)));
+        },
+        main,
+      ),
       ...(pageList ? { talkView: this.#talkView(() => chat, pageList) } : {}),
       // lotsman's own window: the person's own servers are theirs to add (#17).
       allowCustomProviders: true,
@@ -1625,7 +1633,11 @@ export class MainWindow extends Adw.ApplicationWindow {
    * Speaking and listening of one chat. The engines, their models and the switches are this device's, also for a
    * session on another one: words go there as text, and its answer comes back as text.
    */
-  #voiceOptions(hearing: ConversationEngine | undefined, notices?: () => string | null): VoiceOptions {
+  #voiceOptions(
+    hearing: ConversationEngine | undefined,
+    notices?: () => string | null,
+    main = false,
+  ): VoiceOptions {
     const options = this.#options;
     return {
       ...(options.speech ? { speech: options.speech } : {}),
@@ -1660,6 +1672,18 @@ export class MainWindow extends Adw.ApplicationWindow {
               // A locked screen tells and grants nothing: whoever holds the phone is not known.
               questions: () => (this.#screenLock.locked ? 'tell' : 'answer'),
               ...(notices ? { notices } : {}),
+              // Only here: a session on another device keeps the model it has there.
+              ...(notices && options.offerFastModel
+                ? {
+                    fastModel: {
+                      // A chat that is deep in its work keeps its model; the main session hands work on. On a
+                      // locked screen nobody sees the question.
+                      due: (fresh: boolean) =>
+                        (main || fresh) && !this.#screenLock.locked && options.offerFastModel!(),
+                      onRefused: () => options.onFastModelRefused?.(),
+                    },
+                  }
+                : {}),
               ...(this.#textOnly !== undefined ? { textOnly: this.#textOnly } : {}),
               onTextOnly: (on: boolean) => {
                 this.#textOnly = on;
@@ -3874,6 +3898,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     const parts = [
       main ? MAIN_SESSION_ROLE : null,
       main && chat.listening && !chat.textOnly ? VOICE_NOTICES_CONTEXT : null,
+      chat.listening && chat.onQuickModel ? QUICK_TALK_CONTEXT : null,
       note === undefined ? null : carryOverContext(note),
     ];
     const context = parts.filter((part) => part !== null).join('\n\n');
@@ -3932,7 +3957,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     if (old) this.#retire(old, false);
     // Hands-free goes on in the fresh chat; the old one let go of the microphone just above.
-    if (listening) fresh.toggleListening();
+    if (listening) fresh.toggleListening(true);
     this.#onActivity();
   }
 

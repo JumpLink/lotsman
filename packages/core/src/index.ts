@@ -2374,6 +2374,19 @@ export {
   speakableSentences,
   type UpdateLike,
 } from './spoken-reply.ts';
+export {
+  onQuickModel,
+  TALK_CONTEXT_MAX,
+  talkModelBack,
+  talkModelLine,
+  talkModelOffer,
+  talkModelQuestion,
+  talkModelStays,
+  talksWith,
+  type TalkModelOffer,
+  type TalkModelQuestion,
+  type TalkSetting,
+} from './talk-model.ts';
 export { VOICE_TURN_CONTEXT, withVoiceContext } from './voice-context.ts';
 export {
   DICTATED_TURN_CONTEXT,

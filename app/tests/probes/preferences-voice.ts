@@ -68,6 +68,8 @@ const actions: PreferencesActions = {
   saveContextLimit: nothing,
   loadPatience: () => 'normal',
   savePatience: nothing,
+  loadFastModelOffer: () => true,
+  saveFastModelOffer: nothing,
   loadSpeech: () => speech,
   saveSpeech: (next) => ((speech = next), { backup: null }),
   loadHearing: () => hearing,
@@ -140,6 +142,13 @@ void (async () => {
   const pauses = () => (row(/^(Normal pause|Normale Pause)$/) as Adw.ActionRow | undefined)?.subtitle ?? '';
   check('on this device there is no key', keyRows(), []);
   check('the pauses are of this device', /2[.,]5 s/.test(pauses()), true);
+  check(
+    'a faster model can be offered again',
+    shows(/^(Offer a faster model|Schnelleres Modell anbieten)$/),
+    true,
+  );
+  await scrollTo(/^(Normal pause|Normale Pause)$/);
+  await shoot('conversation');
   pick(/^elbic/);
   await pause(300);
   check('elbic hears, and the voice stays here', [hearing, speech], ['elbic', { provider: 'local' }]);

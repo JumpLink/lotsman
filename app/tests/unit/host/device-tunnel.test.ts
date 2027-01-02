@@ -403,6 +403,7 @@ export default async () => {
         for (const start of [true, 1, 'x', {}])
           expect(await failure(raw.command('rewindTargets', [start]))).toContain('may not drive');
         expect(await failure(raw.command('rewind', ['c2']))).toContain('may not drive');
+        expect(await failure(raw.command('warmUp', []))).toContain('may not drive');
         nodes.allow('start');
         // An agent speaks for itself from the first call of its own link.
         const other = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
@@ -410,6 +411,7 @@ export default async () => {
         const its = remote(other, viewer()).raw;
         await its.ready;
         expect(await failure(its.command('rewind', ['c2']))).toContain('an agent does not reset');
+        expect(await failure(its.command('warmUp', []))).toContain('without a message');
         other.link.close();
         expect(asked).toStrictEqual([
           ['rewindTargets', true],

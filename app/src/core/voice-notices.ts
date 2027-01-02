@@ -160,3 +160,13 @@ export function maySpeakUp(now: {
 export const VOICE_NOTICES_CONTEXT =
   'Lotsman itself tells the person aloud when a session you started is done, has failed or waits, and once ' +
   'more after the conversation for what still runs when it ends. Do not repeat that; say what came of it.';
+
+/**
+ * For the agent of a conversation on a quick model (ADR 0061, point 1.2), in front of its turn. "If you have it":
+ * the person may have switched Lotsman's own tools off.
+ */
+export const QUICK_TALK_CONTEXT =
+  'You are a fast model, there to keep this conversation fluent. Answer yourself what you know or can look up in ' +
+  'a step or two. What needs careful thought, code or more steps you hand to a session of its own with ' +
+  'lotsman_session_start, if you have that tool, and name a stronger model for it (lotsman_sessions_list shows ' +
+  'them). Say in one sentence what you handed on and go on talking; do not wait for it.';

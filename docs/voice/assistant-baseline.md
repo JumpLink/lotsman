@@ -206,6 +206,44 @@ of this device is a stand-in too, which loads for 2.0. So the columns compare th
 - The target of ADR 0069 is 2.0 to the first sound. Lotsman's own time is small; whether it is met is up to the service's patience and the agent.
 - Not tried: the services, a room, the phone, how often a service ends a turn too early.
 
+## What Lotsman adds around the agent
+
+Measured on 2027-01-02 with `app/tests/probes/talk-path.ts` (load 29 to 42 on 20 threads), for point 9 of ADR 0069: the real chat on a
+session host behind its link, hearing and voice as stand-ins. The agent is a stand-in too and takes 0.8 s to start and 1.1 s to open
+a session, as Claude did (below). One run each, so read them as sizes, not as exact values.
+
+| Milliseconds | | Before | Now |
+|---|---|---|---|
+| The service's end of turn to the message at the agent | first message of a new chat | 2070 | **1142** |
+| | first message after the agent rested | 2039 | **30** |
+| | every other one | 27 to 40 | 31 to 37 |
+| End of the first sentence to the request for its sound | more text follows at once | 20 | 29 |
+| | the answer is one sentence | 75 | 61 to 105 |
+| | **one sentence, then 3 s of work** | 3023 | **340** |
+
+- **Before, the agent started with the first message.** Now it starts at the tap on the conversation, and the session is loaded then. A new
+  chat still opens its session with the first message, because folder, model and servers can be changed until then: that is what is left there.
+  The stand-in has three seconds between the tap and the first words; somebody who speaks at once waits for the rest.
+- **A last sentence used to wait for the next word or the end of the turn.** "Ich prüfe das kurz." was said after the work. Now 0.2 s without
+  new text are enough. "z. B.", "3." and the like still wait.
+- The rest is small and stays: a message goes out with the next piece of microphone sound (about 20), and the link and the log of the
+  stand-in are in the numbers.
+
+**Claude Haiku 5.5 at low effort**, one short run on the same day through its real adapter (load 18 to 21), with the main session's instructions, the talking
+context and Lotsman's tools:
+
+| Milliseconds | New session | After a rest |
+|---|---|---|
+| Start of the agent | 761 | 844 |
+| Open the session | 917 | 1135 |
+| Set model and effort | 123 | 104 |
+| First message to first word | 2212 | 1921 |
+| The next ones | 994, 618, 667 | 671 |
+| Last word to the end of the turn | 32 to 47 | |
+
+Short answers were whole after 750 to 1150. The first message of a process is the slow one. Not measured: the same with a strong model, a long
+conversation, the phone.
+
 ## What follows
 
 As of before slice 1:
@@ -222,4 +260,4 @@ PIPEWIRE_REMOTE=/nonexistent PULSE_SERVER=unix:/nonexistent ./node_modules/.bin/
 ```
 
 Parts: `hear`, `answer`, `interrupt`; options in the file's head. It needs the models of a Lotsman that has spoken once.
-`voice` for the hosted voice and `talk` for a whole hosted conversation, both without models. `command` and `echo` for the command words, `question` for spoken questions. `voice-gaps.ts` needs a display (`headless-run`).
+`voice` for the hosted voice and `talk` for a whole hosted conversation, both without models. `command` and `echo` for the command words, `question` for spoken questions. `voice-gaps.ts` and `talk-path.ts` need a display (`headless-run`).

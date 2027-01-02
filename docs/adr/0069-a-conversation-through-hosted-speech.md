@@ -6,6 +6,7 @@
 - Amended: 2027-01-02, hearing and voice are two choices, and hearing has three services, a European one first (points 1 and 10)
 - Amended: 2027-01-02, slice 2 (hearing) built; points 2, 3, 5, 6, 7 and 10 say how
 - Amended: 2027-01-02, dictating goes through the same service (slice 3, without the phone); point 8 says how
+- Amended: 2027-01-02, the fast model is offered, the agent starts with the conversation; point 9 says how
 - Deciders: Pascal Garber
 - Related: [ADR 0061](0061-the-main-session-as-voice-assistant.md) (point 5 and its order of work are narrowed here),
   [ADR 0022](0022-speaking-through-a-server.md) (the hosted voice, its key, the local floor),
@@ -107,8 +108,35 @@ The person prefers services from Europe where there are good ones, and wants a c
 9. **The one who talks is a fast model.** Lotsman proposes one for the main session when the conversation is set up and changes
    nothing without a yes (ADR 0061, point 1.2). Its instruction while talking asks for one or two short sentences, the answer first.
    Long work goes to sessions of their own.
-   A first look on the PC: Claude Haiku at low effort, without tools, gave its first word after 1.2 s, and after 0.6 s with the
-   next message (one sample each). So no second provider is needed for this; the real main session with its tools is to be measured.
+   Built so (`talk-model.ts`, `packages/widget/src/talk-model.ts`):
+   - **Where.** In the main session, and in any other chat of this device as long as nothing was said in it. A chat deep in its work keeps
+     its model and is not asked. Nor is anybody asked on a locked screen, in a session of another device, or when a conversation
+     goes on in a chat that was started over.
+   - **Not with a long history.** Above 60,000 tokens in use no chat is asked, nor when the quick model says that it takes less than there
+     is. Another model has read none of it: its first word waits for all of it, it counts against the allowance again, and a smaller window
+     may soon force a compaction. The number is a choice, not a measurement: room for a long talk beside instructions and tools, and less than a third of
+     a window of 200,000. Where the use is not known, as in a main session after a restart of Lotsman's host until its next answer, it does not
+     ask either. Who wants to talk fast there starts the main session over (the "new day" of ADR 0061), or picks the model in the menu.
+   - **How.** One dialog at the tap, before anything listens: the reason, "Use Haiku 5.5", "Keep Opus 5.5". Keeping is remembered for
+     every chat ("Offer a faster model" in Preferences asks again). Esc is "not now": the conversation starts as it is, and that chat is not asked
+     again until Lotsman starts anew. After any answer the conversation begins by itself.
+   - **What is fast** is read from the agent's own offer, not from a list of ours: the words makers use for their quick models (haiku, flash,
+     mini, small, luna, instant) or "fastest" in the description; of several the newest. Only from the same provider and the same maker as
+     the model in use, because what is said goes there. Never a free one, and never the smallest ones (nano, lite), which are too weak for
+     the tools. No question when the chat is on a quick one already, when nobody knows its model, or when the agent offers nothing of the kind.
+   - **With low effort**, where the agent has that.
+   - **The way back.** When the conversation is over and the chat still runs on it, a line above the entry offers "Back to Opus 5.5", with the old effort. A
+     line in the chat names both, so after a restart of Lotsman the old model is still known; then it is the model menu. A new chat does not
+     start on the model of a conversation.
+   - **What it is told** while it talks: begin with the answer, one or two short sentences. On a quick model also: hand what needs careful
+     thought, code or more steps to a session on a stronger model, say so, go on talking. A session it starts without naming a model gets
+     the agent's default, not the quick one.
+
+   Measured with Claude Haiku 5.5 at low effort in a session with the main session's instructions and Lotsman's tools, on the PC, one short run: first word after
+   2.2 s for the first message, then 1.0, 0.6 and 0.7 s ([numbers](../voice/assistant-baseline.md#what-lotsman-adds-around-the-agent)).
+   So no second provider is needed for this.
+   **The agent starts at the tap, not with the first words.** Starting it and opening the session took about 2 s, which the first answer waited for. Nothing is sent to
+   a model by that. And a finished sentence is said after 0.2 s without more text, so "Ich prüfe das kurz." comes before the work and not after it.
 10. **One port, one file per vendor.** A vendor is an object of plain functions (`HearingProtocol`): where to connect, the first messages, an
     audio message, and what a message means in Lotsman's words (partial, early guess, resumed, last words on their way, turn with text,
     failed for good or for now). What has to be remembered between messages belongs to one connection (`HearingTalk`). So another
@@ -161,7 +189,7 @@ Vendors' statements, looked up on 2027-01-02. The preferences say them before a 
    was spoken (after a lost connection) with all three; whether Mistral answers a flush beside its turn detection, and ElevenLabs a
    commit beside its own; how long elbic and Mistral keep a quiet connection.
 3. **Push to talk** through the service. **Built 2027-01-02**, tried against stand-ins only. Then **on the phone**: measured there with the
-   probe and a real room; the fast model and its proposal.
+   probe and a real room. The fast model and its proposal: **built 2027-01-02**, tried with a stand-in agent.
 4. **A comparison** of the three with the same German sentences.
 5. **Signing in through the browser** instead of a key, where a vendor offers it, over the flow of `mcp-oauth.ts`; then the choice of a project.
 

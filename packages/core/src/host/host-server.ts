@@ -280,6 +280,8 @@ const DEVICE_COMMANDS: Readonly<Record<string, CheckOp>> = {
   // Going back drives the session as a prompt does. Asking what is reachable starts nothing here.
   rewind: 'prompt',
   rewindTargets: 'read',
+  // Starts the agent, as a prompt does.
+  warmUp: 'prompt',
   // Making the session's own folder again, empty, is the first half of a prompt. No other folder: see `deviceCall`.
   restoreFolder: 'prompt',
 };
@@ -786,6 +788,12 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     // A person resets a chat. An agent of another device never takes messages out of a session here.
     if (method === 'rewind' && principalOf().kind === 'agent')
       throw new Error('an agent does not reset a session');
+    if (method === 'warmUp') {
+      // It is for a person who begins to talk. An agent's message starts the agent by itself.
+      if (principalOf().kind === 'agent')
+        throw new Error('an agent does not start an agent without a message');
+      list = [];
+    }
     if (method === 'restoreFolder') {
       if (principalOf().kind === 'agent')
         throw new Error('an agent does not restore the folder of a session');

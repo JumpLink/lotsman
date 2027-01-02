@@ -34,11 +34,18 @@ and also records changes that are not a release of their own.
   the keyring, and a voice from your account, chosen by name and heard before. It speaks from the first piece of sound on, and the
   voice on this device takes over when the service is slow, refuses or is lost. ElevenLabs receives the text of each answer. A
   profile marked local-only never uses it. Tried against a stand-in, not with a real account yet.
+- When you start a conversation on a model that thinks before it answers, Lotsman offers a faster one of the same maker, with low effort (ADR 0069):
+  in the main session and in a new chat, never in a chat deep in its work or with a long history. It changes nothing without your yes, and "Keep" is remembered;
+  "Offer a faster model" in Preferences asks again. After the conversation a button takes you back to the model and effort you had. The fast model
+  hands bigger work to sessions on a stronger one.
 - Below the field for a speech service's key there is a way to its key page, with what the key must be allowed to do for what you
   chose, and no more. After you store a key, the service is asked once, free of charge, whether it accepts it.
 
 ### Changed
 
+- The agent starts when you start a conversation, not with your first words: about two seconds less before the first answer.
+- A sentence before some work ("I'll check that.") is said right away, not after the work.
+- In a conversation the agent is asked to begin with the answer and keep it to one or two sentences.
 - Preferences shows the address, the key and the voice only of the services you chose. One key serves the hearing and the voice of a service.
 - A conversation that breaks off puts what it had heard and not sent into the entry.
 - The working folder and the temporary folder of a chat that went into the archive by itself stay for 14 days, not for an hour and a day.

@@ -964,7 +964,7 @@ export class AgentSession {
   readonly #resumed = new Map<SessionId, SessionConfigOption[] | null>();
   /** Messages to subagents on their way or being answered: the agent has work, whatever its chat does. */
   #toSubagents = 0;
-  /** The agent is started and attached for such a message. A turn waits for it, or both would load the session. */
+  /** The agent is started and attached for such a message, or by `warmUp`. A turn waits for it, or both would load the session. */
   #attaching: Promise<unknown> | null = null;
   readonly #history: TranscriptHistory | undefined;
   readonly #showTool: ShowTool | undefined;
@@ -2294,6 +2294,51 @@ export class AgentSession {
     await this.#bindAgent(handle, session);
   }
 
+  /**
+   * Start the agent and have it load the open session, so that the next prompt need not wait for it: a
+   * conversation begins, and its first words are about to come (ADR 0069). Nothing is sent to a model.
+   *
+   * **It says nothing when it fails**: the prompt tries again and tells why. So it does not touch a failure
+   * that is on screen either, nor an agent that was ended because memory ran out, nor a folder that still has
+   * to be made or set up: all that belongs to a message.
+   */
+  async warmUp(): Promise<void> {
+    const before = this.#attachment;
+    if (this.#turn || this.#attaching || this.#movingSession || this.#rewinding) return;
+    if (before.status === 'failed' || (before.status === 'gone' && before.forMemory)) return;
+    const session = this.#session;
+    const pending = this.#pending;
+    const work = session
+      ? this.#agentSession === session.id || session.agentChild || this.#returned.has(session.id)
+        ? null
+        : this.#attach(session)
+      : pending && !pending.own
+        ? this.#connectFor(pending)
+        : null;
+    if (!work) return;
+    this.#attaching = work;
+    try {
+      await work;
+    } catch {
+      if (this.#attachment.status === 'attaching') this.#setAttachment(before);
+    } finally {
+      if (this.#attaching === work) this.#attaching = null;
+    }
+  }
+
+  /** Once nobody starts the agent or loads the session any more, however that ended. */
+  async #attached(): Promise<void> {
+    while (this.#attaching !== null) await this.#attaching.catch(() => undefined);
+  }
+
+  /** The process a new chat will talk to; `session/new` waits for its first message. */
+  async #connectFor(pending: PendingConversation): Promise<void> {
+    if (this.#folderGone(pending.cwd)) return;
+    const resolve = pending.agent ? this.#resolveAgent : undefined;
+    const at = { id: '', cwd: pending.cwd, ...(pending.agent ? { agent: pending.agent } : {}) };
+    await this.#connect(resolve ? await this.#commandFor(at, resolve) : this.#command);
+  }
+
   // ─── rewind (ADR 0044) ─────────────────────────────────────────────────────────────────────
 
   /**
@@ -2309,13 +2354,18 @@ export class AgentSession {
   /** `rewindPoints`, with the agent started and the session loaded first when needed. */
   async prepareRewind(): Promise<readonly RewindPoint[]> {
     if (this.#movingSession) await this.#movingSession;
+    await this.#attached();
     if (this.#session && this.#agentSession !== this.#session.id && !this.#turn) {
+      const work = this.#attach(this.#session);
+      this.#attaching = work;
       try {
-        await this.#attach(this.#session);
+        await work;
       } catch (error) {
         // The caller says why. The chat is as before: the next message tries again.
         this.#setAttachment({ status: 'none' });
         throw error;
+      } finally {
+        if (this.#attaching === work) this.#attaching = null;
       }
     }
     return this.rewindPoints();
@@ -3062,6 +3112,7 @@ export class AgentSession {
     const failed = this.#attachment;
     if (failed.status === 'failed' && failed.kind === 'folder') this.#forgiveStartFailure();
     try {
+      if (this.#attaching !== null) await this.#attaching.catch(() => undefined);
       // A chosen agent is resolved the way a recorded one is (copy and all); a copy that is gone is a
       // sentence, never a quiet start on the other agent.
       const chosen = pending.agent && this.#resolveAgent ? pending.agent : null;
@@ -3521,6 +3572,7 @@ export class AgentSession {
   ): Promise<void> {
     // Kept apart from the move: it ends with the agent, also when the chat then stays on its account.
     this.#noteEndedTasks(session.id);
+    await this.#attached();
     await this.#retireAfterPrevious();
     this.#setAttachment({ status: 'none' });
     const stop = new AbortController();
@@ -3622,6 +3674,7 @@ export class AgentSession {
       this.#noteEndedTasks(session.id);
       if (this.#turn || this.permissionWaiting || this.confirmations.pending().length > 0)
         await this.#stopAndRetire();
+      await this.#attached();
       await this.#retireAfterPrevious();
       if (this.#session !== session) throw new Error(_('Another chat was opened meanwhile.'));
       if (stop.signal.aborted) throw new Error(_('The chat was closed meanwhile.'));
@@ -5119,6 +5172,8 @@ export class AgentSession {
     try {
       return await connecting;
     } catch (error) {
+      // Ended for another one that is starting by now: what is noted is that one's.
+      if (this.#connecting !== null && this.#connecting !== connecting) throw error;
       this.#connecting = null;
       // A failed handshake leaves no process behind that could be running an old adapter.
       this.#agentProcess = null;
