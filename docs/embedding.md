@@ -331,6 +331,8 @@ there is news; the chat asks in the next pause, never while somebody speaks or a
 says whether one can be named. With `said` instead of `question` it is a question of your own: `{ text, byVoice }`, and
 "ja" calls `answer(HOST_YES)`. **Text only**: `conversation.onTextOnly` adds the switch to the options, `textOnly` is how
 it starts, `chat.setTextOnly(on)` is the switch from your side. All of these are off when you leave them out.
+**A faster model for talking**: with `conversation.fastModel` the chat offers one when a conversation starts (ADR 0069, point 9).
+`due(fresh)` says whether it may ask now, `onRefused` is the "no" you remember. Absent: it never asks.
 
 **A large view for talking**: `talkView` gives the chat a second face with the last exchange in large type, one large
 button and an entry, made for a panel of 320 px and more. One button leads to the text and back; what is going on goes
