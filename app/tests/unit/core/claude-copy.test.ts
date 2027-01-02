@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 
 import { accountMover, placeOnAccount, type PlaceOptions } from '../../../src/core/account-state.ts';
+import { readClaudeFile, whenStill } from '../../../src/core/claude-copy.ts';
 import { Slices, eachLine } from '../../../src/core/file-lines.ts';
 
 const ID = 'syn-1';
@@ -211,13 +212,22 @@ export default async () => {
       });
     });
 
-    await it('is not called damaged when its last line is only half there yet', async () => {
-      await twoAccounts(`${textOf(parts(1000))}${late.slice(0, 20)}`, async (two) => {
-        // The reading has taken the size of the file by now and not its lines.
-        const moving = place(two, { stillMs: 5 });
-        appendFileSync(two.source, late.slice(20));
-        (await moving).settle();
-        expect(idsIn(two.target).includes('late')).toBe(true);
+    await it('is not called damaged when its last line was only half there', async () => {
+      const text = textOf(parts(1000));
+      await twoAccounts(`${text}${late.slice(0, 20)}`, async (two) => {
+        // Asked after every line: the rest of the last one comes once its first half was read.
+        let lines = text.split('\n').length;
+        class Writing extends Slices {
+          override get due(): boolean {
+            lines -= 1;
+            if (lines === 0) appendFileSync(two.source, late.slice(20));
+            return super.due;
+          }
+        }
+        const slices = new Writing();
+        const read = () => readClaudeFile(dirname(two.source), ID, null, slices);
+        const { file, choice } = await whenStill(two.source, undefined, read, 5);
+        expect(file !== undefined && choice.bytes > text.length).toBe(true);
       });
     });
 
