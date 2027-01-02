@@ -71,6 +71,7 @@ a relay between them can read nothing (ADR 0059).
 | Setup commands of worktrees | They run without a question, and only the person types them (ADR 0060) |
 | The voice of this device, a speech server on `localhost` | It may not be there |
 | The yes to dictating through a service | Asked once per device, at the first hold (ADR 0069, point 8) |
+| The main session's settings | Its folders, and how much may run at once on this computer |
 | Permission mode, *Auto after a restart* | Never raised in passing. Where the sender has Auto it is a switch of its own, off at first, on both sides |
 
 ### MCP servers, agents and models
@@ -84,7 +85,10 @@ a relay between them can read nothing (ADR 0059).
       A server somebody signed in to since, or gave another key, stays with it.
     - The yes is for the servers the card showed. If one of them changed while the card was open, nothing is applied and the person is told.
     - Servers a package brought, and switches over them, stay on their computer. Two servers that differ only in their switches are the same.
-12. **A model or an agent** the receiver does not offer is left out and named.
+12. **A model or an agent** the receiver does not offer is left out and named. An agent is taken as it is installed there, and keeps the account it has
+    there. What an agent offers is known once it ran: until then its model is taken, and the chat says when the agent has no such model. What is kept
+    per agent is joined: one that was not sent stays as it is.
+    - **Auto is told by its value**, by the receiver itself. A sender that put it among the other settings changes nothing about that.
 
 ### Versions
 
