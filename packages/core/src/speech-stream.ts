@@ -46,6 +46,8 @@ export async function* firstToSpeak(
         firstPiece(attempt.pieces).then(
           (first) => resolve({ winner: attempt, piece: first }),
           (error: unknown) => {
+            // Ended by us, not by the service: asking again would be paid for and never heard.
+            if (controller.signal.aborted) return;
             failed++;
             if (error instanceof SpeechRefused) reject(error);
             else if (attempts.length === 1) launch();
