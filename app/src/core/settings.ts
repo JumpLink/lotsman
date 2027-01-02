@@ -734,27 +734,43 @@ export function contextLimitSetting(settings: Settings, agentId: string): number
   return settings.contextLimits?.[agentId] ?? null;
 }
 
-/** `hearing`: a provider, and nothing else: a credential belongs in the keyring. */
+/** `hearing`: a provider and whether it may write dictations, and nothing else: a credential belongs in the keyring. */
 function parseHearing(value: unknown): HearingSettings | string | undefined {
   if (value === undefined) return undefined;
   if (!isRecord(value)) return '"hearing" must be an object with a provider';
-  const unknown = Object.keys(value).find((key) => key !== 'provider');
+  const unknown = Object.keys(value).find((key) => key !== 'provider' && key !== 'dictation');
   if (unknown !== undefined) return unknownField('hearing.', unknown);
-  const { provider } = value;
+  const { provider, dictation } = value;
+  if (dictation !== undefined && typeof dictation !== 'boolean')
+    return '"hearing.dictation" must be true or false';
   if (provider === 'local') return undefined;
   return isHearingVendor(provider)
-    ? { provider }
+    ? { provider, ...(dictation ? { dictation } : {}) }
     : '"hearing.provider" must be "local", "elbic", "mistral" or "elevenlabs"';
 }
 
-/** Who hears a conversation; `null`: this device. */
+/** Who hears, a conversation and what is dictated; `null`: this device. */
 export function hearingSetting(settings: Settings): HearingVendor | null {
   return settings.hearing?.provider ?? null;
 }
 
+/** Another service than before: it is asked about again at the first dictation. */
 export function withHearing(settings: Settings, provider: HearingVendor | null): Settings {
-  const { hearing: _old, ...others } = settings;
-  return provider === null ? others : { ...others, hearing: { provider } };
+  const { hearing: old, ...others } = settings;
+  if (provider === null) return others;
+  return { ...others, hearing: old?.provider === provider ? old : { provider } };
+}
+
+/** The service the person let write down what they dictate; `null`: none yet. */
+export function dictationAgreed(settings: Settings): HearingVendor | null {
+  return settings.hearing?.dictation ? settings.hearing.provider : null;
+}
+
+/** `provider` may write dictations, as long as it is the one chosen. */
+export function withDictationAgreed(settings: Settings, provider: HearingVendor): Settings {
+  return settings.hearing?.provider === provider
+    ? { ...settings, hearing: { provider, dictation: true } }
+    : settings;
 }
 
 /** The speech provider setting; the local voice when none is saved. */

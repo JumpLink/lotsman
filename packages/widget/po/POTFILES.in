@@ -124,6 +124,7 @@ packages/core/src/host/chat-backend.ts
 packages/core/src/host/child-chat.ts
 packages/core/src/host/device-desk.ts
 packages/core/src/host/device-tunnels.ts
+packages/core/src/hosted-dictation.ts
 packages/core/src/hosted-hearing.ts
 packages/core/src/hosted-speech.ts
 packages/core/src/host/folders.ts

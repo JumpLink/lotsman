@@ -1034,7 +1034,13 @@ async function talk(): Promise<void> {
   const none = { availability: async () => ({ kind: 'unavailable', reason: '' }) as const } as never;
   const { conversation } = withHostedHearing(
     { transcriber: none, recorder: none, conversation: counted },
-    { chosen: () => vendor, access, ...(ear ? { api: ear.url } : {}) },
+    {
+      chosen: () => vendor,
+      agreed: () => null,
+      agree: () => undefined,
+      access,
+      ...(ear ? { api: ear.url } : {}),
+    },
   );
   const start = async (onSend: (text: string) => void, aloud: ReturnType<typeof readAloud> | null) => {
     let state: HandsFreeState = { kind: 'idle' };

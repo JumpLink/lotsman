@@ -5,7 +5,7 @@
  * (`enable_logging=false`) is for enterprise customers only and is neither sent nor promised.
  */
 
-import { ELEVENLABS_API } from './elevenlabs.ts';
+import { ELEVENLABS_API, elevenLabsProblem } from './elevenlabs.ts';
 import {
   brokeOff,
   notReached,
@@ -19,6 +19,7 @@ import { creditUsedUp, requestRefused, speechRefusal, SpeechRefused, VENDOR_NAME
 import type { Patience } from './turn-end.ts';
 
 export const ELEVENLABS_HEARING_MODEL = 'scribe_v3_live';
+export const ELEVENLABS_RECORDING_MODEL = 'scribe_v3';
 const SAMPLE_RATE = 16_000;
 const SERVICE = VENDOR_NAMES.elevenlabs;
 /** With audio coming in, the service answers at least this often. Its range is 500 to 10,000. */
@@ -73,6 +74,20 @@ export function elevenLabsHearing(api = ELEVENLABS_API): HearingProtocol {
     }),
     ended: ({ status, code }) =>
       code === undefined ? (speechRefusal(SERVICE, status) ?? notReached(SERVICE)) : brokeOff(SERVICE),
+    recording: {
+      url: `${api}/v1/speech-to-text`,
+      fields: ({ language }) => ({
+        model_id: ELEVENLABS_RECORDING_MODEL,
+        file_format: 'pcm_s16le_16',
+        timestamps_granularity: 'none',
+        // Otherwise "(laughter)" stands in the message.
+        tag_audio_events: 'false',
+        ...(language ? { language_code: language } : {}),
+      }),
+      // "Latency will be lower", says the vendor.
+      raw: true,
+      refused: elevenLabsProblem,
+    },
   };
 }
 

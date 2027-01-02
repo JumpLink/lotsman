@@ -2104,6 +2104,7 @@ export {
   recognitionCandidates,
   termsToPhrases,
   type CandidateFilter,
+  type DictationBinding,
   type ModelNeed,
   type PcmAudio,
   type RecognitionAvailability,
@@ -2119,8 +2120,10 @@ export {
   KEEP_WARM_MS,
   MICROPHONE_TIMEOUT_MS,
   PushToTalk,
+  firstServiceNotice,
   modelNeedParts,
   pushToTalk,
+  stuckNotice,
   type PushToTalkMiss,
   type PushToTalkOptions,
   type PushToTalkState,
@@ -2177,6 +2180,14 @@ export {
   type HostedHearingOptions,
   type OpenHearingSocket,
 } from './hosted-hearing.ts';
+export {
+  hostedTranscriber,
+  recordingRequest,
+  recordingText,
+  type HostedTranscriberOptions,
+  type RecordingRequest,
+  type SendRecording,
+} from './hosted-dictation.ts';
 export {
   pcm16,
   type HearingEnd,

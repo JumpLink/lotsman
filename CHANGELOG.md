@@ -25,8 +25,11 @@ and also records changes that are not a release of their own.
   chooses it, apart from the voice, and says where each is, what it costs and what it keeps. The service hears from your words
   when you have finished, so the message goes out sooner, and no speech model is loaded here. The empty entry and the talk view
   show which one listens. When it is slow, refuses, is lost or is switched off, this device goes on with what you said, never
-  another service; where this device cannot hear, your words stand in the entry. Dictating with the button held stays on this device, and a
-  profile marked local-only never uses a service. Tried against stand-ins, not with a real account yet.
+  another service; where this device cannot hear, your words stand in the entry.
+  A profile marked local-only never uses a service. Tried against stand-ins, not with a real account yet.
+- What you dictate by holding the button is written down by the same service, if you chose one (ADR 0069). Lotsman asks before the first time.
+  The recording goes out when you let go, so a tap or Esc sends nothing, and the line in the entry shows who writes. This device needs no speech
+  model for it. When the service fails, this device writes the recording down, or, without a model, asks whether to try again. Tried against stand-ins only.
 - Answers can be read by a voice of ElevenLabs (ADR 0069). It takes an API key, which goes into
   the keyring, and a voice from your account, chosen by name and heard before. It speaks from the first piece of sound on, and the
   voice on this device takes over when the service is slow, refuses or is lost. ElevenLabs receives the text of each answer. A
@@ -45,6 +48,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- "Download" in the question before a voice (or, on a metered connection, a speech model) is downloaded counted as a no, so the
+  download never began.
 - When a voice service fails, the chat now says so and why. Until now it was only in the log.
 - With a voice service chosen, a conversation no longer asks to download the local voice.
 - Changing the account of a chat no longer fails because the agent was still writing its last line. Lotsman now waits for the

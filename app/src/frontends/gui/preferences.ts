@@ -120,7 +120,7 @@ export interface PreferencesActions {
   readonly loadSpeech?: () => SpeechProviderSettings;
   /** Persist it; throws like `save`. */
   readonly saveSpeech?: (speech: SpeechProviderSettings) => { readonly backup: string | null };
-  /** Who hears a conversation (ADR 0069); `null`: this device. Absent: no Listening group. */
+  /** Who hears, a conversation and what is dictated (ADR 0069); `null`: this device. Absent: no Listening group. */
   readonly loadHearing?: () => HearingVendor | null;
   /** Persist it; throws like `save`. */
   readonly saveHearing?: (vendor: HearingVendor | null) => { readonly backup: string | null };
@@ -190,7 +190,7 @@ export type SelectOutcome = 'chose' | 'unchanged' | 'refused' | 'failed' | 'miss
 
 const hearingLine = () =>
   _(
-    'Who hears you in a hands-free conversation. Words you dictate by holding the button are always written down on this device, and a profile marked local-only never uses a service.',
+    'Who hears you, in a hands-free conversation and when you dictate by holding the button. A profile marked local-only never uses a service.',
   );
 
 const speechLine = () =>
@@ -1373,7 +1373,7 @@ export class PreferencesDialog {
   #describePauses: (vendor: HearingVendor | null) => void = () => undefined;
 
   /**
-   * Who hears a conversation (ADR 0069) and which voice reads the answers (ADR 0022): two choices. Only the rows
+   * Who hears (ADR 0069) and which voice reads the answers (ADR 0022): two choices. Only the rows
    * of what is chosen are shown. A key serves both, so it is asked for once: where it is needed first.
    */
   #speechGroups(): Adw.PreferencesGroup[] {

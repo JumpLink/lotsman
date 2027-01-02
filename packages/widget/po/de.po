@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2027-01-02 15:25+0100\n"
+"POT-Creation-Date: 2027-01-02 15:40+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -84,13 +84,14 @@ msgstr ""
 
 #: packages/core/src/agents/adapter-setup.ts:118
 #: packages/core/src/agents/program-view.ts:167
+#: packages/core/src/push-to-talk.ts:78
 #: packages/page/src/window/link-question.ts:82
 #: packages/widget/src/adapter-dialog.ts:191
-#: packages/widget/src/chat-reset.ts:157 packages/widget/src/chat.ts:3432
+#: packages/widget/src/chat-reset.ts:157 packages/widget/src/chat.ts:3463
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/sign-in-dialog.ts:62
-#: packages/widget/src/voice-dialogs.ts:70
+#: packages/widget/src/voice-dialogs.ts:78
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -293,7 +294,7 @@ msgstr ""
 #: packages/core/src/agent-session.ts:3530
 #: packages/core/src/agent-session.ts:3548
 #: packages/core/src/agent-session.ts:3626
-#: packages/core/src/agent-session.ts:3631 packages/widget/src/chat.ts:3424
+#: packages/core/src/agent-session.ts:3631 packages/widget/src/chat.ts:3455
 msgid "Another chat was opened meanwhile."
 msgstr "Inzwischen wurde ein anderer Chat geöffnet."
 
@@ -310,7 +311,7 @@ msgstr ""
 "Der Chat ließ sich mit {account} nicht öffnen und bleibt deshalb, wo er war: "
 "{reason}"
 
-#: packages/core/src/agent-session.ts:3594 packages/widget/src/chat.ts:3373
+#: packages/core/src/agent-session.ts:3594 packages/widget/src/chat.ts:3404
 msgid ""
 "The agent is still working or waits for your answer. Change the folder when "
 "it has finished."
@@ -318,7 +319,7 @@ msgstr ""
 "Der Agent arbeitet noch oder wartet auf deine Antwort. Wechsle den Ordner, "
 "wenn er fertig ist."
 
-#: packages/core/src/agent-session.ts:3597 packages/widget/src/chat.ts:3422
+#: packages/core/src/agent-session.ts:3597 packages/widget/src/chat.ts:3453
 msgid "Work still runs in the background. Change the folder when it has ended."
 msgstr ""
 "Im Hintergrund läuft noch etwas. Wechsle den Ordner, wenn es beendet ist."
@@ -942,7 +943,7 @@ msgstr "Der Agent wartet auf deine Antwort."
 msgid "The agent exited. Your next message restarts it."
 msgstr "Der Agent wurde beendet. Deine nächste Nachricht startet ihn neu."
 
-#: packages/core/src/composer-state.ts:244 packages/widget/src/chat.ts:2697
+#: packages/core/src/composer-state.ts:244 packages/widget/src/chat.ts:2728
 msgid "Stopped."
 msgstr "Gestoppt."
 
@@ -1612,59 +1613,63 @@ msgstr "Dateien senden"
 msgid "Take over sessions"
 msgstr "Sitzungen übernehmen"
 
-#: packages/core/src/dictation-view.ts:46
+#: packages/core/src/dictation-view.ts:49
 msgid "Hold to speak. The text is added to the message, not sent."
 msgstr ""
 "Gedrückt halten zum Sprechen. Der Text wird der Nachricht hinzugefügt, nicht "
 "gesendet."
 
-#: packages/core/src/dictation-view.ts:59
+#: packages/core/src/dictation-view.ts:63
 msgid "Listening… release to transcribe, Esc cancels."
 msgstr "Ich höre zu … Loslassen zum Umschreiben, Esc bricht ab."
 
-#: packages/core/src/dictation-view.ts:60
+#: packages/core/src/dictation-view.ts:64
 msgid "Recording {time} · release"
 msgstr "Aufnahme {time} · loslassen"
 
-#: packages/core/src/dictation-view.ts:69 packages/core/src/mic-view.ts:45
+#: packages/core/src/dictation-view.ts:74 packages/core/src/mic-view.ts:45
 #: packages/widget/src/composer.ts:602
 msgid "Transcribing…"
 msgstr "Wird umgeschrieben …"
 
-#: packages/core/src/dictation-view.ts:88
+#: packages/core/src/dictation-view.ts:74
+msgid "{service} writes it down…"
+msgstr "{service} schreibt es auf …"
+
+#: packages/core/src/dictation-view.ts:93
 msgid "Dictation failed: {message}"
 msgstr "Diktat fehlgeschlagen: {message}"
 
-#: packages/core/src/dictation-view.ts:106
+#: packages/core/src/dictation-view.ts:111
 msgid "Needs {model}, {size}, downloaded once. Click to download."
 msgstr ""
 "Benötigt {model}, {size}, einmaliger Download. Klicken zum Herunterladen."
 
-#: packages/core/src/dictation-view.ts:110
+#: packages/core/src/dictation-view.ts:115
 msgid "Needs {model}, downloaded once. Click to download."
 msgstr "Benötigt {model}, einmaliger Download. Klicken zum Herunterladen."
 
-#: packages/core/src/dictation-view.ts:132
+#: packages/core/src/dictation-view.ts:137
 msgid "The microphone delivered no sound."
 msgstr "Das Mikrofon hat keinen Ton geliefert."
 
-#: packages/core/src/dictation-view.ts:134
+#: packages/core/src/dictation-view.ts:139
 msgid "Nothing heard."
 msgstr "Nichts gehört."
 
-#: packages/core/src/dictation-view.ts:136
+#: packages/core/src/dictation-view.ts:141
 msgid "Still transcribing the last recording."
 msgstr "Die letzte Aufnahme wird noch umgeschrieben."
 
-#: packages/core/src/dictation-view.ts:138
+#: packages/core/src/dictation-view.ts:143
 msgid "Dictation is not available: {reason}"
 msgstr "Diktat nicht verfügbar: {reason}"
 
-#: packages/core/src/dictation-view.ts:140
+#: packages/core/src/dictation-view.ts:145
 msgid "Nothing recorded: the one-time model download is still running."
 msgstr "Nichts aufgenommen: Der einmalige Modell-Download läuft noch."
 
-#: packages/core/src/dictation-view.ts:142
+#: packages/core/src/dictation-view.ts:147
 msgid "Recording interrupted, nothing was sent."
 msgstr "Aufnahme unterbrochen, nichts gesendet."
 
@@ -2192,7 +2197,7 @@ msgstr "Ein anderer Worktree liegt darin"
 msgid "Used within a day"
 msgstr "In den letzten 24 Stunden benutzt"
 
-#: packages/core/src/elevenlabs-hearing.ts:97
+#: packages/core/src/elevenlabs-hearing.ts:112
 msgid "the terms of ElevenLabs have not been accepted in the account"
 msgstr "im Konto sind die Bedingungen von ElevenLabs noch nicht angenommen"
 
@@ -2436,7 +2441,8 @@ msgstr ""
 "Modellen verbindet. Es wird einmal heruntergeladen und bleibt im Ordner "
 "dieser App."
 
-#: packages/core/src/first-run.ts:95 packages/core/src/restore-folder.ts:147
+#: packages/core/src/first-run.ts:95 packages/core/src/push-to-talk.ts:92
+#: packages/core/src/restore-folder.ts:147
 msgid "Try Again"
 msgstr "Erneut versuchen"
 
@@ -2551,7 +2557,7 @@ msgstr ""
 "speichern und damit trainieren. Für vertrauliche Daten wie Steuer- oder "
 "Kundendaten nicht geeignet, nur zum Ausprobieren empfohlen."
 
-#: packages/core/src/hands-free.ts:503 packages/core/src/push-to-talk.ts:194
+#: packages/core/src/hands-free.ts:503 packages/core/src/push-to-talk.ts:232
 msgid "The voice policy allows only engines on this machine."
 msgstr "Die Sprachrichtlinie erlaubt nur Engines auf diesem Rechner."
 
@@ -2617,31 +2623,35 @@ msgstr "Gespräch nach Stille beendet."
 msgid "Waiting… {text}"
 msgstr "Warte… {text}"
 
-#: packages/core/src/hearing-protocol.ts:80
+#: packages/core/src/hearing-protocol.ts:90
 msgid "{service} broke off"
 msgstr "{service} hat abgebrochen"
 
-#: packages/core/src/hearing-protocol.ts:82
+#: packages/core/src/hearing-protocol.ts:92
 msgid "{service} cannot be reached"
 msgstr "{service} ist nicht erreichbar"
+
+#: packages/core/src/hearing-protocol.ts:96
+msgid "{service} does not answer"
+msgstr "{service} antwortet nicht"
 
 #: packages/core/src/host/agent-copies.ts:41
 msgid "it is not installed here"
 msgstr "er ist hier nicht installiert"
 
-#: packages/core/src/hosted-hearing.ts:462
-msgid "{service} does not answer"
-msgstr "{service} antwortet nicht"
+#: packages/core/src/hosted-dictation.ts:200
+msgid "This device writes it down now: {reason}."
+msgstr "Dieses Gerät schreibt es jetzt auf: {reason}."
 
-#: packages/core/src/hosted-hearing.ts:513
+#: packages/core/src/hosted-hearing.ts:514
 msgid "{service} is switched off"
 msgstr "{service} ist ausgeschaltet"
 
-#: packages/core/src/hosted-hearing.ts:577
+#: packages/core/src/hosted-hearing.ts:578
 msgid "This device listens now: {reason}."
 msgstr "Jetzt hört dieses Gerät zu: {reason}."
 
-#: packages/core/src/hosted-hearing.ts:604
+#: packages/core/src/hosted-hearing.ts:605
 msgid "Lotsman cannot hear you: {reason}. Your last words may be missing."
 msgstr ""
 "Lotsman kann dich nicht hören: {reason}. Deine letzten Worte fehlen "
@@ -3072,6 +3082,7 @@ msgid "Read outside the working folder"
 msgstr "Außerhalb des Arbeitsordners lesen"
 
 #: packages/core/src/outside-read.ts:74 packages/core/src/permission.ts:393
+#: packages/core/src/push-to-talk.ts:77
 #: packages/widget/src/permission-card.ts:154
 msgid "Allow"
 msgstr "Erlauben"
@@ -3150,11 +3161,42 @@ msgstr "Der Agent will etwas löschen."
 msgid "The agent asks for a permission."
 msgstr "Der Agent bittet um eine Erlaubnis."
 
-#: packages/core/src/push-to-talk.ts:301
+#: packages/core/src/push-to-talk.ts:70
+msgid "Dictate with {service}?"
+msgstr "Mit {service} diktieren?"
+
+#: packages/core/src/push-to-talk.ts:73
+msgid ""
+"You chose {service} to hear you. It also writes down what you dictate while "
+"you hold the button: it gets the recording when you let go. You can change "
+"this in Preferences under “Listening”."
+msgstr ""
+"Du hast {service} zum Zuhören gewählt. Der Dienst schreibt auch auf, was du "
+"bei gedrückter Taste diktierst: Er bekommt die Aufnahme, wenn du loslässt. "
+"Ändern kannst du das in den Einstellungen unter „Zuhören“."
+
+#: packages/core/src/push-to-talk.ts:85
+msgid "Your recording is not written down yet"
+msgstr "Deine Aufnahme ist noch nicht aufgeschrieben"
+
+#: packages/core/src/push-to-talk.ts:88
+msgid ""
+"The reason: {reason}. This device cannot write it down either, because its "
+"speech model is not there. The recording is kept while this question is open."
+msgstr ""
+"Der Grund: {reason}. Auch dieses Gerät kann sie nicht aufschreiben, denn "
+"sein Sprachmodell fehlt. Die Aufnahme bleibt erhalten, solange diese Frage "
+"offen ist."
+
+#: packages/core/src/push-to-talk.ts:93
+msgid "Discard"
+msgstr "Verwerfen"
+
+#: packages/core/src/push-to-talk.ts:347
 msgid "The microphone did not start."
 msgstr "Das Mikrofon ist nicht gestartet."
 
-#: packages/core/src/push-to-talk.ts:461
+#: packages/core/src/push-to-talk.ts:535
 msgid "The microphone did not answer."
 msgstr "Das Mikrofon hat nicht geantwortet."
 
@@ -3735,7 +3777,8 @@ msgstr ""
 
 #: packages/core/src/speech-key.ts:41
 msgid "Under “API keys” there. It only needs the permission “Speech to text”."
-msgstr "Dort unter „API keys“. Er braucht nur die Berechtigung „Speech to text“."
+msgstr ""
+"Dort unter „API keys“. Er braucht nur die Berechtigung „Speech to text“."
 
 #: packages/core/src/speech-key.ts:43
 msgid "Any key will do: there are no permissions to choose."
@@ -3749,7 +3792,9 @@ msgstr "Er braucht nur die Berechtigung „Speech to Text“."
 msgid ""
 "It needs the permissions “Speech to Text”, “Text to Speech” and “Voices” "
 "(read)."
-msgstr "Er braucht die Berechtigungen „Speech to Text“, „Text to Speech“ und „Voices“ (lesen)."
+msgstr ""
+"Er braucht die Berechtigungen „Speech to Text“, „Text to Speech“ und "
+"„Voices“ (lesen)."
 
 #: packages/core/src/speech-key.ts:48
 msgid "It needs the permissions “Text to Speech” and “Voices” (read)."
@@ -3791,11 +3836,11 @@ msgstr "das Guthaben des Kontos bei {service} ist aufgebraucht"
 msgid "{service} refused the request"
 msgstr "{service} hat die Anfrage abgelehnt"
 
-#: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:831
+#: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:833
 msgid "The session {title} is waiting for you."
 msgstr "Die Sitzung {title} wartet auf dich."
 
-#: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:832
+#: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:834
 msgid "Another session is waiting for you."
 msgstr "Eine andere Sitzung wartet auf dich."
 
@@ -3851,8 +3896,8 @@ msgstr "Darf ein Subagent eine Seite von {host} öffnen?"
 msgid "May the agent open a page of {host}?"
 msgstr "Darf der Agent eine Seite von {host} öffnen?"
 
-#: packages/core/src/spoken-question.ts:204 packages/widget/src/chat.ts:833
-#: packages/widget/src/chat.ts:838
+#: packages/core/src/spoken-question.ts:204 packages/widget/src/chat.ts:835
+#: packages/widget/src/chat.ts:840
 msgid "That only works with a tap."
 msgstr "Das geht nur mit einem Tipp."
 
@@ -3860,8 +3905,8 @@ msgstr "Das geht nur mit einem Tipp."
 msgid "{file} in {folder}"
 msgstr "{file} in {folder}"
 
-#: packages/core/src/spoken-question.ts:381 packages/widget/src/chat.ts:838
-#: packages/widget/src/chat.ts:2039
+#: packages/core/src/spoken-question.ts:381 packages/widget/src/chat.ts:840
+#: packages/widget/src/chat.ts:2070
 msgid "A question waits on the screen."
 msgstr "Eine Frage wartet auf dem Bildschirm."
 
@@ -4553,8 +4598,8 @@ msgstr "{program} wird aktualisiert…"
 
 #: packages/widget/src/adapter-dialog.ts:130
 #: packages/widget/src/adapter-dialog.ts:216
-#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:3358
-#: packages/widget/src/chat.ts:3406 packages/widget/src/failure-dialog.ts:19
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:3389
+#: packages/widget/src/chat.ts:3437 packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
 #: packages/widget/src/login-dialog.ts:244
@@ -4701,101 +4746,101 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr "Der Chat wurde nicht zurückgesetzt"
 
-#: packages/widget/src/chat.ts:1046
+#: packages/widget/src/chat.ts:1048
 msgid "The page’s text is too long to add."
 msgstr "Der Text der Seite ist zu lang."
 
-#: packages/widget/src/chat.ts:1053
+#: packages/widget/src/chat.ts:1055
 msgid "Added by the page, not sent yet."
 msgstr "Von der Seite ergänzt, noch nicht gesendet."
 
-#: packages/widget/src/chat.ts:1618
+#: packages/widget/src/chat.ts:1637
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1704
+#: packages/widget/src/chat.ts:1723
 msgid "Neither yes nor no: “{text}”"
 msgstr "Weder ja noch nein: „{text}“"
 
-#: packages/widget/src/chat.ts:1905 packages/widget/src/first-run.ts:76
+#: packages/widget/src/chat.ts:1924 packages/widget/src/first-run.ts:76
 msgid "Starting the assistant…"
 msgstr "Assistent wird gestartet …"
 
-#: packages/widget/src/chat.ts:2044
+#: packages/widget/src/chat.ts:2075
 msgid "Another session"
 msgstr "Eine andere Sitzung"
 
-#: packages/widget/src/chat.ts:2451
+#: packages/widget/src/chat.ts:2482
 msgid "New chats start in the folder used last."
 msgstr "Neue Chats beginnen im zuletzt benutzten Ordner."
 
-#: packages/widget/src/chat.ts:2452
+#: packages/widget/src/chat.ts:2483
 msgid "New chats start in {folder}."
 msgstr "Neue Chats beginnen in {folder}."
 
-#: packages/widget/src/chat.ts:2536
+#: packages/widget/src/chat.ts:2567
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:2574
+#: packages/widget/src/chat.ts:2605
 msgid "Choose the Repository…"
 msgstr "Repository wählen …"
 
-#: packages/widget/src/chat.ts:2574
+#: packages/widget/src/chat.ts:2605
 msgid "Choose Another Folder…"
 msgstr "Anderen Ordner wählen…"
 
-#: packages/widget/src/chat.ts:2643
+#: packages/widget/src/chat.ts:2674
 msgid "The chat can go on. Write a message."
 msgstr "Der Chat kann weitergehen. Schreib eine Nachricht."
 
-#: packages/widget/src/chat.ts:2692
+#: packages/widget/src/chat.ts:2723
 msgid "Waiting. Go on when you are ready."
 msgstr "Ich warte. Sprich weiter, wenn du so weit bist."
 
-#: packages/widget/src/chat.ts:2942
+#: packages/widget/src/chat.ts:2973
 msgid "Could not save your choice: {reason}"
 msgstr "Deine Auswahl konnte nicht gespeichert werden: {reason}"
 
-#: packages/widget/src/chat.ts:3027
+#: packages/widget/src/chat.ts:3058
 msgid "The agent did not stop it."
 msgstr "Der Agent hat es nicht beendet."
 
-#: packages/widget/src/chat.ts:3100
+#: packages/widget/src/chat.ts:3131
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] "Füge das Bild noch einmal an."
 msgstr[1] "Füge die Bilder noch einmal an."
 
-#: packages/widget/src/chat.ts:3164
+#: packages/widget/src/chat.ts:3195
 msgid "Resetting the chat…"
 msgstr "Chat wird zurückgesetzt…"
 
-#: packages/widget/src/chat.ts:3166
+#: packages/widget/src/chat.ts:3197
 msgid "Taking the chat to the other account…"
 msgstr "Der Chat zieht zum anderen Konto um …"
 
-#: packages/widget/src/chat.ts:3168
+#: packages/widget/src/chat.ts:3199
 msgid "Taking the chat to the other folder…"
 msgstr "Der Chat wechselt in den anderen Ordner …"
 
-#: packages/widget/src/chat.ts:3170
+#: packages/widget/src/chat.ts:3201
 msgid "Making the working folder…"
 msgstr "Arbeitsordner wird angelegt …"
 
-#: packages/widget/src/chat.ts:3172
+#: packages/widget/src/chat.ts:3203
 msgid "Setting up the working folder…"
 msgstr "Arbeitsordner wird eingerichtet …"
 
-#: packages/widget/src/chat.ts:3302
+#: packages/widget/src/chat.ts:3333
 msgid "How much it has left is not known."
 msgstr "Wie viel dort noch übrig ist, ist nicht bekannt."
 
-#: packages/widget/src/chat.ts:3357
+#: packages/widget/src/chat.ts:3388
 msgid "The account was not changed"
 msgstr "Das Konto wurde nicht gewechselt"
 
-#: packages/widget/src/chat.ts:3378
+#: packages/widget/src/chat.ts:3409
 msgid ""
 "Restart the app first: the part that runs the chats is still an older "
 "version."
@@ -4803,30 +4848,30 @@ msgstr ""
 "Starte zuerst die App neu: Der Teil, der die Chats ausführt, ist noch eine "
 "ältere Version."
 
-#: packages/widget/src/chat.ts:3405
+#: packages/widget/src/chat.ts:3436
 msgid "The folder was not changed"
 msgstr "Der Ordner wurde nicht gewechselt"
 
-#: packages/widget/src/chat.ts:3631 packages/widget/src/composer.ts:137
+#: packages/widget/src/chat.ts:3662 packages/widget/src/composer.ts:137
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:3874
+#: packages/widget/src/chat.ts:3905
 msgid "You confirm that in the window."
 msgstr "Das bestätigst du im Fenster."
 
-#: packages/widget/src/chat.ts:4070
+#: packages/widget/src/chat.ts:4101
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:4375
+#: packages/widget/src/chat.ts:4406
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:4486
+#: packages/widget/src/chat.ts:4517
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "

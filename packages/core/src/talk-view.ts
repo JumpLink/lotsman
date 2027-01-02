@@ -60,7 +60,7 @@ export interface TalkFacts {
   readonly closed: string | null;
   /** Answers are written, not spoken. */
   readonly textOnly: boolean;
-  /** The service that hears the conversation; `null` or absent: this device. */
+  /** The service that hears, the conversation or what is dictated; `null` or absent: this device. */
   readonly service?: string | null;
 }
 

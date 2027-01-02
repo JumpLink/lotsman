@@ -28,6 +28,7 @@
 import { BARGE_IN_LEVEL, type BargeInOptions } from './barge-in.ts';
 import type { ConversationEngine, StreamingFrame, StreamingRecognizer } from './hands-free.ts';
 import {
+  noAnswer,
   notReached,
   type HearingEnd,
   type HearingEvent,
@@ -459,7 +460,7 @@ export class HostedRecognizer implements StreamingRecognizer {
   }
 
   #mute(): Error {
-    return new Error(fmt(_('{service} does not answer'), { service: this.#opts.protocol.service }));
+    return noAnswer(this.#opts.protocol.service);
   }
 
   #message(link: Link, text: string): void {

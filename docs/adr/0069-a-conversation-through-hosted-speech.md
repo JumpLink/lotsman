@@ -5,6 +5,7 @@
 - Amended: 2027-01-02, slice 1 (the voice) built; points 4 and 5 say how
 - Amended: 2027-01-02, hearing and voice are two choices, and hearing has three services, a European one first (points 1 and 10)
 - Amended: 2027-01-02, slice 2 (hearing) built; points 2, 3, 5, 6, 7 and 10 say how
+- Amended: 2027-01-02, dictating goes through the same service (slice 3, without the phone); point 8 says how
 - Deciders: Pascal Garber
 - Related: [ADR 0061](0061-the-main-session-as-voice-assistant.md) (point 5 and its order of work are narrowed here),
   [ADR 0022](0022-speaking-through-a-server.md) (the hosted voice, its key, the local floor),
@@ -91,6 +92,18 @@ The person prefers services from Europe where there are good ones, and wants a c
 7. **Talking over Lotsman** needs 0.8 s of voice and two words with a hosted recogniser, Sprechstunde's numbers from real calls.
    "Stopp" and "Warte" keep their own shorter rule. Built so; the recogniser brings its rule along, so that of this device keeps its own.
 8. **Push to talk uses the same hearing**, with the release as the end of the turn.
+   Built so (`hosted-dictation.ts`): the recording goes out **whole, in one request, when the button is let go**, not as a stream while
+   it is held. So a tap and Esc send nothing, and the whole recording is still here when the service fails. All three take a form with a file:
+   elbic `kugel-ear-1` at the same price, ElevenLabs `scribe_v3`, Mistral `voxtral-mini-transcribe-3` at €0.003 a minute ([16]), less than its
+   realtime model. An answer may take 8 s, and half a second more per second of recording.
+   **Asked once per service, at the first hold**: a dialog says that the service gets the recording on release, and that hold records nothing.
+   Not in the preferences, where somebody chose a listener for a conversation and may not expect it here. The yes is
+   `hearing.dictation` in the settings, and another service is asked about again. A tap asks nothing.
+   **The mark**: the cloud stands before the recording's clock, then "elbic writes it down…".
+   **The model of this device is not loaded and not downloaded while a service hears.** When the service fails and the model is here, it writes the
+   same recording, says why, and goes on for a minute before the service is asked again. When it is **not here**, no download begins
+   by itself: a dialog gives the reason and keeps the recording for "Try Again" or "Discard".
+   `local-only` and a service switched off while the button is held: nothing goes out.
 9. **The one who talks is a fast model.** Lotsman proposes one for the main session when the conversation is set up and changes
    nothing without a yes (ADR 0061, point 1.2). Its instruction while talking asks for one or two short sentences, the answer first.
    Long work goes to sessions of their own.
@@ -147,7 +160,8 @@ Vendors' statements, looked up on 2027-01-02. The preferences say them before a 
    tried against stand-ins only ([numbers](../voice/assistant-baseline.md#the-hosted-conversation)). To be tried with a key: audio faster than it
    was spoken (after a lost connection) with all three; whether Mistral answers a flush beside its turn detection, and ElevenLabs a
    commit beside its own; how long elbic and Mistral keep a quiet connection.
-3. **On the phone**: measured there with the probe and a real room; push to talk; the fast model and its proposal.
+3. **Push to talk** through the service. **Built 2027-01-02**, tried against stand-ins only. Then **on the phone**: measured there with the
+   probe and a real room; the fast model and its proposal.
 4. **A comparison** of the three with the same German sentences.
 5. **Signing in through the browser** instead of a key, where a vendor offers it, over the flow of `mcp-oauth.ts`; then the choice of a project.
 
@@ -181,8 +195,10 @@ Each slice is useful alone.
 [13]: https://legal.mistral.ai/terms/privacy-policy
 [14]: https://elevenlabs.io/docs/overview/administration/data-residency
 [15]: https://docs.mistral.ai/admin/monitor-comply/zero-data-retention
+[16]: https://docs.mistral.ai/models/voxtral-mini-transcribe-3-0
 
 [1] ElevenLabs, realtime hearing · [2] Mistral, turn detection · [3] ElevenLabs, price of hearing · [4] ElevenLabs, prices ·
 [5] ElevenLabs, streamed voice · [6] elbic, realtime hearing · [7] Mistral, realtime hearing · [8] elbic, servers · [9] elbic, trust
 questions · [10] elbic, prices · [11] Mistral, servers · [12] Mistral, the model and its price · [13] Mistral, privacy policy · [14]
-ElevenLabs, where data is · [15] Mistral, zero data retention
+ElevenLabs, where data is · [15] Mistral, zero data retention · [16] Mistral, the
+model for recordings and its price

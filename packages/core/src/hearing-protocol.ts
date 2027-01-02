@@ -56,6 +56,16 @@ export interface HearingProtocol {
   /** What is said over one connection. */
   talk(how: HearingHow): HearingTalk;
   ended(end: HearingEnd): Error;
+  /** A whole recording at once, for dictating: one POST of a form, answered with a `text`. */
+  readonly recording: {
+    readonly url: string;
+    /** What the form says besides the recording. */
+    fields(how: Pick<HearingHow, 'language' | 'project'>): Readonly<Record<string, string>>;
+    /** Takes bare 16-bit audio at `sampleRate`, not a WAV file. */
+    readonly raw?: boolean;
+    /** Where the status alone does not say what a refusal means. Absent: `ended`. */
+    refused?(status: number, body: string): Error;
+  };
 }
 
 /** One connection's messages, with what has to be remembered between them. */
@@ -80,6 +90,10 @@ export interface HearingTalk {
 export const brokeOff = (service: string): Error => new Error(fmt(_('{service} broke off'), { service }));
 export const notReached = (service: string): Error =>
   new Error(fmt(_('{service} cannot be reached'), { service }));
+
+/** It is there and says nothing. */
+export const noAnswer = (service: string): Error =>
+  new Error(fmt(_('{service} does not answer'), { service }));
 
 /** A message as an object; anything else is an empty one. */
 export function parsed(message: string): Record<string, unknown> {
