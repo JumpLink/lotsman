@@ -4540,7 +4540,7 @@ msgstr "Einen Moment."
 msgid "I am still working on it."
 msgstr "Ich bin noch dran."
 
-#: packages/core/src/wanted-options.ts:127
+#: packages/core/src/wanted-options.ts:132
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 

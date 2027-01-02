@@ -22,7 +22,6 @@ export const SPOKEN: Partial<Settings> = {
   speech: ANNA,
   conversationPatience: 'short',
   lastCwd: '/synthetic/project',
-  permissionMode: 'auto',
 };
 
 /** Synthetic, and easy to find in whatever should not hold one. */
@@ -35,6 +34,8 @@ export function copyDevice(
     readonly settings?: Partial<Settings>;
     /** By the names of `CopyKey`, an MCP server's among them. */
     readonly keys?: Partial<Record<CopyKey, string>>;
+    /** The agents here and the models each is known to offer. */
+    readonly agents?: Readonly<Record<string, readonly string[] | null>>;
     readonly systemServers?: readonly GlobalMcpServer[];
     /** The commands found here. */
     readonly commands?: readonly string[];
@@ -78,6 +79,10 @@ export function copyDevice(
       saveSettings(file, next);
     },
     systemServers: () => setup.systemServers ?? [],
+    agents: {
+      find: (id) => (setup.agents && id in setup.agents ? { id, source: 'host' } : null),
+      offers: (id, model) => setup.agents?.[id]?.includes(model) ?? true,
+    },
     finds: async (command) => (setup.commands ?? []).includes(command),
     applied: () => void applied.push([...ring.keys()]),
     keys: cachedKeyring(() => load(keyring)),
@@ -95,7 +100,7 @@ export function copyDevice(
         cards.push(card);
         return setup.answer
           ? setup.answer(card)
-          : { servers: card.servers.map(({ name }) => name), replaceKeys: [] };
+          : { raises: [], servers: card.servers.map(({ name }) => name), replaceKeys: [] };
       },
       say: (heading, body) => void said.push(`${heading}: ${body}`),
     }),

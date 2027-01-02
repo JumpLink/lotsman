@@ -112,6 +112,7 @@ import {
   vouchedIn,
   noWindow,
   whichAsync,
+  offersModel,
   type CopyReply,
   type CopyRequest,
   type OfferAnswer,
@@ -643,7 +644,7 @@ let offerHook: ((offer: SessionOffer) => Promise<OfferAnswer>) | null = null;
 const takeOffer = async (offer: SessionOffer): Promise<OfferAnswer> =>
   offerHook ? offerHook(offer) : noWindow(hostname());
 // The window that asks about copied settings and answers for its keyring (ADR 0070); none while no window is open.
-let copyWindow: (CopyWindow & Pick<MainWindow, 'speechSettingsChanged'>) | null = null;
+let copyWindow: (CopyWindow & Pick<MainWindow, 'settingsCopied'>) | null = null;
 const answerCopy = async (request: CopyRequest): Promise<CopyReply> =>
   copyWindow ? settingsCopy.receive(request) : { refused: noWindow(hostname()).message };
 const windowNode = windowDevices({
@@ -1019,9 +1020,20 @@ const settingsCopy = settingsCopyHost({
     speechProvider = speechSetting(next);
     hearing = hearingSetting(next);
     dictates = dictationAgreed(next);
-    copyWindow?.speechSettingsChanged(next);
+    copyWindow?.settingsCopied(next);
   },
   systemServers: systemMcp,
+  agents: {
+    find: (id, source) => {
+      const installed = setup.found.agents.filter((agent) => agent.id === id);
+      const found = installed.find((agent) => agent.source === source) ?? installed[0];
+      return found ? { id, source: found.source } : null;
+    },
+    offers: (id, model) => {
+      const options = configCache.read(id);
+      return options === null || offersModel(options, model);
+    },
+  },
   finds: async (command) => (await whichAsync(command)) !== null,
   applied: () => void rebuildMcp().then(() => mcpDefaultsChanged()),
   keys: speechKeys,

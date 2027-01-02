@@ -67,7 +67,7 @@ export default async () => {
           hearing: { provider: 'elbic', dictation: true },
           conversationPatience: 'eternal',
           readAloud: 'yes',
-          permissionMode: 'auto',
+          permissionMode: 'always',
           folderSetup: { '/synthetic': 'true' },
           somethingNew: 1,
           '<b>bad</b>': 1,
@@ -162,7 +162,7 @@ export default async () => {
           phone: {
             answer: () => {
               atCard = JSON.stringify(crossed);
-              return { servers: [], replaceKeys: [] };
+              return { raises: [], servers: [], replaceKeys: [] };
             },
           },
         },
@@ -209,7 +209,7 @@ export default async () => {
         // It was not even asked for.
         expect(JSON.stringify(wire)).not.toContain(key('elbic'));
       });
-      const answer = (): CopyYes => ({ servers: [], replaceKeys: ['elbic'] });
+      const answer = (): CopyYes => ({ raises: [], servers: [], replaceKeys: ['elbic'] });
       await withPair({ phone: { keys: mine, answer } }, async ({ pc, phone }) => {
         await outcomeOf(pc);
         expect(phone.ring.get('elbic')).toBe(key('elbic'));
@@ -233,7 +233,7 @@ export default async () => {
         if (!sent.sent) throw new Error(sent.message);
         sent.withdraw();
         expect((await sent.outcome).state).toBe('not-copied');
-        resolve({ servers: [], replaceKeys: [] });
+        resolve({ raises: [], servers: [], replaceKeys: [] });
         await until(() => phone.said.length > 0, 'the sentence on the phone');
         expect(phone.said[0]).toMatch(/^Nothing Was Copied: This copy was withdrawn/);
         expect(phone.settings()).toStrictEqual(BASE);
@@ -316,7 +316,7 @@ export default async () => {
   });
 
   await describe('settings copy: undo', async () => {
-    const answer = (card: CopyCard): CopyYes => ({ servers: [], replaceKeys: card.storedKeys });
+    const answer = (card: CopyCard): CopyYes => ({ raises: [], servers: [], replaceKeys: card.storedKeys });
     const before: Partial<Settings> = { hearing: { provider: 'mistral', dictation: true } };
     const phone: Setup = { settings: before, keys: { elbic: key('mine') }, answer };
 

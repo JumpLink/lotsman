@@ -255,7 +255,8 @@ window takes it back when `listen` ends. A second `listen` is refused. `LOTSMAN_
 window from running a node.
 
 **Copy Settings to …** ([ADR 0070](adr/0070-copying-settings-to-another-device.md)) on the same page takes what is set
-up for speaking and listening and the person's own MCP servers, with their keys if wanted, to a connected device. The window there shows each change
+up for speaking and listening the person's own MCP servers, agents and models and the other preferences, with the keys if wanted, to a connected
+device. Folders, accounts and sign-ins stay. The window there shows each change
 and waits for a yes; a key or a server it has already is replaced only with a switch of its own, and a server whose command
 is not found there arrives switched off. Undo stands on its Devices page for seven
 days. Lotsman has to be open on both: `listen` only passes it on to its window, and the other device needs `start` there.

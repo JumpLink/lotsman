@@ -4115,7 +4115,7 @@ msgstr ""
 msgid "I am still working on it."
 msgstr ""
 
-#: packages/core/src/wanted-options.ts:127
+#: packages/core/src/wanted-options.ts:132
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 

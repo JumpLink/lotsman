@@ -18,6 +18,7 @@ import {
 } from '@lotsman/core';
 
 import { _ } from '../i18n.ts';
+import { fitAgents, type AgentsHere } from './copied-agents.ts';
 import {
   isSameServer,
   isVendorKey,
@@ -34,6 +35,7 @@ import { mergeGlobalMcp, parseGlobalMcp, type GlobalMcpServer } from './global-m
 import { OfferGate } from './session-offer.ts';
 import {
   changesOf,
+  isRaise,
   isKey,
   isTicket,
   newTicket,
@@ -42,6 +44,7 @@ import {
   travels,
   withCopied,
   type CopiedSettings,
+  type CopyField,
   type ReceivedOffer,
   type SettingChange,
 } from './settings-copy.ts';
@@ -80,6 +83,8 @@ export interface ServerCard {
 export interface CopyCard {
   readonly from: string;
   readonly changes: readonly SettingChange[];
+  /** Those that would let agents here act without a question: each with a switch of its own, off at first. */
+  readonly raises: readonly SettingChange[];
   /** Each with a switch of its own, off at first where it would replace one. Their keys come with them. */
   readonly servers: readonly ServerCard[];
   /** Keys this device has none of. */
@@ -90,11 +95,15 @@ export interface CopyCard {
   readonly noKeyring: readonly CopyKey[];
   /** Settings this Lotsman does not know or could not read, by name. */
   readonly leftOut: readonly string[];
+  /** Agents and models this device has not got, by name. */
+  readonly notHere: readonly string[];
 }
 
 export interface CopyYes {
   /** The names of the servers that are wanted. */
   readonly servers: readonly string[];
+  /** Which of `CopyCard.raises` are wanted. */
+  readonly raises: readonly CopyField[];
   readonly replaceKeys: readonly CopyKey[];
 }
 
@@ -105,6 +114,7 @@ export interface CopyDeskPorts {
   readonly read: () => SettingsRead;
   /** The MCP servers packages brought to this computer. */
   readonly systemServers: () => readonly GlobalMcpServer[];
+  readonly agents: AgentsHere;
   /** Whether an MCP server's command is found where sessions run. */
   readonly finds: (command: string) => Promise<boolean>;
   /** Write the settings, and let what runs here know. */
@@ -296,8 +306,10 @@ export class SettingsCopyDesk {
       return no(
         fmt(_('The last copy to {device} came to nothing. Wait a while, then try again.'), { device: here }),
       );
-    const offer = readOffer(params);
-    if (!offer) return no(fmt(_('{device} could not read what was sent.'), { device: here }));
+    const received = readOffer(params);
+    if (!received) return no(fmt(_('{device} could not read what was sent.'), { device: here }));
+    const fitted = fitAgents(received.settings, this.#ports.agents);
+    const offer = { ...received, settings: fitted.settings };
     if (this.#ports.read().problem !== null)
       return no(
         fmt(_('The settings file on {device} has a problem, so nothing is copied into it.'), {
@@ -308,23 +320,31 @@ export class SettingsCopyDesk {
     this.#gate.begin(device);
     let card: CopyCard;
     try {
-      card = await this.#card(name, offer);
+      card = { ...(await this.#card(name, offer)), notHere: fitted.notHere };
     } catch {
       this.#gate.end(device, 'kept-by-person');
       return no(fmt(_('The keyring on {device} did not answer.'), { device: here }));
     }
-    const isNothing = [card.changes, card.servers, card.newKeys, card.storedKeys].every(
+    const isNothing = [card.changes, card.raises, card.servers, card.newKeys, card.storedKeys].every(
       (list) => list.length === 0,
     );
     if (isNothing) {
       this.#gate.end(device, 'kept-by-person');
-      return no(fmt(_('There is nothing in it that would change {device}.'), { device: here }));
+      const names = [...card.notHere, ...card.leftOut].join(', ');
+      return no(
+        names === ''
+          ? fmt(_('There is nothing in it that would change {device}.'), { device: here })
+          : fmt(_('Nothing of it can be used on {device}. It has not got: {names}.'), {
+              device: here,
+              names,
+            }),
+      );
     }
     void this.#decide(device, name, offer, card);
     return { value: {} };
   }
 
-  async #card(from: string, offer: ReceivedOffer): Promise<CopyCard> {
+  async #card(from: string, offer: ReceivedOffer): Promise<Omit<CopyCard, 'notHere'>> {
     const { keys, read, finds } = this.#ports;
     const { settings } = read();
     const servers: ServerCard[] = [];
@@ -344,9 +364,12 @@ export class SettingsCopyDesk {
     const single = offer.keys.filter((key) => !isOfOneOf(key, servers));
     const stored: CopyKey[] = [];
     if (hasKeyring) for (const key of single) if ((await keys.read(key)) !== null) stored.push(key);
+    const changes = changesOf(settings, offer.settings);
+    const raises = changes.filter(({ field }) => isRaise(field, offer.settings));
     return {
       from,
-      changes: changesOf(settings, offer.settings),
+      changes: changes.filter((change) => !raises.includes(change)),
+      raises,
       servers,
       newKeys: hasKeyring ? single.filter((key) => !stored.includes(key)) : [],
       storedKeys: stored,
@@ -374,6 +397,9 @@ export class SettingsCopyDesk {
     const failed = (why: string): void => this.#ports.tell(_('Nothing Was Copied'), why);
     const replace = card.storedKeys.filter((key) => yes.replaceKeys.includes(key));
     const accepted = card.servers.filter(({ name: server }) => yes.servers.includes(server));
+    const fields = [...card.changes, ...card.raises.filter(({ field }) => yes.raises.includes(field))].map(
+      ({ field }) => field,
+    );
     const withServers = card.noKeyring.length > 0 ? [] : offer.keys.filter((key) => isOfOneOf(key, accepted));
     const wanted = [...card.newKeys, ...replace, ...withServers];
     let answer: unknown;
@@ -390,7 +416,7 @@ export class SettingsCopyDesk {
       if (isKey(key, value)) keys.set(key, value);
     }
     try {
-      const skipped = await this.#apply(name, offer, card, keys, replace, accepted);
+      const skipped = await this.#apply(name, offer, { fields, keys, replace, accepted });
       const declined = card.servers.filter((server) => !accepted.includes(server));
       const without = card.noKeyring.filter((key) => !isOfOneOf(key, declined));
       const missing = [...without, ...wanted.filter((key) => !keys.has(key)), ...skipped];
@@ -420,15 +446,17 @@ export class SettingsCopyDesk {
   async #apply(
     from: string,
     offer: ReceivedOffer,
-    card: CopyCard,
-    keys: ReadonlyMap<CopyKey, string>,
-    replace: readonly CopyKey[],
-    accepted: readonly ServerCard[],
+    wanted: {
+      readonly fields: readonly CopyField[];
+      readonly keys: ReadonlyMap<CopyKey, string>;
+      readonly replace: readonly CopyKey[];
+      readonly accepted: readonly ServerCard[];
+    },
   ): Promise<CopyKey[]> {
+    const { fields, keys, replace, accepted } = wanted;
     const { undo, read, save, keys: ring } = this.#ports;
     const { settings, problem } = read();
     if (problem !== null) throw new Error('the settings cannot be read');
-    const fields = card.changes.map(({ field }) => field);
     const copied = withCopied(settings, offer.settings, fields);
     // The yes was given to what the card said, up to ten minutes ago: to these servers in place of those.
     for (const { name, was } of accepted) {

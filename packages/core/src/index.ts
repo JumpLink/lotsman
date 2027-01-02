@@ -354,6 +354,7 @@ export {
   boundSession,
   reportedIn,
   unofferedSentence,
+  offersModel,
   waitingRow,
   wantedFieldOf,
   type WantedField,

@@ -367,7 +367,7 @@ export class DevicesPage {
     row.title = only ? fmt(_('Copy Settings to {device}…'), { device: only.name }) : _('Copy Settings to…');
     row.subtitle =
       online.length > 0
-        ? _('Voice, listening, MCP servers and their keys, so you need not set them up again')
+        ? _('Voice, MCP servers, keys and preferences, so you need not set them up again')
         : only
           ? _('It is not connected now')
           : _('No device is connected now');
