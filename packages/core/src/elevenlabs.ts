@@ -35,8 +35,8 @@ export interface ElevenLabsSentence {
   readonly previous?: string | undefined;
 }
 
-/** v3 and v4: "text to dialogue". */
-function speaksDialogue(model: string): boolean {
+/** v3 and v4: "text to dialogue". The same ones know expression tags. */
+export function speaksDialogue(model: string): boolean {
   return /^eleven_v[34]/.test(model);
 }
 

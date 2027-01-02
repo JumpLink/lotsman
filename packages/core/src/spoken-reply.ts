@@ -28,11 +28,11 @@ export const SPOKEN_KIND = 'agent';
 /** What is said of a fragment: its title and what to take from it, never its tables (ADR 0065 point 5). */
 export const spokenFragment = ({ title, summary }: Fragment): string => `\n\n${title}\n\n${summary}\n\n`;
 
-/** What a voice reads of a line of the transcript, `''` for nothing. */
+/** What a voice reads of a line of the transcript, with its expression tags; `''` for nothing. */
 export function spokenEntry(entry: TranscriptEntry): string {
   if (entry.kind !== SPOKEN_KIND) return '';
   const fragment = entry.fragment ? readFragment(entry.fragment.data) : null;
-  return fragment ? spokenFragment(fragment) : entry.text;
+  return fragment ? spokenFragment(fragment) : (entry.spoken ?? entry.text);
 }
 
 /** The filter a conversation applies inside the reply: no code, no commands, no paths, no URLs. */

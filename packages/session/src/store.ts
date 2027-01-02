@@ -1037,6 +1037,7 @@ function sanitizeEntry(entry: TranscriptEntry): void {
   if ('notice' in entry && !isEntryNotice(entry.notice)) delete entry.notice;
   if ('delivery' in entry && !isDelivery(entry.delivery)) delete entry.delivery;
   if ('fragment' in entry && !isEntryFragment(entry.fragment)) delete entry.fragment;
+  if ('spoken' in entry && typeof entry.spoken !== 'string') delete entry.spoken;
   if ('answers' in entry && !isFragmentAnswer(entry.answers)) delete entry.answers;
 }
 

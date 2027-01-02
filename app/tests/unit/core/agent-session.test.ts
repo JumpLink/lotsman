@@ -13,6 +13,8 @@ import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/sessi
 
 import {
   AGENT_REFUSED_PREFIX,
+  ELEVENLABS_TAGS,
+  voiceTurnContext,
   AgentOutOfMemoryError,
   AgentSession,
   CLAUDE_AUTO_COMPACT_ENV,
@@ -1316,6 +1318,33 @@ export default async () => {
       const call = h.agent.calls('session/prompt')[0]!.params as { prompt: { text: string }[] };
       expect(call.prompt[0]!.text).toBe('SPOKEN-STYLE\n\nwie spät ist es?');
       expect(h.entries.filter((e) => e.kind === 'user')[0]!.text).toBe('wie spät ist es?');
+    });
+
+    await it('keeps the words of an answer without the expression tags, and what the voice gets beside them', async () => {
+      const h = harness({
+        turnContext: () => voiceTurnContext(ELEVENLABS_TAGS),
+        chunks: ['[lau', 'ghs] Gut. Siehe ', '[1] und [si'],
+      });
+      await h.session.prompt('und?');
+      for (const lines of [h.entries, h.persisted.flatMap((write) => write.entries)]) {
+        const said = lines.filter((e) => e.kind === 'agent');
+        expect(said.map((e) => e.text).join('')).toBe('Gut. Siehe [1] und [si');
+        expect(said.map((e) => e.spoken ?? e.text).join('')).toBe('[laughs] Gut. Siehe [1] und [si');
+      }
+    });
+
+    await it('goes on taking them out when the voice has changed, and touches no other answer', async () => {
+      let context: string | null = voiceTurnContext(ELEVENLABS_TAGS);
+      const told = harness({ turnContext: () => context, chunks: ['[sighs] Ja.'] });
+      await told.session.prompt('eins');
+      context = null;
+      await told.session.prompt('zwei');
+      expect(told.entries.filter((e) => e.kind === 'agent').map((e) => e.text)).toStrictEqual(['Ja.', 'Ja.']);
+      const typed = harness({ turnContext: () => voiceTurnContext(null), chunks: ['[sighs] Ja.'] });
+      await typed.session.prompt('eins');
+      expect(typed.entries.filter((e) => e.kind === 'agent').map((e) => e.text)).toStrictEqual([
+        '[sighs] Ja.',
+      ]);
     });
 
     await it('sends a slash command without the context, so the agent still sees a command', async () => {

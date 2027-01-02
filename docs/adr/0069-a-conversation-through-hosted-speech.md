@@ -159,6 +159,31 @@ The person prefers services from Europe where there are good ones, and wants a c
 
     Where a turn cannot be ended, what was sent is taken off the service's next words, and what is to be forgotten is left
     behind with its connection.
+11. **A voice that acts on expression tags gets them** (`voice-tags.ts`). Looked up on 2027-01-02:
+
+    | Voice | Tags | In German | Lotsman allows |
+    |---|---|---|---|
+    | ElevenLabs Eleven v3, v4, v4 Turbo ([17], [18]) | any words in square brackets; stable ones are listed, sounds, accents and singing are "experimental"; "not perfect yet" ([19]) | not said | `[laughs]` `[chuckles]` `[sighs]` `[whispers]` `[curious]` `[excited]` `[surprised]` `[thoughtful]` |
+    | Mistral Voxtral TTS 3 ([20]) | 29 emotions and 5 paces as `[emotion=happy]`, pauses, sounds such as `[laugh]` | "untested but expected to work" | `[chuckle]` `[laugh]` `[sigh]` and the emotions happy, excited, surprised, curious, apologetic |
+    | elbic ([21]) | none, only breaks, spelling and speed; Lotsman has no voice of it | | |
+    | Older models of both, Pocket, this device | none | | |
+
+    Neither vendor says whether a tag costs time.
+    - **The agent is told of the tags in its turn's context, and only while the voice that speaks knows them**: a short closed list per model, at most
+      one per reply, most replies without. It is read anew for each message, so a voice chosen in the middle of a conversation counts from the next one,
+      and while the local voice stands in for a failed service nothing is said of tags.
+    - **The record has the words without them.** They are taken out where an answer is written down, so the chat, copies, notifications, titles,
+      the search and other agents never see one; `TranscriptEntry.spoken` keeps what was written, and only a voice reads that. A tag the stream
+      cuts is held back, a few characters. From the first time an agent was told, this holds for the whole chat, for it repeats what is in its history.
+      In every other chat `[laughs]` is ordinary text. Links, citations, `[x]` and code stay as they are.
+    - **Each voice gets its own tags only**, also when it changes in the middle of an answer: the local voice none. A voice that acts on tags takes every bracket
+      for one, so others lose theirs on the way to it ("[1]" is read "1"). Voxtral gets a tag only with a sentence of up to 80 characters:
+      "a tag before a long sentence can end the audio early", says the vendor. The 80 are Lotsman's choice, not the vendor's number.
+    - **Lotsman's own sentences have none**, for the title or the command in them is a model's text.
+    - **With a chat of a paired device the voice is where the person is.** That device says which voice context holds, and the computer with the agent
+      uses it only when it is word for word one of its own, so nothing else gets in front of a message that way. Before, the agent was
+      not told at all that such a message was spoken.
+    - Not tried with a real voice. To be listened to with a key: German, a tag alone in a short sentence, and whether Voxtral cuts.
 
 **Target:** the first sound of the answer at most 2 s after the last word, at the median, on the phone over WLAN.
 
@@ -224,9 +249,15 @@ Each slice is useful alone.
 [14]: https://elevenlabs.io/docs/overview/administration/data-residency
 [15]: https://docs.mistral.ai/admin/monitor-comply/zero-data-retention
 [16]: https://docs.mistral.ai/models/voxtral-mini-transcribe-3-0
+[17]: https://elevenlabs.io/docs/help-center/product/core-capabilities/text-to-speech/how-do-audio-tags-work-with-eleven-v3-and-v4
+[18]: https://elevenlabs.io/docs/overview/capabilities/text-to-speech/eleven-v4
+[19]: https://elevenlabs.io/docs/overview/capabilities/text-to-speech/best-practices
+[20]: https://docs.mistral.ai/studio/audio/text-to-speech/emotion-tags
+[21]: https://docs.elbic.com/prompting/overview
 
 [1] ElevenLabs, realtime hearing · [2] Mistral, turn detection · [3] ElevenLabs, price of hearing · [4] ElevenLabs, prices ·
 [5] ElevenLabs, streamed voice · [6] elbic, realtime hearing · [7] Mistral, realtime hearing · [8] elbic, servers · [9] elbic, trust
 questions · [10] elbic, prices · [11] Mistral, servers · [12] Mistral, the model and its price · [13] Mistral, privacy policy · [14]
 ElevenLabs, where data is · [15] Mistral, zero data retention · [16] Mistral, the
-model for recordings and its price
+model for recordings and its price · [17] ElevenLabs, audio tags · [18] ElevenLabs, Eleven v4 · [19] ElevenLabs, advice for prompts ·
+[20] Mistral, emotion tags · [21] elbic, markup

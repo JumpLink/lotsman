@@ -10,6 +10,7 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import {
+  ELEVENLABS_TAGS,
   readAloud,
   readAloudOffered,
   WaitingWords,
@@ -428,6 +429,23 @@ export default async () => {
       aloud.feed('Zwei sind fertig. ');
       aloud.end();
       same(engine.spoken, ['Zwei sind fertig.']);
+    });
+
+    await it('hands tags to an engine that knows what to do with them, and never in its own sentences', async () => {
+      for (const knows of [true, false]) {
+        const engine = fakeEngine();
+        const aloud = readAloud({ engine: knows ? { ...engine, tags: () => ELEVENLABS_TAGS } : engine });
+        expect(aloud.tags).toBe(knows ? ELEVENLABS_TAGS : null);
+        aloud.setConversation(true);
+        aloud.feed('[laughs] Das war knapp. [sighs]\n\n');
+        aloud.end();
+        aloud.line('Darf ich „[whispers] rm“ ausführen?');
+        aloud.acknowledge('[sighs] Moment.');
+        const own = ['Darf ich „rm“ ausführen?', 'Moment.'];
+        same(engine.spoken, [knows ? '[laughs] Das war knapp.' : 'Das war knapp.', ...own]);
+        // What an echo would repeat: the words.
+        same(aloud.recent, ['Das war knapp.', ...own]);
+      }
     });
 
     await it('one sentence after a conversation, and the voice is given back', async () => {

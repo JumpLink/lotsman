@@ -222,6 +222,7 @@ import {
   turnFailureEntry,
   type LastMessage,
 } from './turn-failure.ts';
+import { allowsVoiceTags, VoiceTagFilter, withoutVoiceTags } from './voice-tags.ts';
 import { freeModelNotice, isLimitNoticeKind, limitNotice, type LimitNotice } from './limit-notice.ts';
 import {
   HOST_CONFIRM_NO_ONCE_NOTE,
@@ -1121,6 +1122,8 @@ export class AgentSession {
   readonly #unanswered = new Map<SessionId, readonly string[]>();
   /** What the surface says about this one message (a dictation), in front of it like `turnContext`. */
   #turnNote: string | null = null;
+  /** Of the sessions whose agent was told expression tags once; `null`: looked, and it was not. */
+  readonly #voiceTags = new Map<SessionId, VoiceTagFilter | null>();
   /** Messages added to the running turn that wait for a tool to end (ADR 0037). */
   readonly #steerWaits = new SteerWaits();
   /** The command a message is sending to the background, until its call has ended. */
@@ -3763,7 +3766,42 @@ export class AgentSession {
     const context = [this.#turnContext?.(), folder, tasks, this.#turnNote]
       .filter((part) => part)
       .join('\n\n');
+    this.#expectVoiceTags(session.id, context);
     return context ? `${context}\n\n${body}` : body;
+  }
+
+  /** From its first tag on, an agent may write them in any answer: it repeats what is in its history. */
+  #expectVoiceTags(id: SessionId, context: string): void {
+    if (this.#voiceTags.get(id)) return;
+    const told =
+      allowsVoiceTags(context) ||
+      (!this.#voiceTags.has(id) &&
+        (this.#history?.read(id) ?? []).some((entry) => entry.spoken !== undefined));
+    this.#voiceTags.set(id, told ? new VoiceTagFilter() : null);
+  }
+
+  /** The record, and everything made of it, has the words of an answer without the tags (`voice-tags.ts`). */
+  #withoutTags(sessionId: SessionId, entries: readonly TranscriptEntry[]): TranscriptEntry[] {
+    const filter = this.#voiceTags.get(sessionId);
+    if (!filter) return [...entries];
+    return entries.flatMap((entry) => {
+      if (entry.kind === 'agent' && !entry.fragment) {
+        const piece = filter.feed(entry.text);
+        return piece ? [{ ...entry, ...piece }] : [];
+      }
+      const { agentTitle } = entry;
+      const shown =
+        agentTitle === undefined
+          ? entry
+          : { ...entry, text: withoutVoiceTags(entry.text), agentTitle: withoutVoiceTags(agentTitle) };
+      return [...this.#restOfAnswer(sessionId), shown];
+    });
+  }
+
+  /** What was held back because it looked like the beginning of a tag. */
+  #restOfAnswer(sessionId: SessionId): TranscriptEntry[] {
+    const rest = this.#voiceTags.get(sessionId)?.end();
+    return rest ? [{ kind: 'agent', ...rest, at: this.#now(), sessionId }] : [];
   }
 
   async #runTurn(body: string, session: BoundSession): Promise<void> {
@@ -4167,6 +4205,7 @@ export class AgentSession {
       told();
     } finally {
       this.#turnFeed = null;
+      this.#record(session.id, this.#restOfAnswer(session.id));
       this.#flushNotes(session.id);
       this.#sentPrompt = null;
     }
@@ -4240,7 +4279,7 @@ export class AgentSession {
       if (this.#steeredTexts.some((steered) => isEchoOf(entry.text, steered))) return false;
       return !isEchoOf(entry.text, body) && !isEchoOf(entry.text, sent);
     });
-    this.#record(sessionId, this.#withPromptRef(sessionId, entries));
+    this.#record(sessionId, this.#withPromptRef(sessionId, this.#withoutTags(sessionId, entries)));
     // The step that just ended may have been the one a line waited for.
     if (notification.sessionId === sessionId && !this.#midAnswer(sessionId)) this.#flushNotes(sessionId);
   }

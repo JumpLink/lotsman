@@ -165,7 +165,7 @@ import {
   dictationDraft,
   type DictationDraft,
   WaitingWords,
-  VOICE_TURN_CONTEXT,
+  voiceTurnContext,
   onQuickModel,
   talkModelBack,
   talkModelStays,
@@ -1420,7 +1420,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
       // A conversation asks the agent for spoken-style answers; read at send time, never stored.
       turnContext: () => {
-        const voice = this.#speaksAnswers ? VOICE_TURN_CONTEXT : null;
+        const voice = this.#speaksAnswers ? voiceTurnContext(this.#readAloud?.tags ?? null) : null;
         const host = options.turnContext?.() ?? null;
         return host && voice ? `${host}\n\n${voice}` : (host ?? voice);
       },
