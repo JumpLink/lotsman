@@ -125,7 +125,8 @@ function isNotAnEnd(word: string, next: string): boolean {
 
 /** Whether `text` stops where a sentence most likely does, as far as its last word tells. */
 function endsSentence(text: string): boolean {
-  const end = /(\S+?)([.!?…]+)["'”’»)\]]*\s*$/u.exec(text);
+  // Only the tail: the pattern tries every start, and a stream without spaces may be any length.
+  const end = /(\S+?)([.!?…]+)["'”’»)\]]*\s*$/u.exec(text.slice(-80));
   // Inside an inline code span a period is part of a name.
   if (!end || (text.split('`').length - 1) % 2 === 1) return false;
   const [, word, marks] = end;

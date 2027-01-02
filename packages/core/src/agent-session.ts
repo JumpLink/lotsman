@@ -2326,6 +2326,11 @@ export class AgentSession {
     }
   }
 
+  /** Once nobody starts the agent or loads the session any more, however that ended. */
+  async #attached(): Promise<void> {
+    while (this.#attaching !== null) await this.#attaching.catch(() => undefined);
+  }
+
   /** The process a new chat will talk to; `session/new` waits for its first message. */
   async #connectFor(pending: PendingConversation): Promise<void> {
     if (this.#folderGone(pending.cwd)) return;
@@ -2349,13 +2354,18 @@ export class AgentSession {
   /** `rewindPoints`, with the agent started and the session loaded first when needed. */
   async prepareRewind(): Promise<readonly RewindPoint[]> {
     if (this.#movingSession) await this.#movingSession;
+    await this.#attached();
     if (this.#session && this.#agentSession !== this.#session.id && !this.#turn) {
+      const work = this.#attach(this.#session);
+      this.#attaching = work;
       try {
-        await this.#attach(this.#session);
+        await work;
       } catch (error) {
         // The caller says why. The chat is as before: the next message tries again.
         this.#setAttachment({ status: 'none' });
         throw error;
+      } finally {
+        if (this.#attaching === work) this.#attaching = null;
       }
     }
     return this.rewindPoints();
@@ -3562,6 +3572,7 @@ export class AgentSession {
   ): Promise<void> {
     // Kept apart from the move: it ends with the agent, also when the chat then stays on its account.
     this.#noteEndedTasks(session.id);
+    await this.#attached();
     await this.#retireAfterPrevious();
     this.#setAttachment({ status: 'none' });
     const stop = new AbortController();
@@ -3663,6 +3674,7 @@ export class AgentSession {
       this.#noteEndedTasks(session.id);
       if (this.#turn || this.permissionWaiting || this.confirmations.pending().length > 0)
         await this.#stopAndRetire();
+      await this.#attached();
       await this.#retireAfterPrevious();
       if (this.#session !== session) throw new Error(_('Another chat was opened meanwhile.'));
       if (stop.signal.aborted) throw new Error(_('The chat was closed meanwhile.'));
@@ -5160,6 +5172,8 @@ export class AgentSession {
     try {
       return await connecting;
     } catch (error) {
+      // Ended for another one that is starting by now: what is noted is that one's.
+      if (this.#connecting !== null && this.#connecting !== connecting) throw error;
       this.#connecting = null;
       // A failed handshake leaves no process behind that could be running an old adapter.
       this.#agentProcess = null;

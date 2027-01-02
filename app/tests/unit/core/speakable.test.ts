@@ -186,6 +186,14 @@ export default async () => {
       ).toBe('Alles ist grün.');
     });
 
+    await it('is not slowed down by a stream without spaces', async () => {
+      const chunker = sentenceChunker({ maxLength: 1_000_000 });
+      const since = Date.now();
+      chunker.feed(`${'a.'.repeat(50_000)}a`);
+      chunker.settle();
+      expect(Date.now() - since < 1000).toBe(true);
+    });
+
     await it('keeps what may still go on', async () => {
       for (const open of [
         'Ich prüfe',

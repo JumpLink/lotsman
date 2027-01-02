@@ -411,6 +411,7 @@ export default async () => {
         const its = remote(other, viewer()).raw;
         await its.ready;
         expect(await failure(its.command('rewind', ['c2']))).toContain('an agent does not reset');
+        expect(await failure(its.command('warmUp', []))).toContain('without a message');
         other.link.close();
         expect(asked).toStrictEqual([
           ['rewindTargets', true],
