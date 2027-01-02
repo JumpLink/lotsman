@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2027-01-02 15:40+0100\n"
+"POT-Creation-Date: 2027-01-02 15:59+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -87,7 +87,7 @@ msgstr ""
 #: packages/core/src/push-to-talk.ts:78
 #: packages/page/src/window/link-question.ts:82
 #: packages/widget/src/adapter-dialog.ts:191
-#: packages/widget/src/chat-reset.ts:157 packages/widget/src/chat.ts:3463
+#: packages/widget/src/chat-reset.ts:157 packages/widget/src/chat.ts:3505
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/sign-in-dialog.ts:62
@@ -207,27 +207,27 @@ msgstr ""
 "In dieser Sitzung muss der Agent vor jeder Handlung fragen, und er ließ sich "
 "nicht darauf einstellen. Es wurde nichts gesendet."
 
-#: packages/core/src/agent-session.ts:2353 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:2393 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr "Der Chat wird gerade schon zurückgesetzt."
 
-#: packages/core/src/agent-session.ts:2355
+#: packages/core/src/agent-session.ts:2395
 msgid "The chat is on its way to another account."
 msgstr "Der Chat zieht gerade zu einem anderen Konto um."
 
-#: packages/core/src/agent-session.ts:2357
+#: packages/core/src/agent-session.ts:2397
 msgid "The chat is on its way to another folder."
 msgstr "Der Chat wechselt gerade in einen anderen Ordner."
 
-#: packages/core/src/agent-session.ts:2374
+#: packages/core/src/agent-session.ts:2414
 msgid "The message is still being sent. Try again in a moment."
 msgstr "Die Nachricht wird noch gesendet. Versuch es gleich noch einmal."
 
-#: packages/core/src/agent-session.ts:2379
+#: packages/core/src/agent-session.ts:2419
 msgid "The agent cannot go back to this message."
 msgstr "Der Agent kann nicht zu dieser Nachricht zurück."
 
-#: packages/core/src/agent-session.ts:2394
+#: packages/core/src/agent-session.ts:2434
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
@@ -235,7 +235,7 @@ msgstr ""
 "Der Agent ist zurückgegangen, aber der gespeicherte Verlauf ließ sich nicht "
 "kürzen: {reason}"
 
-#: packages/core/src/agent-session.ts:2461
+#: packages/core/src/agent-session.ts:2501
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
@@ -243,41 +243,41 @@ msgstr ""
 "Der Agent kann nicht zurück, solange er arbeitet. Stoppe die Arbeit oder "
 "warte sie ab und versuch es dann noch einmal."
 
-#: packages/core/src/agent-session.ts:2462
+#: packages/core/src/agent-session.ts:2502
 msgid "The agent did not go back: {reason}"
 msgstr "Der Agent ist nicht zurückgegangen: {reason}"
 
-#: packages/core/src/agent-session.ts:2467
+#: packages/core/src/agent-session.ts:2507
 msgid "Still running: {names}"
 msgstr "Es läuft noch: {names}"
 
-#: packages/core/src/agent-session.ts:3331
-#: packages/core/src/agent-session.ts:3586
+#: packages/core/src/agent-session.ts:3372
+#: packages/core/src/agent-session.ts:3627
 msgid "Its folder cannot be changed now."
 msgstr "Der Ordner lässt sich gerade nicht ändern."
 
-#: packages/core/src/agent-session.ts:3356
-#: packages/core/src/agent-session.ts:3424
+#: packages/core/src/agent-session.ts:3397
+#: packages/core/src/agent-session.ts:3465
 msgid "The folder cannot be created here."
 msgstr "Der Ordner lässt sich hier nicht anlegen."
 
-#: packages/core/src/agent-session.ts:3361
+#: packages/core/src/agent-session.ts:3402
 msgid "The folder could not be created: {reason}"
 msgstr "Der Ordner konnte nicht angelegt werden: {reason}"
 
-#: packages/core/src/agent-session.ts:3367
+#: packages/core/src/agent-session.ts:3408
 msgid "This agent cannot go on with a chat in another folder."
 msgstr "Dieser Agent kann einen Chat nicht in einem anderen Ordner fortsetzen."
 
-#: packages/core/src/agent-session.ts:3385
+#: packages/core/src/agent-session.ts:3426
 msgid "The chat could not be opened in {folder}: {reason}"
 msgstr "Der Chat ließ sich in {folder} nicht öffnen: {reason}"
 
-#: packages/core/src/agent-session.ts:3481
+#: packages/core/src/agent-session.ts:3522
 msgid "This chat cannot go on with another account."
 msgstr "Dieser Chat kann nicht mit einem anderen Konto weitergehen."
 
-#: packages/core/src/agent-session.ts:3491
+#: packages/core/src/agent-session.ts:3532
 msgid ""
 "The agent is still working or waits for your answer. Change the account when "
 "it has finished."
@@ -285,25 +285,25 @@ msgstr ""
 "Der Agent arbeitet noch oder wartet auf deine Antwort. Wechsle das Konto, "
 "wenn er fertig ist."
 
-#: packages/core/src/agent-session.ts:3494
+#: packages/core/src/agent-session.ts:3535
 msgid ""
 "Work still runs in the background. Change the account when it has ended."
 msgstr ""
 "Im Hintergrund läuft noch etwas. Wechsle das Konto, wenn es fertig ist."
 
-#: packages/core/src/agent-session.ts:3530
-#: packages/core/src/agent-session.ts:3548
-#: packages/core/src/agent-session.ts:3626
-#: packages/core/src/agent-session.ts:3631 packages/widget/src/chat.ts:3455
+#: packages/core/src/agent-session.ts:3571
+#: packages/core/src/agent-session.ts:3589
+#: packages/core/src/agent-session.ts:3667
+#: packages/core/src/agent-session.ts:3672 packages/widget/src/chat.ts:3497
 msgid "Another chat was opened meanwhile."
 msgstr "Inzwischen wurde ein anderer Chat geöffnet."
 
-#: packages/core/src/agent-session.ts:3531
-#: packages/core/src/agent-session.ts:3627
+#: packages/core/src/agent-session.ts:3572
+#: packages/core/src/agent-session.ts:3668
 msgid "The chat was closed meanwhile."
 msgstr "Inzwischen wurde der Chat geschlossen."
 
-#: packages/core/src/agent-session.ts:3557
+#: packages/core/src/agent-session.ts:3598
 msgid ""
 "The chat could not be opened with {account}, so it stays where it was: "
 "{reason}"
@@ -311,7 +311,7 @@ msgstr ""
 "Der Chat ließ sich mit {account} nicht öffnen und bleibt deshalb, wo er war: "
 "{reason}"
 
-#: packages/core/src/agent-session.ts:3594 packages/widget/src/chat.ts:3404
+#: packages/core/src/agent-session.ts:3635 packages/widget/src/chat.ts:3446
 msgid ""
 "The agent is still working or waits for your answer. Change the folder when "
 "it has finished."
@@ -319,19 +319,19 @@ msgstr ""
 "Der Agent arbeitet noch oder wartet auf deine Antwort. Wechsle den Ordner, "
 "wenn er fertig ist."
 
-#: packages/core/src/agent-session.ts:3597 packages/widget/src/chat.ts:3453
+#: packages/core/src/agent-session.ts:3638 packages/widget/src/chat.ts:3495
 msgid "Work still runs in the background. Change the folder when it has ended."
 msgstr ""
 "Im Hintergrund läuft noch etwas. Wechsle den Ordner, wenn es beendet ist."
 
-#: packages/core/src/agent-session.ts:3640
+#: packages/core/src/agent-session.ts:3681
 msgid ""
 "The chat could not be opened in {folder}, so it stays where it was: {reason}"
 msgstr ""
 "Der Chat ließ sich in {folder} nicht öffnen und bleibt deshalb, wo er war: "
 "{reason}"
 
-#: packages/core/src/agent-session.ts:4601
+#: packages/core/src/agent-session.ts:4642
 #: packages/core/src/host/child-chat.ts:256
 msgid "The message did not go through: {reason}"
 msgstr "Die Nachricht ist nicht angekommen: {reason}"
@@ -943,7 +943,7 @@ msgstr "Der Agent wartet auf deine Antwort."
 msgid "The agent exited. Your next message restarts it."
 msgstr "Der Agent wurde beendet. Deine nächste Nachricht startet ihn neu."
 
-#: packages/core/src/composer-state.ts:244 packages/widget/src/chat.ts:2728
+#: packages/core/src/composer-state.ts:244 packages/widget/src/chat.ts:2770
 msgid "Stopped."
 msgstr "Gestoppt."
 
@@ -3836,11 +3836,11 @@ msgstr "das Guthaben des Kontos bei {service} ist aufgebraucht"
 msgid "{service} refused the request"
 msgstr "{service} hat die Anfrage abgelehnt"
 
-#: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:833
+#: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:839
 msgid "The session {title} is waiting for you."
 msgstr "Die Sitzung {title} wartet auf dich."
 
-#: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:834
+#: packages/core/src/spoken-question.ts:144 packages/widget/src/chat.ts:840
 msgid "Another session is waiting for you."
 msgstr "Eine andere Sitzung wartet auf dich."
 
@@ -3896,8 +3896,8 @@ msgstr "Darf ein Subagent eine Seite von {host} öffnen?"
 msgid "May the agent open a page of {host}?"
 msgstr "Darf der Agent eine Seite von {host} öffnen?"
 
-#: packages/core/src/spoken-question.ts:204 packages/widget/src/chat.ts:835
-#: packages/widget/src/chat.ts:840
+#: packages/core/src/spoken-question.ts:204 packages/widget/src/chat.ts:841
+#: packages/widget/src/chat.ts:846
 msgid "That only works with a tap."
 msgstr "Das geht nur mit einem Tipp."
 
@@ -3905,8 +3905,8 @@ msgstr "Das geht nur mit einem Tipp."
 msgid "{file} in {folder}"
 msgstr "{file} in {folder}"
 
-#: packages/core/src/spoken-question.ts:381 packages/widget/src/chat.ts:840
-#: packages/widget/src/chat.ts:2070
+#: packages/core/src/spoken-question.ts:381 packages/widget/src/chat.ts:846
+#: packages/widget/src/chat.ts:2110
 msgid "A question waits on the screen."
 msgstr "Eine Frage wartet auf dem Bildschirm."
 
@@ -4016,6 +4016,40 @@ msgid ""
 msgstr ""
 "Auf {device} läuft {agent} nicht. Eine Sitzung zieht nur auf ein Gerät mit "
 "demselben Agenten um."
+
+#: packages/core/src/talk-model.ts:161
+msgid "Talk with a Faster Model?"
+msgstr "Mit einem schnelleren Modell sprechen?"
+
+#: packages/core/src/talk-model.ts:164
+msgid ""
+"{now} thinks before it answers. {fast} answers sooner but is less thorough. "
+"This changes only this chat, and you can change back. If you keep {now}, you "
+"are not asked again."
+msgstr ""
+"{now} denkt vor der Antwort nach. {fast} antwortet schneller, aber weniger "
+"gründlich. Das ändert nur diesen Chat, und du kannst zurückwechseln. Wenn du "
+"{now} behältst, wirst du nicht wieder gefragt."
+
+#: packages/core/src/talk-model.ts:168
+msgid "Use {fast}"
+msgstr "{fast} nehmen"
+
+#: packages/core/src/talk-model.ts:169
+msgid "Keep {now}"
+msgstr "{now} behalten"
+
+#: packages/core/src/talk-model.ts:175
+msgid "For talking, this chat now uses {fast}. Before: {now}."
+msgstr "Zum Sprechen nutzt dieser Chat jetzt {fast}. Vorher: {now}."
+
+#: packages/core/src/talk-model.ts:183
+msgid "{fast} still answers in this chat."
+msgstr "In diesem Chat antwortet noch {fast}."
+
+#: packages/core/src/talk-model.ts:186
+msgid "Back to {now}"
+msgstr "Zurück zu {now}"
 
 #: packages/core/src/talk-view.ts:83 packages/core/src/talk-view.ts:97
 msgid "I am listening"
@@ -4598,8 +4632,8 @@ msgstr "{program} wird aktualisiert…"
 
 #: packages/widget/src/adapter-dialog.ts:130
 #: packages/widget/src/adapter-dialog.ts:216
-#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:3389
-#: packages/widget/src/chat.ts:3437 packages/widget/src/failure-dialog.ts:19
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:3431
+#: packages/widget/src/chat.ts:3479 packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
 #: packages/widget/src/login-dialog.ts:244
@@ -4690,43 +4724,44 @@ msgid "No prompt has been sent in this session yet. The first one starts it."
 msgstr ""
 "In dieser Sitzung wurde noch keine Eingabe gesendet. Die erste startet sie."
 
-#: packages/widget/src/chat.blp:177 packages/widget/src/chat.blp:284
+#: packages/widget/src/chat.blp:177 packages/widget/src/chat.blp:334
 msgid "Connect a Provider…"
 msgstr "Anbieter verbinden…"
 
-#: packages/widget/src/chat.blp:185 packages/widget/src/chat.blp:303
+#: packages/widget/src/chat.blp:185 packages/widget/src/chat.blp:239
+#: packages/widget/src/chat.blp:353
 msgid "Dismiss"
 msgstr "Schließen"
 
-#: packages/widget/src/chat.blp:190 packages/widget/src/chat.blp:308
+#: packages/widget/src/chat.blp:190 packages/widget/src/chat.blp:358
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.blp:295 packages/widget/src/failure-dialog.ts:22
+#: packages/widget/src/chat.blp:345 packages/widget/src/failure-dialog.ts:22
 msgid "Choose another model"
 msgstr "Anderes Modell wählen"
 
-#: packages/widget/src/chat.blp:390
+#: packages/widget/src/chat.blp:440
 msgid "Go On Without the Files"
 msgstr "Ohne die Dateien weitermachen"
 
-#: packages/widget/src/chat.blp:423
+#: packages/widget/src/chat.blp:473
 msgid "Your message waits for the setup"
 msgstr "Deine Nachricht wartet auf das Einrichten"
 
-#: packages/widget/src/chat.blp:448
+#: packages/widget/src/chat.blp:498
 msgid "Start Now"
 msgstr "Jetzt starten"
 
-#: packages/widget/src/chat.blp:449
+#: packages/widget/src/chat.blp:499
 msgid "Sends your message without waiting. The setup goes on."
 msgstr "Sendet deine Nachricht, ohne zu warten. Das Einrichten läuft weiter."
 
-#: packages/widget/src/chat.blp:553
+#: packages/widget/src/chat.blp:603
 msgid "Write to its chat instead"
 msgstr "Stattdessen in seinen Chat schreiben"
 
-#: packages/widget/src/chat.blp:554
+#: packages/widget/src/chat.blp:604
 msgid ""
 "Opens the chat this subagent belongs to. Its agent can pass your message on."
 msgstr ""
@@ -4746,101 +4781,101 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr "Der Chat wurde nicht zurückgesetzt"
 
-#: packages/widget/src/chat.ts:1048
+#: packages/widget/src/chat.ts:1060
 msgid "The page’s text is too long to add."
 msgstr "Der Text der Seite ist zu lang."
 
-#: packages/widget/src/chat.ts:1055
+#: packages/widget/src/chat.ts:1067
 msgid "Added by the page, not sent yet."
 msgstr "Von der Seite ergänzt, noch nicht gesendet."
 
-#: packages/widget/src/chat.ts:1637
+#: packages/widget/src/chat.ts:1651
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1723
+#: packages/widget/src/chat.ts:1737
 msgid "Neither yes nor no: “{text}”"
 msgstr "Weder ja noch nein: „{text}“"
 
-#: packages/widget/src/chat.ts:1924 packages/widget/src/first-run.ts:76
+#: packages/widget/src/chat.ts:1964 packages/widget/src/first-run.ts:76
 msgid "Starting the assistant…"
 msgstr "Assistent wird gestartet …"
 
-#: packages/widget/src/chat.ts:2075
+#: packages/widget/src/chat.ts:2115
 msgid "Another session"
 msgstr "Eine andere Sitzung"
 
-#: packages/widget/src/chat.ts:2482
+#: packages/widget/src/chat.ts:2524
 msgid "New chats start in the folder used last."
 msgstr "Neue Chats beginnen im zuletzt benutzten Ordner."
 
-#: packages/widget/src/chat.ts:2483
+#: packages/widget/src/chat.ts:2525
 msgid "New chats start in {folder}."
 msgstr "Neue Chats beginnen in {folder}."
 
-#: packages/widget/src/chat.ts:2567
+#: packages/widget/src/chat.ts:2609
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:2605
+#: packages/widget/src/chat.ts:2647
 msgid "Choose the Repository…"
 msgstr "Repository wählen …"
 
-#: packages/widget/src/chat.ts:2605
+#: packages/widget/src/chat.ts:2647
 msgid "Choose Another Folder…"
 msgstr "Anderen Ordner wählen…"
 
-#: packages/widget/src/chat.ts:2674
+#: packages/widget/src/chat.ts:2716
 msgid "The chat can go on. Write a message."
 msgstr "Der Chat kann weitergehen. Schreib eine Nachricht."
 
-#: packages/widget/src/chat.ts:2723
+#: packages/widget/src/chat.ts:2765
 msgid "Waiting. Go on when you are ready."
 msgstr "Ich warte. Sprich weiter, wenn du so weit bist."
 
-#: packages/widget/src/chat.ts:2973
+#: packages/widget/src/chat.ts:3015
 msgid "Could not save your choice: {reason}"
 msgstr "Deine Auswahl konnte nicht gespeichert werden: {reason}"
 
-#: packages/widget/src/chat.ts:3058
+#: packages/widget/src/chat.ts:3100
 msgid "The agent did not stop it."
 msgstr "Der Agent hat es nicht beendet."
 
-#: packages/widget/src/chat.ts:3131
+#: packages/widget/src/chat.ts:3173
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] "Füge das Bild noch einmal an."
 msgstr[1] "Füge die Bilder noch einmal an."
 
-#: packages/widget/src/chat.ts:3195
+#: packages/widget/src/chat.ts:3237
 msgid "Resetting the chat…"
 msgstr "Chat wird zurückgesetzt…"
 
-#: packages/widget/src/chat.ts:3197
+#: packages/widget/src/chat.ts:3239
 msgid "Taking the chat to the other account…"
 msgstr "Der Chat zieht zum anderen Konto um …"
 
-#: packages/widget/src/chat.ts:3199
+#: packages/widget/src/chat.ts:3241
 msgid "Taking the chat to the other folder…"
 msgstr "Der Chat wechselt in den anderen Ordner …"
 
-#: packages/widget/src/chat.ts:3201
+#: packages/widget/src/chat.ts:3243
 msgid "Making the working folder…"
 msgstr "Arbeitsordner wird angelegt …"
 
-#: packages/widget/src/chat.ts:3203
+#: packages/widget/src/chat.ts:3245
 msgid "Setting up the working folder…"
 msgstr "Arbeitsordner wird eingerichtet …"
 
-#: packages/widget/src/chat.ts:3333
+#: packages/widget/src/chat.ts:3375
 msgid "How much it has left is not known."
 msgstr "Wie viel dort noch übrig ist, ist nicht bekannt."
 
-#: packages/widget/src/chat.ts:3388
+#: packages/widget/src/chat.ts:3430
 msgid "The account was not changed"
 msgstr "Das Konto wurde nicht gewechselt"
 
-#: packages/widget/src/chat.ts:3409
+#: packages/widget/src/chat.ts:3451
 msgid ""
 "Restart the app first: the part that runs the chats is still an older "
 "version."
@@ -4848,30 +4883,30 @@ msgstr ""
 "Starte zuerst die App neu: Der Teil, der die Chats ausführt, ist noch eine "
 "ältere Version."
 
-#: packages/widget/src/chat.ts:3436
+#: packages/widget/src/chat.ts:3478
 msgid "The folder was not changed"
 msgstr "Der Ordner wurde nicht gewechselt"
 
-#: packages/widget/src/chat.ts:3662 packages/widget/src/composer.ts:137
+#: packages/widget/src/chat.ts:3718 packages/widget/src/composer.ts:137
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:3905
+#: packages/widget/src/chat.ts:3963
 msgid "You confirm that in the window."
 msgstr "Das bestätigst du im Fenster."
 
-#: packages/widget/src/chat.ts:4101
+#: packages/widget/src/chat.ts:4159
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:4406
+#: packages/widget/src/chat.ts:4464
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:4517
+#: packages/widget/src/chat.ts:4596
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "

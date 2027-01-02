@@ -141,6 +141,8 @@ export interface Settings {
    * notification only.
    */
   readonly speakPromised?: boolean;
+  /** Offer a faster model when a conversation starts on a slow one (ADR 0069, point 9). Absent: it is offered. */
+  readonly offerFastModel?: boolean;
   /** When that is never said aloud, in whole hours. Absent: 22 to 7. */
   readonly quietHours?: QuietHours;
   /**
@@ -289,6 +291,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'textOnly' &&
       key !== 'mainFace' &&
       key !== 'speakPromised' &&
+      key !== 'offerFastModel' &&
       key !== 'quietHours' &&
       key !== 'dictationAutoSend' &&
       // Written through 2026-12-09 (the voice button's remembered mode). Still accepted, so an
@@ -367,6 +370,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const speakPromised = value['speakPromised'];
   if (speakPromised !== undefined && typeof speakPromised !== 'boolean')
     return { problem: '"speakPromised" must be true or false', kind };
+  const offerFastModel = value['offerFastModel'];
+  if (offerFastModel !== undefined && typeof offerFastModel !== 'boolean')
+    return { problem: '"offerFastModel" must be true or false', kind };
   const quietHours = value['quietHours'];
   if (quietHours !== undefined && !isQuietHours(quietHours))
     return { problem: '"quietHours" must be {"from": hour, "to": hour}, each 0 to 23', kind };
@@ -436,6 +442,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(textOnly !== undefined ? { textOnly } : {}),
       ...(mainFace !== undefined ? { mainFace } : {}),
       ...(speakPromised !== undefined ? { speakPromised } : {}),
+      ...(offerFastModel !== undefined ? { offerFastModel } : {}),
       ...(quietHours !== undefined ? { quietHours } : {}),
       ...(dictationAutoSend !== undefined ? { dictationAutoSend } : {}),
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
@@ -706,6 +713,12 @@ export function promisedNoticesSetting(settings: Settings): PromisedNotices {
 
 export function withPromisedNotices(settings: Settings, { aloud, quiet }: PromisedNotices): Settings {
   return { ...settings, speakPromised: aloud, quietHours: quiet };
+}
+
+export const offersFastModel = (settings: Settings): boolean => settings.offerFastModel !== false;
+
+export function withFastModelOffer(settings: Settings, offerFastModel: boolean): Settings {
+  return { ...settings, offerFastModel };
 }
 
 /** The patience a conversation runs with: the saved one, or the default. */

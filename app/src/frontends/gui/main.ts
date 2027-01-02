@@ -207,8 +207,10 @@ import {
   withDictationAutoSend,
   withReadAloud,
   conversationPatienceSetting,
+  offersFastModel,
   promisedNoticesSetting,
   withConversationPatience,
+  withFastModelOffer,
   withPromisedNotices,
   withMainFace,
   withTextOnly,
@@ -1400,6 +1402,19 @@ const status = await runAdwaitaApp({
       },
       speakPromised: () => promisedNoticesSetting(readSettings(paths.settingsFile).settings).aloud,
       quietHours: () => promisedNoticesSetting(readSettings(paths.settingsFile).settings).quiet,
+      offerFastModel: () => offersFastModel(readSettings(paths.settingsFile).settings),
+      onFastModelRefused: () => {
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withFastModelOffer(readSettings(paths.settingsFile).settings, false),
+          );
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember keeping the model — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
       onReadAloud: (on: boolean) => {
         try {
           saveSettings(paths.settingsFile, withReadAloud(readSettings(paths.settingsFile).settings, on));
@@ -1544,6 +1559,9 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withConversationPatience(readSettings(paths.settingsFile).settings, next),
           ),
+        loadFastModelOffer: () => offersFastModel(readSettings(paths.settingsFile).settings),
+        saveFastModelOffer: (on) =>
+          saveSettings(paths.settingsFile, withFastModelOffer(readSettings(paths.settingsFile).settings, on)),
         loadPromised: () => promisedNoticesSetting(readSettings(paths.settingsFile).settings),
         savePromised: (next) =>
           saveSettings(

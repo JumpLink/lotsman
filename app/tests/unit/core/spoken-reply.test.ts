@@ -123,6 +123,7 @@ export default async function run(): Promise<void> {
       expect(withVoiceContext(true, 'Hallo').endsWith('\n\nHallo')).toBe(true);
       expect(VOICE_TURN_CONTEXT.includes('no markdown')).toBe(true);
       expect(VOICE_TURN_CONTEXT.includes('Ich prüfe das kurz.')).toBe(true);
+      expect(VOICE_TURN_CONTEXT.includes('Begin with the answer itself')).toBe(true);
     });
   });
 

@@ -112,6 +112,10 @@ export interface PreferencesActions {
   readonly loadPatience?: () => Patience;
   /** Persist it; throws like `save`. */
   readonly savePatience?: (patience: Patience) => { readonly backup: string | null };
+  /** Whether a faster model is offered when a conversation starts (ADR 0069). Absent: no row for it. */
+  readonly loadFastModelOffer?: () => boolean;
+  /** Persist it; throws like `save`. */
+  readonly saveFastModelOffer?: (on: boolean) => { readonly backup: string | null };
   /** What is said after a conversation, and when never (ADR 0061). Absent: no rows for it. */
   readonly loadPromised?: () => PromisedNotices;
   /** Persist it; throws like `save`. */
@@ -1320,8 +1324,34 @@ export class PreferencesDialog {
       );
       group.add(row);
     }
+    this.#addFastModelRow(group);
     this.#addPromisedRows(group);
     return group;
+  }
+
+  /** The way back from "do not ask again". */
+  #addFastModelRow(group: Adw.PreferencesGroup): void {
+    const { loadFastModelOffer, saveFastModelOffer } = this.#actions;
+    if (!loadFastModelOffer || !saveFastModelOffer) return;
+    const row = new Adw.SwitchRow({
+      title: _('Offer a faster model'),
+      subtitle: _('Ask when a conversation starts on a model that thinks for a while before it answers.'),
+      active: loadFastModelOffer(),
+    });
+    row.connect('notify::active', () => {
+      if (this.#readOnly) return;
+      try {
+        const { backup } = saveFastModelOffer(row.active);
+        if (backup !== null) this.#backup = backup;
+        this.#error = null;
+      } catch (error) {
+        this.#error = fmt(_('Could not save your choice: {reason}'), {
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+      this.#showNoteLater();
+    });
+    group.add(row);
   }
 
   /** What Lotsman may say after a conversation: off, and two hours between which it never does. */

@@ -55,7 +55,9 @@ import {
   withHearing,
   withSpeech,
   conversationPatienceSetting,
+  offersFastModel,
   promisedNoticesSetting,
+  withFastModelOffer,
   withPromisedNotices,
   withMainFace,
   withTextOnly,
@@ -212,6 +214,15 @@ export default async () => {
       expect(read.settings.textOnly).toBe(true);
       for (const wrong of ['"textOnly":1', '"speakPromised":"yes"', '"quietHours":{"from":22}'])
         expect('problem' in parseSettings(`{"version":1,${wrong}}`)).toBe(true);
+    });
+
+    await it('offer a faster model until the person wants no more of it', async () => {
+      const bare = parseSettings('{"version":1}');
+      if (!('settings' in bare)) throw new Error('rejected');
+      expect(offersFastModel(bare.settings)).toBe(true);
+      const read = parseSettings(JSON.stringify(withFastModelOffer(bare.settings, false)));
+      expect('settings' in read && offersFastModel(read.settings)).toBe(false);
+      expect('problem' in parseSettings('{"version":1,"offerFastModel":"no"}')).toBe(true);
     });
 
     await it('keep how the main session was shown, and refuse another word for it', async () => {

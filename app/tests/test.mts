@@ -147,6 +147,8 @@ import hostLimits from './unit/core/host-limits.test.ts';
 import agentSetup from './unit/core/agent-setup.test.ts';
 import resetMenu from './unit/core/reset-menu.test.ts';
 import rewind from './unit/core/rewind.test.ts';
+import talkModel from './unit/core/talk-model.test.ts';
+import warmUp from './unit/core/warm-up.test.ts';
 import agentSession from './unit/core/agent-session.test.ts';
 import keepOptions from './unit/core/keep-options.test.ts';
 import hostedSession from './unit/host/hosted-session.test.ts';
@@ -329,6 +331,8 @@ run({
   cursors,
   resetMenu,
   rewind,
+  talkModel,
+  warmUp,
   receivedCalls,
   sessionModel,
   sessionStore,

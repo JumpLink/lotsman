@@ -896,7 +896,7 @@ export class RemoteSessionsPane {
       void caller.call('detach', { sub: first.sub }).catch(() => undefined);
       await this.#follow();
       // A conversation goes on in the new chat; the old one let go of the microphone.
-      if (listening && this.#open === page && !page.chat.listening) page.chat.toggleListening();
+      if (listening && this.#open === page && !page.chat.listening) page.chat.toggleListening(true);
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
       this.#options.log?.(`remote chat: ${why}`);
