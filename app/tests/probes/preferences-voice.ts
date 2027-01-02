@@ -68,6 +68,8 @@ const actions: PreferencesActions = {
   saveContextLimit: nothing,
   loadPatience: () => 'normal',
   savePatience: nothing,
+  loadFillerWords: () => true,
+  saveFillerWords: nothing,
   loadFastModelOffer: () => true,
   saveFastModelOffer: nothing,
   loadSpeech: () => speech,
@@ -142,6 +144,11 @@ void (async () => {
   const pauses = () => (row(/^(Normal pause|Normale Pause)$/) as Adw.ActionRow | undefined)?.subtitle ?? '';
   check('on this device there is no key', keyRows(), []);
   check('the pauses are of this device', /2[.,]5 s/.test(pauses()), true);
+  check(
+    'the filler words have a switch',
+    shows(/^(Filler words while waiting|Füllwörter beim Warten)$/),
+    true,
+  );
   check(
     'a faster model can be offered again',
     shows(/^(Offer a faster model|Schnelleres Modell anbieten)$/),

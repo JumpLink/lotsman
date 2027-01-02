@@ -677,11 +677,11 @@ export default async function run(): Promise<void> {
         voice: 'local-only',
         silenceSeconds: 600,
         onSend: (t) => events.push(`send:${t}`),
-        acknowledge: (text) => events.push(`ack:${text}`),
+        acknowledge: () => events.push('ack'),
       });
       void hf.start();
       await tick(200);
-      expect(events.join('|')).toBe('ack:Mmh…|send:hallo welt|ack:Mmh…|send:noch eins');
+      expect(events.join('|')).toBe('ack|send:hallo welt|ack|send:noch eins');
       hf.stop('tap');
       const quiet: string[] = [];
       const idle = handsFree({
@@ -689,7 +689,7 @@ export default async function run(): Promise<void> {
         voice: 'local-only',
         silenceSeconds: 600,
         onSend: () => {},
-        acknowledge: (text) => quiet.push(text),
+        acknowledge: () => quiet.push('ack'),
       });
       void idle.start();
       await tick(100);
@@ -1988,13 +1988,13 @@ export default async function run(): Promise<void> {
       let release: () => void = () => {};
       const sent: string[] = [];
       const echoes: string[] = [];
-      const acknowledged: string[] = [];
+      let acknowledged = 0;
       const hf = handsFree({
         engine,
         voice: null,
         onSend: (t) => sent.push(t),
         onEcho: (t) => echoes.push(t),
-        acknowledge: (t) => acknowledged.push(t),
+        acknowledge: () => void acknowledged++,
         spoken: () => ['Du kannst jetzt senden, ohne auf die Pause zu warten.'],
         whenQuiet: () => new Promise<void>((resolve) => (release = resolve)),
         now: () => log.reads * 100,
@@ -2007,8 +2007,8 @@ export default async function run(): Promise<void> {
       await tick(900);
       expect(echoes.join('|')).toBe('ohne auf die Post zu warten.');
       expect(sent.join('|')).toBe('ja genau');
-      // No "Mmh…" for its own voice either.
-      expect(acknowledged.length).toBe(1);
+      // No wait begins for its own voice either.
+      expect(acknowledged).toBe(1);
       expect(hf.state.kind).toBe('listening');
       hf.stop('tap');
     });
@@ -2369,7 +2369,7 @@ export default async function run(): Promise<void> {
         now: () => log.reads * 100,
         speaking: () => log.reads >= 1 && log.reads <= voiceChunks,
         interruptVoice: () => {},
-        acknowledge: () => events.push('mmh'),
+        acknowledge: () => events.push('ack'),
         onHeard: (text, sinceVoiceMs) => {
           events.push(`heard ${text}`);
           since.push(sinceVoiceMs);
@@ -2413,7 +2413,7 @@ export default async function run(): Promise<void> {
 
     await it('goes out like any other when nothing was asked', async () => {
       const said = await heard([...ended('Ja.'), ...gap()], 0, false, false);
-      expect(said.events.join()).toBe('heard Ja.,mmh,sent Ja.');
+      expect(said.events.join()).toBe('heard Ja.,ack,sent Ja.');
     });
 
     await it('a sentence in two parts counts from its first word', async () => {
@@ -2527,12 +2527,12 @@ export default async function run(): Promise<void> {
         true,
       );
       const sent: string[] = [];
-      const acknowledged: string[] = [];
+      let acknowledged = 0;
       const hf = handsFree({
         engine,
         voice: null,
         onSend: (t) => sent.push(t),
-        acknowledge: (t) => acknowledged.push(t),
+        acknowledge: () => void acknowledged++,
         silenceSeconds: 600,
       });
       void hf.start();
@@ -2542,7 +2542,7 @@ export default async function run(): Promise<void> {
       expect(hf.takePending()).toBe('schick das');
       // Nothing was sent by the mode itself: the host sends what it took.
       expect(sent.length).toBe(0);
-      expect(acknowledged.length).toBe(1);
+      expect(acknowledged).toBe(1);
       expect(hf.pending).toBe(false);
       expect(hf.state.kind).toBe('listening');
       expect(hf.microphoneOpen).toBe(true);

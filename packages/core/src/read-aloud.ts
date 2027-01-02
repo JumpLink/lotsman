@@ -301,7 +301,7 @@ export class ReadAloud {
       if (turn !== this.#turn || now() === 'over') return;
       silentMs = phrase.afterMs;
       if (said !== this.#filler) break;
-      if (now() === 'say') this.acknowledge(phrase.text);
+      if (now() === 'say') this.acknowledge(phrase.text());
       said = this.#filler;
     }
     if (said !== this.#filler) silentMs = 0;
@@ -311,7 +311,7 @@ export class ReadAloud {
       if (turn !== this.#turn || now() === 'over') return;
       silentMs = 0;
       if (said !== this.#filler || now() !== 'say') continue;
-      this.acknowledge(long.text);
+      this.acknowledge(long.text());
       return;
     }
   }

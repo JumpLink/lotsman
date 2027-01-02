@@ -209,8 +209,10 @@ import {
   conversationPatienceSetting,
   offersFastModel,
   promisedNoticesSetting,
+  saysFillerWords,
   withConversationPatience,
   withFastModelOffer,
+  withFillerWords,
   withPromisedNotices,
   withMainFace,
   withTextOnly,
@@ -1402,6 +1404,7 @@ const status = await runAdwaitaApp({
       },
       speakPromised: () => promisedNoticesSetting(readSettings(paths.settingsFile).settings).aloud,
       quietHours: () => promisedNoticesSetting(readSettings(paths.settingsFile).settings).quiet,
+      fillerWords: () => saysFillerWords(readSettings(paths.settingsFile).settings),
       offerFastModel: () => offersFastModel(readSettings(paths.settingsFile).settings),
       onFastModelRefused: () => {
         try {
@@ -1559,6 +1562,9 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withConversationPatience(readSettings(paths.settingsFile).settings, next),
           ),
+        loadFillerWords: () => saysFillerWords(readSettings(paths.settingsFile).settings),
+        saveFillerWords: (on) =>
+          saveSettings(paths.settingsFile, withFillerWords(readSettings(paths.settingsFile).settings, on)),
         loadFastModelOffer: () => offersFastModel(readSettings(paths.settingsFile).settings),
         saveFastModelOffer: (on) =>
           saveSettings(paths.settingsFile, withFastModelOffer(readSettings(paths.settingsFile).settings, on)),

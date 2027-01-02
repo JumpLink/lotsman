@@ -339,10 +339,10 @@ export interface HandsFreeOptions {
   /** The languages the person may speak, for the finished-or-not rule. Absent: German and English. */
   readonly languages?: readonly TurnLanguage[];
   /**
-   * A turn just ended with text: a short local phrase to say before the agent answers. Fire and
-   * forget (it must not delay `onSend`); speaking it is the host's affair. Absent: nothing is said.
+   * A turn just ended with text: the wait for the agent begins, and what is said in it is the host's affair
+   * (`waiting-phrases.ts`). Fire and forget: it must not delay `onSend`. Absent: nothing is said.
    */
-  readonly acknowledge?: (text: string) => void;
+  readonly acknowledge?: () => void;
   /** A sound was no sentence: `hearing` ended, and no state says so. */
   readonly onHush?: () => void;
   /** The agent is working or messages are queued: silence does not count then. */
@@ -1602,7 +1602,7 @@ export class HandsFree {
 
   #acknowledge(): void {
     try {
-      this.#opts.acknowledge?.(_('Mmh…'));
+      this.#opts.acknowledge?.();
     } catch {
       // A failing voice must not cost the person their turn.
     }

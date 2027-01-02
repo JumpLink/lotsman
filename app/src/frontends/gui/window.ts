@@ -735,6 +735,8 @@ export interface MainWindowOptions {
   /** How the main session is shown: its page for talking, or its text (ADR 0061, point 7). Absent: the page. */
   readonly mainFace?: ChatFace;
   readonly onMainFace?: (face: ChatFace) => void;
+  /** Whether short phrases may fill the wait for an answer. Absent: yes. */
+  readonly fillerWords?: () => boolean;
   /** Whether a conversation on a slow model may begin with the offer of a faster one, and the no to it. */
   readonly offerFastModel?: () => boolean;
   readonly onFastModelRefused?: () => void;
@@ -1672,6 +1674,7 @@ export class MainWindow extends Adw.ApplicationWindow {
               // A locked screen tells and grants nothing: whoever holds the phone is not known.
               questions: () => (this.#screenLock.locked ? 'tell' : 'answer'),
               ...(notices ? { notices } : {}),
+              ...(options.fillerWords ? { fillers: options.fillerWords } : {}),
               // Only here: a session on another device keeps the model it has there.
               ...(notices && options.offerFastModel
                 ? {

@@ -59,7 +59,7 @@ import {
   handsFree,
   readAloud,
   SpokenQuestions,
-  waitingPhrases,
+  WaitingWords,
   type ConversationEngine,
   type HandsFreeState,
   type Patience,
@@ -388,9 +388,9 @@ async function answer(): Promise<void> {
     whenQuiet: () => aloud.whenQuiet(sleep),
     interruptVoice: () => aloud.interrupt(),
     spoken: () => aloud.recent,
-    // Only "Mmh…": the scenes have no agent whose turn would end the others.
+    // Only the short phrase: the scenes have no agent whose turn would end the others.
     acknowledge: () => {
-      const { first, long } = waitingPhrases();
+      const { first, long } = new WaitingWords().turn();
       void aloud.fillSilence(
         { first: first.slice(0, 1), long: { ...long, afterMs: 3_600_000 } },
         sleep,
@@ -422,8 +422,8 @@ async function answer(): Promise<void> {
   if (!(await until(() => state.kind === 'listening', 30_000))) throw new Error('it never listened');
   await sleep(300);
   memory.push(`listening ${rssMb()} MB`);
-  // From one second on the filler word comes first.
-  const fillers = agentMs >= 1000 ? 1 : 0;
+  // From 2.5 seconds on a short phrase comes first.
+  const fillers = agentMs >= 2500 ? 1 : 0;
   const filler: number[] = [];
   const first: number[] = [];
   const heard: number[] = [];
@@ -442,7 +442,7 @@ async function answer(): Promise<void> {
     const listeningAt = now();
     const starts = played().slice(before);
     say(
-      `  "${question}" sent ${sentAt - end} ms, ${fillers ? `"Mmh…" ${(starts[0] ?? NaN) - end} ms, ` : ''}answer ${(starts[fillers] ?? NaN) - end} ms after the last word; listening ${listeningAt - quiet} ms after the voice`,
+      `  "${question}" sent ${sentAt - end} ms, ${fillers ? `short phrase ${(starts[0] ?? NaN) - end} ms, ` : ''}answer ${(starts[fillers] ?? NaN) - end} ms after the last word; listening ${listeningAt - quiet} ms after the voice`,
     );
     if (fillers) filler.push((starts[0] ?? NaN) - sentAt);
     first.push((starts[fillers] ?? NaN) - sentAt);
@@ -450,7 +450,7 @@ async function answer(): Promise<void> {
     again.push(listeningAt - quiet);
     if (index === 0) memory.push(`after one answer ${rssMb()} MB, voice process ${voiceMb()} MB`);
   }
-  if (fillers) say(`message sent to "Mmh…": ${spread(filler)}`);
+  if (fillers) say(`message sent to the short phrase: ${spread(filler)}`);
   say(`message sent to the answer's first sentence, agent ${agentMs} ms: ${spread(first)}`);
   say(`last word to the answer's first sentence, agent ${agentMs} ms: ${spread(heard)}`);
   say(`end of the voice to listening again: ${spread(again)}`);
