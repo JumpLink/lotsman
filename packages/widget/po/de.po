@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2027-01-02 16:59+0100\n"
+"POT-Creation-Date: 2027-01-02 18:00+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -3270,14 +3270,15 @@ msgstr "der Lauf endete vor einer Antwort"
 
 #: packages/core/src/questions/copy-link.ts:46
 msgid "Lotsman on {device} is too old to take settings. Update it there."
-msgstr "Lotsman auf {device} ist zu alt, um Einstellungen zu übernehmen. Aktualisiere es dort."
+msgstr ""
+"Lotsman auf {device} ist zu alt, um Einstellungen zu übernehmen. "
+"Aktualisiere es dort."
 
-#: packages/core/src/questions/copy-link.ts:74
-#: packages/core/src/questions/copy-link.ts:105
+#: packages/core/src/questions/copy-link.ts:68
 msgid "Lotsman on {device} could not do that."
 msgstr "Lotsman auf {device} konnte das nicht."
 
-#: packages/core/src/questions/copy-link.ts:87
+#: packages/core/src/questions/copy-link.ts:89
 #: packages/core/src/questions/offer-link.ts:320
 msgid "The Lotsman window on {device} did not answer."
 msgstr "Das Lotsman-Fenster auf {device} hat nicht geantwortet."

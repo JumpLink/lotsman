@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2027-01-02 16:50+0100\n"
+"POT-Creation-Date: 2027-01-02 18:00+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -89,7 +89,7 @@ msgstr "Umziehen und weiter"
 
 #: app/src/core/account-state.ts:312
 #: app/src/frontends/gui/continue-strip.ts:114
-#: app/src/frontends/gui/copy-dialogs.ts:196
+#: app/src/frontends/gui/copy-dialogs.ts:201
 msgid "Not Now"
 msgstr "Jetzt nicht"
 
@@ -318,7 +318,7 @@ msgstr "Alle stoppen"
 #: app/src/core/restart-agent.ts:39 app/src/core/session-reset.ts:139
 #: app/src/frontends/gui/accounts-page.ts:301
 #: app/src/frontends/gui/chat-folders.ts:114
-#: app/src/frontends/gui/copy-dialogs.ts:98
+#: app/src/frontends/gui/copy-dialogs.ts:103
 #: app/src/frontends/gui/delete-dialog.ts:44
 #: app/src/frontends/gui/devices-page.ts:237
 #: app/src/frontends/gui/devices-page.ts:355
@@ -870,79 +870,79 @@ msgstr "Neu beginnen?"
 msgid "Start Over"
 msgstr "Neu beginnen"
 
-#: app/src/core/settings-copy-desk.ts:122
+#: app/src/core/settings-copy-desk.ts:126
 msgid "Nobody said yes on {device}."
 msgstr "Auf {device} hat niemand Ja gesagt."
 
-#: app/src/core/settings-copy-desk.ts:127
+#: app/src/core/settings-copy-desk.ts:132
 msgid "{device} fetched the settings and then said nothing more. Look there."
 msgstr ""
 "{device} hat die Einstellungen geholt und sich dann nicht mehr gemeldet. "
 "Sieh dort nach."
 
-#: app/src/core/settings-copy-desk.ts:149
+#: app/src/core/settings-copy-desk.ts:154
 msgid "This copy was withdrawn, or it took too long. Start it again."
 msgstr ""
 "Diese Übertragung wurde zurückgezogen oder hat zu lange gedauert. Starte sie "
 "noch einmal."
 
-#: app/src/core/settings-copy-desk.ts:157
+#: app/src/core/settings-copy-desk.ts:162
 msgid "{device} did not answer. Is it still connected?"
 msgstr "{device} hat nicht geantwortet. Ist es noch verbunden?"
 
-#: app/src/core/settings-copy-desk.ts:200
+#: app/src/core/settings-copy-desk.ts:205
 msgid "You withdrew it."
 msgstr "Du hast es zurückgezogen."
 
-#: app/src/core/settings-copy-desk.ts:230
+#: app/src/core/settings-copy-desk.ts:235
 msgid "{device} could not apply the settings."
 msgstr "{device} konnte die Einstellungen nicht übernehmen."
 
-#: app/src/core/settings-copy-desk.ts:231
+#: app/src/core/settings-copy-desk.ts:236
 msgid "{device} said no. Nothing changed there."
 msgstr "{device} hat abgelehnt. Dort hat sich nichts geändert."
 
-#: app/src/core/settings-copy-desk.ts:248
+#: app/src/core/settings-copy-desk.ts:253
 msgid "{device} is already asking about a copy from here."
 msgstr "{device} fragt schon wegen einer Übertragung von hier."
 
-#: app/src/core/settings-copy-desk.ts:251
+#: app/src/core/settings-copy-desk.ts:256
 msgid ""
 "The last copy to {device} came to nothing. Wait a while, then try again."
 msgstr ""
 "Die letzte Übertragung auf {device} kam nicht zustande. Warte eine Weile und "
 "versuche es dann noch einmal."
 
-#: app/src/core/settings-copy-desk.ts:254
+#: app/src/core/settings-copy-desk.ts:259
 msgid "{device} could not read what was sent."
 msgstr "{device} konnte nicht lesen, was geschickt wurde."
 
-#: app/src/core/settings-copy-desk.ts:257
+#: app/src/core/settings-copy-desk.ts:262
 msgid ""
 "The settings file on {device} has a problem, so nothing is copied into it."
 msgstr ""
 "Mit der Einstellungsdatei auf {device} stimmt etwas nicht, deshalb wird "
 "nichts dorthin übertragen."
 
-#: app/src/core/settings-copy-desk.ts:268
+#: app/src/core/settings-copy-desk.ts:273
 msgid "The keyring on {device} did not answer."
 msgstr "Der Schlüsselbund auf {device} hat nicht geantwortet."
 
-#: app/src/core/settings-copy-desk.ts:273
+#: app/src/core/settings-copy-desk.ts:278
 msgid "There is nothing in it that would change {device}."
 msgstr "Auf {device} würde sich dadurch nichts ändern."
 
-#: app/src/core/settings-copy-desk.ts:304
-#: app/src/frontends/gui/copy-dialogs.ts:142
+#: app/src/core/settings-copy-desk.ts:309
+#: app/src/frontends/gui/copy-dialogs.ts:147
 msgid "Nothing Was Copied"
 msgstr "Nichts wurde übertragen"
 
-#: app/src/core/settings-copy-desk.ts:323
-#: app/src/frontends/gui/copy-dialogs.ts:142
+#: app/src/core/settings-copy-desk.ts:328
+#: app/src/frontends/gui/copy-dialogs.ts:147
 msgid "Settings Copied"
 msgstr "Einstellungen übertragen"
 
-#: app/src/core/settings-copy-desk.ts:329
+#: app/src/core/settings-copy-desk.ts:334
 msgid ""
 "This device could store only a part of it. Look at the keys and the voice in "
 "Preferences."
@@ -950,20 +950,20 @@ msgstr ""
 "Dieses Gerät konnte nur einen Teil davon speichern. Sieh in den "
 "Einstellungen nach den Schlüsseln und der Stimme."
 
-#: app/src/core/settings-copy-desk.ts:330
+#: app/src/core/settings-copy-desk.ts:335
 msgid "This device could not store them. It is as it was before."
 msgstr "Dieses Gerät konnte sie nicht speichern. Es ist alles wie vorher."
 
-#: app/src/core/settings-copy-desk.ts:382
+#: app/src/core/settings-copy-desk.ts:388
 msgid "You can undo it under Preferences → Devices for seven days."
 msgstr ""
 "Du kannst es sieben Tage lang unter Einstellungen → Geräte rückgängig machen."
 
-#: app/src/core/settings-copy-desk.ts:384
+#: app/src/core/settings-copy-desk.ts:390
 msgid "The settings from {device} are in use here now."
 msgstr "Die Einstellungen von {device} gelten jetzt auch hier."
 
-#: app/src/core/settings-copy-desk.ts:392
+#: app/src/core/settings-copy-desk.ts:398
 msgid "These API keys did not come along: {services}."
 msgstr "Diese API-Schlüssel kamen nicht mit: {services}."
 
@@ -2707,8 +2707,8 @@ msgstr "Das Konto wurde nicht entfernt"
 
 #: app/src/frontends/gui/accounts-page.ts:327
 #: app/src/frontends/gui/answer-window.ts:47
-#: app/src/frontends/gui/copy-dialogs.ts:80
-#: app/src/frontends/gui/copy-dialogs.ts:148
+#: app/src/frontends/gui/copy-dialogs.ts:85
+#: app/src/frontends/gui/copy-dialogs.ts:153
 #: app/src/frontends/gui/delete-dialog.ts:79
 #: app/src/frontends/gui/devices-page.ts:219
 #: app/src/frontends/gui/reset-dialog.ts:43
@@ -3116,11 +3116,11 @@ msgstr ""
 "„Immer“ macht das nach jedem Neustart so. Du kannst es in den Einstellungen "
 "ändern."
 
-#: app/src/frontends/gui/copy-dialogs.ts:75
+#: app/src/frontends/gui/copy-dialogs.ts:80
 msgid "Nothing to Copy"
 msgstr "Nichts zu übertragen"
 
-#: app/src/frontends/gui/copy-dialogs.ts:77
+#: app/src/frontends/gui/copy-dialogs.ts:82
 msgid ""
 "You have not changed anything about speaking and listening on this device, "
 "and no API key is stored."
@@ -3128,107 +3128,107 @@ msgstr ""
 "Du hast auf diesem Gerät beim Sprechen und Zuhören nichts geändert, und es "
 "ist kein API-Schlüssel gespeichert."
 
-#: app/src/frontends/gui/copy-dialogs.ts:84
+#: app/src/frontends/gui/copy-dialogs.ts:89
 msgid "Copy Settings to {device}?"
 msgstr "Einstellungen auf {device} übertragen?"
 
-#: app/src/frontends/gui/copy-dialogs.ts:85
+#: app/src/frontends/gui/copy-dialogs.ts:90
 msgid "The other device shows what would change, and waits for a yes there."
 msgstr "Das andere Gerät zeigt, was sich ändern würde, und wartet auf ein Ja."
 
-#: app/src/frontends/gui/copy-dialogs.ts:89
+#: app/src/frontends/gui/copy-dialogs.ts:94
 msgid "Speaking and listening"
 msgstr "Sprechen und Zuhören"
 
-#: app/src/frontends/gui/copy-dialogs.ts:90
+#: app/src/frontends/gui/copy-dialogs.ts:95
 msgid "Nothing changed here"
 msgstr "Hier nichts geändert"
 
-#: app/src/frontends/gui/copy-dialogs.ts:94
+#: app/src/frontends/gui/copy-dialogs.ts:99
 msgid "With {n} API key"
 msgid_plural "With {n} API keys"
 msgstr[0] "Mit {n} API-Schlüssel"
 msgstr[1] "Mit {n} API-Schlüsseln"
 
-#: app/src/frontends/gui/copy-dialogs.ts:97
+#: app/src/frontends/gui/copy-dialogs.ts:102
 msgid "What is copied"
 msgstr "Was übertragen wird"
 
-#: app/src/frontends/gui/copy-dialogs.ts:98
+#: app/src/frontends/gui/copy-dialogs.ts:103
 msgid "Copy Settings"
 msgstr "Übertragen"
 
-#: app/src/frontends/gui/copy-dialogs.ts:109
+#: app/src/frontends/gui/copy-dialogs.ts:114
 msgid "and {n} more"
 msgid_plural "and {n} more"
 msgstr[0] "und {n} weitere"
 msgstr[1] "und {n} weitere"
 
-#: app/src/frontends/gui/copy-dialogs.ts:123
+#: app/src/frontends/gui/copy-dialogs.ts:128
 msgid "Say Yes on {device}"
 msgstr "Sag Ja auf {device}"
 
-#: app/src/frontends/gui/copy-dialogs.ts:124
+#: app/src/frontends/gui/copy-dialogs.ts:129
 msgid "Lotsman shows there what would change. Nothing is copied before that."
 msgstr ""
 "Lotsman zeigt dort, was sich ändern würde. Vorher wird nichts übertragen."
 
-#: app/src/frontends/gui/copy-dialogs.ts:126
+#: app/src/frontends/gui/copy-dialogs.ts:131
 msgid "Withdraw"
 msgstr "Zurückziehen"
 
-#: app/src/frontends/gui/copy-dialogs.ts:140
+#: app/src/frontends/gui/copy-dialogs.ts:145
 msgid "{device} uses them now."
 msgstr "{device} verwendet sie jetzt."
 
-#: app/src/frontends/gui/copy-dialogs.ts:158
+#: app/src/frontends/gui/copy-dialogs.ts:163
 msgid ""
 "This device has no keyring, so the API keys for {services} do not come along."
 msgstr ""
 "Dieses Gerät hat keinen Schlüsselbund, deshalb kommen die API-Schlüssel für "
 "{services} nicht mit."
 
-#: app/src/frontends/gui/copy-dialogs.ts:162
+#: app/src/frontends/gui/copy-dialogs.ts:167
 msgid "{device} wants to copy settings here"
 msgstr "{device} möchte Einstellungen hierher übertragen"
 
-#: app/src/frontends/gui/copy-dialogs.ts:163
+#: app/src/frontends/gui/copy-dialogs.ts:168
 msgid "This would change:"
 msgstr "Das würde sich ändern:"
 
-#: app/src/frontends/gui/copy-dialogs.ts:166
+#: app/src/frontends/gui/copy-dialogs.ts:171
 msgid "{from} → {to}"
 msgstr "{from} → {to}"
 
-#: app/src/frontends/gui/copy-dialogs.ts:169
+#: app/src/frontends/gui/copy-dialogs.ts:174
 msgid "New in the keyring"
 msgstr "Neu im Schlüsselbund"
 
-#: app/src/frontends/gui/copy-dialogs.ts:175
+#: app/src/frontends/gui/copy-dialogs.ts:180
 msgid "Replace the {service} API key"
 msgstr "{service}-API-Schlüssel ersetzen"
 
-#: app/src/frontends/gui/copy-dialogs.ts:176
+#: app/src/frontends/gui/copy-dialogs.ts:181
 msgid "One is stored here already"
 msgstr "Hier ist schon einer gespeichert"
 
-#: app/src/frontends/gui/copy-dialogs.ts:184
+#: app/src/frontends/gui/copy-dialogs.ts:189
 msgid "Left out"
 msgstr "Weggelassen"
 
-#: app/src/frontends/gui/copy-dialogs.ts:185
+#: app/src/frontends/gui/copy-dialogs.ts:190
 msgid "This Lotsman does not know it or cannot use it: {names}"
 msgstr "Dieses Lotsman kennt es nicht oder kann es nicht verwenden: {names}"
 
-#: app/src/frontends/gui/copy-dialogs.ts:194
+#: app/src/frontends/gui/copy-dialogs.ts:199
 msgid "What would change"
 msgstr "Was sich ändern würde"
 
-#: app/src/frontends/gui/copy-dialogs.ts:196
+#: app/src/frontends/gui/copy-dialogs.ts:201
 msgid "Use Them Here"
 msgstr "Hier verwenden"
 
-#: app/src/frontends/gui/copy-dialogs.ts:213
+#: app/src/frontends/gui/copy-dialogs.ts:218
 #: app/src/frontends/gui/preferences.ts:1564
 msgid "{service} API key"
 msgstr "{service}-API-Schlüssel"
