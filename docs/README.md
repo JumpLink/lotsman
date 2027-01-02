@@ -36,6 +36,7 @@ Agent-facing guidance is in [../AGENTS.md](../AGENTS.md). The files here expand 
 - [Claude Code adapter](claude-code.md) — the second launcher, terms, what differs from opencode.
 - [Pi adapter](pi.md) — the third launcher: install, sign-in, what pi-acp supports over ACP.
 - [Where a voice conversation stands](voice/assistant-baseline.md) — what is built, unproven and missing, with measured times.
+- [Who is speaking](voice/who-is-speaking.md) — study: telling voices apart in a family, word lists, rights, terms.
 - [Power-key hold](voice/power-key-hold.md) — the `hold` / `hold-cancel` actions for push to talk from a hardware key.
 
 ## Design and packaging
