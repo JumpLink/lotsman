@@ -6,6 +6,8 @@
  * It is for the agent, so it is English; the agent answers in the language the person speaks.
  */
 
+import { ELEVENLABS_TAGS, voiceTagContext, VOXTRAL_TAGS, type VoiceTags } from './voice-tags.ts';
+
 export const VOICE_TURN_CONTEXT = [
   'This message was spoken aloud and your reply will be read aloud by a voice.',
   'Answer in the language the person speaks, in plain spoken sentences.',
@@ -14,6 +16,19 @@ export const VOICE_TURN_CONTEXT = [
   'Before work that takes a while, say in one short sentence what you are about to do (for example "Ich prüfe das kurz."), then do it.',
   'Files, commands and results stay on screen; mention them only briefly.',
 ].join(' ');
+
+/** What the agent is told for a voice that knows `tags`; `null` for one that only reads. */
+export const voiceTurnContext = (tags: VoiceTags | null): string =>
+  tags ? `${VOICE_TURN_CONTEXT} ${voiceTagContext(tags)}` : VOICE_TURN_CONTEXT;
+
+const EVERY_CONTEXT = [ELEVENLABS_TAGS, VOXTRAL_TAGS, null].map(voiceTurnContext);
+
+/**
+ * The voice context in what a paired device sends with a message, in this computer's own words: a device says which
+ * of them holds, and cannot add a sentence of its own. `null`: none, or one of another version of Lotsman.
+ */
+export const voiceContextIn = (context: unknown): string | null =>
+  typeof context === 'string' ? (EVERY_CONTEXT.find((one) => context.includes(one)) ?? null) : null;
 
 /** `text` with the voice context in front of it when a conversation is on. */
 export function withVoiceContext(on: boolean, text: string): string {

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2027-01-02 18:55+0100\n"
+"POT-Creation-Date: 2027-01-02 19:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -177,129 +177,129 @@ msgid ""
 "sees and stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:656
+#: packages/core/src/agent-session.ts:657
 msgid ""
 "Lotsman may start this session by itself, so it asks you every time. That "
 "cannot be changed here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:659
+#: packages/core/src/agent-session.ts:660
 msgid ""
 "This session must ask before the agent does anything, and the agent could "
 "not be set to ask. Nothing was sent."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2403 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:2406 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2405
+#: packages/core/src/agent-session.ts:2408
 msgid "The chat is on its way to another account."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2407
+#: packages/core/src/agent-session.ts:2410
 msgid "The chat is on its way to another folder."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2424
+#: packages/core/src/agent-session.ts:2427
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2429
+#: packages/core/src/agent-session.ts:2432
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2444
+#: packages/core/src/agent-session.ts:2447
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2511
+#: packages/core/src/agent-session.ts:2514
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2512
+#: packages/core/src/agent-session.ts:2515
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2517
+#: packages/core/src/agent-session.ts:2520
 msgid "Still running: {names}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3382
-#: packages/core/src/agent-session.ts:3638
+#: packages/core/src/agent-session.ts:3385
+#: packages/core/src/agent-session.ts:3641
 msgid "Its folder cannot be changed now."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3407
-#: packages/core/src/agent-session.ts:3475
+#: packages/core/src/agent-session.ts:3410
+#: packages/core/src/agent-session.ts:3478
 msgid "The folder cannot be created here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3412
+#: packages/core/src/agent-session.ts:3415
 msgid "The folder could not be created: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3418
+#: packages/core/src/agent-session.ts:3421
 msgid "This agent cannot go on with a chat in another folder."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3436
+#: packages/core/src/agent-session.ts:3439
 msgid "The chat could not be opened in {folder}: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3532
+#: packages/core/src/agent-session.ts:3535
 msgid "This chat cannot go on with another account."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3542
+#: packages/core/src/agent-session.ts:3545
 msgid ""
 "The agent is still working or waits for your answer. Change the account when "
 "it has finished."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3545
+#: packages/core/src/agent-session.ts:3548
 msgid ""
 "Work still runs in the background. Change the account when it has ended."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3582
-#: packages/core/src/agent-session.ts:3600
-#: packages/core/src/agent-session.ts:3679
-#: packages/core/src/agent-session.ts:3684 packages/widget/src/chat.ts:3505
+#: packages/core/src/agent-session.ts:3585
+#: packages/core/src/agent-session.ts:3603
+#: packages/core/src/agent-session.ts:3682
+#: packages/core/src/agent-session.ts:3687 packages/widget/src/chat.ts:3505
 msgid "Another chat was opened meanwhile."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3583
-#: packages/core/src/agent-session.ts:3680
+#: packages/core/src/agent-session.ts:3586
+#: packages/core/src/agent-session.ts:3683
 msgid "The chat was closed meanwhile."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3609
+#: packages/core/src/agent-session.ts:3612
 msgid ""
 "The chat could not be opened with {account}, so it stays where it was: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3646 packages/widget/src/chat.ts:3454
+#: packages/core/src/agent-session.ts:3649 packages/widget/src/chat.ts:3454
 msgid ""
 "The agent is still working or waits for your answer. Change the folder when "
 "it has finished."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3649 packages/widget/src/chat.ts:3503
+#: packages/core/src/agent-session.ts:3652 packages/widget/src/chat.ts:3503
 msgid "Work still runs in the background. Change the folder when it has ended."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3693
+#: packages/core/src/agent-session.ts:3696
 msgid ""
 "The chat could not be opened in {folder}, so it stays where it was: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:4654
+#: packages/core/src/agent-session.ts:4693
 #: packages/core/src/host/child-chat.ts:256
 msgid "The message did not go through: {reason}"
 msgstr ""
@@ -2379,46 +2379,46 @@ msgstr ""
 msgid "Lotsman cannot hear you: {reason}. Your last words may be missing."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:104
+#: packages/core/src/hosted-speech.ts:119
 msgid "Choose a voice. Until then the voice on this device speaks."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:107
+#: packages/core/src/hosted-speech.ts:122
 msgid "Type the address of the Pocket server."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:108
+#: packages/core/src/hosted-speech.ts:123
 msgid "The server address must start with http:// or https://."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:183
+#: packages/core/src/hosted-speech.ts:198
 msgid "the speech server is busy"
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:185
+#: packages/core/src/hosted-speech.ts:200
 msgid "the speech server refused the request ({status})"
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:187
+#: packages/core/src/hosted-speech.ts:202
 msgid "the speech server answered {status}"
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:195
-#: packages/core/src/hosted-speech.ts:198 packages/core/src/speech-stream.ts:83
+#: packages/core/src/hosted-speech.ts:210
+#: packages/core/src/hosted-speech.ts:213 packages/core/src/speech-stream.ts:83
 msgid "the speech server sent no audio"
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:485
+#: packages/core/src/hosted-speech.ts:510
 msgid "Speaking with the local voice: {reason}."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:486
+#: packages/core/src/hosted-speech.ts:511
 msgid ""
 "Lotsman cannot read this aloud: {reason}. There is no voice on this device "
 "to take over."
 msgstr ""
 
-#: packages/core/src/hosted-speech.ts:503
+#: packages/core/src/hosted-speech.ts:528
 msgid "the sound cannot be played"
 msgstr ""
 

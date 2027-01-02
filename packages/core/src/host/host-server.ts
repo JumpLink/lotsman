@@ -70,6 +70,7 @@ import { OwnFolderError } from '../failure.ts';
 import type { OwnFolderProblem } from '../disk/own-folder.ts';
 import { originLine } from '../origin-line.ts';
 import { readAnswer } from '../fragment/answer.ts';
+import { voiceContextIn } from '../voice-context.ts';
 import { Buffer } from 'node:buffer';
 import { IMAGE_MAX_COUNT, PNG_MAX_BYTES, PREVIEW_MAX_EDGE, type PromptImage } from '../prompt-images.ts';
 
@@ -712,7 +713,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       if (typeof method !== 'string' || !(CHAT_BACKEND_METHODS as readonly string[]).includes(method))
         throw new Error('not a session command');
       const list = Array.isArray(args['args']) ? (args['args'] as unknown[]) : [];
-      if (isDevice()) return deviceCall(viewer, method, list);
+      if (isDevice()) return deviceCall(viewer, method, list, args['context']);
       // Opening a session that already runs here (a window reopened after it closed) joins it: a
       // second controller on one session would be two agents writing one transcript.
       const target = method === 'bind' ? (list[0] as { id?: unknown; agentChild?: unknown } | null) : null;
@@ -793,8 +794,13 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       throw new Error('a device answers once, never always');
   };
 
-  /** One command of a device's viewer, checked per call; the device's turn context is not used. */
-  const deviceCall = async (viewer: Viewer, method: string, list: unknown[]): Promise<unknown> => {
+  /** One command of a device's viewer, checked per call. Of the device's turn context only the voice counts. */
+  const deviceCall = async (
+    viewer: Viewer,
+    method: string,
+    list: unknown[],
+    context: unknown,
+  ): Promise<unknown> => {
     const op = DEVICE_COMMANDS[method];
     if (!op) throw new Error('a device may not do that here');
     checkOn(viewer.hosted, op);
@@ -876,7 +882,8 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       const again = Array.isArray(list[3]) ? list[3].filter((one) => typeof one === 'string') : [];
       const rest =
         method === 'prompt'
-          ? [null, again, earlier, answers]
+          ? // The voice that will read the answer is the device's, so what it knows is said by the device.
+            [principal.kind === 'device' ? voiceContextIn(context) : null, again, earlier, answers]
           : [null, typeof list[3] === 'string' ? list[3] : null, answers];
       if (method === 'steer') {
         value = await fn(list[0], images, ...rest);

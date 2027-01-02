@@ -25,13 +25,19 @@
  * `stream` and `openPlayer` for raw audio; the request and response shapes are the functions below.
  */
 
-import { ELEVENLABS_SAMPLE_RATE, elevenLabsSpeechRequest } from './elevenlabs.ts';
+import {
+  ELEVENLABS_SAMPLE_RATE,
+  ELEVENLABS_SPEECH_MODEL,
+  elevenLabsSpeechRequest,
+  speaksDialogue,
+} from './elevenlabs.ts';
 import { _, fmt } from './i18n.ts';
 import type { SpeechEngine, SpeechSynthesisLike, SpeechUtteranceLike } from './read-aloud.ts';
 import { PieceBuffer, within } from './speech-stream.ts';
 import { speechAccess, type SpeechAccess, type SpeechVendor } from './speech-vendor.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 import type { VoiceSetup } from './voice-setup.ts';
+import { ELEVENLABS_TAGS, tagsFor, VOXTRAL_TAGS, withoutVoiceTags, type VoiceTags } from './voice-tags.ts';
 
 /** `local`: the voice on this machine. `pocket`: a Kyutai Pocket TTS server (sprechstunde's). `mistral`: Voxtral TTS. */
 export type SpeechProviderId = 'local' | 'elevenlabs' | 'pocket' | 'mistral';
@@ -96,6 +102,15 @@ export function speechRoute(settings: SpeechProviderSettings, voice: VoicePolicy
   if (voice === 'off') return 'local';
   if (voice === 'local-only' && !speechIsLocal(settings)) return 'local';
   return 'remote';
+}
+
+/** The expression tags the model of `settings` acts on; `null` where the vendor names none (ADR 0069, point 11). */
+export function voiceTagsOf({ provider, model }: SpeechProviderSettings): VoiceTags | null {
+  if (provider === 'elevenlabs')
+    return speaksDialogue(model?.trim() || ELEVENLABS_SPEECH_MODEL) ? ELEVENLABS_TAGS : null;
+  if (provider === 'mistral')
+    return /^voxtral-(?:\w+-)?tts-3/.test(model?.trim() || MISTRAL_SPEECH_MODEL) ? VOXTRAL_TAGS : null;
+  return null;
 }
 
 /** A problem with the setting itself, in the person's words; `null` when it can be used. */
@@ -299,6 +314,8 @@ export interface HostedSpeechOptions {
 
 interface Pending {
   readonly utterance: SpeechUtteranceLike;
+  /** What the server is asked to say of it. */
+  readonly text: string;
   readonly settings: SpeechProviderSettings;
   readonly context: SpeechContext;
   audio?: Promise<Uint8Array>;
@@ -335,6 +352,13 @@ export class HostedSpeech implements SpeechSynthesisLike {
     return this.#queue.length > 0 || this.#opts.local.synthesis.pending === true;
   }
 
+  /** What the voice that would speak now acts on. */
+  get tags(): VoiceTags | null {
+    const settings = this.#opts.settings();
+    if (speechRoute(settings, this.#opts.voice) === 'local' || this.#now() < this.#failedUntil) return null;
+    return voiceTagsOf(settings);
+  }
+
   speak(utterance: SpeechUtteranceLike): void {
     const settings = this.#opts.settings();
     const idle = this.#current === null;
@@ -344,8 +368,9 @@ export class HostedSpeech implements SpeechSynthesisLike {
       return;
     }
     const previous = idle ? undefined : this.#previous;
-    this.#previous = utterance.text;
-    this.#queue.push({ utterance, settings, context: { previous } });
+    this.#previous = withoutVoiceTags(utterance.text);
+    const text = tagsFor(utterance.text, voiceTagsOf(settings));
+    this.#queue.push({ utterance, text, settings, context: { previous } });
     this.#wake?.();
     if (!idle && this.#now() >= this.#failedUntil) this.#prefetch(this.#controller.signal);
     void this.#pump();
@@ -377,7 +402,7 @@ export class HostedSpeech implements SpeechSynthesisLike {
   #speakLocally(utterances: readonly SpeechUtteranceLike[]): void {
     const local = this.#opts.local;
     for (const { text, onerror } of utterances) {
-      const utterance = local.utterance(text);
+      const utterance = local.utterance(withoutVoiceTags(text));
       if (onerror) utterance.onerror = onerror;
       local.synthesis.speak(utterance);
     }
@@ -387,7 +412,7 @@ export class HostedSpeech implements SpeechSynthesisLike {
   /** Start the request for `item` once; a rejection is handled where it is awaited, never unhandled. */
   #fetch(item: Pending, signal: AbortSignal): Promise<Uint8Array> {
     if (!item.audio) {
-      item.audio = this.#opts.synthesize(item.settings, item.utterance.text, signal);
+      item.audio = this.#opts.synthesize(item.settings, item.text, signal);
       item.audio.catch(() => undefined);
     }
     return item.audio;
@@ -395,7 +420,7 @@ export class HostedSpeech implements SpeechSynthesisLike {
 
   #pieces(item: Pending, signal: AbortSignal): PieceBuffer {
     return (item.pieces ??= new PieceBuffer(
-      this.#opts.stream(item.settings, item.utterance.text, item.context, signal),
+      this.#opts.stream(item.settings, item.text, item.context, signal),
     ));
   }
 
@@ -515,8 +540,10 @@ export function hostedSpeechEngine(
     bind: ({ voice, onNotice }) => {
       const remote = (): boolean => speechRoute(options.settings(), voice) === 'remote';
       const { setup } = options;
+      const synthesis = new HostedSpeech({ ...options, voice, local, onNotice });
       return {
-        synthesis: new HostedSpeech({ ...options, voice, local, onNotice }),
+        synthesis,
+        tags: () => synthesis.tags,
         utterance: (text: string) => ({ text }),
         // The voice on this machine is loaded only when it is the one that will speak.
         prepare: () => (remote() ? options.connect?.(options.settings()) : local.prepare?.()),

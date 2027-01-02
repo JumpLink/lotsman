@@ -2070,6 +2070,7 @@ export {
   speechRequest,
   speechRoute,
   speechSettingsProblem,
+  voiceTagsOf,
   type HostedSpeechOptions,
   type PcmPlayer,
   type SpeechContext,
@@ -2401,7 +2402,15 @@ export {
   type TalkModelQuestion,
   type TalkSetting,
 } from './talk-model.ts';
-export { VOICE_TURN_CONTEXT, withVoiceContext } from './voice-context.ts';
+export { VOICE_TURN_CONTEXT, voiceContextIn, voiceTurnContext, withVoiceContext } from './voice-context.ts';
+export {
+  ELEVENLABS_TAGS,
+  tagsFor,
+  VoiceTagFilter,
+  VOXTRAL_TAGS,
+  withoutVoiceTags,
+  type VoiceTags,
+} from './voice-tags.ts';
 export {
   DICTATED_TURN_CONTEXT,
   dictationDraft,

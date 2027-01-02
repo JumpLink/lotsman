@@ -48,6 +48,7 @@ const FOR_OTHERS = new Set([
   'packages/core/src/questions/person-server.ts',
   'packages/core/src/task/precheck.ts',
   'packages/core/src/voice-context.ts',
+  'packages/core/src/voice-tags.ts',
   // For the record of a session, which stays English and is translated where it is drawn.
   'packages/core/src/agent-session.ts',
   // For a log, a terminal, another device or whoever writes a settings file, a skill or a host.

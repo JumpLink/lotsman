@@ -31,6 +31,7 @@ import { ECHO_NET_SENTENCES } from './echo-net.ts';
 import { sentenceChunker, type SentenceChunker, type SentenceChunkerOptions } from './sentence-chunker.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 import type { VoiceSetup } from './voice-setup.ts';
+import { withoutVoiceTags, type VoiceTags } from './voice-tags.ts';
 import type { WaitingPhrases } from './waiting-phrases.ts';
 
 /** The part of `SpeechSynthesisUtterance` this needs: the text that will be spoken. */
@@ -76,6 +77,11 @@ export interface SpeechEngine {
   readonly prepare?: () => void;
   /** The conversation is over and nothing else is read aloud: give the voice's memory back. */
   readonly release?: () => void;
+  /**
+   * The expression tags its voice acts on now, `null` for none. An engine that has this is handed sentences with
+   * tags and leaves out what the voice does not know, for the voice may change under way. Absent: it gets none.
+   */
+  readonly tags?: () => VoiceTags | null;
   /** What a bound engine needs before it can speak. Absent: what the host says (`speechSetup`). */
   readonly setup?: VoiceSetup;
 }
@@ -192,6 +198,11 @@ export class ReadAloud {
     return this.#recent;
   }
 
+  /** What the agent may write for this voice, now. */
+  get tags(): VoiceTags | null {
+    return this.#engine.tags?.() ?? null;
+  }
+
   /** Turning it off stops what is playing; turning it on starts with the next `feed`. */
   setEnabled(on: boolean): void {
     if (on === this.#enabled) return;
@@ -279,7 +290,7 @@ export class ReadAloud {
    */
   acknowledge(text: string): void {
     if (!this.#active || this.#waiting) return;
-    this.#say([text]);
+    this.#say([withoutVoiceTags(text)]);
   }
 
   /**
@@ -319,14 +330,14 @@ export class ReadAloud {
   /**
    * A sentence of Lotsman's own, a question for example: said also when the person has silenced the reply,
    * after what the agent had begun to say. `null` when nothing is said now: no conversation and the
-   * toggle off, or the person asked to wait.
+   * toggle off, or the person asked to wait. Never with a tag: a title or a question in it is a model's text.
    */
   line(text: string): SpokenLine | null {
     if (!this.#active || this.#waiting) return null;
     if (!this.#interrupted) this.#say(this.#chunker.flush());
     const line: OwnLine = { cut: false, failed: false, followed: false };
     this.#line = line;
-    this.#say([text], line);
+    this.#say([withoutVoiceTags(text)], line);
     // An engine that failed on it has switched the voice off.
     return this.#active ? line : null;
   }
@@ -339,7 +350,7 @@ export class ReadAloud {
     if (this.#muted || this.#active || this.audible) return false;
     const line: OwnLine = { cut: false, failed: false, followed: false };
     this.#line = line;
-    this.#say([text], line);
+    this.#say([withoutVoiceTags(text)], line);
     await this.whenQuiet(wait);
     if (!this.#active) this.#engine.release?.();
     return !line.cut;
@@ -415,9 +426,12 @@ export class ReadAloud {
     }
     if (sentences.length > 0) this.#filler++;
     for (const sentence of sentences) {
+      const plain = withoutVoiceTags(sentence);
+      // A tag alone is no sentence.
+      if (plain !== sentence && !/[\p{L}\p{N}]/u.test(plain)) continue;
       try {
         const first = !this.#spoken;
-        const utterance = this.#engine.utterance(sentence);
+        const utterance = this.#engine.utterance(this.#engine.tags ? sentence : plain);
         if (line) {
           utterance.onerror = () => {
             if (line.cut) return;
@@ -429,7 +443,7 @@ export class ReadAloud {
         this.#spoken = true;
         if (this.#latest) this.#latest.followed = true;
         this.#latest = line;
-        this.#recent.push(sentence);
+        this.#recent.push(plain);
         if (this.#recent.length > ECHO_NET_SENTENCES) this.#recent.shift();
         if (first && this.#conversation) this.#opts.onSpeechStart?.();
       } catch (error) {

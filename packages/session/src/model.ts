@@ -152,6 +152,11 @@ export interface TranscriptEntry {
    * of it as Markdown. With a `toolCallId`, the line stands for that call and takes its row.
    */
   fragment?: EntryFragment;
+  /**
+   * On an `agent` line, what the agent wrote where that is more than `text`: with the expression tags a voice acts on
+   * (ADR 0069, point 11). Only a voice reads it.
+   */
+  spoken?: string;
   /** On the `user` line of a message that answers a fragment (ADR 0065). `text` says all of it to the agent. */
   answers?: FragmentAnswer;
 }
