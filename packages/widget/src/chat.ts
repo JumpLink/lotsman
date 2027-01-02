@@ -1517,14 +1517,21 @@ export class LotsmanChat extends Adw.Bin {
     this.#transcript.setConfirmations(this.#agent.confirmations);
     // **Before the composer, because the composer's toggle exists only if this does.** The gate is
     // core's one function: an engine from the host, and a `voice` policy that does not say `off`.
-    this.#readAloud = readAloudOffered(options.speech, options.profile?.voice ?? null)
+    // Bound to this chat: an engine that may speak through a server checks the profile's
+    // `voice` policy itself and reports its fallback here (ADR 0022).
+    const speech = readAloudOffered(options.speech, options.profile?.voice ?? null)
+      ? bindSpeech(options.speech, {
+          voice: options.profile?.voice ?? null,
+          // On screen too: another voice than the chosen one, or none, needs a reason.
+          onNotice: (message) => {
+            this.#onNotice(message);
+            this.#briefHint(message, 8000);
+          },
+        })
+      : null;
+    this.#readAloud = speech
       ? readAloud({
-          // Bound to this chat: an engine that may speak through a server checks the profile's
-          // `voice` policy itself and reports its fallback here (ADR 0022).
-          engine: bindSpeech(options.speech, {
-            voice: options.profile?.voice ?? null,
-            onNotice: (message) => this.#onNotice(message),
-          }),
+          engine: speech,
           // Code, paths and URLs are shown, not read (ADR 0010 stage 1).
           dropInlineCode: true,
           dropPaths: true,
@@ -1536,7 +1543,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#onReadAloudChanged = options.onReadAloud;
     this.#voice = this.#readAloud
       ? new VoiceGate({
-          setup: options.speechSetup,
+          setup: speech?.setup ?? options.speechSetup,
           confirm: (notice) => this.#voiceDialogs.confirm(notice, this),
           progress: this.#voiceDialogs.progressView(this),
           onChange: (on) => this.#applyReadAloud(on),
@@ -4387,10 +4394,10 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /** A line under the bar that goes away by itself. */
-  #briefHint(text: string): void {
+  #briefHint(text: string, ms = 3000): void {
     this.#setHint(text);
     if (this.#briefHintTimer) GLib.source_remove(this.#briefHintTimer);
-    this.#briefHintTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
+    this.#briefHintTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
       this.#briefHintTimer = 0;
       this.#setHint('');
       return GLib.SOURCE_REMOVE;

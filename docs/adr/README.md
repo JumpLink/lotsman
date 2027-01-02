@@ -76,3 +76,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0066](0066-a-page-in-a-process-of-its-own.md) | A page in a process of its own | Accepted |
 | [0067](0067-favourites-and-the-archive-by-itself.md) | Favourites, and an archive that fills by itself | Accepted |
 | [0068](0068-the-folder-of-a-chat.md) | The folder of a chat: where it starts, and changing it later | Accepted |
+| [0069](0069-a-conversation-through-hosted-speech.md) | A conversation through hosted speech | Proposed |

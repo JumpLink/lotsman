@@ -201,6 +201,7 @@ app/src/frontends/gui/start-card.ts
 app/src/frontends/gui/take-over-dialogs.ts
 app/src/frontends/gui/tidy-dialog.ts
 app/src/frontends/gui/updates-page.ts
+app/src/frontends/gui/voices-page.ts
 app/src/frontends/gui/window.blp
 app/src/frontends/gui/window.ts
 app/src/i18n-gettext.ts

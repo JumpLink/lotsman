@@ -357,6 +357,13 @@ export default async () => {
       expect('speech' in withSpeech(parsed.settings, { provider: 'local' })).toBe(false);
       expect(withSpeech(DEFAULT_SETTINGS, { provider: 'mistral' }).speech?.provider).toBe('mistral');
     });
+    await it('keeps the chosen ElevenLabs voice with its name', async () => {
+      const text = '{"version":1,"speech":{"provider":"elevenlabs","voice":"v1","voiceName":"Anna"}}';
+      const parsed = parseSettings(text);
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(speechSetting(parsed.settings).voiceName).toBe('Anna');
+      expect(speechSetting(parsed.settings).provider).toBe('elevenlabs');
+    });
     await it('refuses an API key and an unknown provider', async () => {
       const keyed = parseSettings('{"version":1,"speech":{"provider":"mistral","apiKey":"x"}}');
       expect('problem' in keyed && keyed.problem.includes('secret-looking')).toBe(true);

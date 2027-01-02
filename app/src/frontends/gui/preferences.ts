@@ -27,6 +27,7 @@ import { pickFolder } from './folder-dialog.ts';
 import { McpServersPage, type McpPageActions } from './mcp-page.ts';
 import type { ProgramUpdates } from './program-updates.ts';
 import { UpdatesPage } from './updates-page.ts';
+import { voicesPage, type VoicesPageActions } from './voices-page.ts';
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import GObject from '@girs/gobject-2.0';
@@ -42,7 +43,6 @@ import {
   contextLimitChoices,
   contextLimitProblem,
   parseTokenCount,
-  speechNeedsKey,
   speechSettingsProblem,
   type SpeechProviderId,
   type SpeechProviderSettings,
@@ -117,6 +117,8 @@ export interface PreferencesActions {
     store(provider: SpeechProviderId, key: string): Promise<void>;
     clear(provider: SpeechProviderId): Promise<void>;
   };
+  /** The voices of the ElevenLabs account (ADR 0069). Absent: none can be chosen. */
+  readonly speechVoices?: VoicesPageActions;
   /** Who names a session its agent did not name (ADR 0039). Absent: no Session names group. */
   readonly loadNaming?: () => NamingSetting;
   /** Persist it; throws like `save`. */
@@ -203,6 +205,13 @@ const speechRows = (): ReadonlyArray<{ provider: SpeechProviderId; title: string
     provider: 'local',
     title: _('Local voice'),
     subtitle: _('Speaks on this computer. Nothing leaves it.'),
+  },
+  {
+    provider: 'elevenlabs',
+    title: _('ElevenLabs (hosted)'),
+    subtitle: _(
+      'Natural voices that start fast. ElevenLabs receives the text of each answer, for about $0.04 per 1,000 characters. Needs an API key.',
+    ),
   },
   {
     provider: 'pocket',
@@ -1247,11 +1256,12 @@ export class PreferencesDialog {
   }
 
   /**
-   * The voice that reads answers aloud (ADR 0022): local, a Pocket server, or Mistral. Choosing a server
-   * is the opt-in the description's one line warns about; the key row writes to the keyring only.
+   * The voice that reads answers aloud (ADR 0022): local, ElevenLabs, a Pocket server, or Mistral. Choosing a
+   * server is the opt-in the description's one line warns about; the key rows write to the keyring only. Only
+   * the rows of the chosen voice are shown.
    */
   #speechGroup(): Adw.PreferencesGroup | null {
-    const { loadSpeech, saveSpeech, speechKeys } = this.#actions;
+    const { loadSpeech, saveSpeech, speechKeys, speechVoices } = this.#actions;
     if (!loadSpeech || !saveSpeech) return null;
     let current: SpeechProviderSettings;
     try {
@@ -1268,6 +1278,7 @@ export class PreferencesDialog {
         if (backup !== null) this.#backup = backup;
         current = next;
         this.#error = problem;
+        showRows();
       } catch (error) {
         this.#error = fmt(_('Could not save your choice: {reason}'), {
           reason: error instanceof Error ? error.message : String(error),
@@ -1275,6 +1286,17 @@ export class PreferencesDialog {
       }
       this.#showNoteLater();
     };
+    const rows: Array<() => void> = [];
+    const showRows = (): void => rows.forEach((show) => show());
+    const shownFor = (
+      row: Gtk.Widget,
+      provider: SpeechProviderId | SpeechProviderId[],
+      update?: () => void,
+    ) =>
+      void rows.push(() => {
+        row.visible = [provider].flat().includes(current.provider);
+        update?.();
+      });
     let first: Gtk.CheckButton | null = null;
     for (const choice of speechRows()) {
       const check = new Gtk.CheckButton({
@@ -1293,10 +1315,28 @@ export class PreferencesDialog {
       check.connect('toggled', () => {
         if (!check.active || current.provider === choice.provider) return;
         // The voice belongs to one provider: a Pocket voice name means nothing to Mistral.
-        const { voice: _voice, model: _model, ...rest } = current;
+        const { voice: _voice, voiceName: _name, model: _model, ...rest } = current;
         save({ ...rest, provider: choice.provider });
       });
       group.add(row);
+    }
+    if (speechKeys) group.add(this.#keyRow(speechKeys, 'elevenlabs', shownFor));
+    if (speechVoices) {
+      const chosen = new Adw.ActionRow({ title: _('Voice'), useMarkup: false, activatable: true });
+      chosen.add_suffix(new Gtk.Image({ iconName: 'go-next-symbolic' }));
+      chosen.connect('activated', () => {
+        this.#dialog?.push_subpage(
+          voicesPage(speechVoices, current.voice ?? null, ({ id, name }) =>
+            save({ ...current, voice: id, voiceName: name }),
+          ),
+        );
+      });
+      shownFor(chosen, 'elevenlabs', () =>
+        chosen.set_subtitle(
+          current.voiceName ?? current.voice ?? _('None chosen yet. Until then the local voice speaks.'),
+        ),
+      );
+      group.add(chosen);
     }
     const url = new Adw.EntryRow({
       title: _('Pocket server address, such as http://192.168.1.20:8020'),
@@ -1308,6 +1348,7 @@ export class PreferencesDialog {
       const { url: _old, ...rest } = current;
       save(text === '' ? rest : { ...rest, url: text });
     });
+    shownFor(url, 'pocket');
     group.add(url);
     const voice = new Adw.EntryRow({
       title: _("Voice (empty: the server's default)"),
@@ -1319,33 +1360,49 @@ export class PreferencesDialog {
       const { voice: _old, ...rest } = current;
       save(text === '' ? rest : { ...rest, voice: text });
     });
+    // Each provider has voices of its own: the name typed for one is not shown for the next.
+    shownFor(voice, ['pocket', 'mistral'], () => voice.set_text(current.voice ?? ''));
     group.add(voice);
-    if (speechKeys && speechNeedsKey('mistral')) {
-      const key = new Adw.PasswordEntryRow({ title: _('Mistral API key'), showApplyButton: true });
-      void speechKeys.lookup('mistral').then((stored) => {
-        if (stored) key.set_title(_('Mistral API key (stored in the keyring)'));
-      });
-      key.connect('apply', () => {
-        const text = key.get_text().trim();
-        key.set_text('');
-        const done = text === '' ? speechKeys.clear('mistral') : speechKeys.store('mistral', text);
-        done.then(
-          () => {
-            key.set_title(text === '' ? _('Mistral API key') : _('Mistral API key (stored in the keyring)'));
-            this.#error = null;
-            this.#showNoteLater();
-          },
-          (error: unknown) =>
-            this.#showError(
-              fmt(_('Could not store the key in the keyring: {reason}'), {
-                reason: error instanceof Error ? error.message : String(error),
-              }),
-            ),
-        );
-      });
-      group.add(key);
-    }
+    if (speechKeys) group.add(this.#keyRow(speechKeys, 'mistral', shownFor));
+    showRows();
     return group;
+  }
+
+  /** A hosted provider's API key: it goes into the keyring and never comes back into the window. */
+  #keyRow(
+    keys: NonNullable<PreferencesActions['speechKeys']>,
+    provider: 'elevenlabs' | 'mistral',
+    shownFor: (row: Gtk.Widget, provider: SpeechProviderId) => void,
+  ): Adw.PasswordEntryRow {
+    const title = (stored: boolean): string => {
+      if (provider === 'mistral')
+        return stored ? _('Mistral API key (stored in the keyring)') : _('Mistral API key');
+      return stored ? _('ElevenLabs API key (stored in the keyring)') : _('ElevenLabs API key');
+    };
+    const row = new Adw.PasswordEntryRow({ title: title(false), showApplyButton: true });
+    void keys.lookup(provider).then((stored) => {
+      if (stored) row.set_title(title(true));
+    });
+    row.connect('apply', () => {
+      const text = row.get_text().trim();
+      row.set_text('');
+      const done = text === '' ? keys.clear(provider) : keys.store(provider, text);
+      done.then(
+        () => {
+          row.set_title(title(text !== ''));
+          this.#error = null;
+          this.#showNoteLater();
+        },
+        (error: unknown) =>
+          this.#showError(
+            fmt(_('Could not store the key in the keyring: {reason}'), {
+              reason: error instanceof Error ? error.message : String(error),
+            }),
+          ),
+      );
+    });
+    shownFor(row, provider);
+    return row;
   }
 
   #showNoteLater(): void {

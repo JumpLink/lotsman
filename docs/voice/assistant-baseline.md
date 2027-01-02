@@ -157,6 +157,30 @@ rights, not sound. `spoken-children.ts` drives the real window with a main sessi
 Only a room shows whether six words of a title are understood by ear, and whether "Einen Moment" after 4 s calms or
 annoys. Do Not Disturb and the lock were tried as values, not on a desktop that has them on.
 
+## The hosted voice
+
+**Against a stand-in, not against ElevenLabs.** Measured on 2027-01-02 with the part `voice` of the probe (load about 16 on
+20 threads), for slice 1 of [ADR 0069](../adr/0069-a-conversation-through-hosted-speech.md). The stand-in on this computer begins
+its answer after a fixed time and sends audio five times as fast as it sounds. So these numbers show what Lotsman adds, and how
+it behaves when something goes wrong. How fast the service is, and the phone, are not measured. Four answers of three sentences.
+
+| Step, seconds | Service begins after 0.30 | after 0.55 |
+|---|---|---|
+| First sentence written to its first sound | 0.32 (0.31 to 0.32) | 0.57 (0.56 to 0.57) |
+| Holes between sentences | none | none |
+| "Stopp" or a tap to silence | 0.001 | 0.001 |
+| The first request is never answered: first sound | 1.8 | 2.1 |
+| No request is answered: the local voice begins | 4.0 | 4.0 |
+| Credit used up: the local voice begins | 0.01 | 0.01 |
+| Connection lost in the first sentence: the local voice begins | 2.4 | 2.6 |
+
+- 0.55 is what Sprechstunde measured with another service. Lotsman adds about 0.02.
+- The sound itself begins a little later than here: the player needs up to 0.1 to start. Tried with `pw-cat` of PipeWire 1.6.12 on
+  an audio server of its own without a device: 2.0 of audio are over after 2.1, a hole of 1.0 in the input does no harm, it takes
+  about 1.4 ahead, and after being killed it is gone in 0.002.
+- Not tried: whether `eleven_v4_turbo` answers at this address, its byte order, how sentences join, and the phone's audio server
+  under load.
+
 ## What follows
 
 As of before slice 1:
@@ -173,4 +197,4 @@ PIPEWIRE_REMOTE=/nonexistent PULSE_SERVER=unix:/nonexistent ./node_modules/.bin/
 ```
 
 Parts: `hear`, `answer`, `interrupt`; options in the file's head. It needs the models of a Lotsman that has spoken once.
-`command` and `echo` for the command words, `question` for spoken questions. `voice-gaps.ts` needs a display (`headless-run`).
+`voice` for the hosted voice, without models. `command` and `echo` for the command words, `question` for spoken questions. `voice-gaps.ts` needs a display (`headless-run`).

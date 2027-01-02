@@ -30,6 +30,7 @@
 import { ECHO_NET_SENTENCES } from './echo-net.ts';
 import { sentenceChunker, type SentenceChunker, type SentenceChunkerOptions } from './sentence-chunker.ts';
 import type { VoicePolicy } from './voice-policy.ts';
+import type { VoiceSetup } from './voice-setup.ts';
 import type { WaitingPhrases } from './waiting-phrases.ts';
 
 /** The part of `SpeechSynthesisUtterance` this needs: the text that will be spoken. */
@@ -75,6 +76,8 @@ export interface SpeechEngine {
   readonly prepare?: () => void;
   /** The conversation is over and nothing else is read aloud: give the voice's memory back. */
   readonly release?: () => void;
+  /** What a bound engine needs before it can speak. Absent: what the host says (`speechSetup`). */
+  readonly setup?: VoiceSetup;
 }
 
 /** One sentence of Lotsman's own on its way out (`ReadAloud.line`). */

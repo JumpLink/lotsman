@@ -552,14 +552,16 @@ function parseSpeech(value: unknown): SpeechProviderSettings | null | string {
   if (value === undefined || value === null) return null;
   if (!isRecord(value)) return '"speech" must be an object with a provider';
   for (const key of Object.keys(value)) {
-    if (key !== 'provider' && key !== 'url' && key !== 'voice' && key !== 'model')
+    if (!['provider', 'url', 'voice', 'voiceName', 'model'].includes(key))
       return unknownField('speech.', key);
   }
-  const { provider, url, voice, model } = value;
-  if (!isSpeechProvider(provider)) return '"speech.provider" must be "local", "pocket" or "mistral"';
+  const { provider, url, voice, voiceName, model } = value;
+  if (!isSpeechProvider(provider))
+    return '"speech.provider" must be "local", "elevenlabs", "pocket" or "mistral"';
   for (const [name, field] of [
     ['url', url],
     ['voice', voice],
+    ['voiceName', voiceName],
     ['model', model],
   ] as const) {
     if (field !== undefined && typeof field !== 'string') return `"speech.${name}" must be text`;
@@ -568,6 +570,7 @@ function parseSpeech(value: unknown): SpeechProviderSettings | null | string {
     provider,
     ...(typeof url === 'string' && url !== '' ? { url } : {}),
     ...(typeof voice === 'string' && voice !== '' ? { voice } : {}),
+    ...(typeof voiceName === 'string' && voiceName !== '' ? { voiceName } : {}),
     ...(typeof model === 'string' && model !== '' ? { model } : {}),
   };
 }

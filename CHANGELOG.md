@@ -21,8 +21,14 @@ and also records changes that are not a release of their own.
 - An agent can say that its chat belongs in another folder: a card shows the folder and the reason, and only "Change Folder" moves
   the chat, in Auto too. It then goes on with the task there by itself. At most once per chat until its folder has changed.
 
+- Answers can be read by a voice of ElevenLabs (ADR 0069). In Preferences, "ElevenLabs (hosted)" takes an API key, which goes into
+  the keyring, and a voice from your account, chosen by name and heard before. It speaks from the first piece of sound on, and the
+  voice on this device takes over when the service is slow, refuses or is lost. ElevenLabs receives the text of each answer. A
+  profile marked local-only never uses it. Tried against a stand-in, not with a real account yet.
+
 ### Changed
 
+- Preferences shows the address, the key and the voice only of the voice service you chose.
 - The working folder and the temporary folder of a chat that went into the archive by itself stay for 14 days, not for an hour and a day.
 - "Tidy Up…" leaves favourites out.
 - The folder is the first row on the New Chat card, by its name.
@@ -30,6 +36,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- When a voice service fails, the chat now says so and why. Until now it was only in the log.
+- With a voice service chosen, a conversation no longer asks to download the local voice.
 - Changing the account of a chat no longer fails because the agent was still writing its last line. Lotsman now waits for the
   programs the agent started, and reads the file again when it changed meanwhile. Taking a chat to another device does the same.
 

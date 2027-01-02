@@ -5,15 +5,20 @@ import { createServer } from 'node:http';
 import { describe, expect, it } from '@gjsify/unit';
 
 import {
+  elevenLabsVoices,
   gjsifyVoiceSetup,
+  hostedStream,
   hostedSynthesize,
+  pcmPlayer,
   realSpeech,
+  spokenLanguage,
   voiceWarmth,
   withHostedSpeech,
   type FetchLike,
   type SynthesisModule,
   type SynthesisPackage,
 } from '../../../src/frontends/gui/speech-engine.ts';
+import { FAKE_KEY, fakeElevenLabs } from '../../support/fake-elevenlabs.ts';
 import { FakeVoiceSetup, appSpeechFromHook } from '../../../src/frontends/gui/speech-hook.ts';
 
 function fakeModule(voices: number, withSetup = false): SynthesisModule {
@@ -225,7 +230,7 @@ export default async () => {
     await it('posts the sentence and turns Pocket PCM into WAV', async () => {
       const calls: Array<{ url: string; body: string }> = [];
       const fetchFn: FetchLike = async (url, init) => {
-        calls.push({ url, body: init.body });
+        calls.push({ url, body: init.body ?? '' });
         return {
           status: 200,
           headers: { get: (name) => (name === 'x-sample-rate' ? '24000' : 'application/octet-stream') },
@@ -297,6 +302,147 @@ export default async () => {
       } finally {
         await new Promise<void>((resolve) => server.close(() => resolve()));
       }
+    });
+  });
+
+  await describe('ElevenLabs against a local stand-in', async () => {
+    const settings = { provider: 'elevenlabs' as const, voice: 'v1' };
+    /** Every request to the service goes to the stand-in. */
+    const to =
+      (url: string): FetchLike =>
+      (asked, init) =>
+        fetch(asked.replace('https://api.elevenlabs.io', url), init);
+    const limits = { secondAfterMs: 150, firstWithinMs: 600, nextWithinMs: 300 };
+    const read = async (pieces: AsyncIterable<Uint8Array>): Promise<{ bytes: number; firstMs: number }> => {
+      const from = Date.now();
+      let firstMs = 0;
+      let bytes = 0;
+      for await (const piece of pieces) {
+        if (bytes === 0) firstMs = Date.now() - from;
+        bytes += piece.length;
+      }
+      return { bytes, firstMs };
+    };
+    const none = new AbortController().signal;
+
+    await it('hands over the audio while it still arrives', async () => {
+      const fake = await fakeElevenLabs();
+      try {
+        Object.assign(fake.speech, { msPerCharacter: 20, pieceMs: 40, pace: 1 });
+        const stream = hostedStream(to(fake.url), async () => FAKE_KEY, limits, 'de');
+        const from = Date.now();
+        const { bytes, firstMs } = await read(stream(settings, 'Zwanzig Zeichen hier', {}, none));
+        expect(bytes).toBe(400 * 48);
+        expect(firstMs < (Date.now() - from) / 2).toBe(true);
+        expect(fake.said.length).toBe(1);
+        expect(fake.said[0]?.body['language_code']).toBe('de');
+      } finally {
+        await fake.close();
+      }
+    });
+
+    await it('asks a second time when the first answer does not come', async () => {
+      const fake = await fakeElevenLabs();
+      try {
+        fake.speech.firstMs = (request) => (request === 0 ? null : 5);
+        const stream = hostedStream(to(fake.url), async () => FAKE_KEY, limits);
+        const { bytes, firstMs } = await read(stream(settings, 'Hallo.', {}, none));
+        expect(bytes > 0 && firstMs >= 145).toBe(true);
+        expect(fake.said.length).toBe(2);
+      } finally {
+        await fake.close();
+      }
+    });
+
+    await it('fails in plain words when the service refuses, breaks off or is not there', async () => {
+      const fake = await fakeElevenLabs();
+      const problem = async (key: string, url = fake.url): Promise<string> =>
+        read(hostedStream(to(url), async () => key, limits)(settings, 'Hallo. '.repeat(20), {}, none)).then(
+          () => 'nothing',
+          (error: Error) => error.message,
+        );
+      try {
+        expect((await problem('synthetic-wrong-key')).includes('does not accept')).toBe(true);
+        expect(fake.said.length).toBe(0);
+        fake.speech.refuse = {
+          status: 401,
+          body: `{"detail":{"status":"quota_exceeded","x":"${FAKE_KEY}"}}`,
+        };
+        const quota = await problem(FAKE_KEY);
+        expect(quota.includes('credit') && !quota.includes(FAKE_KEY)).toBe(true);
+        fake.speech.refuse = null;
+        fake.speech.breakAfter = 2;
+        expect((await problem(FAKE_KEY)) !== 'nothing').toBe(true);
+        expect((await problem(FAKE_KEY, 'http://127.0.0.1:1')).includes('cannot be reached')).toBe(true);
+      } finally {
+        await fake.close();
+      }
+    });
+
+    await it('lists the voices of the account', async () => {
+      const fake = await fakeElevenLabs();
+      try {
+        fake.voices = { voices: [{ voice_id: 'a', name: 'Anna', labels: { language: 'de' } }] };
+        expect((await elevenLabsVoices(FAKE_KEY, to(fake.url), 'de'))[0]?.name).toBe('Anna');
+        let message = '';
+        await elevenLabsVoices(null, to(fake.url)).catch((error: Error) => (message = error.message));
+        expect(message.includes('no API key')).toBe(true);
+      } finally {
+        await fake.close();
+      }
+    });
+  });
+
+  await describe('pcmPlayer', async () => {
+    await it('gives the audio to the player on PATH, in order, and ends with it', async () => {
+      const { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
+      const { tmpdir } = await import('node:os');
+      const { join } = await import('node:path');
+      const { default: process } = await import('node:process');
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-pcm-'));
+      const path = process.env['PATH'];
+      const script = (text: string): void => {
+        writeFileSync(join(dir, 'pw-cat'), `#!/bin/sh\n${text}\n`);
+        chmodSync(join(dir, 'pw-cat'), 0o755);
+      };
+      process.env['PATH'] = `${dir}:${path}`;
+      try {
+        script(`echo "$@" > ${dir}/args; cat > ${dir}/heard`);
+        const player = pcmPlayer();
+        await player.write(new Uint8Array([1, 2]));
+        await player.write(new Uint8Array(30_000));
+        await player.end();
+        player.kill();
+        expect(readFileSync(join(dir, 'heard')).length).toBe(30_002);
+        expect(readFileSync(join(dir, 'args'), 'utf8').includes('--rate 24000 --format s16')).toBe(true);
+
+        script('exit 3');
+        const dead = pcmPlayer();
+        let failed = 0;
+        for (let i = 0; i < 20 && failed === 0; i++)
+          await dead.write(new Uint8Array(8_000)).catch(() => failed++);
+        expect(failed).toBe(1);
+
+        script('exec sleep 20');
+        const from = Date.now();
+        const killed = pcmPlayer();
+        const ending = killed.end();
+        killed.kill();
+        await ending;
+        expect(Date.now() - from < 2_000).toBe(true);
+      } finally {
+        process.env['PATH'] = path;
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  });
+
+  await describe('spokenLanguage', async () => {
+    await it('reads the language of the session, and none from a locale without one', async () => {
+      expect(spokenLanguage({ LANG: 'de_DE.UTF-8' })).toBe('de');
+      expect(spokenLanguage({ LANGUAGE: 'fr:en', LANG: 'de_DE.UTF-8' })).toBe('fr');
+      expect(spokenLanguage({ LANG: 'C.UTF-8' })).toBe(undefined);
+      expect(spokenLanguage({})).toBe(undefined);
     });
   });
 
