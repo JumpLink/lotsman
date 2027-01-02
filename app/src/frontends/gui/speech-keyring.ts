@@ -1,7 +1,7 @@
 /**
- * `frontends/gui/speech-keyring.ts` — the one secret lotsman keeps: the API key of a hosted speech service, for its voice and its
- * hearing alike,
- * in the desktop keyring through libsecret (ADR 0009 point 6, ADR 0022).
+ * `frontends/gui/speech-keyring.ts` — the one secret lotsman keeps: the API key of a hosted speech
+ * service, for its voice and its hearing alike, in the desktop keyring through libsecret (ADR 0009 point 6,
+ * ADR 0022).
  *
  * **Never in a file, never in a log.** The key goes from the password row straight into the keyring and
  * comes back only to build a request header. In a Flatpak libsecret talks to the Secret portal; on a

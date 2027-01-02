@@ -581,7 +581,6 @@ function parseSpeech(value: unknown): SpeechProviderSettings | null | string {
     ...(typeof voice === 'string' && voice !== '' ? { voice } : {}),
     ...(typeof voiceName === 'string' && voiceName !== '' ? { voiceName } : {}),
     ...(typeof model === 'string' && model !== '' ? { model } : {}),
-    // Only what this service can do: a choice left over from another one turns no microphone over.
   };
 }
 
