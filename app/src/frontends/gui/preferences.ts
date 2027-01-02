@@ -112,6 +112,10 @@ export interface PreferencesActions {
   readonly loadPatience?: () => Patience;
   /** Persist it; throws like `save`. */
   readonly savePatience?: (patience: Patience) => { readonly backup: string | null };
+  /** Whether short phrases fill the wait for an answer (ADR 0061). Absent: no row for it. */
+  readonly loadFillerWords?: () => boolean;
+  /** Persist it; throws like `save`. */
+  readonly saveFillerWords?: (on: boolean) => { readonly backup: string | null };
   /** Whether a faster model is offered when a conversation starts (ADR 0069). Absent: no row for it. */
   readonly loadFastModelOffer?: () => boolean;
   /** Persist it; throws like `save`. */
@@ -1324,24 +1328,42 @@ export class PreferencesDialog {
       );
       group.add(row);
     }
-    this.#addFastModelRow(group);
+    const { loadFillerWords, saveFillerWords, loadFastModelOffer, saveFastModelOffer } = this.#actions;
+    this.#addSwitch(
+      group,
+      _('Filler words while waiting'),
+      _(
+        '“Let me see.” when an answer takes a while. Without them, only long work is announced, after 20 seconds.',
+      ),
+      loadFillerWords,
+      saveFillerWords,
+    );
+    // The way back from "do not ask again".
+    this.#addSwitch(
+      group,
+      _('Offer a faster model'),
+      _('Ask when a conversation starts on a model that thinks for a while before it answers.'),
+      loadFastModelOffer,
+      saveFastModelOffer,
+    );
     this.#addPromisedRows(group);
     return group;
   }
 
-  /** The way back from "do not ask again". */
-  #addFastModelRow(group: Adw.PreferencesGroup): void {
-    const { loadFastModelOffer, saveFastModelOffer } = this.#actions;
-    if (!loadFastModelOffer || !saveFastModelOffer) return;
-    const row = new Adw.SwitchRow({
-      title: _('Offer a faster model'),
-      subtitle: _('Ask when a conversation starts on a model that thinks for a while before it answers.'),
-      active: loadFastModelOffer(),
-    });
+  /** A switch of the conversation that is stored as it is. */
+  #addSwitch(
+    group: Adw.PreferencesGroup,
+    title: string,
+    subtitle: string,
+    load: (() => boolean) | undefined,
+    store: ((on: boolean) => { readonly backup: string | null }) | undefined,
+  ): void {
+    if (!load || !store) return;
+    const row = new Adw.SwitchRow({ title, subtitle, active: load() });
     row.connect('notify::active', () => {
       if (this.#readOnly) return;
       try {
-        const { backup } = saveFastModelOffer(row.active);
+        const { backup } = store(row.active);
         if (backup !== null) this.#backup = backup;
         this.#error = null;
       } catch (error) {

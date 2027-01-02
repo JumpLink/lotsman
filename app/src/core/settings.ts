@@ -143,6 +143,8 @@ export interface Settings {
   readonly speakPromised?: boolean;
   /** Offer a faster model when a conversation starts on a slow one (ADR 0069, point 9). Absent: it is offered. */
   readonly offerFastModel?: boolean;
+  /** Short phrases while a conversation waits for the agent (ADR 0061, point 1.3). Absent: they are said. */
+  readonly fillerWords?: boolean;
   /** When that is never said aloud, in whole hours. Absent: 22 to 7. */
   readonly quietHours?: QuietHours;
   /**
@@ -292,6 +294,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'mainFace' &&
       key !== 'speakPromised' &&
       key !== 'offerFastModel' &&
+      key !== 'fillerWords' &&
       key !== 'quietHours' &&
       key !== 'dictationAutoSend' &&
       // Written through 2026-12-09 (the voice button's remembered mode). Still accepted, so an
@@ -373,6 +376,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const offerFastModel = value['offerFastModel'];
   if (offerFastModel !== undefined && typeof offerFastModel !== 'boolean')
     return { problem: '"offerFastModel" must be true or false', kind };
+  const fillerWords = value['fillerWords'];
+  if (fillerWords !== undefined && typeof fillerWords !== 'boolean')
+    return { problem: '"fillerWords" must be true or false', kind };
   const quietHours = value['quietHours'];
   if (quietHours !== undefined && !isQuietHours(quietHours))
     return { problem: '"quietHours" must be {"from": hour, "to": hour}, each 0 to 23', kind };
@@ -443,6 +449,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(mainFace !== undefined ? { mainFace } : {}),
       ...(speakPromised !== undefined ? { speakPromised } : {}),
       ...(offerFastModel !== undefined ? { offerFastModel } : {}),
+      ...(fillerWords !== undefined ? { fillerWords } : {}),
       ...(quietHours !== undefined ? { quietHours } : {}),
       ...(dictationAutoSend !== undefined ? { dictationAutoSend } : {}),
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
@@ -719,6 +726,12 @@ export const offersFastModel = (settings: Settings): boolean => settings.offerFa
 
 export function withFastModelOffer(settings: Settings, offerFastModel: boolean): Settings {
   return { ...settings, offerFastModel };
+}
+
+export const saysFillerWords = (settings: Settings): boolean => settings.fillerWords !== false;
+
+export function withFillerWords(settings: Settings, fillerWords: boolean): Settings {
+  return { ...settings, fillerWords };
 }
 
 /** The patience a conversation runs with: the saved one, or the default. */

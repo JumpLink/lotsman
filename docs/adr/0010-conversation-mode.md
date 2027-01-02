@@ -126,8 +126,8 @@ This replaces steps 5–7 of 0009's order of work.
    text is sent, and after the answer Lotsman listens again until a bounded silence closes the
    microphone. The streaming zipformer-de (the `zipformer-de-kroko` model) is the engine. The
    acknowledgement is built: at the endpoint (the VAD's end of turn, not a timer), before `onSend`,
-   `HandsFree` calls `acknowledge` once with a short phrase ("Mmh…"), and the widget says it through
-   `ReadAloud.acknowledge`. It is fire and forget, never spoken for an empty or cancelled turn, and
+   `HandsFree` calls `acknowledge` once, and the widget fills the wait with short phrases
+   ([ADR 0061](0061-the-main-session-as-voice-assistant.md), point 1.3) through `ReadAloud.fillSilence`. It is fire and forget, never spoken for an empty or cancelled turn, and
    skipped when the message is queued behind a running turn; it follows read-aloud's own gate and
    engine, so tests (which pass none) make no sound. Spoken permission answers are still open. Read-aloud plugs in through
    `whenQuiet`, so the microphone stays closed while Lotsman speaks.

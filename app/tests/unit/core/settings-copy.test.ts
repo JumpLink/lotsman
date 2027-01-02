@@ -137,6 +137,11 @@ export default async () => {
         'Listening: Mistral > elbic',
         'Voice: Local voice > ElevenLabs, Anna',
       ]);
+      const quiet = travels({ ...BASE, fillerWords: false });
+      expect(changesOf(BASE, quiet).map(({ title, from, to }) => `${title}: ${from} > ${to}`)).toStrictEqual([
+        'Filler words while waiting: On > Off',
+      ]);
+      expect(changesOf(BASE, { fillerWords: true }).length).toBe(0);
       const two = { speech: { ...ANNA, voice: 'voice-2' } };
       expect(changesOf({ ...BASE, speech: ANNA }, two).length).toBe(1);
     });

@@ -42,9 +42,19 @@ Points marked **(P)** are the person's choice; the text gives the recommendation
    and never changes it by itself. Target: 2.5 s from the last word to the first sentence, at the median.
    Built so: the question comes when a conversation starts, and in a fresh chat too ([ADR 0069](0069-a-conversation-through-hosted-speech.md),
    point 9).
-3. **While it waits it says little.** "Mmh…" only if no answer came within a second. After 4 s "Einen Moment." After
-   20 s once "Ich bin noch dran." Then nothing. The progress of a session is spoken only when asked for.
+3. **While it waits it says little.** Nothing for the first 2.5 s. Then a short phrase such as "Lass mich sehen.", after
+   8 s one such as "Einen Moment.", after 20 s once "Ich bin noch dran." Then nothing. The progress of a session is
+   spoken only when asked for.
    Built so: each phrase once per turn, the last one also after the agent has begun to answer and then fell silent.
+   Each is chosen from three, never the one said last, and the short one never comes in two turns running. The first
+   word of the answer cancels the first two, so none of them starts while the answer is being fetched from a voice service.
+   **Changed on 2027-01-02.** It was "Mmh…" after one second, and "Einen Moment." after four. In real conversations
+   most answers take longer than a second, so nearly every one began with the same "Mmh…". It came from Lotsman alone:
+   the documentation of ElevenLabs and Mistral does not say that a voice adds one by itself, and the agent is told to
+   begin with the answer.
+   **"Filler words while waiting" in Preferences switches them off** on this device; the choice can be copied to another
+   one ([ADR 0070](0070-copying-settings-to-another-device.md)). The sentence after 20 s stays: whoever listens without looking cannot tell long work from a
+   breakdown, so it is news and no filler.
 4. **Reminders** are a local list with a time and a sentence, made by a tool, shown and deletable in the app. Lotsman
    must be running; one that was missed is told at the next start.
 

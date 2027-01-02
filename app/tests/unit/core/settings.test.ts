@@ -56,8 +56,10 @@ import {
   withSpeech,
   conversationPatienceSetting,
   offersFastModel,
+  saysFillerWords,
   promisedNoticesSetting,
   withFastModelOffer,
+  withFillerWords,
   withPromisedNotices,
   withMainFace,
   withTextOnly,
@@ -223,6 +225,15 @@ export default async () => {
       const read = parseSettings(JSON.stringify(withFastModelOffer(bare.settings, false)));
       expect('settings' in read && offersFastModel(read.settings)).toBe(false);
       expect('problem' in parseSettings('{"version":1,"offerFastModel":"no"}')).toBe(true);
+    });
+
+    await it('say filler words until they are switched off', async () => {
+      const bare = parseSettings('{"version":1}');
+      if (!('settings' in bare)) throw new Error('rejected');
+      expect(saysFillerWords(bare.settings)).toBe(true);
+      const read = parseSettings(JSON.stringify(withFillerWords(bare.settings, false)));
+      expect('settings' in read && saysFillerWords(read.settings)).toBe(false);
+      expect('problem' in parseSettings('{"version":1,"fillerWords":"no"}')).toBe(true);
     });
 
     await it('keep how the main session was shown, and refuse another word for it', async () => {

@@ -43,6 +43,9 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
+- No more "Mmh…" before nearly every answer. In a conversation Lotsman is quiet for 2.5 seconds, then says a short phrase such as
+  "Let me see.", never the same twice running and not in every turn. "Filler words while waiting" in Preferences switches them off;
+  that it is still working after 20 seconds is said all the same.
 - The agent starts when you start a conversation, not with your first words: about two seconds less before the first answer.
 - A sentence before some work ("I'll check that.") is said right away, not after the work.
 - In a conversation the agent is asked to begin with the answer and keep it to one or two sentences.

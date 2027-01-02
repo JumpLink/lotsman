@@ -319,7 +319,7 @@ export default async function run_(): Promise<void> {
           aloud.feed('Soll ich auch die Tests anpassen? Dann ');
           aloud.release();
         },
-        'a filler': (aloud) => aloud.acknowledge('Mmh…'),
+        'a filler': (aloud) => aloud.acknowledge('One moment.'),
         // The voice was over; what is silenced now is not the question.
         'a reply after a tap': (aloud) => {
           aloud.stop();

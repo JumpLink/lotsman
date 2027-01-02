@@ -58,6 +58,7 @@ const PLACES = {
   readAloud: 'speech',
   textOnly: 'speech',
   dictationAutoSend: 'speech',
+  fillerWords: 'speech',
   offerFastModel: 'speech',
   speakPromised: 'speech',
   quietHours: 'speech',
@@ -315,6 +316,8 @@ export function titleOf(field: CopyField): string {
       return _('Answers in a conversation');
     case 'dictationAutoSend':
       return _('Send a dictation by itself');
+    case 'fillerWords':
+      return _('Filler words while waiting');
     case 'offerFastModel':
       return _('Offer a faster model');
     case 'speakPromised':
@@ -378,6 +381,8 @@ function wordsFor(field: CopyField, settings: Settings): string {
       return settings.textOnly === true ? _('Written') : _('Spoken');
     case 'dictationAutoSend':
       return onOff(settings.dictationAutoSend !== false);
+    case 'fillerWords':
+      return onOff(settings.fillerWords !== false);
     case 'offerFastModel':
       return onOff(settings.offerFastModel !== false);
     case 'speakPromised':

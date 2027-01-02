@@ -12,7 +12,7 @@ import { describe, expect, it } from '@gjsify/unit';
 import {
   readAloud,
   readAloudOffered,
-  waitingPhrases,
+  WaitingWords,
   type SpeechEngine,
   type SpeechUtteranceLike,
 } from '@lotsman/core';
@@ -193,12 +193,12 @@ export default async () => {
     await it('acknowledge() queues ahead of what feed says next, and is silent while off', async () => {
       const engine = fakeEngine();
       const aloud = readAloud({ engine });
-      aloud.acknowledge('Mmh…');
+      aloud.acknowledge('One moment.');
       same(engine.spoken, []);
       aloud.setEnabled(true);
-      aloud.acknowledge('Mmh…');
+      aloud.acknowledge('One moment.');
       aloud.feed('Erster Satz. ');
-      same(engine.spoken, ['Mmh…', 'Erster Satz.']);
+      same(engine.spoken, ['One moment.', 'Erster Satz.']);
     });
 
     await it('interrupt() leaves the rest of this reply unread, and the next one is read', async () => {
@@ -318,9 +318,11 @@ export default async () => {
       let clock = 0;
       let due: { at: number; go: () => void }[] = [];
       let now: 'say' | 'skip' | 'over' = 'say';
-      const fill = () =>
+      // Always the first of those that may come.
+      const words = new WaitingWords(() => 0);
+      const fill = (fillers = true) =>
         aloud.fillSilence(
-          waitingPhrases(),
+          words.turn(fillers),
           (ms) => new Promise<void>((go) => due.push({ at: clock + ms, go })),
           () => now,
         );
@@ -340,17 +342,45 @@ export default async () => {
     await it('says little while an agent works, and then nothing', async () => {
       const { engine, fill, after } = working();
       const done = fill();
-      await after(900);
+      await after(2400);
       same(engine.spoken, []);
       await after(100);
-      same(engine.spoken, ['Mmh…']);
-      await after(3000);
-      same(engine.spoken, ['Mmh…', 'One moment.']);
-      await after(16_000);
+      same(engine.spoken, ['Let me see.']);
+      await after(5500);
+      same(engine.spoken, ['Let me see.', 'One moment.']);
+      await after(12_000);
       same(engine.spoken.slice(2), ['I am still working on it.']);
       await done;
       await after(600_000);
       expect(engine.spoken.length).toBe(3);
+    });
+
+    await it('never the same phrase twice running, and no short one in two turns running', async () => {
+      const { aloud, engine, fill, after } = working();
+      const turn = async (ms: number) => {
+        const before = engine.spoken.length;
+        void fill();
+        await after(ms);
+        aloud.feed('Fertig. ');
+        aloud.end();
+        return engine.spoken.slice(before, -1);
+      };
+      same(await turn(3000), ['Let me see.']);
+      same(await turn(3000), []);
+      same(await turn(3000), ['Let me think.']);
+      same(await turn(21_000), ['One moment.', 'I am still working on it.']);
+      // A quick answer costs the next wait nothing: what was not said is not spent.
+      same(await turn(1000), []);
+      same(await turn(21_000), ['Let me see.', 'This takes a moment.', 'I am not done yet.']);
+    });
+
+    await it('without filler words only long work is announced', async () => {
+      const { engine, fill, after } = working();
+      void fill(false);
+      await after(19_900);
+      same(engine.spoken, []);
+      await after(100);
+      same(engine.spoken, ['I am still working on it.']);
     });
 
     await it('no phrase stands before an answer, and one comes when the agent is silent after it', async () => {
@@ -358,7 +388,7 @@ export default async () => {
       void fill();
       // The first words are here, the sentence is not finished: it comes in a moment.
       aloud.feed('Drei Sitz');
-      await after(5000);
+      await after(9000);
       same(engine.spoken, []);
       aloud.feed('ungen laufen. Ich sehe nach. ');
       await after(19_000);
@@ -379,8 +409,8 @@ export default async () => {
       is('say');
       void fill();
       void fill();
-      await after(1000);
-      same(engine.spoken, ['Mmh…']);
+      await after(2500);
+      same(engine.spoken, ['Let me see.']);
     });
 
     await it('*Text only* silences a conversation, and what is said next is heard again', async () => {
@@ -388,7 +418,7 @@ export default async () => {
       aloud.setConversation(true);
       aloud.setMuted(true);
       aloud.feed('Drei Sitzungen laufen. ');
-      aloud.acknowledge('Mmh…');
+      aloud.acknowledge('One moment.');
       expect(aloud.line('Tests is done.')).toBeNull();
       same(engine.spoken, []);
       aloud.stop();
@@ -419,7 +449,7 @@ export default async () => {
       const { aloud, engine } = warm();
       aloud.setConversation(true);
       aloud.hold();
-      aloud.acknowledge('Mmh…');
+      aloud.acknowledge('One moment.');
       aloud.feed('Drei Sitzungen laufen. Zwei ');
       expect(aloud.audible).toBe(false);
       same(engine.spoken, []);

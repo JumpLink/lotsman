@@ -164,7 +164,7 @@ import {
   DICTATED_TURN_CONTEXT,
   dictationDraft,
   type DictationDraft,
-  waitingPhrases,
+  WaitingWords,
   VOICE_TURN_CONTEXT,
   onQuickModel,
   talkModelBack,
@@ -773,6 +773,8 @@ export interface LotsmanChatOptions {
      */
     readonly textOnly?: boolean;
     readonly onTextOnly?: (on: boolean) => void;
+    /** Whether short phrases may fill a wait ("Let me see."), asked each turn. Absent: yes. */
+    readonly fillers?: () => boolean;
     /** May Lotsman offer a faster model when a conversation starts (`talk-model.ts`)? Absent: never. */
     readonly fastModel?: FastModelHost;
   };
@@ -937,6 +939,7 @@ export class LotsmanChat extends Adw.Bin {
   readonly #voice: VoiceGate | null;
   readonly #voiceDialogs = new VoiceDialogs();
   #talkModel: TalkModel | null = null;
+  readonly #waitingWords = new WaitingWords();
   /** Its own instance: the model question must not close a voice download's progress. */
   readonly #modelDialogs = new VoiceDialogs();
   /** A speech model is hundreds of MB: on mobile data the person is asked first (ADR 0010, point 14). */
@@ -1660,11 +1663,15 @@ export class LotsmanChat extends Adw.Bin {
           busy: () => turnRunning(this.#agent.snapshot.state) || this.#queue.next !== null,
           // Said through read-aloud's own gate, and only when the turn goes out now: a queued
           // message waits behind a running turn, and a filler word there would talk over the answer.
-          // Only after a second without an answer (ADR 0061): before a quick one it would cost half a
-          // second. Not while the person is speaking again.
+          // Only into a real wait (ADR 0061): before a quick answer it would cost half a second. Not while the
+          // person is speaking again.
           acknowledge: () => {
             if (!turnRunning(this.#agent.snapshot.state) && this.#queue.next === null)
-              void this.#readAloud?.fillSilence(waitingPhrases(), sleep, () => this.#silenceNow());
+              void this.#readAloud?.fillSilence(
+                this.#waitingWords.turn(options.conversation?.fillers?.() ?? true),
+                sleep,
+                () => this.#silenceNow(),
+              );
           },
           // A spoken utterance never touches what is typed in the entry.
           // Marked as dictated: one that leaves the queue after the conversation ended has lost the
