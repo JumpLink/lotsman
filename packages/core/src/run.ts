@@ -74,7 +74,7 @@ export interface AgentHandle {
 
 /** The most a close waits for the process to end: SIGTERM, then SIGKILL after the channel's grace. */
 const CLOSE_WAIT_MS = 6_000;
-/** How often a close looks whether the agent's own programs have gone. On GJS each look is a program. */
+/** How often a close looks whether the agent's own programs have gone. */
 const LEFT_LOOK_MS = 100;
 
 export interface OpenAgentOptions {
@@ -186,7 +186,8 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
         });
       });
     // They were told to end with it, and what they still write belongs to this session.
-    while (Date.now() < until && channel.leavesProcesses)
+    const left = channel.watchLeft();
+    while (Date.now() < until && left())
       await new Promise<void>((resolve) => setTimeout(resolve, LEFT_LOOK_MS));
   };
   // Before the handshake on purpose — see the note on `onSpawn`.

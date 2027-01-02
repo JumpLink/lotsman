@@ -23,6 +23,7 @@ import { channelTransport, type RawChannel, type Transport } from '@lotsman/acp/
 
 import { AGENT_GROUP_ENV, newAgentGroupId } from './agent-group.ts';
 import { prepareIsolation } from './isolation.ts';
+import { groupWatch } from './process-group.ts';
 import { outOfMemoryIn, scopedCommand, type AgentScope } from './scope.ts';
 import { memoryText } from './session-limits.ts';
 import {
@@ -346,18 +347,13 @@ export class StdioChannel implements RawChannel {
   }
 
   /**
-   * Whether something the agent started still runs in its process group. The channel can end before that: Claude
-   * Code is a child of its adapter, and writes to the session's file after the adapter has gone. In a Flatpak an
-   * agent of the host is out of sight, and the answer is no.
+   * Asks whether something the agent started still runs in its process group. The channel can end before that:
+   * Claude Code is a child of its adapter, and writes to the session's file after the adapter has gone. In a
+   * Flatpak an agent of the host is out of sight, and the answer is no.
    */
-  get leavesProcesses(): boolean {
+  watchLeft(): () => boolean {
     const pid = this.#child.pid;
-    if (!pid) return false;
-    try {
-      return process.kill(-pid, 0);
-    } catch {
-      return false;
-    }
+    return pid ? groupWatch(pid) : () => false;
   }
 
   /** Say why the agent is about to end. A stop the person asked for before keeps its own reason. */
