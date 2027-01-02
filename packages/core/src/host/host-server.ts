@@ -280,6 +280,8 @@ const DEVICE_COMMANDS: Readonly<Record<string, CheckOp>> = {
   // Going back drives the session as a prompt does. Asking what is reachable starts nothing here.
   rewind: 'prompt',
   rewindTargets: 'read',
+  // Starts the agent, as a prompt does.
+  warmUp: 'prompt',
   // Making the session's own folder again, empty, is the first half of a prompt. No other folder: see `deviceCall`.
   restoreFolder: 'prompt',
 };

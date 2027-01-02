@@ -85,6 +85,7 @@ export const CHAT_BACKEND_METHODS = [
   'stop',
   'stopTask',
   'superviseNewChat',
+  'warmUp',
 ] as const;
 
 /** What a viewer may ask the host to start a session from: plain values only. */

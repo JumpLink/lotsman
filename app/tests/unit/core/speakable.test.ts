@@ -163,6 +163,44 @@ export default async () => {
     });
   });
 
+  await describe('a stream that pauses', async () => {
+    const paused = (text: string): string[] => {
+      const chunker = sentenceChunker();
+      const said = chunker.feed(text);
+      return [...said, ...chunker.settle(), '|', ...chunker.feed('5 more. '), ...chunker.flush()];
+    };
+    const before = (text: string): string => {
+      const all = paused(text);
+      return all.slice(0, all.indexOf('|')).join(' / ');
+    };
+
+    await it('gives a finished last sentence, and the next text after it', async () => {
+      expect(before('Ich prüfe das kurz.')).toBe('Ich prüfe das kurz.');
+      expect(before('Gut! Soll ich?')).toBe('Gut! / Soll ich?');
+      const chunker = sentenceChunker();
+      expect(chunker.feed('Ich prüfe das kurz.').join()).toBe('');
+      expect(chunker.settle().join()).toBe('Ich prüfe das kurz.');
+      expect(chunker.settle().join()).toBe('');
+      expect(
+        [...chunker.feed('\n\nAlles ist'), ...chunker.feed(' grün.'), ...chunker.flush()].join(' / '),
+      ).toBe('Alles ist grün.');
+    });
+
+    await it('keeps what may still go on', async () => {
+      for (const open of [
+        'Ich prüfe',
+        'Das sind z.',
+        'Am 3.',
+        'Version 1.',
+        'In docs/plan.',
+        'Lies `notes.',
+        '- Eins.',
+      ])
+        expect(before(open)).toBe('');
+      expect(before('```\nx = 1.')).toBe('');
+    });
+  });
+
   await describe('voice policy', async () => {
     await it('narrowVoice: the narrower wins, null is no limit', async () => {
       expect(narrowVoice('any', 'local-only')).toBe('local-only');

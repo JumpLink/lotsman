@@ -283,6 +283,7 @@ export class ChildChat implements ChatBackend, SubagentPage {
   async restartAgent(): Promise<boolean> {
     return false;
   }
+  async warmUp(): Promise<void> {}
   async rewindTargets(): Promise<{ loaded: true; offered: false; points: [] }> {
     return { loaded: true, offered: false, points: [] };
   }

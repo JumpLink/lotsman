@@ -480,4 +480,41 @@ export default async () => {
       same(engine.spoken, ['Hallo.']);
     });
   });
+
+  await describe('a finished sentence before the work', async () => {
+    const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+    /** The pauses end when the test says so. */
+    const paused = () => {
+      const engine = fakeEngine();
+      const due: (() => void)[] = [];
+      const wait = () => new Promise<void>((resolve) => due.push(resolve));
+      const aloud = readAloud({ engine, wait });
+      aloud.setEnabled(true);
+      return { engine, aloud, pause: async () => (due.splice(0).forEach((end) => end()), await sleep(0)) };
+    };
+
+    await it('is said when the text pauses, and once', async () => {
+      const { engine, aloud, pause } = paused();
+      aloud.feed('Ich prüfe ');
+      aloud.feed('das kurz.');
+      same(engine.spoken, []);
+      await pause();
+      same(engine.spoken, ['Ich prüfe das kurz.']);
+      aloud.feed('\n\nAlles ist grün.');
+      aloud.end();
+      await pause();
+      same(engine.spoken, ['Ich prüfe das kurz.', 'Alles ist grün.']);
+    });
+
+    await it('is not said after the person silenced it', async () => {
+      const { engine, aloud, pause } = paused();
+      aloud.feed('Ich prüfe das kurz.');
+      aloud.stop();
+      await pause();
+      aloud.feed('Und weiter.');
+      aloud.interrupt();
+      await pause();
+      same(engine.spoken, []);
+    });
+  });
 };
