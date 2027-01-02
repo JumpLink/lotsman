@@ -52,12 +52,12 @@ export function reportedIn(options: readonly SessionConfigOption[] | null | unde
   return out;
 }
 
-/** The row of a chat whose agent does not run yet. */
 /** Whether an agent that offered `options` has that model, by its id or a name `resolveOffered` knows. */
 export function offersModel(options: readonly SessionConfigOption[], model: string): boolean {
   return resolveOffered(controlFor(projectConfigOptions([...options]), 'model'), model) !== null;
 }
 
+/** The row of a chat whose agent does not run yet. */
 export interface WaitingRow {
   readonly options: SessionConfigOption[];
   /** The controls whose value nobody knows. Their `currentValue` is what a new chat starts with. */
